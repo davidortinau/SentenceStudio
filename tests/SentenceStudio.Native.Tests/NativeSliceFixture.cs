@@ -105,6 +105,7 @@ internal sealed class NativeSliceFixture : IDisposable
     public ScratchSecureStorage SecureStorage => _secureStorage;
     public DeviceUserScopeProvider UserScope => _userScope;
     public int RemoteProfileRequests => _authHandler.ProfileRequests;
+    public int RemoteRefreshRequests => _authHandler.RefreshRequests;
     public IReadOnlyList<string> RemoteProfileWrites => _authHandler.ProfileWrites;
     public bool? LastPlanGenerationAllowedWrites => _generator.LastAllowWrites;
     public VocabularyQuizPreferences QuizPreferences => _provider
@@ -629,6 +630,7 @@ internal sealed class NativeSliceFixture : IDisposable
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>?
             RecoveryResponseAsync { get; set; }
         public int ProfileRequests { get; private set; }
+        public int RefreshRequests { get; private set; }
         public List<string> ProfileWrites { get; } = [];
         public bool Offline { get; set; }
         public void Register(string email, string userId) => _users[email] = userId;
@@ -667,6 +669,18 @@ internal sealed class NativeSliceFixture : IDisposable
                 return await recover(request, cancellationToken);
             if (ForcedStatus is { } status)
                 return new HttpResponseMessage(status);
+            if (request.RequestUri?.AbsolutePath == "/api/auth/refresh")
+            {
+                // The refresh answers for the learner whose refresh token the login issued.
+                RefreshRequests++;
+                var refresh = JsonDocument.Parse(
+                    await request.Content!.ReadAsStringAsync(cancellationToken))
+                    .RootElement.GetProperty("refreshToken").GetString();
+                var refreshed = _users.FirstOrDefault(user => RefreshTokenFor(user.Value) == refresh);
+                return refreshed.Key is null
+                    ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                    : Issue(refreshed.Key, refreshed.Value);
+            }
             if (request.RequestUri?.AbsolutePath != "/api/auth/login")
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             var json = JsonDocument.Parse(
@@ -679,6 +693,13 @@ internal sealed class NativeSliceFixture : IDisposable
 
             if (BeforeLoginResponseAsync is { } beforeLogin)
                 await beforeLogin(email, cancellationToken);
+            return Issue(email, userId);
+        }
+
+        private static string RefreshTokenFor(string userId) => $"fixture-refresh:{userId}";
+
+        private HttpResponseMessage Issue(string email, string userId)
+        {
             var expiry = DateTime.UtcNow.AddHours(1);
             var ownerClaims = new List<Claim>
             {
@@ -694,7 +715,7 @@ internal sealed class NativeSliceFixture : IDisposable
             {
                 Content = JsonContent.Create(new {
                     token,
-                    refreshToken = "fixture-refresh",
+                    refreshToken = RefreshTokenFor(userId),
                     expiresAt = expiry,
                     userName = email,
                     userProfileId = userId

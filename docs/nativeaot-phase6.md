@@ -49,10 +49,7 @@ Applied only to scratch PostgreSQL (podman container `ss-nativeaot-test-pg`, por
 
 ## Left for later
 
-- **MAUI reinstall with a kept keychain token:** a reinstalled MAUI app restored its session from the
-  JWT in the keychain (the simulator keeps it across an uninstall, as a phone does), but had no active
-  learner, so it said "nobody is signed in", skipped the sync and routed to onboarding with Logout
-  showing. Logout and a new sign-in fixed it. Seen on the Release trial build; not investigated.
+- **MAUI reinstall with a kept keychain token:** fixed in the follow-ups below.
 - `src/SentenceStudio.Native.iOS` still sets `UseInterpreter` when it is not built with NativeAOT;
   it was out of this phase's scope.
 
@@ -118,3 +115,28 @@ may not use; the changed guard functions were called directly instead.
   `e2e@test.local`, a version check and a coach-availability request reached the production API
   (no data read or written) before the app was stopped and relaunched with the https endpoint
   overridden too.
+
+## Follow-ups
+
+Raw logs in `~/work/sstudio-nativeaot-2026-12/phase6-followups/`.
+
+### 1. A reinstall with a kept keychain session
+
+Cause: `IdentityAuthService.SignInAsync()` restored a still-valid stored JWT without the network,
+and only a sign-in or a refresh answer sets the active learner (`active_profile_id`). A reinstall
+keeps the keychain but not the preferences, so the app was signed in for nobody. Now a stored
+session with no active learner is refreshed: the server's answer sets the learner, starts the first
+sync, and the router waits for it, as after a sign-in. Without the server the restore reports no
+session and keeps the tokens, so the next attempt retries. A pointer at another learner is still
+refused by the native heads, as before. The native iOS and Android heads use the same service, so
+they had the same fault (their presenter blocked the restore with "invalid credentials"); the
+native test covers them.
+
+On "Phase6 MAUI iPad" (Debug, both `Services:api:http` and `https` set to
+`http://localhost:53235` by launch environment; the app's `MauiCompatibility.dll` loads only the
+Development file, so `appsettings.Production.json` is never read; every request in the logs went to
+`localhost:53235`): the old build reinstalled over the kept session logged "Restored session from
+stored JWT" and "Device sync skipped: no signed-in learner" and routed to onboarding. The fixed
+build logged "Stored session has no active learner on this device", refreshed, set the profile,
+pulled 7,136 rows to position 3767 and routed to the dashboard; a relaunch restored from the JWT
+without a refresh and routed to the dashboard.

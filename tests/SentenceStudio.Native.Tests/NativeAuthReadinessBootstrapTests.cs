@@ -212,6 +212,30 @@ public sealed class NativeAuthReadinessBootstrapTests
     }
 
     [Fact]
+    public async Task ReinstallWithKeptKeychainSession_ResolvesTheLearnerFromTheServerAndSyncs()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(
+                NativeSliceFixture.EmailA, "fixture-password")).Phase);
+
+        // A reinstall: the keychain keeps the session, the preferences start empty.
+        fixture.Restart();
+        fixture.Preferences.Clear();
+
+        var restored = await fixture.Auth.RestoreAsync();
+
+        Assert.Equal(NativePhase.Ready, restored.Phase);
+        Assert.Equal(NativeDestination.Dashboard, restored.Destination);
+        Assert.Equal(NativeSliceFixture.UserA, restored.UserId);
+        Assert.Equal(1, fixture.RemoteRefreshRequests);
+        Assert.Equal(NativeSliceFixture.UserA,
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
+        Assert.Equal(2, fixture.RemoteSync.Calls);
+    }
+
+    [Fact]
     public async Task OwnerlessOfflineRestore_RetryStaysPendingInsteadOfInvalidCredentials()
     {
         using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
