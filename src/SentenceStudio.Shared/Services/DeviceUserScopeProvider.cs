@@ -263,7 +263,7 @@ public sealed class DeviceUserScopeProvider : IUserScopeProvider
     }
 
     /// <summary>
-    /// Only the current readiness operation may use its owner for CoreSync.
+    /// Only the current readiness operation may use its owner for sync.
     /// A published owner without a lease cannot authorize a request.
     /// </summary>
     public bool TryGetLeasedReadinessOwner(out string userProfileId)

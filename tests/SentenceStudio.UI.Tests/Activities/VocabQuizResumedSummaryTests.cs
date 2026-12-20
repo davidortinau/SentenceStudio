@@ -197,7 +197,7 @@ public sealed class VocabQuizResumedSummaryTests
         {
             var fixture = new QuizFixture();
             await fixture._connection.OpenAsync();
-            fixture._preferences.Set(UserProfileRepository.ActiveProfileIdKey, fixture.OwnerId);
+            fixture._preferences.Set(ActiveProfile.PreferenceKey, fixture.OwnerId);
 
             var services = new ServiceCollection();
             services.AddLogging();

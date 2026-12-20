@@ -9,7 +9,7 @@ namespace SentenceStudio.Api.Admin.Persistence;
 /// <remarks>
 /// <para>
 /// Separate from <c>ApplicationDbContext</c> for the same reasons the coach and feedback contexts
-/// are: nothing here may sync to a device, so it must not be enrolled in CoreSync, and a
+/// are: nothing here may sync to a device, so it must not be a synced table, and a
 /// single-provider schema needs no SQLite twin migration. It keeps its own
 /// <c>__AdminMigrationsHistory</c> table.
 /// </para>

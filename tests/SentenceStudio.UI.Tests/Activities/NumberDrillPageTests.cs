@@ -32,7 +32,7 @@ public sealed class NumberDrillPageTests
     public async Task NoActiveProfile_IsRefused_AndNothingIsWritten()
     {
         await using var harness = await CreateAsync();
-        harness.Preferences.Remove(SentenceStudio.Data.UserProfileRepository.ActiveProfileIdKey);
+        harness.Preferences.Remove(SentenceStudio.Services.ActiveProfile.PreferenceKey);
         await harness.RenderAsync<NumberDrill>();
 
         harness.Html().Should().Contain(Text(harness, "NativeActivity_LaunchUnavailable"));
@@ -230,7 +230,7 @@ public sealed class NumberDrillPageTests
     {
         await using var harness = await CreateAsync();
         await StartAsync(harness, "Age", "ReadAndProduce", items: 1);
-        harness.Preferences.Set(SentenceStudio.Data.UserProfileRepository.ActiveProfileIdKey,
+        harness.Preferences.Set(SentenceStudio.Services.ActiveProfile.PreferenceKey,
             ActivityPageHarness.OwnerB);
 
         await SubmitTypedAsync(harness, "스무 살");

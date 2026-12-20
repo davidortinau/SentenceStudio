@@ -43,7 +43,7 @@ public sealed class NativeQuizMedia(
         owner = string.Empty;
         if (!scope.TryGetUserProfileId(out var active)
             || string.IsNullOrWhiteSpace(active)
-            || preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) != active)
+            || preferences.Get(ActiveProfile.PreferenceKey, string.Empty) != active)
             return false;
         owner = active;
         return true;

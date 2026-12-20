@@ -114,7 +114,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         try
         {
             _host = AndroidServiceHost.Create(activity);
-            await _host.InitializeAsync(cancellationToken);
             _scope = _host.CreateScope();
             // Before the session is restored, so the sync notice sees the owner arrive.
             StartNotices(_scope.ServiceProvider);
@@ -308,7 +307,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         _host?.Dispose();
         _auth = null;
         _host = AndroidServiceHost.CreatePreview(activity);
-        await _host.InitializeAsync(cancellationToken);
         _scope = _host.CreateScope();
         _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
         await DebugPreviewFixture.PrepareAsync(_host, _scope, cancellationToken);

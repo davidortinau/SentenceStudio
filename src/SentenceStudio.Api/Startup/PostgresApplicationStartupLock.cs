@@ -1,4 +1,3 @@
-using CoreSync.PostgreSQL;
 using Npgsql;
 
 namespace SentenceStudio.Api.Startup;
@@ -124,24 +123,6 @@ internal sealed class PostgresApplicationStartupLock : IAsyncDisposable
             _fence.LatchLoss();
             throw new InvalidOperationException("The API application startup lock was lost.");
         }
-    }
-
-    public async Task ProvisionAsync(
-        PostgreSQLSyncProvider provider, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(provider);
-        await VerifyHeldAsync(cancellationToken);
-
-        // EF's per-migration transactions are complete before this begins. CoreSync's
-        // initialization and trigger DDL are atomic on the very same locked backend.
-        EnsureActive(cancellationToken);
-        await using var transaction = await _connection.BeginTransactionAsync(cancellationToken);
-        EnsureActive(cancellationToken);
-        await provider.ApplyProvisionAsync(_connection, transaction, cancellationToken);
-        EnsureActive(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        EnsureActive(cancellationToken);
-        await VerifyHeldAsync(cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

@@ -134,7 +134,7 @@ internal static class NativeCurrentOwner
             && !string.IsNullOrWhiteSpace(owner)
             && string.Equals(stamp.PublishedOwner, owner, StringComparison.Ordinal)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal)
             && (NativeOwnerCall.Current is not { } bound
                 || string.Equals(bound, owner, StringComparison.Ordinal)))

@@ -245,27 +245,26 @@ SentenceStudio/
 
 ### Server
 
-PostgreSQL through EF Core in `src/SentenceStudio.Api`, the only host that applies migrations
-(`docs/deploy-runbook.md`). The server is the source of truth: it applies every change a device
+PostgreSQL through EF Core. EF Core lives only in the server project `src/SentenceStudio.Data.Ef`,
+referenced by the Api, WebApp and Workers; `src/SentenceStudio.Api` is the only host that applies
+migrations (`docs/deploy-runbook.md`). The server is the source of truth: it applies every change a device
 sends, computes progress from answer history, and runs the data repairs.
 
-### Native apps (iOS, Android)
+### Device apps (native iOS and Android, MAUI)
 
 Plain SQL on `Microsoft.Data.Sqlite`, no EF Core, so the apps publish with NativeAOT:
 
 - One database per signed-in learner, `device.sqlite`, in the app's data folder.
 - Schema in `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied in order by `PRAGMA user_version`.
 - Changes queue in an outbox and sync through `/api/sync/v2/push` and `/pull` (`docs/sync-contract.md`).
-- Build switch: `-p:NativeDataLayer=Device`; NativeAOT: `-p:NativeAot=true -p:_IsPublishing=true`.
+- NativeAOT: `-p:NativeAot=true -p:_IsPublishing=true`.
 
 `tests/SentenceStudio.Sync.Simulation.Tests` runs several devices offline and online against
 the real sync code on PostgreSQL and checks they all match the server.
 
-### MAUI apps
-
-SQLite through EF Core (`sstudio.db3`), synced with
-[CoreSync](https://github.com/adospace/mauireactor-core-sync). They move onto the native apps'
-device layer next (`docs/maui-device-layer-plan.md`); CoreSync is retired after that.
+The MAUI apps use the same device layer through `src/SentenceStudio.DeviceStores`
+(`docs/maui-device-layer-plan.md`). Old MAUI EF data (`sstudio.db3`) is not carried over.
+No client runs EF Core or CoreSync.
 
 **Database Management**: For viewing a device database during development:
 - **macOS**: [SQLite Browser](https://sqlitebrowser.org)

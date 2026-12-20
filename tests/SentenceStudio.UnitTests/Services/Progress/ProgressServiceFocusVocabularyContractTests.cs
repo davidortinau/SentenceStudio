@@ -207,16 +207,16 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
             "FocusVocabularyFacts must be persisted on the DailyPlan row");
 
         planRow.NarrativeFacts.Should().NotBeNullOrWhiteSpace(
-            "NarrativeFacts must be persisted on the DailyPlan row so the dashboard insight panel and Preview button can render after a reload or CoreSync round-trip");
+            "NarrativeFacts must be persisted on the DailyPlan row so the dashboard insight panel and Preview button can render after a reload or sync round-trip");
 
         planRow.RationaleFacts.Should().NotBeNullOrWhiteSpace(
-            "RationaleFacts must be persisted on the DailyPlan row so the rationale text survives a reload or CoreSync round-trip");
+            "RationaleFacts must be persisted on the DailyPlan row so the rationale text survives a reload or sync round-trip");
 
         planRow.NarrativeFacts.Should().Contain("\"story\"")
             .And.Contain("\"vocabInsight\"")
             .And.Contain("\"previewWords\"")
             .And.Contain("facts-progress-word-01",
-                "the serialized NarrativeFacts must include the PreviewWords derived from the focus vocabulary set, in camelCase (matches PlanService wire format for CoreSync interoperability)");
+                "the serialized NarrativeFacts must include the PreviewWords derived from the focus vocabulary set, in camelCase (matches PlanService wire format for sync interoperability)");
 
         planRow.RationaleFacts.Should().Contain("\"resourceSelectionReason\"")
             .And.Contain("Focus vocabulary progress service contract test");
@@ -255,7 +255,7 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
             .DeserializeNarrativeFacts(planRow.NarrativeFacts);
 
         narrativeDto.Should().NotBeNull(
-            "PlanFactsSerializer.DeserializeNarrativeFacts must return a non-null DTO — otherwise the cross-system CoreSync round-trip silently drops the narrative");
+            "PlanFactsSerializer.DeserializeNarrativeFacts must return a non-null DTO — otherwise the cross-system sync round-trip silently drops the narrative");
         narrativeDto!.Story.Should().NotBeNullOrEmpty(
             "Story must survive serialize→deserialize (was NULL before the casing fix)");
         narrativeDto.VocabInsight.Should().NotBeNull(
@@ -429,7 +429,7 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         //
         // Repro scenario (matches squad-jayne case on iOS sim 2026-06-09):
         //   • Mobile DB has DailyPlanCompletion rows (synced down) but NO DailyPlan
-        //     row (out-of-order CoreSync, or generated before AddFocusVocabularyFacts).
+        //     row (out-of-order sync, or generated before AddFocusVocabularyFacts).
         //   • NarrativeJson.PreviewWords IS present (20 words) — that's what powers
         //     the dashboard insight and Preview button.
         //   • Without this fallback, ReconstructPlanFromDatabase reads NULL focus

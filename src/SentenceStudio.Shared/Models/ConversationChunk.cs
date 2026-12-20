@@ -7,7 +7,7 @@ namespace SentenceStudio.Shared.Models;
 [Table("ConversationChunks")]
 public partial class ConversationChunk : ObservableObject
 {
-    // Id property for CoreSync (Entity Framework/Database)
+    // Id property (the primary key everywhere the row is stored)
     public string Id { get; set; } = Guid.NewGuid().ToString();
     
     // Original properties with ObservableProperty for UI binding
@@ -25,7 +25,7 @@ public partial class ConversationChunk : ObservableObject
 
     /// <summary>
     /// Owning learner profile id, denormalized from the parent conversation.
-    /// CoreSync ships each table independently, so a chunk can land on a device
+    /// Sync ships each table independently, so a chunk can land on a device
     /// before (or without) its parent row; a join-only owner check would then
     /// have no owner to check against. Nullable for pre-scoping legacy rows,
     /// which stay hidden rather than being attributed to a guessed account.
@@ -74,7 +74,7 @@ public partial class ConversationChunk : ObservableObject
         }
     }
     
-    // Additional properties for CoreSync compatibility
+    // Additional stored properties
     [NotMapped]
     public string ConversationID 
     { 

@@ -98,7 +98,7 @@ public sealed class NativeSwiftUIResourceContractTests
         string Text(string key) => Assert.Single(strings,
             item => item.Attribute("name")?.Value == key).Element("value")!.Value;
         var pending = $"{Text("NativeResources_Sync")}: {Text("DebugHealth_Pending")}";
-        Assert.DoesNotContain(Text("DebugHealth_CoreSync"), pending);
+        Assert.DoesNotContain("CoreSync", pending);
         var error = Text("NativeResources_SyncUnconfirmed");
         Assert.Equal($"{pending}\n{error}",
             NativeResourceSyncStatus.Describe(NativeResourceSyncPhase.Pending,

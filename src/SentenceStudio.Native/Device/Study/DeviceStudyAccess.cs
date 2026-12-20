@@ -36,7 +36,7 @@ internal sealed class DeviceStudyAccess(DeviceDatabases databases, ILogger logge
         return await databases.ForOwnerAsync(owner!, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The owner's target language, trimmed; null when none (<c>TargetLanguageScope.ForOwnerAsync</c>).</summary>
+    /// <summary>The owner's target language, trimmed; null when none (<c>TargetLanguageQueries.ForOwnerAsync</c>).</summary>
     public static async Task<string?> TargetLanguageAsync(
         SqliteConnection connection, string owner, CancellationToken cancellationToken)
     {

@@ -38,7 +38,7 @@ public sealed partial class DeviceLearningResourceStore(
             """,
             DeviceRows.ReadLearningResource, cancellationToken,
             ("@owner", owner), ("@key", key), ("@type", type)).ConfigureAwait(false);
-        return LearningResourceRepository.OrderResourcesSmartFirst(list);
+        return LearningResourceRules.OrderResourcesSmartFirst(list);
     }
 
     public async Task<List<VocabularyWord>> GetVocabularyWordsInTargetLanguageAsync(

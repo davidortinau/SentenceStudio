@@ -17,7 +17,7 @@ internal sealed partial class AndroidSliceShell
             .TryGetUserProfileId(out var active)
             && active == owner
             && provider.GetRequiredService<IPreferencesService>()
-                .Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner;
+                .Get(ActiveProfile.PreferenceKey, string.Empty) == owner;
     }
 
     public void ToggleChooseResource(string resourceId) => Execute(async cancellationToken =>

@@ -129,7 +129,7 @@ public sealed partial class NativeResourcePresenter
             return Task.FromResult(NativeResourceMutationResult.Invalid);
         var row = new NativeResourceVocabularyRow(Guid.NewGuid().ToString(),
             targetTerm.Trim(), nativeTerm?.Trim() ?? string.Empty,
-            VocabularyClassificationBackfillService.ClassifyHeuristic(targetTerm, null),
+            VocabularyClassificationRules.ClassifyHeuristic(targetTerm, null),
             Language: QuickAddLanguage);
         if (HasUnsavedQuickAddLanguage)
             return Task.FromResult(StageQuickAdd(row));
@@ -197,7 +197,7 @@ public sealed partial class NativeResourcePresenter
             .Select(word => new NativeResourceVocabularyRow(
                 word.Id, word.TargetLanguageTerm?.Trim() ?? string.Empty,
                 word.NativeLanguageTerm?.Trim() ?? string.Empty,
-                VocabularyClassificationBackfillService.ClassifyHeuristic(
+                VocabularyClassificationRules.ClassifyHeuristic(
                     word.TargetLanguageTerm ?? string.Empty, word.Tags),
                 word.Tags))
             .ToArray();
@@ -386,7 +386,7 @@ public sealed partial class NativeResourcePresenter
             }
 
             rows.Add(new NativeResourceVocabularyRow(word.Id, target, native,
-                VocabularyClassificationBackfillService.ClassifyHeuristic(target, word.Tags),
+                VocabularyClassificationRules.ClassifyHeuristic(target, word.Tags),
                 word.Tags, draft.Language));
             added++;
         }

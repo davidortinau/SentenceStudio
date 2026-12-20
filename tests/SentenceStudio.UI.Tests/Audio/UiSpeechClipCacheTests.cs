@@ -174,7 +174,7 @@ public sealed class UiSpeechClipCacheTests
     public async Task NoActiveOwner_WritesNoEntry()
     {
         await using var harness = await ActivityPageHarness.CreateAsync();
-        harness.Preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+        harness.Preferences.Remove(SentenceStudio.Services.ActiveProfile.PreferenceKey);
         var synth = new CountingSynthesizer(Clip);
 
         var clip = await Cache(harness).GetOrCreateAsync("안녕", "voice-1", true, "phrase", synth.Run, default);
@@ -347,7 +347,7 @@ public sealed class UiSpeechClipCacheTests
     public async Task WithNoActiveLearner_RequestsAreNotShared()
     {
         await using var harness = await ActivityPageHarness.CreateAsync();
-        harness.Preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+        harness.Preferences.Remove(SentenceStudio.Services.ActiveProfile.PreferenceKey);
         var cache = Cache(harness);
         var synth = new GatedSynthesizer(Clip);
 

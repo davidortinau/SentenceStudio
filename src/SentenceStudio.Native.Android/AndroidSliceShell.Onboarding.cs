@@ -211,7 +211,7 @@ internal sealed partial class AndroidSliceShell
         var content = new List<ComposableNode>();
         if (Auth.HasPendingSync)
             content.Add(StatusAlert(
-                $"{Localize("DebugHealth_CoreSync")}: " +
+                $"{Localize("DebugHealth_Sync")}: " +
                 Localize("DebugHealth_Pending"), palette,
                 automationId: "native.auth.onboarding.pending"));
         switch (_onboardingStep)

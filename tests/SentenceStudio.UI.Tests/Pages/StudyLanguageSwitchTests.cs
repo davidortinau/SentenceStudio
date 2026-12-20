@@ -37,8 +37,8 @@ public sealed class StudyLanguageSwitchTests
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var mine = (await StudyLanguageChoices.ForOwnerAsync(db, Owner))!;
-        var theirs = (await StudyLanguageChoices.ForOwnerAsync(db, Other))!;
+        var mine = (await StudyLanguageQueries.ForOwnerAsync(db, Owner))!;
+        var theirs = (await StudyLanguageQueries.ForOwnerAsync(db, Other))!;
 
         mine.Current.Should().Be("Korean");
         mine.Studied.Should().Equal("Korean", "Spanish");
@@ -47,8 +47,8 @@ public sealed class StudyLanguageSwitchTests
         mine.Offers("German").Should().BeTrue();
         mine.Offers("English").Should().BeFalse("the learner's own language is not offered");
         theirs.Studied.Should().Equal("Korean", "German", "Spanish");
-        (await StudyLanguageChoices.ForOwnerAsync(db, "")).Should().BeNull("an absent owner has no switch");
-        (await StudyLanguageChoices.ForOwnerAsync(db, "nobody")).Should().BeNull();
+        (await StudyLanguageQueries.ForOwnerAsync(db, "")).Should().BeNull("an absent owner has no switch");
+        (await StudyLanguageQueries.ForOwnerAsync(db, "nobody")).Should().BeNull();
     }
 
     [Fact]
@@ -60,16 +60,16 @@ public sealed class StudyLanguageSwitchTests
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Owner, "Korean")).Should().BeTrue();
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Owner, "German")).Should()
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Owner, "Korean")).Should().BeTrue();
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Owner, "German")).Should()
             .BeFalse("a smart list does not count, and the other learner's German is theirs");
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Other, "German")).Should().BeTrue();
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Other, "German")).Should().BeTrue();
 
         await SeedAsync(fixture, Owner, "Spanish", skill: true);
         await SeedAsync(fixture, Owner, "French", word: true);
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Owner, "spanish")).Should().BeTrue("a skill is something to study");
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Owner, "French")).Should().BeTrue("a word is something to study");
-        (await StudyLanguageChoices.HasStudyContentAsync(db, Owner, "Japanese")).Should().BeFalse();
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Owner, "spanish")).Should().BeTrue("a skill is something to study");
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Owner, "French")).Should().BeTrue("a word is something to study");
+        (await StudyLanguageQueries.HasStudyContentAsync(db, Owner, "Japanese")).Should().BeFalse();
     }
 
     // ---- The switch on the Study page --------------------------------------------------------

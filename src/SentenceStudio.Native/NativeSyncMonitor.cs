@@ -543,7 +543,7 @@ public sealed class NativeSyncMonitor : IDisposable
         if (_userScope.TryGetUserProfileId(out owner)
             && !string.IsNullOrWhiteSpace(owner)
             && string.Equals(
-                _preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                _preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
             return true;
         owner = string.Empty;

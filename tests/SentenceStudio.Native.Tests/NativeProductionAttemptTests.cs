@@ -603,7 +603,7 @@ public sealed class NativeProductionAttemptTests
                 StartedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             });
-            await Assert.ThrowsAsync<DbUpdateException>(
+            await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
                 () => db.SaveChangesAsync());
         }
         Assert.Single(await ReceiptsAsync(fixture, NativeSliceFixture.UserA));
@@ -628,7 +628,7 @@ public sealed class NativeProductionAttemptTests
                 """);
         }
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => adapter.CommitAsync(
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => adapter.CommitAsync(
             NativeSliceFixture.UserA, pending.State.LaunchContextKey,
             pending.State.TurnId, pending.State.PendingAttempt!,
             CancellationToken.None));
@@ -1042,7 +1042,7 @@ public sealed class NativeProductionAttemptTests
                 """);
         }
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => adapter.CommitAsync(
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => adapter.CommitAsync(
             NativeSliceFixture.UserA, pending.State.LaunchContextKey,
             pending.State.TurnId, pending.State.PendingAttempt!,
             CancellationToken.None));

@@ -164,7 +164,7 @@ public sealed class NativeQuizProductionAdapterTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => grader.EvaluateAsync(
             NativeSliceFixture.UserB, "Text", "hello", "hello", CancellationToken.None));
 
-        fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, NativeSliceFixture.UserB);
+        fixture.Preferences.Set(SentenceStudio.Services.ActiveProfile.PreferenceKey, NativeSliceFixture.UserB);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => choices.CreateAsync(
             NativeSliceFixture.UserA, owned[0], owned, false, CancellationToken.None));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => eligibility.SelectAsync(

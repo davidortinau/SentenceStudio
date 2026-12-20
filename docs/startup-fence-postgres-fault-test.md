@@ -79,6 +79,13 @@ connectability change, manual schema preparation, or external test data.
    account for this login-only backend in the whole-run audit. Coach,
    Feedback and DevSeed may legitimately show A writes **before** takeover.
    Each writer fact requires its own exact **1/1, no-skips** TRX.
+   Replica B records its takeover at the selected writer's own gate in every
+   scenario. Coach, Feedback and DevSeed used to stop B first at an earlier
+   checkpoint, its CoreSync trigger DDL, because that DDL ran on every start
+   before them; with CoreSync gone no startup step writes unconditionally, so
+   on B's start every earlier step finds its work done, and any earlier B
+   write fails the takeover-ordering check. The harness was changed for this
+   but **not run** since; the evidence below predates the change.
 6. **Keep A/B clusters running for cross-service facts, then stop by ID.**
    For identity and Worker/WebApp refusal, use two independent, freshly
    attested, unrestarted clusters whose `baseline` and `phrase` writer
@@ -101,7 +108,7 @@ writer fact per new cluster) are:
 
 | Scenario | Lock-owned writes actually gated |
 |---|---|
-| `baseline` | Application migration DDL, first number inserts and reseed, lexical backfill, CoreSync provisioning. |
+| `baseline` | Application migration DDL, first number inserts and reseed, lexical backfill. (Its former fourth phase, CoreSync provisioning, left with CoreSync: the API no longer provisions sync tracking at startup.) |
 | `phrase` | Migration DDL and phrase-constituent backfill from fixture-seeded `VocabularyProgress` for an explicit user. |
 | `coach` | First Coach migration DDL on a fresh cluster. |
 | `feedback` | First Feedback migration DDL on a fresh cluster. |

@@ -26,7 +26,7 @@ public sealed class SkillProfileArchiveMigrationTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Shared")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Data.Ef")))
         {
             dir = dir.Parent;
         }
@@ -38,13 +38,12 @@ public sealed class SkillProfileArchiveMigrationTests
     private static string SharedPath(string relativeDir, string fileName) => Path.Combine(
         RepoRoot(),
         "src",
-        "SentenceStudio.Shared",
+        "SentenceStudio.Data.Ef",
         relativeDir.Replace('/', Path.DirectorySeparatorChar),
         fileName);
 
     [Theory]
     [InlineData("Migrations", "boolean")]
-    [InlineData("Migrations/Sqlite", "INTEGER")]
     public void BothProviderMigrationsExistWithDiscoveryAttributes(string relativeDir, string columnType)
     {
         var path = SharedPath(relativeDir, $"{MigrationId}.cs");
@@ -60,7 +59,6 @@ public sealed class SkillProfileArchiveMigrationTests
 
     [Theory]
     [InlineData("Migrations")]
-    [InlineData("Migrations/Sqlite")]
     public void MigrationIsAdditiveAndReversible(string relativeDir)
     {
         var source = File.ReadAllText(SharedPath(relativeDir, $"{MigrationId}.cs"));
@@ -83,7 +81,6 @@ public sealed class SkillProfileArchiveMigrationTests
 
     [Theory]
     [InlineData("Migrations", "boolean")]
-    [InlineData("Migrations/Sqlite", "INTEGER")]
     public void ModelSnapshotCarriesTheArchiveColumnForBothProviders(string relativeDir, string columnType)
     {
         var source = File.ReadAllText(SharedPath(relativeDir, "ApplicationDbContextModelSnapshot.cs"));

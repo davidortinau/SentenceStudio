@@ -22,7 +22,7 @@ public sealed class VocabularyPassiveExposurePolicyTests
             WasCorrect = wasCorrect
         };
 
-        VocabularyProgressService.CreateConstituentCascadeActivity(
+        VocabularyProgressRules.CreateConstituentCascadeActivity(
             lexicalType, attempt).Should().Be(expected);
     }
 
@@ -42,9 +42,9 @@ public sealed class VocabularyPassiveExposurePolicyTests
             ExposureCount = 2
         };
 
-        var context = VocabularyProgressService.CreatePassiveExposureContext(
+        var context = VocabularyProgressRules.CreatePassiveExposureContext(
             progress.Id, "PhraseCascade:VocabularyQuiz:Incorrect", exposedAt);
-        VocabularyProgressService.ApplyPassiveExposure(progress, exposedAt);
+        VocabularyProgressRules.ApplyPassiveExposure(progress, exposedAt);
 
         progress.ExposureCount.Should().Be(3);
         progress.LastExposedAt.Should().Be(exposedAt);

@@ -219,6 +219,24 @@ public sealed class ConversationOwnerScopingTests : IDisposable
         (await db.ConversationChunks.CountAsync()).Should().Be(1, "only the owner's chunks are removed");
     }
 
+    [Fact]
+    public async Task DeleteChunk_RemovesOnlyTheOwnersMessage()
+    {
+        SeedConversation("a-1", UserA, chunkText: "mine");
+        SeedConversation("b-1", UserB, chunkText: "theirs");
+        SignIn(UserA);
+
+        (await Repository.DeleteConversationChunkAsync("b-1-chunk")).Should().BeFalse();
+        (await Repository.DeleteConversationChunkAsync("a-1-chunk")).Should().BeTrue();
+        (await Repository.DeleteConversationChunkAsync("a-1-chunk")).Should().BeFalse("it is gone");
+        SignIn(null);
+        (await Repository.DeleteConversationChunkAsync("b-1-chunk")).Should().BeFalse();
+
+        await using var db = NewContext();
+        (await db.ConversationChunks.Select(c => c.Id).ToListAsync()).Should().Equal("b-1-chunk");
+        (await db.Conversations.CountAsync()).Should().Be(2, "deleting a message keeps its conversation");
+    }
+
     /// <summary>
     /// Two accounts can hold the same conversation id (ids are client-generated
     /// GUIDs and sync can carry them anywhere). Owner filtering, not id

@@ -41,7 +41,7 @@ public class ProfileSpeechApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices((context, services) =>
         {
-            TestApiHostConfigurator.ConfigureSqliteDatabaseAndSync(services, _dbPath, QueryCounter);
+            TestApiHostConfigurator.ConfigureSqliteDatabase(services, _dbPath, QueryCounter);
             TestApiHostConfigurator.AddStubChatClientWhenAiUnconfigured(services, context.Configuration);
 
             services.Configure<AuthenticationOptions>(options =>
@@ -58,7 +58,7 @@ public class ProfileSpeechApiFactory : WebApplicationFactory<Program>
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var host = base.CreateHost(builder);
-        TestApiHostConfigurator.InitializeSqliteDatabaseAndSync(host.Services);
+        TestApiHostConfigurator.InitializeSqliteDatabase(host.Services);
         return host;
     }
 

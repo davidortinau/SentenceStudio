@@ -84,7 +84,7 @@ public sealed class NativeProductionPlanTests
                 NativeSliceFixture.UserA, LocalDate.AddDays(1), CancellationToken.None));
 
         fixture.Preferences.Set(
-            UserProfileRepository.ActiveProfileIdKey, NativeSliceFixture.UserB);
+            ActiveProfile.PreferenceKey, NativeSliceFixture.UserB);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             creation.CreateIfAbsentAsync(
                 NativeSliceFixture.UserA, LocalDate, CancellationToken.None));

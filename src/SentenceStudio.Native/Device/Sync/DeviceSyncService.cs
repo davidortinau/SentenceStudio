@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Media;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
@@ -11,10 +12,12 @@ namespace SentenceStudio.Native.Device.Sync;
 
 /// <summary>
 /// The device data layer's sync (docs/nativeaot-phase0.md): <see cref="DeviceSyncClient"/> for the
-/// owner holding the readiness lease, in place of CoreSync. <see cref="OwnerBoundNativeSyncTrigger"/>
+/// owner holding the readiness lease. <see cref="OwnerBoundNativeSyncTrigger"/>
 /// wraps it for background triggers and <see cref="OwnerBoundNativeSyncReadiness"/> calls it
 /// through <see cref="IRemoteSyncCompletion"/>, so both keep their owner checks. Each request's
-/// bearer is checked again against the lease owner here, before it is sent.
+/// bearer is checked again against the lease owner here, before it is sent. Scene photos taken
+/// here go up with each sync, and stored ones come down through <see cref="LoadAsync"/>, under the
+/// same checks.
 /// </summary>
 public sealed class DeviceSyncService(
     DeviceDatabases databases,
@@ -23,7 +26,8 @@ public sealed class DeviceSyncService(
     IPreferencesService preferences,
     DeviceUserScopeProvider scope,
     NativeSyncDownloads downloads,
-    ILoggerFactory loggers) : ISyncService, IRemoteSyncCompletion
+    ILoggerFactory loggers,
+    DeviceScenePhotos? scenePhotos = null) : ISyncService, IRemoteSyncCompletion, IDeviceScenePhotoLoader
 {
     public const string HttpClientName = "DeviceSync";
     private const string DeviceIdKey = "device_sync_id_v1";
@@ -64,7 +68,16 @@ public sealed class DeviceSyncService(
             clients.CreateClient(HttpClientName),
             token => TokenForAsync(owner, token),
             DeviceId(),
-            loggers.CreateLogger<DeviceSyncClient>()));
+            loggers.CreateLogger<DeviceSyncClient>(),
+            scenePhotos));
+    }
+
+    public async Task<byte[]?> LoadAsync(string owner, string id, string url, CancellationToken cancellationToken)
+    {
+        if (scenePhotos is null || !Guid.TryParse(owner, out _))
+            return null;
+        var client = await ClientForAsync(owner, cancellationToken).ConfigureAwait(false);
+        return await client.LoadScenePhotoAsync(owner, id, url, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string?> TokenForAsync(string owner, CancellationToken cancellationToken)

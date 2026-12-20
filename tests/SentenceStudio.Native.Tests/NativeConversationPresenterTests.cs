@@ -29,7 +29,7 @@ public sealed class NativeConversationPresenterTests
     }
 
     [Fact]
-    public async Task Journey_SeedsScenariosOpensChatsScoresAndWritesNoUserActivity()
+    public async Task Journey_SeedsScenariosOpensChatsScoresSavesTheTranscriptAndWritesNoUserActivity()
     {
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
@@ -90,10 +90,18 @@ public sealed class NativeConversationPresenterTests
             Assert.Equal("Text", attempt.context.InputMode);
             // Correct attempts add the activity weight to the streak.
             Assert.Equal(NativeConversationPresenter.DifficultyWeight, attempt.progress.CurrentStreak, 3);
-            // Source page writes no UserActivity and saves no transcript.
+            // Source page writes no UserActivity; the transcript is saved as it happens, the
+            // learner's message with its grade.
             Assert.False(await db.UserActivities.AnyAsync());
-            Assert.False(await db.Conversations.AnyAsync());
-            Assert.False(await db.ConversationChunks.AnyAsync());
+            var saved = await db.Conversations.AsNoTracking().SingleAsync();
+            Assert.Equal((NativeSliceFixture.UserA, "Korean", state.ActiveScenarioId),
+                (saved.UserProfileId, saved.Language, saved.ScenarioId));
+            var messages = await db.ConversationChunks.AsNoTracking().Where(chunk => chunk.ConversationId == saved.Id)
+                .OrderBy(chunk => chunk.SentTime).ToListAsync();
+            Assert.Equal(["opening 1", "target-native-owner-a-0 좋아요", "reply 1"], messages.Select(chunk => chunk.Text));
+            Assert.Equal(85, messages[1].Comprehension);
+            Assert.Single(messages[1].GrammarCorrections);
+            Assert.All(messages, chunk => Assert.Equal(NativeSliceFixture.UserA, chunk.UserProfileId));
         }
 
         var exit = await conversation.ExitAsync();

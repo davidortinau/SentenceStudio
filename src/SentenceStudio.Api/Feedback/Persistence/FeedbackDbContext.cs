@@ -13,9 +13,8 @@ namespace SentenceStudio.Api.Feedback.Persistence;
 /// </para>
 /// <list type="bullet">
 /// <item>
-/// These rows never sync to a device. Adding them to <c>ApplicationDbContext</c> would enrol them
-/// in CoreSync, which provisions change-tracking for everything it owns — so a learner's device
-/// would begin replicating a server-side rate limiter.
+/// These rows never sync to a device. Keeping them out of <c>ApplicationDbContext</c> keeps them
+/// out of the synced tables, so a learner's device never replicates a server-side rate limiter.
 /// </item>
 /// <item>
 /// <c>ApplicationDbContext</c> is dual-provider and every migration added to it needs a

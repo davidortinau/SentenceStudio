@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
+using SentenceStudio.Native.Device.Library;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -7,11 +9,10 @@ using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 
 namespace SentenceStudio.Native.Device.Stores;
 
-// Find Duplicates on the device: the shared scan over the owner's rows, and merges made here at
-// once and queued as vocabulary.merge (the server runs the real merge and records the decision).
-// Keeping copies apart, undoing a decision and the AI's judgement are the server's: the sync
-// contract has no change for a device to ask for them yet (docs/native-review-backlog.md), so
-// they say so rather than pretend.
+// Find Duplicates on the device: the shared scan over the owner's rows; merges, copies kept apart,
+// Undo and the AI's calls made here at once and queued (vocabulary.merge, vocabulary.keepApart,
+// vocabulary.undoDecision): the server applies the same rules and its rows replace these on the
+// next pull (DeviceDuplicateDecisions).
 public sealed partial class DeviceLearningResourceStore
 {
     public Task<VocabularyDuplicateScanResult> FindDuplicateVocabularyGroupsAsync(
@@ -118,26 +119,83 @@ public sealed partial class DeviceLearningResourceStore
 
     public Task<bool> KeepDuplicatesApartAsync(
         IReadOnlyCollection<string> copyIds, VocabularyDuplicateDecider decidedBy, string? reason,
-        CancellationToken ct = default, string? userProfileId = null)
-    {
-        logger.LogWarning("Keeping duplicates apart is not available on the device data layer yet.");
-        return Task.FromResult(false);
-    }
+        CancellationToken ct = default, string? userProfileId = null) =>
+        WriteAsync(userProfileId, nameof(KeepDuplicatesApartAsync), false, (connection, transaction, owner) =>
+            DeviceDuplicateDecisions.KeepApartAsync(connection, transaction, logger, owner,
+                (copyIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)
+                    .Select(id => new SyncDuplicateCopy(id)).ToArray(),
+                decidedBy, reason, ct), ct);
 
-    public Task<bool> UndoDuplicateDecisionAsync(string decisionId, CancellationToken ct = default, string? userProfileId = null)
-    {
-        logger.LogWarning("Undoing a duplicate decision is not available on the device data layer yet.");
-        return Task.FromResult(false);
-    }
+    public Task<bool> UndoDuplicateDecisionAsync(string decisionId, CancellationToken ct = default, string? userProfileId = null) =>
+        string.IsNullOrWhiteSpace(decisionId)
+            ? Task.FromResult(false)
+            : WriteAsync(userProfileId, nameof(UndoDuplicateDecisionAsync), false, (connection, transaction, owner) =>
+                DeviceDuplicateDecisions.UndoAsync(connection, transaction, logger, owner, decisionId, ct), ct);
 
-    // Thrown, not an empty list: an empty list would read as "nothing for the AI to judge". The
-    // page reports the error after the rules' merges, which are already made.
     public Task<IReadOnlyList<VocabularyDuplicateAiGroup>> GetDuplicateGroupsForAiAsync(
         CancellationToken ct = default, string? userProfileId = null) =>
-        throw new NotSupportedException("Resolving duplicates with AI is not available on this device yet.");
+        ReadAsync<IReadOnlyList<VocabularyDuplicateAiGroup>>(userProfileId, nameof(GetDuplicateGroupsForAiAsync), [],
+            (connection, owner) => DeviceDuplicateDecisions.GroupsForAiAsync(connection, owner, ct), ct);
 
-    public Task<VocabularyDuplicateApplyResult> ApplyDuplicateResolutionAsync(
+    /// <summary>
+    /// The AI's sure calls applied here as the server applies them, each group in its own write
+    /// (a group that fails leaves the others made), and queued for the server; calls that are not
+    /// sure come back for the learner, untouched.
+    /// </summary>
+    public async Task<VocabularyDuplicateApplyResult> ApplyDuplicateResolutionAsync(
         IReadOnlyList<VocabularyDuplicateAiGroup> asked, IReadOnlyList<VocabularyDuplicateAiResult> results,
-        CancellationToken ct = default, string? userProfileId = null, IReadOnlyCollection<string>? keepers = null) =>
-        throw new NotSupportedException("Resolving duplicates with AI is not available on this device yet.");
+        CancellationToken ct = default, string? userProfileId = null, IReadOnlyCollection<string>? keepers = null)
+    {
+        var askedById = asked.ToDictionary(group => group.GroupId, StringComparer.Ordinal);
+        var chosen = keepers?.ToHashSet(StringComparer.Ordinal) ?? [];
+        var applied = new List<VocabularyDuplicateApplied>();
+        var needsYou = new List<VocabularyDuplicateAiResult>();
+        var refused = new List<(string DisplayTerm, string RefusalKey)>();
+        foreach (var result in results)
+        {
+            if (ct.IsCancellationRequested)
+                break;
+            var call = result.Call;
+            askedById.TryGetValue(call.GroupId, out var seen);
+            if (!call.IsSure)
+            {
+                needsYou.Add(result);
+                continue;
+            }
+            VocabularyDuplicateApplied? done;
+            string? refusal;
+            try
+            {
+                (done, refusal) = await WriteAsync<(VocabularyDuplicateApplied?, string?)>(userProfileId,
+                    nameof(ApplyDuplicateResolutionAsync), (null, "Vocabulary_MergeFailed"), async (connection, transaction, owner) =>
+                    {
+                        var group = (await ScanAsync(connection, transaction, owner, call.GroupId, ct).ConfigureAwait(false))
+                            .FirstOrDefault(found => found.NormalizedTerm == call.GroupId);
+                        if (seen is null || group is null || DeviceDuplicateDecisions.Changed(group, seen))
+                            return (null, "Vocabulary_DuplicatesChangedSinceAi");
+                        return await DeviceDuplicateDecisions.ApplyCallAsync(connection, transaction, logger, owner, group,
+                            call, chosen, ct).ConfigureAwait(false);
+                    }, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // The group's write rolled back whole; what earlier groups made is still reported.
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "AI duplicate resolution on the device: the group {Term} failed; nothing of it was made.",
+                    call.GroupId);
+                (done, refusal) = (null, "Vocabulary_MergeFailed");
+            }
+            if (done is not null)
+                applied.Add(done);
+            if (refusal is not null)
+                refused.Add((seen?.Term ?? call.GroupId, refusal));
+        }
+        logger.LogInformation(
+            "AI duplicate resolution on the device: {Applied} groups applied ({Removed} copies removed), {NeedsYou} for the learner, {Refused} refused.",
+            applied.Count, applied.Sum(item => item.RemovedCopies), needsYou.Count, refused.Count);
+        return new VocabularyDuplicateApplyResult(applied, needsYou, refused);
+    }
 }

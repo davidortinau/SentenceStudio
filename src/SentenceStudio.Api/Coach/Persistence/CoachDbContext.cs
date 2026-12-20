@@ -10,7 +10,7 @@ namespace SentenceStudio.Api.Coach.Persistence;
 /// <remarks>
 /// This context is deliberately separate from <c>ApplicationDbContext</c>:
 /// <list type="bullet">
-/// <item>Coach state never syncs to a device, so it must not join the CoreSync entity set.</item>
+/// <item>Coach state never syncs to a device, so it must not join the synced tables.</item>
 /// <item>It must not produce mobile SQLite migrations — its migrations are PostgreSQL-only.</item>
 /// <item>Its retention and deletion rules are independent of learner learning data.</item>
 /// </list>

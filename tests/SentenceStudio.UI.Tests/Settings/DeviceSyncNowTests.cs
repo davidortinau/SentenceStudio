@@ -188,7 +188,7 @@ public sealed class DeviceSyncNowTests
         {
             var status = Services.GetRequiredService<DeviceSyncStatus>();
             var owner = Services.GetRequiredService<SentenceStudio.Abstractions.IPreferencesService>()
-                .Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+                .Get(SentenceStudio.WebUI.Pages.Auth.ActiveProfileIdKey, string.Empty);
             status.Started(owner);
             await Task.Yield();
             if (Fails)

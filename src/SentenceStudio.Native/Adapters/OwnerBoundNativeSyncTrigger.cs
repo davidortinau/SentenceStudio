@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Adapters;
 /// Runs the source app's fire-and-forget repository sync triggers inside a
 /// revocable readiness lease for the published, signed-in device owner.
 /// <see cref="OwnerBoundNativeSyncBearerHandler"/> still checks the lease,
-/// profile pointer, and JWT owner on every CoreSync send, so a sign-out or
+/// profile pointer, and JWT owner on every sync send, so a sign-out or
 /// owner switch during the run stops further requests. Without a published
 /// owner, a matching profile pointer, and a signed-in session, the trigger is
 /// skipped and nothing is sent.
@@ -82,7 +82,7 @@ public sealed class OwnerBoundNativeSyncTrigger(
         if (string.IsNullOrWhiteSpace(owner)
             || !auth.IsSignedIn
             || !string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
         {
             logger.LogDebug("Background sync skipped: no verified device owner.");

@@ -55,12 +55,18 @@ public sealed record AdminSyncTableHealth(
     string? NewestChangeField,
     DateTime? NewestChangeUtc);
 
-/// <summary>A device store bound to a learner, with CoreSync change numbers and no times.</summary>
+/// <summary>A device that pushed for a learner. Mirrors the API's <c>AdminSyncDevice</c>.</summary>
 public sealed record AdminSyncDevice(
-    string StoreId,
-    long? DownloadedThroughVersion,
-    long? UploadedThroughVersion,
-    long? ChangesBehind);
+    string DeviceId,
+    DateTime FirstPushUtc,
+    DateTime LastPushUtc,
+    long ChangesApplied);
+
+/// <summary>One entry of a learner's sync change log. Mirrors the API's <c>AdminSyncRecentChange</c>.</summary>
+public sealed record AdminSyncRecentChange(string Table, string RowId, long Version, bool Deleted);
+
+/// <summary>A pushed change the server applied. Mirrors the API's <c>AdminSyncRecentPush</c>.</summary>
+public sealed record AdminSyncRecentPush(string DeviceId, string Kind, DateTime AppliedAtUtc);
 
 /// <summary>What <c>GET /api/admin/sync-health/learners/{id}</c> reports.</summary>
 public sealed record AdminSyncHealthLearner(
@@ -69,6 +75,8 @@ public sealed record AdminSyncHealthLearner(
     DateTime? NewestChangeUtc,
     IReadOnlyList<AdminSyncDevice> Devices,
     long? ServerChangeVersion,
+    IReadOnlyList<AdminSyncRecentChange> RecentChanges,
+    IReadOnlyList<AdminSyncRecentPush> RecentPushes,
     IReadOnlyList<string> NotRecorded);
 
 /// <summary>What <c>GET /api/admin/sync-health/app</c> reports.</summary>
@@ -77,15 +85,16 @@ public sealed record AdminSyncHealthApp(
     string? LatestMigration,
     int AppliedMigrations,
     int PendingMigrations,
-    long? ServerChangeVersion,
-    long? OldestChangeVersion);
+    long DevicesSeen,
+    long LearnersSyncing,
+    DateTime? LastPushUtc);
 
 /// <summary>The sync health wire codes. Mirrors the API's <c>AdminSyncTableStatus</c> and <c>AdminSyncNotRecorded</c>.</summary>
 public static class AdminSyncCodes
 {
     public const string TableCounted = "counted";
     public const string TableNoOwner = "no_owner";
-    public const string NotRecordedLastSyncTime = "last_sync_time";
+    public const string NotRecordedLastPullTime = "last_pull_time";
     public const string NotRecordedRefusedRows = "refused_rows";
 }
 

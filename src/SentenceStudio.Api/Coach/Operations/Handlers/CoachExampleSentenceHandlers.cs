@@ -121,7 +121,7 @@ public sealed class CoachExampleSentenceStore
 
     /// <summary>
     /// True when the learner already has this sentence on the word, compared the way the rest of
-    /// the app compares sentences (<see cref="ExampleSentenceRepository.NormalizeForDedup"/>:
+    /// the app compares sentences (<see cref="ExampleSentenceRules.NormalizeForDedup"/>:
     /// spacing, wrapping quotes and case ignored). <paramref name="exceptSentenceId"/> leaves out
     /// the sentence being changed.
     /// </summary>
@@ -129,12 +129,12 @@ public sealed class CoachExampleSentenceStore
         string userProfileId, string wordId, string targetSentence, CancellationToken ct,
         string? exceptSentenceId = null)
     {
-        var wanted = ExampleSentenceRepository.NormalizeForDedup(targetSentence);
+        var wanted = ExampleSentenceRules.NormalizeForDedup(targetSentence);
         var existing = await _db.ExampleSentences.AsNoTracking().OwnedBy(userProfileId)
             .Where(e => e.VocabularyWordId == wordId && e.Id != exceptSentenceId)
             .Select(e => e.TargetSentence)
             .ToListAsync(ct).ConfigureAwait(false);
-        return existing.Any(s => ExampleSentenceRepository.NormalizeForDedup(s) == wanted);
+        return existing.Any(s => ExampleSentenceRules.NormalizeForDedup(s) == wanted);
     }
 
     /// <summary>True when the learner has any sentence on the word.</summary>

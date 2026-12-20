@@ -58,7 +58,7 @@ public sealed partial class DeviceLearningResourceStore
                     .ConfigureAwait(false);
                 if (filterLanguages is { Count: > 0 })
                     list = list.Where(resource => filterLanguages.Contains(resource.Language)).ToList();
-                return LearningResourceRepository.OrderResourcesSmartFirst(list);
+                return LearningResourceRules.OrderResourcesSmartFirst(list);
             }, default);
 
     public Task<bool> StarterResourceExistsAsync(string? targetLanguage = null, string? userProfileId = null) =>

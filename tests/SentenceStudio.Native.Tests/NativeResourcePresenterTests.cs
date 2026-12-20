@@ -659,7 +659,7 @@ public sealed class NativeResourcePresenterTests
     }
 
     [Fact]
-    public async Task StaleCoreSyncFields_ConflictPreservesDraftAndReloadResetsSnapshot()
+    public async Task StaleSyncedFields_ConflictPreservesDraftAndReloadResetsSnapshot()
     {
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);

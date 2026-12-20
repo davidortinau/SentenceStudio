@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Net.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
@@ -749,7 +748,7 @@ public sealed partial class NativeQuizPresenter(
         && userScope.TryGetUserProfileId(out var active)
         && string.Equals(active, userId, StringComparison.Ordinal)
         && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             userId, StringComparison.Ordinal);
 
     private void ResetDifferentLaunch(NativeQuizLaunch next)

@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Plans;
-using SentenceStudio.Data;
 using SentenceStudio.Native.Device.Plans;
 using SentenceStudio.Services.Plans;
 
@@ -14,9 +13,8 @@ namespace SentenceStudio.Native;
 /// because deterministic plan item IDs can coincide across owners.
 /// </summary>
 /// <remarks>
-/// A head that registers the device data layer (<see cref="DevicePlanRegistration.AddDevicePlanStores"/>)
-/// gets a lease on <see cref="DevicePlanService"/>, with no EF context; otherwise the lease holds
-/// EF's <see cref="PlanService"/> and its context.
+/// The heads register the device data layer (<see cref="DevicePlanRegistration.AddDevicePlanStores"/>),
+/// so a lease is on <see cref="DevicePlanService"/>.
 /// </remarks>
 public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
 {
@@ -36,7 +34,7 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
                     date.UserLocalDate, dayStartUtc);
             }
 
-            return services.GetRequiredService<EfPlanLeaseSource>()
+            return services.GetRequiredService<INativePlanLeaseSource>()
                 .Create(scope, new FixedOwnerScope(owner), date, dayStartUtc);
         }
         catch
@@ -59,42 +57,24 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
 }
 
 /// <summary>
-/// The EF build's plan service for a lease, registered by <c>AddEfNativeSliceData</c>. A registered type,
-/// not inline code in the factory, so the device build references no EF (docs/nativeaot-phase5.md).
+/// Makes a lease for a host without the device plan stores: the tests' EF fixture
+/// (tests/SentenceStudio.Native.EfTestSupport). No app registers one.
 /// </summary>
-internal sealed class EfPlanLeaseSource
+internal interface INativePlanLeaseSource
 {
-    public NativePlanLease Create(IServiceScope scope, IUserScopeProvider owner, IPlanDateContext date,
-        DateTime dayStartUtc)
-    {
-        var services = scope.ServiceProvider;
-        var db = services.GetRequiredService<ApplicationDbContext>();
-        var plan = new PlanService(
-            db,
-            owner,
-            date,
-            services.GetRequiredService<IDeterministicPlanGenerator>(),
-            services.GetRequiredService<IPlanCopyProvider>(),
-            services.GetRequiredService<ILogger<PlanService>>(),
-            services.GetService<ILlmPlanGenerator>());
-        return new NativePlanLease(scope, db, plan, plan.GenerateNativeTodayAsync, date.UserLocalDate, dayStartUtc);
-    }
+    NativePlanLease Create(IServiceScope scope, IUserScopeProvider owner, IPlanDateContext date, DateTime dayStartUtc);
 }
 
 internal sealed class NativePlanLease(
     IServiceScope scope,
-    ApplicationDbContext? db,
+    object? dataContext,
     IPlanService plan,
     Func<CancellationToken, Task<TodaysPlanDto>> generateNativeToday,
     DateOnly localDate,
     DateTime dayStartUtc) : IDisposable
 {
-    /// <summary>The EF context of the EF build; null on the device build.</summary>
-    public ApplicationDbContext? Database => db;
-
-    /// <summary>The EF context, or a clear error on the device build, which has none.</summary>
-    public ApplicationDbContext RequireDatabase() =>
-        db ?? throw new NotSupportedException("This plan lease is on the device database, which has no EF context.");
+    /// <summary>A data context the lease's source holds for its scope; null on the device data layer.</summary>
+    public object? DataContext => dataContext;
 
     public IPlanService Service => plan;
     public DateOnly LocalDate => localDate;

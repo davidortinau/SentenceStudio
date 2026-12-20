@@ -333,7 +333,7 @@ public sealed class PlanServiceCoachRevisionLoggingPrivacyTests : IDisposable
         root.Should().NotBeNull();
 
         var path = Path.Combine(
-            root!.FullName, "src", "SentenceStudio.Shared", "Services", "Plans", "PlanService.cs");
+            root!.FullName, "src", "SentenceStudio.Data.Ef", "Services", "Plans", "PlanService.cs");
         File.Exists(path).Should().BeTrue(path);
 
         var offenders = File.ReadAllLines(path)
@@ -377,7 +377,7 @@ public sealed class PlanServiceCoachRevisionLoggingPrivacyTests : IDisposable
         }
 
         var source = File.ReadAllText(Path.Combine(
-            root!.FullName, "src", "SentenceStudio.Shared", "Services", "Plans", "PlanService.cs"));
+            root!.FullName, "src", "SentenceStudio.Data.Ef", "Services", "Plans", "PlanService.cs"));
 
         string[] sites =
         [

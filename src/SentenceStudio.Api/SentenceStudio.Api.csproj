@@ -18,8 +18,6 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="CoreSync.Http.Server" />
-    <PackageReference Include="CoreSync.PostgreSQL" />
     <PackageReference Include="ElevenLabs-DotNet" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
@@ -47,6 +45,7 @@
     <ProjectReference Include="..\SentenceStudio.Domain\SentenceStudio.Domain.csproj" />
     <ProjectReference Include="..\SentenceStudio.Contracts\SentenceStudio.Contracts.csproj" />
     <ProjectReference Include="..\SentenceStudio.Shared\SentenceStudio.Shared.csproj" />
+    <ProjectReference Include="..\SentenceStudio.Data.Ef\SentenceStudio.Data.Ef.csproj" />
     <ProjectReference Include="..\SentenceStudio.ServiceDefaults\SentenceStudio.ServiceDefaults.csproj" />
   </ItemGroup>
 

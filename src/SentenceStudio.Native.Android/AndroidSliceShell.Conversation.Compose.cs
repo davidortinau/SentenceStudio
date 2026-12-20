@@ -27,6 +27,8 @@ internal sealed partial class AndroidSliceShell
     private bool _conversationLanguageMenuOpen;
     private bool _conversationScenarioMenuOpen;
     private bool _conversationPaceMenuOpen;
+    /// <summary>The earlier conversation a delete is being confirmed for.</summary>
+    private NativeConversationHistoryItem? _conversationPendingDelete;
     private int _conversationDraftVersion = -1;
     private FocusRequester? _conversationFocus;
     /// <summary>
@@ -77,6 +79,7 @@ internal sealed partial class AndroidSliceShell
         _conversationLanguageMenuOpen = false;
         _conversationScenarioMenuOpen = false;
         _conversationPaceMenuOpen = false;
+        _conversationPendingDelete = null;
         _conversationRefocus = false;
         _conversationDraftVersion = -1;
         ConversationDraft.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
@@ -112,6 +115,8 @@ internal sealed partial class AndroidSliceShell
             _conversationScenarioMenuOpen = false;
         if (!state.IsVoiceOn)
             _conversationPaceMenuOpen = false;
+        if (state.History is null)
+            _conversationPendingDelete = null;
         if (state.DraftVersion != _conversationDraftVersion)
         {
             _conversationDraftVersion = state.DraftVersion;
@@ -174,14 +179,17 @@ internal sealed partial class AndroidSliceShell
             });
             return page;
         }
-        header.Actions = state.Phase == NativePhase.Ready && !state.Scenarios.IsDefaultOrEmpty
-            ? new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
-            {
-                ConversationScenarioMenu(state, palette),
-                ConversationLanguageMenu(state, palette),
-            }
-            : ConversationLanguageMenu(state, palette);
+        var actions = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically);
+        if (state.Phase == NativePhase.Ready && !state.Scenarios.IsDefaultOrEmpty)
+            actions.Add(ConversationScenarioMenu(state, palette));
+        actions.Add(ConversationLanguageMenu(state, palette));
+        actions.Add(ConversationHistoryButton(state, palette));
+        header.Actions = actions;
         page.Add(header);
+        if (state.History is { } history)
+            page.Add(ConversationHistorySheet(history, palette));
+        if (_conversationPendingDelete is { } pending)
+            page.Add(ConversationDeleteDialog(pending));
         if (state.Phase is NativePhase.Loading or NativePhase.Idle)
         {
             page.Add(new Column(Arrangement.SpacedBy(12), Alignment.Horizontal.CenterHorizontally)
@@ -308,6 +316,150 @@ internal sealed partial class AndroidSliceShell
             menu.Add(item);
         }
         return new Box { button, menu };
+    }
+
+    // ---- Earlier conversations ----
+
+    private ComposableNode ConversationHistoryButton(NativeConversationState state, AndroidVisualPalette palette)
+    {
+        var label = Localize(NativeConversationText.History);
+        var button = new IconButton(
+            () => ConversationCommand((presenter, token) => presenter.OpenHistoryAsync(token)),
+            enabled: state.CanOpenHistory)
+        {
+            Modifier = Modifier.TestTag(NativeConversationAccess.History)
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        button.Add(new Icon(Resource.Drawable.ic_history, null)
+        {
+            Modifier = Modifier.Size(22),
+            Tint = state.CanOpenHistory ? palette.Primary : palette.SecondaryText,
+        });
+        return button;
+    }
+
+    /// <summary>
+    /// The earlier conversations in the chat's language, in a Material 3 bottom sheet: tap one to
+    /// continue it, its delete button asks first. Dismissing the sheet closes it.
+    /// </summary>
+    private ComposableNode ConversationHistorySheet(NativeConversationHistory history, AndroidVisualPalette palette)
+    {
+        var sheet = new ModalBottomSheet(
+            onDismissRequest: () => ConversationCommand((presenter, token) => presenter.CloseHistoryAsync(token)))
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(NativeConversationAccess.HistoryList)),
+        };
+        // Its own scroll state: the chat behind it keeps the quiz scroll.
+        var content = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().VerticalScroll(_detailsScroll)
+                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: AndroidVisualTheme.CardPadding),
+        };
+        var done = new TextButton(
+            () => ConversationCommand((presenter, token) => presenter.CloseHistoryAsync(token)), enabled: true)
+        {
+            Modifier = Modifier.TestTag(NativeConversationAccess.HistoryDone),
+        };
+        done.Add(new Text(Localize(NativeConversationText.Done)));
+        content.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth(),
+            Heading(Localize(NativeConversationText.History), palette, 22,
+                Modifier.Weight(1f).Semantics(semantics => semantics.Heading())),
+            done,
+        });
+        if (history.ErrorKey is { } error)
+            content.Add(StatusAlert(Localize(error), palette, error: true,
+                automationId: NativeConversationAccess.HistoryError));
+        if (history.IsLoading)
+            content.Add(new CircularProgressIndicator
+            {
+                Modifier = Modifier.Size(28).TestTag(NativeConversationAccess.HistoryLoading),
+            });
+        else if (history.Items.IsDefaultOrEmpty)
+            content.Add(new Text(Localize(NativeConversationText.HistoryEmpty))
+            {
+                Modifier = Modifier.TestTag(NativeConversationAccess.HistoryEmpty),
+                Color = palette.SecondaryText,
+            });
+        else
+            foreach (var item in history.Items)
+                content.Add(ConversationHistoryRow(item, palette));
+        sheet.Add(content);
+        return sheet;
+    }
+
+    private ComposableNode ConversationHistoryRow(NativeConversationHistoryItem item, AndroidVisualPalette palette)
+    {
+        var name = item.Name(Localize);
+        var detail = item.Detail(Localize, TimeZoneInfo.Local);
+        var label = item.IsCurrent ? $"{name}, {detail}, {item.Preview}"
+            : $"{string.Format(CultureInfo.CurrentCulture, Localize(NativeConversationText.ResumeNamed), name)}, {detail}, {item.Preview}";
+        var details = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.Weight(1f).TestTag(item.AccessibilityId)
+                .Clickable(() =>
+                {
+                    if (!item.IsCurrent)
+                        ConversationCommand((presenter, token) => presenter.ResumeAsync(item.Id, token));
+                })
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(label);
+                    semantics.Role(SemanticsRole.Button);
+                    semantics.Selected(item.IsCurrent);
+                }),
+            new Text(name) { Color = palette.Text, FontSize = new Sp(17), FontWeight = FontWeight.SemiBold, MaxLines = 1 },
+            new Text(detail) { Color = palette.SecondaryText, FontSize = new Sp(13), MaxLines = 1 },
+            new Text(item.Preview) { Color = palette.SecondaryText, FontSize = new Sp(15), MaxLines = 2 },
+        };
+        var deleteLabel = string.Format(CultureInfo.CurrentCulture, Localize(NativeConversationText.DeleteNamed), name);
+        var delete = new IconButton(() => Publish(() => _conversationPendingDelete = item), enabled: true)
+        {
+            Modifier = Modifier.TestTag(item.DeleteId)
+                .Semantics(semantics => semantics.ContentDescription(deleteLabel)),
+        };
+        delete.Add(new Icon(Icons.Default.Delete, null) { Modifier = Modifier.Size(22), Tint = palette.Danger });
+        var surface = new Surface
+        {
+            Modifier = Modifier.FillMaxWidth()
+                .Border(item.IsCurrent ? 2 : 1, item.IsCurrent ? palette.Primary : palette.Border, AndroidVisualTheme.CardRadius),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
+            details,
+            delete,
+        });
+        return surface;
+    }
+
+    private ComposableNode ConversationDeleteDialog(NativeConversationHistoryItem pending)
+    {
+        void Cancel() => Publish(() => _conversationPendingDelete = null);
+        var confirm = new TextButton(() =>
+        {
+            Publish(() => _conversationPendingDelete = null);
+            ConversationCommand((presenter, token) => presenter.DeleteHistoryAsync(pending.Id, token));
+        }, enabled: true)
+        {
+            Modifier = Modifier.TestTag(NativeConversationAccess.HistoryDeleteConfirm),
+        };
+        confirm.Add(new Text(Localize(NativeConversationText.Delete)));
+        var cancel = new TextButton(Cancel, enabled: true)
+        {
+            Modifier = Modifier.TestTag(NativeConversationAccess.HistoryDeleteCancel),
+        };
+        cancel.Add(new Text(Localize(NativeConversationText.Cancel)));
+        return new AndroidX.Compose.AlertDialog(Cancel)
+        {
+            Title = new Text(Localize(NativeConversationText.DeleteConfirm)),
+            Text = new Text(pending.Name(Localize)),
+            ConfirmButton = confirm,
+            DismissButton = cancel,
+        };
     }
 
     private ComposableNode ConversationBubble(NativeConversationMessage message, AndroidVisualPalette palette)

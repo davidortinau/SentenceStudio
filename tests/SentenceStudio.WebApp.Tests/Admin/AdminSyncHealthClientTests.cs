@@ -17,14 +17,16 @@ public sealed class AdminSyncHealthClientTests
     public async Task The_app_read_returns_what_the_API_says_and_asks_once()
     {
         _api.Answer(HttpStatusCode.OK,
-            """{"apiVersion":"1.2.3+abc","latestMigration":"20261115_X","appliedMigrations":9,"pendingMigrations":0,"serverChangeVersion":120,"oldestChangeVersion":4}""");
+            """{"apiVersion":"1.2.3+abc","latestMigration":"20261115_X","appliedMigrations":9,"pendingMigrations":0,"devicesSeen":3,"learnersSyncing":2,"lastPushUtc":"2026-12-20T17:00:00Z"}""");
 
         var result = await Client().GetSyncHealthAppAsync();
 
         result.IsOk.Should().BeTrue();
         result.Value!.ApiVersion.Should().Be("1.2.3+abc");
         result.Value.LatestMigration.Should().Be("20261115_X");
-        result.Value.ServerChangeVersion.Should().Be(120);
+        result.Value.DevicesSeen.Should().Be(3);
+        result.Value.LearnersSyncing.Should().Be(2);
+        result.Value.LastPushUtc.Should().Be(new DateTime(2026, 12, 20, 17, 0, 0, DateTimeKind.Utc));
         _api.Paths.Should().Equal("/api/admin/sync-health/app");
     }
 
@@ -79,16 +81,18 @@ public sealed class AdminSyncHealthClientTests
     }
 
     [Fact]
-    public async Task A_learners_health_reads_tables_devices_and_what_is_not_recorded()
+    public async Task A_learners_health_reads_tables_devices_changes_pushes_and_what_is_not_recorded()
     {
         _api.Answer(HttpStatusCode.OK, """
             {"learner":{"profileId":"p1","displayName":"A","email":"a@x.test"},
              "tables":[{"table":"VocabularyWord","status":"counted","rowCount":3,"newestChangeField":"UpdatedAt","newestChangeUtc":"2026-11-11T08:00:00Z"},
                        {"table":"Challenge","status":"no_owner","rowCount":null,"newestChangeField":null,"newestChangeUtc":null}],
              "newestChangeUtc":"2026-11-11T08:00:00Z",
-             "devices":[{"storeId":"abc","downloadedThroughVersion":10,"uploadedThroughVersion":null,"changesBehind":2}],
+             "devices":[{"deviceId":"abc","firstPushUtc":"2026-12-19T08:00:00Z","lastPushUtc":"2026-12-20T08:00:00Z","changesApplied":2}],
              "serverChangeVersion":12,
-             "notRecorded":["last_sync_time","refused_rows"]}
+             "recentChanges":[{"table":"VocabularyWord","rowId":"w1","version":12,"deleted":true}],
+             "recentPushes":[{"deviceId":"abc","kind":"vocabulary.mark","appliedAtUtc":"2026-12-20T08:00:00Z"}],
+             "notRecorded":["last_pull_time","refused_rows"]}
             """);
 
         var result = await Client().GetSyncHealthLearnerAsync("p/1");
@@ -96,9 +100,11 @@ public sealed class AdminSyncHealthClientTests
         result.IsOk.Should().BeTrue();
         result.Value!.Tables[0].RowCount.Should().Be(3);
         result.Value.Tables[1].Status.Should().Be(AdminSyncCodes.TableNoOwner);
-        result.Value.Devices.Single().ChangesBehind.Should().Be(2);
+        result.Value.Devices.Single().ChangesApplied.Should().Be(2);
+        result.Value.RecentChanges.Single().Deleted.Should().BeTrue();
+        result.Value.RecentPushes.Single().Kind.Should().Be("vocabulary.mark");
         result.Value.NotRecorded.Should().Equal(
-            AdminSyncCodes.NotRecordedLastSyncTime, AdminSyncCodes.NotRecordedRefusedRows);
+            AdminSyncCodes.NotRecordedLastPullTime, AdminSyncCodes.NotRecordedRefusedRows);
         _api.Paths.Should().Equal("/api/admin/sync-health/learners/p%2F1");
     }
 

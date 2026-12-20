@@ -28,12 +28,12 @@ public static class NumberMasteryFold
 
     /// <summary>
     /// The learner's first mastery row for a bucket, under the ID every client builds for it
-    /// (<see cref="NumberSyncIdentity.MasteryId"/>), so practice from every device lands in one row.
+    /// (<see cref="NumberSyncIds.MasteryId"/>), so practice from every device lands in one row.
     /// </summary>
     public static NumberMasteryProgress NewProgress(string userProfileId, string languageCode, string contextCode,
         string? counterId, NumberSystem system, string bucket, DateTime dueDate) => new()
     {
-        Id = NumberSyncIdentity.MasteryId(userProfileId, languageCode, contextCode, counterId, system, bucket),
+        Id = NumberSyncIds.MasteryId(userProfileId, languageCode, contextCode, counterId, system, bucket),
         UserProfileId = userProfileId,
         LanguageCode = languageCode,
         ContextCode = contextCode,

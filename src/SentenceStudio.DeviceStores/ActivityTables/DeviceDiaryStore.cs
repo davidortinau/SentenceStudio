@@ -47,7 +47,7 @@ public sealed class DeviceDiaryStore(
             .ConfigureAwait(false);
         if (connection is null)
             return null;
-        return await ByDayAsync(connection, null, owner, DiaryEntryRepository.NormalizeEntryDate(date), language,
+        return await ByDayAsync(connection, null, owner, DiaryEntryRules.NormalizeEntryDate(date), language,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -75,7 +75,7 @@ public sealed class DeviceDiaryStore(
         var saved = await database.WriteAsync(async (connection, transaction) =>
         {
             var now = DateTime.UtcNow;
-            var day = DiaryEntryRepository.NormalizeEntryDate(entry.EntryDate);
+            var day = DiaryEntryRules.NormalizeEntryDate(entry.EntryDate);
             DiaryEntry? existing = null;
             if (!string.IsNullOrEmpty(entry.Id))
             {
@@ -101,7 +101,7 @@ public sealed class DeviceDiaryStore(
                 PromptText = entry.PromptText,
                 PromptHint = entry.PromptHint,
                 Content = content,
-                WordCount = DiaryEntryRepository.CountWords(content, entry.Language),
+                WordCount = DiaryEntryRules.CountWords(content, entry.Language),
                 WordGoal = entry.WordGoal,
                 FeedbackRecommended = existing?.FeedbackRecommended,
                 FeedbackNotes = existing?.FeedbackNotes,

@@ -88,20 +88,20 @@ public sealed class StudyBoardTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var t0 = new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
 
-        var first = await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r2", "r1"], "k1", t0);
-        await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r3"], null, t0.AddMinutes(5));
-        var again = await StudyDayData.RecordSelfStudyAsync(db, Owner, ["r1", "r2", " r1 "], "k1", t0.AddMinutes(10));
-        await StudyDayData.RecordSelfStudyAsync(db, Other, ["theirs"], null, t0.AddMinutes(20));
+        var first = await StudyDayQueries.RecordSelfStudyAsync(db, Owner, ["r2", "r1"], "k1", t0);
+        await StudyDayQueries.RecordSelfStudyAsync(db, Owner, ["r3"], null, t0.AddMinutes(5));
+        var again = await StudyDayQueries.RecordSelfStudyAsync(db, Owner, ["r1", "r2", " r1 "], "k1", t0.AddMinutes(10));
+        await StudyDayQueries.RecordSelfStudyAsync(db, Other, ["theirs"], null, t0.AddMinutes(20));
 
         again!.Value.Entry.Id.Should().Be(first!.Value.Entry.Id, "the same combination in any order is one row");
         again.Value.Entry.Id.Should().Be(SyncIds.SelfStudyRecent(Owner, "Korean", ["r1", "r2"], "k1"));
-        var mine = await StudyDayData.ReadRecentInTargetLanguageAsync(db, Owner, 10);
+        var mine = await StudyDayQueries.ReadRecentInTargetLanguageAsync(db, Owner, 10);
         mine.Select(row => (string.Join(",", row.ResourceIds), row.SkillId)).Should().Equal(("r1,r2", "k1"), ("r3", (string?)null));
         mine[0].LastStudiedAt.Should().Be(t0.AddMinutes(10));
         (await db.SelfStudyRecents.AsNoTracking().Where(row => row.UserProfileId == Owner).CountAsync()).Should().Be(2);
-        (await StudyDayData.ReadRecentInTargetLanguageAsync(db, Other, 10)).Should().ContainSingle()
+        (await StudyDayQueries.ReadRecentInTargetLanguageAsync(db, Other, 10)).Should().ContainSingle()
             .Which.ResourceIds.Should().Equal("theirs");
-        (await StudyDayData.ReadRecentAsync(db, Owner, "Spanish", 10)).Should().BeEmpty("Recent is per language");
+        (await StudyDayQueries.ReadRecentAsync(db, Owner, "Spanish", 10)).Should().BeEmpty("Recent is per language");
     }
 
     [Fact]
@@ -113,11 +113,11 @@ public sealed class StudyBoardTests
         await db.UserProfiles.Where(profile => profile.Id == Other)
             .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.TargetLanguage, string.Empty));
 
-        (await StudyDayData.RecordSelfStudyAsync(db, Owner, [], "  ", DateTime.UtcNow)).Should().BeNull();
-        (await StudyDayData.RecordSelfStudyAsync(db, Other, ["r1"], null, DateTime.UtcNow)).Should().BeNull();
-        (await StudyDayData.RecordSelfStudyAsync(db, "nobody", ["r1"], null, DateTime.UtcNow)).Should().BeNull();
+        (await StudyDayQueries.RecordSelfStudyAsync(db, Owner, [], "  ", DateTime.UtcNow)).Should().BeNull();
+        (await StudyDayQueries.RecordSelfStudyAsync(db, Other, ["r1"], null, DateTime.UtcNow)).Should().BeNull();
+        (await StudyDayQueries.RecordSelfStudyAsync(db, "nobody", ["r1"], null, DateTime.UtcNow)).Should().BeNull();
         (await db.SelfStudyRecents.CountAsync()).Should().Be(0);
-        var absent = () => StudyDayData.RecordSelfStudyAsync(db, "", ["r1"], null, DateTime.UtcNow);
+        var absent = () => StudyDayQueries.RecordSelfStudyAsync(db, "", ["r1"], null, DateTime.UtcNow);
         await absent.Should().ThrowAsync<ArgumentException>("an absent owner is never written for");
     }
 
@@ -146,11 +146,11 @@ public sealed class StudyBoardTests
         Change(Other, theirs[0].Id, VocabularyStage.New, VocabularyStage.Known, dayStart.AddHours(1));
         await db.SaveChangesAsync();
 
-        (await StudyDayData.ReadTodayAsync(db, Owner, dayStart)).Should().Be(new StudyDayCounts(1, 1));
-        (await StudyDayData.ReadTodayAsync(db, Other, dayStart)).Should().Be(new StudyDayCounts(1, 1));
+        (await StudyDayQueries.ReadTodayAsync(db, Owner, dayStart)).Should().Be(new StudyDayCounts(1, 1));
+        (await StudyDayQueries.ReadTodayAsync(db, Other, dayStart)).Should().Be(new StudyDayCounts(1, 1));
         await db.UserProfiles.Where(profile => profile.Id == Owner)
             .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.TargetLanguage, "Spanish"));
-        (await StudyDayData.ReadTodayAsync(db, Owner, dayStart)).HasStudied.Should().BeFalse("the Korean words are not Spanish's");
+        (await StudyDayQueries.ReadTodayAsync(db, Owner, dayStart)).HasStudied.Should().BeFalse("the Korean words are not Spanish's");
     }
 
     [Fact]
@@ -327,8 +327,8 @@ public sealed class StudyBoardTests
         {
             // Written by another client (an iOS device, through sync): the same table and rule.
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await StudyDayData.RecordSelfStudyAsync(db, Owner, [resource], null, DateTime.UtcNow.AddDays(-1));
-            await StudyDayData.RecordSelfStudyAsync(db, Other, [fixture.ResourceOf(Other)], null, DateTime.UtcNow);
+            await StudyDayQueries.RecordSelfStudyAsync(db, Owner, [resource], null, DateTime.UtcNow.AddDays(-1));
+            await StudyDayQueries.RecordSelfStudyAsync(db, Other, [fixture.ResourceOf(Other)], null, DateTime.UtcNow);
         }
         var key = StudyBoardKey(SyncIds.SelfStudyRecent(Owner, "Korean", [resource], null));
         var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();

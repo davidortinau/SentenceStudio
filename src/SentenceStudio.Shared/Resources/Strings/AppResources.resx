@@ -4289,9 +4289,9 @@ For example: {0} ...</value>
     <value>API base URL</value>
     <comment>API base URL label</comment>
   </data>
-  <data name="DebugHealth_CoreSync" xml:space="preserve">
-    <value>CoreSync</value>
-    <comment>CoreSync section title</comment>
+  <data name="DebugHealth_Sync" xml:space="preserve">
+    <value>Sync</value>
+    <comment>Sync section title</comment>
   </data>
   <data name="DebugHealth_SyncServiceRegistered" xml:space="preserve">
     <value>Sync service registered</value>
@@ -8746,5 +8746,38 @@ For example: {0} ...</value>
   </data>
   <data name="NativeCommon_Unavailable" xml:space="preserve">
     <value>Unavailable</value>
+  </data>
+  <data name="Conversation_History" xml:space="preserve">
+    <value>Earlier conversations</value>
+  </data>
+  <data name="Conversation_HistoryEmpty" xml:space="preserve">
+    <value>No earlier conversations in this language yet. A conversation is saved once you send a message.</value>
+  </data>
+  <data name="Conversation_HistoryLoadFailed" xml:space="preserve">
+    <value>Earlier conversations could not be loaded. Try again.</value>
+  </data>
+  <data name="Conversation_HistoryCurrent" xml:space="preserve">
+    <value>Open now</value>
+  </data>
+  <data name="Conversation_MessageCount" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="Conversation_SaveFailed" xml:space="preserve">
+    <value>This conversation could not be saved. Your messages are still here and are saved again with your next message.</value>
+  </data>
+  <data name="Conversation_ResumeFailed" xml:space="preserve">
+    <value>That conversation could not be opened. It may have been deleted on another device.</value>
+  </data>
+  <data name="Conversation_DeleteConfirm" xml:space="preserve">
+    <value>Delete this conversation? It is removed from all your devices.</value>
+  </data>
+  <data name="Conversation_DeleteFailed" xml:space="preserve">
+    <value>The conversation could not be deleted. Try again.</value>
+  </data>
+  <data name="Conversation_DeleteNamed" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="Conversation_ResumeNamed" xml:space="preserve">
+    <value>Continue {0}</value>
   </data>
 </root>

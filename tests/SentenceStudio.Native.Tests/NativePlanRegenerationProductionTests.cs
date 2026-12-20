@@ -1,5 +1,4 @@
 using System.Reflection;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -11,7 +10,6 @@ using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 using PostgresMigration = SentenceStudio.Shared.Migrations.ArchiveDisplacedPlanItems;
-using SqliteMigration = SentenceStudio.Shared.Migrations.Sqlite.ArchiveDisplacedPlanItems;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -24,46 +22,29 @@ public sealed class NativePlanRegenerationProductionTests
         LocalDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     [Fact]
-    public void BothProviderMigrationsAreDiscoverableAndFilterOnlyActiveItems()
+    public void TheMigrationIsDiscoverableAndFiltersOnlyActiveItems()
     {
-        foreach (var (migration, filter, columnType) in new (Migration, string, string)[]
-        {
-            (new PostgresMigration(), "\"IsArchived\" = FALSE", "boolean"),
-            (new SqliteMigration(), "\"IsArchived\" = 0", "INTEGER")
-        })
-        {
-            var type = migration.GetType();
-            Assert.Equal(typeof(ApplicationDbContext),
-                type.GetCustomAttribute<DbContextAttribute>()?.ContextType);
-            Assert.Equal(MigrationId, type.GetCustomAttribute<MigrationAttribute>()?.Id);
+        var migration = new PostgresMigration();
+        var type = migration.GetType();
+        Assert.Equal(typeof(ApplicationDbContext),
+            type.GetCustomAttribute<DbContextAttribute>()?.ContextType);
+        Assert.Equal(MigrationId, type.GetCustomAttribute<MigrationAttribute>()?.Id);
 
-            var column = Assert.Single(migration.UpOperations.OfType<AddColumnOperation>());
-            Assert.Equal(nameof(DailyPlanCompletion.IsArchived), column.Name);
-            Assert.Equal("DailyPlanCompletion", column.Table);
-            Assert.Equal(columnType, column.ColumnType);
-            Assert.False(column.IsNullable);
-            Assert.Equal(false, column.DefaultValue);
+        var column = Assert.Single(migration.UpOperations.OfType<AddColumnOperation>());
+        Assert.Equal(nameof(DailyPlanCompletion.IsArchived), column.Name);
+        Assert.Equal("DailyPlanCompletion", column.Table);
+        Assert.Equal("boolean", column.ColumnType);
+        Assert.False(column.IsNullable);
+        Assert.Equal(false, column.DefaultValue);
 
-            Assert.Equal(ActiveIndex, Assert.Single(
-                migration.UpOperations.OfType<DropIndexOperation>()).Name);
-            var index = Assert.Single(migration.UpOperations.OfType<CreateIndexOperation>());
-            Assert.Equal(ActiveIndex, index.Name);
-            Assert.True(index.IsUnique);
-            Assert.Equal(filter, index.Filter);
-            Assert.Equal(new[] { "UserProfileId", "Date", "PlanItemId" }, index.Columns);
-            if (migration is SqliteMigration)
-            {
-                var failure = Assert.Throws<NotSupportedException>(() =>
-                {
-                    _ = migration.DownOperations;
-                });
-                Assert.Contains("CoreSync", failure.Message, StringComparison.Ordinal);
-            }
-            else
-            {
-                Assert.Single(migration.DownOperations.OfType<SqlOperation>());
-            }
-        }
+        Assert.Equal(ActiveIndex, Assert.Single(
+            migration.UpOperations.OfType<DropIndexOperation>()).Name);
+        var index = Assert.Single(migration.UpOperations.OfType<CreateIndexOperation>());
+        Assert.Equal(ActiveIndex, index.Name);
+        Assert.True(index.IsUnique);
+        Assert.Equal("\"IsArchived\" = FALSE", index.Filter);
+        Assert.Equal(new[] { "UserProfileId", "Date", "PlanItemId" }, index.Columns);
+        Assert.Single(migration.DownOperations.OfType<SqlOperation>());
 
         using var postgres = new ApplicationDbContext(
             new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -71,30 +52,21 @@ public sealed class NativePlanRegenerationProductionTests
                 .Options);
         Assert.Contains(MigrationId, postgres.GetService<IMigrationsAssembly>().Migrations.Keys);
         Assert.Equal("\"IsArchived\" = FALSE", ActivePlanIndex(postgres).GetFilter());
-
-        using var sqlite = MigrationContext(new SqliteConnection("Data Source=:memory:"));
-        Assert.Contains(MigrationId, sqlite.GetService<IMigrationsAssembly>().Migrations.Keys);
-        Assert.Equal("\"IsArchived\" = 0", ActivePlanIndex(sqlite).GetFilter());
     }
 
-    [Theory]
-    [InlineData(false, "boolean", "\"IsArchived\" = FALSE")]
-    [InlineData(true, "INTEGER", "\"IsArchived\" = 0")]
-    public void ProviderSnapshotsContainTheArchiveDefaultAndFilteredIndex(
-        bool sqlite, string columnType, string filter)
+    [Fact]
+    public void TheSnapshotContainsTheArchiveDefaultAndFilteredIndex()
     {
+        const string columnType = "boolean";
+        const string filter = "\"IsArchived\" = FALSE";
         DirectoryInfo? root = new(AppContext.BaseDirectory);
         while (root is not null
-            && !Directory.Exists(Path.Combine(root.FullName, "src", "SentenceStudio.Shared")))
+            && !Directory.Exists(Path.Combine(root.FullName, "src", "SentenceStudio.Data.Ef")))
             root = root.Parent;
         Assert.NotNull(root);
 
-        var migrationDirectory = Path.Combine(root!.FullName, "src",
-            "SentenceStudio.Shared", "Migrations");
-        if (sqlite)
-            migrationDirectory = Path.Combine(migrationDirectory, "Sqlite");
-        var snapshot = File.ReadAllText(Path.Combine(
-            migrationDirectory, "ApplicationDbContextModelSnapshot.cs"));
+        var snapshot = File.ReadAllText(Path.Combine(root!.FullName, "src",
+            "SentenceStudio.Data.Ef", "Migrations", "ApplicationDbContextModelSnapshot.cs"));
         var start = snapshot.IndexOf(
             "modelBuilder.Entity(\"SentenceStudio.Shared.Models.DailyPlanCompletion\"",
             StringComparison.Ordinal);
@@ -107,128 +79,6 @@ public sealed class NativePlanRegenerationProductionTests
         Assert.Contains(".HasDefaultValue(false)", section, StringComparison.Ordinal);
         Assert.Contains($".HasFilter(\"{filter.Replace("\"", "\\\"")}\")",
             section, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task SqliteEfUpgradePreservesExistingRow_AndDownFailsClosedOnScratchBackups()
-    {
-        await using var source = new SqliteConnection("Data Source=:memory:");
-        await source.OpenAsync();
-        await using (var legacy = LegacyContext(source))
-        {
-            await legacy.Database.EnsureCreatedAsync();
-            legacy.Completions.Add(Row("original", NativeSliceFixture.UserA,
-                DateKey, "stable-item", minutes: 7, completed: true));
-            await legacy.SaveChangesAsync();
-        }
-
-        await using (var command = source.CreateCommand())
-        {
-            // A provisioned native database has table-bound CoreSync tracking
-            // triggers. A harmless stand-in proves rollback never drops them.
-            command.CommandText = """
-                CREATE TRIGGER "ScratchPlanTrackingTrigger"
-                AFTER INSERT ON "DailyPlanCompletion"
-                BEGIN SELECT 1; END;
-                """;
-            await command.ExecuteNonQueryAsync();
-        }
-
-        await using (var db = MigrationContext(source))
-        {
-            Assert.Contains(MigrationId, await db.Database.GetPendingMigrationsAsync());
-            await db.Database.MigrateAsync(MigrationId);
-            Assert.Contains(MigrationId, await db.Database.GetAppliedMigrationsAsync());
-
-            var original = await db.DailyPlanCompletions.AsNoTracking().SingleAsync();
-            Assert.Equal("original", original.Id);
-            Assert.Equal("stable-item", original.PlanItemId);
-            Assert.Equal(7, original.MinutesSpent);
-            Assert.True(original.IsCompleted);
-            Assert.False(original.IsArchived);
-            Assert.Equal(DateKey.AddHours(10), original.CompletedAt);
-        }
-
-        Assert.Equal("IsArchived", await ScalarAsync(source, """
-            SELECT name FROM pragma_table_info('DailyPlanCompletion')
-            WHERE name = 'IsArchived' AND type = 'INTEGER' AND "notnull" = 1;
-            """));
-        Assert.Contains("WHERE \"IsArchived\" = 0",
-            (await IndexSqlAsync(source))!, StringComparison.Ordinal);
-        var trackingTrigger = await TrackingTriggerSqlAsync(source);
-        Assert.NotNull(trackingTrigger);
-
-        await using var backup = new SqliteConnection("Data Source=:memory:");
-        await backup.OpenAsync();
-        source.BackupDatabase(backup);
-        var cleanIndex = await IndexSqlAsync(backup);
-
-        await using (var clean = MigrationContext(backup))
-        {
-            var failure = await Assert.ThrowsAsync<NotSupportedException>(() =>
-                clean.Database.MigrateAsync("0"));
-            Assert.Contains("CoreSync", failure.Message, StringComparison.Ordinal);
-            Assert.Contains(MigrationId, await clean.Database.GetAppliedMigrationsAsync());
-        }
-        Assert.Equal("IsArchived", await ScalarAsync(backup, """
-            SELECT name FROM pragma_table_info('DailyPlanCompletion')
-            WHERE name = 'IsArchived';
-            """));
-        Assert.Equal(cleanIndex, await IndexSqlAsync(backup));
-        Assert.Equal(trackingTrigger, await TrackingTriggerSqlAsync(backup));
-        await using (var oldSchema = LegacyContext(backup))
-        {
-            var original = await oldSchema.Completions.AsNoTracking().SingleAsync();
-            Assert.Equal("original", original.Id);
-            Assert.Equal("stable-item", original.PlanItemId);
-            Assert.Equal(7, original.MinutesSpent);
-            Assert.True(original.IsCompleted);
-        }
-
-        await using (var db = MigrationContext(source))
-        {
-            var original = await db.DailyPlanCompletions.SingleAsync();
-            original.IsArchived = true;
-            await db.SaveChangesAsync();
-            db.DailyPlanCompletions.Add(Row("replacement", NativeSliceFixture.UserA,
-                DateKey, "stable-item", minutes: 0, completed: false));
-            db.DailyPlanCompletions.Add(Row("older-archive", NativeSliceFixture.UserA,
-                DateKey, "stable-item", minutes: 4, completed: false, archived: true));
-            await db.SaveChangesAsync();
-        }
-
-        await using (var duplicate = MigrationContext(source))
-        {
-            duplicate.DailyPlanCompletions.Add(Row("duplicate-active", NativeSliceFixture.UserA,
-                DateKey, "stable-item", minutes: 0, completed: false));
-            await Assert.ThrowsAsync<DbUpdateException>(() => duplicate.SaveChangesAsync());
-        }
-
-        await using var archivedBackup = new SqliteConnection("Data Source=:memory:");
-        await archivedBackup.OpenAsync();
-        source.BackupDatabase(archivedBackup);
-        var archivedIndex = await IndexSqlAsync(archivedBackup);
-
-        await using (var guarded = MigrationContext(archivedBackup))
-        {
-            var before = await guarded.DailyPlanCompletions.AsNoTracking()
-                .OrderBy(row => row.Id).ToListAsync();
-            var failure = await Assert.ThrowsAsync<NotSupportedException>(() =>
-                guarded.Database.MigrateAsync("0"));
-            Assert.Contains("CoreSync", failure.Message, StringComparison.Ordinal);
-            Assert.Contains(MigrationId, await guarded.Database.GetAppliedMigrationsAsync());
-            var after = await guarded.DailyPlanCompletions.AsNoTracking()
-                .OrderBy(row => row.Id).ToListAsync();
-            Assert.Equal(3, before.Count);
-            Assert.Equal(2, before.Count(row => row.IsArchived));
-            Assert.Equal(
-                before.Select(row => (row.Id, row.PlanItemId, row.IsArchived,
-                    row.IsCompleted, row.MinutesSpent, row.CompletedAt)),
-                after.Select(row => (row.Id, row.PlanItemId, row.IsArchived,
-                    row.IsCompleted, row.MinutesSpent, row.CompletedAt)));
-        }
-        Assert.Equal(archivedIndex, await IndexSqlAsync(archivedBackup));
-        Assert.Equal(trackingTrigger, await TrackingTriggerSqlAsync(archivedBackup));
     }
 
     [Fact]
@@ -512,48 +362,4 @@ public sealed class NativePlanRegenerationProductionTests
         CreatedAt = date.AddHours(8),
         UpdatedAt = date.AddHours(10)
     };
-
-    private static ApplicationDbContext MigrationContext(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(connection, options =>
-                options.MigrationsAssembly(typeof(SqliteMigration).Assembly.GetName().Name))
-            .Options);
-
-    private static LegacyPlanContext LegacyContext(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<LegacyPlanContext>().UseSqlite(connection).Options);
-
-    private static async Task<string?> IndexSqlAsync(SqliteConnection connection) =>
-        await ScalarAsync(connection, $"""
-            SELECT sql FROM sqlite_master WHERE type = 'index'
-            AND tbl_name = 'DailyPlanCompletion' AND name = '{ActiveIndex}';
-            """);
-
-    private static Task<string?> TrackingTriggerSqlAsync(SqliteConnection connection) =>
-        ScalarAsync(connection, """
-            SELECT sql FROM sqlite_master WHERE type = 'trigger'
-            AND tbl_name = 'DailyPlanCompletion' AND name = 'ScratchPlanTrackingTrigger';
-            """);
-
-    private static async Task<string?> ScalarAsync(SqliteConnection connection, string sql)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        return await command.ExecuteScalarAsync() as string;
-    }
-
-    private sealed class LegacyPlanContext(DbContextOptions<LegacyPlanContext> options)
-        : DbContext(options)
-    {
-        public DbSet<DailyPlanCompletion> Completions => Set<DailyPlanCompletion>();
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            var plan = modelBuilder.Entity<DailyPlanCompletion>();
-            plan.ToTable("DailyPlanCompletion").HasKey(row => row.Id);
-            plan.Property(row => row.Id).ValueGeneratedNever();
-            plan.Ignore(row => row.IsArchived);
-            plan.HasIndex(row => new { row.UserProfileId, row.Date, row.PlanItemId })
-                .IsUnique();
-        }
-    }
 }

@@ -131,7 +131,7 @@ public sealed class VocabularyLookupRepositoryTests : IDisposable
     [InlineData(VocabularyLookupOrigin.TranslatedToEnglish, " english ", VocabularyLookupDirection.ToNative)]
     public void Direction_IsKnownForOwnedMatchesAndForEnglishFromAnEnglishSpeaker(
         VocabularyLookupOrigin origin, string nativeLanguage, VocabularyLookupDirection expected) =>
-        VocabularyLookupRepository.DirectionFor(origin, nativeLanguage, "물", "water").Should().Be(expected);
+        VocabularyLookupRules.DirectionFor(origin, nativeLanguage, "물", "water").Should().Be(expected);
 
     [Theory]
     [InlineData("Korean")]
@@ -139,13 +139,13 @@ public sealed class VocabularyLookupRepositoryTests : IDisposable
     [InlineData("")]
     [InlineData(null)]
     public void Direction_OfAnEnglishTranslation_IsUnknownForAnyOtherNativeLanguage(string? nativeLanguage) =>
-        VocabularyLookupRepository.DirectionFor(VocabularyLookupOrigin.TranslatedToEnglish,
+        VocabularyLookupRules.DirectionFor(VocabularyLookupOrigin.TranslatedToEnglish,
             nativeLanguage, "water", "물").Should().BeNull(
             "the prompt translates into English, which is this learner's target language or neither side");
 
     [Fact]
     public void Direction_OfAnEnglishTranslationOfEnglishText_IsUnknown() =>
-        VocabularyLookupRepository.DirectionFor(VocabularyLookupOrigin.TranslatedToEnglish,
+        VocabularyLookupRules.DirectionFor(VocabularyLookupOrigin.TranslatedToEnglish,
             "English", " Hello  world ", "hello world").Should().BeNull("English typed in gives English back");
 
     [Fact]

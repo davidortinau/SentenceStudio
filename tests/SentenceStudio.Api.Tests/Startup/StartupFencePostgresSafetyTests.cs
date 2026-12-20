@@ -98,7 +98,7 @@ public sealed class StartupFencePostgresSafetyTests
         phases.Should().NotBeEmpty().And.OnlyHaveUniqueItems();
         if (scenario == StartupFencePostgresScenario.Baseline)
         {
-            phases.Should().Equal("migration", "numberseed", "backfill", "coresync");
+            phases.Should().Equal("migration", "numberseed", "backfill");
         }
         else if (scenario == StartupFencePostgresScenario.Phrase)
         {
@@ -158,29 +158,12 @@ public sealed class StartupFencePostgresSafetyTests
         DevTestAccountSeeder.Accounts.Should().HaveCount(3);
     }
 
-    [Theory]
-    [InlineData("migration", false)]
-    [InlineData("numberseed", false)]
-    [InlineData("backfill", false)]
-    [InlineData("phrase", false)]
-    [InlineData("coresync", false)]
-    [InlineData("coach", true)]
-    [InlineData("feedback", true)]
-    [InlineData("devseed", true)]
-    public void Late_writer_scenarios_require_an_earlier_server_side_B_takeover_checkpoint(
-        string phase, bool expected)
-    {
-        StartupFencePostgresFixture.RequiresCoreSyncTakeoverCheckpoint(phase)
-            .Should().Be(expected);
-    }
-
     [Fact]
-    public void Unknown_writer_cannot_silently_skip_the_earlier_takeover_checkpoint()
+    public void The_API_has_no_CoreSync_writer_to_gate()
     {
-        Action validate = () =>
-            StartupFencePostgresFixture.RequiresCoreSyncTakeoverCheckpoint("unknown");
-        validate.Should().Throw<InvalidOperationException>()
-            .WithMessage("*unknown startup writer*");
+        Action arm = () => StartupFencePostgresFixture.RequirePhaseTarget("coresync", null);
+        arm.Should().Throw<InvalidOperationException>()
+            .WithMessage("*unknown phase*");
     }
 
     [Fact]
@@ -197,11 +180,11 @@ public sealed class StartupFencePostgresSafetyTests
         seed.Progress.Select(progress => progress.VocabularyWordId)
             .Should().OnlyHaveUniqueItems();
         seed.Phrase.LexicalUnitType.Should().Be(LexicalUnitType.Phrase);
-        VocabularyClassificationBackfillService.ClassifyHeuristic(
+        VocabularyClassificationRules.ClassifyHeuristic(
             seed.Phrase.TargetLanguageTerm!, null).Should().Be(LexicalUnitType.Phrase);
         seed.ConstituentWords.Should().OnlyContain(word =>
             word.LexicalUnitType == LexicalUnitType.Word &&
-            VocabularyClassificationBackfillService.ClassifyHeuristic(
+            VocabularyClassificationRules.ClassifyHeuristic(
                 word.TargetLanguageTerm!, null) == LexicalUnitType.Word);
         VocabularyClassificationBackfillService.TokenizePhrase(
                 seed.Phrase.TargetLanguageTerm!, seed.Phrase.Language!)
@@ -667,27 +650,15 @@ public sealed class StartupFencePostgresSafetyTests
             .And.Contain("ddl.objid <> to_regclass('public.\"__EFMigrationsHistory\"')::oid")
             .And.Contain("__CoachMigrationsHistory")
             .And.Contain("__FeedbackMigrationsHistory")
-            .And.Contain("SELECT 1 FROM pg_trigger trigger_row")
-            .And.Contain("CREATE FUNCTION")
-            .And.Contain("CREATE TRIGGER")
-            .And.Contain("position('_ct_' in trigger_row.tgname)")
-            .And.Contain("gate_row.takeover_lock_key")
-            .And.NotContain("current_query()")
-            .And.NotContain("__core_sync_ct");
-        var drop = StartupFencePostgresFixture.SqlDropGateFunctionSql;
-        drop.Should().Contain("pg_event_trigger_dropped_objects()")
-            .And.Contain("dropped.original")
-            .And.Contain("dropped.object_type = 'trigger'")
-            .And.Contain("position('_ct_' in dropped.object_identity)")
-            .And.Contain("gate_row.takeover_lock_key");
+            .And.NotContain("_ct_")
+            .And.NotContain("takeover_lock_key")
+            .And.NotContain("current_query()");
         StartupFencePostgresFixture.SqlDropAuditFunctionSql
             .Should().Contain("pg_event_trigger_dropped_objects()")
             .And.Contain("'DROP ' || dropped.object_type");
         StartupFencePostgresFixture.DdlGateTriggerSql
             .Should().Contain("ON ddl_command_end")
             .And.NotContain("ddl_command_start");
-        StartupFencePostgresFixture.DropGateTriggerSql
-            .Should().Contain("ON sql_drop");
         StartupFencePostgresFixture.DropAuditTriggerSql
             .Should().Contain("ON sql_drop");
         string.CompareOrdinal(StartupFencePostgresFixture.DdlGateTriggerName,
@@ -696,9 +667,6 @@ public sealed class StartupFencePostgresSafetyTests
         string.CompareOrdinal(StartupFencePostgresFixture.DdlGateTriggerName,
             StartupFencePostgresFixture.DdlAuditTriggerName).Should().BeNegative(
             "B's first DDL audit event must be allocated after the takeover");
-        string.CompareOrdinal(StartupFencePostgresFixture.DropGateTriggerName,
-            StartupFencePostgresFixture.DropAuditTriggerName).Should().BeNegative(
-            "B's dropped-trigger event must be allocated after the takeover");
 
         var attach = StartupFencePostgresFixture.AttachDmlAuditFunctionSql;
         attach.Should().Contain("startup_fence_row_gate BEFORE INSERT OR UPDATE")
@@ -943,7 +911,6 @@ public sealed class StartupFencePostgresSafetyTests
     [InlineData("migration")]
     [InlineData("numberseed")]
     [InlineData("backfill")]
-    [InlineData("coresync")]
     [InlineData("phrase")]
     [InlineData("coach")]
     [InlineData("feedback")]

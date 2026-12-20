@@ -203,8 +203,8 @@ public sealed class NativeStudyDayTests
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await StudyDayData.RecordSelfStudyAsync(db, A, [resource], null, DateTime.UtcNow);
-            await StudyDayData.RecordSelfStudyAsync(db, B, [fixture.ResourceId(B)], null, DateTime.UtcNow);
+            await StudyDayQueries.RecordSelfStudyAsync(db, A, [resource], null, DateTime.UtcNow);
+            await StudyDayQueries.RecordSelfStudyAsync(db, B, [fixture.ResourceId(B)], null, DateTime.UtcNow);
         }
         fixture.Activate(A);
 

@@ -1,8 +1,7 @@
 # Native authentication and sync readiness
 
-> **Sync on the device data layer.** The CoreSync parts below describe the native heads' default
-> EF build. A device-layer build (`-p:NativeDataLayer=Device`, what Duotopia runs since
-> 2026-12-19) syncs through sync v2 (`docs/sync-contract.md`): `DeviceSyncService` runs one push
+> **Sync on the device data layer.** The CoreSync parts below are history: the EF build and
+> CoreSync were removed in phase 6 (`docs/nativeaot-phase6.md`). The native heads sync through sync v2 (`docs/sync-contract.md`): `DeviceSyncService` runs one push
 > and pull round after sign-in, before routing (`NativeAuthPresenter.ResolveReadinessAsync`).
 
 Native sign-in and stored-token restore check the current authenticated access

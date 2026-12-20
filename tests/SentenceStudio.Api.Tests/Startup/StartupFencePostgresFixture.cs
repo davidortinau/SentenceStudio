@@ -292,7 +292,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
     {
         var valid = phase switch
         {
-            "migration" or "coresync" or "coach" or "feedback" => targetId is null,
+            "migration" or "coach" or "feedback" => targetId is null,
             "numberseed" or "backfill" or "phrase" =>
                 !string.IsNullOrWhiteSpace(targetId),
             "devseed" => string.Equals(
@@ -308,15 +308,6 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
                 "server-side write target. No SQL was attempted.");
         }
     }
-
-    internal static bool RequiresCoreSyncTakeoverCheckpoint(string phase)
-        => phase switch
-        {
-            "coach" or "feedback" or "devseed" => true,
-            "migration" or "numberseed" or "backfill" or "phrase" or "coresync" => false,
-            _ => throw new InvalidOperationException(
-                "Refusing a takeover checkpoint for an unknown startup writer.")
-        };
 
     internal static StartupFencePostgresConfiguration RequireConfiguration(
         string? enabled, string? raw, string? rawRunId, string? clusterName,
@@ -1270,7 +1261,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         DECLARE gate_row record;
                 gate_key bigint;
         BEGIN
-            SELECT phase, lock_key, takeover_lock_key INTO gate_row
+            SELECT phase, lock_key INTO gate_row
             FROM public.startup_fence_gate
             WHERE actor = current_setting('application_name', true);
             IF NOT FOUND THEN
@@ -1296,49 +1287,10 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
                           AND ddl.objid = to_regclass(
                               'public."__FeedbackMigrationsHistory"')::oid)) THEN
                 gate_key := gate_row.lock_key;
-            ELSIF (gate_row.phase = 'coresync' OR gate_row.takeover_lock_key IS NOT NULL)
-                AND tg_tag IN ('CREATE FUNCTION', 'CREATE TRIGGER')
-                AND EXISTS (
-                    SELECT 1 FROM pg_event_trigger_ddl_commands() ddl
-                    WHERE ddl.schema_name = 'public'
-                      AND (
-                          (ddl.classid = 'pg_proc'::regclass
-                           AND position('_ct_' in ddl.object_identity) > 0)
-                          OR (ddl.classid = 'pg_trigger'::regclass
-                              AND EXISTS (
-                                  SELECT 1 FROM pg_trigger trigger_row
-                                  WHERE trigger_row.oid = ddl.objid
-                                    AND position('_ct_' in trigger_row.tgname) > 0
-                              ))
-                      )) THEN
-                gate_key := coalesce(gate_row.takeover_lock_key, gate_row.lock_key);
             END IF;
             IF gate_key IS NOT NULL THEN
                 PERFORM pg_advisory_lock(gate_key);
                 PERFORM pg_advisory_unlock(gate_key);
-            END IF;
-        END;
-        $function$
-        """;
-
-    internal const string SqlDropGateFunctionSql = """
-        CREATE FUNCTION public.startup_fence_drop_gate()
-        RETURNS event_trigger LANGUAGE plpgsql AS $function$
-        DECLARE gate_row record;
-        BEGIN
-            SELECT phase, lock_key, takeover_lock_key INTO gate_row
-            FROM public.startup_fence_gate
-            WHERE actor = current_setting('application_name', true);
-            IF FOUND AND (gate_row.phase = 'coresync' OR
-                          gate_row.takeover_lock_key IS NOT NULL) AND EXISTS (
-                SELECT 1 FROM pg_event_trigger_dropped_objects() dropped
-                WHERE dropped.original AND dropped.object_type = 'trigger'
-                  AND position('_ct_' in dropped.object_identity) > 0
-            ) THEN
-                PERFORM pg_advisory_lock(
-                    coalesce(gate_row.takeover_lock_key, gate_row.lock_key));
-                PERFORM pg_advisory_unlock(
-                    coalesce(gate_row.takeover_lock_key, gate_row.lock_key));
             END IF;
         END;
         $function$
@@ -1362,17 +1314,12 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         """;
 
     internal const string DdlGateTriggerName = "startup_fence_00_ddl_gate";
-    internal const string DropGateTriggerName = "startup_fence_00_drop_gate";
     internal const string AttachDmlTriggerName = "startup_fence_attach_dml";
     internal const string DdlAuditTriggerName = "startup_fence_ddl_end";
     internal const string DropAuditTriggerName = "startup_fence_drop_audit";
     internal static string DdlGateTriggerSql => $"""
         CREATE EVENT TRIGGER {DdlGateTriggerName} ON ddl_command_end
             EXECUTE FUNCTION public.startup_fence_ddl_gate()
-        """;
-    internal static string DropGateTriggerSql => $"""
-        CREATE EVENT TRIGGER {DropGateTriggerName} ON sql_drop
-            EXECUTE FUNCTION public.startup_fence_drop_gate()
         """;
     internal static string DropAuditTriggerSql => $"""
         CREATE EVENT TRIGGER {DropAuditTriggerName} ON sql_drop
@@ -1400,8 +1347,7 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
                 actor text PRIMARY KEY,
                 phase text NOT NULL,
                 target_id text,
-                lock_key bigint NOT NULL,
-                takeover_lock_key bigint
+                lock_key bigint NOT NULL
             )
             """);
         await ExecuteAsync(_monitor, """
@@ -1466,8 +1412,6 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
             CREATE EVENT TRIGGER {DdlAuditTriggerName} ON ddl_command_end
                 EXECUTE FUNCTION public.startup_fence_ddl_audit()
             """);
-        await ExecuteAsync(_monitor, SqlDropGateFunctionSql);
-        await ExecuteAsync(_monitor, DropGateTriggerSql);
         await ExecuteAsync(_monitor, SqlDropAuditFunctionSql);
         await ExecuteAsync(_monitor, DropAuditTriggerSql);
         await ExecuteAsync(_monitor, RowGateFunctionSql);
@@ -1624,20 +1568,11 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         {
             keyB = NewGateKey();
         }
-        long? takeoverKey = null;
-        if (RequiresCoreSyncTakeoverCheckpoint(phase))
-        {
-            do
-            {
-                takeoverKey = NewGateKey();
-            } while (takeoverKey == keyA || takeoverKey == keyB);
-        }
-
         await using var command = _monitor.CreateCommand();
         command.CommandText = """
             INSERT INTO public.startup_fence_gate
-                (actor, phase, target_id, lock_key, takeover_lock_key)
-            VALUES ($1, $2, $3, $4, NULL), ($5, $2, $3, $6, $7)
+                (actor, phase, target_id, lock_key)
+            VALUES ($1, $2, $3, $4), ($5, $2, $3, $6)
             """;
         command.Parameters.AddWithValue(actorA);
         command.Parameters.AddWithValue(phase);
@@ -1649,13 +1584,8 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         command.Parameters.AddWithValue(keyA);
         command.Parameters.AddWithValue(actorB);
         command.Parameters.AddWithValue(keyB);
-        command.Parameters.Add(new NpgsqlParameter
-        {
-            NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bigint,
-            Value = (object?)takeoverKey ?? DBNull.Value
-        });
         await command.ExecuteNonQueryAsync();
-        return new StartupFenceGateKeys(keyA, keyB, takeoverKey);
+        return new StartupFenceGateKeys(keyA, keyB);
     }
 
     internal async Task<StartupFenceGate> HoldGatesAsync(StartupFenceGateKeys keys)
@@ -1665,10 +1595,6 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
         {
             await ExecuteAsync(connection, "SELECT pg_advisory_lock($1)", keys.A);
             await ExecuteAsync(connection, "SELECT pg_advisory_lock($1)", keys.B);
-            if (keys.Takeover is long takeoverKey)
-            {
-                await ExecuteAsync(connection, "SELECT pg_advisory_lock($1)", takeoverKey);
-            }
             return new StartupFenceGate(connection, keys);
         }
         catch
@@ -1894,8 +1820,8 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
                     (takeover
                         ? fixtureActor != "startup-fence-monitor" ||
                           row.Phase is not ("migration" or "numberseed" or "backfill" or
-                                            "coresync" or "phrase" or "coach" or
-                                            "feedback" or "devseed") ||
+                                            "phrase" or "coach" or "feedback" or
+                                            "devseed") ||
                           row.SubjectPid is not > 0 ||
                           !expectedReplicas.Values.Any(replica =>
                               !replica.LoginOnly && replica.Phase == row.Phase &&
@@ -2071,17 +1997,6 @@ internal sealed class StartupFencePostgresFixture : IAsyncDisposable
     internal Task<string> ReadNumberContextNameAsync(string id)
         => ScalarAsync<string>(_monitor,
             "SELECT \"DisplayName\" FROM public.\"NumberContext\" WHERE \"Id\" = $1", id);
-
-    internal Task<long> CountCoreSyncTriggersAsync()
-        => ScalarAsync<long>(_monitor, """
-            SELECT count(*) FROM pg_trigger
-            WHERE tgrelid = 'public."VocabularyWord"'::regclass
-              AND tgname IN (
-                  '__vocabularyword_ct_insert__',
-                  '__vocabularyword_ct_update__',
-                  '__vocabularyword_ct_delete__')
-              AND NOT tgisinternal
-            """);
 
     internal Task<int> ReadWordClassificationAsync(string wordId)
         => ScalarAsync<int>(_monitor,
@@ -2280,7 +2195,7 @@ internal sealed record StartupFencePhraseSeed(
 
 internal sealed record StartupFenceSeededDevAccount(string UserId, string ProfileId);
 
-internal sealed record StartupFenceGateKeys(long A, long B, long? Takeover);
+internal sealed record StartupFenceGateKeys(long A, long B);
 
 internal enum StartupFencePostgresScenario
 {
@@ -2303,21 +2218,11 @@ internal sealed class StartupFenceGate(
 {
     private bool _releasedA;
     private bool _releasedB;
-    private bool _releasedTakeover;
 
     internal Task ReleaseAAsync()
         => ReleaseAsync(keys.A, () => _releasedA, () => _releasedA = true);
     internal Task ReleaseBAsync()
         => ReleaseAsync(keys.B, () => _releasedB, () => _releasedB = true);
-
-    internal Task ReleaseTakeoverAsync()
-        => keys.Takeover is long key
-            ? ReleaseAsync(key, () => _releasedTakeover, () => _releasedTakeover = true)
-            : throw new InvalidOperationException(
-                "The selected startup writer has no earlier takeover checkpoint.");
-
-    internal Task ReleaseTakeoverIfHeldAsync()
-        => keys.Takeover is null ? Task.CompletedTask : ReleaseTakeoverAsync();
 
     private async Task ReleaseAsync(long key, Func<bool> released, Action markReleased)
     {

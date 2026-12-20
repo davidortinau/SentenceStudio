@@ -13,9 +13,15 @@ The Conversation activity is a live chat with an AI tutor. Scenarios scope the c
 
 Rather than breaking flow, corrections appear as a separate panel. You can dismiss them or fold their suggestions into your next reply.
 
+## Saved conversations
+
+Each message is saved as you send it, and the tutor's reply as it arrives, so leaving or closing the app loses nothing. A visit where you say nothing is not saved.
+
+Open **Earlier conversations** (the clock button at the top) to see your conversations in the chat's language, newest first. Tap one to continue it where you left off. Delete one from the same list; the delete reaches your other devices too. If a save fails, the app tells you and keeps the chat on screen, and the next message saves what was missed.
+
 ## Ending a session
 
-Finishing a scenario saves a transcript in Activity Log. Vocabulary detected during the chat is proposed for your Vocabulary list.
+Vocabulary detected during the chat is proposed for your Vocabulary list.
 
 ## Tips
 

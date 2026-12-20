@@ -4,10 +4,9 @@ using SentenceStudio.Native.Device;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// The device data layer on Android (-p:NativeDataLayer=Device): plain SQL on one database per
-/// owner and the device sync protocol (docs/sync-contract.md), the same registrations as the iOS
-/// head's NativeServices. Registered after the slice and the production adapters, so these replace
-/// their EF registrations. Kept free of Android types so the composition is tested off the device.
+/// The device data layer on Android: plain SQL on one database per owner and the device sync
+/// protocol (docs/sync-contract.md), the same registrations as the iOS head's NativeServices.
+/// Kept free of Android types so the composition is tested off the device.
 /// </summary>
 internal static class AndroidDeviceDataRegistrations
 {

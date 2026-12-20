@@ -57,17 +57,8 @@
                         <span class="text-secondary">Sam, feedback and the admin audit keep their own
                         migration histories, which are not shown here.</span>
                     </dd>
-                    <dt class="col-sm-4 col-lg-3">Sync change log</dt>
-                    <dd class="col-sm-8 col-lg-9" id="admin-sync-change-log">
-                        @if (app.ServerChangeVersion is null)
-                        {
-                            <span>Empty or not present</span>
-                        }
-                        else
-                        {
-                            <span>Change @Number(app.OldestChangeVersion) to @Number(app.ServerChangeVersion)</span>
-                        }
-                    </dd>
+                    <dt class="col-sm-4 col-lg-3">Device sync</dt>
+                    <dd class="col-sm-8 col-lg-9" id="admin-sync-devices-seen">@DeviceSync(app)</dd>
                 </dl>
             </section>
         }
@@ -166,6 +157,11 @@
     private bool _learnersFailed;
 
     private bool Loading => _inFlight > 0;
+
+    private static string DeviceSync(AdminSyncHealthApp app) =>
+        $"{Number(app.DevicesSeen)} {(app.DevicesSeen == 1 ? "device" : "devices")} pushed changes for "
+        + $"{Number(app.LearnersSyncing)} {(app.LearnersSyncing == 1 ? "learner" : "learners")}. Last push: "
+        + (app.LastPushUtc is { } last ? last.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC." : "none recorded.");
 
     private static string Number(long? value) =>
         value is { } v ? v.ToString("N0", CultureInfo.InvariantCulture) : "none";

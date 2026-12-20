@@ -1,25 +1,32 @@
 {
   "Api": {
     "SentenceStudio.Api": {
-      "AsyncFixer02": 4,
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
       "CS8625": 1
     },
-    "SentenceStudio.Shared": {
+    "SentenceStudio.Data.Ef": {
       "AsyncFixer02": 3,
+      "CS0618": 12,
+      "CS8600": 3,
+      "CS8602": 12,
+      "CS8603": 2,
+      "CS8604": 1,
+      "CS8619": 1,
+      "CS8625": 4
+    },
+    "SentenceStudio.Shared": {
       "CS0067": 1,
       "CS0105": 1,
-      "CS0618": 35,
-      "CS8600": 3,
+      "CS0618": 2,
       "CS8601": 9,
-      "CS8602": 17,
-      "CS8603": 7,
-      "CS8604": 6,
-      "CS8619": 2,
+      "CS8602": 5,
+      "CS8603": 5,
+      "CS8604": 5,
+      "CS8619": 1,
       "CS8620": 1,
-      "CS8625": 6
+      "CS8625": 2
     }
   },
   "AppLib": {
@@ -27,22 +34,19 @@
       "AsyncFixer02": 1,
       "BL0013": 1,
       "CS0105": 1,
-      "CS0618": 2,
-      "SYSLIB1034": 1
+      "CS0618": 2
     },
     "SentenceStudio.Shared": {
-      "AsyncFixer02": 3,
       "CS0067": 1,
       "CS0105": 1,
-      "CS0618": 35,
-      "CS8600": 3,
+      "CS0618": 2,
       "CS8601": 9,
-      "CS8602": 17,
-      "CS8603": 7,
-      "CS8604": 6,
-      "CS8619": 2,
+      "CS8602": 5,
+      "CS8603": 5,
+      "CS8604": 5,
+      "CS8619": 1,
       "CS8620": 1,
-      "CS8625": 6
+      "CS8625": 2
     }
   },
   "SamOpportunityDigest": {
@@ -50,25 +54,32 @@
       "AsyncFixer02": 1
     },
     "SentenceStudio.Api": {
-      "AsyncFixer02": 4,
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
       "CS8625": 1
     },
-    "SentenceStudio.Shared": {
+    "SentenceStudio.Data.Ef": {
       "AsyncFixer02": 3,
+      "CS0618": 12,
+      "CS8600": 3,
+      "CS8602": 12,
+      "CS8603": 2,
+      "CS8604": 1,
+      "CS8619": 1,
+      "CS8625": 4
+    },
+    "SentenceStudio.Shared": {
       "CS0067": 1,
       "CS0105": 1,
-      "CS0618": 35,
-      "CS8600": 3,
+      "CS0618": 2,
       "CS8601": 9,
-      "CS8602": 17,
-      "CS8603": 7,
-      "CS8604": 6,
-      "CS8619": 2,
+      "CS8602": 5,
+      "CS8603": 5,
+      "CS8604": 5,
+      "CS8619": 1,
       "CS8620": 1,
-      "CS8625": 6
+      "CS8625": 2
     }
   },
   "WebApp": {
@@ -76,22 +87,29 @@
       "AsyncFixer02": 1,
       "BL0013": 1,
       "CS0105": 1,
-      "CS0618": 2,
-      "SYSLIB1034": 1
+      "CS0618": 2
+    },
+    "SentenceStudio.Data.Ef": {
+      "AsyncFixer02": 3,
+      "CS0618": 12,
+      "CS8600": 3,
+      "CS8602": 12,
+      "CS8603": 2,
+      "CS8604": 1,
+      "CS8619": 1,
+      "CS8625": 4
     },
     "SentenceStudio.Shared": {
-      "AsyncFixer02": 3,
       "CS0067": 1,
       "CS0105": 1,
-      "CS0618": 35,
-      "CS8600": 3,
+      "CS0618": 2,
       "CS8601": 9,
-      "CS8602": 17,
-      "CS8603": 7,
-      "CS8604": 6,
-      "CS8619": 2,
+      "CS8602": 5,
+      "CS8603": 5,
+      "CS8604": 5,
+      "CS8619": 1,
       "CS8620": 1,
-      "CS8625": 6
+      "CS8625": 2
     },
     "SentenceStudio.UI": {
       "BL0016": 1,

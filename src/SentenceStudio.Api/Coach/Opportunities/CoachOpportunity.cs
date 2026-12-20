@@ -31,7 +31,7 @@ namespace SentenceStudio.Api.Coach.Opportunities;
 /// </para>
 /// <para>
 /// PostgreSQL-only, on <c>CoachDbContext</c>. Coach state never syncs to a device, so this never
-/// joins the CoreSync entity set and never produces a mobile SQLite migration.
+/// joins the synced tables.
 /// </para>
 /// </remarks>
 public sealed class CoachOpportunity

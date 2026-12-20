@@ -1,5 +1,4 @@
 #nullable enable
-using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using Scriban;
 using Microsoft.Extensions.Logging;
@@ -222,9 +221,9 @@ namespace SentenceStudio.Services
         /// <summary>
         /// Translate helper used by Writing and the Reading dictionary lookup: the owner's own
         /// vocabulary first (by target term, then by native term), else the AI Translate prompt.
-        /// The AI result is NOT saved as a VocabularyWord: that row had no resource link (on a
-        /// CoreSync device the server refuses it, and the refusal blocks every other upload) and
-        /// Reading stored it with the native and target terms swapped. An owner-scoped lookup
+        /// The AI result is NOT saved as a VocabularyWord: that row had no resource link (the
+        /// server's sync refused it, and the refusal blocked every other upload) and Reading
+        /// stored it with the native and target terms swapped. An owner-scoped lookup
         /// history is future work (docs/native-port-backports.md B7, B8, B36).
         /// </summary>
         /// <param name="text">Text to translate.</param>

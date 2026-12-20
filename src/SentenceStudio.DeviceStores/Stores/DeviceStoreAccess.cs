@@ -54,7 +54,7 @@ internal sealed class DeviceStoreAccess(
         return true;
     }
 
-    /// <summary>The owner's target language (<c>TargetLanguageScope.ForOwnerAsync</c>): trimmed, null when none.</summary>
+    /// <summary>The owner's target language (<c>TargetLanguageQueries.ForOwnerAsync</c>): trimmed, null when none.</summary>
     public static async Task<string?> TargetLanguageAsync(
         SqliteConnection connection, string owner, CancellationToken cancellationToken)
     {

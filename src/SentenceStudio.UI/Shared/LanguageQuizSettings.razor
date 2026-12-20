@@ -158,7 +158,7 @@
             overview = await ProfileRepo.GetLanguageSettingsAsync(DeviceSettings.Owner);
             loadFailed = overview is null;
         }
-        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException)
         {
             Logger.LogError(ex, "The quiz settings could not be read.");
             loadFailed = true;

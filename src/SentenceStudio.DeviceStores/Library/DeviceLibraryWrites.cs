@@ -25,7 +25,11 @@ internal static class DeviceLibraryWrites
         return now <= stored ? stored.AddTicks(10) : now;
     }
 
-    /// <summary>Removes the word's row, links, phrase parts and minimal pairs; answers and progress stay (history is kept).</summary>
+    /// <summary>
+    /// Takes a word the owner deleted off this device, as the server hides it: the word, its links,
+    /// phrase parts, minimal pairs, progress and sentences go from here (the server keeps them, hidden,
+    /// and a pull never sends them again); its answers stay as history.
+    /// </summary>
     internal static async Task HideWordAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
         string wordId, CancellationToken cancellationToken)
     {
@@ -35,6 +39,10 @@ internal static class DeviceLibraryWrites
               AND "ResourceId" IN (SELECT "Id" FROM "LearningResource" WHERE "UserProfileId" = @owner);
             DELETE FROM "PhraseConstituent" WHERE "PhraseWordId" = @id OR "ConstituentWordId" = @id;
             DELETE FROM "MinimalPair" WHERE "UserId" = @owner AND (@id IN ("VocabularyWordAId", "VocabularyWordBId"));
+            DELETE FROM "ExampleSentence" WHERE "VocabularyWordId" = @id AND "UserProfileId" = @owner;
+            DELETE FROM "VocabularyProgress" WHERE "VocabularyWordId" = @id AND "UserId" = @owner;
+            DELETE FROM "_sync_provisional" WHERE "TableName" = 'VocabularyProgress'
+              AND "Id" NOT IN (SELECT "Id" FROM "VocabularyProgress");
             DELETE FROM "VocabularyWord" WHERE "Id" = @id AND "UserProfileId" = @owner;
             """, cancellationToken, ("@id", wordId), ("@owner", owner)).ConfigureAwait(false);
     }
@@ -100,7 +108,7 @@ internal static class DeviceLibraryWrites
             word.CreatedAt = now;
             word.UpdatedAt = now;
             if (word.LexicalUnitType == LexicalUnitType.Unknown)
-                word.LexicalUnitType = VocabularyClassificationBackfillService.ClassifyHeuristic(target, word.Tags);
+                word.LexicalUnitType = VocabularyClassificationRules.ClassifyHeuristic(target, word.Tags);
             await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, cancellationToken).ConfigureAwait(false);
             await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, word.Id, cancellationToken)
                 .ConfigureAwait(false);
@@ -196,10 +204,12 @@ internal static class DeviceLibraryWrites
 
     /// <summary>
     /// The merge's effect on this device (the shared merge's rules, without folding progress: that is the
-    /// server's, replayed from the history), queued as <c>vocabulary.merge</c> under the keeper.
+    /// server's, replayed from the history), queued as <c>vocabulary.merge</c> under the keeper, with
+    /// <paramref name="decision"/> when the merge is recorded as a duplicate decision.
     /// </summary>
     internal static async Task<VocabularyMergeResult> MergeAsync(SqliteConnection connection, SqliteTransaction transaction, ILogger logger,
-        string owner, string keeperId, IReadOnlyList<string> copyIds, CancellationToken cancellationToken)
+        string owner, string keeperId, IReadOnlyList<string> copyIds, CancellationToken cancellationToken,
+        SentenceStudio.Contracts.Sync.SyncDuplicateRecord? decision = null)
     {
         string[] requested = [keeperId, .. copyIds];
         var list = Sql.InList("w", requested);
@@ -276,7 +286,7 @@ internal static class DeviceLibraryWrites
             $"DELETE FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({copyList.Placeholders})",
             cancellationToken, [("@owner", owner), .. copyArgs]).ConfigureAwait(false);
         await DeviceOutbox.EnqueueVocabularyMergeAsync(connection, transaction, owner, keeperId, copyIds, now,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, decision).ConfigureAwait(false);
         return new VocabularyMergeResult(copyIds.Count, true);
     }
 

@@ -13,7 +13,7 @@ using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
-using Receipts = SentenceStudio.Native.Adapters.NativeQuizAttemptCommitterAdapter;
+using Receipts = SentenceStudio.Native.Adapters.NativeQuizAttemptReceipts;
 
 using SentenceStudio.Native.Device.Plans;
 

@@ -34,6 +34,12 @@ public abstract class VocabularyWordOwnerIsolationScenarios
     /// </summary>
     protected abstract Task<Action<IServiceCollection>> CreateDatabaseAsync();
 
+    /// <summary>
+    /// On PostgreSQL (the server) a deleted word with the learner's own answers is hidden, not
+    /// refused: its answers stay as history and its row stays out of every read.
+    /// </summary>
+    protected virtual bool DeleteHidesAnsweredWords => false;
+
     private readonly List<ServiceProvider> _providers = [];
 
     private ServiceProvider Provider(Action<IServiceCollection> database, string? activeUser = null)
@@ -83,7 +89,7 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         // A's word that B practises; A's word with A's own answer.
         Assert.Equal(VocabularyWordDeleteResult.RefusedShared,
             await repository.DeleteVocabularyWordAsync("a-used-by-b"));
-        Assert.Equal(VocabularyWordDeleteResult.RefusedAnswers,
+        Assert.Equal(DeleteHidesAnsweredWords ? VocabularyWordDeleteResult.Deleted : VocabularyWordDeleteResult.RefusedAnswers,
             await repository.DeleteVocabularyWordAsync("a-answered"));
         // B's words, even the one A's resource links, and words recorded to no one are not A's
         // to see (the one ownership rule, Captain 2026-11-06).
@@ -92,7 +98,8 @@ public abstract class VocabularyWordOwnerIsolationScenarios
 
         await using var db = Context(database);
         foreach (var id in new[] { "a-used-by-b", "b-linked-by-a", "a-answered", "b-private", "pear-legacy", "persimmon-legacy" })
-            Assert.True(await db.VocabularyWords.AnyAsync(word => word.Id == id), id);
+            Assert.True(await db.VocabularyWords.IgnoreQueryFilters().AnyAsync(word => word.Id == id), id);
+        Assert.Equal(!DeleteHidesAnsweredWords, await db.VocabularyWords.AnyAsync(word => word.Id == "a-answered"));
         Assert.Equal(2, await db.ResourceVocabularyMappings.CountAsync(m => m.VocabularyWordId == "b-linked-by-a"));
         Assert.Equal(before, await SnapshotOfBAsync(database));
     }
@@ -337,12 +344,20 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         var before = await SnapshotOfBAsync(database);
         var result = await Repository(database, null).BulkDeleteVocabularyWordsAsync(
             ["a-own", "a-used-by-b", "b-linked-by-a", "a-answered", "persimmon-legacy"], UserA);
-        Assert.Equal(new VocabularyBulkDeleteResult(Deleted: 1, KeptShared: 1, KeptAnswers: 1,
-            NotFound: 2, Failed: 0), result);
+        Assert.Equal(DeleteHidesAnsweredWords
+            ? new VocabularyBulkDeleteResult(Deleted: 2, KeptShared: 1, KeptAnswers: 0, NotFound: 2, Failed: 0)
+            : new VocabularyBulkDeleteResult(Deleted: 1, KeptShared: 1, KeptAnswers: 1, NotFound: 2, Failed: 0), result);
         await using (var db = Context(database))
         {
             Assert.False(await db.VocabularyWords.AnyAsync(word => word.Id == "a-own"));
-            foreach (var id in new[] { "a-used-by-b", "b-linked-by-a", "a-answered", "persimmon-legacy" })
+            if (DeleteHidesAnsweredWords)
+            {
+                Assert.False(await db.VocabularyWords.AnyAsync(word => word.Id == "a-answered"));
+                Assert.True(await db.VocabularyWords.IgnoreQueryFilters().AnyAsync(word => word.Id == "a-answered"));
+            }
+            foreach (var id in DeleteHidesAnsweredWords
+                ? new[] { "a-used-by-b", "b-linked-by-a", "persimmon-legacy" }
+                : new[] { "a-used-by-b", "b-linked-by-a", "a-answered", "persimmon-legacy" })
             {
                 Assert.True(await db.VocabularyWords.AnyAsync(word => word.Id == id), id);
                 // A kept or hidden word keeps every link, the learner's included.
@@ -415,8 +430,13 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         Assert.Equal(string.Format(Text("Coach_VocabularyRemoval_Unlinked"), "셋"), shared.Summary);
         Assert.Equal([Text("VocabWordEdit_DeleteRefusedShared")], shared.Lines);
         var answered = await RemoveAsync("a-answered");
-        Assert.Equal(string.Format(Text("Coach_VocabularyRemoval_Unlinked"), "넷"), answered.Summary);
-        Assert.Equal([Text("NativeVocabulary_DeleteUsedByAnswers")], answered.Lines);
+        if (DeleteHidesAnsweredWords)
+            Assert.Equal("Removed “넷” from your vocabulary", answered.Summary);
+        else
+        {
+            Assert.Equal(string.Format(Text("Coach_VocabularyRemoval_Unlinked"), "넷"), answered.Summary);
+            Assert.Equal([Text("NativeVocabulary_DeleteUsedByAnswers")], answered.Lines);
+        }
         // Asked again, nothing is left to unlink: it still stays, and the reply says only that.
         var again = await RemoveAsync("a-used-by-b");
         Assert.Equal(string.Format(Text("Coach_VocabularyRemoval_Kept"), "셋"), again.Summary);
@@ -427,7 +447,8 @@ public abstract class VocabularyWordOwnerIsolationScenarios
         {
             foreach (var id in new[] { "a-used-by-b", "a-answered" })
             {
-                Assert.True(await db.VocabularyWords.AnyAsync(word => word.Id == id && word.UserProfileId == UserA), id);
+                Assert.True(await db.VocabularyWords.IgnoreQueryFilters()
+                    .AnyAsync(word => word.Id == id && word.UserProfileId == UserA), id);
                 Assert.False(await db.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == id), id);
             }
             Assert.False(await db.VocabularyWords.AnyAsync(word => word.Id == "a-own"));
@@ -967,6 +988,8 @@ public sealed class VocabularyWordOwnerIsolationSqliteTests : VocabularyWordOwne
 /// <summary>The web app's path: the same repository on a throwaway PostgreSQL database.</summary>
 public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOwnerIsolationScenarios, IAsyncLifetime
 {
+    protected override bool DeleteHidesAnsweredWords => true;
+
     private readonly List<ApplicationOperationPostgresHarness> _databases = [];
 
     protected override async Task<Action<IServiceCollection>> CreateDatabaseAsync()
@@ -980,7 +1003,9 @@ public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOw
         var services = new ServiceCollection();
         Database(services);
         await using var provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreatedAsync();
+        var db = provider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(db);
         return Database;
     }
 
@@ -1017,7 +1042,7 @@ public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOw
 
     // Review 4: the delete's checks and its write share one serializable transaction. Another
     // learner's progress row inserted (and committed) by a second connection after the delete
-    // read "no other learner uses it" fails the delete instead of being removed with the word.
+    // read "no other learner uses it" is never removed with the word.
     [ApplicationOperationPostgresFact]
     public async Task Delete_RacingAnotherLearnersRow_NeverRemovesIt()
     {
@@ -1032,6 +1057,7 @@ public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOw
         await using (var db = new ApplicationDbContext(Options()))
         {
             await db.Database.EnsureCreatedAsync();
+            await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(db);
             foreach (var user in new[] { UserA, UserB })
                 db.UserProfiles.Add(new UserProfile {
                     Id = user, Name = user, NativeLanguage = "English", TargetLanguage = "Korean" });
@@ -1062,10 +1088,12 @@ public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOw
 
         var result = await repository.DeleteVocabularyWordAsync("race-word", UserA);
 
+        // The server hides the word for A rather than delete it, so the delete may stand: the
+        // word's row and B's progress stay, and B still sees both.
         Assert.True(race.Ran);
-        Assert.NotEqual(VocabularyWordDeleteResult.Deleted, result);
+        Assert.Contains(result, new[] { VocabularyWordDeleteResult.Deleted, VocabularyWordDeleteResult.RefusedShared });
         await using var after = new ApplicationDbContext(Options());
-        Assert.True(await after.VocabularyWords.AnyAsync(word => word.Id == "race-word"));
+        Assert.True(await after.VocabularyWords.IgnoreQueryFilters().AnyAsync(word => word.Id == "race-word"));
         Assert.True(await after.VocabularyProgresses.AnyAsync(progress => progress.Id == "raced-in"));
     }
 
@@ -1091,7 +1119,9 @@ public sealed class VocabularyWordOwnerIsolationPostgresTests : VocabularyWordOw
 
         private async Task RaceAsync(DbCommand command)
         {
-            if (Ran || !command.CommandText.Contains("DELETE FROM \"VocabularyWord\"", StringComparison.Ordinal))
+            // The server hides a word rather than delete it: the race is the same before either.
+            if (Ran || !(command.CommandText.Contains("DELETE FROM \"VocabularyWord\"", StringComparison.Ordinal)
+                    || command.CommandText.Contains("INSERT INTO \"SyncHiddenRow\"", StringComparison.Ordinal)))
                 return;
             Ran = true;
             await insert();

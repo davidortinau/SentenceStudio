@@ -26,14 +26,9 @@ public sealed class NativeProductionJourneyTests
         var readiness = Assert.Single(services,
             descriptor => descriptor.ServiceType == typeof(INativeSyncReadiness));
         Assert.NotNull(readiness.ImplementationFactory);
-        Assert.DoesNotContain(services, descriptor =>
-            descriptor.ServiceType == typeof(OwnerBoundNativeSyncBearerHandler));
         Assert.Contains(services, descriptor =>
             descriptor.ServiceType == typeof(INativeQuizMedia)
             && descriptor.ImplementationType == typeof(UnavailableNativeQuizMedia));
-
-        services.AddOwnerBoundNativeSyncReadiness();
-        AssertPort<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>();
 
         void AssertPort<TPort, TAdapter>()
         {

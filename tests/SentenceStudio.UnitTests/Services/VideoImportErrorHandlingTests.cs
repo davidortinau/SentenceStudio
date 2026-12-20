@@ -82,8 +82,7 @@ public sealed class VideoImportErrorHandlingTests : IDisposable
             youtube,
             null!,  // TranscriptFormattingService — never reached (tests fail at stage 1)
             null!,  // AiService — never reached
-            Mock.Of<IFileSystemService>(),
-            null);
+            Mock.Of<IFileSystemService>());
 
     private async Task<VideoImport> SeedImport(
         string userProfileId = "test-user-123",

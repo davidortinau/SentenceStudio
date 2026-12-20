@@ -39,7 +39,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         _output = output;
         var scope = new DeviceUserScopeProvider();
         scope.SetActiveUser(Owner);
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        _preferences.Set(ActiveProfile.PreferenceKey, Owner);
         var services = _services;
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning).AddProvider(new OutputLogger(output)));
         services.AddSingleton<SpeechVoicePreferences>();
@@ -64,9 +64,8 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         services.AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Utc));
         services.AddSingleton<IOwnerBoundNativeAiGateway>(_translator);
         services.AddSingleton(_db.Databases);
-        // The device build registers the slice without its EF data defaults (NativeServices.cs).
         services.AddSentenceStudioNativeSliceCore();
-        // The device build's registrations, in the head's order (NativeServices.cs under DEVICE_DATA).
+        // The head's registrations, in its order (NativeServices.cs).
         services.AddDeviceSliceStores();
         services.AddDeviceStudyStores();
         services.AddDevicePlanStores();
@@ -403,6 +402,55 @@ public sealed class DeviceActivityPresenterTests : IDisposable
 
         var scenarios = await scope.ServiceProvider.GetRequiredService<INativeConversationScenarios>().GetAllAsync(Owner, default);
         Assert.Contains(scenarios, s => s.Name == "First Meeting" && s.IsPredefined);
+    }
+
+    /// <summary>
+    /// Conversation on the device build: each message lands in the device database and the outbox
+    /// as it is sent and received, the history reads it back, and a delete is queued for the server.
+    /// </summary>
+    [Fact]
+    public async Task Conversation_saves_messages_on_the_device_and_queues_them_and_its_delete()
+    {
+        await SeedAsync();
+        using var scope = _provider.CreateScope();
+        using var conversation = ActivatorUtilities.CreateInstance<NativeConversationPresenter>(
+            scope.ServiceProvider, (INativeConversationAi)new EchoConversationAi());
+
+        await conversation.OpenAsync(await PlanLaunchAsync(NativeActivityCatalog.Conversation));
+        await conversation.Opening;
+        Assert.Empty((await _db.OutboxAsync(Owner)).Where(q => q.Table is "Conversation" or "ConversationChunk"));
+        conversation.SetDraft("안녕하세요");
+        var sent = await conversation.SendAsync();
+        Assert.Empty(sent.Notices);
+
+        var rows = await _db.QueryAsync(Owner,
+            "SELECT \"Text\", \"Comprehension\", \"UserProfileId\" FROM \"ConversationChunk\" ORDER BY \"SentTime\"",
+            r => (Text: r.Str("Text"), Comprehension: r.Double("Comprehension"), Owner: r.Str("UserProfileId")));
+        Assert.Equal([("opening", 0d, Owner), ("안녕하세요", 70d, Owner), ("echo 안녕하세요", 0d, Owner)], rows);
+        var queued = (await _db.OutboxAsync(Owner)).Where(q => q.Table is "Conversation" or "ConversationChunk").ToList();
+        // The conversation, the opening, the learner's message, then that message graded and the reply.
+        Assert.Equal(["Conversation", "ConversationChunk", "ConversationChunk", "ConversationChunk", "ConversationChunk"],
+            queued.Select(q => q.Table));
+        Assert.All(queued, q => Assert.Equal(SyncChangeKinds.RowUpsert, q.Kind));
+
+        var item = Assert.Single((await conversation.OpenHistoryAsync()).History!.Items);
+        Assert.True(item.IsCurrent);
+        var fresh = await conversation.DeleteHistoryAsync(item.Id);
+        Assert.Equal(["opening"], fresh.Messages.Select(message => message.Text));
+        Assert.Empty(await _db.QueryAsync(Owner, "SELECT 1 FROM \"ConversationChunk\"", r => 1));
+        var removed = (await _db.OutboxAsync(Owner))[^1];
+        Assert.Equal((SyncChangeKinds.RowDelete, "Conversation", item.Id), (removed.Kind, removed.Table, removed.Row));
+        await conversation.ExitAsync();
+    }
+
+    private sealed class EchoConversationAi : INativeConversationAi
+    {
+        public Task<string?> StartAsync(string owner, ConversationScenario? scenario, string targetLanguage,
+            CancellationToken cancellationToken) => Task.FromResult<string?>("opening");
+
+        public Task<Reply?> ContinueAsync(string owner, IReadOnlyList<ConversationChunk> chunks,
+            ConversationScenario? scenario, string targetLanguage, CancellationToken cancellationToken) =>
+            Task.FromResult<Reply?>(new Reply { Message = "echo " + chunks[^1].Text, Comprehension = 70 });
     }
 
     private sealed class OutputLogger(Xunit.Abstractions.ITestOutputHelper output) : ILoggerProvider

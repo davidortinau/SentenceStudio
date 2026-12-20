@@ -59,9 +59,6 @@ public sealed class StartupReplicaFencePostgresTests(ITestOutputHelper output)
                 proofs.Add(await RunPhaseAsync(fixture, "backfill", wordId));
                 (await fixture.ReadWordClassificationAsync(wordId))
                     .Should().Be((int)LexicalUnitType.Phrase);
-
-                proofs.Add(await RunPhaseAsync(fixture, "coresync"));
-                (await fixture.CountCoreSyncTriggersAsync()).Should().Be(3);
                 break;
 
             case StartupFencePostgresScenario.Phrase:
@@ -105,7 +102,7 @@ public sealed class StartupReplicaFencePostgresTests(ITestOutputHelper output)
         => scenario switch
         {
             StartupFencePostgresScenario.Baseline =>
-                ["migration", "numberseed", "backfill", "coresync"],
+                ["migration", "numberseed", "backfill"],
             StartupFencePostgresScenario.Phrase => ["migration", "phrase"],
             StartupFencePostgresScenario.Coach => ["coach"],
             StartupFencePostgresScenario.Feedback => ["feedback"],
@@ -283,32 +280,15 @@ public sealed class StartupReplicaFencePostgresTests(ITestOutputHelper output)
             await fixture.TerminateVerifiedOwnerAsync(
                 actorA, oldBackend, actorB, waitingBackend);
 
-            StartupFenceBackend newBackend;
-            long takeover;
-            if (keys.Takeover is long checkpointKey)
-            {
-                // Coach, Feedback, and Development seeding run after CoreSync. B must
-                // first stop at its earliest real CoreSync write, or that write would
-                // precede a marker recorded at the later selected phase.
-                newBackend = await WaitForServerGateAsync(
-                    fixture, actorB, checkpointKey, startupB, "CoreSync takeover checkpoint");
-                newBackend.Should().Be(waitingBackend);
-                takeover = await fixture.RecordTakeoverAsync(
-                    phase, actorA, actorB, oldBackend, newBackend);
-                await gate.ReleaseTakeoverAsync();
-                var phaseBackend = await WaitForServerGateAsync(
-                    fixture, actorB, keys.B, startupB, phase);
-                phaseBackend.Should().Be(newBackend,
-                    "B must reach the selected real writer on its original lock backend");
-            }
-            else
-            {
-                newBackend = await WaitForServerGateAsync(
-                    fixture, actorB, keys.B, startupB, phase);
-                newBackend.Should().Be(waitingBackend);
-                takeover = await fixture.RecordTakeoverAsync(
-                    phase, actorA, actorB, oldBackend, newBackend);
-            }
+            // B's first write is the selected writer's own gate, also for Coach, Feedback
+            // and Development seeding: on a second start every earlier step finds its work
+            // done and writes nothing, as no startup step writes unconditionally. An earlier
+            // B write would fail ValidateTakeoverOrdering.
+            var newBackend = await WaitForServerGateAsync(
+                fixture, actorB, keys.B, startupB, phase);
+            newBackend.Should().Be(waitingBackend);
+            var takeover = await fixture.RecordTakeoverAsync(
+                phase, actorA, actorB, oldBackend, newBackend);
 
             await gate.ReleaseBAsync();
 
@@ -342,7 +322,6 @@ public sealed class StartupReplicaFencePostgresTests(ITestOutputHelper output)
         }
         finally
         {
-            await gate.ReleaseTakeoverIfHeldAsync();
             await gate.ReleaseBAsync();
             await gate.ReleaseAAsync();
 
@@ -566,23 +545,6 @@ public sealed class StartupReplicaFencePostgresTests(ITestOutputHelper output)
                     "the built-in Development profiles must be linked on the locked B backend");
             rows.Should().NotContain(row => row.Actor == actorA &&
                 row.Detail.StartsWith("AspNetUsers:INSERT:", StringComparison.Ordinal));
-        }
-        else if (phase == "coresync")
-        {
-            auditedWrites.Should().Contain(row =>
-                row.Kind == "ddl" &&
-                row.Detail.StartsWith("DROP trigger ", StringComparison.OrdinalIgnoreCase) &&
-                row.Detail.Contains("_ct_", StringComparison.Ordinal),
-                "CoreSync must replace an existing tracking trigger, not gate a no-op CREATE TABLE");
-            foreach (var operation in new[] { "insert", "update", "delete" })
-            {
-                auditedWrites.Should().Contain(row =>
-                    row.Kind == "ddl" &&
-                    row.Detail.StartsWith("CREATE TRIGGER ", StringComparison.Ordinal) &&
-                    row.Detail.Contains(
-                        $"__vocabularyword_ct_{operation}__", StringComparison.Ordinal));
-            }
-            (await fixture.CountCoreSyncTriggersAsync()).Should().Be(3);
         }
         else
         {

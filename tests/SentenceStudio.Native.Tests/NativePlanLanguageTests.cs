@@ -92,8 +92,8 @@ public sealed class NativePlanLanguageTests
         await SetTargetAsync(fixture, A, " korean ");
 
         Assert.Contains((await TodayAsync(fixture))!.Items, item => item.Id == korean);
-        Assert.Equal("Korean", PlanLanguage.Normalize("KOREAN"));
-        Assert.Equal("Klingon", PlanLanguage.Normalize(" Klingon "));
-        Assert.Null(PlanLanguage.Normalize("  "));
+        Assert.Equal("Korean", PlanLanguageRules.Normalize("KOREAN"));
+        Assert.Equal("Klingon", PlanLanguageRules.Normalize(" Klingon "));
+        Assert.Null(PlanLanguageRules.Normalize("  "));
     }
 }

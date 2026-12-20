@@ -64,7 +64,7 @@ public sealed class OwnerBoundNativeAiGatewayTests
             scenario.Gateway.SendPromptAsync<string>(
                 OwnerA, "wrong token transcript", default));
         scenario.Auth.Token = TokenFor(OwnerA);
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerB);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, OwnerB);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             scenario.Gateway.SendPromptAsync<string>(
                 OwnerA, "stale preference transcript", default));
@@ -88,7 +88,7 @@ public sealed class OwnerBoundNativeAiGatewayTests
             OwnerA, "private transcript", default);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         scenario.Scope.SetActiveUser(OwnerB);
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerB);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, OwnerB);
         release.SetResult();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => pending);
@@ -112,7 +112,7 @@ public sealed class OwnerBoundNativeAiGatewayTests
             OwnerA, "private transcript", default);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         scenario.Scope.SetActiveUser(OwnerB);
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerB);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, OwnerB);
         release.SetResult();
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => pending);
@@ -177,7 +177,7 @@ public sealed class OwnerBoundNativeAiGatewayTests
             Assert.True(Scope.TryBeginAuthentication(null, out var transition));
             Assert.True(Scope.TryPublishAuthenticatedUser(
                 OwnerA, transition, default, out _));
-            Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
+            Preferences.Set(ActiveProfile.PreferenceKey, OwnerA);
             Auth.Token = TokenFor(OwnerA);
             Gateway = new OwnerBoundNativeAiGateway(
                 Auth, Preferences, Scope, new ScratchHandlerFactory(Server),
@@ -186,7 +186,7 @@ public sealed class OwnerBoundNativeAiGatewayTests
 
         public bool IsOwner() =>
             Scope.TryGetUserProfileId(out var active) && active == OwnerA
-            && Preferences.Get(UserProfileRepository.ActiveProfileIdKey,
+            && Preferences.Get(ActiveProfile.PreferenceKey,
                 string.Empty) == OwnerA;
     }
 

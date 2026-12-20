@@ -140,6 +140,8 @@ internal sealed class CoachPostgresHarness : IAsyncDisposable
 
             await using var application = harness.NewApplicationContext();
             await application.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
+            await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(application, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         if (migrate)

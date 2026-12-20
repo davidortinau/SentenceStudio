@@ -42,7 +42,7 @@ public static class DeviceActivityStoreRegistration
             sp.GetRequiredService<SentenceStudio.DeviceData.DeviceDatabases>(),
             sp.GetRequiredService<SentenceStudio.Services.Plans.IUserScopeProvider>(),
             sp.GetRequiredService<Library.IDeviceLookupVocabularyWriter>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SentenceStudio.Data.VocabularyLookupRepository>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository>>()));
         return services;
     }
 }

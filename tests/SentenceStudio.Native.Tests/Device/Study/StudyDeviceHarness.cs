@@ -88,7 +88,7 @@ internal sealed class StudyDeviceHarness : IDisposable
         services.AddSingleton<IDeterministicPlanGenerator, NoPlanGenerator>();
         services.AddSingleton<IPlanCopyProvider, EnglishPlanCopyProvider>();
         services.AddSingleton<NativePlanLeaseFactory>();
-        services.AddSingleton<EfPlanLeaseSource>();
+        services.AddSingleton<INativePlanLeaseSource, EfPlanLeaseSource>();
         var provider = services.BuildServiceProvider();
         _efProviders[owner] = provider;
         return provider;

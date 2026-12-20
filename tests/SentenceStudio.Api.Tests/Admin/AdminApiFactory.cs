@@ -129,7 +129,7 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices((context, services) =>
         {
-            TestApiHostConfigurator.ConfigureSqliteDatabaseAndSync(services, _dbPath, AccountDatabaseInterceptor);
+            TestApiHostConfigurator.ConfigureSqliteDatabase(services, _dbPath, AccountDatabaseInterceptor);
             TestApiHostConfigurator.AddStubChatClientWhenAiUnconfigured(services, context.Configuration);
 
             if (_adminConnectionString is null)
@@ -196,7 +196,7 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var host = base.CreateHost(builder);
-        TestApiHostConfigurator.InitializeSqliteDatabaseAndSync(host.Services);
+        TestApiHostConfigurator.InitializeSqliteDatabase(host.Services);
         if (!ReportsOnPostgres)
         {
             using var scope = host.Services.CreateScope();

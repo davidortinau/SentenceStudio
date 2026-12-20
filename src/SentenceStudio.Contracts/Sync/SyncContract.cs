@@ -112,8 +112,24 @@ public static class SyncChangeKinds
     /// <summary>
     /// Duplicate words merged into one: <see cref="SyncVocabularyMerge"/>. The server runs the
     /// same merge the web runs: links, history and progress move to the keeper, the copies go.
+    /// With <see cref="SyncVocabularyMerge.Decision"/> (the AI's call) the merge is also recorded
+    /// as a duplicate decision the learner can undo.
     /// </summary>
     public const string VocabularyMerge = "vocabulary.merge";
+
+    /// <summary>
+    /// Duplicate copies of one term kept apart: <see cref="SyncVocabularyKeepApart"/>. The server
+    /// records the decision (the duplicate scan stops showing them) and gives each copy the meaning
+    /// and language named for it.
+    /// </summary>
+    public const string VocabularyKeepApart = "vocabulary.keepApart";
+
+    /// <summary>
+    /// A duplicate decision undone: <see cref="SyncVocabularyUndoDecision"/>. The server puts back
+    /// what the decision changed; an undone merge brings its copies back under
+    /// <c>SyncIds.RestoredDuplicateCopy</c> IDs, the ones the device gave them.
+    /// </summary>
+    public const string VocabularyUndoDecision = "vocabulary.undoDecision";
 
     /// <summary>
     /// The learner's mark on words (<see cref="SyncVocabularyMarks"/>): <see cref="SyncVocabularyMark"/>.
@@ -161,7 +177,17 @@ public static class SyncChangeKinds
     /// merged field by field like <see cref="VocabularyUpdate"/>.
     /// </summary>
     public const string ProfileUpdate = "profile.update";
+
+    /// <summary>
+    /// A Describe a Scene image removed: <see cref="SyncSceneImageDelete"/>. The server removes the
+    /// learner's row and, for a photo, its stored file. A photo is added by uploading it
+    /// (<c>PUT /api/media/scene-images/{id}</c>), never by a change.
+    /// </summary>
+    public const string SceneImageDelete = "sceneImage.delete";
 }
+
+/// <summary>A Describe a Scene image the learner removed.</summary>
+public sealed record SyncSceneImageDelete(string Id);
 
 /// <summary>The learner's marks a <c>vocabulary.mark</c> change carries.</summary>
 public static class SyncVocabularyMarks
@@ -190,8 +216,39 @@ public sealed record SyncFieldsUpdate(string Id, JsonElement Fields, JsonElement
 /// <summary>A word the learner deleted.</summary>
 public sealed record SyncVocabularyDelete(string Id);
 
-/// <summary>Duplicate words: <see cref="MergedIds"/> fold into <see cref="KeeperId"/>.</summary>
-public sealed record SyncVocabularyMerge(string KeeperId, IReadOnlyList<string> MergedIds);
+/// <summary>
+/// Duplicate words: <see cref="MergedIds"/> fold into <see cref="KeeperId"/>. <see cref="Decision"/>,
+/// when present, records the merge as a duplicate decision (the AI's call).
+/// </summary>
+public sealed record SyncVocabularyMerge(string KeeperId, IReadOnlyList<string> MergedIds,
+    SyncDuplicateRecord? Decision = null);
+
+/// <summary>
+/// A merge recorded as a duplicate decision: the group's term key, who decided
+/// (<c>VocabularyDuplicateDecider</c> by name: "Learner" or "Ai") and why, and the meaning and
+/// language the kept word takes (null keeps its own).
+/// </summary>
+public sealed record SyncDuplicateRecord(string TermKey, string DecidedBy, string? Reason = null,
+    string? Meaning = null, string? Language = null);
+
+/// <summary>
+/// Copies of one term kept apart. Each copy may name the meaning and language it takes (the
+/// AI's clarified sense); null keeps its own. <see cref="DecidedBy"/> is "Learner" or "Ai".
+/// <see cref="TermKey"/> is the copies' normalized target term, the one their decision's ID is
+/// built from; the server refuses a set whose copies are not all of that term.
+/// </summary>
+public sealed record SyncVocabularyKeepApart(IReadOnlyList<SyncDuplicateCopy> Copies, string DecidedBy,
+    string? Reason = null, string? TermKey = null);
+
+/// <summary>One copy in a <see cref="SyncVocabularyKeepApart"/>.</summary>
+public sealed record SyncDuplicateCopy(string Id, string? Meaning = null, string? Language = null);
+
+/// <summary>
+/// A duplicate decision the learner undid. <see cref="WordIds"/> are the words the device's undo
+/// changed or brought back: a refused undo gives each back as the server has it (a copy the
+/// device brought back, as removed).
+/// </summary>
+public sealed record SyncVocabularyUndoDecision(string DecisionId, IReadOnlyList<string>? WordIds = null);
 
 /// <summary>A mark (<see cref="SyncVocabularyMarks"/>) on the learner's words.</summary>
 public sealed record SyncVocabularyMark(IReadOnlyList<string> WordIds, string Mark);

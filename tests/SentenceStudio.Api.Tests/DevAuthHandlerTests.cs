@@ -12,7 +12,6 @@ namespace SentenceStudio.Api.Tests;
 /// </summary>
 public class DevAuthHandlerTests : IClassFixture<DevAuthApiFactory>
 {
-    private const string CoreSyncStoreIdPath = "/api/sync-agent/store-id";
     private readonly HttpClient _client;
 
     public DevAuthHandlerTests(DevAuthApiFactory factory)
@@ -54,16 +53,6 @@ public class DevAuthHandlerTests : IClassFixture<DevAuthApiFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.OK,
             "DevAuthHandler should allow access to all protected endpoints");
-    }
-
-    [Fact]
-    public async Task DevAuthHandler_DoesNotOpenCoreSyncWithoutOwnerHeader()
-    {
-        var response = await _client.GetAsync(CoreSyncStoreIdPath);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
-            "sync needs a verified owner header in every environment (decision 1); "
-            + "DevAuth has no bearer to prove one");
     }
 
     [Fact]
