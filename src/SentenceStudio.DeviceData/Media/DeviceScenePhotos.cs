@@ -220,8 +220,6 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         string localPath, string storedUrl, CancellationToken cancellationToken)
     {
         var storedPath = FilePath(owner, storedUrl);
-        if (storedPath is not null && storedPath != localPath)
-            MoveQuietly(localPath, storedPath);
         var removed = await database.WriteAsync(async (connection, transaction) =>
         {
             if (await connection.ExecuteAsync(transaction,
@@ -234,7 +232,10 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
             return true;
         }, cancellationToken).ConfigureAwait(false);
         if (removed)
-            DeleteQuietly(storedPath ?? localPath);
+            DeleteQuietly(localPath);
+        // After the row names the stored photo: a failed rename only costs a download later.
+        else if (storedPath is not null && storedPath != localPath)
+            MoveQuietly(localPath, storedPath);
     }
 
     /// <summary>
@@ -277,8 +278,16 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Two views of the same photo may download it at once: each writes its own part file.
         var temp = $"{path}.{Guid.NewGuid():N}.part";
-        await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
-        File.Move(temp, path, overwrite: true);
+        try
+        {
+            await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
     }
 
     private void MoveQuietly(string from, string to)
