@@ -140,3 +140,16 @@ stored JWT" and "Device sync skipped: no signed-in learner" and routed to onboar
 build logged "Stored session has no active learner on this device", refreshed, set the profile,
 pulled 7,136 rows to position 3767 and routed to the dashboard; a relaunch restored from the JWT
 without a refresh and routed to the dashboard.
+
+### 2. Known-word marks under sync v2
+
+`tests/SentenceStudio.Sync.Simulation.Tests/KnownWordMarkSyncTests.cs` (six cases, two devices and
+the web on scratch PostgreSQL) takes the intent of the removed `KnownWordsTests` merge cases and
+`VocabularyProgressConcurrentMergeFlagTests`. Before the fix five failed (one on a test setup step,
+four on the rules): a synced mark took the server's time at arrival, so an older offline Mark Known
+or Practice again arriving last undid a later mark from another device or the web; and an answer
+made before a Practice again elsewhere raised the reopened score (0.52 instead of 0.5). The sync
+contract had not decided either way (it said only "as the web does"), so both follow CoreSync's
+merge again: `VocabularyProgressRepository.ApplyLearnerActionAsync(..., madeAt)` skips a row whose
+mark is later and the push refuses a mark that changed nothing; `ApplyAttemptAsync` re-applies a
+reset made after the answer. All 67 simulation tests pass.

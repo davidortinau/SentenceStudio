@@ -174,9 +174,13 @@ public static partial class DeviceSyncEndpoints
         Enum.TryParse<VocabularyDuplicateDecider>(name, ignoreCase: false, out var decider)
         && Enum.IsDefined(decider) ? decider : null;
 
-    /// <summary>The learner's mark on words, set as the web sets it.</summary>
+    /// <summary>
+    /// The learner's mark on words, set as the web sets it, at the time the learner made it: a mark
+    /// made after it, elsewhere, stands, and a mark that changes nothing for that reason is refused,
+    /// so the device takes the server's rows.
+    /// </summary>
     private static async Task<Refusal?> MarkWordsAsync(ApplicationDbContext db, string owner, SyncVocabularyMark mark,
-        ILogger logger, CancellationToken cancellationToken)
+        DateTime at, ILogger logger, CancellationToken cancellationToken)
     {
         VocabularyLearnerAction? action = mark.Mark switch
         {
@@ -188,9 +192,11 @@ public static partial class DeviceSyncEndpoints
         if (action is null)
             return new Refusal($"'{mark.Mark}' is not a mark.");
         var result = await VocabularyProgressRepository.ApplyLearnerActionAsync(db, mark.WordIds ?? [], action.Value,
-            owner, logger, cancellationToken);
+            owner, logger, cancellationToken, madeAt: at);
         if (result.RefusalKey is { } key)
             return new Refusal(key);
+        if (result.Changed == 0)
+            return new Refusal("A later mark on these words stands.");
         await db.SaveChangesAsync(cancellationToken);
         return null;
     }

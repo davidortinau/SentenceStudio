@@ -54,9 +54,15 @@ public partial class VocabularyProgressRepository
     /// the transaction that records the change. Tracks the changed progress rows on
     /// <paramref name="db"/>; a refusal tracks nothing.
     /// </summary>
+    /// <param name="madeAt">
+    /// When the learner made the mark on a device (a synced mark), else now. A synced mark is older
+    /// than a row's mark made after it, on another device or the web, and leaves that row as it is:
+    /// between two marks the later one stands, whichever arrives last. When that is so for every
+    /// word, <see cref="VocabularyMarkResult.Changed"/> is 0 with no refusal key.
+    /// </param>
     public static async Task<VocabularyMarkResult> ApplyLearnerActionAsync(ApplicationDbContext db,
         IReadOnlyCollection<string> wordIds, VocabularyLearnerAction action, string owner, ILogger logger,
-        CancellationToken ct = default)
+        CancellationToken ct = default, DateTime? madeAt = null)
     {
         var ids = wordIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
         if (string.IsNullOrEmpty(owner) || ids.Length == 0)
@@ -85,11 +91,19 @@ public partial class VocabularyProgressRepository
                 .ToListAsync(ct))
             .ToLookup(progress => progress.VocabularyWordId, StringComparer.Ordinal);
         var now = DateTime.UtcNow;
+        // A device clock ahead of the server's would otherwise outrank every later web mark.
+        var at = madeAt is { } made && Utc(made) < now ? Utc(made) : now;
         var mode = await db.GetLearningModeAsync(owner, ct);
         var changed = 0;
+        var superseded = 0;
         foreach (var wordId in owned)
         {
             var existing = rows[wordId].ToList();
+            if (madeAt is not null && existing.Count > 0 && existing.All(progress => HasMarkAfter(progress, at)))
+            {
+                superseded++;
+                continue;
+            }
             // Practice again is for a Known word: on any other it would raise or lower a score
             // practice earned (a new word to typing level, a strong one down to it).
             if (action == VocabularyLearnerAction.PracticeAgain
@@ -100,27 +114,33 @@ public partial class VocabularyProgressRepository
             {
                 var created = new VocabularyProgress
                 {
-                    VocabularyWordId = wordId, UserId = owner, FirstSeenAt = now, LastPracticedAt = now,
+                    VocabularyWordId = wordId, UserId = owner, FirstSeenAt = at, LastPracticedAt = at,
                     CreatedAt = now, UpdatedAt = now, ReviewInterval = 1, EaseFactor = 2.5f,
                 };
                 db.VocabularyProgresses.Add(created);
                 existing.Add(created);
             }
-            foreach (var progress in existing)
+            foreach (var progress in existing.Where(progress => madeAt is null || !HasMarkAfter(progress, at)))
             {
                 switch (action)
                 {
                     case VocabularyLearnerAction.MarkKnown:
-                        VocabularyKnownMarks.MarkKnown(progress, now);
+                        VocabularyKnownMarks.MarkKnown(progress, at);
                         break;
                     case VocabularyLearnerAction.PracticeAgain:
-                        VocabularyKnownMarks.PracticeAgain(progress, now);
+                        VocabularyKnownMarks.PracticeAgain(progress, at);
                         break;
                     default:
-                        VocabularyKnownMarks.StartOver(progress, now);
+                        VocabularyKnownMarks.StartOver(progress, at);
                         break;
                 }
             }
+        }
+        if (changed == 0 && superseded > 0)
+        {
+            logger.LogInformation("{Action} made before a later mark on {Count} words; the later mark stands.",
+                action, superseded);
+            return new VocabularyMarkResult(0);
         }
         if (changed == 0)
         {
@@ -129,4 +149,17 @@ public partial class VocabularyProgressRepository
         }
         return new VocabularyMarkResult(changed);
     }
+
+    /// <summary>Whether the row holds a mark (a learner's, or the stamp of a word grown back) made after <paramref name="at"/>.</summary>
+    private static bool HasMarkAfter(VocabularyProgress progress, DateTime at) =>
+        (progress.IsUserDeclared || VocabularyKnownRule.IsMark(progress.VerificationState))
+        && progress.UserDeclaredAt is { } declared && Utc(declared) > at;
+
+    // PostgreSQL's timestamptz can read back as local time under the legacy Npgsql switch.
+    private static DateTime Utc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    };
 }

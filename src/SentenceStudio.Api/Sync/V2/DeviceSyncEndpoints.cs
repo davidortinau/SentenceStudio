@@ -440,7 +440,7 @@ public static partial class DeviceSyncEndpoints
                     SyncChangeKinds.VocabularyUndoDecision => await UndoDecisionAsync(db, resources, owner,
                         Read<SyncVocabularyUndoDecision>(change), cancellationToken),
                     SyncChangeKinds.VocabularyMark => await MarkWordsAsync(db, owner,
-                        Read<SyncVocabularyMark>(change), logger, cancellationToken),
+                        Read<SyncVocabularyMark>(change), at, logger, cancellationToken),
                     SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
                         Read<SyncResourceCreate>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
@@ -587,8 +587,21 @@ public static partial class DeviceSyncEndpoints
             progress = VocabularyProgressRules.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
             db.VocabularyProgresses.Add(progress);
         }
-        VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, learnedAt,
-            await db.GetLearningModeAsync(owner, cancellationToken));
+        if (VocabularyKnownMarks.ResetOf(progress) is { } reset && Utc(reset.At) > learnedAt)
+        {
+            // Answered before a Practice again or Start over made elsewhere: it counts, and the
+            // reset after it still sets the score, as a replay of the history in time order does.
+            var lastPracticed = progress.LastPracticedAt;
+            VocabularyProgressRules.ReplayAttemptScoring(progress, attempt, learnedAt);
+            VocabularyKnownMarks.ApplyReset(progress, reset);
+            if (Utc(lastPracticed) > learnedAt)
+                progress.LastPracticedAt = lastPracticed;
+        }
+        else
+        {
+            VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, learnedAt,
+                await db.GetLearningModeAsync(owner, cancellationToken));
+        }
         progress.UpdatedAt = now;
         var context = VocabularyProgressRules.CreateLearningContext(progress.Id, attempt, learnedAt);
         context.Id = answer.ContextId;
