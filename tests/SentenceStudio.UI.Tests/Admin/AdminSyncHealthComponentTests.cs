@@ -251,7 +251,7 @@ public sealed class AdminSyncHealthComponentTests
 
         var id = await circuit.RenderAsync<AdminLearnerSyncHealth>(Learner("p1"));
 
-        circuit.RenderedText(id).Should().Contain("No device store is bound to this learner");
+        circuit.RenderedText(id).Should().Contain("does not read the device sync's records of devices");
         circuit.HasElementWithId(id, "admin-sync-devices").Should().BeFalse();
     }
 

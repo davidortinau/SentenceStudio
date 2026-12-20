@@ -86,8 +86,8 @@ public static class SyncRowOwners
     /// Each existing word's recorded owner (<see cref="VocabularyWord.UserProfileId"/>); null for
     /// a word recorded to no one. One runtime rule everywhere: a word is a
     /// learner's only when it is recorded to them. Owners are never inferred from links or
-    /// progress at runtime; the one-time backfill (scripts/assign-vocabulary-word-owners.sql)
-    /// and the stamping of new words record them.
+    /// progress at runtime; the API's startup backfill
+    /// (<see cref="VocabularyWordOwnership.BackfillAsync"/>) and the stamping of new words record them.
     /// </summary>
     public static Task<Dictionary<string, string?>> GetStoredWordOwnersAsync(
         ApplicationDbContext db, string[] ids, CancellationToken ct) =>
