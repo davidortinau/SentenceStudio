@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text;
-using CoreSync;
-using CoreSync.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Api.Admin;
@@ -115,14 +112,11 @@ public sealed class AdminSyncHealthTests : IDisposable
     }
 
     [Fact]
-    public async Task The_table_list_is_exactly_the_tables_the_sync_registration_syncs()
+    public void Every_table_the_device_sync_carries_has_a_line()
     {
-        var registered = new SqliteSyncConfigurationBuilder("Data Source=:memory:")
-            .ConfigureSyncTables().Build().Tables.Select(t => t.Name).ToList();
-
         AdminSyncHealthReader.Tables.Select(t => t.Name)
-            .Should().BeEquivalentTo(registered, o => o.WithStrictOrdering(),
-                "a table added to SharedSyncRegistration needs a line in AdminSyncHealthReader.Tables");
+            .Should().Contain(SentenceStudio.Api.Sync.V2.DeviceSyncTables.All.Select(t => t.Name),
+                "a table added to DeviceSyncTables needs a line in AdminSyncHealthReader.Tables");
     }
 
     [Fact]
@@ -299,7 +293,7 @@ public sealed class AdminSyncHealthTests : IDisposable
     }
 
     [Fact]
-    public async Task The_app_read_names_the_build_and_the_change_log_range()
+    public async Task The_app_read_names_the_build_and_no_change_log()
     {
         var (admin, _, _) = await SeedAdminAndTwoLearnersAsync();
         using var client = _factory.CreateClientFor(admin);
@@ -309,50 +303,22 @@ public sealed class AdminSyncHealthTests : IDisposable
         app.ApiVersion.Should().NotBeNullOrWhiteSpace();
         app.AppliedMigrations.Should().BeGreaterThanOrEqualTo(0);
         app.PendingMigrations.Should().BeGreaterThanOrEqualTo(0);
-        app.ServerChangeVersion.Should().Be(await MaxChangeAsync());
-        app.OldestChangeVersion.Should().BeGreaterThan(0);
-        app.OldestChangeVersion.Should().BeLessThanOrEqualTo(app.ServerChangeVersion!.Value);
+        app.ServerChangeVersion.Should().BeNull();
+        app.OldestChangeVersion.Should().BeNull();
     }
 
     [Fact]
-    public async Task Devices_are_the_stores_bound_to_the_learner_with_their_versions_and_no_times()
-    {
-        var (admin, a, b) = await SeedAdminAndTwoLearnersAsync();
-        var storeOne = Guid.NewGuid();
-        var storeTwo = Guid.NewGuid();
-        var otherStore = Guid.NewGuid();
-        var head = await MaxChangeAsync();
-        await SeedStoreAsync(a, storeOne, local: head - 2, remote: 3);
-        await SeedStoreAsync(a, storeTwo, local: head, remote: null);
-        await SeedStoreAsync(b, otherStore, local: 1, remote: 1);
-        using var client = _factory.CreateClientFor(admin);
-
-        var healthA = await GetLearnerAsync(client, a.UserProfileId!);
-        var healthB = await GetLearnerAsync(client, b.UserProfileId!);
-
-        healthA.Devices.Select(d => d.StoreId).Should().BeEquivalentTo(
-            [storeOne.ToString("N"), storeTwo.ToString("N")]);
-        var one = healthA.Devices.Single(d => d.StoreId == storeOne.ToString("N"));
-        one.DownloadedThroughVersion.Should().Be(head - 2);
-        one.UploadedThroughVersion.Should().Be(3);
-        one.ChangesBehind.Should().Be(2);
-        var two = healthA.Devices.Single(d => d.StoreId == storeTwo.ToString("N"));
-        two.ChangesBehind.Should().Be(0);
-        two.UploadedThroughVersion.Should().BeNull();
-
-        healthB.Devices.Should().ContainSingle().Which.StoreId.Should().Be(otherStore.ToString("N"));
-        healthA.ServerChangeVersion.Should().Be(head);
-        healthA.NotRecorded.Should().BeEquivalentTo(
-            [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]);
-    }
-
-    [Fact]
-    public async Task A_learner_with_no_stores_has_no_devices()
+    public async Task A_learner_read_lists_no_devices_and_says_what_is_not_recorded()
     {
         var (admin, a, _) = await SeedAdminAndTwoLearnersAsync();
         using var client = _factory.CreateClientFor(admin);
 
-        (await GetLearnerAsync(client, a.UserProfileId!)).Devices.Should().BeEmpty();
+        var health = await GetLearnerAsync(client, a.UserProfileId!);
+
+        health.Devices.Should().BeEmpty();
+        health.ServerChangeVersion.Should().BeNull();
+        health.NotRecorded.Should().BeEquivalentTo(
+            [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -362,42 +328,6 @@ public sealed class AdminSyncHealthTests : IDisposable
 
     private static async Task<AdminSyncHealthLearner> GetLearnerAsync(HttpClient client, string profileId) =>
         (await client.GetFromJsonAsync<AdminSyncHealthLearner>($"/api/admin/sync-health/learners/{profileId}"))!;
-
-    private async Task<long?> MaxChangeAsync()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var connection = db.Database.GetDbConnection();
-        await connection.OpenAsync();
-        try
-        {
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT MAX(id) FROM __core_sync_ct";
-            var value = await command.ExecuteScalarAsync();
-            return value is null or DBNull ? null : Convert.ToInt64(value);
-        }
-        finally
-        {
-            await connection.CloseAsync();
-        }
-    }
-
-    /// <summary>Writes the two rows the API writes when a store first syncs: its owner marker and its cursor.</summary>
-    private async Task SeedStoreAsync(ApplicationUser learner, Guid store, long? local, long? remote)
-    {
-        var owner = Guid.Parse(learner.UserProfileId!);
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"SentenceStudio.Native.Store.v3:{owner:N}:{store:N}"));
-        var cursor = new Guid(digest.AsSpan(0, 16)).ToString();
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO __core_sync_remote_anchor (id) VALUES ({0})",
-            $"sentencestudio:native-store:v1:{store:N}:{owner:N}");
-        await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO __core_sync_remote_anchor (id, local_version, remote_version) VALUES ({cursor}, {local}, {remote})");
-    }
 
     private async Task<(ApplicationUser Admin, ApplicationUser A, ApplicationUser B)> SeedAdminAndTwoLearnersAsync()
     {

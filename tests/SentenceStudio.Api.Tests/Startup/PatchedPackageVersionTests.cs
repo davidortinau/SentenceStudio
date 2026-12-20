@@ -11,11 +11,6 @@ public sealed class PatchedPackageVersionTests
 {
     public static TheoryData<string, string, string> Floors => new()
     {
-        // CoreSync.Http 0.1.129 asks for 2.5.187. 2.5.301 fixes eleven advisories
-        // (GHSA-hv8m-jj95-wg3x and GHSA-vh6j-jc39-fggf are the high ones); 2.5.303 the twelfth.
-        { "src/SentenceStudio.Api", "MessagePack", "2.5.303" },
-        { "src/SentenceStudio.Data.Ef", "MessagePack", "2.5.303" },
-        { "tests/SentenceStudio.Api.Tests", "MessagePack", "2.5.303" },
         // GHSA-v5pm-xwqc-g5wc, through Microsoft.AspNetCore.OpenApi.
         { "src/SentenceStudio.Api", "Microsoft.OpenApi", "2.7.5" },
         // GHSA-4625-4j76-fww9, GHSA-mr8r-92fq-pj8p, GHSA-q834-8qmm-v933.

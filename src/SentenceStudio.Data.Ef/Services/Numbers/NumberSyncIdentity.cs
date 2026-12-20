@@ -10,7 +10,7 @@ using static SentenceStudio.Services.Numbers.NumberSyncIds;
 namespace SentenceStudio.Services.Numbers;
 
 /// <summary>
-/// Number Drill rows get the same ID on every device and on the server, so CoreSync can merge
+/// Number Drill rows get the same ID on every device and on the server, so sync can merge
 /// them (docs/sync-all-tables-plan.md D2 and D5):
 /// <list type="bullet">
 /// <item>Catalog rows (contexts, sub-modes, counters) are app content. Their ID comes from their

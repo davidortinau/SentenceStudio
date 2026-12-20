@@ -16,17 +16,14 @@ public class ChannelMonitorService : IChannelMonitor
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ChannelMonitorService> _logger;
-    private readonly SyncService? _syncService;
     private readonly YouTubeChannelLookup _lookup;
 
     public ChannelMonitorService(
         IServiceProvider serviceProvider,
-        ILogger<ChannelMonitorService> logger,
-        SyncService? syncService = null)
+        ILogger<ChannelMonitorService> logger)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
-        _syncService = syncService;
         _lookup = new YouTubeChannelLookup(logger);
     }
 
@@ -73,8 +70,6 @@ public class ChannelMonitorService : IChannelMonitor
         db.MonitoredChannels.Add(channel);
         await db.SaveChangesAsync();
 
-        _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-
         _logger.LogInformation("Added monitored channel {Name} ({Handle}), metadata resolved: {Resolved}",
             channel.ChannelName, channel.ChannelHandle, resolved);
         return (channel, resolved, error);
@@ -88,8 +83,6 @@ public class ChannelMonitorService : IChannelMonitor
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.MonitoredChannels.Update(channel);
         await db.SaveChangesAsync();
-
-        _syncService?.TriggerSyncAsync().ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(string id)
@@ -101,8 +94,6 @@ public class ChannelMonitorService : IChannelMonitor
         {
             db.MonitoredChannels.Remove(channel);
             await db.SaveChangesAsync();
-
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
             _logger.LogInformation("Deleted monitored channel {Id}", id);
         }
@@ -149,8 +140,6 @@ public class ChannelMonitorService : IChannelMonitor
             channel.LastCheckedAt = DateTime.UtcNow;
             channel.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
-
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
         }
     }
 

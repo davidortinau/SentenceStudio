@@ -62,9 +62,6 @@ public static class EfDataServiceExtensions
         services.AddSingleton<IProgressService, ProgressService>();
         // Backfill services
         services.AddSingleton<VocabularyClassificationBackfillService>();
-        
-        // Mobile schema sanity check service (DEBUG only on mobile)
-        services.AddSingleton<MigrationSanityCheckService>();
         services.AddScoped<NumberContentSeeder>();
         services.AddScoped<NumberSessionService>();
         services.TryAddScoped<INumberSessionService>(sp => sp.GetRequiredService<NumberSessionService>());

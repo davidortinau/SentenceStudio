@@ -110,25 +110,19 @@ TEMPORARY_HEADS = frozenset({
     "SentenceStudio.ShareExtension", "SentenceStudio.MauiCompatibility",
     "SentenceStudio.MauiServiceDefaults",
 })
-FORBIDDEN_PACKAGE = re.compile(r"(^|[._-])(maui|comet)([._-]|$)|^mauireactor", re.I)
-# The projects every client builds on: EF Core and CoreSync stay on the server
-# (SentenceStudio.Data.Ef), so none of these may resolve them, even transitively.
+# CoreSync left the repository with the device sync protocol (docs/sync-contract.md): no project
+# may bring it back.
+FORBIDDEN_PACKAGE = re.compile(
+    r"(^|[._-])(maui|comet)([._-]|$)|^mauireactor|^coresync([._-]|$)", re.I)
+# The projects every client builds on: EF Core stays on the server (SentenceStudio.Data.Ef), so
+# none of these may resolve it, even transitively.
 CLIENT_PROJECTS = frozenset({
     "SentenceStudio.Shared", "SentenceStudio.AppLib", "SentenceStudio.UI",
     "SentenceStudio.Contracts", "SentenceStudio.DeviceData", "SentenceStudio.DeviceStores",
     "SentenceStudio.Native",
 })
 SERVER_ONLY_PACKAGE_PREFIXES = ("microsoft.entityframeworkcore", "npgsql.entityframeworkcore",
-                                "microsoft.aspnetcore.identity.entityframeworkcore", "coresync")
-LOCAL3_VERSION = "0.1.129-local3"
-PROVIDER_ID = "coresync.postgresql"
-PROVIDER_ARCHIVE = "CoreSync.PostgreSQL.0.1.129-local3.nupkg"
-PROVIDER_SHA256 = "c301f31bb4c7415242b545835230d566499f6805fd3bc74cd51098e10c0a05f9"
-# CoreSync.Sqlite 0.1.129 plus upstream 429c330 (B87): every client applies downloads with it.
-SQLITE_ID = "coresync.sqlite"
-SQLITE_VERSION = "0.1.129-local4"
-SQLITE_ARCHIVE = "CoreSync.Sqlite.0.1.129-local4.nupkg"
-SQLITE_SHA256 = "3bd49674c1fed083890f2ccb7077bc943fbb6b09eb7ff4dd31d4583ad9275564"
+                                "microsoft.aspnetcore.identity.entityframeworkcore")
 MIN_FREE_BYTES = 512 * 1024 * 1024
 PACKAGE_CACHE_HEADROOM_BYTES = 3 * 1024 * 1024 * 1024
 COMMAND_TIMEOUT_SECONDS = 300
@@ -407,72 +401,9 @@ def prepare_restore_sources(root: Path, scratch: Path) -> tuple[Path, set[str]]:
             if item.tag.casefold() == "localnugets":
                 credentials.remove(item)
 
-    if (root / "src/SentenceStudio.Shared/SentenceStudio.Shared.csproj").is_file():
-        validate_local3_feed(root, sources, mapping)
     output = scratch / "nuget.guard.config"
     tree.write(output, encoding="utf-8", xml_declaration=True)
     return output, allowed_sources
-
-
-def validate_local3_feed(root: Path, sources: ET.Element, mapping: ET.Element) -> None:
-    try:
-        versions = ET.parse(root / "Directory.Packages.props").getroot()
-    except (ET.ParseError, OSError) as error:
-        raise GuardFailure(f"cannot read central package versions: {error}") from error
-    pins = [
-        item.get("Version") for item in versions.iter("PackageVersion")
-        if item.get("Include", "").casefold() == PROVIDER_ID
-    ]
-    if pins != [f"[{LOCAL3_VERSION}]"]:
-        raise GuardFailure(f"CoreSync.PostgreSQL must be pinned to [{LOCAL3_VERSION}]")
-
-    feed = (root / "lib/coresync-postgresql-local3").resolve()
-    if not feed.is_relative_to(root):
-        raise GuardFailure("reviewed CoreSync.PostgreSQL feed must be repository-local")
-    local = [item for item in sources.findall("add")
-             if item.get("key") == "coresync-postgresql-local3"]
-    if len(local) != 1 or Path(local[0].get("value", "")).resolve() != feed:
-        raise GuardFailure("coresync-postgresql-local3 must use the repository-local feed")
-    mapped = [item for item in mapping.findall("packageSource")
-              if item.get("key") == "coresync-postgresql-local3"]
-    if len(mapped) != 1 or {
-        item.get("pattern", "").casefold() for item in mapped[0].findall("package")
-    } != {PROVIDER_ID}:
-        raise GuardFailure("reviewed feed must map only the exact CoreSync.PostgreSQL ID")
-
-    public = [item for item in sources.findall("add") if item.get("key") == "nuget.org"]
-    public_mapping = [item for item in mapping.findall("packageSource")
-                      if item.get("key") == "nuget.org"]
-    if (len(public) != 1 or len(public_mapping) != 1
-            or public[0].get("value") != "https://api.nuget.org/v3/index.json"):
-        raise GuardFailure("stable CoreSync must have the nuget.org source mapping")
-    for item in mapping.findall("packageSource"):
-        patterns = {package.get("pattern", "").casefold()
-                    for package in item.findall("package")}
-        if item is not mapped[0] and PROVIDER_ID in patterns:
-            raise GuardFailure("CoreSync.PostgreSQL also has a nonlocal exact source mapping")
-        if (item is public_mapping[0]) != ("coresync" in patterns):
-            raise GuardFailure("stable CoreSync must map only to nuget.org by exact ID")
-
-    package = feed / PROVIDER_ARCHIVE
-    if not package.is_file() or package.is_symlink():
-        raise GuardFailure(f"missing reviewed repository-local package {PROVIDER_ARCHIVE}")
-    if set(feed.rglob("*.nupkg")) != {package}:
-        raise GuardFailure("reviewed feed must contain only the CoreSync.PostgreSQL archive")
-    if hashlib.sha256(package.read_bytes()).hexdigest() != PROVIDER_SHA256:
-        raise GuardFailure(f"reviewed repo-local package {PROVIDER_ARCHIVE} has unexpected SHA-256")
-
-    sqlite_pins = [
-        item.get("Version") or "" for item in versions.iter("PackageVersion")
-        if item.get("Include", "").casefold() == SQLITE_ID
-    ]
-    if sqlite_pins == [f"[{SQLITE_VERSION}]"]:
-        archive = root / "lib/coresync" / SQLITE_ARCHIVE
-        if (not archive.is_file() or archive.is_symlink()
-                or hashlib.sha256(archive.read_bytes()).hexdigest() != SQLITE_SHA256):
-            raise GuardFailure(f"reviewed repo-local package {SQLITE_ARCHIVE} is missing or has unexpected SHA-256")
-    elif any("local" in pin.casefold() for pin in sqlite_pins):
-        raise GuardFailure(f"a local CoreSync.Sqlite must be the reviewed [{SQLITE_VERSION}]")
 
 
 def restore_environment(runtime: Path) -> dict[str, str]:
@@ -999,16 +930,9 @@ def parse_trace(
 
 
 def check_package(dependency: str, project: Path, target: str) -> None:
-    package_id, separator, version = dependency.partition("/")
+    package_id = dependency.partition("/")[0]
     if FORBIDDEN_PACKAGE.search(package_id):
         raise GuardFailure(f"{project} ({target}): forbidden resolved package {dependency}")
-    if package_id.casefold() == PROVIDER_ID and (
-        not separator or version.casefold() != LOCAL3_VERSION
-    ):
-        raise GuardFailure(
-            f"{project} ({target}): CoreSync.PostgreSQL resolved {version or '<none>'}; "
-            f"requires exact {LOCAL3_VERSION}"
-        )
 
 
 def package_closure_digest(assets: dict, framework: str, rid: str) -> str:
@@ -1107,11 +1031,6 @@ def inspect_assets(
                 raise GuardFailure(
                     f"{project} ({tfm}): forbidden PackageDownload {name}/{version}"
                 )
-            if name.casefold() == PROVIDER_ID and version.casefold() != f"[{LOCAL3_VERSION}]":
-                raise GuardFailure(
-                    f"{project} ({tfm}): CoreSync.PostgreSQL PackageDownload "
-                    f"requires exact [{LOCAL3_VERSION}]"
-                )
             for exact_version in version.split(";"):
                 exact = re.fullmatch(
                     r"\[\s*(?P<version>[A-Za-z0-9][A-Za-z0-9.+-]*)"
@@ -1133,9 +1052,6 @@ def inspect_assets(
                         f"{project} ({tfm}): missing isolated PackageDownload "
                         f"{name}/{version_number}"
                     )
-                if (name.casefold() == PROVIDER_ID
-                        and hashlib.sha256(archive.read_bytes()).hexdigest() != PROVIDER_SHA256):
-                    raise GuardFailure(f"{project}: downloaded provider SHA-256 differs")
     selected = f"{framework}/{rid}" if framework and rid else framework
     if selected and selected not in targets:
         raise GuardFailure(f"{project}: assets lack observed target {selected}")
@@ -1161,25 +1077,6 @@ def inspect_assets(
             continue
         check_package(dependency, project, "libraries")
         resolved_ids.add(dependency.partition("/")[0].casefold())
-        if dependency.casefold() == f"{PROVIDER_ID}/{LOCAL3_VERSION}":
-            expected_path = f"{PROVIDER_ID}/{LOCAL3_VERSION}"
-            if metadata.get("path") != expected_path:
-                raise GuardFailure(f"{project}: unexpected CoreSync.PostgreSQL cache path")
-            archive = packages / expected_path / PROVIDER_ARCHIVE.lower()
-            try:
-                actual_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-            except OSError as error:
-                raise GuardFailure(f"{project}: missing restored provider archive: {error}") from error
-            if actual_sha != PROVIDER_SHA256:
-                raise GuardFailure(f"{project}: restored CoreSync.PostgreSQL SHA-256 differs")
-        if dependency.casefold() == f"{SQLITE_ID}/{SQLITE_VERSION}":
-            archive = packages / SQLITE_ID / SQLITE_VERSION / SQLITE_ARCHIVE.lower()
-            try:
-                actual_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-            except OSError as error:
-                raise GuardFailure(f"{project}: missing restored CoreSync.Sqlite archive: {error}") from error
-            if actual_sha != SQLITE_SHA256:
-                raise GuardFailure(f"{project}: restored CoreSync.Sqlite SHA-256 differs")
     if project.stem in CLIENT_PROJECTS:
         server_only = sorted(package for package in resolved_ids
                              if package.startswith(SERVER_ONLY_PACKAGE_PREFIXES))
@@ -1188,10 +1085,6 @@ def inspect_assets(
                 f"{project}: a client project resolves server-only packages: "
                 f"{', '.join(server_only)}"
             )
-    if (project == root / "src/SentenceStudio.Data.Ef/SentenceStudio.Data.Ef.csproj"
-            and ("net11.0" in targets or "net11.0/linux-x64" in targets)
-            and (PROVIDER_ID not in resolved_ids or "coresync" not in resolved_ids)):
-        raise GuardFailure(f"{project}: missing local3 provider or stable CoreSync base package")
     for diagnostic in assets.get("logs", []):
         if isinstance(diagnostic, dict) and diagnostic.get("code") in {"NU1603", "NU1605"}:
             raise GuardFailure(f"{project}: {diagnostic['code']} in freshly restored assets")
@@ -1516,7 +1409,7 @@ def main() -> int:
         f"PASS: {count} active projects; {len(ACTIVE_MATRIX)} root builds, "
         f"{metrics.get('root_restores', 0)} initial root restores, "
         f"{metrics.get('observed_context_restores', 0)} observed-context forced restores; "
-        f"zero MAUI/Comet packages and exact CoreSync.PostgreSQL local3 "
+        f"zero MAUI, Comet or CoreSync packages, no EF Core in a client "
         f"({time.monotonic() - started:.1f}s)."
     )
     return 0

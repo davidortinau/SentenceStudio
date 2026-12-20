@@ -12,8 +12,7 @@ namespace SentenceStudio.Data;
 /// inferred from links or progress at runtime: a word gets its owner when it is created (every
 /// creation path sets it, and <see cref="ApplicationDbContext"/> refuses a new word without one).
 /// Example sentences follow the same rule on their own <see cref="ExampleSentence.UserProfileId"/>.
-/// The one-time startup <see cref="BackfillAsync"/> and scripts/assign-vocabulary-word-owners.sql
-/// recorded the owners of legacy words.
+/// The startup <see cref="BackfillAsync"/> records the owners of legacy words.
 /// </summary>
 public static class VocabularyWordOwnership
 {

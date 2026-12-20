@@ -189,7 +189,7 @@
     {"key": "DebugHealth_APIConnectivity", "en": "API Connectivity", "ko": "API 연결", "comment": "API connectivity section title"},
     {"key": "DebugHealth_APIReachable", "en": "API reachable", "ko": "API 연결 가능", "comment": "API reachable label"},
     {"key": "DebugHealth_APIBaseURL", "en": "API base URL", "ko": "API 기본 URL", "comment": "API base URL label"},
-    {"key": "DebugHealth_CoreSync", "en": "CoreSync", "ko": "CoreSync", "comment": "CoreSync section title"},
+    {"key": "DebugHealth_Sync", "en": "Sync", "ko": "동기화", "comment": "Sync section title"},
     {"key": "DebugHealth_SyncServiceRegistered", "en": "Sync service registered", "ko": "동기화 서비스 등록됨", "comment": "Sync service registered label"},
     {"key": "DebugHealth_Yes", "en": "Yes", "ko": "예", "comment": "Yes value"},
     {"key": "DebugHealth_No", "en": "No", "ko": "아니오", "comment": "No value"},

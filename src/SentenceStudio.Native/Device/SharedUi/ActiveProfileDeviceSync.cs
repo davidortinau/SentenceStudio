@@ -12,10 +12,10 @@ namespace SentenceStudio.Native.Device.SharedUi;
 
 /// <summary>
 /// The device sync (docs/sync-contract.md) on a host that runs the shared Razor UI: the signed-in
-/// learner's device database against the API, in place of CoreSync. The owner is
+/// learner's device database against the API. The owner is
 /// <see cref="ActiveProfileUserScope"/>'s; every request's bearer must carry that same owner, checked
 /// again before each send, so a sign-out or account switch mid-sync stops it. A local write marks the
-/// owner pending and a sync follows a few seconds later, as CoreSync's write trigger did. Stored
+/// owner pending and a sync follows a few seconds later. Stored
 /// scene photos come down through <see cref="LoadAsync"/>, with the same token check.
 /// </summary>
 public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites, IDeviceScenePhotoLoader, IDisposable

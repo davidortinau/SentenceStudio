@@ -216,7 +216,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     {
         using var scenario = new Scenario();
         scenario.Sync.Run = _ => throw new InvalidOperationException(
-            "Synthetic CoreSync failure, not a completion receipt.");
+            "Synthetic sync failure, not a completion receipt.");
 
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));

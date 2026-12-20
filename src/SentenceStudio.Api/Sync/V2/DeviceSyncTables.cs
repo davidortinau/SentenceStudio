@@ -31,7 +31,7 @@ internal static class DeviceSyncTables
 
     /// <summary>
     /// How the server settles a device's change to a row it holds (docs/sync-contract.md, "Write
-    /// rules"). The rules of the CoreSync upload merges (<c>Api/Sync/*UploadMerge.cs</c>) carried over.
+    /// rules").
     /// </summary>
     /// <param name="ChangedAt">
     /// The time column that orders edits: a change applies when its time is the stored one's or

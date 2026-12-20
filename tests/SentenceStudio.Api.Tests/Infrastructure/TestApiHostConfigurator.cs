@@ -1,5 +1,3 @@
-using CoreSync;
-using CoreSync.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -29,7 +27,7 @@ internal static class TestApiHostConfigurator
     /// </summary>
     /// <remarks>
     /// <para>
-    /// This is opt-in per factory rather than folded into <see cref="ConfigureSqliteDatabaseAndSync"/>
+    /// This is opt-in per factory rather than folded into <see cref="ConfigureSqliteDatabase"/>
     /// on purpose. Every factory calls the SQLite configurator first and registers its own doubles
     /// afterwards; if the stub rode along with it, the stub would always land <i>before</i> those
     /// doubles and a <c>TryAdd</c> would then win over the real fake. Keeping it separate means a
@@ -66,7 +64,7 @@ internal static class TestApiHostConfigurator
         builder.UseSetting("Auth:RateLimit:AccountRecoveryPerHour", "10000");
     }
 
-    public static void ConfigureSqliteDatabaseAndSync(
+    public static void ConfigureSqliteDatabase(
         IServiceCollection services,
         string dbPath,
         IInterceptor? interceptor = null)
@@ -74,7 +72,6 @@ internal static class TestApiHostConfigurator
         services.RemoveAll<ApplicationDbContext>();
         services.RemoveAll<DbContextOptions>();
         services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-        services.RemoveAll<ISyncProvider>();
 
         foreach (var descriptor in services
                      .Where(descriptor =>
@@ -94,24 +91,13 @@ internal static class TestApiHostConfigurator
             }
             options.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
         });
-
-        services.AddSingleton<ISyncProvider>(_ =>
-        {
-            var configurationBuilder = new SqliteSyncConfigurationBuilder($"Data Source={dbPath}")
-                .ConfigureSyncTables();
-
-            return new SqliteSyncProvider(configurationBuilder.Build(), ProviderMode.Remote);
-        });
     }
 
-    public static void InitializeSqliteDatabaseAndSync(IServiceProvider services)
+    public static void InitializeSqliteDatabase(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.Database.EnsureCreated();
-
-        var syncProvider = scope.ServiceProvider.GetRequiredService<ISyncProvider>();
-        syncProvider.ApplyProvisionAsync().GetAwaiter().GetResult();
     }
 
     private static bool IsNpgsqlRegistration(ServiceDescriptor descriptor)

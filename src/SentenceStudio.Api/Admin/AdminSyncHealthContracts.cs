@@ -41,8 +41,8 @@ public sealed record AdminSyncTableHealth(
     DateTime? NewestChangeUtc);
 
 /// <summary>
-/// A device store that has synced for this learner, as far as the server's CoreSync tables show.
-/// Versions are positions in CoreSync's change log, not times: the server records no time.
+/// A device store that has synced for this learner. These came from CoreSync's tables, which are
+/// gone, so the API sends none (AdminSyncHealthEndpoints). Versions are change positions, not times.
 /// </summary>
 /// <param name="StoreId">The device's sync store id (a random id, not an account or device name).</param>
 /// <param name="DownloadedThroughVersion">The newest server change this store has been sent.</param>
@@ -56,7 +56,7 @@ public sealed record AdminSyncDevice(
 
 /// <summary>Everything the sync health page shows for one learner.</summary>
 /// <param name="NewestChangeUtc">The newest of the tables' newest changes.</param>
-/// <param name="ServerChangeVersion">The server's current position in the CoreSync change log; null when it has none.</param>
+/// <param name="ServerChangeVersion">The server's position in a change log; null since CoreSync's log was dropped.</param>
 /// <param name="NotRecorded">Codes from <see cref="AdminSyncNotRecorded"/>: what the server keeps no record of.</param>
 public sealed record AdminSyncHealthLearner(
     AdminLearnerSummary Learner,
@@ -68,7 +68,7 @@ public sealed record AdminSyncHealthLearner(
 
 /// <summary>What is deployed: the API build and the database's migrations.</summary>
 /// <param name="LatestMigration">The newest migration applied to the database; null when none is recorded.</param>
-/// <param name="ServerChangeVersion">The newest CoreSync change number; null when the change log is empty or absent.</param>
+/// <param name="ServerChangeVersion">The newest change number; null since CoreSync's log was dropped.</param>
 /// <param name="OldestChangeVersion">The oldest change number still kept.</param>
 public sealed record AdminSyncHealthApp(
     string ApiVersion,

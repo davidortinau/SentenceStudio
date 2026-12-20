@@ -30,7 +30,7 @@
 		<ProjectReference Include="..\SentenceStudio.Sharing\SentenceStudio.Sharing.csproj" />
 	</ItemGroup>
 
-	<!-- No EF Core and no CoreSync here: this project ships in every client. The server's EF data
+	<!-- No EF Core here: this project ships in every client. The server's EF data
 	     layer is SentenceStudio.Data.Ef. -->
 
 	<!-- ASP.NET Core Identity types and data protection for the server build only (no iOS/Android

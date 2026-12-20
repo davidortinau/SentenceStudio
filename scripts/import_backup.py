@@ -109,7 +109,7 @@ class Importer:
         self.bk = connect(self.backup_path)
         self.tgt = connect(self.target_path)
 
-        # Disable triggers to avoid CoreSync CT noise
+        # Disable triggers so the restore does not fire the sync change-log triggers
         trigger_sqls = []
         if not self.dry_run:
             trigger_sqls = disable_triggers(self.tgt)

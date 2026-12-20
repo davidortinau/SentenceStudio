@@ -56,7 +56,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         // Composite indexes use property names: an anonymous-type lambda builds an expression
         // tree that the trimmer flags (IL2026) for NativeAOT.
-        // Configure table names to match CoreSync expectations (singular)
+        // Singular table names: the device stores and the sync protocol use the same names
         // Synced entities use string (GUID) PKs — tell EF not to auto-generate values
         modelBuilder.Entity<LearningResource>().ToTable("LearningResource").HasKey(e => e.Id);
         modelBuilder.Entity<LearningResource>().Property(e => e.Id).ValueGeneratedNever();
@@ -147,7 +147,7 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // behavior cannot shift the value on read in non-UTC server zones.
         // SQLite stores DateTime as ISO8601 TEXT regardless and has no TZ
         // arithmetic, so the legacy bug doesn't apply there — leave its
-        // mapping alone to avoid disrupting CoreSync wire format on devices.
+        // mapping alone.
         var isNpgsql = Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true;
         if (isNpgsql)
         {

@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using CoreSync;
-using CoreSync.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
 using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.Api.Tests.Infrastructure;
@@ -203,7 +201,7 @@ public sealed class ProfileMePostgresTests : IClassFixture<ProfileMePostgresFixt
 public sealed class ProfileMePostgresFixture : IAsyncLifetime
 {
     private ApplicationOperationPostgresHarness? _database;
-    private NativeOwnerSyncPostgresApiFactory? _api;
+    private PostgresApiFactory? _api;
 
     public async Task InitializeAsync()
     {
@@ -217,13 +215,7 @@ public sealed class ProfileMePostgresFixture : IAsyncLifetime
                 await db.Database.EnsureCreatedAsync();
                 await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(db);
             }
-            // The API host provisions nothing at startup here, so match the shared
-            // sync fixture and provision CoreSync before any request runs.
-            var coreSync = new PostgreSQLSyncProvider(
-                new PostgreSQLSyncConfigurationBuilder(_database.ConnectionString)
-                    .ConfigureSyncTables().Build(), ProviderMode.Remote);
-            await coreSync.ApplyProvisionAsync();
-            _api = new NativeOwnerSyncPostgresApiFactory(_database.ConnectionString);
+            _api = new PostgresApiFactory(_database.ConnectionString);
         }
         catch
         {

@@ -793,17 +793,17 @@ public sealed partial class IdentityAuthService : IAuthService
                     try
                     {
                         await _syncService.TriggerSyncAsync();
-                        _logger.LogInformation("[CoreSync] Post-login sync completed");
+                        _logger.LogInformation("[Sync] Post-login sync completed");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogWarning(ex, "[CoreSync] Post-login sync failed");
+                        _logger.LogWarning(ex, "[Sync] Post-login sync failed");
                     }
                 });
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "[CoreSync] Failed to start post-login sync");
+                _logger.LogWarning(ex, "[Sync] Failed to start post-login sync");
             }
         }
     }

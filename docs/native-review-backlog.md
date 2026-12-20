@@ -718,6 +718,12 @@ activity over a resource opened from Study); fixed in the same branch. Left as t
 - **No test draws it.** The proof is the pure rule, the source contract and one simulator
   round; nothing runs a quiz to Done against a real stack in a test.
 
+## CoreSync removal (phase 6, branch `phase6`, `docs/nativeaot-phase6.md`)
+
+- `src/SentenceStudio.Api/Admin/AdminSyncHealthEndpoints.cs`: the admin sync pages read device stores and change numbers from CoreSync's tables, which are gone; they now show no devices and no change range. Show the device sync protocol's records instead: the owner's counter in "SyncOwnerVersion" and the devices in "SyncAppliedChange".
+- `tests/SentenceStudio.Api.Tests/Startup/StartupFencePostgresFixture.cs` and `StartupReplicaFencePostgresTests.cs`: the separately approved fault harness (`docs/startup-fence-postgres-fault-test.md`) still names a "coresync" phase and uses CoreSync's DDL as replica B's takeover checkpoint. It needs a new checkpoint (for example the number seeding) before its next approved run; it was not run in phase 6.
+- The CoreSync merge rules for known-word marks (a miss on another device cannot undo a mark; a stale Known row cannot undo Practice Again) were tested only against CoreSync's `VocabularyProgressConcurrentMerge`, removed with it. Check that sync v2 keeps the same outcomes (`tests/SentenceStudio.Sync.Simulation.Tests`) and add the cases if not.
+
 ## Follow-ups closed in the 2026-12-02 prune
 
 The feedback check's queue of follow-ups was growing faster than it was worked (262 filed and 99 worked

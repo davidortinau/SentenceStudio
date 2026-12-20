@@ -105,7 +105,7 @@ public class NumberSessionServiceTests : IDisposable
     }
 
     /// <summary>
-    /// The web app and every device create a learner's bucket row with the same ID, so CoreSync
+    /// The web app and every device create a learner's bucket row with the same ID, so sync
     /// merges them into one row (Captain 2026-11-02, docs/sync-all-tables-plan.md).
     /// </summary>
     [Fact]

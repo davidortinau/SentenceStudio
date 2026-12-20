@@ -4413,9 +4413,9 @@
     <value>API 기본 URL</value>
     <comment>API base URL label</comment>
   </data>
-  <data name="DebugHealth_CoreSync" xml:space="preserve">
-    <value>CoreSync</value>
-    <comment>CoreSync section title</comment>
+  <data name="DebugHealth_Sync" xml:space="preserve">
+    <value>동기화</value>
+    <comment>Sync section title</comment>
   </data>
   <data name="DebugHealth_SyncServiceRegistered" xml:space="preserve">
     <value>동기화 서비스 등록됨</value>

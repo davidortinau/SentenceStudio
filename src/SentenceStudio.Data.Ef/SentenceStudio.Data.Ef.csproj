@@ -25,12 +25,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="CoreSync.PostgreSQL" />
-    <PackageReference Include="CoreSync.Http.Client" />
-    <PackageReference Include="CoreSync.Sqlite" />
-    <!-- Lifts the MessagePack that CoreSync.Http brings to a build without its known
-         advisories; see Directory.Packages.props. -->
-    <PackageReference Include="MessagePack" />
   </ItemGroup>
 
   <ItemGroup>

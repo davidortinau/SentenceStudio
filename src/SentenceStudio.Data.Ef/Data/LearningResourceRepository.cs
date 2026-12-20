@@ -328,7 +328,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
     /// <summary>
     /// Updates only the editable metadata if the original owner-scoped snapshot still matches.
-    /// Provisioned CoreSync tracks the local row update for a later sync; this does not claim remote success.
+    /// The change log records the row update for a later sync; this does not claim remote success.
     /// </summary>
     public async Task<ResourceMetadataUpdateResult> UpdateResourceMetadataAsync(
         string resourceId,

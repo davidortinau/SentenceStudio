@@ -6133,15 +6133,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to CoreSync.
-        /// </summary>
-        internal static string DebugHealth_CoreSync {
-            get {
-                return ResourceManager.GetString("DebugHealth_CoreSync", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Database.
         /// </summary>
         internal static string DebugHealth_Database {
@@ -6237,6 +6228,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DebugHealth_SignedIn {
             get {
                 return ResourceManager.GetString("DebugHealth_SignedIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sync.
+        /// </summary>
+        internal static string DebugHealth_Sync {
+            get {
+                return ResourceManager.GetString("DebugHealth_Sync", resourceCulture);
             }
         }
 

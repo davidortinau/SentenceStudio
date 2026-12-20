@@ -12,7 +12,7 @@ namespace SentenceStudio.Native.Device.Sync;
 
 /// <summary>
 /// The device data layer's sync (docs/nativeaot-phase0.md): <see cref="DeviceSyncClient"/> for the
-/// owner holding the readiness lease, in place of CoreSync. <see cref="OwnerBoundNativeSyncTrigger"/>
+/// owner holding the readiness lease. <see cref="OwnerBoundNativeSyncTrigger"/>
 /// wraps it for background triggers and <see cref="OwnerBoundNativeSyncReadiness"/> calls it
 /// through <see cref="IRemoteSyncCompletion"/>, so both keep their owner checks. Each request's
 /// bearer is checked again against the lease owner here, before it is sent. Scene photos taken

@@ -1037,9 +1037,9 @@ else
             // Only native BlazorWebView hosts sync their local database with the server.
             if (SyncService != null && BlazorHostKind.IsWebViewHost(NavManager.BaseUri))
             {
-                Logger.LogInformation("Triggering CoreSync from dashboard refresh on native host");
+                Logger.LogInformation("Triggering sync from dashboard refresh on native host");
                 await SyncService.TriggerSyncAsync();
-                Logger.LogInformation("CoreSync completed");
+                Logger.LogInformation("Sync completed");
             }
             
             // Reload dashboard data

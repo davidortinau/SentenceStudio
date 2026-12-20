@@ -1742,7 +1742,7 @@ public class ProgressService : IProgressService
     }
 
     // Facts DTOs hoisted to PlanFactsSerializer (shared with PlanService).
-    // DO NOT re-introduce private DTOs here — any drift breaks the CoreSync
+    // DO NOT re-introduce private DTOs here — any drift breaks the sync
     // round-trip silently. See PlanFactsSerializer.cs class docstring.
 
     /// <summary>

@@ -20,10 +20,8 @@ namespace SentenceStudio.Api.Tests.Coach.Postgres;
 /// the model and the database agree afterwards, and that Down puts the schema back.
 /// </para>
 /// <para>
-/// <b>PostgreSQL only, deliberately.</b> <c>CoachDbContext</c> has no SQLite provider and never
-/// reaches a device, so there is no mobile counterpart to write and
-/// <c>validate-mobile-migrations.sh</c> does not apply to it. Stating that is not the same as
-/// claiming it passed.
+/// <b>PostgreSQL only, like every EF migration.</b> <c>CoachDbContext</c> never reaches a
+/// device, so there is no device schema file to write.
 /// </para>
 /// </remarks>
 public sealed class CoachResponseReportGroundingPostgresTests : IAsyncLifetime

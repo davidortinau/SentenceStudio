@@ -55,7 +55,7 @@ public sealed record AdminSyncTableHealth(
     string? NewestChangeField,
     DateTime? NewestChangeUtc);
 
-/// <summary>A device store bound to a learner, with CoreSync change numbers and no times.</summary>
+/// <summary>A device store bound to a learner, with change numbers and no times. The API sends none since CoreSync left.</summary>
 public sealed record AdminSyncDevice(
     string StoreId,
     long? DownloadedThroughVersion,

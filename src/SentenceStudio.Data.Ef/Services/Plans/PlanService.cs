@@ -32,27 +32,18 @@ namespace SentenceStudio.Services.Plans;
 ///   toward the streak.</description></item>
 ///   <item><description><b>Plan-item ids</b> reuse
 ///   <see cref="PlanConverter.GeneratePlanItemId(DateTime, PlanActivityType, string?, string?, string?)"/>
-///   so HTTP-generated and CoreSync-synced rows collide on the same
+///   so HTTP-generated and synced rows collide on the same
 ///   <c>(UserProfileId, Date, PlanItemId)</c> unique index.</description></item>
 /// </list>
 /// </remarks>
 /// <remarks>
-/// <b>CoreSync interaction (v1 acceptance):</b> the per-item merge rules
-/// (<c>MinutesSpent = max</c>, <c>IsCompleted = OR</c>, earliest non-null
-/// <c>CompletedAt</c>) are applied inside this service on every HTTP write,
-/// and crucially every write is monotonic — minutes only ever move forward,
-/// <c>IsCompleted</c> can flip true but never false. CoreSync conflict
-/// resolution at the row level is last-writer-wins (see
-/// <c>SyncService.SynchronizeAsync</c>), which means if a MAUI device and
-/// the HTTP API both write to the same <c>(UserProfileId, Date,
-/// PlanItemId)</c> row within one sync window the larger of the two
-/// counters wins by virtue of the monotonic update rule, even though
-/// CoreSync itself doesn't compose them. The
-/// <c>coresync-merge-rules</c> lane in <c>plan.md §12</c> tracks lifting
-/// the same merge into the CoreSync provider config once that surface
-/// supports per-table merge callbacks; until then the monotonic-update
-/// invariant in this service is the contract that prevents data loss in
-/// practice. New tests in <c>PlanServiceTests</c> assert it
+/// <b>Merge rules:</b> the per-item rules (<c>MinutesSpent = max</c>,
+/// <c>IsCompleted = OR</c>, earliest non-null <c>CompletedAt</c>) are applied
+/// inside this service on every HTTP write, and every write is monotonic:
+/// minutes only ever move forward, <c>IsCompleted</c> can flip true but never
+/// false. A device's plan time arrives through the device sync protocol's
+/// <c>plan.progress</c> change (docs/sync-contract.md), which keeps the same
+/// rules. Tests in <c>PlanServiceTests</c> assert them
 /// (<c>UpdateProgress_OnlyMovesValueForward</c>,
 /// <c>MarkComplete_IsIdempotent_AndPreservesEarliestCompletedAt</c>,
 /// <c>Regenerate_PreservesProgressForMatchingItems</c>).
@@ -84,7 +75,7 @@ public sealed class PlanService : IPlanService
 
     // JSON options + facts DTOs hoisted to PlanFactsSerializer (shared with
     // ProgressService). DO NOT add new private serialization options here —
-    // any drift breaks the CoreSync round-trip silently.
+    // any drift breaks the sync round-trip silently.
 
     public PlanService(
         ApplicationDbContext db,

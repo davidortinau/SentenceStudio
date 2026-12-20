@@ -22,7 +22,7 @@ public interface ISyncService
 
 /// <summary>
 /// Unlike the best-effort <see cref="ISyncService.TriggerSyncAsync"/>, this operation
-/// waits for its own CoreSync run and propagates failures. It is only the sync half
+/// waits for its own sync run and propagates failures. It is only the sync half
 /// of readiness: callers must separately verify the authenticated remote owner.
 /// </summary>
 public interface IRemoteSyncCompletion

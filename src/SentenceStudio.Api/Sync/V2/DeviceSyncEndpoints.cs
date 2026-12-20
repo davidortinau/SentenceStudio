@@ -741,7 +741,7 @@ public static partial class DeviceSyncEndpoints
             return null;
         }
 
-        // An absent row that was deleted (by a device, the web, a cascade or CoreSync: the deletion
+        // An absent row that was deleted (by a device, the web or a cascade: the deletion
         // log has them all) stays deleted unless this edit is later than the last delete. A
         // device's delete is timed by the device, any other by the server.
         await using (var deleted = new NpgsqlCommand(

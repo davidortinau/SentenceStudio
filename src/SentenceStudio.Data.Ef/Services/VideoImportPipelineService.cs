@@ -21,7 +21,6 @@ public class VideoImportPipelineService : IVideoImportPipeline
     private readonly TranscriptFormattingService _formatting;
     private readonly AiService _aiService;
     private readonly IFileSystemService _fileSystem;
-    private readonly SyncService? _syncService;
 
     public VideoImportPipelineService(
         IServiceProvider serviceProvider,
@@ -29,8 +28,7 @@ public class VideoImportPipelineService : IVideoImportPipeline
         IYouTubeImportService youtubeImport,
         TranscriptFormattingService formatting,
         AiService aiService,
-        IFileSystemService fileSystem,
-        SyncService? syncService = null)
+        IFileSystemService fileSystem)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -38,7 +36,6 @@ public class VideoImportPipelineService : IVideoImportPipeline
         _formatting = formatting;
         _aiService = aiService;
         _fileSystem = fileSystem;
-        _syncService = syncService;
     }
 
     // ────────────────────────── Queries ──────────────────────────
@@ -576,8 +573,6 @@ public class VideoImportPipelineService : IVideoImportPipeline
             db.VideoImports.Add(import);
         
         await db.SaveChangesAsync();
-
-        _syncService?.TriggerSyncAsync().ConfigureAwait(false);
     }
 
     internal sealed record ExtractedVocabularyForImport(VocabularyWord Word, ExtractedVocabularyItem Item);

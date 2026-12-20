@@ -12,8 +12,8 @@ namespace SentenceStudio.Native;
 /// UpdatedAt/CreatedAt in UTC, a best-effort sync trigger after each write)
 /// but every call takes the owner explicitly and refuses an empty owner or a
 /// row owned by anyone else; the source update and SaveFeedbackAsync paths did
-/// not check ownership. DiaryEntry is in the CoreSync set
-/// (SharedSyncRegistration) and the server attributes it by UserProfileId.
+/// not check ownership. DiaryEntry is a synced table
+/// (DeviceSyncTables) and the server attributes it by UserProfileId.
 /// </summary>
 public sealed class NativeDiaryStore(IServiceScopeFactory scopes, NativePendingWrites pendingWrites)
     : INativeDiaryStore

@@ -1,7 +1,6 @@
 {
   "Api": {
     "SentenceStudio.Api": {
-      "AsyncFixer02": 4,
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
@@ -9,7 +8,7 @@
     },
     "SentenceStudio.Data.Ef": {
       "AsyncFixer02": 3,
-      "CS0618": 33,
+      "CS0618": 12,
       "CS8600": 3,
       "CS8602": 12,
       "CS8603": 2,
@@ -55,7 +54,6 @@
       "AsyncFixer02": 1
     },
     "SentenceStudio.Api": {
-      "AsyncFixer02": 4,
       "CS0618": 1,
       "CS8524": 3,
       "CS8604": 1,
@@ -63,7 +61,7 @@
     },
     "SentenceStudio.Data.Ef": {
       "AsyncFixer02": 3,
-      "CS0618": 33,
+      "CS0618": 12,
       "CS8600": 3,
       "CS8602": 12,
       "CS8603": 2,
@@ -93,7 +91,7 @@
     },
     "SentenceStudio.Data.Ef": {
       "AsyncFixer02": 3,
-      "CS0618": 33,
+      "CS0618": 12,
       "CS8600": 3,
       "CS8602": 12,
       "CS8603": 2,

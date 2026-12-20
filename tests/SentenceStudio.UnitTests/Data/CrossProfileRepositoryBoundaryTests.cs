@@ -402,7 +402,7 @@ public sealed class CrossProfileRepositoryBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task ResourceMetadataUpdate_StaleTitleEditCannotOverwriteCoreSyncMetadata()
+    public async Task ResourceMetadataUpdate_StaleTitleEditCannotOverwriteSyncedMetadata()
     {
         var owned = SeedResource(UserA, title: "Opened title");
         var original = await SnapshotAsync(owned.Id, UserA);
@@ -420,7 +420,7 @@ public sealed class CrossProfileRepositoryBoundaryTests : IDisposable
         (await ResourceRepository.UpdateResourceMetadataAsync(
             owned.Id, UserA, original, "Stale title", "Old description", "old, tags"))
             .Should().Be(ResourceMetadataUpdateResult.Conflict,
-                "original scalar values must catch a CoreSync update even if its timestamp did not advance");
+                "original scalar values must catch a synced update even if its timestamp did not advance");
         _queryCounter.UpdateCount.Should().Be(1);
         _queryCounter.SelectCount.Should().Be(1, "only a refused write needs an owner-scoped status read");
 

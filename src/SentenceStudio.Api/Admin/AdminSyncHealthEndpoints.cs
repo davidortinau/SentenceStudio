@@ -50,15 +50,16 @@ internal static class AdminSyncHealthEndpoints
     {
         var applied = (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Count();
-        var (newest, oldest) = await AdminSyncHealthReader.ReadChangeLogRangeAsync(db, cancellationToken);
 
         return Results.Ok(new AdminSyncHealthApp(
             AdminSyncHealthReader.ApiVersion(),
             applied.Count == 0 ? null : applied[^1],
             applied.Count,
             pending,
-            newest,
-            oldest));
+            // CoreSync's change log is gone. The device sync protocol counts changes per owner,
+            // not in one server-wide log, so the app view has no range to show.
+            null,
+            null));
     }
 
     private static Task<IResult> ListLearnersAsync(
@@ -188,17 +189,18 @@ internal static class AdminSyncHealthEndpoints
         var learner = new AdminLearnerSummary(
             profile.Id, account?.DisplayName ?? profile.Name, account?.Email ?? profile.Email);
 
-        var (serverVersion, _) = await AdminSyncHealthReader.ReadChangeLogRangeAsync(db, cancellationToken);
         var tables = await AdminSyncHealthReader.ReadTablesAsync(db, learnerId, cancellationToken);
-        var devices = await AdminSyncHealthReader.ReadDevicesAsync(db, learnerId, serverVersion, cancellationToken);
         DateTime? newest = tables.Where(t => t.NewestChangeUtc is not null).Select(t => t.NewestChangeUtc).Max();
 
         return Results.Ok(new AdminSyncHealthLearner(
             learner,
             tables,
             newest,
-            devices,
-            serverVersion,
+            // The device stores and change numbers were read from CoreSync's tables, which are
+            // gone. Showing the device sync protocol's own records here (the owner's change
+            // counter, the devices in "SyncAppliedChange") is listed in docs/native-review-backlog.md.
+            [],
+            null,
             [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]));
     }
 }

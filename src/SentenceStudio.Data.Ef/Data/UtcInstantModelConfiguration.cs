@@ -8,7 +8,7 @@ namespace SentenceStudio.Data;
 /// <summary>
 /// Learning-progress timestamps are UTC instants on every store.
 /// <para>
-/// SQLite keeps <c>DateTime</c> as zone-less text and CoreSync sends that text to a PostgreSQL
+/// SQLite keeps <c>DateTime</c> as zone-less text and sync sent that text to a PostgreSQL
 /// <c>timestamptz</c> column, which reads it as UTC; the API's legacy Npgsql setting hands
 /// <c>timestamptz</c> back as <see cref="DateTimeKind.Local"/>. Writing a local wall clock on a
 /// device therefore stored "local labeled UTC" (5 h off in US Central, 9 h in Korea) while the

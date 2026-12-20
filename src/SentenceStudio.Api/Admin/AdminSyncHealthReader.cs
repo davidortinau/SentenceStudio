@@ -23,7 +23,8 @@ internal static class AdminSyncHealthReader
         string? NewestField,
         Func<ApplicationDbContext, string, CancellationToken, Task<(long Count, DateTime? Newest)>>? Read);
 
-    // Every table SharedSyncRegistration syncs, in its order. A test pins this list to the registration.
+    // Every table the device sync protocol carries (DeviceSyncTables; a test checks none is
+    // missing), and two tables with no owner to count by that the device sync does not carry.
     internal static readonly IReadOnlyList<TableSpec> Tables =
     [
         Direct<LearningResource>("LearningResource", null, r => r.UpdatedAt, "UpdatedAt"),
@@ -138,109 +139,10 @@ internal static class AdminSyncHealthReader
         return result;
     }
 
-    /// <summary>
-    /// The device stores bound to this learner, from the owner marker rows
-    /// (<c>sentencestudio:native-store:v1:&lt;store&gt;:&lt;owner&gt;</c>) and the cursor row each store syncs under.
-    /// A store that only ever synced without the owner header has no marker and is not listed.
-    /// </summary>
-    public static async Task<IReadOnlyList<AdminSyncDevice>> ReadDevicesAsync(
-        ApplicationDbContext db, string learnerId, long? serverVersion, CancellationToken ct)
-    {
-        if (!Guid.TryParse(learnerId, out var ownerId) || !await HasTableAsync(db, "__core_sync_remote_anchor", ct))
-        {
-            return [];
-        }
-
-        var connection = db.Database.GetDbConnection();
-        await using var lease = await OpenAsync(connection, ct);
-
-        var suffix = $":{ownerId:N}";
-        var prefix = NativeSyncStoreBindings.StoreMarkerPrefix;
-        var markers = new List<string>();
-        await using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "SELECT id FROM __core_sync_remote_anchor WHERE id LIKE @pattern";
-            AddParameter(command, "@pattern", prefix + "%" + suffix);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                markers.Add(reader.GetString(0));
-            }
-        }
-
-        var devices = new List<AdminSyncDevice>();
-        foreach (var marker in markers.Order(StringComparer.Ordinal))
-        {
-            // The marker is exactly prefix + 32 hex store + ':' + 32 hex owner; anything else is not ours.
-            var body = marker[prefix.Length..];
-            if (body.Length != 32 + suffix.Length || !body.EndsWith(suffix, StringComparison.Ordinal)
-                || !Guid.TryParseExact(body[..32], "N", out var storeId))
-            {
-                continue;
-            }
-
-            var cursorId = NativeSyncStoreBindings.ScopedStoreId(ownerId, storeId).ToString();
-            long? downloaded = null;
-            long? uploaded = null;
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT local_version, remote_version FROM __core_sync_remote_anchor WHERE id = @id";
-            AddParameter(command, "@id", cursorId);
-            await using (var reader = await command.ExecuteReaderAsync(ct))
-            {
-                if (await reader.ReadAsync(ct))
-                {
-                    downloaded = reader.IsDBNull(0) ? null : reader.GetInt64(0);
-                    uploaded = reader.IsDBNull(1) ? null : reader.GetInt64(1);
-                }
-            }
-
-            long? behind = serverVersion is { } head && downloaded is { } seen ? Math.Max(0, head - seen) : null;
-            devices.Add(new AdminSyncDevice(storeId.ToString("N"), downloaded, uploaded, behind));
-        }
-
-        return devices;
-    }
-
-    /// <summary>The newest and oldest change numbers in CoreSync's change log; null for each when the log is empty or absent.</summary>
-    public static async Task<(long? Newest, long? Oldest)> ReadChangeLogRangeAsync(
-        ApplicationDbContext db, CancellationToken ct)
-    {
-        if (!await HasTableAsync(db, "__core_sync_ct", ct))
-        {
-            return (null, null);
-        }
-
-        var connection = db.Database.GetDbConnection();
-        await using var lease = await OpenAsync(connection, ct);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT MAX(id), MIN(id) FROM __core_sync_ct";
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
-        {
-            return (null, null);
-        }
-
-        return (reader.IsDBNull(0) ? null : reader.GetInt64(0), reader.IsDBNull(1) ? null : reader.GetInt64(1));
-    }
-
     public static string ApiVersion() =>
         typeof(AdminSyncHealthReader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? typeof(AdminSyncHealthReader).Assembly.GetName().Version?.ToString()
         ?? "unknown";
-
-    private static async Task<bool> HasTableAsync(ApplicationDbContext db, string table, CancellationToken ct)
-    {
-        var connection = db.Database.GetDbConnection();
-        await using var lease = await OpenAsync(connection, ct);
-        await using var command = connection.CreateCommand();
-        // The same lookup on both providers. PostgreSQL folds the unquoted name to lower case; the
-        // SQLite tables are created upper case and compared without regard to case.
-        command.CommandText = db.Database.IsNpgsql()
-            ? "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = @name"
-            : "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND lower(name) = @name";
-        AddParameter(command, "@name", table);
-        return Convert.ToInt64(await command.ExecuteScalarAsync(ct)) > 0;
-    }
 
     // An aggregate over a timestamptz column can come back as local time (the API runs with
     // Npgsql's legacy timestamp behaviour); one with no kind was stored as UTC.

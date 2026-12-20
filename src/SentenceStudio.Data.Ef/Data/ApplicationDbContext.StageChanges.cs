@@ -6,8 +6,8 @@ namespace SentenceStudio.Data;
 
 // Every save of a word's progress that changes its stage writes a VocabularyStageChange (Study
 // dashboard redesign). Here rather than at each caller, so answers, Known marks,
-// resets and imports on every client are all counted. Rows CoreSync applies do not pass
-// through EF, so a change is written once, by the device that made it, and then synced.
+// resets and imports through EF are all counted. Rows a device sync applies do not pass
+// through EF, so a change is written once, by the client that made it, and then synced.
 public partial class ApplicationDbContext
 {
     // Called from the save overrides (ApplicationDbContext.VocabularyOwnership.cs).
