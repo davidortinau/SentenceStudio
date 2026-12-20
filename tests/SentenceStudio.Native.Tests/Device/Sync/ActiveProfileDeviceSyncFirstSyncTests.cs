@@ -113,9 +113,82 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         Assert.Equal(1, completed);
     }
 
-    private static ActiveProfileDeviceSync Create(DeviceTestDatabase db, SwitchableAuth auth, PullServer server) =>
+    // The status the shared pages' Sync now and sync notice read (DeviceSyncStatus, the MAUI apps).
+
+    [Fact]
+    public async Task A_failed_sync_is_recorded_for_the_signed_in_learner_offline_when_the_device_is_and_a_confirmed_one_ends_the_run()
+    {
+        using var db = new DeviceTestDatabase();
+        var auth = new SwitchableAuth { SignedIn = true, Owner = Owner };
+        var server = new PullServer { Fail = true };
+        var status = new DeviceSyncStatus();
+        bool? online = false;
+        using var sync = Create(db, auth, server, status, () => online);
+
+        await sync.TriggerSyncAsync();
+        var first = status.For(Owner);
+        Assert.Equal(DeviceSyncOutcome.Offline, first.LastOutcome);
+        Assert.Equal(1, first.FailedAttempts);
+        Assert.False(first.Syncing);
+
+        // Sync now lets the failure through, and it is counted as the server's.
+        online = true;
+        await Assert.ThrowsAnyAsync<Exception>(() => sync.SynchronizeForReadinessAsync(CancellationToken.None));
+        Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
+        Assert.Equal(2, status.For(Owner).FailedAttempts);
+        Assert.Equal(DeviceSyncState.Idle, status.For(DeviceTestDatabase.OwnerB));
+
+        server.Fail = false;
+        await sync.SynchronizeForReadinessAsync(CancellationToken.None);
+        var confirmed = status.For(Owner);
+        Assert.Equal(DeviceSyncOutcome.Confirmed, confirmed.LastOutcome);
+        Assert.Equal(0, confirmed.FailedAttempts);
+        Assert.Null(confirmed.FailingSince);
+        Assert.NotNull(confirmed.LastConfirmedAt);
+    }
+
+    [Fact]
+    public async Task A_sync_with_no_signed_in_learner_records_nothing()
+    {
+        using var db = new DeviceTestDatabase();
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = false, Owner = Owner }, new PullServer { Fail = true },
+            status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncState.Idle, status.For(Owner));
+    }
+
+    [Fact]
+    public async Task A_sync_stopped_by_an_account_switch_records_no_outcome_for_the_first_learner()
+    {
+        using var db = new DeviceTestDatabase();
+        var auth = new SwitchableAuth { SignedIn = true, Owner = Owner };
+        var server = new PullServer();
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, auth, server, status, () => true);
+        await sync.TriggerSyncAsync();
+        Assert.Equal(DeviceSyncOutcome.Confirmed, status.For(Owner).LastOutcome);
+
+        // The switch lands before the next request is signed: the sync stops for the first learner.
+        server.DuringPull = () =>
+        {
+            db.Scope.Owner = DeviceTestDatabase.OwnerB;
+            auth.Owner = DeviceTestDatabase.OwnerB;
+        };
+        server.FailAfterSwitch = true;
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncState.Idle, status.For(DeviceTestDatabase.OwnerB));
+        Assert.False(status.For(Owner).Syncing);
+        Assert.Equal(0, status.For(Owner).FailedAttempts);
+    }
+
+    private static ActiveProfileDeviceSync Create(DeviceTestDatabase db, SwitchableAuth auth, PullServer server,
+        DeviceSyncStatus? status = null, Func<bool?>? online = null) =>
         new(db.Databases, new Clients(server), () => auth, new NativeSliceFixture.ScratchPreferences(), db.Scope,
-            NullLoggerFactory.Instance, TimeSpan.FromMinutes(5));
+            NullLoggerFactory.Instance, TimeSpan.FromMinutes(5), status, online);
 
     private sealed class Clients(HttpMessageHandler handler) : IHttpClientFactory
     {
@@ -127,16 +200,18 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
     private sealed class PullServer : HttpMessageHandler
     {
         public int Pulls;
-        public bool Fail { get; init; }
+        public bool Fail { get; set; }
+        public bool FailAfterSwitch { get; set; }
         public Action? DuringPull { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Assert.EndsWith("/pull", request.RequestUri!.AbsolutePath);
             Interlocked.Increment(ref Pulls);
+            var switched = DuringPull is not null;
             DuringPull?.Invoke();
             DuringPull = null;
-            if (Fail)
+            if (Fail || (switched && FailAfterSwitch))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
             var json = JsonSerializer.Serialize(new SyncPullResponse([], 1, null, false),
                 new JsonSerializerOptions(JsonSerializerDefaults.Web));

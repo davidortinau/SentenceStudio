@@ -252,6 +252,55 @@ TalkBack and VoiceOver speech, Reading audio (session stacks have no speech).
   under the 27.x SDK it stops at MT7199 (no `UIApplicationSceneManifest`), which is older than
   this work. No MAUI app was run.
 
+## After main's device data layer, 2026-12-20
+
+`origin/main` at `96b54a1c` (MAUI and native apps on plain-SQL device stores, sync v2) merged into
+this branch (merge commit, no rebase). What changed so this branch's work runs on the new layer:
+
+- **Study page (web and MAUI).** `Index.razor` no longer opens `ApplicationDbContext`. Its own
+  reads and the Recent write go through a new `IStudyDayStore` (`Shared/Data/Stores/IStudyDayStore.cs`):
+  `EfStudyDayStore` on the web (over `StudyDayData` and `StudyLanguageChoices`, registered by
+  `AddEfStores`), `DeviceStudyDayStore` on a device (`Native/Device/Study`, registered by
+  `AddSharedUiDeviceData`). The device SQL moved out of `DeviceNativeStudyQueries` into
+  `DeviceStudyDayQueries`, which both use, so the shared page reaches no plan lease (the EF gate
+  traced one). The Recent write queues a `row.upsert` of `SelfStudyRecent` (device-writable in
+  `DeviceSyncTables`, row 15 of `docs/sync-table-inventory.md`). Starter words for "Add a
+  language" come from `ILearningResourceAppStore.GenerateStarterVocabularyAsync` (new; shared
+  `StarterVocabulary`, Scriban through `PromptModel`). The Video Watching picker (`StudyVideos`)
+  reads `ILearningResourceStore` and the static video ID check.
+- **Native Study screen.** `NativeDashboardPresenter` takes main's `INativeStudyQueries` for today's
+  counts, Recent and the start view; the branch's shared rules (`StudyDayData.Today`,
+  `StudyBoardRules.RecentShown`) stay.
+- **MAUI Sync now.** The CoreSync `SyncService` is back to main's. `DeviceSyncStatus` is registered
+  by `AddSharedUiDeviceData`; `ActiveProfileDeviceSync` (sync v2) records each run for the
+  signed-in learner (offline from `IConnectivityService`; a run stopped by a sign-out or account
+  switch records no outcome) and implements `IRemoteSyncCompletion`, which `DeviceSyncNow` runs.
+  Tests moved from `DeviceSyncStatusTests` (Unit, CoreSync) to `ActiveProfileDeviceSyncFirstSyncTests`
+  (Native).
+- **Pages on store interfaces.** Profile, Reading (`IUserProfileAppStore`, `IVocabularyProgressStore`
+  with `VocabularyKnownRule.StageOf`, the word clip cache on `IStreamHistoryPageStore`),
+  Translation and VocabularyWordEdit take main's interfaces plus the branch's extra ones as
+  interfaces. Library, Vocabulary and Skills delete and archive already called interface
+  methods; on a device those queue `row.delete` (skills, resources) and `vocabulary.delete`
+  (words, hidden, history kept), and archive a `row.upsert`, in main's stores.
+- **Android.** Main's device data and sync monitor sit beside the branch's notices and shell log.
+- Not changed: account deletion and password change on Android go to the API, as before.
+
+Checked on the merged branch, all exit 0: Native 2434, iOS 500, Android 582, UI 3048, Unit 2733
+(1 skipped), WebApp 134, AppLib 237, ReflectionFreeJson 6, Sync simulation 51 (on a scratch
+PostgreSQL). The first full run had one Unit failure, the CoreSync status test this merge
+retired; Native and Unit were run again after the move. WebApp and
+AppLib Release within the warning baseline; code rules and feature map current. Builds: Android
+head Debug, `scripts/ios-build.sh sim`, the iOS head with `-p:NativeDataLayer=Device`, MAUI iOS
+Release `ios-arm64`.
+
+Run: the web Study page on a session stack (`scripts/session-stack.sh`, seed `languages`) in
+headless Chromium as e2e@test.local: the page loads with today's counts, the language switch goes
+to Spanish and back, Study this (`/?study=`) chooses a resource, Vocabulary Quiz starts from Self
+study, the `SelfStudyRecent` row is in PostgreSQL, and Recent lists it once another resource is
+chosen; no console errors. Not run: the MAUI apps (Sync now on the MAUI path has only the tests
+above), the native heads on a simulator or device after the merge.
+
 ## Open checks
 
 - Android fixes never run on a device: Shadowing seek (dfecc9c9), quiz term with surrounding

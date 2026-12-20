@@ -1,20 +1,12 @@
-using CoreSync;
 using FluentAssertions;
-using CoreSync.Http.Client;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
-using SentenceStudio.Abstractions;
-using SentenceStudio.Data;
 using SentenceStudio.Services;
-using SentenceStudio.UnitTests.Abstractions;
 
 namespace SentenceStudio.UnitTests.Services;
 
 /// <summary>
 /// The device sync status the MAUI apps' Sync now and sync notice read (parity plan, "MAUI Sync
 /// now and pending notice"): per owner, a run of failures that a confirmed sync ends, and
-/// recorded by <see cref="SyncService"/> only where the host registers it.
+/// recorded by the device sync (ActiveProfileDeviceSync, tested in the native tests) only where the host registers it.
 /// </summary>
 public sealed class DeviceSyncStatusTests
 {
@@ -70,45 +62,7 @@ public sealed class DeviceSyncStatusTests
         status.For(OwnerA).Should().Be(DeviceSyncState.Idle);
     }
 
-    [Fact]
-    public async Task SyncService_RecordsAFailedRunForTheSignedInOwner_AsOfflineWhenTheDeviceIsOffline()
-    {
-        var preferences = new FakePreferences();
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
-        var offline = new Mock<IConnectivityService>();
-        offline.SetupGet(connectivity => connectivity.IsInternetAvailable).Returns(false);
-        using var services = new ServiceCollection()
-            .AddSingleton<DeviceSyncStatus>()
-            .AddSingleton<IPreferencesService>(preferences)
-            .AddSingleton(offline.Object)
-            .BuildServiceProvider();
-        var sync = FailingSync(services);
-        var status = services.GetRequiredService<DeviceSyncStatus>();
 
-        await sync.TriggerSyncAsync();
-        status.For(OwnerA).Should().Match<DeviceSyncState>(state =>
-            state.LastOutcome == DeviceSyncOutcome.Offline && state.FailedAttempts == 1 && !state.Syncing);
-
-        offline.SetupGet(connectivity => connectivity.IsInternetAvailable).Returns(true);
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            ((IRemoteSyncCompletion)sync).SynchronizeForReadinessAsync(CancellationToken.None));
-        status.For(OwnerA).Should().Match<DeviceSyncState>(state =>
-            state.LastOutcome == DeviceSyncOutcome.Failed && state.FailedAttempts == 2);
-        status.For(OwnerB).Should().Be(DeviceSyncState.Idle);
-    }
-
-    [Fact]
-    public async Task SyncService_WithNoOwnerSignedIn_RecordsNothing()
-    {
-        using var services = new ServiceCollection()
-            .AddSingleton<DeviceSyncStatus>()
-            .AddSingleton<IPreferencesService>(new FakePreferences())
-            .BuildServiceProvider();
-
-        await FailingSync(services).TriggerSyncAsync();
-
-        services.GetRequiredService<DeviceSyncStatus>().For(OwnerA).Should().Be(DeviceSyncState.Idle);
-    }
 
     [Theory]
     [InlineData(true, "NativeNotice_SyncFailedOffline", "NativeNotice_SyncWaitingOffline")]
@@ -132,14 +86,6 @@ public sealed class DeviceSyncStatusTests
             .Should().StartWith("Last synced ");
     }
 
-    private static SyncService FailingSync(IServiceProvider services)
-    {
-        var local = new Mock<ISyncProvider>();
-        local.Setup(provider => provider.ApplyProvisionAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Synthetic failure."));
-        return new SyncService(local.Object, new Mock<ISyncProviderHttpClient>().Object,
-            NullLogger<SyncService>.Instance, services);
-    }
 
     private sealed class SteppedClock : TimeProvider
     {
