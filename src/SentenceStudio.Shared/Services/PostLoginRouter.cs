@@ -45,12 +45,12 @@ public record PostLoginRoute(string? Path, bool DeferUntilSyncCompletes, bool Sh
 public class PostLoginRouter : IPostLoginRouter
 {
     private readonly ISyncService _syncService;
-    private readonly UserProfileRepository _profileRepo;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _profileRepo;
     private readonly ILogger<PostLoginRouter> _logger;
 
     public PostLoginRouter(
         ISyncService syncService,
-        UserProfileRepository profileRepo,
+        SentenceStudio.Data.Stores.IUserProfileAppStore profileRepo,
         ILogger<PostLoginRouter> logger)
     {
         _syncService = syncService;

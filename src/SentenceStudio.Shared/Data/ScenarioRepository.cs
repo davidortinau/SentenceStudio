@@ -13,7 +13,7 @@ namespace SentenceStudio.Data;
 /// built-ins only and nothing is written. Custom scenarios saved before they had an owner stay
 /// visible only on the device that holds them, never on the multi-tenant server (D3).
 /// </summary>
-public class ScenarioRepository
+public class ScenarioRepository : SentenceStudio.Data.Stores.IScenarioStore
 {
     public const string DefaultScenarioName = "First Meeting";
 

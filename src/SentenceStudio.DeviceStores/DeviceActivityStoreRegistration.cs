@@ -26,6 +26,8 @@ public static class DeviceActivityStoreRegistration
         services.AddSingleton<IUserActivityStore, Activities.DeviceUserActivityWriter>();
         services.RemoveAll<ISceneImageStore>();
         services.AddSingleton<ISceneImageStore, Activities.DeviceSceneImageRows>();
+        services.RemoveAll<IScenarioStore>();
+        services.AddSingleton<IScenarioStore, Activities.DeviceScenarioStore>();
         services.RemoveAll<IConversationStore>();
         services.AddSingleton<IConversationStore, Activities.DeviceConversationStore>();
         // The lookup history; the host registers the resource write it adds words with.

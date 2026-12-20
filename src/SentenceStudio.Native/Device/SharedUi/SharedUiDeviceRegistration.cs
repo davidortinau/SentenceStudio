@@ -49,11 +49,15 @@ public static class SharedUiDeviceRegistration
         services.AddDeviceProfileStores();
         services.AddDeviceLibraryStores();
         services.AddDeviceActivityStores();
+        // The native registration drops the shared video service; the shared page uses it, on the stores.
+        services.TryAddSingleton<VideoWatchingService>();
         services.AddDeviceActivityTableStores();
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Native.Device.Library.IDeviceLookupVocabularyWriter>(sp =>
             new SentenceStudio.Native.Device.Library.DeviceLookupVocabularyWriter(
                 sp.GetRequiredService<SentenceStudio.Native.Device.Library.DeviceResourceStore>())));
         services.AddDeviceSharedPageStores();
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IResourceStudySummaryStore>(sp =>
+            sp.GetRequiredService<INativeResourceStudySummaries>()));
         services.Replace(ServiceDescriptor.Singleton(sp => new DeterministicPlanBuilder(
             sp.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>(),
             sp.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceStore>(),

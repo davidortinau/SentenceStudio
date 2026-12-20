@@ -10,7 +10,6 @@ namespace SentenceStudio.Services
         private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
         private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
         private readonly IServiceProvider _serviceProvider;
-        private readonly ISyncService? _syncService;
         private readonly IFileSystemService _fileSystem;
         private readonly ILogger<TeacherService> _logger;
         
@@ -22,13 +21,12 @@ namespace SentenceStudio.Services
             }
         }
 
-        public TeacherService(IServiceProvider service, ILogger<TeacherService> logger, ISyncService? syncService = null)
+        public TeacherService(IServiceProvider service, ILogger<TeacherService> logger)
         {
             _aiService = service.GetRequiredService<AiService>();
             _skillRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
             _resourceRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
             _serviceProvider = service;
-            _syncService = syncService;
             _fileSystem = service.GetRequiredService<IFileSystemService>();
             _logger = logger;
         }
@@ -93,47 +91,7 @@ namespace SentenceStudio.Services
             }
         }
 
-        public async Task<string?> SaveChallenges(Challenge item)
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            
-            try
-            {
-                db.Challenges.Add(item);
-                await db.SaveChangesAsync();
-                
-                _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-                
-                return item.Id;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error occurred in SaveChallenges");
-                return null;
-            }
-        }
 
-        public async Task<int> SaveGrade(GradeResponse item)
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            
-            try
-            {
-                db.GradeResponses.Add(item);
-                await db.SaveChangesAsync();
-                
-                _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-                
-                return item.Id;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error occurred in SaveGrade");
-                return -1;
-            }
-        }
 
         /// <summary>
         /// Grades a Translation answer. Throws when the AI call fails or returns no grade, so the

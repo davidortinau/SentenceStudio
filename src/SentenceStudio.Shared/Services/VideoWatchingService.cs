@@ -10,7 +10,7 @@ public class VideoWatchingService
 {
     private readonly ILogger<VideoWatchingService> _logger;
     private readonly SentenceStudio.Data.Stores.ILearningResourceStore _resourceRepository;
-    private readonly UserProfileRepository _userProfileRepository;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _userProfileRepository;
 
     // YouTube URL patterns to match
     private static readonly Regex[] YouTubePatterns = new[]
@@ -36,7 +36,7 @@ public class VideoWatchingService
     {
         _logger = service.GetRequiredService<ILogger<VideoWatchingService>>();
         _resourceRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceStore>();
-        _userProfileRepository = service.GetRequiredService<UserProfileRepository>();
+        _userProfileRepository = service.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
     }
 
     /// <summary>

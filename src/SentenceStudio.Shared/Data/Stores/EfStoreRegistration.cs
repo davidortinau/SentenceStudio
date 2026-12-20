@@ -46,6 +46,10 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<SentenceStudio.Services.SceneImageService>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IConversationStore),
             sp => sp.GetRequiredService<ConversationRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IResourceStudySummaryStore),
+            sp => sp.GetRequiredService<SentenceStudio.Services.Progress.ResourceStudySummaryService>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IScenarioStore),
+            sp => sp.GetRequiredService<ScenarioRepository>(), lifetime));
         return services;
     }
 }

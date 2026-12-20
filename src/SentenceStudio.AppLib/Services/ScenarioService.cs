@@ -11,7 +11,7 @@ namespace SentenceStudio.Services;
 /// </summary>
 public class ScenarioService : IScenarioService
 {
-    private readonly ScenarioRepository _repository;
+    private readonly SentenceStudio.Data.Stores.IScenarioStore _repository;
     private readonly ILogger<ScenarioService> _logger;
     private readonly LocalizationManager _localize;
 
@@ -37,7 +37,7 @@ public class ScenarioService : IScenarioService
         "switch to", "let's do", "change to", "use scenario"
     };
 
-    public ScenarioService(ScenarioRepository repository, ILogger<ScenarioService> logger)
+    public ScenarioService(SentenceStudio.Data.Stores.IScenarioStore repository, ILogger<ScenarioService> logger)
     {
         _repository = repository;
         _logger = logger;

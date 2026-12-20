@@ -3,7 +3,7 @@
    spread). The wording comes from the shared ResourceStudyText, as on the native heads. *@
 @using System.Globalization
 @implements IDisposable
-@inject ResourceStudySummaryService StudySummaries
+@inject SentenceStudio.Data.Stores.IResourceStudySummaryStore StudySummaries
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<ResourceStudyHistory> Logger

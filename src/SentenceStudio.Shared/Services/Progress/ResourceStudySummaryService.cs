@@ -20,6 +20,7 @@ namespace SentenceStudio.Services.Progress;
 /// </remarks>
 public class ResourceStudySummaryService(
     IServiceProvider services, ILogger<ResourceStudySummaryService> logger)
+    : SentenceStudio.Data.Stores.IResourceStudySummaryStore
 {
     public virtual async Task<ResourceStudySummary?> GetAsync(
         string? userProfileId, string? resourceId, CancellationToken cancellationToken = default)

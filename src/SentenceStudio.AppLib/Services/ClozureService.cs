@@ -23,7 +23,6 @@ public class ClozureService
     private AiService _aiService;
     private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
     private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
-    private ISyncService? _syncService;
     private readonly IFileSystemService _fileSystem;
     private readonly IPreferencesService? _preferences;
 
@@ -37,7 +36,6 @@ public class ClozureService
         _aiService = serviceProvider.GetRequiredService<AiService>();
         _skillRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
         _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
-        _syncService = serviceProvider.GetService<ISyncService>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
         _preferences = serviceProvider.GetService<IPreferencesService>();
         _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
@@ -435,105 +433,12 @@ public class ClozureService
         return challenges;
     }
 
-    public async Task<string> SaveChallenges(Challenge item)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // Set timestamps
-        if (item.CreatedAt == default)
-            item.CreatedAt = DateTime.UtcNow;
 
-        item.UpdatedAt = DateTime.UtcNow;
 
-        try
-        {
-            if (!string.IsNullOrEmpty(item.Id))
-            {
-                db.Challenges.Update(item);
-            }
-            else
-            {
-                db.Challenges.Add(item);
-            }
 
-            await db.SaveChangesAsync();
 
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error occurred in SaveChallenges");
-        }
-        return item.Id;
-    }
 
-    public async Task<int> SaveGrade(GradeResponse item)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        // Set timestamps
-        if (item.CreatedAt == default)
-            item.CreatedAt = DateTime.UtcNow;
-
-        try
-        {
-            if (item.Id != 0)
-            {
-                db.GradeResponses.Update(item);
-            }
-            else
-            {
-                db.GradeResponses.Add(item);
-            }
-
-            await db.SaveChangesAsync();
-
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error occurred in SaveGrade");
-        }
-
-        return item.Id;
-    }
-
-    public async Task<List<Challenge>> GetChallengesAsync()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Challenges.ToListAsync();
-    }
-
-    public async Task<Challenge?> GetChallengeAsync(string id)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Challenges.Where(c => c.Id == id).FirstOrDefaultAsync();
-    }
-
-    public async Task<List<GradeResponse>> GetGradeResponsesAsync()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.ToListAsync();
-    }
-
-    public async Task<GradeResponse?> GetGradeResponseAsync(int id)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.Where(gr => gr.Id == id).FirstOrDefaultAsync();
-    }
-
-    public async Task<List<GradeResponse>> GetGradeResponsesForChallengeAsync(string challengeId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.Where(gr => gr.ChallengeID == challengeId).ToListAsync();
-    }
 
     public async Task<GradeResponse> GradeTranslation(string userInput, string originalSentence, string recommendedTranslation)
     {
