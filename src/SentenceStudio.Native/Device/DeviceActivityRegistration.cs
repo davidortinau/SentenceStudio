@@ -28,6 +28,9 @@ public static class DeviceActivityRegistration
         services.AddSingleton<INativeSceneImageRows, DeviceSceneImageRows>();
         services.RemoveAll<INativeConversationScenarios>();
         services.AddSingleton<INativeConversationScenarios, DeviceConversationScenarios>();
+        // Conversation saves its transcript and reads its history through the shared store.
+        services.RemoveAll<SentenceStudio.Data.Stores.IConversationStore>();
+        services.AddSingleton<SentenceStudio.Data.Stores.IConversationStore, DeviceConversationStore>();
         // The EF build's video service; the device uses only its static video-ID parser.
         services.RemoveAll<SentenceStudio.Services.VideoWatchingService>();
         return services;

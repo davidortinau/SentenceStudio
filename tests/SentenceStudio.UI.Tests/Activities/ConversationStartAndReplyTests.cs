@@ -116,6 +116,8 @@ public sealed class ConversationStartAndReplyTests
             "the unanswered message goes back to the input box");
         Members.Get<string>(page, "userInput").Should().Be("커피 주세요.");
         Members.Get<bool>(page, "isWaitingForReply").Should().BeFalse();
+        (await fixture.RowsAsync<ConversationChunk>()).Select(chunk => chunk.Text).Should().Equal(
+            new[] { "안녕하세요!" }, "the message saved when it was sent leaves the history with it");
     }
 
     [Fact]
@@ -184,6 +186,129 @@ public sealed class ConversationStartAndReplyTests
             .Which.Text.Should().Be("새 대화");
     }
 
+    [Fact]
+    public async Task Reply_SavesTheConversationAsItHappens_WithTheGradeOnTheLearnersMessage()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var page = await OpenAsync(fixture);
+        (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>()).Should().BeEmpty(
+            "opening the page and leaving saves nothing");
+        fixture.Ai.Respond = type => type == typeof(Reply)
+            ? new Reply { Message = "네, 잠시만요.", Comprehension = 90 }
+            : null;
+
+        await SendAsync(fixture, page, "커피 주세요.");
+
+        var saved = (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>()).Should().ContainSingle().Subject;
+        saved.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
+        saved.Language.Should().Be("Korean");
+        var messages = (await fixture.RowsAsync<ConversationChunk>()).OrderBy(chunk => chunk.SentTime).ToList();
+        messages.Select(chunk => chunk.Text).Should().Equal("안녕하세요!", "커피 주세요.", "네, 잠시만요.");
+        messages[1].Comprehension.Should().Be(90);
+        messages.Should().OnlyContain(chunk => chunk.UserProfileId == ActivityPageFixture.OwnerA && chunk.ConversationId == saved.Id);
+    }
+
+    [Fact]
+    public async Task History_ContinuesAnEarlierConversationAfterThePageOpensAgain()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var first = await OpenAsync(fixture);
+        fixture.Ai.Respond = type => type == typeof(Reply) ? new Reply { Message = "네, 잠시만요." } : null;
+        await SendAsync(fixture, first, "커피 주세요.");
+        var conversationId = (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>()).Single().Id;
+
+        fixture.Ai.Respond = type => type == typeof(string) ? "새로운 대화" : null;
+        var (id, page) = await fixture.Renderer.RenderAsync<ConversationPage>();
+        await fixture.Renderer.ClickElementAsync(id, "id", "conversation-history-open");
+        var history = Members.Get<IReadOnlyList<ConversationSummary>>(page, "history");
+        history.Should().ContainSingle().Which.Should().Match<ConversationSummary>(
+            item => item.Id == conversationId && item.MessageCount == 3 && item.Preview == "네, 잠시만요.");
+        fixture.Renderer.RenderedText(id).Should().Contain("Earlier conversations").And.Contain("3 messages");
+
+        await fixture.Renderer.ClickElementAsync(id, "id", $"conversation-history-{conversationId}-open");
+
+        Members.Get<bool>(page, "showHistory").Should().BeFalse();
+        Members.Get<List<ConversationChunk>>(page, "chunks").Select(chunk => chunk.Text)
+            .Should().Equal("안녕하세요!", "커피 주세요.", "네, 잠시만요.");
+        fixture.Ai.Respond = type => type == typeof(Reply) ? new Reply { Message = "여기 있어요." } : null;
+        await SendAsync(fixture, page, "감사합니다.");
+        (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>()).Should().ContainSingle();
+        (await fixture.RowsAsync<ConversationChunk>()).OrderBy(chunk => chunk.SentTime).Select(chunk => chunk.Text)
+            .Should().Equal("안녕하세요!", "커피 주세요.", "네, 잠시만요.", "감사합니다.", "여기 있어요.");
+    }
+
+    [Fact]
+    public async Task History_DeletesAfterConfirming_AndShowsNoOtherLearnersConversations()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.ApplicationDbContext>();
+            db.Conversations.Add(new SentenceStudio.Shared.Models.Conversation { Id = "theirs", UserProfileId = ActivityPageFixture.OwnerB, Language = "Korean" });
+            db.ConversationChunks.Add(new ConversationChunk { Id = "their-line", ConversationId = "theirs", UserProfileId = ActivityPageFixture.OwnerB, Text = "남의 대화", SentTime = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        fixture.Ai.Respond = type => type == typeof(string) ? "안녕하세요!" : null;
+        var (id, page) = await fixture.Renderer.RenderAsync<ConversationPage>();
+        fixture.Ai.Respond = type => type == typeof(Reply) ? new Reply { Message = "네." } : null;
+        await SendAsync(fixture, page, "하나");
+        var mine = (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>())
+            .Single(row => row.UserProfileId == ActivityPageFixture.OwnerA).Id;
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "conversation-history-open");
+        Members.Get<IReadOnlyList<ConversationSummary>>(page, "history").Select(item => item.Id).Should().Equal(mine);
+        await fixture.Renderer.ClickElementAsync(id, "id", $"conversation-history-{mine}-delete");
+        fixture.Renderer.RenderedText(id).Should().Contain("Delete this conversation?");
+        (await fixture.RowsAsync<ConversationChunk>()).Should().HaveCount(4, "nothing is deleted before the learner confirms");
+        fixture.Ai.Respond = type => type == typeof(string) ? "새 대화" : null;
+
+        await fixture.Renderer.ClickElementAsync(id, "id", $"conversation-history-{mine}-delete-confirm");
+
+        (await fixture.RowsAsync<SentenceStudio.Shared.Models.Conversation>()).Select(row => row.Id).Should().Equal("theirs");
+        (await fixture.RowsAsync<ConversationChunk>()).Select(row => row.Id).Should().Equal("their-line");
+        // The open conversation was the one deleted: a new chat starts.
+        Members.Get<List<ConversationChunk>>(page, "chunks").Select(chunk => chunk.Text).Should().Equal("새 대화");
+        Members.Get<bool>(page, "showHistory").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Save_Fails_TellsTheLearner_KeepsTheTranscript_AndSavesWithTheNextMessage()
+    {
+        FailingStore? failing = null;
+        await using var fixture = await CreateFixtureAsync(sp => failing = new FailingStore(
+            new SentenceStudio.Data.ConversationRepository(sp,
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SentenceStudio.Data.ConversationRepository>>())));
+        var page = await OpenAsync(fixture);
+        fixture.Ai.Respond = type => type == typeof(Reply) ? new Reply { Message = "네." } : null;
+        failing!.Failing = true;
+
+        await SendAsync(fixture, page, "하나");
+
+        fixture.Toasts.Should().Contain(t => t.Type == ToastType.Error && t.Text.StartsWith("This conversation could not be saved."));
+        Members.Get<List<ConversationChunk>>(page, "chunks").Select(chunk => chunk.Text).Should().Equal("안녕하세요!", "하나", "네.");
+        (await fixture.RowsAsync<ConversationChunk>()).Should().BeEmpty();
+
+        failing.Failing = false;
+        await SendAsync(fixture, page, "둘");
+        (await fixture.RowsAsync<ConversationChunk>()).OrderBy(chunk => chunk.SentTime).Select(chunk => chunk.Text)
+            .Should().Equal("안녕하세요!", "하나", "네.", "둘", "네.");
+    }
+
+    private sealed class FailingStore(SentenceStudio.Data.Stores.IConversationStore inner) : SentenceStudio.Data.Stores.IConversationStore
+    {
+        public bool Failing { get; set; }
+        public Task<List<SentenceStudio.Shared.Models.Conversation>> GetAllConversationsAsync() => inner.GetAllConversationsAsync();
+        public Task<SentenceStudio.Shared.Models.Conversation?> GetMostRecentConversationAsync() => inner.GetMostRecentConversationAsync();
+        public Task<SentenceStudio.Shared.Models.Conversation?> GetConversationAsync(string id) => inner.GetConversationAsync(id);
+        public Task<List<ConversationChunk>> GetConversationChunksAsync(string conversationId) => inner.GetConversationChunksAsync(conversationId);
+        public Task<string?> SaveConversationAsync(SentenceStudio.Shared.Models.Conversation conversation) =>
+            Failing ? Task.FromResult<string?>(null) : inner.SaveConversationAsync(conversation);
+        public Task<bool> SaveConversationChunkAsync(ConversationChunk chunk) =>
+            Failing ? Task.FromResult(false) : inner.SaveConversationChunkAsync(chunk);
+        public Task<bool> DeleteConversationAsync(string conversationId) => inner.DeleteConversationAsync(conversationId);
+        public Task<bool> DeleteConversationChunkAsync(string chunkId) => inner.DeleteConversationChunkAsync(chunkId);
+    }
+
     private static async Task<ConversationPage> OpenAsync(ActivityPageFixture fixture)
     {
         fixture.Ai.Respond = type => type == typeof(string) ? "안녕하세요!" : null;
@@ -200,11 +325,22 @@ public sealed class ConversationStartAndReplyTests
     }
 
     private static Task<ActivityPageFixture> CreateFixtureAsync(params ConversationScenario[] scenarios) =>
+        CreateFixtureAsync(null, scenarios);
+
+    private static Task<ActivityPageFixture> CreateFixtureAsync(
+        Func<IServiceProvider, SentenceStudio.Data.Stores.IConversationStore>? store,
+        params ConversationScenario[] scenarios) =>
         ActivityPageFixture.CreateAsync(services =>
         {
             services.AddSingleton<ConversationService>();
             services.AddSingleton<SpeechVoicePreferences>();
             services.AddSingleton<IScenarioService>(new FixedScenarios(scenarios.ToList()));
+            // The web host's owner-scoped store (EfDataServiceExtensions), on the fixture's SQLite.
+            services.AddSingleton<SentenceStudio.Data.ConversationRepository>();
+            services.AddSingleton<SentenceStudio.Services.Plans.IPlanDateContext>(
+                new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
+            if (store is not null)
+                services.AddSingleton(store);
         });
 
     private sealed class FixedScenarios(List<ConversationScenario> scenarios) : IScenarioService

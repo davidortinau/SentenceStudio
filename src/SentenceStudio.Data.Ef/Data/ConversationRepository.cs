@@ -357,6 +357,44 @@ public class ConversationRepository : IConversationOwnerDataService, SentenceStu
         }
     }
 
+    /// <summary>Deletes one message, only when the active user owns it.</summary>
+    public async Task<bool> DeleteConversationChunkAsync(string chunkId)
+    {
+        if (string.IsNullOrWhiteSpace(chunkId))
+        {
+            return false;
+        }
+
+        if (!TryResolveOwner(nameof(DeleteConversationChunkAsync), out var userId))
+        {
+            return false;
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        try
+        {
+            var chunk = await db.ConversationChunks
+                .FirstOrDefaultAsync(cc => cc.Id == chunkId && cc.UserProfileId == userId);
+            if (chunk is null)
+            {
+                _logger.LogWarning(
+                    "ConversationRepository.DeleteConversationChunkAsync refused: the message is missing or not owned by the active user.");
+                return false;
+            }
+
+            db.ConversationChunks.Remove(chunk);
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred in DeleteConversationChunkAsync");
+            return false;
+        }
+    }
+
     // --- IConversationOwnerDataService (account export / deletion) -------------
     // These take an explicit id because the caller is trusted account-lifecycle
     // code operating on a user that may not be the active circuit user (e.g. an

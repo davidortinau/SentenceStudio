@@ -238,7 +238,7 @@ that were removed in phase 6.
 | `MinimalPair` | `UpdatedAt` | its words are the learner's; `row.delete` hides it |
 | `MinimalPairSession` | `UpdatedAt` | |
 | `Conversation` | `CreatedAt` | it has no row time: its fields are set when it starts, so an edit is ordered only against a delete; deleting it removes its messages (the foreign key cascades) |
-| `ConversationChunk` | `SentTime` | one message, written once; its grading may be added after it by the device that sent it; its conversation is the learner's |
+| `ConversationChunk` | `SentTime` | one message, written once; its grading may be added after it by the device that sent it; its conversation is the learner's; `row.delete` takes back a message no reply came to (its `at` must be its `SentTime` or later) |
 
 - **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
   the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused

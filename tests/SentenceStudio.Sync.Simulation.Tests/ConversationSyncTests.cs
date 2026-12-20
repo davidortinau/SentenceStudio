@@ -120,6 +120,85 @@ public sealed class ConversationSyncTests(SyncSimulationTests.Server server) : I
         }
     }
 
+    /// <summary>
+    /// The history the clients keep: a conversation saved as it happens on the phone is listed and
+    /// continued on the tablet, a message the tablet took back (no reply came) leaves every copy,
+    /// and the phone's delete reaches the tablet and the server.
+    /// </summary>
+    [SimulationFact]
+    public async Task A_saved_conversation_is_continued_on_another_device_and_its_delete_reaches_every_copy()
+    {
+        var owner = Guid.NewGuid().ToString();
+        var folder = Path.Combine(Path.GetTempPath(), "ss-sync-simulation", $"conversation-history-{Guid.NewGuid():N}");
+        await server.SeedLearnerAsync(owner, 3);
+        using var phone = server.Device("phone", owner, folder);
+        using var tablet = server.Device("tablet", owner, folder);
+        try
+        {
+            var phoneStore = Store(phone, owner);
+            var started = new SentenceStudio.Services.ConversationTranscript("Korean", null);
+            started.Hold(Chunk("어서 오세요", ConversationRole.Assistant));
+            Assert.True(await started.SaveAsync(phoneStore, Chunk("커피 주세요", ConversationRole.User),
+                Chunk("네, 잠시만요", ConversationRole.Assistant)));
+            await phone.SyncAsync();
+            await tablet.SyncAsync();
+
+            var tabletStore = Store(tablet, owner);
+            var listed = SentenceStudio.Services.ConversationHistory.Summaries(await tabletStore.GetAllConversationsAsync(), "Korean");
+            Assert.Equal([started.ConversationId], listed.Select(item => item.Id));
+            Assert.Equal(3, listed[0].MessageCount);
+            var continued = SentenceStudio.Services.ConversationTranscript.Resume(
+                (await tabletStore.GetConversationAsync(started.ConversationId))!);
+            Assert.True(await continued.SaveAsync(tabletStore, Chunk("감사합니다", ConversationRole.User),
+                Chunk("또 오세요", ConversationRole.Assistant)));
+            var unanswered = Chunk("하나 더", ConversationRole.User);
+            Assert.True(await continued.SaveAsync(tabletStore, unanswered));
+            await tablet.SyncAsync();
+            Assert.True(await continued.ForgetAsync(tabletStore, unanswered));
+            await tablet.SyncAsync();
+            await phone.SyncAsync();
+
+            var expected = new[] { "어서 오세요", "커피 주세요", "네, 잠시만요", "감사합니다", "또 오세요" };
+            Assert.Equal(expected, (await phoneStore.GetConversationChunksAsync(started.ConversationId)).Select(c => c.Text));
+            await using (var db = server.Harness.NewContext())
+            {
+                Assert.Equal(expected, await db.ConversationChunks.Where(c => c.ConversationId == started.ConversationId)
+                    .OrderBy(c => c.SentTime).Select(c => c.Text).ToListAsync());
+                Assert.Equal(1, await db.Conversations.CountAsync(c => c.UserProfileId == owner));
+            }
+
+            Assert.True(await phoneStore.DeleteConversationAsync(started.ConversationId));
+            await phone.SyncAsync();
+            await tablet.SyncAsync();
+
+            Assert.Empty(await tabletStore.GetAllConversationsAsync());
+            Assert.Empty(await tablet.QueryAsync("SELECT \"Id\" FROM \"ConversationChunk\"", r => r.GetString(0)));
+            await using (var db = server.Harness.NewContext())
+            {
+                Assert.False(await db.Conversations.AnyAsync(c => c.UserProfileId == owner));
+                Assert.False(await db.ConversationChunks.AnyAsync(c => c.UserProfileId == owner));
+            }
+            foreach (var device in new[] { phone, tablet })
+                Assert.Equal(0, await device.PendingAsync());
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static long _spoken = DateTime.UtcNow.AddMinutes(-10).Ticks;
+
+    // A second apart, so ordering by sent time is the order spoken; in the past, as the server
+    // orders a delete against the message's sent time.
+    private static ConversationChunk Chunk(string text, ConversationRole role) => new()
+    {
+        Text = text, Role = role, Author = role == ConversationRole.User ? "Me" : "AI",
+        SentTime = new DateTime(Interlocked.Add(ref _spoken, TimeSpan.TicksPerSecond), DateTimeKind.Utc),
+    };
+
     [SimulationFact]
     public async Task A_message_in_another_learners_conversation_is_refused()
     {

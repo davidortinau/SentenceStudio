@@ -5332,6 +5332,69 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Delete this conversation? It is removed from all your devices..
+        /// </summary>
+        internal static string Conversation_DeleteConfirm {
+            get {
+                return ResourceManager.GetString("Conversation_DeleteConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The conversation could not be deleted. Try again..
+        /// </summary>
+        internal static string Conversation_DeleteFailed {
+            get {
+                return ResourceManager.GetString("Conversation_DeleteFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete {0}.
+        /// </summary>
+        internal static string Conversation_DeleteNamed {
+            get {
+                return ResourceManager.GetString("Conversation_DeleteNamed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Earlier conversations.
+        /// </summary>
+        internal static string Conversation_History {
+            get {
+                return ResourceManager.GetString("Conversation_History", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open now.
+        /// </summary>
+        internal static string Conversation_HistoryCurrent {
+            get {
+                return ResourceManager.GetString("Conversation_HistoryCurrent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No earlier conversations in this language yet. A conversation is saved once you send a message..
+        /// </summary>
+        internal static string Conversation_HistoryEmpty {
+            get {
+                return ResourceManager.GetString("Conversation_HistoryEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Earlier conversations could not be loaded. Try again..
+        /// </summary>
+        internal static string Conversation_HistoryLoadFailed {
+            get {
+                return ResourceManager.GetString("Conversation_HistoryLoadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Listen.
         /// </summary>
         internal static string Conversation_Listen {
@@ -5341,11 +5404,47 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} messages.
+        /// </summary>
+        internal static string Conversation_MessageCount {
+            get {
+                return ResourceManager.GetString("Conversation_MessageCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Playing audio....
         /// </summary>
         internal static string Conversation_PlayingAudio {
             get {
                 return ResourceManager.GetString("Conversation_PlayingAudio", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That conversation could not be opened. It may have been deleted on another device..
+        /// </summary>
+        internal static string Conversation_ResumeFailed {
+            get {
+                return ResourceManager.GetString("Conversation_ResumeFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Continue {0}.
+        /// </summary>
+        internal static string Conversation_ResumeNamed {
+            get {
+                return ResourceManager.GetString("Conversation_ResumeNamed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This conversation could not be saved. Your messages are still here and are saved again with your next message..
+        /// </summary>
+        internal static string Conversation_SaveFailed {
+            get {
+                return ResourceManager.GetString("Conversation_SaveFailed", resourceCulture);
             }
         }
 

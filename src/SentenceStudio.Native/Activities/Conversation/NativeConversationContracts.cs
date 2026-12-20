@@ -47,6 +47,20 @@ public static class NativeConversationAccess
     public const string VoicePace = "native.conversation.voice.pace";
     public const string VoiceSpeed = "native.conversation.voice.speed";
     public const string VoicePause = "native.conversation.voice.pause";
+    /// <summary>The toolbar button that opens the earlier conversations.</summary>
+    public const string History = "native.conversation.history";
+    public const string HistoryList = "native.conversation.history.list";
+    public const string HistoryLoading = "native.conversation.history.loading";
+    public const string HistoryEmpty = "native.conversation.history.empty";
+    public const string HistoryError = "native.conversation.history.error";
+    public const string HistoryDone = "native.conversation.history.done";
+    /// <summary>Rows are "native.conversation.history.item.{conversation id}".</summary>
+    public const string HistoryItem = "native.conversation.history.item";
+    /// <summary>Delete actions are "native.conversation.history.delete.{conversation id}".</summary>
+    public const string HistoryDelete = "native.conversation.history.delete";
+    /// <summary>Android's confirm step: "native.conversation.history.delete-confirm.{conversation id}" and ".cancel.{id}".</summary>
+    public const string HistoryDeleteConfirm = "native.conversation.history.delete-confirm";
+    public const string HistoryDeleteCancel = "native.conversation.history.delete-cancel";
 }
 
 public static class NativeConversationText
@@ -95,7 +109,62 @@ public static class NativeConversationText
     public const string VoiceSpeedOption = "NativeConversation_VoiceSpeedOption";
     /// <summary>Format: {0} = the pause in seconds.</summary>
     public const string VoicePauseOption = "NativeConversation_VoicePauseOption";
+    // Saved conversations.
+    public const string History = "Conversation_History";
+    public const string HistoryEmpty = "Conversation_HistoryEmpty";
+    public const string HistoryLoadFailed = "Conversation_HistoryLoadFailed";
+    public const string HistoryCurrent = "Conversation_HistoryCurrent";
+    /// <summary>Format: {0} = how many messages.</summary>
+    public const string MessageCount = "Conversation_MessageCount";
+    public const string SaveFailed = "Conversation_SaveFailed";
+    public const string ResumeFailed = "Conversation_ResumeFailed";
+    public const string DeleteConfirm = "Conversation_DeleteConfirm";
+    public const string DeleteFailed = "Conversation_DeleteFailed";
+    /// <summary>Format: {0} = the conversation's title.</summary>
+    public const string DeleteNamed = "Conversation_DeleteNamed";
+    /// <summary>Format: {0} = the conversation's title.</summary>
+    public const string ResumeNamed = "Conversation_ResumeNamed";
+    public const string Delete = "Common_Delete";
+    public const string Cancel = "Common_Cancel";
+    public const string Done = "Common_Done";
 }
+
+/// <summary>One earlier conversation: its scenario's name (null for the default persona), when it was last used (UTC), its size and latest line.</summary>
+public sealed record NativeConversationHistoryItem(
+    string Id,
+    string? Title,
+    DateTime LastMessageAt,
+    int MessageCount,
+    string Preview,
+    bool IsCurrent)
+{
+    public string AccessibilityId => $"{NativeConversationAccess.HistoryItem}.{Id}";
+
+    public string DeleteId => $"{NativeConversationAccess.HistoryDelete}.{Id}";
+
+    /// <summary>The row's name: the scenario, or the activity for the default persona.</summary>
+    public string Name(Func<string, string> text) => Title ?? text(NativeConversationText.Title);
+
+    /// <summary>The row's second line: when, in the learner's time, how many messages, and whether it is open now.</summary>
+    public string Detail(Func<string, string> text, TimeZoneInfo zone)
+    {
+        var at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(LastMessageAt, DateTimeKind.Utc), zone);
+        var parts = new List<string>
+        {
+            at.ToString("g", System.Globalization.CultureInfo.CurrentCulture),
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, text(NativeConversationText.MessageCount), MessageCount),
+        };
+        if (IsCurrent)
+            parts.Add(text(NativeConversationText.HistoryCurrent));
+        return string.Join(" · ", parts);
+    }
+}
+
+/// <summary>The earlier conversations sheet: loading, the conversations in the chat's language, and a failed delete.</summary>
+public sealed record NativeConversationHistory(
+    bool IsLoading,
+    ImmutableArray<NativeConversationHistoryItem> Items,
+    string? ErrorKey = null);
 
 /// <summary>Voice mode: Off, opening the session, the learner's turn, or the partner speaking.</summary>
 public enum NativeConversationVoice
@@ -179,8 +248,12 @@ public sealed record NativeConversationState(
     double MicLevel = 0,
     string PartnerName = "",
     int VoiceSpeedPercent = NativeConversationState.DefaultVoiceSpeedPercent,
-    int VoicePauseMilliseconds = NativeConversationState.DefaultVoicePauseMilliseconds)
+    int VoicePauseMilliseconds = NativeConversationState.DefaultVoicePauseMilliseconds,
+    NativeConversationHistory? History = null)
 {
+    /// <summary>History opens from a ready chat with no reply pending and voice off.</summary>
+    public bool CanOpenHistory => CanEdit;
+
     /// <summary>The partner's speaking speed, in percent of normal. Normal is the provider's default.</summary>
     public static ImmutableArray<int> VoiceSpeeds { get; } = [100, 90, 80, 70];
 

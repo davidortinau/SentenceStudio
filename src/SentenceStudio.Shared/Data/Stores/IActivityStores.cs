@@ -129,4 +129,7 @@ public interface IConversationStore
 
     Task<bool> SaveConversationChunkAsync(ConversationChunk chunk);
     Task<bool> DeleteConversationAsync(string conversationId);
+
+    /// <summary>Removes one of the learner's messages (a sent message that got no reply).</summary>
+    Task<bool> DeleteConversationChunkAsync(string chunkId);
 }

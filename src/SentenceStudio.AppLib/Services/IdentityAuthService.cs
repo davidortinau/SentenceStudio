@@ -161,7 +161,7 @@ public sealed partial class IdentityAuthService : IAuthService
                 storedJwtValid = false;
             }
 
-            if (storedJwtValid)
+            if (storedJwtValid && storedJwt is not null)
             {
                 // Stored JWT is still valid with comfortable margin — restore without network
                 _cachedToken = storedJwt;

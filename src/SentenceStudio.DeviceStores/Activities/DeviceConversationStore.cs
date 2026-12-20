@@ -216,6 +216,37 @@ public sealed class DeviceConversationStore(
         }
     }
 
+    public async Task<bool> DeleteConversationChunkAsync(string chunkId)
+    {
+        if (string.IsNullOrWhiteSpace(chunkId))
+            return false;
+        var owner = _access.ActiveOwner;
+        if (await _access.DatabaseAsync(owner, nameof(DeleteConversationChunkAsync), CancellationToken.None)
+                .ConfigureAwait(false) is not { } database)
+            return false;
+        try
+        {
+            return await database.WriteAsync(async (connection, transaction) =>
+            {
+                if (await connection.ExecuteAsync(transaction,
+                        "DELETE FROM \"ConversationChunk\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+                        CancellationToken.None, ("@id", chunkId), ("@owner", owner)).ConfigureAwait(false) == 0)
+                {
+                    logger.LogWarning("DeleteConversationChunkAsync refused: the message is not the active learner's.");
+                    return false;
+                }
+                await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, "ConversationChunk", chunkId,
+                    DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "A conversation message was not deleted.");
+            return false;
+        }
+    }
+
     private static async Task<(bool Found, string? Owner)> StoredOwnerAsync(SqliteConnection connection,
         SqliteTransaction transaction, string table, string id) =>
         await connection.FirstOrDefaultAsync(transaction,
