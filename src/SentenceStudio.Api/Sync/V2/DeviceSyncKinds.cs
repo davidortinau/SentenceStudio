@@ -53,7 +53,7 @@ public static partial class DeviceSyncEndpoints
 
         foreach (var resource in (word.ResourceIds ?? []).Append(alsoLinkTo).OfType<string>().Distinct(StringComparer.Ordinal))
         {
-            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], cancellationToken) is { } notLinked)
+            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], at, cancellationToken) is { } notLinked)
                 return notLinked;
         }
         return null;
@@ -192,17 +192,19 @@ public static partial class DeviceSyncEndpoints
                 return wordRefused;
         }
         return create.LinkWordIds is { Count: > 0 } links
-            ? await LinkAsync(connection, transaction, owner, create.Id, links, cancellationToken)
+            ? await LinkAsync(connection, transaction, owner, create.Id, links, at, cancellationToken)
             : null;
     }
 
     /// <summary>
     /// Links the learner's words to one of their resources, once per pair, under
     /// <see cref="SyncIds.ResourceLink"/> IDs. Never a smart resource (the server fills those) and
-    /// never a deleted word.
+    /// never a deleted word. A pair unlinked later than <paramref name="at"/> stays unlinked
+    /// (<see cref="LaterLinkChangesAsync"/>).
     /// </summary>
     private static async Task<Refusal?> LinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, string resourceId, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken)
+        string owner, string resourceId, IReadOnlyCollection<string> wordIds, DateTime at,
+        CancellationToken cancellationToken)
     {
         if (await LockResourceForLinksAsync(connection, transaction, owner, resourceId, cancellationToken) is { } refused)
             return refused;
@@ -213,6 +215,8 @@ public static partial class DeviceSyncEndpoints
             return new Refusal("A word to link is not this learner's.");
         if ((await HiddenAsync(connection, transaction, "VocabularyWord", words, cancellationToken)).Count > 0)
             return new Refusal("A deleted word cannot be linked.");
+        var later = await LaterLinkChangesAsync(connection, transaction, resourceId, words, at, cancellationToken);
+        var linking = words.Where(word => !later.Contains(word)).ToArray();
         await ExecuteAsync(connection, transaction,
             """
             INSERT INTO "ResourceVocabularyMapping" ("Id", "ResourceId", "VocabularyWordId")
@@ -220,29 +224,90 @@ public static partial class DeviceSyncEndpoints
             WHERE NOT EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" m
                 WHERE m."ResourceId" = @resource AND m."VocabularyWordId" = x.word)
             """, cancellationToken, ("resource", resourceId),
-            ("ids", words.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", words));
-        return null;
+            ("ids", linking.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", linking));
+        await RecordLinkChangesAsync(connection, transaction, resourceId, linking, at, cancellationToken);
+        return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: false);
     }
 
     private static Task<Refusal?> LinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner,
-        SyncResourceLinks links, CancellationToken cancellationToken) =>
-        LinkAsync(connection, transaction, owner, links.ResourceId, links.WordIds ?? [], cancellationToken);
+        SyncResourceLinks links, DateTime at, CancellationToken cancellationToken) =>
+        LinkAsync(connection, transaction, owner, links.ResourceId, links.WordIds ?? [], at, cancellationToken);
 
-    /// <summary>Unlinks words from one of the learner's resources (never a smart resource).</summary>
+    /// <summary>
+    /// Unlinks words from one of the learner's resources (never a smart resource). A pair linked
+    /// again later than <paramref name="at"/> stays linked.
+    /// </summary>
     private static async Task<Refusal?> UnlinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, SyncResourceLinks links, CancellationToken cancellationToken)
+        string owner, SyncResourceLinks links, DateTime at, CancellationToken cancellationToken)
     {
         if (await LockResourceForLinksAsync(connection, transaction, owner, links.ResourceId, cancellationToken)
             is { } refused)
             return refused;
+        var words = (links.WordIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var later = await LaterLinkChangesAsync(connection, transaction, links.ResourceId, words, at, cancellationToken);
+        var unlinking = words.Where(word => !later.Contains(word)).ToArray();
         await ExecuteAsync(connection, transaction,
             """
             DELETE FROM "ResourceVocabularyMapping"
             WHERE "ResourceId" = @resource AND "VocabularyWordId" = ANY(@words)
-            """, cancellationToken, ("resource", links.ResourceId),
-            ("words", (links.WordIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).ToArray()));
-        return null;
+            """, cancellationToken, ("resource", links.ResourceId), ("words", unlinking));
+        await RecordLinkChangesAsync(connection, transaction, links.ResourceId, unlinking, at, cancellationToken);
+        return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: true);
     }
+
+    /// <summary>
+    /// The words whose link to the resource was made or removed after <paramref name="at"/>: by a
+    /// device (its time, recorded below) or by the web, the API or Sam (the server's time, recorded
+    /// by the AddSyncChangeTimeTriggers trigger). The resource is locked, so the times cannot move
+    /// meanwhile.
+    /// </summary>
+    private static async Task<HashSet<string>> LaterLinkChangesAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string resourceId, IReadOnlyCollection<string> words, DateTime at,
+        CancellationToken cancellationToken)
+    {
+        var later = new HashSet<string>(StringComparer.Ordinal);
+        if (words.Count == 0)
+            return later;
+        await using var select = new NpgsqlCommand(
+            """
+            SELECT "RowId" FROM "SyncFieldTime"
+            WHERE "TableName" = 'ResourceVocabularyMapping' AND "ColumnName" = 'Linked'
+              AND "RowId" = ANY(@keys) AND "ChangedAt" > @at
+            """, connection, transaction);
+        select.Parameters.AddWithValue("keys", words.Select(word => LinkKey(resourceId, word)).ToArray());
+        select.Parameters.Add(TimeParameter("at", "timestamp with time zone", at));
+        await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+        var prefix = resourceId + "/";
+        while (await reader.ReadAsync(cancellationToken))
+            later.Add(reader.GetString(0)[prefix.Length..]);
+        return later;
+    }
+
+    /// <summary>When each pair was last linked or unlinked by a device: the later of the two times kept.</summary>
+    private static Task RecordLinkChangesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string resourceId, IReadOnlyCollection<string> words, DateTime at, CancellationToken cancellationToken) =>
+        words.Count == 0
+            ? Task.CompletedTask
+            : ExecuteAsync(connection, transaction,
+                """
+                INSERT INTO "SyncFieldTime" AS f ("TableName", "RowId", "ColumnName", "ChangedAt")
+                SELECT 'ResourceVocabularyMapping', k, 'Linked', @at FROM unnest(@keys) AS k
+                ON CONFLICT ("TableName", "RowId", "ColumnName")
+                DO UPDATE SET "ChangedAt" = GREATEST(f."ChangedAt", excluded."ChangedAt")
+                """, cancellationToken, ("keys", words.Select(word => LinkKey(resourceId, word)).ToArray()),
+                ("at", TimeParameter("at", "timestamp with time zone", at)));
+
+    /// <summary>The key a link's time is kept under; the trigger of AddSyncChangeTimeTriggers builds the same.</summary>
+    private static string LinkKey(string resourceId, string wordId) => resourceId + "/" + wordId;
+
+    /// <summary>
+    /// Some pairs were changed later than this change: they keep the later state, the rest of the
+    /// change stays applied, and the device takes the server's links for every pair it named.
+    /// </summary>
+    private static Refusal LaterLinkChangeRefusal(int count, bool linked) => new(
+        $"{count} of these words were {(linked ? "linked again" : "unlinked")} after this change; the later change is kept.",
+        KeepWrites: true);
 
     /// <summary>
     /// Locks the resource whose links change, so two changes to one resource's links take turns
