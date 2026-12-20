@@ -56,8 +56,8 @@ Applied only to scratch PostgreSQL (podman container `ss-nativeaot-test-pg`, por
 Recorded in `docs/native-review-backlog.md` ("CoreSync removal"):
 
 - the admin sync pages show no devices or change range (fixed in the follow-ups below);
-- the startup-fence fault harness still uses CoreSync's DDL as its takeover checkpoint and needs a
-  new one before its next approved run (it was not run);
+- the startup-fence fault harness still used CoreSync's DDL as its takeover checkpoint (fixed in
+  the follow-ups below, not run);
 - the known-word merge outcomes that were tested only against CoreSync's merge should be checked
   against sync v2.
 
@@ -178,4 +178,22 @@ two made-up device ids as `e2e@test.local`, one change refused on purpose; Playw
 devices with their push times, 1 and 2 changes applied (the refused one not counted), the pushes
 by kind and the change log down from 77, and another learner with no devices
 (`phase6-followups/t3-admin-*.png`).
+
+### 4. The startup-fence fault harness without CoreSync
+
+The harness (`tests/SentenceStudio.Api.Tests/Startup/StartupFencePostgresFixture.cs`,
+`StartupReplicaFencePostgresTests.cs`) still had a `coresync` phase in the `baseline` scenario and
+stopped replica B in the `coach`, `feedback` and `devseed` scenarios at CoreSync's trigger DDL
+before recording the takeover. Neither write happens any more: B would have waited for a gate it
+never reaches, and A for a CoreSync phase it never runs.
+
+A sync v2 or migration checkpoint would have the same fault. The sync v2 tables and triggers are
+created by migrations, which replica A has already applied, and B's second start writes nothing
+before the selected writer (the migrations, backfills, number seed and level backfill all find
+their work done; the backfill phase's word has no owner, so the change log is not written for
+it). So the checkpoint is gone rather than moved: B's takeover is recorded at the selected
+writer's own gate, as for the other phases, and `ValidateTakeoverOrdering` still fails the proof
+if B ever writes earlier. `baseline` is `migration`, `numberseed`, `backfill`. The offline safety
+tests pin the new phases and SQL (220 passed; the 3 opt-in harness facts skipped). The harness was
+**not run**: that needs the Captain's approval.
 
