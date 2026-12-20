@@ -134,3 +134,13 @@ Order: a1, a2, then b and c together (both are needed before a MAUI build on the
 ## Decisions for the Captain
 
 - **Installing a device-layer MAUI build on Duotopia,** with his go.
+
+## On Duotopia
+
+At 7:02 PM CST on 2026-12-19, a Release build of main b495ca51 was installed over the MAUI app
+`com.simplyprofound.sentencestudio` (signed with the SentenceStudioiOS profile, against
+production). The old database was backed up first to `~/sstudio-duotopia-maui-backup-20261219`
+(4,680 words, integrity ok); `Library/sstudio.db3` stays on the phone, unread. The first pull
+filled `Library/device/<owner>/device.sqlite` with the same counts as the native app's database
+on the same phone: 4,092 words, 2,472 progress rows, 94 resources, 805 plan rows; nothing queued.
+"SS MAUI" (`com.simplyprofound.sentencestudio.maui`) was left alone.
