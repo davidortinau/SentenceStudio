@@ -180,9 +180,86 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         server.FailAfterSwitch = true;
         await sync.TriggerSyncAsync();
 
-        Assert.Equal(DeviceSyncState.Idle, status.For(DeviceTestDatabase.OwnerB));
+        // The run goes on for the learner signed in now, recorded as theirs.
+        Assert.Equal(DeviceSyncOutcome.Confirmed, status.For(DeviceTestDatabase.OwnerB).LastOutcome);
         Assert.False(status.For(Owner).Syncing);
         Assert.Equal(0, status.For(Owner).FailedAttempts);
+    }
+
+    // Review findings on the MAUI device sync: an expired access token was taken for a sign-out.
+
+    [Fact]
+    public async Task A_background_sync_with_an_expired_token_refreshes_it_and_syncs()
+    {
+        using var db = new DeviceTestDatabase();
+        var auth = new SwitchableAuth { SignedIn = true, Expired = true, Owner = Owner };
+        var server = new PullServer();
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, auth, server, status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(1, auth.Refreshes);
+        Assert.Equal(1, server.Pulls);
+        Assert.Equal(DeviceSyncOutcome.Confirmed, status.For(Owner).LastOutcome);
+    }
+
+    [Fact]
+    public async Task Sync_now_with_no_signed_in_learner_fails_and_records_nothing()
+    {
+        using var db = new DeviceTestDatabase();
+        var status = new DeviceSyncStatus();
+        var server = new PullServer();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = false, Owner = Owner }, server, status, () => true);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sync.SynchronizeForReadinessAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sync.SyncNowAsync());
+
+        Assert.Equal(0, server.Pulls);
+        Assert.Equal(DeviceSyncState.Idle, status.For(Owner));
+    }
+
+    [Fact]
+    public async Task Sync_now_offline_with_an_expired_token_is_an_offline_failure()
+    {
+        using var db = new DeviceTestDatabase();
+        var auth = new SwitchableAuth { SignedIn = true, Expired = true, RefreshFails = true, Owner = Owner };
+        var server = new PullServer();
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, auth, server, status, () => false);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => sync.SynchronizeForReadinessAsync(CancellationToken.None));
+
+        var state = status.For(Owner);
+        Assert.Equal(DeviceSyncOutcome.Offline, state.LastOutcome);
+        Assert.Equal(1, state.FailedAttempts);
+        Assert.False(state.Syncing);
+        Assert.Equal(0, server.Pulls);
+    }
+
+    [Fact]
+    public async Task Sync_now_from_the_learner_switched_to_mid_sync_runs_for_them_and_succeeds()
+    {
+        using var db = new DeviceTestDatabase();
+        var auth = new SwitchableAuth { SignedIn = true, Owner = Owner };
+        var server = new PullServer { FailAfterSwitch = true };
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, auth, server, status, () => true);
+        Task? second = null;
+
+        // The first learner's pull fails as the account switches; the second taps Sync now meanwhile.
+        server.DuringPull = () =>
+        {
+            db.Scope.Owner = DeviceTestDatabase.OwnerB;
+            auth.Owner = DeviceTestDatabase.OwnerB;
+            second = sync.SynchronizeForReadinessAsync(CancellationToken.None);
+        };
+        await sync.TriggerSyncAsync();
+        await second!;
+
+        Assert.Equal(2, server.Pulls);
+        Assert.Equal(DeviceSyncOutcome.Confirmed, status.For(DeviceTestDatabase.OwnerB).LastOutcome);
+        Assert.Equal(0, status.For(DeviceTestDatabase.OwnerB).FailedAttempts);
     }
 
     private static ActiveProfileDeviceSync Create(DeviceTestDatabase db, SwitchableAuth auth, PullServer server,
@@ -227,14 +304,28 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
     {
         public bool SignedIn { get; set; }
         public string? Owner { get; set; }
-        public bool IsSignedIn => SignedIn;
+        /// <summary>The access token has expired; the stored refresh token is still there.</summary>
+        public bool Expired { get; set; }
+        /// <summary>A refresh fails, as it does offline.</summary>
+        public bool RefreshFails { get; set; }
+        public int Refreshes;
+        public bool IsSignedIn => SignedIn && !Expired;
         public string? UserName => null;
 
-        public Task<string?> GetAccessTokenAsync(string[] scopes) => Task.FromResult<string?>(
-            SignedIn && Owner is not null
-                ? new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
-                    claims: [new Claim(AuthClaimTypes.UserProfileId, Owner)], expires: DateTime.UtcNow.AddHours(1)))
-                : null);
+        public Task<string?> GetAccessTokenAsync(string[] scopes)
+        {
+            if (!SignedIn || Owner is null)
+                return Task.FromResult<string?>(null);
+            if (Expired)
+            {
+                Interlocked.Increment(ref Refreshes);
+                if (RefreshFails)
+                    return Task.FromResult<string?>(null);
+                Expired = false;
+            }
+            return Task.FromResult<string?>(new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+                claims: [new Claim(AuthClaimTypes.UserProfileId, Owner)], expires: DateTime.UtcNow.AddHours(1))));
+        }
 
         public Task<AuthResult?> SignInAsync() => Task.FromResult<AuthResult?>(null);
         public Task<AuthResult?> SignInAsync(string email, string password) => Task.FromResult<AuthResult?>(null);
@@ -243,6 +334,6 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         public Task SignOutAsync() => Task.CompletedTask;
         public Task<bool> DeleteAccountAsync() => Task.FromResult(false);
         public Task<bool> ChangePasswordAsync(string currentPassword, string newPassword) => Task.FromResult(false);
-        public Task<bool> HasStoredSessionAsync() => Task.FromResult(false);
+        public Task<bool> HasStoredSessionAsync() => Task.FromResult(SignedIn);
     }
 }

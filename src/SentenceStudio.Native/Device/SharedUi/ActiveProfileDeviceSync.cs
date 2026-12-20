@@ -36,7 +36,7 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
     private readonly Func<bool?> _online;
     private readonly Dictionary<string, DeviceSyncClient> _syncClients = new(StringComparer.Ordinal);
     private readonly object _gate = new();
-    private Task? _running;
+    private Task<bool>? _running;
     private bool _again;
     private CancellationTokenSource? _pendingDelay;
     private int _initialSyncInProgress;
@@ -110,15 +110,25 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
         }
     }
 
-    /// <summary>Syncs and lets a failure through: the Sync now command reports it.</summary>
-    public Task SyncNowAsync() => RunAsync();
+    /// <summary>
+    /// Syncs and lets a failure through: the Sync now command reports it. With no signed-in learner
+    /// it throws <see cref="UnauthorizedAccessException"/>, as nothing was synced.
+    /// </summary>
+    public Task SyncNowAsync() => SyncOrThrowAsync(CancellationToken.None);
 
     /// <summary>
     /// The shared pages' Sync now (<c>DeviceSyncNow</c>): one sync, or the one running, with its
-    /// failure let through. The caller's token stops its wait, not the sync.
+    /// failure let through, and <see cref="UnauthorizedAccessException"/> when no learner is signed
+    /// in. The caller's token stops its wait, not the sync.
     /// </summary>
     public Task SynchronizeForReadinessAsync(CancellationToken cancellationToken) =>
-        RunAsync().WaitAsync(cancellationToken);
+        SyncOrThrowAsync(cancellationToken);
+
+    private async Task SyncOrThrowAsync(CancellationToken cancellationToken)
+    {
+        if (!await RunAsync().WaitAsync(cancellationToken).ConfigureAwait(false))
+            throw new UnauthorizedAccessException("Device sync did not run: no signed-in learner.");
+    }
 
     public void MarkPending(string owner)
     {
@@ -145,7 +155,8 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
         await TriggerSyncAsync().ConfigureAwait(false);
     }
 
-    private Task RunAsync()
+    /// <summary>True when the last pass synced for a signed-in learner; false when none was signed in.</summary>
+    private Task<bool> RunAsync()
     {
         lock (_gate)
         {
@@ -159,29 +170,35 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
         }
     }
 
-    private async Task SyncUntilCaughtUpAsync()
+    private async Task<bool> SyncUntilCaughtUpAsync()
     {
         await Task.Yield();
         while (true)
         {
-            await SyncOwnerAsync().ConfigureAwait(false);
+            var pass = await SyncOwnerAsync().ConfigureAwait(false);
             lock (_gate)
             {
-                if (!_again)
-                    return;
+                // A pass stopped by an account switch runs again for whoever is signed in now: a
+                // Sync now that joined it is theirs, and must not get the old owner's failure.
+                if (pass != SyncPass.OwnerChanged && !_again)
+                    return pass == SyncPass.Synced;
                 _again = false;
             }
         }
     }
 
-    private async Task SyncOwnerAsync()
+    private enum SyncPass { NoOwner, Synced, OwnerChanged }
+
+    private async Task<SyncPass> SyncOwnerAsync()
     {
-        if (!_scope.TryGetUserProfileId(out var owner) || !_auth().IsSignedIn)
+        if (!_scope.TryGetUserProfileId(out var owner) || string.IsNullOrWhiteSpace(owner)
+            || !await HasSessionAsync().ConfigureAwait(false))
         {
             _logger.LogInformation("Device sync skipped: no signed-in learner.");
-            return;
+            return SyncPass.NoOwner;
         }
         _status?.Started(owner);
+        var stopped = false;
         try
         {
             var client = await ClientForAsync(owner).ConfigureAwait(false);
@@ -189,21 +206,27 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
             _logger.LogInformation("Device sync: pushed {Pushed}, refused {Refused}, pulled {Pulled}.",
                 result.Pushed, result.Refused, result.Pulled);
             _status?.Finished(owner, DeviceSyncOutcome.Confirmed);
+            return SyncPass.Synced;
         }
-        catch (Exception) when (_status is not null)
+        catch (Exception)
         {
-            // A sync stopped by a sign-out or account switch has no outcome for this owner.
-            if (!_scope.TryGetUserProfileId(out var current) || !string.Equals(current, owner, StringComparison.Ordinal)
-                || !_auth().IsSignedIn)
-                _status.Abandoned(owner);
-            else
-                _status.Finished(owner, _online() == false ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
+            // A sync stopped by a sign-out or account switch has no outcome for this owner. A token
+            // that could not be refreshed (offline) with the session still stored is a failure.
+            if (!IsCurrentOwner(owner) || !await HasSessionAsync().ConfigureAwait(false))
+            {
+                stopped = true;
+                _status?.Abandoned(owner);
+                _logger.LogInformation("Device sync stopped: the learner signed out or switched account.");
+                return SyncPass.OwnerChanged;
+            }
+            _status?.Finished(owner, _online() == false ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
             throw;
         }
         finally
         {
             // A failed first sync ends the wait too, or the learner would wait forever.
-            EndInitialSyncFor(owner);
+            if (!stopped)
+                EndInitialSyncFor(owner);
         }
     }
 
@@ -214,13 +237,21 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
     /// </summary>
     private void EndInitialSyncFor(string owner)
     {
-        if (!_scope.TryGetUserProfileId(out var current)
-            || !string.Equals(current, owner, StringComparison.Ordinal)
-            || !_auth().IsSignedIn)
+        if (!IsCurrentOwner(owner))
             return;
         if (Interlocked.CompareExchange(ref _initialSyncInProgress, 0, 1) == 1)
             InitialSyncCompleted?.Invoke();
     }
+
+    /// <summary>
+    /// A session, even with its access token expired: the token is refreshed on the first request.
+    /// <c>IsSignedIn</c> alone is false once the access token expires.
+    /// </summary>
+    private async Task<bool> HasSessionAsync() =>
+        _auth().IsSignedIn || await _auth().HasStoredSessionAsync().ConfigureAwait(false);
+
+    private bool IsCurrentOwner(string owner) =>
+        _scope.TryGetUserProfileId(out var current) && string.Equals(current, owner, StringComparison.Ordinal);
 
     private async Task<DeviceSyncClient> ClientForAsync(string owner)
     {
