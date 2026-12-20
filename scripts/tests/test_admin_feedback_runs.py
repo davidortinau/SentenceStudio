@@ -260,6 +260,7 @@ class SessionIdTests(unittest.TestCase):
 
 CLAUDE = """#!/bin/bash
 printf '%s\\n' "$@" > "$STUB/args"
+printf '%s' "${CLAUDE_CODE_OAUTH_TOKEN-unset}" > "$STUB/token"
 cat "$STUB/answer"
 """
 
@@ -274,10 +275,14 @@ class SessionReviewTests(unittest.TestCase):
         self.description = self.repo.root / "description.md"
         self.description.write_text("App run: yes, iOS\n", encoding="utf-8")
 
-    def review(self, answer):
+    def review(self, answer, **extra):
         (self.repo.root / "answer").write_text(json.dumps(answer), encoding="utf-8")
+        self.home = self.repo.root / "home"
+        self.home.mkdir(exist_ok=True)
         env = {**GIT_ENV, "STUB": str(self.repo.root), "PATH": f"{self.bin}:/usr/bin:/bin",
-               "TMPDIR": str(self.repo.root)}
+               "TMPDIR": str(self.repo.root), "HOME": str(self.home)}
+        env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
+        env.update(extra)
         return subprocess.run(["/bin/bash", str(REVIEW), str(self.description)], cwd=self.repo.tree,
                               capture_output=True, text=True, timeout=60, env=env)
 
@@ -300,6 +305,9 @@ class SessionReviewTests(unittest.TestCase):
         self.assertEqual(json.loads(args[args.index("--settings") + 1]), {"disableAllHooks": True})
         self.assertIn("Bash(git diff:*)", args)
         self.assertNotIn("--dangerously-skip-permissions", args)
+        # The diff it reads comes from the session; nothing in it may get the token file read out.
+        self.assertIn("Read(~/.claude-token)", args)
+        self.assertIn("Bash(git diff --no-index:*)", args)
 
     def test_a_merge_counts_no_must_fix(self):
         done = self.review({"type": "result", "is_error": False, "result": "## Merge recommendation: Merge\n\nFine.\n"})
@@ -311,6 +319,30 @@ class SessionReviewTests(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("did not end with findings", done.stderr)
         self.assertEqual(self.records(), [])
+
+    def token_seen(self):
+        return (self.repo.root / "token").read_text(encoding="utf-8")
+
+    def test_a_session_without_the_token_signs_the_review_in_with_its_token_file(self):
+        # A fix session's Claude does not pass its token on to the commands it runs (issue 888).
+        (self.repo.root / "home").mkdir(exist_ok=True)
+        (self.repo.root / "home" / ".claude-token").write_text("from-file\r\n", encoding="utf-8")
+        done = self.review({"type": "result", "is_error": False, "result": "## Merge recommendation: Merge\n"})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.token_seen(), "from-file")
+
+    def test_a_token_already_given_is_kept(self):
+        (self.repo.root / "home").mkdir(exist_ok=True)
+        (self.repo.root / "home" / ".claude-token").write_text("from-file\n", encoding="utf-8")
+        done = self.review({"type": "result", "is_error": False, "result": "## Merge recommendation: Merge\n"},
+                           CLAUDE_CODE_OAUTH_TOKEN="given")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.token_seen(), "given")
+
+    def test_no_token_and_no_file_leaves_it_unset(self):
+        done = self.review({"type": "result", "is_error": False, "result": "## Merge recommendation: Merge\n"})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.token_seen(), "unset")
 
     def test_it_wants_the_description(self):
         done = subprocess.run(["/bin/bash", str(REVIEW)], cwd=self.repo.tree, capture_output=True, text=True, timeout=30)

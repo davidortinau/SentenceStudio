@@ -36,6 +36,13 @@ top="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "session-review: no
 cd "$top" || exit 2
 folder="$(git rev-parse --absolute-git-dir)" || exit 2
 command -v claude >/dev/null || { echo "session-review: the claude command is not on PATH." >&2; exit 1; }
+# A fix session runs this from its own Claude, which does not pass CLAUDE_CODE_OAUTH_TOKEN on to
+# the commands it runs, so the claude below would start signed out. The session user's token
+# file is the one the runner gives the session (scripts/admin-feedback-check.sh).
+if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -s "${HOME:-}/.claude-token" ]; then
+  CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$HOME/.claude-token")"
+  export CLAUDE_CODE_OAUTH_TOKEN
+fi
 base="$(git merge-base origin/main HEAD 2>/dev/null)" \
   || { echo "session-review: the branch has no history in common with origin/main (git fetch origin main)." >&2; exit 1; }
 src_tree="$("$HERE/session-src-tree.sh")" || { echo "session-review: the tree id of src/ could not be computed." >&2; exit 1; }
@@ -111,6 +118,7 @@ perl -e 'alarm shift; exec @ARGV or exit 127' "$LIMIT" \
     --no-session-persistence --add-dir "$work" \
     --tools "Read,Grep,Glob,Bash" \
     --allowedTools "Read" "Grep" "Glob" "Bash(git diff:*)" "Bash(git show:*)" "Bash(git log:*)" \
+    --disallowedTools "Read(~/.claude-token)" "Bash(git diff --no-index:*)" \
     --permission-mode dontAsk \
     < /dev/null > "$result" 2> "$work/errors"
 code=$?
