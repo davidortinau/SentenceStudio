@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SentenceStudio.DeviceData.Tests" />
+    <InternalsVisibleTo Include="SentenceStudio.Native.Tests" />
   </ItemGroup>
 
   <ItemGroup>

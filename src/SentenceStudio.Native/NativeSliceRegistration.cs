@@ -210,7 +210,10 @@ public static class NativeSliceRegistration
         if (services.GetService<SentenceStudio.DeviceData.DeviceDatabases>() is not { } databases)
             return null;
         var logger = services.GetRequiredService<ILogger<NativeSyncMonitor>>();
+        // The same photo uploads the sync uses, so a photo it refused this run is not counted.
+        var photos = services.GetService<SentenceStudio.DeviceData.Media.DeviceScenePhotos>();
         return (owner, cancellationToken) =>
-            SentenceStudio.Native.Device.Sync.DeviceWaitingChanges.CountAsync(databases, owner, logger, cancellationToken);
+            SentenceStudio.Native.Device.Sync.DeviceWaitingChanges.CountAsync(databases, owner, logger, cancellationToken,
+                photos);
     }
 }

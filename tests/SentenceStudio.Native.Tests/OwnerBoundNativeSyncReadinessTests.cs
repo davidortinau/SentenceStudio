@@ -225,6 +225,27 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     }
 
     [Fact]
+    public async Task ADownloadThatFailsAfterTheUpload_IsAFailedDownload_OrOfflineWhenTheConnectionDropped()
+    {
+        using var scenario = new Scenario();
+        var failure = new HttpRequestException("Synthetic pull failure.");
+        SentenceStudio.DeviceData.Sync.DeviceSyncFailure.MarkDownload(failure, CancellationToken.None);
+        scenario.Sync.Run = _ => throw failure;
+
+        Assert.Equal(NativeSyncOutcome.DownloadFailed,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+
+        // The connection went while the pull ran: offline, as the MAUI path says it.
+        scenario.Sync.Run = _ =>
+        {
+            scenario.Connectivity.Available = false;
+            throw failure;
+        };
+        Assert.Equal(NativeSyncOutcome.Offline,
+            await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task NetworkFailureAfterSyncDoesNotConfirm()
     {
         using var scenario = new Scenario();

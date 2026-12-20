@@ -85,9 +85,11 @@ public sealed class NativeSyncMonitor : IDisposable
     private string? _announcedIdleOwner;
     private CancellationTokenSource? _wait;
     private Task<NativeSyncAttempt>? _inflight;
-    // A write arrived during a run of failures: the retry wait it fell in gives way to the settle wait.
+    // A write arrived during a run of failures: the retry wait it fell in gives way to the settle
+    // wait, once per run (_retryShortened), so a stream of writes does not hold the backoff down.
     private bool _writeDuringRetry;
     private bool _waitIsRetry;
+    private bool _retryShortened;
     private string? _inflightOwner;
     private bool _disposed;
 
@@ -194,10 +196,11 @@ public sealed class NativeSyncMonitor : IDisposable
             var before = CurrentStatus(owner);
             var pending = _pendingWrites.IsPending(owner);
             // Only a confirmed sync clears the flag, whoever ran it (this monitor or a
-            // screen's own refresh), so a cleared flag ends a run of failures. A new write
-            // makes the last failure's count out of date: unknown until the next attempt counts.
+            // screen's own refresh), so a cleared flag ends a run of failures. A new write keeps
+            // the last attempt's count until the next attempt counts again: the notice follows
+            // attempts, and does not come back with every write while only the upload works.
             var after = pending
-                ? before with { HasPendingWrites = true, WaitingChanges = null }
+                ? before with { HasPendingWrites = true }
                 : before with
                 {
                     HasPendingWrites = false,
@@ -208,9 +211,13 @@ public sealed class NativeSyncMonitor : IDisposable
                     WaitingChanges = null
                 };
             changed = Store(owner, after);
+            if (!pending)
+                _retryShortened = false;
             // A write during a run of failures is tried after the settle wait, as when nothing
-            // failed, not after the rest of a retry wait of up to a minute.
-            if (pending && after.FailingSince is not null && _pumpRunning)
+            // failed, not after the rest of a retry wait of up to a minute: once per run, and not
+            // while offline (the network's return nudges the monitor).
+            if (pending && after.FailingSince is not null && after.LastOutcome != NativeSyncOutcome.Offline
+                && _pumpRunning && !_retryShortened)
             {
                 _writeDuringRetry = true;
                 if (_waitIsRetry)
@@ -232,6 +239,7 @@ public sealed class NativeSyncMonitor : IDisposable
             if (!string.Equals(_statusOwner, hasOwner ? owner : null, StringComparison.Ordinal))
             {
                 _statusOwner = hasOwner ? owner : null;
+                _retryShortened = false;
                 _status = hasOwner
                     ? NativeSyncStatus.Idle with { HasPendingWrites = _pendingWrites.IsPending(owner) }
                     : NativeSyncStatus.Idle;
@@ -305,16 +313,19 @@ public sealed class NativeSyncMonitor : IDisposable
                     lock (_gate)
                     {
                         // A write that arrived during the attempt shortens the retry wait.
-                        settleFirst = retry && _writeDuringRetry && wait > SettleDelay;
+                        settleFirst = retry && _writeDuringRetry && wait > SettleDelay && !_retryShortened;
+                        _retryShortened |= settleFirst;
                         _writeDuringRetry = false;
-                        _waitIsRetry = retry && !settleFirst;
+                        _waitIsRetry = retry && !settleFirst && !_retryShortened;
                     }
                     if (!settleFirst)
                         await WaitAsync(wait, token);
                     lock (_gate)
                     {
                         // A write that cut the retry wait short; a nudge's skip still wins.
-                        settleFirst |= _waitIsRetry && _writeDuringRetry;
+                        var cut = _waitIsRetry && _writeDuringRetry;
+                        _retryShortened |= cut;
+                        settleFirst |= cut;
                         _writeDuringRetry = false;
                         _waitIsRetry = false;
                     }
@@ -326,12 +337,16 @@ public sealed class NativeSyncMonitor : IDisposable
                 {
                     _pumpSignalled = false;
                     _skipWait = false;
+                    // The attempt starting now sends whatever was written before it.
+                    _writeDuringRetry = false;
                 }
                 if (TryCurrentOwner(out var owner) && NeedsAttempt(owner))
                 {
                     var outcome = (await RunOrJoin(owner).WaitAsync(token)).Outcome;
                     if (outcome == NativeSyncOutcome.Confirmed)
                     {
+                        lock (_gate)
+                            _retryShortened = false;
                         failures = 0;
                         confirmedInARow++;
                         // One write that landed during the run (or during a run this pass only

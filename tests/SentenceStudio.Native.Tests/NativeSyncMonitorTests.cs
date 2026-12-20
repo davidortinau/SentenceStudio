@@ -415,22 +415,35 @@ public sealed class NativeSyncMonitorTests
     }
 
     [Fact]
-    public async Task ANewWriteAfterAFailureCountedAtNothing_MakesTheCountUnknown_AndIsTriedAfterTheSettleWait()
+    public async Task ANewWriteDuringFailures_KeepsTheLastCount_SoTheNoticeDoesNotComeBackWithEveryWrite()
     {
+        // Only the upload works: each attempt sends everything and finds nothing waiting.
         using var rig = new Rig(waiting: (_, _) => Task.FromResult<int?>(0));
         await rig.ActivateAsync(OwnerA);
-        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+        rig.Sync.Outcome = NativeSyncOutcome.DownloadFailed;
         rig.Pending.MarkPending(OwnerA);
         Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
         await Eventually(() => rig.Monitor.Status.FailedAttempts == 1 && rig.Delays.Waiting == 1);
-        Assert.Equal(0, rig.Monitor.Status.WaitingChanges);
-        Assert.False(SyncNoticeText.Shows(rig.Monitor.Status.WaitingChanges, NativeSyncNotices.AnnounceAfterFailedAttempts));
+        var announced = NativeSyncNotices.AnnounceAfterFailedAttempts;
 
         rig.Pending.MarkPending(OwnerA);
 
-        // Something waits again: the notice may say so at once, without the old count.
-        Assert.Null(rig.Monitor.Status.WaitingChanges);
-        Assert.True(SyncNoticeText.Shows(rig.Monitor.Status.WaitingChanges, NativeSyncNotices.AnnounceAfterFailedAttempts));
+        Assert.Equal(0, rig.Monitor.Status.WaitingChanges);
+        Assert.False(SyncNoticeText.Shows(rig.Monitor.Status.WaitingChanges, announced));
+    }
+
+    [Fact]
+    public async Task AWriteDuringARetryWait_IsTriedAfterTheSettleWait()
+    {
+        using var rig = new Rig();
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Unconfirmed;
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 1 && rig.Delays.Waiting == 1);
+
+        rig.Pending.MarkPending(OwnerA);
+
         // The retry wait gives way to the settle wait a write gets when nothing fails.
         Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
         await Eventually(() => rig.Sync.Owners.Count == 2);
@@ -441,7 +454,7 @@ public sealed class NativeSyncMonitorTests
     {
         using var rig = new Rig();
         await rig.ActivateAsync(OwnerA);
-        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+        rig.Sync.Outcome = NativeSyncOutcome.Unconfirmed;
         // The second attempt runs inside a run of failures; a write lands while it runs.
         rig.Sync.During = owner =>
         {
@@ -454,6 +467,44 @@ public sealed class NativeSyncMonitorTests
         await Eventually(() => rig.Monitor.Status.FailedAttempts == 2);
 
         Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+    }
+
+    [Fact]
+    public async Task WritesThatKeepComing_ShortenTheBackoffOncePerRunOfFailures()
+    {
+        using var rig = new Rig();
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Unconfirmed;
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 1 && rig.Delays.Waiting == 1);
+
+        rig.Pending.MarkPending(OwnerA);
+        await Eventually(() => rig.Delays.Waiting == 1);
+        // A write during the settle wait goes with the attempt that follows it.
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 2 && rig.Delays.Waiting == 1);
+
+        // The backoff grows again, and a later write does not cut it short.
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.RetryDelays[1], await rig.Delays.ReleaseNextAsync());
+    }
+
+    [Fact]
+    public async Task AWriteWhileOffline_DoesNotShortenTheRetryWait()
+    {
+        using var rig = new Rig();
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 1 && rig.Delays.Waiting == 1);
+
+        // The network's return nudges the monitor; a write alone does not hurry it.
+        rig.Pending.MarkPending(OwnerA);
+
+        Assert.Equal(NativeSyncMonitor.RetryDelays[0], await rig.Delays.ReleaseNextAsync());
     }
 
     private static async Task Eventually(Func<bool> condition)

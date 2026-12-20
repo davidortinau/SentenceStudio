@@ -55,7 +55,7 @@ public sealed class DeviceSyncClient(
                 (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
             }
             // The server answered this upload: its failure now is the download's (DeviceSyncFailure).
-            catch (Exception ex) when (pushed + refused > 0 && DeviceSyncFailure.MarkDownload(ex))
+            catch (Exception ex) when (pushed + refused > 0 && DeviceSyncFailure.MarkDownload(ex, cancellationToken))
             {
                 throw;
             }

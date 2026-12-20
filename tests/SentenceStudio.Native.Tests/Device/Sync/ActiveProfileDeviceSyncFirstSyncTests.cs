@@ -192,22 +192,47 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
     // What waits is more than the outbox.
 
     [Fact]
-    public async Task A_failed_sync_counts_the_learners_scene_photos_not_uploaded_yet()
+    public async Task A_failed_sync_counts_the_learners_scene_photos_the_next_sync_would_upload()
     {
         using var db = new DeviceTestDatabase();
-        await QueueAsync(db, Owner, Owner);
-        await PhotoAsync(db, Owner, Owner, "native-scene-image:a.jpg");
-        await PhotoAsync(db, Owner, Owner, "native-scene-image:b.jpg");
-        // Uploaded already, or another learner's: not this learner's waiting work.
-        await PhotoAsync(db, Owner, Owner, "https://example.invalid/scene/c.jpg");
-        await PhotoAsync(db, Owner, DeviceTestDatabase.OwnerB, "native-scene-image:d.jpg");
-        var status = new DeviceSyncStatus();
-        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner }, new PullServer { Fail = true },
-            status, () => true);
+        var root = Path.Combine(Path.GetTempPath(), "sentencestudio-photo-count", Guid.NewGuid().ToString("N"));
+        var photos = new SentenceStudio.DeviceData.Media.DeviceScenePhotos(root,
+            NullLogger<SentenceStudio.DeviceData.Media.DeviceScenePhotos>.Instance);
+        try
+        {
+            await QueueAsync(db, Owner, Owner);
+            // Goes with the next sync: a GUID row whose file is an image.
+            await PhotoAsync(db, Owner, Owner, await PhotoFileAsync(photos), Guid.NewGuid().ToString());
+            // Can never go, so never waits: its file is gone, or its ID is no GUID.
+            await PhotoAsync(db, Owner, Owner, "native-scene-image:" + Guid.NewGuid().ToString("N") + ".jpg",
+                Guid.NewGuid().ToString());
+            await PhotoAsync(db, Owner, Owner, await PhotoFileAsync(photos), "not-a-guid");
+            // Uploaded already, or another learner's: not this learner's waiting work.
+            await PhotoAsync(db, Owner, Owner, "https://example.invalid/scene/c.jpg", Guid.NewGuid().ToString());
+            await PhotoAsync(db, Owner, DeviceTestDatabase.OwnerB, await PhotoFileAsync(photos), Guid.NewGuid().ToString());
+            var status = new DeviceSyncStatus();
+            using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner },
+                new PullServer { Fail = true }, status, () => true, photos);
 
-        await sync.TriggerSyncAsync();
+            await sync.TriggerSyncAsync();
 
-        Assert.Equal(3, status.For(Owner).WaitingChanges);
+            Assert.Equal(2, status.For(Owner).WaitingChanges);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>A JPEG in the signed-in learner's photo folder; returns its row's URL.</summary>
+    private static async Task<string> PhotoFileAsync(SentenceStudio.DeviceData.Media.DeviceScenePhotos photos)
+    {
+        var url = "native-scene-image:" + Guid.NewGuid().ToString("N") + ".jpg";
+        var path = photos.FilePath(Owner, url)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, [0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+        return url;
     }
 
     [Fact]
@@ -261,13 +286,27 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
     }
 
-    private static Task PhotoAsync(DeviceTestDatabase db, string file, string owner, string url) =>
+    private static Task PhotoAsync(DeviceTestDatabase db, string file, string owner, string url, string id) =>
         db.ExecAsync(file,
             """
             INSERT INTO "SceneImage" ("Id", "Url", "Description", "IsSelected", "UserProfileId")
             VALUES (@id, @url, '', 0, @owner)
             """,
-            ("@id", Guid.NewGuid().ToString()), ("@url", url), ("@owner", owner));
+            ("@id", id), ("@url", url), ("@owner", owner));
+
+    [Fact]
+    public async Task A_pull_that_times_out_after_the_server_took_the_upload_is_a_failed_download()
+    {
+        using var db = new DeviceTestDatabase();
+        await QueueAsync(db, Owner, Owner);
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner },
+            new PullServer { AcceptPush = true, PullTimesOut = true }, status, () => true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sync.SynchronizeForReadinessAsync(default));
+
+        Assert.Equal(DeviceSyncOutcome.DownloadFailed, status.For(Owner).LastOutcome);
+    }
 
     private static Task QueueAsync(DeviceTestDatabase db, string file, string owner) =>
         db.ExecAsync(file,
@@ -393,9 +432,10 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
     }
 
     private static ActiveProfileDeviceSync Create(DeviceTestDatabase db, SwitchableAuth auth, PullServer server,
-        DeviceSyncStatus? status = null, Func<bool?>? online = null) =>
+        DeviceSyncStatus? status = null, Func<bool?>? online = null,
+        SentenceStudio.DeviceData.Media.DeviceScenePhotos? photos = null) =>
         new(db.Databases, new Clients(server), () => auth, new NativeSliceFixture.ScratchPreferences(), db.Scope,
-            NullLoggerFactory.Instance, TimeSpan.FromMinutes(5), status, online);
+            NullLoggerFactory.Instance, TimeSpan.FromMinutes(5), status, online, photos);
 
     private sealed class Clients(HttpMessageHandler handler) : IHttpClientFactory
     {
@@ -411,6 +451,8 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         public bool Fail { get; set; }
         /// <summary>A push is answered (each change applied) even while pulls fail.</summary>
         public bool AcceptPush { get; set; }
+        /// <summary>A pull ends as HttpClient's timeout does: a cancellation nobody asked for.</summary>
+        public bool PullTimesOut { get; set; }
         public bool FailAfterSwitch { get; set; }
         public Action? DuringPull { get; set; }
 
@@ -429,6 +471,8 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
                     Content = new StringContent(answer, Encoding.UTF8, "application/json"),
                 });
             }
+            if (PullTimesOut)
+                throw new TaskCanceledException("Synthetic timeout.");
             // A failing server refuses a push as it does a pull (the tests that queue changes).
             if (Fail && !request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));

@@ -357,6 +357,13 @@ learner's is actually waiting to reach the server.
   (4 s) instead of the rest of a retry wait of up to a minute.
 - Wording: one style ("Couldn't sync: you're offline.", "The server isn't answering."); Korean
   says "이 기기가 오프라인 상태입니다" and "다시 연결되면".
+- Second review: a new write keeps the last attempt's count (the notice follows attempts, so it
+  does not come back with every write while only the upload works); a write shortens a retry
+  wait once per run of failures and never while offline, and a write before an attempt starts
+  goes with that attempt; only photos the next sync would upload are counted (file present and
+  an image, GUID ID, not refused this run; the rest are logged as a number); a pull that times
+  out after the upload is a failed download (only the caller's own cancellation is not); a
+  failed download with no connection left is offline on the native heads, as on MAUI.
 
 ## Open checks
 

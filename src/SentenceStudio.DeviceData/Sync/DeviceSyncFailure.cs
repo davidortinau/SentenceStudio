@@ -11,10 +11,15 @@ public static class DeviceSyncFailure
     private const string StageKey = "SentenceStudio.DeviceSync.Stage";
     private const string Download = "download";
 
-    /// <summary>Marks a failure of the download; returns false, for use as an exception filter.</summary>
-    internal static bool MarkDownload(Exception exception)
+    /// <summary>
+    /// Marks a failure of the download; returns false, for use as an exception filter. A
+    /// cancellation by the caller's own token is no failure; HttpClient's timeout, which also
+    /// arrives as a cancellation, is.
+    /// </summary>
+    internal static bool MarkDownload(Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is not OperationCanceledException && !exception.Data.IsReadOnly)
+        if (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
+            && !exception.Data.IsReadOnly)
             exception.Data[StageKey] = Download;
         return false;
     }

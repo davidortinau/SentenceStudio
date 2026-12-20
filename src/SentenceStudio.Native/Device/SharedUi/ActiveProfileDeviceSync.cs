@@ -227,7 +227,8 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
             }
             // What is still on the device for the notice to say: a failed sync leaves the outbox as it was.
             var waiting = _status is null ? null
-                : await DeviceWaitingChanges.CountAsync(_databases, owner, _logger, CancellationToken.None).ConfigureAwait(false);
+                : await DeviceWaitingChanges.CountAsync(_databases, owner, _logger, CancellationToken.None, _scenePhotos)
+                    .ConfigureAwait(false);
             _status?.Finished(owner,
                 _online() == false ? DeviceSyncOutcome.Offline
                 : DeviceSyncFailure.IsDownload(ex) ? DeviceSyncOutcome.DownloadFailed
