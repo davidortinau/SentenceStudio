@@ -90,6 +90,17 @@ public static class DeviceRows
         UpdatedAt = reader.Time("UpdatedAt"),
     };
 
+    public static SentenceStudio.Shared.Models.Numbers.NumberMasteryProgress ReadNumberMasteryProgress(SqliteDataReader r) => new()
+    {
+        Id = r.Str("Id"), UserProfileId = r.Str("UserProfileId"), LanguageCode = r.Str("LanguageCode"),
+        ContextCode = r.Str("ContextCode"), CounterId = r.StrOrNull("CounterId"),
+        System = Enum.Parse<SentenceStudio.Shared.Models.Numbers.NumberSystem>(r.Str("System")), Bucket = r.Str("Bucket"),
+        CorrectCount = r.Int("CorrectCount"), TotalCount = r.Int("TotalCount"),
+        MedianLatencyMs = r.Int("MedianLatencyMs"), EaseFactor = r.Double("EaseFactor"),
+        Interval = r.Int("Interval"), Repetitions = r.Int("Repetitions"), DueDate = r.Time("DueDate"),
+        LastReviewed = r.TimeOrNull("LastReviewed"),
+    };
+
     public static LearningResource ReadLearningResource(SqliteDataReader reader) => new()
     {
         Id = reader.Str("Id"),

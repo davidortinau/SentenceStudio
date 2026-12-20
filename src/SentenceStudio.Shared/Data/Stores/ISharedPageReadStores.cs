@@ -65,3 +65,28 @@ public interface IVocabularyLearningContextStore
     Task<bool> QuizRoundWasScoredAsync(string userId, IEnumerable<string> roundWordIds, DateTime runStartedAt,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>The Number Drill's reference content and the learner's number mastery, as its pages read them.</summary>
+public interface INumberDrillReadStore
+{
+    /// <summary>The active contexts in sort order.</summary>
+    Task<List<SentenceStudio.Shared.Models.Numbers.NumberContext>> ListActiveContextsAsync(CancellationToken ct = default);
+
+    /// <summary>The active sub-modes of <paramref name="maxPhase"/> or earlier, in no set order.</summary>
+    Task<List<SentenceStudio.Shared.Models.Numbers.NumberSubMode>> ListActiveSubModesAsync(int maxPhase, CancellationToken ct = default);
+
+    /// <summary>The learner's mastery rows in one language; none without a learner.</summary>
+    Task<List<SentenceStudio.Shared.Models.Numbers.NumberMasteryProgress>> GetMasteryAsync(
+        string userProfileId, string languageCode, CancellationToken ct = default);
+}
+
+/// <summary>What the debug health page shows of the app's database.</summary>
+public sealed record DataHealthReport(
+    bool CanConnect, string Provider, int TableCount, IReadOnlyList<string> AppliedMigrations, int PendingMigrations,
+    int WordCount, int WordsWithProgress, int ResourceCount);
+
+/// <summary>Reads <see cref="DataHealthReport"/> from the database this host uses.</summary>
+public interface IDataHealthProbe
+{
+    Task<DataHealthReport> CheckAsync(CancellationToken ct = default);
+}

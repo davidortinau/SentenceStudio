@@ -2,7 +2,6 @@
 @attribute [Authorize]
 @using SentenceStudio.Services.Progress
 @using SentenceStudio.Data
-@using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.WebUtilities
 @implements IAsyncDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
@@ -596,7 +595,7 @@ else
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.ISyncService? SyncService { get; set; }
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
-    [Inject] private ApplicationDbContext Db { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.INumberDrillReadStore NumberContent { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
     // Sam's state, where the host has Sam. Null elsewhere, and then nothing is listened for.
@@ -1250,9 +1249,7 @@ else
             var userGuid = AppState?.CurrentUserProfile?.Id;
             if (string.IsNullOrEmpty(userGuid)) return;
 
-            var progress = await Db.NumberMasteryProgresses
-                .Where(p => p.UserProfileId == userGuid && p.LanguageCode == "ko")
-                .ToListAsync();
+            var progress = await NumberContent.GetMasteryAsync(userGuid, "ko");
 
             if (progress.Count == 0)
             {

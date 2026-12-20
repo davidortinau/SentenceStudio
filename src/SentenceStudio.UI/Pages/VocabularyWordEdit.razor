@@ -1,7 +1,6 @@
 @page "/vocabulary/edit/{Id}"
 @attribute [Authorize]
 @using SentenceStudio.Abstractions
-@using Microsoft.EntityFrameworkCore
 @using SentenceStudio.Data
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
@@ -488,7 +487,6 @@ else
     [Inject] private SentenceStudio.Abstractions.IFileSystemService FileSystemService { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
-    [Inject] private IServiceProvider _serviceProvider { get; set; } = default!;
 
     private VocabularyWord word = new();
     private bool isLoading = true;
@@ -837,21 +835,11 @@ else
 
     private async Task<List<VocabularyWord>> LoadConstituentsAsync(string phraseWordId)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
         var owner = ActiveUserId;
         if (string.IsNullOrWhiteSpace(owner))
             return new List<VocabularyWord>();
         // Only constituents recorded to the learner (the one ownership rule).
-        var constituents = await db.PhraseConstituents
-            .Where(pc => pc.PhraseWordId == phraseWordId && pc.ConstituentWordId != null)
-            .Include(pc => pc.ConstituentWord)
-            .Select(pc => pc.ConstituentWord!)
-            .Where(constituent => constituent.UserProfileId == owner)
-            .ToListAsync();
-
-        return constituents;
+        return await ResourceRepo.GetPhraseConstituentsForLearnerAsync(phraseWordId, owner);
     }
 
     private void OnTypeChanged()
@@ -883,24 +871,12 @@ else
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var query = constituentSearchQuery.ToLower();
-            var currentLanguage = wordLanguage;
-
             var owner = ActiveUserId;
             if (string.IsNullOrWhiteSpace(owner))
                 return;
-            // Only the learner's own words (the one ownership rule).
-            var suggestions = await db.VocabularyWords.OwnedBy(owner)
-                .Where(w => w.Id != word.Id) // Don't suggest the current word
-                .Where(w => string.IsNullOrEmpty(currentLanguage) || w.Language == currentLanguage) // Same language
-                .Where(w => (w.TargetLanguageTerm != null && w.TargetLanguageTerm.ToLower().Contains(query)) ||
-                            (w.NativeLanguageTerm != null && w.NativeLanguageTerm.ToLower().Contains(query)))
-                .OrderBy(w => w.TargetLanguageTerm)
-                .Take(10)
-                .ToListAsync();
+            // Only the learner's own words of the same language, not the word itself.
+            var suggestions = await ResourceRepo.SearchLearnersWordsAsync(
+                constituentSearchQuery, wordLanguage, word.Id, limit: 10, owner);
 
             // Filter out already selected
             constituentSuggestions = suggestions

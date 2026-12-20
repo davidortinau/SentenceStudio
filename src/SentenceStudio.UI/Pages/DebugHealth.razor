@@ -1,5 +1,4 @@
 @page "/debug/health"
-@using Microsoft.EntityFrameworkCore
 @using SentenceStudio.Abstractions
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
@@ -120,6 +119,7 @@ else
     [Inject] private SentenceStudio.Services.IAuthService AuthService { get; set; } = default!;
     [Inject] private ILogger<DebugHealth> Logger { get; set; } = default!;
     [Inject] private IHttpClientFactory HttpClientFactory { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IDataHealthProbe HealthProbe { get; set; } = default!;
 
     private bool isLoading = true;
 
@@ -173,63 +173,23 @@ else
 
         try
         {
-            using var scope = ServiceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            // Database connectivity
             try
             {
-                dbCanConnect = await db.Database.CanConnectAsync();
-                dbProvider = db.Database.ProviderName ?? "Unknown";
+                var health = await HealthProbe.CheckAsync();
+                dbCanConnect = health.CanConnect;
+                dbProvider = health.Provider;
+                dbTableCount = health.TableCount;
+                appliedMigrations = health.AppliedMigrations.ToList();
+                appliedMigrationCount = appliedMigrations.Count;
+                pendingMigrationCount = health.PendingMigrations;
+                totalWordCount = health.WordCount;
+                wordsWithProgressCount = health.WordsWithProgress;
+                resourceCount = health.ResourceCount;
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(ex, "Database connectivity check failed");
+                Logger.LogWarning(ex, "Database health check failed");
                 dbCanConnect = false;
-            }
-
-            // Table count & migrations
-            if (dbCanConnect)
-            {
-                try
-                {
-                    var model = db.Model;
-                    dbTableCount = model.GetEntityTypes().Count();
-                }
-                catch { dbTableCount = -1; }
-
-                try
-                {
-                    appliedMigrations = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-                    appliedMigrationCount = appliedMigrations.Count;
-                    var pending = await db.Database.GetPendingMigrationsAsync();
-                    pendingMigrationCount = pending.Count();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogWarning(ex, "Migration check failed");
-                }
-
-                // Vocabulary counts
-                try
-                {
-                    totalWordCount = await db.VocabularyWords.CountAsync();
-                    wordsWithProgressCount = await db.VocabularyProgresses.Select(p => p.VocabularyWordId).Distinct().CountAsync();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogWarning(ex, "Vocabulary count failed");
-                }
-
-                // Resource count
-                try
-                {
-                    resourceCount = await db.LearningResources.CountAsync();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogWarning(ex, "Resource count failed");
-                }
             }
 
             // User profile

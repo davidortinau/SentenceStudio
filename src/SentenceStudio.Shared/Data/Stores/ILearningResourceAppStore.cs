@@ -69,6 +69,16 @@ public interface ILearningResourceAppStore : ILearningResourceStore
     Task<VocabularyWordTermsUpdateResult> UpdateVocabularyWordTermsAsync(
         string wordId, string targetTerm, string nativeTerm, string? userProfileId = null);
 
+    /// <summary>The parts of the learner's phrase that are the learner's own words.</summary>
+    Task<List<VocabularyWord>> GetPhraseConstituentsForLearnerAsync(
+        string phraseWordId, string? userProfileId, CancellationToken ct = default);
+
+    /// <summary>Up to <paramref name="limit"/> of the learner's words in <paramref name="language"/> (any when
+    /// empty) whose target or native term contains <paramref name="query"/>, case ignored, by target term;
+    /// <paramref name="excludeWordId"/> left out.</summary>
+    Task<List<VocabularyWord>> SearchLearnersWordsAsync(
+        string query, string? language, string? excludeWordId, int limit, string? userProfileId, CancellationToken ct = default);
+
     Task<bool> SetPhraseConstituentsForLearnerAsync(
         string phraseWordId, IReadOnlyCollection<string> constituentIds, string? userProfileId, CancellationToken ct = default);
 

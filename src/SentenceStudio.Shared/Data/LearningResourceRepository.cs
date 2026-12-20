@@ -1689,6 +1689,40 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// is (review of bf701c42, finding 2). Only the learner's own words are linked. False, and
     /// nothing changed, when the phrase is not the learner's or there is no learner.
     /// </summary>
+    public async Task<List<VocabularyWord>> GetPhraseConstituentsForLearnerAsync(
+        string phraseWordId, string? userProfileId, CancellationToken ct = default)
+    {
+        var owner = ResolveUserId(userProfileId);
+        if (string.IsNullOrEmpty(owner) || string.IsNullOrWhiteSpace(phraseWordId))
+            return [];
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.PhraseConstituents
+            .Where(pc => pc.PhraseWordId == phraseWordId && pc.ConstituentWordId != null)
+            .Select(pc => pc.ConstituentWord!)
+            .Where(constituent => constituent.UserProfileId == owner)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<VocabularyWord>> SearchLearnersWordsAsync(
+        string query, string? language, string? excludeWordId, int limit, string? userProfileId, CancellationToken ct = default)
+    {
+        var owner = ResolveUserId(userProfileId);
+        if (string.IsNullOrEmpty(owner) || string.IsNullOrWhiteSpace(query) || limit < 1)
+            return [];
+        var lowered = query.ToLower();
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.VocabularyWords.OwnedBy(owner)
+            .Where(w => excludeWordId == null || w.Id != excludeWordId)
+            .Where(w => string.IsNullOrEmpty(language) || w.Language == language)
+            .Where(w => (w.TargetLanguageTerm != null && w.TargetLanguageTerm.ToLower().Contains(lowered)) ||
+                        (w.NativeLanguageTerm != null && w.NativeLanguageTerm.ToLower().Contains(lowered)))
+            .OrderBy(w => w.TargetLanguageTerm)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
     public async Task<bool> SetPhraseConstituentsForLearnerAsync(
         string phraseWordId, IReadOnlyCollection<string> constituentIds, string? userProfileId,
         CancellationToken ct = default)

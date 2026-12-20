@@ -57,6 +57,8 @@ public static class EfStoreRegistration
         // The sentence repository holds a context: scoped wherever a host registers it.
         services.TryAdd(ServiceDescriptor.Describe(typeof(IExampleSentenceStore),
             sp => sp.GetRequiredService<ExampleSentenceRepository>(), ServiceLifetime.Scoped));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(INumberDrillReadStore), typeof(EfNumberDrillReadStore), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IDataHealthProbe), typeof(EfDataHealthProbe), lifetime));
         return services;
     }
 }

@@ -126,16 +126,7 @@ public sealed class DeviceHistoryWriter(
             attempt.CounterId, attempt.System, attempt.Bucket);
         var progress = await connection.FirstOrDefaultAsync(transaction,
             "SELECT * FROM \"NumberMasteryProgress\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-            r => new NumberMasteryProgress
-            {
-                Id = r.Str("Id"), UserProfileId = r.Str("UserProfileId"), LanguageCode = r.Str("LanguageCode"),
-                ContextCode = r.Str("ContextCode"), CounterId = r.StrOrNull("CounterId"),
-                System = Enum.Parse<NumberSystem>(r.Str("System")), Bucket = r.Str("Bucket"),
-                CorrectCount = r.Int("CorrectCount"), TotalCount = r.Int("TotalCount"),
-                MedianLatencyMs = r.Int("MedianLatencyMs"), EaseFactor = r.Double("EaseFactor"),
-                Interval = r.Int("Interval"), Repetitions = r.Int("Repetitions"), DueDate = r.Time("DueDate"),
-                LastReviewed = r.TimeOrNull("LastReviewed"),
-            }, cancellationToken, ("@id", id), ("@owner", attempt.UserProfileId)).ConfigureAwait(false);
+            DeviceRows.ReadNumberMasteryProgress, cancellationToken, ("@id", id), ("@owner", attempt.UserProfileId)).ConfigureAwait(false);
         progress ??= NumberMasteryFold.NewProgress(attempt.UserProfileId, attempt.LanguageCode, attempt.ContextCode,
             attempt.CounterId, attempt.System, attempt.Bucket, attempt.AttemptedAt);
         NumberMasteryFold.Apply(progress, attempt.IsCorrect, attempt.LatencyMs, attempt.AttemptedAt);

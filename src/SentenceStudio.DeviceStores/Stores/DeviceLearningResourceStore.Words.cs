@@ -174,6 +174,34 @@ public sealed partial class DeviceLearningResourceStore
                     : VocabularyWordTermsUpdateResult.Failed;
             }, default);
 
+    public Task<List<VocabularyWord>> GetPhraseConstituentsForLearnerAsync(
+        string phraseWordId, string? userProfileId, CancellationToken ct = default) =>
+        string.IsNullOrWhiteSpace(phraseWordId)
+            ? Task.FromResult(new List<VocabularyWord>())
+            : ReadAsync(userProfileId, nameof(GetPhraseConstituentsForLearnerAsync), new List<VocabularyWord>(),
+                (connection, owner) => connection.QueryAsync(
+                    """
+                    SELECT w.* FROM "PhraseConstituent" p
+                    JOIN "VocabularyWord" w ON w."Id" = p."ConstituentWordId"
+                    WHERE p."PhraseWordId" = @phrase AND w."UserProfileId" = @owner
+                    """, DeviceRows.ReadVocabularyWord, ct, ("@phrase", phraseWordId), ("@owner", owner)), ct);
+
+    public Task<List<VocabularyWord>> SearchLearnersWordsAsync(
+        string query, string? language, string? excludeWordId, int limit, string? userProfileId, CancellationToken ct = default) =>
+        string.IsNullOrWhiteSpace(query) || limit < 1
+            ? Task.FromResult(new List<VocabularyWord>())
+            : ReadAsync(userProfileId, nameof(SearchLearnersWordsAsync), new List<VocabularyWord>(),
+                (connection, owner) => connection.QueryAsync(
+                    """
+                    SELECT * FROM "VocabularyWord"
+                    WHERE "UserProfileId" = @owner AND (@exclude IS NULL OR "Id" <> @exclude)
+                        AND (@language IS NULL OR @language = '' OR "Language" = @language)
+                        AND (instr(lower(coalesce("TargetLanguageTerm", '')), @query) > 0
+                            OR instr(lower(coalesce("NativeLanguageTerm", '')), @query) > 0)
+                    ORDER BY "TargetLanguageTerm" LIMIT @limit
+                    """, DeviceRows.ReadVocabularyWord, ct, ("@owner", owner), ("@exclude", excludeWordId),
+                    ("@language", language), ("@query", query.ToLowerInvariant()), ("@limit", limit)), ct);
+
     /// <summary>
     /// The phrase's parts that are the owner's words become <paramref name="constituentIds"/> (the
     /// owner's own among them), queued as <c>phrase.setParts</c>. A link to a part the device does

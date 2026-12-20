@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Repositories;
 using SentenceStudio.Services.LanguageSegmentation;
@@ -180,6 +181,7 @@ public static class CoreServiceExtensions
         services.AddSingleton<INumberAnswerGrader, KoreanNumberAnswerGrader>();
         services.AddScoped<NumberContentSeeder>();
         services.AddScoped<NumberSessionService>();
+        services.TryAddScoped<INumberSessionService>(sp => sp.GetRequiredService<NumberSessionService>());
         services.AddSingleton<INumberTtsService>(sp =>
         {
             var elevenLabsService = sp.GetRequiredService<ElevenLabsSpeechService>();

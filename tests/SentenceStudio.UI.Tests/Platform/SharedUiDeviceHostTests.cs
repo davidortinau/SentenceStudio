@@ -76,18 +76,11 @@ public sealed class SharedUiDeviceHostTests : IDisposable
         "ChannelDetail itself",
         "ChannelDetail.ChannelMonitorSvc",
         "ChannelDetail.VideoImportPipelineSvc",
-        "DebugHealth itself",
         "ImportContent.ImportService",
-        "Index itself",
-        "Index.Db",
         "MediaImport itself",
         "MediaImport.ChannelMonitorSvc",
         "MediaImport.VideoImportPipelineSvc",
-        "NumberDrill itself",
-        "NumberDrill.Db",
-        "NumberDrill.SessionService",
-        "Settings.TranscriptSentenceHarvestService",
-        "VocabularyWordEdit itself"
+        "Settings.TranscriptSentenceHarvestService"
     };
 
     private static string GapKey(string failure)
