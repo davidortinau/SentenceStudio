@@ -33,7 +33,12 @@ public static class SharedUiDeviceRegistration
         services.Replace(ServiceDescriptor.Singleton(sp =>
             new DeviceDatabases(root, sp.GetRequiredService<ILoggerFactory>())));
 
+        services.Replace(ServiceDescriptor.Singleton(DeviceSyncRegistration.CreateScenePhotos));
         services.Replace(ServiceDescriptor.Singleton<ActiveProfileDeviceSync, ActiveProfileDeviceSync>());
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.DeviceData.Media.IDeviceScenePhotoLoader>(sp =>
+            sp.GetRequiredService<ActiveProfileDeviceSync>()));
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.ISceneImageSource,
+            SentenceStudio.Native.Device.Activities.DeviceSceneImageSource>());
         services.Replace(ServiceDescriptor.Singleton<ISyncService>(sp => sp.GetRequiredService<ActiveProfileDeviceSync>()));
         services.Replace(ServiceDescriptor.Singleton<IDevicePendingWrites>(sp =>
             sp.GetRequiredService<ActiveProfileDeviceSync>()));

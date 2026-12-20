@@ -212,6 +212,11 @@ public static class ServiceCollectionExtentions
             // Without this header the API resolves its plan-date context to UTC and reports the
             // coach unavailable after the learner's local evening.
             .AddHttpMessageHandler<PlanTimeZoneHeaderHandler>();
+        // Scene photos for a client that keeps none (the web): reads keep the standard pipeline;
+        // a removal is idempotent on the API, so a retried DELETE is harmless.
+        services.AddHttpClient<IScenePhotoApi, ScenePhotoApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiActivityHandler>()
+            .AddHttpMessageHandler<AuthenticatedHttpMessageHandler>();
         services.AddSingleton<IAiGatewayClient, AiGatewayClient>();
         services.AddSingleton<ISpeechGatewayClient, SpeechGatewayClient>();
     }

@@ -67,7 +67,7 @@ server derives it; a device copy is provisional), **S** server-only (devices rea
 | 28 | DiaryEntry | `UserProfileId` | read only | E | one per (owner, date, language): deterministic ID; per field | no |
 | 29 | MonitoredChannel | `UserProfileId` | read only | S (native already uses the API) | server only | none |
 | 30 | VideoImport | `UserProfileId` | read only | S | server only | none |
-| 31 | SceneImage | `UserProfileId` | read only | E | per field; tombstone; image file is media | no |
+| 31 | SceneImage | `UserProfileId` | photos by upload; `sceneImage.delete` | E | per field; tombstone; image file is media (uploaded) | photos and removals only |
 | 32 | VocabularyLookup | `UserProfileId` | read only | E (counter-like) | last lookup wins, earliest first lookup kept (port `VocabularyLookupUploadMerge`) | `lookup.record` |
 | 33 | VocabularyDuplicateDecision | `UserProfileId` | read only | S (written only inside merge) | written by `vocabulary.merge` / keep-apart / undo on the server | via `vocabulary.merge` |
 
@@ -380,7 +380,10 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Owner:** `UserProfileId`. No timestamps.
 - **Writers:** `SentenceStudio.Shared/Services/SceneImageService.cs:64,71` (SaveAsync), `:104` (DeleteAsync); native `Activities/Scene/NativeSceneImageStore.cs:193` (SaveAsync), `:131` (DeleteAsync); web `Scene.razor`.
 - **Proposal:** Editable, per field, tombstone. Needs a timestamp for last-writer.
-- **Open:** where does the image itself live (URL or device file)? Device photos "stay where they are" (`SharedSyncRegistration.cs:53-54`).
+- **Photos (done):** a device's photo is uploaded to the API's media storage and the server makes the
+  row (`scene-photo:` URL); removals go as `sceneImage.delete`; every client keeps an offline copy
+  (docs/sync-contract.md, "Scene photos"). Still open: a link image added on a device stays on it
+  (no write rule; no time column).
 
 ## 32. VocabularyLookup
 
@@ -417,7 +420,8 @@ head, these user actions would be lost or bounced back by the next pull:
   (no `vocabulary.mark`; other activities do not send `vocabulary.attempt`).
 - **Activities:** Number Drill (`NumberAttempt`, `NumberMasteryProgress`), Minimal Pairs (all three
   tables), Word Association rounds (`WordAssociationScore`), graded activity records
-  (`UserActivity`), Diary (`DiaryEntry`), Scene images (`SceneImage`), lookups (`VocabularyLookup`).
+  (`UserActivity`), Diary (`DiaryEntry`), Scene link images added on a device (`SceneImage`; photos
+  and removals are covered), lookups (`VocabularyLookup`).
 - **Deletes in the six writable tables:** removing a saved phrase (`StreamHistory`), plan Reset
   (`DailyPlan`), discarding an ad hoc session (`DailyPlanCompletion`).
 - **Silently wrong rather than refused:** the six writable tables are applied without the
@@ -484,7 +488,8 @@ progress is Calculated.
 5. **Media lives in Azure storage, cached on the device** for offline use and quick playback.
    Speech clips already work this way (`Api/Speech/SpeechClipStore.cs` blob container; the device
    keeps them in `AudioCache` and regenerates a missing one,
-   `Native/Activities/Shadowing/NativeShadowingAudio.cs:112`). Scene photos taken on a device
-   stay on that device today (`SharedSyncRegistration.cs:53-54`); they need an upload to storage.
+   `Native/Activities/Shadowing/NativeShadowingAudio.cs:112`). Scene photos now work the same way:
+   uploaded to the same container under `scene-images/`, recorded in the synced `SceneImage` rows,
+   and kept on each device (docs/sync-contract.md, "Scene photos").
 6. **MAUI is not retired.** It moves onto the new layer when cheapest: after iOS and Android are
    proven, before CoreSync is retired (phase 6).

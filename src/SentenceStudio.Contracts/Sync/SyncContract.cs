@@ -161,7 +161,17 @@ public static class SyncChangeKinds
     /// merged field by field like <see cref="VocabularyUpdate"/>.
     /// </summary>
     public const string ProfileUpdate = "profile.update";
+
+    /// <summary>
+    /// A Describe a Scene image removed: <see cref="SyncSceneImageDelete"/>. The server removes the
+    /// learner's row and, for a photo, its stored file. A photo is added by uploading it
+    /// (<c>PUT /api/media/scene-images/{id}</c>), never by a change.
+    /// </summary>
+    public const string SceneImageDelete = "sceneImage.delete";
 }
+
+/// <summary>A Describe a Scene image the learner removed.</summary>
+public sealed record SyncSceneImageDelete(string Id);
 
 /// <summary>The learner's marks a <c>vocabulary.mark</c> change carries.</summary>
 public static class SyncVocabularyMarks

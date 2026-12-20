@@ -942,9 +942,11 @@ internal sealed class NativeOwnerSyncProvider(
                 && keys.WordIds.Contains(Value(item, "PromptWordId") ?? string.Empty)
                 && keys.WordIds.Contains(Value(item, "SelectedWordId") ?? string.Empty),
             // Phase 3: a photo stored on one device and a built-in scenario never travel; rows
-            // with no owner (saved before these tables had one) never match an owner.
+            // with no owner (saved before these tables had one) never match an owner. A photo in
+            // media storage reaches only sync v2 clients, which can fetch it.
             "SceneImage" => Value(item, "UserProfileId") == owner
-                && !SceneImage.IsDevicePhoto(Value(item, "Url")),
+                && !SceneImage.IsDevicePhoto(Value(item, "Url"))
+                && !SentenceStudio.Contracts.Media.ScenePhotos.IsStored(Value(item, "Url")),
             "ConversationScenario" => Value(item, "UserProfileId") == owner
                 && !SyncIds.IsBuiltInScenario(id),
             // An example travels with a word this owner can see, and only from their resource.

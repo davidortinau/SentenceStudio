@@ -87,6 +87,34 @@ public interface ISceneImageStore
     Task<int> DeleteAsync(SceneImage item);
 }
 
+/// <summary>
+/// What the shared Scene page puts in an image's <c>src</c>. A link image is its own URL; a photo
+/// in media storage (<see cref="SentenceStudio.Contracts.Media.ScenePhotos"/>) needs the client's
+/// own way to fetch it with the learner's sign-in: the web serves it through its own route, a device
+/// from its offline copy.
+/// </summary>
+public interface ISceneImageSource
+{
+    /// <summary>A <c>src</c> for the image, or null when this client cannot show it now.</summary>
+    Task<string?> SourceAsync(SceneImage image, CancellationToken cancellationToken);
+}
+
+/// <summary>Link images only: a stored or device photo has no source here.</summary>
+public sealed class LinkSceneImageSource : ISceneImageSource
+{
+    public static readonly LinkSceneImageSource Instance = new();
+
+    public Task<string?> SourceAsync(SceneImage image, CancellationToken cancellationToken) =>
+        Task.FromResult(Link(image));
+
+    /// <summary>The image's own URL when it is a link, else null.</summary>
+    public static string? Link(SceneImage image) =>
+        string.IsNullOrWhiteSpace(image.Url) || SceneImage.IsDevicePhoto(image.Url)
+            || SentenceStudio.Contracts.Media.ScenePhotos.IsStored(image.Url)
+            ? null
+            : image.Url;
+}
+
 /// <summary>The learner's conversation history, for the conversation service. The web answers it
 /// with <see cref="ConversationRepository"/>; on a device it stays on that device.</summary>
 public interface IConversationStore

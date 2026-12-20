@@ -25,4 +25,6 @@ namespace SentenceStudio.DeviceData.Sync;
 [JsonSerializable(typeof(SyncPhraseParts))]
 [JsonSerializable(typeof(SyncHistoryAdd))]
 [JsonSerializable(typeof(SyncHistoryCorrect))]
+[JsonSerializable(typeof(SyncSceneImageDelete))]
+[JsonSerializable(typeof(SentenceStudio.Contracts.Media.ScenePhotoUploaded))]
 internal sealed partial class SyncJson : JsonSerializerContext;

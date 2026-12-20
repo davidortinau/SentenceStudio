@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Sync;
+using SentenceStudio.DeviceData.Media;
 
 namespace SentenceStudio.DeviceData.Sync;
 
@@ -13,14 +14,17 @@ public sealed record DeviceSyncResult(int Pushed, int Refused, int Pulled, long 
 /// <summary>
 /// One device's side of the sync protocol (docs/sync-contract.md): send this device's queued
 /// changes, then bring the device up to the server's position. The server decides: what a pull
-/// brings replaces the device's copy, except a row whose own change is still queued here.
+/// brings replaces the device's copy, except a row whose own change is still queued here. With
+/// <paramref name="scenePhotos"/>, the photos taken here are uploaded first, and stored photos
+/// can be loaded (<see cref="LoadScenePhotoAsync"/>).
 /// </summary>
 public sealed class DeviceSyncClient(
     DeviceDatabase database,
     HttpClient http,
     Func<CancellationToken, Task<string?>> accessToken,
     string deviceId,
-    ILogger<DeviceSyncClient> logger)
+    ILogger<DeviceSyncClient> logger,
+    DeviceScenePhotos? scenePhotos = null)
 {
     public const string PullPath = "api/sync/v2/pull";
     public const string PushPath = "api/sync/v2/push";
@@ -36,6 +40,10 @@ public sealed class DeviceSyncClient(
         try
         {
             var clock = Stopwatch.StartNew();
+            // Before the push, so a removal queued while a photo was on its way goes in this round.
+            if (scenePhotos is not null)
+                await scenePhotos.UploadPendingAsync(database, http, accessToken, ownerId, cancellationToken)
+                    .ConfigureAwait(false);
             var (pushed, refused) = await PushCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
             var (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
             var result = new DeviceSyncResult(pushed, refused, pulled, position, clock.Elapsed);
@@ -49,6 +57,15 @@ public sealed class DeviceSyncClient(
             _gate.Release();
         }
     }
+
+    /// <summary>
+    /// A stored scene photo of the owner: this device's copy, else downloaded and kept. Null when
+    /// it cannot be had now, or this client keeps no photos.
+    /// </summary>
+    public Task<byte[]?> LoadScenePhotoAsync(string ownerId, string id, string url, CancellationToken cancellationToken) =>
+        scenePhotos is null
+            ? Task.FromResult<byte[]?>(null)
+            : scenePhotos.LoadAsync(http, accessToken, ownerId, id, url, cancellationToken);
 
     private async Task<(int Pushed, int Refused)> PushCoreAsync(string ownerId, CancellationToken cancellationToken)
     {
@@ -135,11 +152,16 @@ public sealed class DeviceSyncClient(
                 SyncJson.Default.SyncPullResponse, cancellationToken).ConfigureAwait(false);
             var fetched = pageClock.ElapsedMilliseconds;
             var fullCopy = position <= 0 || cursor is not null;
+            var removedPhotos = new List<(string Local, string? Incoming)>();
 
             await database.WriteAsync(async (connection, transaction) =>
             {
+                removedPhotos.Clear();
                 foreach (var row in page.Rows)
                 {
+                    if (scenePhotos is not null && row.Table == "SceneImage")
+                        await RememberRemovedPhotoAsync(connection, transaction, row, removedPhotos, cancellationToken)
+                            .ConfigureAwait(false);
                     if (await ApplyAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false))
                         pulled++;
                 }
@@ -157,6 +179,12 @@ public sealed class DeviceSyncClient(
                     ("@owner", ownerId), ("@position", page.Position), ("@cursor", page.Cursor),
                     ("@at", DateTime.UtcNow)).ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
+            foreach (var (local, incoming) in removedPhotos)
+            {
+                // The server's row for a photo uploaded from here names the same file: it stays.
+                if (scenePhotos!.FilePath(ownerId, local) != scenePhotos.FilePath(ownerId, incoming))
+                    scenePhotos.DeleteFile(ownerId, local);
+            }
             // Fetch and apply apart, so a slow first sync shows which side the time is on.
             if (page.Rows.Count > 0)
                 logger.LogInformation("Device sync: pull page of {Rows} rows, fetched in {Fetch} ms, applied in {Apply} ms",
@@ -226,6 +254,27 @@ public sealed class DeviceSyncClient(
             }
             cursor = page.Cursor;
         }
+    }
+
+    /// <summary>
+    /// A pulled scene image that removes the device's row, or gives it another photo: the file the
+    /// device's row named goes once the page is written (unless a change to the row is still queued,
+    /// when the pull leaves it).
+    /// </summary>
+    private static async Task RememberRemovedPhotoAsync(SqliteConnection connection, SqliteTransaction transaction,
+        SyncPulledRow pulled, List<(string Local, string? Incoming)> removed, CancellationToken cancellationToken)
+    {
+        if (await HasQueuedChangeAsync(connection, transaction, pulled, cancellationToken).ConfigureAwait(false))
+            return;
+        var local = await connection.FirstOrDefaultAsync(transaction,
+            "SELECT \"Url\" FROM \"SceneImage\" WHERE \"Id\" = @id", reader => reader.StrOrNull("Url"),
+            cancellationToken, ("@id", pulled.Id)).ConfigureAwait(false);
+        var incoming = pulled.Row is { ValueKind: JsonValueKind.Object } row
+            && row.TryGetProperty("Url", out var url) && url.ValueKind == JsonValueKind.String
+                ? url.GetString()
+                : null;
+        if (local is not null && local != incoming)
+            removed.Add((local, incoming));
     }
 
     private async Task<(long Position, string? Cursor)> ReadStateAsync(string ownerId, CancellationToken cancellationToken)

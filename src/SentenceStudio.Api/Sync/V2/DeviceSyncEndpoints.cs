@@ -36,10 +36,11 @@ public static partial class DeviceSyncEndpoints
             .RequireAuthorization();
         app.MapPost("/api/sync/v2/push", async (SyncPushRequest request, ClaimsPrincipal user,
                 ApplicationDbContext db, ILoggerFactory loggers, LearningResourceRepository resources,
-                DeviceSyncRepairs repairs, CancellationToken cancellationToken) =>
+                DeviceSyncRepairs repairs, [Microsoft.AspNetCore.Mvc.FromServices] Media.IScenePhotoStore? photos,
+                CancellationToken cancellationToken) =>
                 Owner(user) is { } owner
                     ? Results.Ok(await PushAsync(db, owner, request,
-                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs))
+                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs, photos))
                     : Results.Unauthorized())
             .RequireAuthorization();
         return app;
@@ -230,15 +231,21 @@ public static partial class DeviceSyncEndpoints
     /// The server's repairs after the push's changes are applied (<see cref="DeviceSyncRepairs"/>);
     /// without it none run.
     /// </param>
+    /// <param name="photos">
+    /// Where scene photos are kept: a removed scene image's photo goes once the push's changes are
+    /// committed. Without it the rows go and their photos stay.
+    /// </param>
     internal static async Task<SyncPushResponse> PushAsync(ApplicationDbContext db, string owner,
         SyncPushRequest request, ILogger logger, CancellationToken cancellationToken,
-        LearningResourceRepository? resources = null, DeviceSyncRepairs? repairs = null)
+        LearningResourceRepository? resources = null, DeviceSyncRepairs? repairs = null,
+        Media.IScenePhotoStore? photos = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         if (string.IsNullOrWhiteSpace(request.DeviceId))
             throw new BadHttpRequestException("A push names the device it comes from.");
         var results = new List<SyncPushResult>(request.Changes.Count);
         var touched = new DeviceSyncRepairs.Touched();
+        var removedScenes = new List<string>();
         foreach (var change in request.Changes)
         {
             if (string.IsNullOrWhiteSpace(change.ChangeId) || change.ChangeId.Length > 100)
@@ -261,8 +268,13 @@ public static partial class DeviceSyncEndpoints
             {
                 touched.Add(change);
             }
+            // A resent removal tries the photo again, in case it stayed the first time.
+            if (result.Status != SyncPushStatus.Refused && change.Kind == SyncChangeKinds.SceneImageDelete)
+                removedScenes.Add(Read<SyncSceneImageDelete>(change).Id);
             results.Add(result);
         }
+        foreach (var id in removedScenes)
+            await Media.ScenePhotoEndpoints.RemovePhotoAsync(photos, owner, id, logger, cancellationToken);
         if (repairs is not null)
             await repairs.RunAsync(db, owner, touched, cancellationToken);
         return new SyncPushResponse(results);
@@ -439,6 +451,8 @@ public static partial class DeviceSyncEndpoints
                         cancellationToken),
                     SyncChangeKinds.ProfileUpdate => await UpdateProfileAsync(connection, npgsqlTransaction, owner,
                         Read<SyncFieldsUpdate>(change), at, cancellationToken),
+                    SyncChangeKinds.SceneImageDelete => await DeleteSceneImageAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncSceneImageDelete>(change), cancellationToken),
                     _ => new Refusal($"This server does not know changes of kind '{change.Kind}'."),
                 };
             }
@@ -474,6 +488,29 @@ public static partial class DeviceSyncEndpoints
             await transaction.CommitAsync(cancellationToken);
             return new SyncPushResult(change.ChangeId, SyncPushStatus.Applied);
         });
+    }
+
+    /// <summary>
+    /// A scene image the learner removed: the row goes (other devices pull it as removed); its
+    /// photo goes after the push commits. A row already gone is done; another learner's is refused.
+    /// </summary>
+    private static async Task<Refusal?> DeleteSceneImageAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, SyncSceneImageDelete delete, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(delete.Id))
+            return new Refusal("A scene image removal names the image.");
+        await using var remove = new NpgsqlCommand(
+            "DELETE FROM \"SceneImage\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", connection, transaction);
+        remove.Parameters.AddWithValue("id", delete.Id);
+        remove.Parameters.AddWithValue("owner", owner);
+        if (await remove.ExecuteNonQueryAsync(cancellationToken) > 0)
+            return null;
+        await using var other = new NpgsqlCommand(
+            "SELECT 1 FROM \"SceneImage\" WHERE \"Id\" = @id", connection, transaction);
+        other.Parameters.AddWithValue("id", delete.Id);
+        return await other.ExecuteScalarAsync(cancellationToken) is null
+            ? null
+            : new Refusal("The scene image is not this learner's.");
     }
 
     private static PostgresException? DataRefusal(Exception ex) =>
