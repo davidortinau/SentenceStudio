@@ -1566,7 +1566,10 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     }
 
     /// <summary>
-    /// Deletes a word for the learner (<paramref name="userProfileId"/>, else the active one)
+    /// Deletes a word for the learner (<paramref name="userProfileId"/>, else the active one). On
+    /// the server's PostgreSQL the word is hidden, not erased (<see cref="HiddenRows.HideWordAsync"/>):
+    /// its links and phrase parts go, its pairs are hidden, its history and progress stay. Where
+    /// hidden rows are not kept (SQLite) the delete erases it
     /// with its links and, by cascade, its progress, history, sentences and pairs (B66). With
     /// no learner nothing is read or written. The word must be the learner's
     /// (<see cref="VocabularyWordOwnership.OwnedByAsync"/>, the one rule every client uses) and
@@ -1603,6 +1606,21 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 db.ChangeTracker.Clear();
                 await using var transaction = await db.Database.BeginTransactionAsync(
                     System.Data.IsolationLevel.Serializable, ct);
+                // The server hides the word, as a device's delete does: its answers and progress
+                // stay (docs/sync-contract.md, "Hidden, not erased") and devices pull it as removed.
+                if (HiddenRows.Supported(db))
+                {
+                    string[] ids = [wordId];
+                    if (!(await VocabularyWordOwnership.OwnedByAsync(db, ids, owner, ct)).Contains(wordId))
+                        return VocabularyWordDeleteResult.NotFound;
+                    // Hiding a word another learner's data uses would hide it from them too.
+                    if ((await VocabularyWordDependents.OthersDependOnAsync(db, ids, owner, ct)).Count > 0)
+                        return VocabularyWordDeleteResult.RefusedShared;
+                    await HiddenRows.HideWordAsync(db, owner, wordId, DateTime.UtcNow, ct);
+                    await transaction.CommitAsync(ct);
+                    return VocabularyWordDeleteResult.Deleted;
+                }
+
                 var refusal = await DeleteRefusalAsync(db, wordId, owner, ct);
                 if (refusal is { } refused)
                     return refused;

@@ -135,23 +135,29 @@ public sealed class DeviceSyncKindsPostgresTests
 
         await using (var check = harness.NewContext())
         {
-            (await check.VocabularyWords.AnyAsync(w => w.Id == word)).Should().BeTrue("the word is hidden, not erased");
+            var all = new[] { HiddenRows.Filter };
+            (await check.VocabularyWords.IgnoreQueryFilters(all).AnyAsync(w => w.Id == word)).Should().BeTrue("the word is hidden, not erased");
+            (await check.VocabularyWords.AnyAsync(w => w.Id == word)).Should().BeFalse("a hidden word shows nowhere");
             (await check.VocabularyWords.AnyAsync(w => w.Id == wordB)).Should().BeTrue();
-            (await check.VocabularyProgresses.CountAsync(p => p.VocabularyWordId == word)).Should().Be(1);
-            var progressId = await check.VocabularyProgresses.Where(p => p.VocabularyWordId == word).Select(p => p.Id).SingleAsync();
+            (await check.VocabularyProgresses.IgnoreQueryFilters(all).CountAsync(p => p.VocabularyWordId == word)).Should().Be(1);
+            (await check.VocabularyProgresses.AnyAsync(p => p.VocabularyWordId == word)).Should().BeFalse();
+            var progressId = await check.VocabularyProgresses.IgnoreQueryFilters(all).Where(p => p.VocabularyWordId == word).Select(p => p.Id).SingleAsync();
             (await check.VocabularyLearningContexts.CountAsync(c => c.VocabularyProgressId == progressId)).Should().Be(1);
             (await check.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == word)).Should().BeFalse();
             (await check.PhraseConstituents.AnyAsync(p => p.ConstituentWordId == word)).Should().BeFalse();
-            (await check.MinimalPairs.AnyAsync(p => p.Id == pair)).Should().BeTrue();
+            (await check.MinimalPairs.IgnoreQueryFilters(all).AnyAsync(p => p.Id == pair)).Should().BeTrue();
+            (await check.MinimalPairs.AnyAsync(p => p.Id == pair)).Should().BeFalse();
         }
 
-        // Devices hear of the word and its pair as removed, and a full copy leaves them out.
+        // Devices hear of the word, its pair and its progress as removed, and a full copy leaves
+        // them out: they stay on the server only.
         var next = await PullAllAsync(harness, a, position);
         next.Rows.Should().ContainEquivalentOf(new SyncPulledRow("VocabularyWord", word, null));
         next.Rows.Should().ContainEquivalentOf(new SyncPulledRow("MinimalPair", pair, null));
+        next.Rows.Should().Contain(row => row.Table == "VocabularyProgress" && row.Row == null);
         var full = await PullAllAsync(harness, a, 0);
         full.Rows.Should().NotContain(row => row.Id == word || row.Id == pair);
-        full.Rows.Should().Contain(row => row.Table == "VocabularyProgress"
+        full.Rows.Should().NotContain(row => row.Table == "VocabularyProgress"
             && row.Row!.Value.GetProperty("VocabularyWordId").GetString() == word);
     }
 
@@ -185,6 +191,107 @@ public sealed class DeviceSyncKindsPostgresTests
         progress.TotalAttempts.Should().Be(1, "the copy's answer moved to the keeper");
         VocabularyKnownRule.IsKnown(progress, LearningMode.LearnerLed).Should().BeTrue();
         (await check.VocabularyProgresses.AnyAsync(p => p.VocabularyWordId == wordB)).Should().BeFalse();
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Copies_kept_apart_on_a_device_are_recorded_for_their_owner_only()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_keepapart");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (pear, ship) = (await SeedWordAsync(harness, a, "배", "pear"), await SeedWordAsync(harness, a, "배", "ship"));
+        var (hiddenCopy, wordB) = (await SeedWordAsync(harness, a, "배", "belly"), await SeedWordAsync(harness, b, "배", "pear"));
+        (await PushAsync(harness, a, Change("0", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(hiddenCopy))))
+            .Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        var position = (await PullAllAsync(harness, a, 0)).Position;
+        var keepApart = new SyncVocabularyKeepApart(
+            [new SyncDuplicateCopy(pear, "pear (fruit)"), new SyncDuplicateCopy(ship)], "Learner", "two words", "배");
+
+        var others = await PushAsync(harness, b, Change("1", SyncChangeKinds.VocabularyKeepApart, keepApart));
+        var response = await PushAsync(harness, a,
+            Change("2", SyncChangeKinds.VocabularyKeepApart, keepApart),
+            Change("3", SyncChangeKinds.VocabularyKeepApart, keepApart with
+            {
+                Copies = [new SyncDuplicateCopy(pear), new SyncDuplicateCopy(wordB)],
+            }),
+            Change("4", SyncChangeKinds.VocabularyKeepApart, keepApart with
+            {
+                Copies = [new SyncDuplicateCopy(pear), new SyncDuplicateCopy(hiddenCopy)],
+            }),
+            Change("5", SyncChangeKinds.VocabularyKeepApart, keepApart with { DecidedBy = "Robot" }),
+            Change("5b", SyncChangeKinds.VocabularyKeepApart, keepApart with { TermKey = "사과" }));
+
+        others.Results.Single().Status.Should().Be(SyncPushStatus.Refused, "the copies are another learner's");
+        others.Results.Single().Rows.Should().ContainEquivalentOf(new SyncPulledRow("VocabularyWord", pear, null));
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied,
+            SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        // A refused Keep Apart gives the device back its copies and, as removed, the decision it made.
+        response.Results[1].Rows.Should().ContainEquivalentOf(new SyncPulledRow("VocabularyDuplicateDecision",
+            SyncIds.VocabularyDuplicateDecision(a, VocabularyDuplicateDecisionKind.KeptApart, "배", [pear, wordB]), null));
+        response.Results[1].Rows.Should().Contain(row => row.Id == pear && row.Row != null);
+        var id = SyncIds.VocabularyDuplicateDecision(a, VocabularyDuplicateDecisionKind.KeptApart, "배", [pear, ship]);
+        await using (var check = harness.NewContext())
+        {
+            var decision = await check.VocabularyDuplicateDecisions.AsNoTracking().SingleAsync();
+            (decision.Id, decision.UserProfileId, decision.DecidedBy, decision.Reason)
+                .Should().Be((id, a, VocabularyDuplicateDecider.Learner, "two words"));
+            (await check.VocabularyWords.SingleAsync(word => word.Id == pear)).NativeLanguageTerm
+                .Should().Be("pear (fruit)");
+        }
+        (await PullAllAsync(harness, a, position)).Rows.Should()
+            .Contain(row => row.Table == "VocabularyDuplicateDecision" && row.Id == id && row.Row != null);
+        (await PullAllAsync(harness, b, 0)).Rows.Should().NotContain(row => row.Table == "VocabularyDuplicateDecision");
+
+        (await PushAsync(harness, b, Change("6", SyncChangeKinds.VocabularyUndoDecision, new SyncVocabularyUndoDecision(id))))
+            .Results.Single().Status.Should().Be(SyncPushStatus.Refused, "the decision is another learner's");
+        var undo = await PushAsync(harness, a,
+            Change("7", SyncChangeKinds.VocabularyUndoDecision, new SyncVocabularyUndoDecision(id)),
+            Change("8", SyncChangeKinds.VocabularyUndoDecision, new SyncVocabularyUndoDecision(id, [pear])));
+        undo.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Refused);
+        undo.Results[1].Rows.Should().Contain(row => row.Table == "VocabularyDuplicateDecision" && row.Id == id
+            && row.Row != null);
+        undo.Results[1].Rows.Should().Contain(row => row.Table == "VocabularyWord" && row.Id == pear);
+        await using var after = harness.NewContext();
+        (await after.VocabularyDuplicateDecisions.SingleAsync()).UndoneAt.Should().NotBeNull();
+        (await after.VocabularyWords.SingleAsync(word => word.Id == pear)).NativeLanguageTerm.Should().Be("pear");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task An_AI_merge_from_a_device_is_recorded_and_its_undo_brings_the_copy_back_under_the_devices_id()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_aimerge");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (keeper, copy) = (await SeedWordAsync(harness, a, "배", "pear"), await SeedWordAsync(harness, a, "배", "a pear"));
+        var decision = new SyncDuplicateRecord("배", "Ai", "both the fruit", "pear (fruit)");
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy],
+                decision with { TermKey = "사과" })),
+            Change("2", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy],
+                decision with { DecidedBy = "Robot" })),
+            Change("3", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy], decision)));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Refused,
+            SyncPushStatus.Refused, SyncPushStatus.Applied);
+        var id = SyncIds.VocabularyDuplicateDecision(a, VocabularyDuplicateDecisionKind.Merged, "배", [keeper, copy]);
+        await using (var check = harness.NewContext())
+        {
+            var recorded = await check.VocabularyDuplicateDecisions.AsNoTracking().SingleAsync();
+            (recorded.Id, recorded.KeeperId, recorded.DecidedBy).Should().Be((id, keeper, VocabularyDuplicateDecider.Ai));
+            VocabularyDuplicateUndoRecord.FromJson(recorded.Before)!.Words.Should().HaveCount(2);
+            (await check.VocabularyWords.SingleAsync(word => word.Id == keeper)).NativeLanguageTerm
+                .Should().Be("pear (fruit)");
+            (await check.VocabularyWords.AnyAsync(word => word.Id == copy)).Should().BeFalse();
+        }
+
+        (await PushAsync(harness, a, Change("4", SyncChangeKinds.VocabularyUndoDecision, new SyncVocabularyUndoDecision(id))))
+            .Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        await using var after = harness.NewContext();
+        var restored = await after.VocabularyWords.AsNoTracking()
+            .SingleAsync(word => word.Id == SyncIds.RestoredDuplicateCopy(id, copy));
+        (restored.UserProfileId, restored.NativeLanguageTerm).Should().Be((a, "a pear"));
+        (await after.VocabularyWords.SingleAsync(word => word.Id == keeper)).NativeLanguageTerm.Should().Be("pear");
     }
 
     [ApplicationOperationPostgresFact]
@@ -356,7 +463,9 @@ public sealed class DeviceSyncKindsPostgresTests
             SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused);
         made.Results[2].Current.Should().BeEquivalentTo(new SyncPulledRow("MinimalPair", pair, null));
         await using var check = harness.NewContext();
-        (await check.MinimalPairs.AsNoTracking().SingleAsync(p => p.Id == pair)).ContrastLabel.Should().BeNull();
+        (await check.MinimalPairs.IgnoreQueryFilters([HiddenRows.Filter]).AsNoTracking().SingleAsync(p => p.Id == pair))
+            .ContrastLabel.Should().BeNull();
+        (await check.MinimalPairs.AnyAsync(p => p.Id == pair)).Should().BeFalse("a hidden pair shows nowhere");
         (await PullAllAsync(harness, a, 0)).Rows.Should().NotContain(row => row.Id == pair);
     }
 

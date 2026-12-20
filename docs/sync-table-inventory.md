@@ -69,7 +69,7 @@ server derives it; a device copy is provisional), **S** server-only (devices rea
 | 30 | VideoImport | `UserProfileId` | read only | S | server only | none |
 | 31 | SceneImage | `UserProfileId` | photos by upload; `sceneImage.delete` | E | per field; tombstone; image file is media (uploaded) | photos and removals only |
 | 32 | VocabularyLookup | `UserProfileId` | read only | E (counter-like) | last lookup wins, earliest first lookup kept (port `VocabularyLookupUploadMerge`) | `lookup.record` |
-| 33 | VocabularyDuplicateDecision | `UserProfileId` | read only | S (written only inside merge) | written by `vocabulary.merge` / keep-apart / undo on the server | via `vocabulary.merge` |
+| 33 | VocabularyDuplicateDecision | `UserProfileId` | read only | S (written only inside merge) | written by `vocabulary.merge` / keep-apart / undo on the server | via `vocabulary.merge`, `vocabulary.keepApart`, `vocabulary.undoDecision` |
 
 A generic `row.delete` (a tombstone: the server marks the row deleted and the change log carries
 `row: null`) is needed for every Editable table, and does not exist yet.
@@ -400,6 +400,7 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Writers:** only inside the duplicate commands: `LearningResourceRepository.DuplicateDecisions.cs:400` (RecordAsync), undo sets `UndoneAt` (`:169-198`); native duplicates screens (`Features/Vocabulary/VocabularyDuplicates.cs`, `NativeResourceStore.VocabularyCleanup.cs`).
 - **References:** `CopyIds`, `KeeperId` → VocabularyWord.
 - **Proposal:** written only by the server as part of `vocabulary.merge`, `vocabulary.keepApart` and `vocabulary.undoDecision`; devices read it.
+- **Built:** those three kinds (docs/sync-contract.md). A device makes the same decision row at once under the shared ID (`DeviceStores/Library/DeviceDuplicateDecisions.cs`) and the server's row replaces it on the next pull; an undone merge's copies come back under `SyncIds.RestoredDuplicateCopy` on both.
 
 ---
 

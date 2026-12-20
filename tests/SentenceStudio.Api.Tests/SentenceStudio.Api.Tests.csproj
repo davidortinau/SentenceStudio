@@ -61,6 +61,7 @@
          (issue 416). The alias above is its only name from that project's namespace. -->
     <Compile Include="..\SentenceStudio.Native.iOS.Tests\SourceSlice.cs"
              Link="SourceSlice.cs" />
+    <Compile Include="..\Shared\SyncServerTablesSchema.cs" Link="Shared\SyncServerTablesSchema.cs" />
   </ItemGroup>
 
 </Project>

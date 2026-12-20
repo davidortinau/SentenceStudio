@@ -506,12 +506,44 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Ignore<Question>();
         modelBuilder.Ignore<Lesson>();
 
+        if (HiddenRows.IsNpgsql(Database.ProviderName))
+            ConfigureHiddenRows(modelBuilder);
+
         modelBuilder.ConfigureApplicationOperations();
         modelBuilder.ConfigureUtcInstants();
 
         base.OnModelCreating(modelBuilder);
     }
 
+
+    /// <summary>
+    /// The hidden-row table (<see cref="HiddenRows"/>), which the migration made and EF never
+    /// creates, and the filters that leave a learner's hidden rows out of every query. A row is
+    /// hidden for its own owner only, so each filter is owner-scoped. The filters name the
+    /// context itself (<c>this</c>) so EF runs them on the context that queries.
+    /// </summary>
+    private void ConfigureHiddenRows(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SyncHiddenRow>(hidden =>
+        {
+            hidden.ToTable("SyncHiddenRow", table => table.ExcludeFromMigrations());
+            hidden.HasKey(nameof(SyncHiddenRow.TableName), nameof(SyncHiddenRow.RowId));
+        });
+        modelBuilder.Entity<VocabularyWord>().HasQueryFilter(HiddenRows.Filter, word =>
+            !Set<SyncHiddenRow>().Any(h => h.TableName == HiddenRows.WordTable && h.RowId == word.Id
+                && h.OwnerId == word.UserProfileId));
+        modelBuilder.Entity<VocabularyProgress>().HasQueryFilter(HiddenRows.Filter, progress =>
+            !Set<SyncHiddenRow>().Any(h => h.TableName == HiddenRows.WordTable && h.RowId == progress.VocabularyWordId
+                && h.OwnerId == progress.UserId));
+        modelBuilder.Entity<ExampleSentence>().HasQueryFilter(HiddenRows.Filter, sentence =>
+            !Set<SyncHiddenRow>().Any(h => h.TableName == HiddenRows.WordTable && h.RowId == sentence.VocabularyWordId
+                && h.OwnerId == sentence.UserProfileId));
+        modelBuilder.Entity<MinimalPair>().HasQueryFilter(HiddenRows.Filter, pair =>
+            !Set<SyncHiddenRow>().Any(h => h.OwnerId == pair.UserId
+                && ((h.TableName == HiddenRows.PairTable && h.RowId == pair.Id)
+                    || (h.TableName == HiddenRows.WordTable
+                        && (h.RowId == pair.VocabularyWordAId || h.RowId == pair.VocabularyWordBId)))));
+    }
 
     public DbSet<LearningResource> LearningResources => Set<LearningResource>();
     public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();

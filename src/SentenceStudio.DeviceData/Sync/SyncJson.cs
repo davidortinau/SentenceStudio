@@ -18,6 +18,8 @@ namespace SentenceStudio.DeviceData.Sync;
 [JsonSerializable(typeof(SyncFieldsUpdate))]
 [JsonSerializable(typeof(SyncVocabularyDelete))]
 [JsonSerializable(typeof(SyncVocabularyMerge))]
+[JsonSerializable(typeof(SyncVocabularyKeepApart))]
+[JsonSerializable(typeof(SyncVocabularyUndoDecision))]
 [JsonSerializable(typeof(SyncVocabularyMark))]
 [JsonSerializable(typeof(SyncResourceCreate))]
 [JsonSerializable(typeof(SyncResourceDelete))]

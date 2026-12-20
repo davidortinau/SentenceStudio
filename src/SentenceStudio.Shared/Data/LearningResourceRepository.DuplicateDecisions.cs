@@ -185,6 +185,34 @@ public partial class LearningResourceRepository
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.Serializable, ct);
+            if (!await UndoDuplicateDecisionInCallerTransactionAsync(db, decisionId, userId, ct))
+                return false;
+            await transaction.CommitAsync(ct);
+            return true;
+        });
+        if (undone)
+            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
+        else
+            _logger.LogWarning("UndoDuplicateDecisionAsync: decision {DecisionId} was not undone.", decisionId);
+        return undone;
+    }
+
+    /// <summary>
+    /// <see cref="UndoDuplicateDecisionAsync"/> in the caller's transaction (a device's
+    /// <c>vocabulary.undoDecision</c>), for <paramref name="userId"/>. Saves its changes; false
+    /// when nothing was undone (the decision is not the learner's, is undone already, or its kept
+    /// word is gone), and then nothing is written.
+    /// </summary>
+    public async Task<bool> UndoDuplicateDecisionInCallerTransactionAsync(ApplicationDbContext db,
+        string decisionId, string userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(decisionId))
+            return false;
+        var recorded = db.RecordsStageChanges;
+        db.RecordsStageChanges = false;
+        try
+        {
             var decision = await db.VocabularyDuplicateDecisions
                 .SingleOrDefaultAsync(row => row.Id == decisionId && row.UserProfileId == userId, ct);
             if (decision is null || decision.UndoneAt is not null)
@@ -197,14 +225,12 @@ public partial class LearningResourceRepository
                 await RestoreUnchangedAsync(db, record, userId, ct);
             decision.UndoneAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
             return true;
-        });
-        if (undone)
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        else
-            _logger.LogWarning("UndoDuplicateDecisionAsync: decision {DecisionId} was not undone.", decisionId);
-        return undone;
+        }
+        finally
+        {
+            db.RecordsStageChanges = recorded;
+        }
     }
 
     /// <summary>
@@ -302,32 +328,65 @@ public partial class LearningResourceRepository
         IReadOnlyList<string> otherIds, string userId, string termKey, string? meaning, string? language,
         VocabularyDuplicateDecider decidedBy, string? reason, CancellationToken ct)
     {
-        var copyIds = otherIds.Prepend(keeperId).ToArray();
-        var decisionId = SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.Merged, termKey, copyIds);
+        var decisionId = SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.Merged, termKey,
+            otherIds.Prepend(keeperId));
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        // Moving progress between copies is not learning: no stage change is recorded.
-        db.RecordsStageChanges = false;
         var result = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.Serializable, ct);
+            var merged = await MergeAndRecordInCallerTransactionAsync(db, keeperId, otherIds, userId, termKey,
+                meaning, language, decidedBy, reason, ct);
+            if (merged.Changed)
+                await transaction.CommitAsync(ct);
+            return merged;
+        });
+        return (result, decisionId);
+    }
+
+    /// <summary>
+    /// A merge recorded as a duplicate decision, in the caller's serializable transaction (a
+    /// device's <c>vocabulary.merge</c> with its decision, and the AI's calls here): the copies'
+    /// fields before the merge, then the merge, then the kept meaning and language, then the
+    /// decision with the kept word as it is after. Every copy must be one of
+    /// <paramref name="userId"/>'s words of the term <paramref name="termKey"/>.
+    /// </summary>
+    public async Task<VocabularyMergeResult> MergeAndRecordInCallerTransactionAsync(ApplicationDbContext db,
+        string keeperId, IReadOnlyList<string> otherIds, string userId, string termKey, string? meaning,
+        string? language, VocabularyDuplicateDecider decidedBy, string? reason, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var copyIds = otherIds.Prepend(keeperId).Distinct(StringComparer.Ordinal).ToArray();
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(termKey) || copyIds.Length < 2)
+            return VocabularyMergeResult.Refused("Vocabulary_MergeRefusedNothingToMove");
+        var decisionId = SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.Merged, termKey, copyIds);
+        var recorded = db.RecordsStageChanges;
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
+        try
+        {
             var before = await SnapshotAsync(db, copyIds, userId, ct);
+            if (before.Count != copyIds.Length
+                || before.Any(word => VocabularyDuplicatePolicy.NormalizeTargetTerm(word.TargetLanguageTerm) != termKey))
+                return VocabularyMergeResult.Refused("Vocabulary_DuplicatesChangedSinceAi");
             var merged = await MergeWithinTransactionAsync(db, keeperId, otherIds.ToList(), userId, ct);
             if (!merged.Changed)
                 return merged;
             var keeper = await db.VocabularyWords.OwnedBy(userId).SingleAsync(word => word.Id == keeperId, ct);
-            Clarify(keeper, meaning, language);
+            VocabularyDuplicateFields.Clarify(keeper, meaning, language);
             await db.SaveChangesAsync(ct);
             var after = await SnapshotAsync(db, [keeperId], userId, ct);
             await RecordAsync(db, decisionId, userId, termKey, VocabularyDuplicateDecisionKind.Merged, copyIds,
                 keeperId, decidedBy, reason, new VocabularyDuplicateUndoRecord(before, after).ToJson(), ct);
             await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
             return merged;
-        });
-        return (result, decisionId);
+        }
+        finally
+        {
+            db.RecordsStageChanges = recorded;
+        }
     }
 
     /// <summary>
@@ -339,14 +398,6 @@ public partial class LearningResourceRepository
     private async Task<bool> KeepApartAsync(string userId, IReadOnlyList<VocabularyDuplicateAiSet> sets,
         VocabularyDuplicateDecider decidedBy, string? reason, CancellationToken ct)
     {
-        var ids = sets.Select(set => set.CopyIds.Count == 1 ? set.CopyIds[0] : string.Empty)
-            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length < 2 || ids.Length != sets.Count)
-        {
-            _logger.LogWarning("Keeping duplicates apart needs two or more distinct copies; nothing recorded.");
-            return false;
-        }
-
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -354,34 +405,57 @@ public partial class LearningResourceRepository
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(
                 System.Data.IsolationLevel.Serializable, ct);
-            var words = await db.VocabularyWords.OwnedBy(userId).Where(word => ids.Contains(word.Id)).ToListAsync(ct);
-            var keys = words.Select(word => VocabularyDuplicatePolicy.NormalizeTargetTerm(word.TargetLanguageTerm))
-                .Distinct(StringComparer.Ordinal).ToList();
-            if (words.Count != ids.Length || keys.Count != 1 || keys[0].Length == 0)
-            {
-                _logger.LogWarning(
-                    "Keeping duplicates apart: the {Count} copies are not all the learner's words of one term; nothing recorded.",
-                    ids.Length);
+            if (!await KeepApartInCallerTransactionAsync(db, userId, sets, decidedBy, reason, ct))
                 return false;
-            }
-            var byId = words.ToDictionary(word => word.Id, StringComparer.Ordinal);
-            var changing = sets.Where(set => Changes(byId[set.CopyIds[0]], set.Meaning, set.Language))
-                .Select(set => set.CopyIds[0]).ToArray();
-            var before = changing.Length == 0 ? null : await SnapshotAsync(db, changing, userId, ct);
-            foreach (var set in sets)
-                Clarify(byId[set.CopyIds[0]], set.Meaning, set.Language);
-            await db.SaveChangesAsync(ct);
-            var record = before is null ? null
-                : new VocabularyDuplicateUndoRecord(before, await SnapshotAsync(db, changing, userId, ct)).ToJson();
-            await RecordAsync(db, SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.KeptApart,
-                    keys[0], ids), userId, keys[0], VocabularyDuplicateDecisionKind.KeptApart, ids, null, decidedBy,
-                reason, record, ct);
-            await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            _logger.LogInformation("Kept {Count} copies of a term apart ({DecidedBy}), {Clarified} meanings clarified.",
-                ids.Length, decidedBy, changing.Length);
             return true;
         });
+    }
+
+    /// <summary>
+    /// Records <paramref name="sets"/> (one copy each) as kept apart in the caller's transaction (a
+    /// device's <c>vocabulary.keepApart</c>, and the web's Keep Apart), as
+    /// <see cref="KeepApartAsync"/> describes. False, with nothing written, when the copies are not
+    /// two or more of <paramref name="userId"/>'s words of one term.
+    /// </summary>
+    public async Task<bool> KeepApartInCallerTransactionAsync(ApplicationDbContext db, string userId,
+        IReadOnlyList<VocabularyDuplicateAiSet> sets, VocabularyDuplicateDecider decidedBy, string? reason,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var ids = sets.Select(set => set.CopyIds.Count == 1 ? set.CopyIds[0] : string.Empty)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+        if (string.IsNullOrWhiteSpace(userId) || ids.Length < 2 || ids.Length != sets.Count)
+        {
+            _logger.LogWarning("Keeping duplicates apart needs two or more distinct copies; nothing recorded.");
+            return false;
+        }
+        var words = await db.VocabularyWords.OwnedBy(userId).Where(word => ids.Contains(word.Id)).ToListAsync(ct);
+        var keys = words.Select(word => VocabularyDuplicatePolicy.NormalizeTargetTerm(word.TargetLanguageTerm))
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (words.Count != ids.Length || keys.Count != 1 || keys[0].Length == 0)
+        {
+            _logger.LogWarning(
+                "Keeping duplicates apart: the {Count} copies are not all the learner's words of one term; nothing recorded.",
+                ids.Length);
+            return false;
+        }
+        var byId = words.ToDictionary(word => word.Id, StringComparer.Ordinal);
+        var changing = sets.Where(set => VocabularyDuplicateFields.Changes(byId[set.CopyIds[0]], set.Meaning, set.Language))
+            .Select(set => set.CopyIds[0]).ToArray();
+        var before = changing.Length == 0 ? null : await SnapshotAsync(db, changing, userId, ct);
+        foreach (var set in sets)
+            VocabularyDuplicateFields.Clarify(byId[set.CopyIds[0]], set.Meaning, set.Language);
+        await db.SaveChangesAsync(ct);
+        var record = before is null ? null
+            : new VocabularyDuplicateUndoRecord(before, await SnapshotAsync(db, changing, userId, ct)).ToJson();
+        await RecordAsync(db, SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.KeptApart,
+                keys[0], ids), userId, keys[0], VocabularyDuplicateDecisionKind.KeptApart, ids, null, decidedBy,
+            reason, record, ct);
+        await db.SaveChangesAsync(ct);
+        _logger.LogInformation("Kept {Count} copies of a term apart ({DecidedBy}), {Clarified} meanings clarified.",
+            ids.Length, decidedBy, changing.Length);
+        return true;
     }
 
     /// <summary>Adds or refreshes a decision; its undo record is always this decision's own.</summary>
@@ -407,21 +481,6 @@ public partial class LearningResourceRepository
         decision.UndoneAt = null;
     }
 
-    private static bool Changes(VocabularyWord word, string? meaning, string? language) =>
-        (!string.IsNullOrWhiteSpace(meaning) && !string.Equals(word.NativeLanguageTerm?.Trim(), meaning.Trim(), StringComparison.Ordinal))
-        || (!string.IsNullOrWhiteSpace(language) && !string.Equals(word.Language?.Trim(), language.Trim(), StringComparison.Ordinal));
-
-    private static void Clarify(VocabularyWord word, string? meaning, string? language)
-    {
-        if (!Changes(word, meaning, language))
-            return;
-        if (!string.IsNullOrWhiteSpace(meaning))
-            word.NativeLanguageTerm = meaning.Trim();
-        if (!string.IsNullOrWhiteSpace(language))
-            word.Language = language.Trim();
-        word.UpdatedAt = DateTime.UtcNow;
-    }
-
     /// <summary>The learner's words among <paramref name="ids"/> as they are, with their own resources.</summary>
     private static async Task<IReadOnlyList<VocabularyDuplicateWordSnapshot>> SnapshotAsync(
         ApplicationDbContext db, IReadOnlyCollection<string> ids, string userId, CancellationToken ct)
@@ -436,11 +495,8 @@ public partial class LearningResourceRepository
             .ToDictionary(group => group.Key,
                 group => group.Select(mapping => mapping.ResourceId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
                 StringComparer.Ordinal);
-        return words.OrderBy(word => word.Id, StringComparer.Ordinal).Select(word => new VocabularyDuplicateWordSnapshot(
-                word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm, word.Lemma, word.Language, word.Tags,
-                word.MnemonicText, word.MnemonicImageUri, word.AudioPronunciationUri, word.LexicalUnitType.ToString(),
-                word.PartOfSpeech is { } partOfSpeech ? VocabularyPartOfSpeechTokens.ToToken(partOfSpeech) : null,
-                word.CreatedAt, resources.GetValueOrDefault(word.Id) ?? []))
+        return words.OrderBy(word => word.Id, StringComparer.Ordinal)
+            .Select(word => VocabularyDuplicateFields.Snapshot(word, resources.GetValueOrDefault(word.Id) ?? []))
             .ToArray();
     }
 
@@ -461,60 +517,16 @@ public partial class LearningResourceRepository
         {
             if (words.TryGetValue(then.Id, out var word)
                 && record.Words.FirstOrDefault(snapshot => snapshot.Id == then.Id) is { } before)
-                RestoreUnchanged(word, before, then);
+                VocabularyDuplicateFields.RestoreUnchanged(word, before, then);
         }
-    }
-
-    private static void RestoreUnchanged(VocabularyWord word, VocabularyDuplicateWordSnapshot before,
-        VocabularyDuplicateWordSnapshot after)
-    {
-        var changed = false;
-        void Put<T>(T current, T decided, T original, Action<T> set)
-        {
-            if (EqualityComparer<T>.Default.Equals(current, decided) && !EqualityComparer<T>.Default.Equals(current, original))
-            {
-                set(original);
-                changed = true;
-            }
-        }
-        Put(word.TargetLanguageTerm, after.TargetLanguageTerm, before.TargetLanguageTerm, value => word.TargetLanguageTerm = value);
-        Put(word.NativeLanguageTerm, after.NativeLanguageTerm, before.NativeLanguageTerm, value => word.NativeLanguageTerm = value);
-        Put(word.Lemma, after.Lemma, before.Lemma, value => word.Lemma = value);
-        Put(word.Language, after.Language, before.Language, value => word.Language = value);
-        Put(word.Tags, after.Tags, before.Tags, value => word.Tags = value);
-        Put(word.MnemonicText, after.MnemonicText, before.MnemonicText, value => word.MnemonicText = value);
-        Put(word.MnemonicImageUri, after.MnemonicImageUri, before.MnemonicImageUri, value => word.MnemonicImageUri = value);
-        Put(word.AudioPronunciationUri, after.AudioPronunciationUri, before.AudioPronunciationUri,
-            value => word.AudioPronunciationUri = value);
-        Put(word.LexicalUnitType.ToString(), after.LexicalUnitType, before.LexicalUnitType,
-            value => word.LexicalUnitType = Enum.TryParse<LexicalUnitType>(value, out var kind) ? kind : LexicalUnitType.Unknown);
-        Put(word.PartOfSpeech is { } partOfSpeech ? VocabularyPartOfSpeechTokens.ToToken(partOfSpeech) : null,
-            after.PartOfSpeech, before.PartOfSpeech, value => word.PartOfSpeech = VocabularyPartOfSpeechTokens.FromToken(value));
-        if (changed)
-            word.UpdatedAt = DateTime.UtcNow;
-    }
-
-    /// <summary>A word made again from its snapshot (an undone merge's removed copy).</summary>
-    private static void Fill(VocabularyWord word, VocabularyDuplicateWordSnapshot snapshot)
-    {
-        word.TargetLanguageTerm = snapshot.TargetLanguageTerm;
-        word.NativeLanguageTerm = snapshot.NativeLanguageTerm;
-        word.Lemma = snapshot.Lemma;
-        word.Language = snapshot.Language;
-        word.Tags = snapshot.Tags;
-        word.MnemonicText = snapshot.MnemonicText;
-        word.MnemonicImageUri = snapshot.MnemonicImageUri;
-        word.AudioPronunciationUri = snapshot.AudioPronunciationUri;
-        word.LexicalUnitType = Enum.TryParse<LexicalUnitType>(snapshot.LexicalUnitType, out var kind) ? kind : LexicalUnitType.Unknown;
-        word.PartOfSpeech = VocabularyPartOfSpeechTokens.FromToken(snapshot.PartOfSpeech);
-        word.UpdatedAt = DateTime.UtcNow;
     }
 
     /// <summary>
     /// A merge undone: the kept word gets back the fields the merge changed (those not edited
-    /// since) and its own resources, and each copy the merge removed comes back as a new word (a
-    /// new ID, so no device mistakes it for the deleted row) with its fields and the learner's
-    /// resources that still exist. A copy another learner used stayed; only its links come back.
+    /// since) and its own resources, and each copy the merge removed comes back as a new word
+    /// (<see cref="SyncIds.RestoredDuplicateCopy"/>: a new ID, so no device mistakes it for the
+    /// deleted row, and the one a device that undid it offline gave it) with its fields and the
+    /// learner's resources that still exist. A copy another learner used stayed; only its links come back.
     /// </summary>
     private async Task<bool> UndoMergeAsync(ApplicationDbContext db, VocabularyDuplicateDecision decision,
         VocabularyDuplicateUndoRecord? record, string userId, CancellationToken ct)
@@ -529,7 +541,7 @@ public partial class LearningResourceRepository
         }
 
         if (record.After?.FirstOrDefault(snapshot => snapshot.Id == keeper.Id) is { } keeperAfter)
-            RestoreUnchanged(keeper, keeperBefore, keeperAfter);
+            VocabularyDuplicateFields.RestoreUnchanged(keeper, keeperBefore, keeperAfter);
         var removed = record.Words.Where(snapshot => snapshot.Id != decision.KeeperId).ToList();
         var removedIds = removed.Select(snapshot => snapshot.Id).ToArray();
         var stayed = await db.VocabularyWords.OwnedBy(userId).Where(word => removedIds.Contains(word.Id))
@@ -543,8 +555,15 @@ public partial class LearningResourceRepository
         {
             if (!stayed.TryGetValue(snapshot.Id, out var word))
             {
-                word = new VocabularyWord { Id = Guid.NewGuid().ToString(), UserProfileId = userId, CreatedAt = snapshot.CreatedAt };
-                Fill(word, snapshot);
+                var id = SyncIds.RestoredDuplicateCopy(decision.Id, snapshot.Id);
+                if (await db.VocabularyWords.IgnoreQueryFilters().AnyAsync(existing => existing.Id == id, ct))
+                {
+                    _logger.LogWarning("Undo of merge {DecisionId}: a copy it would bring back is already there.",
+                        decision.Id);
+                    return false;
+                }
+                word = new VocabularyWord { Id = id, UserProfileId = userId, CreatedAt = snapshot.CreatedAt };
+                VocabularyDuplicateFields.Fill(word, snapshot);
                 db.VocabularyWords.Add(word);
             }
             restored.Add((word, snapshot.ResourceIds));
@@ -571,7 +590,7 @@ public partial class LearningResourceRepository
                 if (linked.Add((word.Id, resource)))
                     db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
                     {
-                        Id = Guid.NewGuid().ToString(), ResourceId = resource, VocabularyWordId = word.Id
+                        Id = SyncIds.ResourceLink(resource, word.Id), ResourceId = resource, VocabularyWordId = word.Id
                     });
             }
         }

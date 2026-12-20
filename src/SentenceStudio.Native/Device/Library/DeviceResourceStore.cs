@@ -24,7 +24,8 @@ public sealed partial class DeviceResourceStore(
     DeviceDatabases databases,
     IUserScopeProvider scope,
     ILogger<DeviceResourceStore> logger,
-    IOwnerBoundNativeAiGateway? gateway = null) : INativeResourceStore
+    IOwnerBoundNativeAiGateway? gateway = null,
+    ILoggerFactory? loggerFactory = null) : INativeResourceStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 

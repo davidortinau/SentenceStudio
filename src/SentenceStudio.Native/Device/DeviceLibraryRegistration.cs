@@ -22,7 +22,8 @@ public static class DeviceLibraryRegistration
         services.RemoveAll<DeviceResourceStore>();
         services.AddSingleton(sp => new DeviceResourceStore(
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
-            sp.GetRequiredService<ILogger<DeviceResourceStore>>(), sp.GetService<IOwnerBoundNativeAiGateway>()));
+            sp.GetRequiredService<ILogger<DeviceResourceStore>>(), sp.GetService<IOwnerBoundNativeAiGateway>(),
+            sp.GetService<ILoggerFactory>()));
         services.RemoveAll<INativeResourceStore>();
         services.AddSingleton<INativeResourceStore>(sp => sp.GetRequiredService<DeviceResourceStore>());
 

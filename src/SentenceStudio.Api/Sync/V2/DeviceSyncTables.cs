@@ -70,11 +70,21 @@ internal static class DeviceSyncTables
 
     /// <summary>
     /// A table whose rows a delete hides (<see cref="WriteRule.HideOnDelete"/>): a hidden row is
-    /// not the owner's as far as devices are concerned, so a pull sends it as removed.
+    /// not the owner's as far as devices are concerned, so a pull sends it as removed. A row is
+    /// hidden only for the owner who hid it.
     /// </summary>
     private static Table Hideable(string name, string column, WriteRule? write = null) =>
         new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
-            + $"WHERE h.\"TableName\" = '{name}' AND h.\"RowId\" = t.\"Id\")", column, write);
+            + $"WHERE h.\"TableName\" = '{name}' AND h.\"RowId\" = t.\"Id\" AND h.\"OwnerId\" = t.\"{column}\")", column, write);
+
+    /// <summary>
+    /// A table whose rows belong to a word: a row of a word the owner hid is not the owner's for
+    /// devices either (a hidden word's progress and sentences stay on the server only).
+    /// </summary>
+    private static Table OfWord(string name, string column, WriteRule? write = null) =>
+        new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
+            + $"WHERE h.\"TableName\" = 'VocabularyWord' AND h.\"RowId\" = t.\"VocabularyWordId\" AND h.\"OwnerId\" = t.\"{column}\")",
+            column, write);
 
     private static readonly Reference Word = new("VocabularyWordId", "VocabularyWord");
 
@@ -101,9 +111,9 @@ internal static class DeviceSyncTables
         new("PhraseConstituent",
             "EXISTS (SELECT 1 FROM \"VocabularyWord\" w WHERE w.\"Id\" = t.\"PhraseWordId\" AND w.\"UserProfileId\" = @owner)",
             null),
-        Direct("ExampleSentence", "UserProfileId", new WriteRule("UpdatedAt",
+        OfWord("ExampleSentence", "UserProfileId", new WriteRule("UpdatedAt",
             References: [Word, new("LearningResourceId", "LearningResource")])),
-        Direct("VocabularyProgress", "UserId"),
+        OfWord("VocabularyProgress", "UserId"),
         new("VocabularyLearningContext",
             "EXISTS (SELECT 1 FROM \"VocabularyProgress\" p WHERE p.\"Id\" = t.\"VocabularyProgressId\" AND p.\"UserId\" = @owner)",
             null),
