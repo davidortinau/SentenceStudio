@@ -20,7 +20,10 @@ public static class AdminSyncTableStatus
 /// <summary>Codes for what the server does not record. The page says "not recorded" for each.</summary>
 public static class AdminSyncNotRecorded
 {
-    public const string LastSyncTime = "last_sync_time";
+    /// <summary>A pull names no device and leaves no record, so a device's last pull is not known.</summary>
+    public const string LastPullTime = "last_pull_time";
+
+    /// <summary>A refused change is answered to the device and logged; nothing is stored.</summary>
     public const string RefusedRows = "refused_rows";
 }
 
@@ -40,23 +43,31 @@ public sealed record AdminSyncTableHealth(
     string? NewestChangeField,
     DateTime? NewestChangeUtc);
 
-/// <summary>
-/// A device store that has synced for this learner. These came from CoreSync's tables, which are
-/// gone, so the API sends none (AdminSyncHealthEndpoints). Versions are change positions, not times.
-/// </summary>
-/// <param name="StoreId">The device's sync store id (a random id, not an account or device name).</param>
-/// <param name="DownloadedThroughVersion">The newest server change this store has been sent.</param>
-/// <param name="UploadedThroughVersion">The newest of the store's own changes the server has applied.</param>
-/// <param name="ChangesBehind">Server changes after <paramref name="DownloadedThroughVersion"/>, for every learner, not only this one.</param>
+/// <summary>A device that has pushed changes for this learner (the device sync's "SyncAppliedChange").</summary>
+/// <param name="DeviceId">The ID the app made for its install (a random id, not an account or device name).</param>
+/// <param name="FirstPushUtc">When the server applied the first change it still records from this device.</param>
+/// <param name="LastPushUtc">When the server applied this device's latest change.</param>
+/// <param name="ChangesApplied">Changes from this device the server applied (refused ones are not kept).</param>
 public sealed record AdminSyncDevice(
-    string StoreId,
-    long? DownloadedThroughVersion,
-    long? UploadedThroughVersion,
-    long? ChangesBehind);
+    string DeviceId,
+    DateTime FirstPushUtc,
+    DateTime LastPushUtc,
+    long ChangesApplied);
+
+/// <summary>One entry of the learner's change log ("SyncChange"): the latest change to a row, which devices pull.</summary>
+/// <param name="Version">The learner's change number; pulls ask for the changes after a number.</param>
+/// <param name="Deleted">The row was removed (devices pull it as gone).</param>
+public sealed record AdminSyncRecentChange(string Table, string RowId, long Version, bool Deleted);
+
+/// <summary>A change a device pushed and the server applied: its kind (a sync change kind), never its data.</summary>
+public sealed record AdminSyncRecentPush(string DeviceId, string Kind, DateTime AppliedAtUtc);
 
 /// <summary>Everything the sync health page shows for one learner.</summary>
 /// <param name="NewestChangeUtc">The newest of the tables' newest changes.</param>
-/// <param name="ServerChangeVersion">The server's position in a change log; null since CoreSync's log was dropped.</param>
+/// <param name="Devices">Devices that pushed for this learner, latest push first, at most 50.</param>
+/// <param name="ServerChangeVersion">The learner's change counter ("SyncOwnerVersion"); null before any change.</param>
+/// <param name="RecentChanges">The learner's latest change log entries, newest first, at most 50.</param>
+/// <param name="RecentPushes">The latest applied pushed changes, newest first, at most 50.</param>
 /// <param name="NotRecorded">Codes from <see cref="AdminSyncNotRecorded"/>: what the server keeps no record of.</param>
 public sealed record AdminSyncHealthLearner(
     AdminLearnerSummary Learner,
@@ -64,19 +75,23 @@ public sealed record AdminSyncHealthLearner(
     DateTime? NewestChangeUtc,
     IReadOnlyList<AdminSyncDevice> Devices,
     long? ServerChangeVersion,
+    IReadOnlyList<AdminSyncRecentChange> RecentChanges,
+    IReadOnlyList<AdminSyncRecentPush> RecentPushes,
     IReadOnlyList<string> NotRecorded);
 
-/// <summary>What is deployed: the API build and the database's migrations.</summary>
+/// <summary>What is deployed (the API build and the database's migrations), and the device sync at a glance.</summary>
 /// <param name="LatestMigration">The newest migration applied to the database; null when none is recorded.</param>
-/// <param name="ServerChangeVersion">The newest change number; null since CoreSync's log was dropped.</param>
-/// <param name="OldestChangeVersion">The oldest change number still kept.</param>
+/// <param name="DevicesSeen">Devices whose pushed changes the server records, for every learner.</param>
+/// <param name="LearnersSyncing">Learners with at least one recorded pushed change.</param>
+/// <param name="LastPushUtc">When the server last applied a pushed change; null when none is recorded.</param>
 public sealed record AdminSyncHealthApp(
     string ApiVersion,
     string? LatestMigration,
     int AppliedMigrations,
     int PendingMigrations,
-    long? ServerChangeVersion,
-    long? OldestChangeVersion);
+    long DevicesSeen,
+    long LearnersSyncing,
+    DateTime? LastPushUtc);
 
 /// <summary>A search of the learner list.</summary>
 /// <param name="Q">Part of a name or email. Sent in the body so it is not in a logged URL.</param>

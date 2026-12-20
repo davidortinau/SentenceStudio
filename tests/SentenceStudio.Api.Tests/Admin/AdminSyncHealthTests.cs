@@ -293,7 +293,7 @@ public sealed class AdminSyncHealthTests : IDisposable
     }
 
     [Fact]
-    public async Task The_app_read_names_the_build_and_no_change_log()
+    public async Task The_app_read_names_the_build_and_on_SQLite_no_device_sync_records()
     {
         var (admin, _, _) = await SeedAdminAndTwoLearnersAsync();
         using var client = _factory.CreateClientFor(admin);
@@ -303,12 +303,14 @@ public sealed class AdminSyncHealthTests : IDisposable
         app.ApiVersion.Should().NotBeNullOrWhiteSpace();
         app.AppliedMigrations.Should().BeGreaterThanOrEqualTo(0);
         app.PendingMigrations.Should().BeGreaterThanOrEqualTo(0);
-        app.ServerChangeVersion.Should().BeNull();
-        app.OldestChangeVersion.Should().BeNull();
+        // The device sync's tables are PostgreSQL's (AdminSyncHealthPostgresTests reads them).
+        app.DevicesSeen.Should().Be(0);
+        app.LearnersSyncing.Should().Be(0);
+        app.LastPushUtc.Should().BeNull();
     }
 
     [Fact]
-    public async Task A_learner_read_lists_no_devices_and_says_what_is_not_recorded()
+    public async Task A_learner_read_on_SQLite_lists_no_device_sync_records_and_says_what_is_not_recorded()
     {
         var (admin, a, _) = await SeedAdminAndTwoLearnersAsync();
         using var client = _factory.CreateClientFor(admin);
@@ -317,8 +319,10 @@ public sealed class AdminSyncHealthTests : IDisposable
 
         health.Devices.Should().BeEmpty();
         health.ServerChangeVersion.Should().BeNull();
+        health.RecentChanges.Should().BeEmpty();
+        health.RecentPushes.Should().BeEmpty();
         health.NotRecorded.Should().BeEquivalentTo(
-            [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]);
+            [AdminSyncNotRecorded.LastPullTime, AdminSyncNotRecorded.RefusedRows]);
     }
 
     // ------------------------------------------------------------------ helpers

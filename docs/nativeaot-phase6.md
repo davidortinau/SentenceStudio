@@ -55,7 +55,7 @@ Applied only to scratch PostgreSQL (podman container `ss-nativeaot-test-pg`, por
 
 Recorded in `docs/native-review-backlog.md` ("CoreSync removal"):
 
-- the admin sync pages show no devices or change range; they should read sync v2's own records;
+- the admin sync pages show no devices or change range (fixed in the follow-ups below);
 - the startup-fence fault harness still uses CoreSync's DDL as its takeover checkpoint and needs a
   new one before its next approved run (it was not run);
 - the known-word merge outcomes that were tested only against CoreSync's merge should be checked
@@ -153,3 +153,29 @@ contract had not decided either way (it said only "as the web does"), so both fo
 merge again: `VocabularyProgressRepository.ApplyLearnerActionAsync(..., madeAt)` skips a row whose
 mark is later and the push refuses a mark that changed nothing; `ApplyAttemptAsync` re-applies a
 reset made after the answer. All 67 simulation tests pass.
+
+### 3. The admin sync pages read sync v2's records
+
+`/admin/sync-health` and `/admin/sync-health/{ProfileId}` said devices and change records were not
+reported. They now read what sync v2 keeps, through `src/SentenceStudio.Api/Admin/AdminSyncRecordsReader.cs`
+(PostgreSQL only; the tables have no EF model):
+
+- per learner: each device that pushed (first and last applied push, changes applied) from
+  `"SyncAppliedChange"`, the learner's change number from `"SyncOwnerVersion"`, the 50 newest
+  applied pushes (device, kind, time) and the 50 newest `"SyncChange"` entries (table, row id,
+  number, written or removed);
+- for the app: devices seen, learners syncing and the last push.
+
+Two things the request named are not recorded anywhere, so the pages say so instead of showing
+them: a device's **last pull** (a pull request names no device and leaves no row) and **refused
+changes** (a refusal is rolled back, answered to the device and written to the API log only).
+Recording either needs a new table or a device id on pulls, a schema and protocol change for the
+Captain to approve; `docs/native-review-backlog.md` has the proposal. Admin authorization is
+unchanged: the same admin group, audit actions and `AdminGate`.
+
+Checked on a session stack of this worktree (Podman, `scripts/session-stack.sh`): two pushes from
+two made-up device ids as `e2e@test.local`, one change refused on purpose; Playwright showed both
+devices with their push times, 1 and 2 changes applied (the refused one not counted), the pushes
+by kind and the change log down from 77, and another learner with no devices
+(`phase6-followups/t3-admin-*.png`).
+

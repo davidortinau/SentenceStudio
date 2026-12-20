@@ -7,8 +7,9 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Api.Admin;
 
 /// <summary>
-/// Sync and data health, read-only: what the server holds for a learner, which device stores it
-/// has synced with, and what is deployed. Counts, timestamps and ids; no row's content is read.
+/// Sync and data health, read-only: what the server holds for a learner, which devices pushed for
+/// it and what the device sync recorded, and what is deployed. Counts, timestamps, ids and change
+/// kinds; no row's content is read.
 /// </summary>
 /// <remarks>
 /// These routes do not ask for the password again: they return numbers and no content. Each is
@@ -51,15 +52,15 @@ internal static class AdminSyncHealthEndpoints
         var applied = (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Count();
 
+        var records = await AdminSyncRecordsReader.ReadAppAsync(db, cancellationToken);
         return Results.Ok(new AdminSyncHealthApp(
             AdminSyncHealthReader.ApiVersion(),
             applied.Count == 0 ? null : applied[^1],
             applied.Count,
             pending,
-            // CoreSync's change log is gone. The device sync protocol counts changes per owner,
-            // not in one server-wide log, so the app view has no range to show.
-            null,
-            null));
+            records.DevicesSeen,
+            records.LearnersSyncing,
+            records.LastPushUtc));
     }
 
     private static Task<IResult> ListLearnersAsync(
@@ -192,15 +193,15 @@ internal static class AdminSyncHealthEndpoints
         var tables = await AdminSyncHealthReader.ReadTablesAsync(db, learnerId, cancellationToken);
         DateTime? newest = tables.Where(t => t.NewestChangeUtc is not null).Select(t => t.NewestChangeUtc).Max();
 
+        var records = await AdminSyncRecordsReader.ReadLearnerAsync(db, learnerId, cancellationToken);
         return Results.Ok(new AdminSyncHealthLearner(
             learner,
             tables,
             newest,
-            // The device stores and change numbers were read from CoreSync's tables, which are
-            // gone. Showing the device sync protocol's own records here (the owner's change
-            // counter, the devices in "SyncAppliedChange") is listed in docs/native-review-backlog.md.
-            [],
-            null,
-            [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]));
+            records.Devices,
+            records.ChangeCounter,
+            records.RecentChanges,
+            records.RecentPushes,
+            [AdminSyncNotRecorded.LastPullTime, AdminSyncNotRecorded.RefusedRows]));
     }
 }

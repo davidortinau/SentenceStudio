@@ -28,7 +28,7 @@ public sealed class AdminSyncHealthComponentTests
     private const string LearnerRoute = "/api/admin/sync-health/learners/p1";
 
     private const string AppBody =
-        """{"apiVersion":"1.2.3+abc","latestMigration":"20261115_Latest","appliedMigrations":9,"pendingMigrations":1,"serverChangeVersion":1200,"oldestChangeVersion":4}""";
+        """{"apiVersion":"1.2.3+abc","latestMigration":"20261115_Latest","appliedMigrations":9,"pendingMigrations":1,"devicesSeen":1200,"learnersSyncing":3,"lastPushUtc":"2026-12-20T17:05:00Z"}""";
 
     private const string LearnersBody =
         """{"items":[{"profileId":"p1","displayName":"Alpha","email":"alpha@x.test"},{"profileId":"p2","displayName":null,"email":null}],"nextAfter":"p2"}""";
@@ -39,9 +39,12 @@ public sealed class AdminSyncHealthComponentTests
                    {"table":"SceneImage","status":"counted","rowCount":0,"newestChangeField":null,"newestChangeUtc":null},
                    {"table":"Challenge","status":"no_owner","rowCount":null,"newestChangeField":null,"newestChangeUtc":null}],
          "newestChangeUtc":"2026-11-11T08:00:00Z",
-         "devices":[{"storeId":"0123456789abcdef0123456789abcdef","downloadedThroughVersion":1198,"uploadedThroughVersion":null,"changesBehind":2}],
+         "devices":[{"deviceId":"0123456789abcdef0123456789abcdef","firstPushUtc":"2026-12-19T08:00:00Z","lastPushUtc":"2026-12-20T09:30:00Z","changesApplied":1198}],
          "serverChangeVersion":1200,
-         "notRecorded":["last_sync_time","refused_rows"]}
+         "recentChanges":[{"table":"VocabularyProgress","rowId":"row-17","version":1200,"deleted":false},
+                          {"table":"DiaryEntry","rowId":"row-16","version":1199,"deleted":true}],
+         "recentPushes":[{"deviceId":"0123456789abcdef0123456789abcdef","kind":"vocabulary.attempt","appliedAtUtc":"2026-12-20T09:30:00Z"}],
+         "notRecorded":["last_pull_time","refused_rows"]}
         """;
 
     private readonly ScriptedApi _api = new();
@@ -88,7 +91,8 @@ public sealed class AdminSyncHealthComponentTests
         circuit.Unhandled.Should().BeEmpty();
         var text = circuit.RenderedText(id);
         text.Should().Contain("1.2.3+abc").And.Contain("20261115_Latest")
-            .And.Contain("applied").And.Contain("pending").And.Contain("1,200");
+            .And.Contain("applied").And.Contain("pending").And.Contain("1,200")
+            .And.Contain("3 learners").And.Contain("2026-12-20 17:05:00 UTC");
         text.Should().Contain("Alpha").And.Contain("alpha@x.test").And.Contain("p2");
         text.Should().Contain("Not recorded", "a learner with no name or email says so rather than showing a blank");
         circuit.HasElementWithId(id, "admin-sync-learners-table").Should().BeTrue();
@@ -233,11 +237,17 @@ public sealed class AdminSyncHealthComponentTests
         text.Should().Contain("VocabularyWord").And.Contain("1,234").And.Contain("2026-11-11 08:00:00");
         text.Should().Contain("No change column", "a table with no last-changed column says so rather than a blank");
         text.Should().Contain("Not counted", "an ownerless table is not passed off as zero rows");
-        text.Should().Contain("0123456789abcdef0123456789abcdef").And.Contain("1,198");
-        text.Should().Contain("Last sync time per device: not recorded")
-            .And.Contain("Rows the server refused: not recorded");
+        text.Should().Contain("0123456789abcdef0123456789abcdef").And.Contain("1,198")
+            .And.Contain("2026-12-19 08:00:00").And.Contain("2026-12-20 09:30:00");
+        text.Should().Contain("vocabulary.attempt", "the latest pushed changes name their kind");
+        text.Should().Contain("row-17").And.Contain("VocabularyProgress").And.Contain("Written")
+            .And.Contain("row-16").And.Contain("Removed");
+        text.Should().Contain("Last pull per device: not recorded")
+            .And.Contain("Changes the server refused: not recorded");
         circuit.HasElementWithId(id, "admin-sync-tables").Should().BeTrue();
         circuit.HasElementWithId(id, "admin-sync-devices").Should().BeTrue();
+        circuit.HasElementWithId(id, "admin-sync-pushes").Should().BeTrue();
+        circuit.HasElementWithId(id, "admin-sync-changes").Should().BeTrue();
         _api.Paths.Should().Equal(LearnerRoute);
     }
 
@@ -245,13 +255,13 @@ public sealed class AdminSyncHealthComponentTests
     public async Task A_learner_with_no_device_says_so()
     {
         _api.Answer(LearnerRoute, HttpStatusCode.OK, LearnerBody.Replace(
-            """[{"storeId":"0123456789abcdef0123456789abcdef","downloadedThroughVersion":1198,"uploadedThroughVersion":null,"changesBehind":2}]""", "[]"));
+            """[{"deviceId":"0123456789abcdef0123456789abcdef","firstPushUtc":"2026-12-19T08:00:00Z","lastPushUtc":"2026-12-20T09:30:00Z","changesApplied":1198}]""", "[]"));
         await using var services = Services();
         var circuit = Circuit(services);
 
         var id = await circuit.RenderAsync<AdminLearnerSyncHealth>(Learner("p1"));
 
-        circuit.RenderedText(id).Should().Contain("does not read the device sync's records of devices");
+        circuit.RenderedText(id).Should().Contain("No device has pushed a change for this learner");
         circuit.HasElementWithId(id, "admin-sync-devices").Should().BeFalse();
     }
 
