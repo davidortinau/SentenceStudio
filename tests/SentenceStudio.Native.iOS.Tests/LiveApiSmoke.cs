@@ -103,6 +103,7 @@ ServiceProvider Build()
     registrations.AddSingleton<IPostLoginRouter, PostLoginRouter>();
     // The store seam (IDeviceSliceStores.cs) the quiz validator and adapters take.
     registrations.AddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<UserProfileRepository>());
+    registrations.AddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp => sp.GetRequiredService<UserProfileRepository>());
     registrations.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceStore>(sp => sp.GetRequiredService<LearningResourceRepository>());
     registrations.AddSingleton<SentenceStudio.Data.Stores.ISkillProfileStore>(sp => sp.GetRequiredService<SkillProfileRepository>());
     registrations.AddSingleton<SentenceStudio.Data.Stores.IVocabularyProgressStore>(sp => sp.GetRequiredService<VocabularyProgressRepository>());
