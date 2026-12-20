@@ -68,6 +68,25 @@ public sealed class AndroidDeviceDataCompositionTests
     }
 
     /// <summary>
+    /// The route after sign-in reads the device database only after the readiness sync filled it
+    /// (DeviceSyncStartupTests): sign-in awaits the device sync, and the router reads the device
+    /// profile store, so an empty database never routes a returning learner to onboarding.
+    /// </summary>
+    [Fact]
+    public void Sign_in_routes_after_the_device_sync()
+    {
+        var services = DeviceHost(Path.Combine(Path.GetTempPath(), "ss-android-device-startup"));
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        Assert.Equal("OwnerBoundNativeSyncReadiness",
+            scope.ServiceProvider.GetRequiredService<INativeSyncReadiness>().GetType().Name);
+        Assert.Equal("DeviceSyncService",
+            scope.ServiceProvider.GetRequiredService<IRemoteSyncCompletion>().GetType().Name);
+        Assert.Equal("DevicePostLoginRouter",
+            scope.ServiceProvider.GetRequiredService<IPostLoginRouter>().GetType().Name);
+    }
+
+    /// <summary>
     /// The shell starts the sync monitor before it restores the session, as iOS does: on the
     /// device data layer nothing else pushes the writes the device queues (phase 4: a quiz answer
     /// waited in the outbox until Settings' Sync now).
