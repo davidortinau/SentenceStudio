@@ -1,5 +1,11 @@
 # SQLite Migration History Reconciliation (Local Dev Drift)
 
+> **Scope (2026-12):** EF's SQLite migrations now serve only the MAUI apps, until they move to the
+> device data layer (`docs/maui-device-layer-plan.md`). The native iOS and Android apps use no EF on
+> the device: their schema is `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied by
+> `PRAGMA user_version` (AGENTS.md, Device data, sync and NativeAOT). Server-only tables, such as
+> the sync v2 change log and deletion log, take a PostgreSQL migration only.
+
 Use when: a local SQLite dev DB has schema from an earlier EF migration lineage that's been consolidated/renamed, causing new-lineage migrations to fail at launch with errors like `table "X" already exists` or `no such column`.
 
 ## Non-negotiables

@@ -25,6 +25,18 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | Property tests (`tests/SentenceStudio.UnitTests/Properties`, CsCheck) | CI unit tests | a sync merge that loses attempts or depends on their order, a fold that loses counts or dates, a review schedule outside its bounds, for any of hundreds of generated cases; a failure prints the seed that reproduces it (`CsCheck_Seed=<seed>`) |
 | The fuzz pass after a release (`docs/admin-feedback-fuzz.md`) | the feedback check, after a `/release` that deployed | a broken screen in the released commit going unseen: a session uses every destination and activity in the feature map on its own stack and the runner files what it found, with screenshots |
 | `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
+| `tests/SentenceStudio.Sync.Simulation.Tests` | CI job `test-api`, on PostgreSQL (fails if it skips for lack of a database) | a sync change that leaves devices disagreeing with the server: seeded runs of several devices going offline and online, restarting and losing replies, then checking every device matches the server, each answer is stored once, calculated rows match their history, outboxes are empty and another learner's rows never arrive (`docs/nativeaot-phase2-plan.md`) |
+| No-EF device registration tests (`DeviceActivityPresenterTests` in `tests/SentenceStudio.Native.Tests`) | CI native test matrix | a service registered for the device build (`-p:NativeDataLayer=Device`) that asks for an EF repository or `ApplicationDbContext`, at registration or at run time |
+| `tests/SentenceStudio.ReflectionFreeJson.Tests` | CI job | JSON on device and shared paths that needs reflection, which NativeAOT cannot do |
+
+Not a gate yet: the NativeAOT device build's trimming and NativeAOT warnings
+(`docs/nativeaot-phase5.md`). No CI job builds it, so they are counted by hand on each phone
+build: zero on Android, two on iOS from EF's `ApplicationDbContext` constructors in the shared
+project, which go when EF moves out of it. Fix a new one; never suppress it.
+
+The SQLite migration rows above apply to the EF device schema, which only the MAUI apps use
+now. The native apps' schema is `src/SentenceStudio.DeviceData/Schema/*.sql`, held by
+`tests/SentenceStudio.Native.Tests` and the simulation.
 
 The analyzers come from `Directory.Packages.props` (`GlobalPackageReference`, every project) and
 `Directory.Build.props`; their severities are in the root `.globalconfig`, which the SDK finds by

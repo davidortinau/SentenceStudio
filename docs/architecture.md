@@ -1,5 +1,20 @@
 # SentenceStudio Architecture
 
+> **Current data architecture (December 2026).** The diagrams below predate PostgreSQL and the
+> native apps and are kept as history. What runs now:
+>
+> - **Server:** `SentenceStudio.Api` on PostgreSQL through EF Core; it is the only host that
+>   applies migrations, and the WebApp and Workers use the same database
+>   (`docs/deploy-runbook.md`).
+> - **Native iOS and Android apps:** no EF Core on the device. Plain SQL on
+>   `Microsoft.Data.Sqlite` (`src/SentenceStudio.DeviceData`, one `device.sqlite` per learner),
+>   synced through sync v2, `/api/sync/v2/push` and `/pull`, where the server decides
+>   (`docs/sync-contract.md`). Phone builds are NativeAOT (`docs/nativeaot-phase5.md`).
+> - **MAUI apps:** the same device data layer and sync v2, through the shared stores in
+>   `src/SentenceStudio.DeviceStores` (`docs/maui-device-layer-plan.md`). The old `sstudio.db3` is
+>   left on the device unread. CoreSync stays on the server until it retires.
+> - The plan behind this is `docs/nativeaot-data-plan-2026-12.md`.
+
 ## System Overview
 
 ```mermaid
@@ -159,7 +174,7 @@ sequenceDiagram
 | Library | Purpose |
 |---------|---------|
 | **SentenceStudio.Shared** | EF Core models, DbContext, repositories, services, CoreSync sync service |
-| **SentenceStudio.AppLib** | MAUI app builder, service registration, CoreSync client config, API clients |
+| **SentenceStudio.AppLib** | MAUI app builder, service registration (device stores and sync v2), API clients |
 | **SentenceStudio.UI** | Blazor Razor components (shared between WebApp and MAUI Blazor WebView) |
 | **SentenceStudio.Contracts** | Shared DTOs and API request/response models |
 | **SentenceStudio.ServiceDefaults** | Aspire service defaults (OpenTelemetry, health checks) |
@@ -170,8 +185,8 @@ sequenceDiagram
 ### WebApp shares the server database (WAL mode)
 The WebApp is always server-side and always online. Instead of maintaining a separate SQLite database and syncing via CoreSync, it reads/writes the same database as the sync server. SQLite WAL (Write-Ahead Logging) enables concurrent reads from both processes.
 
-### MAUI clients sync via CoreSync with GUID PKs
-All synced entities use string GUID primary keys to prevent cross-client collisions. CoreSync handles bidirectional sync with INSERT conflicts resolved as Skip (same GUID = same record).
+### Device clients sync through sync v2 with GUID PKs
+All synced entities use string GUID primary keys to prevent cross-client collisions. The native and MAUI apps push queued changes and pull the server's changes through `/api/sync/v2/push` and `/pull`; the server decides conflicts (`docs/sync-contract.md`).
 
 ### IChatClient remains in WebApp temporarily
 `ConversationAgentService` requires `IChatClient` directly for multi-turn conversation with `ConversationMemory` middleware pipeline. Routing this through the REST API requires refactoring the agent pipeline. The WebApp retains its own `IChatClient` registration until that work is done. All other AI services route through the Api.
