@@ -129,8 +129,12 @@ internal static class DeviceSyncTables
             new("SessionId", "MinimalPairSession"), new("PairId", "MinimalPair"),
             new("PromptWordId", "VocabularyWord"), new("SelectedWordId", "VocabularyWord"),
         ])),
-        Direct("Conversation", "UserProfileId"),
-        Direct("ConversationChunk", "UserProfileId"),
+        // A conversation's fields are set when it starts and it has no row time: an edit is ordered
+        // only against a delete, which removes its messages too (the foreign key cascades).
+        Direct("Conversation", "UserProfileId", new WriteRule("CreatedAt")),
+        // A message is written once; its grading may be added afterwards, by the device that sent it.
+        Direct("ConversationChunk", "UserProfileId", new WriteRule("SentTime",
+            References: [new("ConversationId", "Conversation")])),
         Direct("ConversationMemoryState", "UserProfileId"),
         Direct("ConversationScenario", "UserProfileId"),
         Direct("DiaryEntry", "UserProfileId", new WriteRule("UpdatedAt",

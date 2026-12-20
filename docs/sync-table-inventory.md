@@ -60,8 +60,8 @@ server derives it; a device copy is provisional), **S** server-only (devices rea
 | 21 | MinimalPair | `UserId` | read only | E | deterministic ID per word pair; create or tombstone | no |
 | 22 | MinimalPairSession | `UserId` | read only | E | insert, then `EndedAt` set once | no |
 | 23 | MinimalPairAttempt | `UserId` | read only | H | append once | `history.add` |
-| 24 | Conversation | `UserProfileId` | read only | E | per field; tombstone (cascades to chunks) | no |
-| 25 | ConversationChunk | `UserProfileId` | read only | H (with in-place edits today) | append once; edit is a question | `history.add` |
+| 24 | Conversation | `UserProfileId` | writable (`CreatedAt`) | E | set at the start; edit ordered by `CreatedAt` (no row time); delete cascades to chunks | no (`row.upsert` + `row.delete`) |
+| 25 | ConversationChunk | `UserProfileId` | writable (`SentTime`) | E (a message written once, graded after) | `row.upsert`; its conversation must be the learner's | no (`row.upsert`) |
 | 26 | ConversationMemoryState | `UserProfileId` | read only | S | no writer found | none |
 | 27 | ConversationScenario | `UserProfileId` | read only | E | per field; tombstone; built-ins never sync | no |
 | 28 | DiaryEntry | `UserProfileId` | read only | E | one per (owner, date, language): deterministic ID; per field | no |
@@ -86,6 +86,14 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Merge rule:** none. CoreSync is download-only for native (`NativeOwnerStores.cs:516`); the upload checks a profile row is the owner's (`NativeOwnerSyncProvider.cs:398-399`).
 - **Proposal:** Editable, per field, last writer by the change's `at` (no column to compare; the server keeps the time it applied each field, or adds `UpdatedAt`). A device never deletes it. A `profile.update` kind restricted to the learner-editable fields (name, languages, level, session minutes, mode, time zone) rather than generic `row.upsert`, so a device cannot set server fields.
 - **Open:** must profile edits work offline, or stay online-only through `ProfileEndpoints`? The native heads are online-only for it today.
+- **Done (branch gap-sync), no new column:** `profile.update` merges field by field
+  (`DeviceSyncKinds.cs`, `MergeFieldsAsync`); a field applies when its value is still the one the
+  device saw, or when the edit is not older than the field's last change. That last change was known
+  only for a device's own edits (`SyncFieldTime`), so an offline device's edit always overwrote a
+  later change from the web, the API or Sam. The trigger of migration `AddSyncChangeTimeTriggers`
+  (PostgreSQL only, no model change) now records the server's time for every changed profile (and
+  word) field outside the device sync, which is what the merge compares; an `UpdatedAt` column is not
+  needed. Tested in `tests/SentenceStudio.Sync.Simulation.Tests/WebEditOrderTests.cs`.
 
 ## 2. LearnerSetting
 
@@ -141,6 +149,12 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **References:** `ResourceId` → LearningResource, `VocabularyWordId` → VocabularyWord. CoreSync refuses a mapping whose word the owner does not own (`NativeOwnerSyncProvider.cs:572-574`).
 - **Merge rule:** none on the server. On the device, `NativeLocalOnlyMappingExportProvider` drops an insert-then-delete pair before upload.
 - **Proposal:** Editable as set membership: deterministic ID per (resource, word) pair for every link, so two devices adding the same link make one row; add and remove are idempotent; remove is a tombstone. **New kinds** `resource.link` / `resource.unlink` (or carried inside `vocabulary.create`, `resource.create`, `vocabulary.merge`). Smart links: Calculated on the server.
+- **Done (branch gap-sync):** the later of a link and an unlink wins by time. Each pair's last
+  change is kept in `SyncFieldTime` (row `ResourceId/VocabularyWordId`, column `Linked`): a device's
+  at its time (`DeviceSyncKinds.cs`, `LinkAsync`, `UnlinkAsync`), the web's at the server's (trigger
+  of migration `AddSyncChangeTimeTriggers`, smart resources left out). An older change leaves the
+  pair as it is and is answered `refused` with the server's rows, so its device takes the later
+  state. Reproduced first in `tests/SentenceStudio.Sync.Simulation.Tests/ResourceLinkRaceTests.cs`.
 - **Open:** smart resource membership: server-calculated only, or device-local and never synced?
 
 ## 7. PhraseConstituent
@@ -303,6 +317,15 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Delete:** `ConversationRepository.cs:347` (with chunks `:346`), `:428` (DeleteOwnedAsync).
 - **References:** `ScenarioId` → ConversationScenario (built-in IDs are fixed and never sync, `SyncIds.cs:27-41`).
 - **Proposal:** Editable, per field, tombstone that also hides its chunks. Needs `UpdatedAt` for last-writer.
+- **Done (branch gap-sync):** Editable through `row.upsert` and `row.delete`
+  (`DeviceSyncTables.cs`), ordered by `CreatedAt`: there is no row time and no change of
+  `Language` or `ScenarioId` after a conversation starts was found, so an edit is ordered only
+  against a delete (a delete made later keeps it deleted). The server's delete removes its messages
+  through the cascading foreign key, and the deletion and change logs carry them to the devices. The
+  device store (`SentenceStudio.DeviceStores/Activities/DeviceConversationStore.cs`) queues each
+  save and delete. No screen saves a conversation today: the web Conversation page
+  (`SentenceStudio.UI/Pages/Conversation.razor`, also MAUI's) and the native Conversation activity
+  keep the transcript in memory only, so the protocol is ready before any history appears.
 
 ## 25. ConversationChunk
 
@@ -311,6 +334,12 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **References:** `ConversationId` → Conversation (checked at `NativeOwnerSyncProvider.cs:640-649`).
 - **Proposal:** History (one message per row), append once.
 - **Open:** what does the update at `ConversationRepository.cs:300` change (grading added after the message)? If so, that part is Editable per field.
+- **Done (branch gap-sync):** Editable, not History: the web page sets a message's grammar
+  corrections and comprehension after the reply arrives (`Conversation.razor`, `SendMessage`), so a
+  store that saves the message first saves it again graded, and an append-once row would lose the
+  grade. `row.upsert` ordered by `SentTime` (unchanged by the grading, so the later save applies),
+  with `ConversationId` a reference to the learner's own conversation; a message sent to a
+  conversation deleted meanwhile is refused and leaves the device.
 
 ## 26. ConversationMemoryState
 

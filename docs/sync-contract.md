@@ -17,7 +17,7 @@ Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
 | Kind | Tables | A device |
 |---|---|---|
 | History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
-| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup`, `Conversation`, `ConversationChunk` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
 | Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
 
 What a pull brings replaces the device's copy, except a row the device still has a change queued for.
@@ -129,7 +129,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`); Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
-| `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs |
+| `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs; a pair linked or unlinked later than `at` keeps that later state (below) |
 | `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
 | `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
 | `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
@@ -137,10 +137,19 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 
 - **Field by field.** A field applies when the server's copy still holds the value the device last
   saw (`base`: nobody else changed it), or when this edit is not older than that field's last
-  change: when a device last set it (`SyncFieldTime`), else the row's `UpdatedAt` (the profile has
-  none: the edit applies). So two devices' edits of different fields both stand, and the later edit
-  of one field wins. An edit none of whose fields applies is refused and the device takes the
-  server's row.
+  change: when it was last set (`SyncFieldTime`), else the row's `UpdatedAt` (the profile has no row
+  time: a field nobody has changed since the trigger below was added takes the edit). A device's edit records the device's time; the web, the API, Sam and the
+  server's jobs record the server's time through a trigger (`AddSyncChangeTimeTriggers`), so an
+  offline edit made before the web changed that field loses when it arrives. So two devices' edits
+  of different fields both stand, and the later edit of one field wins, wherever it was made. An
+  edit none of whose fields applies is refused and the device takes the server's row.
+- **Links by time.** When a word was last linked to or unlinked from a resource is kept per pair
+  (`SyncFieldTime`, row `ResourceId/VocabularyWordId`, column `Linked`): a device's change at its
+  time, the web's at the server's (the same trigger; smart resources are left out). A
+  `resource.link` or `resource.unlink` changes only the pairs it is not older than. When it names a
+  pair changed later, the rest of it still applies, but it is answered `refused` with the server's
+  link rows for every pair it named, so the device that sent it takes the later state (a removed
+  link comes back to it, or a link it made goes).
 - **Hidden, not erased.** A deleted word or minimal pair stays on the server with its answers and
   progress (Captain, 2026-12-19), listed in `SyncHiddenRow`; a pull sends it as `row: null` and a full
   copy leaves it out. Deleting a word also removes its links to the learner's resources and its
@@ -174,6 +183,8 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `ExampleSentence` | `UpdatedAt` | its word and resource are the learner's |
 | `MinimalPair` | `UpdatedAt` | its words are the learner's; `row.delete` hides it |
 | `MinimalPairSession` | `UpdatedAt` | |
+| `Conversation` | `CreatedAt` | it has no row time: its fields are set when it starts, so an edit is ordered only against a delete; deleting it removes its messages (the foreign key cascades) |
+| `ConversationChunk` | `SentTime` | one message, written once; its grading may be added after it by the device that sent it; its conversation is the learner's |
 
 - **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
   the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused
@@ -283,21 +294,29 @@ pairs devices deleted (`SyncHiddenRow`), and when a device last set each field i
 field (`SyncFieldTime`). `20261220000000_AddSyncWordMerge` (PostgreSQL, no model change): each word a
 merge removed and the word kept (`SyncWordMerge`), so a later answer to the copy reaches the keeper.
 
+`20261220150000_AddSyncChangeTimeTriggers` (PostgreSQL, no model change): the triggers that record
+the server's time in `SyncFieldTime` for a changed profile or word field and for a link made or
+removed outside the device sync. The push turns them off for its own transaction
+(`set_config('sentencestudio.device_sync', 'on', true)`) and records the device's times itself.
+
 On the device: a refused `vocabulary.mark` for a word the server holds no progress for removes the
 row the mark made there (and its stage change), unless an answer to the word is still queued; a pull
 that removes a word removes the progress and stage changes the device calculated for it offline
 (the server sends the rows its answers now count in).
 
 Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
-hid; a link one device removes comes back if another device that has not heard of it links the pair
-again; the server does not yet refill smart
+hid; the server does not yet refill smart
 resources when words change. A row the web or the API deletes is compared by the server's time of the
 delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);
-the change log and the deletion log are not yet cleared when a learner's account is deleted.
+the change log, the deletion log and the field times are not yet cleared when a learner's account is
+deleted.
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
 `DeviceSyncKindsPostgresTests.cs` (two learners on PostgreSQL),
 `tests/SentenceStudio.Native.Tests/Device/Quiz/DeviceLearnerWritesTests.cs` (Mark Known, the
 photo-text choice and the starter skill on the device),
 `tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).
+`tests/SentenceStudio.Sync.Simulation.Tests`: the seeded run (conversation steps among the others),
+`ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
+device's older offline edit against the web's later one) and `ConversationSyncTests`.
