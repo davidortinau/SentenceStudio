@@ -34,7 +34,7 @@ public sealed class DeviceActivityStoresTests
     // The activities record lookups through the shared repository; on the device it is batch B's.
     private static INativeLookupStore Lookups(DeviceTestDatabase db, TimeProvider? clock = null) =>
         new DeviceVocabularyLookupRepository(db.Databases, db.Scope, new DeviceLookupVocabularyWriter(Library(db)),
-            NullLogger<VocabularyLookupRepository>.Instance, clock);
+            NullLogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository>.Instance, clock);
 
     // ---- answer record ----
 
@@ -389,7 +389,7 @@ public sealed class DeviceActivityStoresTests
         var scope = new SentenceStudio.Services.DeviceUserScopeProvider();
         scope.SetActiveUser(db.Scope.Owner);
         var preferences = new NativeSliceFixture.ScratchPreferences();
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, db.Scope.Owner ?? string.Empty);
+        preferences.Set(ActiveProfile.PreferenceKey, db.Scope.Owner ?? string.Empty);
         return new NativeActivityOwner(scope, preferences);
     }
 

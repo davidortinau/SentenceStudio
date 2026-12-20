@@ -377,6 +377,7 @@ app.Run();
 static void RegisterSentenceStudioServices(IServiceCollection services)
 {
     services.AddSentenceStudioCoreServices();
+    services.AddSentenceStudioEfData();
     services.AddBlazorUIServices(useCircuitScopedActivityTimer: true);
 
     // Appearance state, browser-scoped. Scoped, not singleton: a Blazor circuit is a DI scope, so

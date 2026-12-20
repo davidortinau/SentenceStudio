@@ -39,7 +39,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         _output = output;
         var scope = new DeviceUserScopeProvider();
         scope.SetActiveUser(Owner);
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        _preferences.Set(ActiveProfile.PreferenceKey, Owner);
         var services = _services;
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning).AddProvider(new OutputLogger(output)));
         services.AddSingleton<SpeechVoicePreferences>();

@@ -240,21 +240,21 @@ public sealed class SyncLateTablesTests
     [Fact]
     public void Ids_AreStableVersion5GuidsThatDifferPerItem()
     {
-        var counter = NumberSyncIdentity.CounterId("ko", "개");
-        Assert.Equal(counter, NumberSyncIdentity.CounterId("ko", "개"));
-        Assert.NotEqual(counter, NumberSyncIdentity.CounterId("ko", "명"));
+        var counter = NumberSyncIds.CounterId("ko", "개");
+        Assert.Equal(counter, NumberSyncIds.CounterId("ko", "개"));
+        Assert.NotEqual(counter, NumberSyncIds.CounterId("ko", "명"));
         Assert.Equal('5', Guid.Parse(counter).ToString()[14]);
-        Assert.NotEqual(NumberSyncIdentity.ContextId("age"), NumberSyncIdentity.SubModeId("age"));
+        Assert.NotEqual(NumberSyncIds.ContextId("age"), NumberSyncIds.SubModeId("age"));
 
-        var mastery = NumberSyncIdentity.MasteryId(Owner, "ko", "age", counter, NumberSystem.Native, "1-10");
+        var mastery = NumberSyncIds.MasteryId(Owner, "ko", "age", counter, NumberSystem.Native, "1-10");
         Assert.Equal(mastery,
-            NumberSyncIdentity.MasteryId(Owner, "ko", "age", counter, NumberSystem.Native, "1-10"));
+            NumberSyncIds.MasteryId(Owner, "ko", "age", counter, NumberSystem.Native, "1-10"));
         Assert.NotEqual(mastery,
-            NumberSyncIdentity.MasteryId(Other, "ko", "age", counter, NumberSystem.Native, "1-10"));
+            NumberSyncIds.MasteryId(Other, "ko", "age", counter, NumberSystem.Native, "1-10"));
         Assert.NotEqual(mastery,
-            NumberSyncIdentity.MasteryId(Owner, "ko", "age", null, NumberSystem.Native, "1-10"));
+            NumberSyncIds.MasteryId(Owner, "ko", "age", null, NumberSystem.Native, "1-10"));
         Assert.Throws<ArgumentException>(() =>
-            NumberSyncIdentity.MasteryId("", "ko", "age", null, NumberSystem.Native, "1-10"));
+            NumberSyncIds.MasteryId("", "ko", "age", null, NumberSystem.Native, "1-10"));
     }
 
     [Fact]
@@ -291,13 +291,13 @@ public sealed class SyncLateTablesTests
             first = await NumberSyncIdentity.NormalizeAsync(db, NullLogger.Instance);
         Assert.Equal(new NumberIdentityReport(1, 1, 1, 1, 0), first);
 
-        var counter = NumberSyncIdentity.CounterId("ko", "살");
+        var counter = NumberSyncIds.CounterId("ko", "살");
         // Attempts and mastery hold the counter word, which is the same on every store.
-        var masteryId = NumberSyncIdentity.MasteryId(Owner, "ko", "age", "살", NumberSystem.Native, "1-10");
+        var masteryId = NumberSyncIds.MasteryId(Owner, "ko", "age", "살", NumberSystem.Native, "1-10");
         await using (var db = new ApplicationDbContext(store.Options))
         {
-            Assert.Equal(NumberSyncIdentity.ContextId("age"), (await db.NumberContexts.SingleAsync()).Id);
-            Assert.Equal(NumberSyncIdentity.SubModeId("produce"), (await db.NumberSubModes.SingleAsync()).Id);
+            Assert.Equal(NumberSyncIds.ContextId("age"), (await db.NumberContexts.SingleAsync()).Id);
+            Assert.Equal(NumberSyncIds.SubModeId("produce"), (await db.NumberSubModes.SingleAsync()).Id);
             Assert.Equal(counter, (await db.NumberCounters.SingleAsync()).Id);
             Assert.Equal("살", (await db.NumberAttempts.SingleAsync()).CounterId);
             var moved = await db.NumberMasteryProgresses.SingleAsync(row => row.UserProfileId == Owner);
@@ -317,7 +317,7 @@ public sealed class SyncLateTablesTests
     {
         var store = await CreateStoreAsync(ProviderMode.Local, provision: false);
         await using var keepAlive = store.KeepAlive;
-        var fixedId = NumberSyncIdentity.MasteryId(Owner, "ko", "money", null, NumberSystem.Sino, "1-10");
+        var fixedId = NumberSyncIds.MasteryId(Owner, "ko", "money", null, NumberSystem.Sino, "1-10");
         await using (var db = new ApplicationDbContext(store.Options))
         {
             // Unique indexes treat a missing counter as distinct, so two rows can share a bucket.
@@ -360,11 +360,11 @@ public sealed class SyncLateTablesTests
         var counters = await db.NumberCounters.AsNoTracking().ToListAsync();
         Assert.NotEmpty(contexts);
         Assert.NotEmpty(counters);
-        Assert.All(contexts, row => Assert.Equal(NumberSyncIdentity.ContextId(row.Code), row.Id));
+        Assert.All(contexts, row => Assert.Equal(NumberSyncIds.ContextId(row.Code), row.Id));
         Assert.All(await db.NumberSubModes.AsNoTracking().ToListAsync(),
-            row => Assert.Equal(NumberSyncIdentity.SubModeId(row.Code), row.Id));
+            row => Assert.Equal(NumberSyncIds.SubModeId(row.Code), row.Id));
         Assert.All(counters,
-            row => Assert.Equal(NumberSyncIdentity.CounterId(row.LanguageCode, row.Counter), row.Id));
+            row => Assert.Equal(NumberSyncIds.CounterId(row.LanguageCode, row.Counter), row.Id));
     }
 
     /// <summary>

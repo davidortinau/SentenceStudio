@@ -72,6 +72,7 @@ SERVER_AND_SHARED_ROOTS = (
     RootProject("src/SentenceStudio.AppLib/SentenceStudio.AppLib.csproj", "net11.0"),
     RootProject("src/SentenceStudio.UI/SentenceStudio.UI.csproj", "net11.0"),
     RootProject("src/SentenceStudio.Shared/SentenceStudio.Shared.csproj", "net11.0"),
+    RootProject("src/SentenceStudio.Data.Ef/SentenceStudio.Data.Ef.csproj", "net11.0"),
     RootProject("src/SentenceStudio.Infrastructure/SentenceStudio.Infrastructure.csproj", "net11.0"),
 )
 TEST_ROOTS = (
@@ -110,6 +111,15 @@ TEMPORARY_HEADS = frozenset({
     "SentenceStudio.MauiServiceDefaults",
 })
 FORBIDDEN_PACKAGE = re.compile(r"(^|[._-])(maui|comet)([._-]|$)|^mauireactor", re.I)
+# The projects every client builds on: EF Core and CoreSync stay on the server
+# (SentenceStudio.Data.Ef), so none of these may resolve them, even transitively.
+CLIENT_PROJECTS = frozenset({
+    "SentenceStudio.Shared", "SentenceStudio.AppLib", "SentenceStudio.UI",
+    "SentenceStudio.Contracts", "SentenceStudio.DeviceData", "SentenceStudio.DeviceStores",
+    "SentenceStudio.Native",
+})
+SERVER_ONLY_PACKAGE_PREFIXES = ("microsoft.entityframeworkcore", "npgsql.entityframeworkcore",
+                                "microsoft.aspnetcore.identity.entityframeworkcore", "coresync")
 LOCAL3_VERSION = "0.1.129-local3"
 PROVIDER_ID = "coresync.postgresql"
 PROVIDER_ARCHIVE = "CoreSync.PostgreSQL.0.1.129-local3.nupkg"
@@ -1170,7 +1180,15 @@ def inspect_assets(
                 raise GuardFailure(f"{project}: missing restored CoreSync.Sqlite archive: {error}") from error
             if actual_sha != SQLITE_SHA256:
                 raise GuardFailure(f"{project}: restored CoreSync.Sqlite SHA-256 differs")
-    if (project == root / "src/SentenceStudio.Shared/SentenceStudio.Shared.csproj"
+    if project.stem in CLIENT_PROJECTS:
+        server_only = sorted(package for package in resolved_ids
+                             if package.startswith(SERVER_ONLY_PACKAGE_PREFIXES))
+        if server_only:
+            raise GuardFailure(
+                f"{project}: a client project resolves server-only packages: "
+                f"{', '.join(server_only)}"
+            )
+    if (project == root / "src/SentenceStudio.Data.Ef/SentenceStudio.Data.Ef.csproj"
             and ("net11.0" in targets or "net11.0/linux-x64" in targets)
             and (PROVIDER_ID not in resolved_ids or "coresync" not in resolved_ids)):
         raise GuardFailure(f"{project}: missing local3 provider or stable CoreSync base package")

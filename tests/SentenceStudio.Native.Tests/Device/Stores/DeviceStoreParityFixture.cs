@@ -128,9 +128,9 @@ internal sealed class DeviceStoreParityFixture : IDisposable
     {
         Scope.SetActiveUser(owner);
         if (owner is null)
-            _preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+            _preferences.Remove(ActiveProfile.PreferenceKey);
         else
-            _preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+            _preferences.Set(ActiveProfile.PreferenceKey, owner);
     }
 
     public async Task<List<T>> EfQueryAsync<T>(Func<ApplicationDbContext, Task<List<T>>> query)

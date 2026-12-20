@@ -180,7 +180,7 @@
         targetLanguage = profile?.TargetLanguage ?? "Korean";
         nativeLanguage = profile?.NativeLanguage ?? "English";
 
-        var today = DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow);
+        var today = DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow);
         var existing = await DiaryRepo.GetByDateAsync(today, targetLanguage);
         if (existing is not null)
         {
@@ -199,7 +199,7 @@
         }
 
         lastSavedContent = entry.Content ?? string.Empty;
-        wordCount = DiaryEntryRepository.CountWords(entry.Content);
+        wordCount = DiaryEntryRules.CountWords(entry.Content);
         SetupAutosaveTimer();
         isLoading = false;
     }
@@ -212,7 +212,7 @@
 
     private void OnContentChanged()
     {
-        wordCount = DiaryEntryRepository.CountWords(entry.Content);
+        wordCount = DiaryEntryRules.CountWords(entry.Content);
         saveStatus = SaveStatus.Idle;
         autosaveTimer?.Stop();
         autosaveTimer?.Start();

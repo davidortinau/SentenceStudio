@@ -153,13 +153,13 @@ internal sealed class NativeSliceFixture : IDisposable
 
     public void Activate(string userId)
     {
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, userId);
+        _preferences.Set(ActiveProfile.PreferenceKey, userId);
         _userScope.SetActiveUser(userId);
     }
 
     public void LoseOwner()
     {
-        _preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+        _preferences.Remove(ActiveProfile.PreferenceKey);
         _userScope.SetActiveUser(null);
     }
 
@@ -391,6 +391,7 @@ internal sealed class NativeSliceFixture : IDisposable
             options.UseSqlite($"Data Source={_database};Pooling=False")
                 .ConfigureWarnings(w =>
                     w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+        DeviceShapedDbContext.Replace(services);
         // Every query in these tests also runs the CoreCLR iOS interpreter check; Dispose fails
         // the test if any query tripped it, even when app code caught the exception.
         DeviceInterpreterQueryGuard.Register(services, _queryGuardFindings);

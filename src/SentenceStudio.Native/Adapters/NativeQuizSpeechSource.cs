@@ -49,7 +49,7 @@ public sealed class NativeQuizSpeechSource(
             && scope.TryGetUserProfileId(out var active)
             && string.Equals(active, owner, StringComparison.Ordinal)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal)
             && auth.IsSignedIn;
 
@@ -81,7 +81,7 @@ public sealed class NativeQuizSpeechSource(
             !string.IsNullOrWhiteSpace(owner)
             && stamp.PublishedOwner == owner && scope.IsCurrent(stamp)
             && scope.TryGetUserProfileId(out var active) && active == owner
-            && preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner
             && auth.IsSignedIn;
         if (!HasOwner())
             throw new UnauthorizedAccessException("Voice discovery requires the active owner.");

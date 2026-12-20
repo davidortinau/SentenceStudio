@@ -196,7 +196,7 @@ public sealed class VocabularyPartOfSpeechMigrationTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Shared")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Data.Ef")))
         {
             dir = dir.Parent;
         }
@@ -206,10 +206,9 @@ public sealed class VocabularyPartOfSpeechMigrationTests
 
     [Theory]
     [InlineData("Migrations", "text")]
-    [InlineData(@"Migrations/Sqlite", "TEXT")]
     public void BothProviderMigrationsExistWithDiscoveryAttributes(string relativeDir, string columnType)
     {
-        var path = Path.Combine(RepoRoot(), "src", "SentenceStudio.Shared",
+        var path = Path.Combine(RepoRoot(), "src", "SentenceStudio.Data.Ef",
             relativeDir.Replace('/', Path.DirectorySeparatorChar), $"{MigrationId}.cs");
 
         File.Exists(path).Should().BeTrue($"the {relativeDir} migration must exist at {path}");
@@ -226,7 +225,7 @@ public sealed class VocabularyPartOfSpeechMigrationTests
     [Fact]
     public void MigrationIsAddColumnOnlyAndReversible()
     {
-        var path = Path.Combine(RepoRoot(), "src", "SentenceStudio.Shared", "Migrations", $"{MigrationId}.cs");
+        var path = Path.Combine(RepoRoot(), "src", "SentenceStudio.Data.Ef", "Migrations", $"{MigrationId}.cs");
         var source = File.ReadAllText(path);
 
         source.Should().Contain("AddColumn<string>");

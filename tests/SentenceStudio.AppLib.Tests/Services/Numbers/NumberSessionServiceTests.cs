@@ -122,7 +122,7 @@ public class NumberSessionServiceTests : IDisposable
             item.CanonicalAnswer, 5000);
 
         var progress = Assert.Single(await _db.NumberMasteryProgresses.ToListAsync());
-        Assert.Equal(NumberSyncIdentity.MasteryId("test-user-guid-1", "ko", item.ContextCode,
+        Assert.Equal(NumberSyncIds.MasteryId("test-user-guid-1", "ko", item.ContextCode,
             item.CounterId, item.System, item.Bucket), progress.Id);
         Assert.Equal(2, progress.TotalCount);
     }

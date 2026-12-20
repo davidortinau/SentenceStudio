@@ -584,13 +584,13 @@ public static partial class DeviceSyncEndpoints
             && row.VocabularyWordId == answer.VocabularyWordId, cancellationToken);
         if (progress is null)
         {
-            progress = VocabularyProgressService.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
+            progress = VocabularyProgressRules.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
             db.VocabularyProgresses.Add(progress);
         }
-        VocabularyProgressService.ApplyAttemptScoring(progress, attempt, learnedAt,
+        VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, learnedAt,
             await db.GetLearningModeAsync(owner, cancellationToken));
         progress.UpdatedAt = now;
-        var context = VocabularyProgressService.CreateLearningContext(progress.Id, attempt, learnedAt);
+        var context = VocabularyProgressRules.CreateLearningContext(progress.Id, attempt, learnedAt);
         context.Id = answer.ContextId;
         context.CreatedAt = now;
         context.UpdatedAt = now;

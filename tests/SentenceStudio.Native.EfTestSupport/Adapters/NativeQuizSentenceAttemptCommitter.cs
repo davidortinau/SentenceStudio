@@ -112,12 +112,12 @@ public sealed class NativeQuizSentenceAttemptCommitter(
                 ResponseTimeMs = 0
             };
             var now = DateTime.UtcNow;
-            VocabularyProgressService.ApplyAttemptScoring(progress, attempt, now,
+            VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, now,
                 await db.GetLearningModeAsync(userId, cancellationToken));
             progress.UpdatedAt = now;
             await NativeQuizAttemptCommitterAdapter.RecordDirectConstituentExposuresAsync(
                 db, userId, word, attempt, cancellationToken);
-            var context = VocabularyProgressService.CreateLearningContext(
+            var context = VocabularyProgressRules.CreateLearningContext(
                 progress.Id, attempt, now);
             context.CreatedAt = now;
             context.UpdatedAt = now;

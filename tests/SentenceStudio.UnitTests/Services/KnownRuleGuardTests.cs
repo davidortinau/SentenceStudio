@@ -16,13 +16,13 @@ public class KnownRuleGuardTests
     [
         "SentenceStudio.Shared/Services/VocabularyKnownRule.cs",
         "SentenceStudio.Shared/Services/VocabularyMasteryCalculator.cs",
-        "SentenceStudio.Shared/Services/SyncService.cs",
+        "SentenceStudio.Data.Ef/Services/SyncService.cs",
         "SentenceStudio.Shared/Services/PlanGeneration/GeneratedPlanValidator.cs",
         // GetDue* comments, and resource aggregates whose KnownCount nothing reads
         // (docs/native-review-backlog.md).
-        "SentenceStudio.Shared/Data/VocabularyProgressRepository.cs",
+        "SentenceStudio.Data.Ef/Data/VocabularyProgressRepository.cs",
         // An extra score filter on words the Known rule already chose as due.
-        "SentenceStudio.Shared/Services/SmartResourceService.cs",
+        "SentenceStudio.Data.Ef/Services/SmartResourceService.cs",
     ];
 
     private static readonly Regex Stray = new(

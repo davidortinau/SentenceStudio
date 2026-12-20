@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio;
 using SentenceStudio.Shared.Services;
@@ -85,7 +84,7 @@ public sealed partial class NativeQuizPresenter
                         ErrorKey = null, HasPendingSync = _pendingSync
                     });
                 }
-                catch (DbUpdateException)
+                catch (System.Data.Common.DbException)
                 {
                     return State;
                 }
@@ -103,7 +102,7 @@ public sealed partial class NativeQuizPresenter
             {
                 await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 logger.LogWarning(ex, "Sentence submission could not be saved before grading.");
                 return SetState(State with {
@@ -152,7 +151,7 @@ public sealed partial class NativeQuizPresenter
             {
                 await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 logger.LogWarning(ex, "Sentence results could not be saved before scoring.");
                 return SetState(State with {
@@ -187,7 +186,7 @@ public sealed partial class NativeQuizPresenter
                 ErrorKey = null
             });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogWarning(ex, "Sentence attempt was not durably acknowledged.");
             return SetState(State with {
@@ -299,7 +298,7 @@ public sealed partial class NativeQuizPresenter
                 await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
                 return SetState(next with { HasPendingSync = _pendingSync });
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 _round = previousRound;
                 _turnIndex = previousTurn;

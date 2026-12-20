@@ -43,7 +43,7 @@ public interface IVocabularyLookupStore
         string expectedOwner, VocabularyLookupEntry entry, CancellationToken cancellationToken = default);
 
     Task<VocabularyLookupPage> GetRecentAsync(
-        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit,
+        string expectedOwner, int limit = VocabularyLookupRules.DefaultLimit,
         CancellationToken cancellationToken = default);
 
     Task<ResourceVocabularyWriteStatus> AddToVocabularyAsync(

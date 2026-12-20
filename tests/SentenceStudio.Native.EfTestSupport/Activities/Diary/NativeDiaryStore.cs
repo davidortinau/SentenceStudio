@@ -36,7 +36,7 @@ public sealed class NativeDiaryStore(IServiceScopeFactory scopes, NativePendingW
     {
         if (string.IsNullOrWhiteSpace(owner))
             return null;
-        var normalized = DiaryEntryRepository.NormalizeEntryDate(date);
+        var normalized = DiaryEntryRules.NormalizeEntryDate(date);
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.DiaryEntries.AsNoTracking().FirstOrDefaultAsync(entry =>
@@ -76,12 +76,12 @@ public sealed class NativeDiaryStore(IServiceScopeFactory scopes, NativePendingW
             CreatedAt = entry.CreatedAt == default ? now : entry.CreatedAt,
         };
         row.UserProfileId = owner;
-        row.EntryDate = DiaryEntryRepository.NormalizeEntryDate(entry.EntryDate);
+        row.EntryDate = DiaryEntryRules.NormalizeEntryDate(entry.EntryDate);
         row.Language = entry.Language;
         row.PromptText = entry.PromptText;
         row.PromptHint = entry.PromptHint;
         row.Content = entry.Content ?? string.Empty;
-        row.WordCount = DiaryEntryRepository.CountWords(row.Content, row.Language);
+        row.WordCount = DiaryEntryRules.CountWords(row.Content, row.Language);
         row.WordGoal = entry.WordGoal;
         row.UpdatedAt = now;
         if (existing is null)

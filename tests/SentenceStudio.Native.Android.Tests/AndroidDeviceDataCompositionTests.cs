@@ -113,7 +113,6 @@ public sealed class AndroidDeviceDataCompositionTests
         services.AddOwnerBoundNativeSentenceGateway(Api);
         services.AddOwnerBoundNativeSam(Api);
         services.AddOwnerBoundNativeReadingAudio(Api);
-        services.AddOwnerBoundNativeSyncResend(Api);
         services.AddOwnerBoundNativeQuizSpeech(Api);
         services.AddOwnerBoundNativeYouTubeApi(Api);
         services.AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Local));

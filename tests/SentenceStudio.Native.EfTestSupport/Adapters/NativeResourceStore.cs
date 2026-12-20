@@ -22,7 +22,7 @@ public sealed partial class NativeResourceStore(
             && userScope.TryGetUserProfileId(out var active)
             && string.Equals(active, owner, StringComparison.Ordinal)
             && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             owner, StringComparison.Ordinal);
         if (!activeOwner)
             logger.LogWarning("Native resource operation refused a missing or changed active owner.");
@@ -50,7 +50,7 @@ public sealed partial class NativeResourceStore(
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var rows = await ListQuery(db, owner).ToListAsync(cancellationToken);
 
-        return LearningResourceRepository.OrderResourcesSmartFirst(rows)
+        return LearningResourceRules.OrderResourcesSmartFirst(rows)
             .Select(resource => new NativeResourceItem(
                 resource.Id, resource.Title ?? string.Empty,
                 resource.Description, resource.Tags, resource.MediaType,
@@ -217,7 +217,7 @@ public sealed partial class NativeResourceStore(
             Lemma = row.Lemma,
             PartOfSpeech = row.PartOfSpeech,
             LexicalUnitType = row.LexicalUnitType == LexicalUnitType.Unknown
-                ? VocabularyClassificationBackfillService.ClassifyHeuristic(row.TargetTerm, row.Tags)
+                ? VocabularyClassificationRules.ClassifyHeuristic(row.TargetTerm, row.Tags)
                 : row.LexicalUnitType
         }).ToArray();
         var outcome = await WithResourcesAsync(repository =>

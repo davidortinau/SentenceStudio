@@ -174,6 +174,6 @@ public sealed class OwnerBoundNativeSyncReadiness(
         scope.TryGetLeasedReadinessOwner(out var activeOwner)
         && string.Equals(activeOwner, userId, StringComparison.Ordinal)
         && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             userId, StringComparison.Ordinal);
 }

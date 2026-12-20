@@ -60,8 +60,8 @@ public sealed class DeviceLearningContextStore(
             .ConfigureAwait(false);
         if (connection is null)
             return false;
-        var since = QuizRoundScoring.AsUtc(runStartedAt) - QuizRoundScoring.ClientClockDrift;
-        var parameters = new List<(string, object?)> { ("@owner", userId), ("@activity", QuizRoundScoring.Activity), ("@since", since) };
+        var since = QuizRoundRules.AsUtc(runStartedAt) - QuizRoundRules.ClientClockDrift;
+        var parameters = new List<(string, object?)> { ("@owner", userId), ("@activity", QuizRoundRules.Activity), ("@since", since) };
         var names = new List<string>();
         for (var i = 0; i < words.Length; i++)
         {

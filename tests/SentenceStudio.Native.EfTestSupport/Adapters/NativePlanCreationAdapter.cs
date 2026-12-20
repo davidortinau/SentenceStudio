@@ -92,7 +92,7 @@ public sealed class NativePlanCreationAdapter(
             || !userScope.TryGetUserProfileId(out var activeOwner)
             || !string.Equals(activeOwner, userId, StringComparison.Ordinal)
             || !string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty),
                 userId, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Plan creation requires the active owner.");
     }

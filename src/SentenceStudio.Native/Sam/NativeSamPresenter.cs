@@ -723,7 +723,7 @@ public sealed partial class NativeSamPresenter(
     {
         if (scope.TryGetUserProfileId(out owner)
             && !string.IsNullOrWhiteSpace(owner)
-            && string.Equals(preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            && string.Equals(preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
         {
             if (!string.Equals(_owner, owner, StringComparison.Ordinal))

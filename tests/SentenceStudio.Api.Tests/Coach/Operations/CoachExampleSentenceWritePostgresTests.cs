@@ -299,7 +299,7 @@ public sealed class CoachExampleSentenceWritePostgresTests : IAsyncLifetime
     [PostgresFact]
     public async Task A_duplicate_is_found_the_way_the_app_compares_sentences()
     {
-        // ExampleSentenceRepository.NormalizeForDedup: spacing, wrapping quotes and case ignored.
+        // ExampleSentenceRules.NormalizeForDedup: spacing, wrapping quotes and case ignored.
         var wordId = await SeedWordAsync(Owner, "사과");
         await SeedSentenceAsync(Owner, wordId, "나는 사과를 먹어요.");
         await using var appDb = _harness.NewApplicationContext();

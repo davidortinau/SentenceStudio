@@ -297,7 +297,7 @@ public sealed class NativeYouTubeImport(
         && userScope.TryGetUserProfileId(out var active)
         && string.Equals(active, owner, StringComparison.Ordinal)
         && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             owner, StringComparison.Ordinal);
 }
 
@@ -338,7 +338,7 @@ public sealed class OwnerBoundNativeYouTubeApi(
             && scope.TryGetUserProfileId(out var active)
             && string.Equals(active, owner, StringComparison.Ordinal)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal)
             && auth.IsSignedIn;
 

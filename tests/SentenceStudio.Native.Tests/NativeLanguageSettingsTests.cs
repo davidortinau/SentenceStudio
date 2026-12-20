@@ -611,6 +611,7 @@ public sealed class NativeLanguageSettingsTests
             _connection.Open();
             var services = new ServiceCollection();
             services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+            DeviceShapedDbContext.Replace(services);
             DeviceInterpreterQueryGuard.Register(services, _queryGuardFindings);
             services.AddSingleton(Scope);
             services.AddSingleton<ILogger<UserProfileRepository>>(NullLogger<UserProfileRepository>.Instance);

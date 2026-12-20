@@ -347,7 +347,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
         fixture.Preferences.Written += (key, value) =>
         {
-            if (key == UserProfileRepository.ActiveProfileIdKey
+            if (key == ActiveProfile.PreferenceKey
                 && value is string owner && owner == NativeSliceFixture.UserA)
                 fixture.Preferences.Set(key, NativeSliceFixture.UserB);
         };
@@ -370,7 +370,7 @@ public sealed class NativeAuthReadinessBootstrapTests
             (await fixture.Auth.SignInAsync(
                 NativeSliceFixture.EmailA, "fixture-password")).Phase);
         fixture.Restart();
-        fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey,
+        fixture.Preferences.Set(ActiveProfile.PreferenceKey,
             NativeSliceFixture.UserB);
 
         Assert.Equal(NativePhase.Blocked, (await fixture.Auth.RestoreAsync()).Phase);
@@ -444,7 +444,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         Assert.True(fixture.UserScope.TryGetUserProfileId(out var scopedOwner));
         Assert.Equal(NativeSliceFixture.UserB, scopedOwner);
         Assert.Equal(NativeSliceFixture.UserB,
-            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
         Assert.Equal(NativePhase.Blocked, (await oldAuth.SignOutAsync()).Phase);
         Assert.True(fixture.UserScope.TryGetUserProfileId(out scopedOwner));
         Assert.Equal(NativeSliceFixture.UserB, scopedOwner);
@@ -485,7 +485,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         Assert.Equal(NativePhase.Ready, signedIn.Phase);
         Assert.Equal(NativeSliceFixture.UserB, signedIn.UserId);
         Assert.Equal(NativeSliceFixture.UserB,
-            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
         Assert.True(fixture.UserScope.TryGetUserProfileId(out var owner));
         Assert.Equal(NativeSliceFixture.UserB, owner);
         var stored = await fixture.SecureStorage.GetAsync(AuthTokenStore.JwtKey);
@@ -535,7 +535,7 @@ public sealed class NativeAuthReadinessBootstrapTests
                 {
                     fixture.UserScope.SetActiveUser(NativeSliceFixture.UserB);
                     fixture.Preferences.Set(
-                        UserProfileRepository.ActiveProfileIdKey, NativeSliceFixture.UserB);
+                        ActiveProfile.PreferenceKey, NativeSliceFixture.UserB);
                 }
             }
         };
@@ -558,7 +558,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         Assert.True(fixture.UserScope.TryGetUserProfileId(out var activeOwner));
         Assert.Equal(NativeSliceFixture.UserB, activeOwner);
         Assert.Equal(NativeSliceFixture.UserB,
-            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
         Assert.False(fixture.Preferences.Get("is_onboarded", false));
         Assert.Equal(1, fixture.RemoteSync.Calls);
         Assert.Equal(1, fixture.RemoteProfileRequests);
@@ -616,7 +616,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         Assert.Null(await fixture.SecureStorage.GetAsync(AuthTokenStore.JwtKey));
         Assert.Null(await fixture.SecureStorage.GetAsync(AuthTokenStore.RefreshKey));
         Assert.Equal(string.Empty,
-            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
     }
 
     [Fact]
@@ -639,7 +639,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         Assert.False(fixture.UserScope.TryGetUserProfileId(out _));
         Assert.Null(await fixture.SecureStorage.GetAsync(AuthTokenStore.JwtKey));
         Assert.Equal(string.Empty,
-            fixture.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, ""));
+            fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
     }
 
     [Fact]

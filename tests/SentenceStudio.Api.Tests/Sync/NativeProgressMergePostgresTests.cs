@@ -97,8 +97,8 @@ public sealed class NativeProgressMergePostgresTests : IClassFixture<NativeOwner
         {
             var row = await db.VocabularyProgresses.SingleAsync(item => item.Id == seeded.ProgressId);
             var attempt = Attempt(seeded, correct: true);
-            VocabularyProgressService.ReplayAttemptScoring(row, attempt, T0.AddMinutes(10));
-            db.VocabularyLearningContexts.Add(VocabularyProgressService.CreateLearningContext(
+            VocabularyProgressRules.ReplayAttemptScoring(row, attempt, T0.AddMinutes(10));
+            db.VocabularyLearningContexts.Add(VocabularyProgressRules.CreateLearningContext(
                 row.Id, attempt, T0.AddMinutes(10)));
             await db.SaveChangesAsync();
         }
@@ -194,7 +194,7 @@ public sealed class NativeProgressMergePostgresTests : IClassFixture<NativeOwner
 #pragma warning restore CS0618
             QuizRecognitionDemonstrations = legacyAttempts
         };
-        VocabularyProgressService.ReplayAttemptScoring(row, attempt, T0);
+        VocabularyProgressRules.ReplayAttemptScoring(row, attempt, T0);
         await using var db = _fixture.NewContext();
         db.LearningResources.Add(new LearningResource { Id = seeded.ResourceId, UserProfileId = owner });
         db.VocabularyWords.Add(new VocabularyWord { Id = seeded.WordId, TargetLanguageTerm = "반찬", UserProfileId = owner });
@@ -204,7 +204,7 @@ public sealed class NativeProgressMergePostgresTests : IClassFixture<NativeOwner
         });
         db.VocabularyProgresses.Add(row);
         db.VocabularyLearningContexts.Add(
-            VocabularyProgressService.CreateLearningContext(row.Id, attempt, T0));
+            VocabularyProgressRules.CreateLearningContext(row.Id, attempt, T0));
         await db.SaveChangesAsync();
         return seeded with { Row = VocabularyProgressConcurrentMergeCopy(row) };
     }
@@ -215,8 +215,8 @@ public sealed class NativeProgressMergePostgresTests : IClassFixture<NativeOwner
     {
         var row = VocabularyProgressConcurrentMergeCopy(seeded.Row);
         var attempt = Attempt(seeded, correct);
-        VocabularyProgressService.ReplayAttemptScoring(row, attempt, at);
-        var context = VocabularyProgressService.CreateLearningContext(row.Id, attempt, at);
+        VocabularyProgressRules.ReplayAttemptScoring(row, attempt, at);
+        var context = VocabularyProgressRules.CreateLearningContext(row.Id, attempt, at);
         context.CreatedAt = context.UpdatedAt = at;
         return (ToItem("VocabularyProgress", ChangeType.Update, row),
             ToItem("VocabularyLearningContext", ChangeType.Insert, context));

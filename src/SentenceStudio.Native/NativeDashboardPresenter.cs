@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Data;
 using System.Data.Common;
 using System.Net.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Application.Vocabulary;
@@ -269,7 +268,7 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.PlanNetworkError, HasPendingSync: true), owner);
         }
-        catch (Exception ex) when (ex is DbUpdateException or DbException
+        catch (Exception ex) when (ex is DbException
             or InvalidOperationException or NotSupportedException)
         {
             logger.LogError(ex, "Native plan regeneration was not committed.");
@@ -645,7 +644,7 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.PlanNetworkError, HasPendingSync: true), owner);
         }
-        catch (Exception ex) when (ex is not (DbUpdateException or DbException)
+        catch (Exception ex) when (ex is not DbException
             && NativeConnectionFailure.Is(ex, cancellationToken))
         {
             // A request cut off mid-way (the app was suspended, the connection dropped) is not
@@ -656,7 +655,7 @@ public sealed partial class NativeDashboardPresenter(
             return SetState(new(NativePhase.Error,
                 ErrorKey: NativeText.ConnectionInterrupted, HasPendingSync: pendingSync), owner);
         }
-        catch (Exception ex) when (ex is DbUpdateException or DbException)
+        catch (Exception ex) when (ex is DbException)
         {
             logger.LogError(ex, "Native dashboard plan generation could not be saved.");
             return SetState(new(NativePhase.Error,
@@ -711,7 +710,7 @@ public sealed partial class NativeDashboardPresenter(
         if (userScope.TryGetUserProfileId(out userId)
             && !string.IsNullOrWhiteSpace(userId)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 userId,
                 StringComparison.Ordinal))
             return true;

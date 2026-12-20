@@ -22,7 +22,7 @@ public sealed class DeviceVocabularyLookupRepository(
     DeviceDatabases databases,
     IUserScopeProvider scope,
     IDeviceLookupVocabularyWriter resources,
-    ILogger<VocabularyLookupRepository> logger,
+    ILogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository> logger,
     TimeProvider? clock = null) : INativeLookupStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
@@ -71,7 +71,7 @@ public sealed class DeviceVocabularyLookupRepository(
                 "SELECT \"TargetLanguage\", \"NativeLanguage\" FROM \"UserProfile\" WHERE \"Id\" = @owner",
                 r => (Target: r.StrOrNull("TargetLanguage"), Native: r.StrOrNull("NativeLanguage")), cancellationToken,
                 ("@owner", owner)).ConfigureAwait(false);
-            if (VocabularyLookupRepository.DirectionFor(entry.Origin, profile.Native, text, translation) is not { } direction)
+            if (VocabularyLookupRules.DirectionFor(entry.Origin, profile.Native, text, translation) is not { } direction)
             {
                 logger.LogWarning("A lookup was not recorded: its direction is unknown ({Origin}).", entry.Origin);
                 return VocabularyLookupRecordStatus.DirectionUnknown;
@@ -122,11 +122,11 @@ public sealed class DeviceVocabularyLookupRepository(
     }
 
     public async Task<VocabularyLookupPage> GetRecentAsync(
-        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit, CancellationToken cancellationToken = default)
+        string expectedOwner, int limit = VocabularyLookupRules.DefaultLimit, CancellationToken cancellationToken = default)
     {
         if (Owner(expectedOwner, nameof(GetRecentAsync)) is not { } owner)
             return VocabularyLookupPage.Empty;
-        var take = Math.Clamp(limit, 1, VocabularyLookupRepository.MaxLimit);
+        var take = Math.Clamp(limit, 1, VocabularyLookupRules.MaxLimit);
         var database = await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
         await using var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false);
         var lookups = await connection.QueryAsync(
@@ -165,7 +165,7 @@ public sealed class DeviceVocabularyLookupRepository(
             logger.LogWarning("Add to vocabulary refused a lookup or resource that is not the learner's.");
             return ResourceVocabularyWriteStatus.NotFoundOrForbidden;
         }
-        if (!VocabularyLookupRepository.LanguagesMatch(lookup.Language, resource.Language))
+        if (!VocabularyLookupRules.LanguagesMatch(lookup.Language, resource.Language))
             return ResourceVocabularyWriteStatus.Invalid;
         return await resources.AddWordAsync(owner, resourceId, lookup.TargetTerm, lookup.NativeTerm,
             string.IsNullOrWhiteSpace(resource.Language) ? null : resource.Language, cancellationToken)

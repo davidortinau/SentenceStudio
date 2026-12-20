@@ -28,7 +28,7 @@ public sealed class NativeQuizSettings(
     private bool HasOwner(string owner) =>
         !string.IsNullOrWhiteSpace(owner)
         && scope.TryGetUserProfileId(out var active) && active == owner
-        && preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner;
+        && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner;
 
     public NativeQuizSettingsState? Read(string owner, string language = "Korean")
     {

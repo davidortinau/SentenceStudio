@@ -133,7 +133,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(0, scenario.Sync.Calls);
         Assert.Equal(0, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -141,11 +141,11 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     public async Task ForeignLocalOwnerOrJwtClaimCannotStartSync()
     {
         using var scenario = new Scenario();
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OtherOwner);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, OtherOwner);
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
 
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scenario.Auth.Token = TokenFor(OtherOwner);
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
@@ -274,7 +274,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(1, scenario.Sync.Calls);
         Assert.Equal(0, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -300,7 +300,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         using var scenario = new Scenario();
         scenario.Server.Reply = _ =>
         {
-            scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OtherOwner);
+            scenario.Preferences.Set(ActiveProfile.PreferenceKey, OtherOwner);
             return Task.FromResult(ProfileResponse(Owner));
         };
 
@@ -334,7 +334,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(1, scenario.Sync.Calls);
         Assert.Equal(1, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -545,7 +545,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         public Scenario(Action<IServiceCollection>? configure = null)
         {
             Auth.Token = TokenFor(Owner);
-            Preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+            Preferences.Set(ActiveProfile.PreferenceKey, Owner);
             Scope.SetActiveUser(Owner);
             Server.ExpectedToken = Auth.Token;
             _client = new HttpClient(Server)

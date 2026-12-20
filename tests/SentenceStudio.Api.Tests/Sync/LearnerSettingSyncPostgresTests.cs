@@ -121,7 +121,7 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         // the start of time, so the value chosen on A stays and B is sent it.
         var storeB = Guid.NewGuid();
         using (var b = await UploadFromStoreAsync(client, owner, storeB,
-            Setting(direction, owner, LearnerSettings.QuizNativeToTarget, LearnerLevelBackfill.ChangedAt,
+            Setting(direction, owner, LearnerSettings.QuizNativeToTarget, LearnerLevelRules.ChangedAt,
                 name: LearnerSettings.QuizDirection, language: LearnerSettings.AllLanguages)))
             Assert.Equal(HttpStatusCode.OK, b.StatusCode);
         Assert.Equal((LearnerSettings.QuizMixed, Day.AddHours(1)), await StoredAsync(direction));
@@ -210,7 +210,7 @@ public sealed class LearnerSettingSyncPostgresTests : IClassFixture<NativeOwnerS
         await using var check = database.NewContext();
         var rows = await check.LearnerSettings.AsNoTracking().OrderBy(row => row.UserProfileId).ToListAsync();
         Assert.Equal(
-            new[] { ("owner-a", "Korean", "cefr:B1", LearnerLevelBackfill.ChangedAt), ("owner-b", "Korean", "topik:2", Day) },
+            new[] { ("owner-a", "Korean", "cefr:B1", LearnerLevelRules.ChangedAt), ("owner-b", "Korean", "topik:2", Day) },
             rows.Select(row => (row.UserProfileId, row.Language, row.Value!, row.UpdatedAt)));
         var a = await UserProfileRepository.GetLanguageSettingsAsync(check, "owner-a", NullLogger.Instance);
         Assert.Equal("B1", a!.Studied!.CurrentCefr);

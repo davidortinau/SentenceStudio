@@ -1,5 +1,4 @@
 using System.Net.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Plans;
@@ -578,7 +577,7 @@ public sealed partial class NativeQuizPresenter
                 return SetState(QuestionState(graded: true)
                     with { HasPendingSync = _pendingSync });
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 logger.LogError(ex, "Failed to save graded quiz turn; it remains pending.");
                 return SetState(State with {
@@ -617,7 +616,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(QuestionState(graded: true)
                 with { HasPendingSync = _pendingSync });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogError(ex, "Quiz save retry failed; the turn stays pending.");
             return SetState(State with {
@@ -685,7 +684,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(QuestionState(graded: true)
                 with { HasPendingSync = _pendingSync });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogError(ex, "Quiz override was not saved; the previous graded result remains pending.");
             item.SessionCorrectCount = previousCorrect;
@@ -781,7 +780,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(QuestionState(graded: false)
                 with { HasPendingSync = _pendingSync });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             _sentenceSubmissionId = previousSubmission;
             _sentenceInput = previousInput;
@@ -855,7 +854,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(QuestionState(graded: true)
                 with { HasPendingSync = _pendingSync });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogError(ex, "Quiz correction confirmation was not saved.");
             _requiresCorrection = true;
@@ -958,7 +957,7 @@ public sealed partial class NativeQuizPresenter
                     Phase = NativePhase.Blocked, ErrorKey = NativeText.QuizUnavailable });
             }
             // DbException: the device build writes through Microsoft.Data.Sqlite, not EF.
-            catch (Exception ex) when (ex is DbUpdateException or System.Data.Common.DbException)
+            catch (Exception ex) when (ex is System.Data.Common.DbException)
             {
                 logger.LogError(ex, "Quiz attempt write failed; question and pending attempt retained.");
                 _needsResumeAfterCommitFailure = _pending is null;
@@ -1004,7 +1003,7 @@ public sealed partial class NativeQuizPresenter
                         ErrorKey = marked.RefusalKey ?? "Vocabulary_MarkRefusedNotYours" });
                 }
             }
-            catch (Exception ex) when (ex is DbUpdateException or NotSupportedException)
+            catch (Exception ex) when (ex is System.Data.Common.DbException or NotSupportedException)
             {
                 logger.LogError(ex, "Quiz Mark Known was not saved; the question stays.");
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
@@ -1037,7 +1036,7 @@ public sealed partial class NativeQuizPresenter
                 return SetState(State with {
                     Phase = NativePhase.Blocked, ErrorKey = NativeText.QuizUnavailable });
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 logger.LogError(ex, "Quiz save after Mark Known failed; the turn stays for Retry.");
                 _needsResumeAfterCommitFailure = _pending is null;
@@ -1259,7 +1258,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(new(NativePhase.Ready, NativeDestination.TodaysPlan,
                 Elapsed: elapsed, HasPendingSync: true));
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogError(ex, "Assigned quiz completion failed; Done remains retryable.");
             return SetState(SummaryState()
@@ -1379,7 +1378,7 @@ public sealed partial class NativeQuizPresenter
             return SetState(State with {
                 Elapsed = _clock.Elapsed, HasPendingSync = true });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogError(ex, "Quiz suspension could not persist its partial state.");
             return SetState(State with {

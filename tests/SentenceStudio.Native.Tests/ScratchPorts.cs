@@ -302,7 +302,7 @@ internal sealed class ScratchActivitySessions(ActivitySessionService inner)
         {
             FailNextSnapshot = false;
             FailSnapshotAtCall = null;
-            throw new DbUpdateException("Synthetic failure before the next snapshot.");
+            throw new Microsoft.Data.Sqlite.SqliteException("Synthetic failure before the next snapshot.", 1);
         }
         return await inner.SaveSnapshotAsync(userId, activityType, launchContextKey, stateJson);
     }
@@ -313,7 +313,7 @@ internal sealed class ScratchActivitySessions(ActivitySessionService inner)
         if (FailNextComplete)
         {
             FailNextComplete = false;
-            throw new DbUpdateException("Synthetic activity completion failure.");
+            throw new Microsoft.Data.Sqlite.SqliteException("Synthetic activity completion failure.", 1);
         }
         return inner.CompleteAsync(userId, activityType, launchContextKey);
     }
@@ -367,7 +367,7 @@ internal sealed class ScratchAttemptCommitter(
         if (FailNextWrite)
         {
             FailNextWrite = false;
-            throw new DbUpdateException("Synthetic attempt write failure.");
+            throw new Microsoft.Data.Sqlite.SqliteException("Synthetic attempt write failure.", 1);
         }
         if (await FindAsync(userId, launchContextKey, turnId, cancellationToken) is { } prior)
             return prior;

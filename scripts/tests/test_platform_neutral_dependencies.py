@@ -948,6 +948,22 @@ class ObservedDependencyGuardTests(unittest.TestCase):
 
         self.assertTrue(any("requires exact 0.1.129-local3" in error for error in errors), errors)
 
+    def test_a_client_project_may_not_resolve_ef_core_or_coresync(self):
+        self.package("Microsoft.EntityFrameworkCore.Sqlite", version="1.0.0")
+        root = self.project(
+            "SentenceStudio.AppLib", '<ItemGroup><PackageReference '
+            'Include="Microsoft.EntityFrameworkCore.Sqlite" Version="[1.0.0]"/></ItemGroup>',
+        )
+        entry = self.entry(root)
+        _, built, _ = self.normal_build(root, entry)
+        self.assertEqual(0, built.returncode, built.stdout + built.stderr)
+
+        errors, _, _, _ = self.guard(entry)
+
+        self.assertTrue(any("client project resolves server-only packages" in error
+                            and "microsoft.entityframeworkcore.sqlite" in error
+                            for error in errors), errors)
+
     def test_real_package_download_is_checked_even_without_a_target_library(self):
         self.package("Comet")
         root = self.project(

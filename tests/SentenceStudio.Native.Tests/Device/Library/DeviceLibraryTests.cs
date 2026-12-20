@@ -336,7 +336,7 @@ public sealed class DeviceLibraryTests : IDisposable
         await _db.SeedLearnerAsync(A);
         await _db.SeedLearnerAsync(B);
         var repository = new DeviceVocabularyLookupRepository(_db.Databases, _db.Scope,
-            new DeviceLookupVocabularyWriter(_store), NullLogger<VocabularyLookupRepository>.Instance);
+            new DeviceLookupVocabularyWriter(_store), NullLogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository>.Instance);
         var entry = new VocabularyLookupEntry("사과", "apple", VocabularyLookupOrigin.OwnedTargetTerm, "Reading", null, "Korean");
 
         Assert.Equal(VocabularyLookupRecordStatus.Recorded, await repository.RecordAsync(A, entry, default));
@@ -356,7 +356,7 @@ public sealed class DeviceLibraryTests : IDisposable
     {
         await _db.SeedLearnerAsync(A, "LearnerLed", "w1", "w2");
         var summaries = new DeviceResourceStudySummaryService(_db.Databases, _db.Scope,
-            NullLogger<SentenceStudio.Services.Progress.ResourceStudySummaryService>.Instance);
+            NullLogger<DeviceResourceStudySummaryService>.Instance);
         var summary = await summaries.GetAsync(A, "resource-" + A[..8], default);
         Assert.NotNull(summary);
         Assert.Equal(2, summary!.WordCount);

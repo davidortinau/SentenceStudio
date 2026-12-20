@@ -58,7 +58,7 @@ public sealed partial class NativeResourceStore
         {
             using var scope = scopes.CreateScope();
             var localDate = scope.ServiceProvider.GetRequiredService<IPlanDateContext>().UserLocalDate;
-            var language = await TargetLanguageScope.ForOwnerAsync(
+            var language = await TargetLanguageQueries.ForOwnerAsync(
                 scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner, cancellationToken);
             if (_smartListsRefreshed.TryGetValue(owner, out var last)
                 && last.Revision == pendingWrites.Revision(owner)

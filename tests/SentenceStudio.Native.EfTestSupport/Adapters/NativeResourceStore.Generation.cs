@@ -78,7 +78,7 @@ public sealed partial class NativeResourceStore
                 && seen.Add(word.TargetLanguageTerm.Trim()))
             .Select(word => new NativeResourceVocabularyRow(word.Id,
                 word.TargetLanguageTerm!.Trim(), word.NativeLanguageTerm!.Trim(),
-                VocabularyClassificationBackfillService.ClassifyHeuristic(
+                VocabularyClassificationRules.ClassifyHeuristic(
                     word.TargetLanguageTerm!, word.Tags),
                 Language: targetLanguage))
             .ToImmutableArray();
@@ -177,7 +177,7 @@ public sealed partial class NativeResourceStore
             rows.Add(new NativeResourceVocabularyRow(Guid.NewGuid().ToString(),
                 target, native,
                 word.LexicalUnitType == LexicalUnitType.Unknown
-                    ? VocabularyClassificationBackfillService
+                    ? VocabularyClassificationRules
                         .ClassifyHeuristic(target, word.Tags)
                     : word.LexicalUnitType,
                 word.Tags, string.IsNullOrWhiteSpace(word.Language)

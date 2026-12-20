@@ -23,7 +23,7 @@ public sealed class ConversationOwnerScopeMigrationTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Shared")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Data.Ef")))
         {
             dir = dir.Parent;
         }
@@ -35,13 +35,12 @@ public sealed class ConversationOwnerScopeMigrationTests
     private static string MigrationPath(string relativeDir) => Path.Combine(
         RepoRoot(),
         "src",
-        "SentenceStudio.Shared",
+        "SentenceStudio.Data.Ef",
         relativeDir.Replace('/', Path.DirectorySeparatorChar),
         $"{MigrationId}.cs");
 
     [Theory]
     [InlineData("Migrations", "text")]
-    [InlineData("Migrations/Sqlite", "TEXT")]
     public void BothProviderMigrationsExistWithDiscoveryAttributes(string relativeDir, string columnType)
     {
         var path = MigrationPath(relativeDir);
@@ -60,7 +59,6 @@ public sealed class ConversationOwnerScopeMigrationTests
 
     [Theory]
     [InlineData("Migrations")]
-    [InlineData("Migrations/Sqlite")]
     public void MigrationIsAddColumnOnlyAndReversible(string relativeDir)
     {
         var source = File.ReadAllText(MigrationPath(relativeDir));
@@ -81,13 +79,12 @@ public sealed class ConversationOwnerScopeMigrationTests
 
     [Theory]
     [InlineData("Migrations")]
-    [InlineData("Migrations/Sqlite")]
     public void ModelSnapshotCarriesOwnerColumnForBothProviders(string relativeDir)
     {
         var path = Path.Combine(
             RepoRoot(),
             "src",
-            "SentenceStudio.Shared",
+            "SentenceStudio.Data.Ef",
             relativeDir.Replace('/', Path.DirectorySeparatorChar),
             "ApplicationDbContextModelSnapshot.cs");
 

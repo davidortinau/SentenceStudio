@@ -34,7 +34,7 @@ public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<
             return [];
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var language = await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken);
+        var language = await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken);
         return await OwnedWords(db, owner).InLanguage(language).AsNoTracking()
             .OrderBy(word => word.TargetLanguageTerm)
             .ToListAsync(cancellationToken);
@@ -249,7 +249,7 @@ public sealed class NativeMinimalPairStore(IServiceScopeFactory scopes, ILogger<
     private static async Task<IQueryable<MinimalPair>> PairsInTargetLanguageAsync(
         ApplicationDbContext db, string owner, CancellationToken cancellationToken)
     {
-        var language = await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken);
+        var language = await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken);
         var words = OwnedWords(db, owner).InLanguage(language).Select(word => word.Id);
         return OwnedPairs(db, owner).Where(pair => words.Contains(pair.VocabularyWordAId)
             && words.Contains(pair.VocabularyWordBId));

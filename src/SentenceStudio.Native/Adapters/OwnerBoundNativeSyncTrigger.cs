@@ -82,7 +82,7 @@ public sealed class OwnerBoundNativeSyncTrigger(
         if (string.IsNullOrWhiteSpace(owner)
             || !auth.IsSignedIn
             || !string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
         {
             logger.LogDebug("Background sync skipped: no verified device owner.");

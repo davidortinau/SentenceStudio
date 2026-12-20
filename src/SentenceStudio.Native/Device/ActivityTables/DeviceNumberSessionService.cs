@@ -139,7 +139,7 @@ public sealed class DeviceNumberSessionService(
             LatencyMs = latencyMs,
             AttemptedAt = DateTime.UtcNow,
         };
-        var masteryId = NumberSyncIdentity.MasteryId(userProfileId, attempt.LanguageCode, attempt.ContextCode,
+        var masteryId = NumberSyncIds.MasteryId(userProfileId, attempt.LanguageCode, attempt.ContextCode,
             attempt.CounterId, attempt.System, attempt.Bucket);
 
         var before = await ReadMasteryAsync(userProfileId, masteryId, ct).ConfigureAwait(false)

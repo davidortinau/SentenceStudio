@@ -215,20 +215,20 @@ public sealed class NativeSettingsOwnerTests
             NullLogger.Instance));
 
         using var settings = fixture.CreateSettings();
-        fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerB);
+        fixture.Preferences.Set(ActiveProfile.PreferenceKey, OwnerB);
         Assert.Null(SettingsOwnerAccess.Resolve(
             ready, preview: false, debugBuild: true, null,
             PreviewMustNotRun, fixture.Scope, fixture.Preferences,
             NullLogger.Instance));
         Assert.False(settings.Open(OwnerA));
         Assert.Null(settings.State.Quiz);
-        fixture.Preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+        fixture.Preferences.Remove(ActiveProfile.PreferenceKey);
         Assert.Null(SettingsOwnerAccess.Resolve(
             ready, preview: false, debugBuild: true, null,
             PreviewMustNotRun, fixture.Scope, fixture.Preferences,
             NullLogger.Instance));
         Assert.False(settings.Open(OwnerA));
-        fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
+        fixture.Preferences.Set(ActiveProfile.PreferenceKey, OwnerA);
         fixture.Scope.SetActiveUser(null);
         Assert.Null(SettingsOwnerAccess.Resolve(
             ready, preview: false, debugBuild: true, null,
@@ -448,7 +448,7 @@ public sealed class NativeSettingsOwnerTests
         Assert.Null(settings.State.Quiz);
         Assert.Equal(0, notifications);
 
-        fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerB);
+        fixture.Preferences.Set(ActiveProfile.PreferenceKey, OwnerB);
         Assert.True(settings.Open(OwnerB));
         settings.Dispose();
         var afterDispose = settings.ViewVersion;
@@ -884,7 +884,7 @@ public sealed class NativeSettingsOwnerTests
                     });
                 db.SaveChanges();
             }
-            Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
+            Preferences.Set(ActiveProfile.PreferenceKey, OwnerA);
             Scope.SetActiveUser(OwnerA);
         }
 

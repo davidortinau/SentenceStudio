@@ -41,7 +41,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public Task<string?> GetTargetLanguageAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        TargetLanguageScope.ForOwnerAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
+        TargetLanguageQueries.ForOwnerAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
 
     public async Task<bool> HasStudyContentAsync(
         NativeStudyScope scope, string owner, string language, CancellationToken cancellationToken)
@@ -68,7 +68,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
 
     public Task<IReadOnlyList<string>> ContentLanguagesAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
-        TargetLanguageScope.ContentLanguagesAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
+        TargetLanguageQueries.ContentLanguagesAsync(scope.Lease.RequireDatabase(), owner, cancellationToken);
 
     public async Task<IReadOnlyList<NativeNumberMasteryRow>> GetKoreanNumberMasteryAsync(
         NativeStudyScope scope, string owner, CancellationToken cancellationToken) =>
@@ -95,7 +95,7 @@ internal sealed class EfNativeStudyQueries(SkillProfileRepository skills) : INat
     {
         var db = scope.Lease.RequireDatabase();
         var words = db.VocabularyWords.InLanguage(
-            await TargetLanguageScope.ForOwnerAsync(db, owner, cancellationToken));
+            await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken));
         return await db.VocabularyStageChanges.AsNoTracking()
             .Where(change => change.UserProfileId == owner && change.ChangedAt >= sinceUtc
                 && words.Any(word => word.Id == change.VocabularyWordId && word.UserProfileId == owner))

@@ -244,7 +244,7 @@ public sealed partial class DeviceUserProfileStore
             return;
         var id = SyncIds.LearnerSetting(owner, language, LearnerSettings.CurrentLevel);
         // Stamped at the start of time, so a level chosen anywhere since wins a sync.
-        var changedAt = LearnerLevelBackfill.ChangedAt;
+        var changedAt = LearnerLevelRules.ChangedAt;
         await connection.ExecuteAsync(transaction,
             """
             INSERT INTO "LearnerSetting" ("Id", "UserProfileId", "Language", "Name", "Value", "UpdatedAt")

@@ -11,7 +11,7 @@ internal sealed class EfNativeLookupStore(VocabularyLookupRepository repository)
         repository.RecordAsync(expectedOwner, entry, cancellationToken);
 
     public Task<VocabularyLookupPage> GetRecentAsync(
-        string expectedOwner, int limit = VocabularyLookupRepository.DefaultLimit,
+        string expectedOwner, int limit = VocabularyLookupRules.DefaultLimit,
         CancellationToken cancellationToken = default) =>
         repository.GetRecentAsync(expectedOwner, limit, cancellationToken);
 

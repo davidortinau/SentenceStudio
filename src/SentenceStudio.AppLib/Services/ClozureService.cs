@@ -1,5 +1,4 @@
 #nullable enable
-using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using Scriban;
 using Microsoft.Extensions.Logging;

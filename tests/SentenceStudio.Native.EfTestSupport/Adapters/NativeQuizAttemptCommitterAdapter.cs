@@ -180,7 +180,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
             db.VocabularyProgresses.Add(progress);
         }
 
-        VocabularyProgressService.ApplyAttemptScoring(
+        VocabularyProgressRules.ApplyAttemptScoring(
             progress, frozenAttempt, DateTime.UtcNow, await db.GetLearningModeAsync(userId, cancellationToken));
         // VocabularyProgressRepository.SaveAsync also refreshes UpdatedAt.
         progress.UpdatedAt = DateTime.UtcNow;
@@ -190,7 +190,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
 
         await RecordDirectConstituentExposuresAsync(
             db, userId, approved.Word, frozenAttempt, cancellationToken);
-        var context = VocabularyProgressService.CreateLearningContext(
+        var context = VocabularyProgressRules.CreateLearningContext(
             progress.Id, frozenAttempt, DateTime.UtcNow);
         // Match the source repository's new-context timestamp treatment.
         context.UpdatedAt = DateTime.UtcNow;
@@ -546,7 +546,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         ApplicationDbContext db, string userId, VocabularyWord word,
         VocabularyAttempt attempt, CancellationToken cancellationToken)
     {
-        var activity = VocabularyProgressService.CreateConstituentCascadeActivity(
+        var activity = VocabularyProgressRules.CreateConstituentCascadeActivity(
             word.LexicalUnitType, attempt);
         if (activity is null)
             return;
@@ -572,12 +572,12 @@ public sealed class NativeQuizAttemptCommitterAdapter(
             }
 
             var exposedAt = DateTime.UtcNow;
-            var context = VocabularyProgressService.CreatePassiveExposureContext(
+            var context = VocabularyProgressRules.CreatePassiveExposureContext(
                 child.Id, activity, exposedAt);
             context.CreatedAt = exposedAt;
             context.UpdatedAt = exposedAt;
             db.VocabularyLearningContexts.Add(context);
-            VocabularyProgressService.ApplyPassiveExposure(child, exposedAt);
+            VocabularyProgressRules.ApplyPassiveExposure(child, exposedAt);
         }
     }
 
@@ -585,7 +585,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         NativeQuizReceiptRules.ReadStoredState(json);
 
     internal static VocabularyProgress CreateNewProgress(string userId, string wordId) =>
-        VocabularyProgressService.CreateNewProgress(userId, wordId, DateTime.UtcNow);
+        VocabularyProgressRules.CreateNewProgress(userId, wordId, DateTime.UtcNow);
 
     private void RequireRequest(
         string userId, string launchContextKey, string turnId,
@@ -748,7 +748,7 @@ public sealed class NativeQuizAttemptCommitterAdapter(
         var since = (runStartedAt.Kind == DateTimeKind.Local
                 ? runStartedAt.ToUniversalTime()
                 : DateTime.SpecifyKind(runStartedAt, DateTimeKind.Utc))
-            - QuizRoundScoring.ClientClockDrift;
+            - QuizRoundRules.ClientClockDrift;
         return db.VocabularyProgresses.AsNoTracking()
             .CountAsync(progress => progress.UserId == userId
                 && words.Contains(progress.VocabularyWordId)

@@ -197,11 +197,11 @@ public sealed class StartupFencePostgresSafetyTests
         seed.Progress.Select(progress => progress.VocabularyWordId)
             .Should().OnlyHaveUniqueItems();
         seed.Phrase.LexicalUnitType.Should().Be(LexicalUnitType.Phrase);
-        VocabularyClassificationBackfillService.ClassifyHeuristic(
+        VocabularyClassificationRules.ClassifyHeuristic(
             seed.Phrase.TargetLanguageTerm!, null).Should().Be(LexicalUnitType.Phrase);
         seed.ConstituentWords.Should().OnlyContain(word =>
             word.LexicalUnitType == LexicalUnitType.Word &&
-            VocabularyClassificationBackfillService.ClassifyHeuristic(
+            VocabularyClassificationRules.ClassifyHeuristic(
                 word.TargetLanguageTerm!, null) == LexicalUnitType.Word);
         VocabularyClassificationBackfillService.TokenizePhrase(
                 seed.Phrase.TargetLanguageTerm!, seed.Phrase.Language!)

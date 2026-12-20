@@ -22,5 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
+    <ProjectReference Include="../../src/SentenceStudio.Data.Ef/SentenceStudio.Data.Ef.csproj" />
   </ItemGroup>
 </Project>

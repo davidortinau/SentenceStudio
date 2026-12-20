@@ -138,7 +138,7 @@ class MergeTests(unittest.TestCase):
         for file, why in ((changed("scripts/ios-phone.sh"), not_a_fix), (changed("scripts/admin-feedback-check.sh"), not_a_fix),
                           (changed(".github/workflows/ci.yml"), runs), (changed("src/SentenceStudio.Api/SentenceStudio.Api.csproj"), not_a_fix),
                           (changed("src/Directory.Build.targets", "added"), not_a_fix), (changed("src/NuGet.config"), not_a_fix),
-                          (changed("src/SentenceStudio.AppHost/Program.cs"), runs), (changed("src/SentenceStudio.Shared/Migrations/20261202_X.cs", "added"), runs),
+                          (changed("src/SentenceStudio.AppHost/Program.cs"), runs), (changed("src/SentenceStudio.Data.Ef/Migrations/20261202_X.cs", "added"), runs),
                           (changed("src/SentenceStudio.WebServiceDefaults/Extensions.cs"), runs), (changed("src/SentenceStudio.MauiServiceDefaults/X.cs"), runs),
                           (changed("docs/app-install-log.md"), not_a_fix), (changed("docs/deploy-log.md"), not_a_fix),
                           (changed("src/SentenceStudio.Api/Dockerfile"), not_a_fix), (changed(".config/dotnet-tools.json"), runs),

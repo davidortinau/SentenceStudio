@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SentenceStudio.AppLib\SentenceStudio.AppLib.csproj" />
+    <ProjectReference Include="..\SentenceStudio.Data.Ef\SentenceStudio.Data.Ef.csproj" />
     <ProjectReference Include="..\SentenceStudio.Domain\SentenceStudio.Domain.csproj" />
     <ProjectReference Include="..\SentenceStudio.Contracts\SentenceStudio.Contracts.csproj" />
     <ProjectReference Include="..\SentenceStudio.ServiceDefaults\SentenceStudio.ServiceDefaults.csproj" />

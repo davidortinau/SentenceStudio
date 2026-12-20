@@ -108,7 +108,7 @@ internal static class DeviceLibraryWrites
             word.CreatedAt = now;
             word.UpdatedAt = now;
             if (word.LexicalUnitType == LexicalUnitType.Unknown)
-                word.LexicalUnitType = VocabularyClassificationBackfillService.ClassifyHeuristic(target, word.Tags);
+                word.LexicalUnitType = VocabularyClassificationRules.ClassifyHeuristic(target, word.Tags);
             await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, cancellationToken).ConfigureAwait(false);
             await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, word.Id, cancellationToken)
                 .ConfigureAwait(false);

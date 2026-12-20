@@ -218,7 +218,7 @@ public sealed class NativeNoticeCenterTests
 
         public void Activate(string owner)
         {
-            Preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+            Preferences.Set(ActiveProfile.PreferenceKey, owner);
             _scope.SetActiveUser(owner);
         }
 
@@ -311,7 +311,7 @@ public sealed class NativeSyncNoticesTests
         var scope = new DeviceUserScopeProvider();
         var pending = new NativePendingWrites().UsePersistentStore(preferences);
         var center = new NativeNoticeCenter(scope, preferences, NullLogger<NativeNoticeCenter>.Instance);
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scope.SetActiveUser(Owner);
         // Left by the last run of the app; this run's sign-in synced and nothing is pending.
         center.Raise(Owner, NativeSyncNotices.WaitingKey, NativeNoticeKind.Sync,
@@ -341,7 +341,7 @@ public sealed class NativeSyncNoticesTests
         using var monitor = new NativeSyncMonitor(pending, sync, scope, preferences,
             NullLogger<NativeSyncMonitor>.Instance, delay: (_, _) => Task.CompletedTask);
         using var notices = new NativeSyncNotices(monitor, center);
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scope.SetActiveUser(Owner);
 
         pending.MarkPending(Owner);
@@ -363,7 +363,7 @@ public sealed class NativeSyncNoticesTests
     {
         var preferences = new NativeSliceFixture.ScratchPreferences();
         var scope = new DeviceUserScopeProvider();
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scope.SetActiveUser(Owner);
         var center = new NativeNoticeCenter(scope, preferences, NullLogger<NativeNoticeCenter>.Instance);
         var announced = new List<string>();
