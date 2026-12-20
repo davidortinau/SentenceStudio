@@ -161,12 +161,12 @@ public sealed partial class IdentityAuthService : IAuthService
                 storedJwtValid = false;
             }
 
-            if (storedJwtValid)
+            if (storedJwtValid && storedJwt is { } jwt)
             {
                 // Stored JWT is still valid with comfortable margin — restore without network
-                _cachedToken = storedJwt;
+                _cachedToken = jwt;
                 _cachedExpires = storedExpires;
-                _cachedUserName = ExtractUserNameFromJwt(storedJwt);
+                _cachedUserName = ExtractUserNameFromJwt(jwt);
 
                 // Apply saved locale if active_profile_id is set
                 await ApplyLocaleFromActiveProfileAsync();

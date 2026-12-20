@@ -75,7 +75,7 @@ internal static class AdminSyncRecordsReader
                 SELECT count(DISTINCT "DeviceId"), count(DISTINCT "OwnerId"), max("AppliedAt")
                 FROM "SyncAppliedChange"
                 """, r => new AppRecords(r.GetInt64(0), r.GetInt64(1),
-                    r.IsDBNull(2) ? null : Utc(r.GetDateTime(2))), cancellationToken)).Single();
+                    r.GetValue(2) is DateTime last ? Utc(last) : null), cancellationToken)).Single();
         }
         finally
         {
