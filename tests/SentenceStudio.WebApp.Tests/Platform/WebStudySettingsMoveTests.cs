@@ -152,6 +152,7 @@ public sealed class WebStudySettingsMoveTests : IDisposable
         services.AddSingleton<IPreferencesService>(new WebPreferencesService(
             Path.Combine(_directory, "prefs.json"), _http, _circuit, NullLogger<WebPreferencesService>.Instance));
         services.AddSingleton<UserProfileRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
