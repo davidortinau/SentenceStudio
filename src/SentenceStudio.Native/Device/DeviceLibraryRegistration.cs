@@ -5,6 +5,7 @@ using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Library;
 using SentenceStudio.Native.Features.Import;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 
@@ -44,9 +45,13 @@ public static class DeviceLibraryRegistration
             sp.GetRequiredService<DeviceResourceStore>()));
 
         services.RemoveAll<INativeContentImport>();
-        services.AddSingleton<INativeContentImport>(sp => new DeviceContentImport(sp,
+        services.RemoveAll<DeviceContentImport>();
+        services.AddSingleton(sp => new DeviceContentImport(sp,
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             sp.GetRequiredService<ILoggerFactory>(), sp.GetService<IOwnerBoundNativeAiGateway>()));
+        services.AddSingleton<INativeContentImport>(sp => sp.GetRequiredService<DeviceContentImport>());
+        services.RemoveAll<IContentImportCommitter>();
+        services.AddSingleton<IContentImportCommitter, DeviceContentImportCommitter>();
         return services;
     }
 }

@@ -44,6 +44,7 @@ public static class CoreServiceExtensions
         
         // YouTube channel monitoring services
         services.AddSingleton<ChannelMonitorService>();
+        services.TryAddSingleton<IChannelMonitor>(sp => sp.GetRequiredService<ChannelMonitorService>());
         services.AddSingleton<VideoImportPipelineService>();
         services.AddSingleton<IVideoImportPipeline>(sp => sp.GetRequiredService<VideoImportPipelineService>());
         services.AddSingleton<NameGenerationService>();
@@ -76,6 +77,7 @@ public static class CoreServiceExtensions
         // Repositories
         services.AddSingleton<StoryRepository>();
         services.AddSingleton<UserProfileRepository>();
+        services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp => sp.GetRequiredService<UserProfileRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<DiaryEntryRepository>();
         services.AddSingleton<ConversationRepository>();
@@ -121,7 +123,9 @@ public static class CoreServiceExtensions
 
         // Content import
         services.AddScoped<IContentImportService, ContentImportService>();
+        services.TryAddSingleton<IContentImportCommitter, EfContentImportCommitter>();
         services.AddScoped<ITranscriptSentenceHarvestService, TranscriptSentenceHarvestService>();
+        services.TryAddScoped<SentenceStudio.Data.Stores.ITranscriptHarvestStore, SentenceStudio.Data.Stores.EfTranscriptHarvestStore>();
 
         // Shared ingest supporting services (cross-platform; queue is iOS-only, registered per head)
         services.AddSingleton<SharedIngestNotifier>();

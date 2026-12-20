@@ -73,8 +73,10 @@ public sealed class DeviceContentImport(
     }
 
     /// <summary>Marks rows whose term the owner already has (in a resource of theirs) or repeats earlier in the preview.</summary>
-    private async Task EnrichAsync(string owner, ContentImportPreview preview, CancellationToken cancellationToken)
+    public async Task EnrichAsync(string owner, ContentImportPreview preview, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(preview);
+        RequireOwner(owner);
         if (preview.Rows.Count == 0)
             return;
         var terms = preview.Rows.Select(row => (Row: row, Term: VocabularyDuplicatePolicy.NormalizeTargetTerm(row.TargetLanguageTerm)))

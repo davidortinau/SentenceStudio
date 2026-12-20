@@ -59,6 +59,7 @@ public class ContentImportServiceTests : IDisposable
         services.AddScoped<VocabularyProgressRepository>();
         services.AddScoped<ExampleSentenceRepository>();
         services.AddScoped<ContentImportService>();
+        services.AddScoped<IContentImportCommitter, EfContentImportCommitter>();
 
         _serviceProvider = services.BuildServiceProvider();
 
@@ -2259,7 +2260,7 @@ public class ContentImportServiceTests : IDisposable
         // Verify that failed rows produce structured log entries via ILogger.LogError.
         // We use a custom mock logger to capture calls.
         var logMessages = new List<(LogLevel Level, string Message)>();
-        var mockLogger = new Mock<ILogger<ContentImportService>>();
+        var mockLogger = new Mock<ILogger<EfContentImportCommitter>>();
         mockLogger
             .Setup(x => x.Log(
                 It.IsAny<LogLevel>(),
@@ -2279,7 +2280,8 @@ public class ContentImportServiceTests : IDisposable
         var aiService = sp.GetRequiredService<IAiService>();
         var fileSystem = sp.GetRequiredService<IFileSystemService>();
 
-        var service = new ContentImportService(sp, mockLogger.Object, aiService, fileSystem);
+        // The commit's logging is the committer's (the EF half of the import).
+        var service = new EfContentImportCommitter(sp, mockLogger.Object, sp.GetService<SentenceStudio.Abstractions.IPreferencesService>());
 
         var preview = new ContentImportPreview
         {

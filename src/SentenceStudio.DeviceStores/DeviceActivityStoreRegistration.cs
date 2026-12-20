@@ -30,6 +30,8 @@ public static class DeviceActivityStoreRegistration
         services.AddSingleton<IScenarioStore, Activities.DeviceScenarioStore>();
         services.RemoveAll<INumberDrillReadStore>();
         services.AddSingleton<INumberDrillReadStore, Activities.DeviceNumberDrillReadStore>();
+        services.RemoveAll<ITranscriptHarvestStore>();
+        services.AddSingleton<ITranscriptHarvestStore, Activities.DeviceTranscriptHarvestStore>();
         services.RemoveAll<IDataHealthProbe>();
         services.AddSingleton<IDataHealthProbe, Activities.DeviceDataHealthProbe>();
         services.RemoveAll<IConversationStore>();

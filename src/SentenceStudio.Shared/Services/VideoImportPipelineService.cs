@@ -21,6 +21,20 @@ public interface IVideoImportPipeline
     /// </summary>
     Task<SentenceStudio.Shared.Models.VideoImport> ImportFromUrlAsync(
         string videoUrl, string userProfileId, string? language = null);
+
+    /// <summary>The learner's imports, newest first.</summary>
+    Task<List<SentenceStudio.Shared.Models.VideoImport>> GetImportHistoryAsync(string userProfileId, int limit = 50);
+
+    Task RetryImportAsync(string importId, string userProfileId);
+
+    /// <summary>Marks the learner's imports stuck in progress as failed; how many.</summary>
+    Task<int> CleanupStaleImportsAsync(string userProfileId, TimeSpan? staleThreshold = null);
+
+    /// <summary>The learner's newest import of the video when it failed; null otherwise.</summary>
+    Task<SentenceStudio.Shared.Models.VideoImport?> GetFailedImportForVideoAsync(string videoId, string userProfileId);
+
+    /// <summary>Runs the import of a video the page described (a channel's video).</summary>
+    Task RunPipelineAsync(SentenceStudio.Shared.Models.VideoImport import);
 }
 
 /// <summary>

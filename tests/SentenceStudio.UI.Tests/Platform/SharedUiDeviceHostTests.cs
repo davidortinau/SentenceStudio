@@ -73,14 +73,6 @@ public sealed class SharedUiDeviceHostTests : IDisposable
     /// </summary>
     private static readonly HashSet<string> OpenGaps = new(StringComparer.Ordinal)
     {
-        "ChannelDetail itself",
-        "ChannelDetail.ChannelMonitorSvc",
-        "ChannelDetail.VideoImportPipelineSvc",
-        "ImportContent.ImportService",
-        "MediaImport itself",
-        "MediaImport.ChannelMonitorSvc",
-        "MediaImport.VideoImportPipelineSvc",
-        "Settings.TranscriptSentenceHarvestService"
     };
 
     private static string GapKey(string failure)

@@ -259,8 +259,7 @@ public sealed class NativeYouTubeImport(
     /// The shared ChannelMonitorService for its YouTube calls only (resolving a channel, listing
     /// its uploads): they read and write no database.
     /// </summary>
-    private ChannelMonitorService Channels() =>
-        new(services, loggers.CreateLogger<ChannelMonitorService>());
+    private YouTubeChannelLookup Channels() => new(loggers.CreateLogger<YouTubeChannelLookup>());
 
     private async Task<T> CallAsync<T>(string owner,
         Func<HttpClient, CancellationToken, Task<T>> call, CancellationToken cancellationToken)

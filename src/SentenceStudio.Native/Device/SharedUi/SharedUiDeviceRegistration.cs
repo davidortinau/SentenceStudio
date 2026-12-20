@@ -37,6 +37,15 @@ public static class SharedUiDeviceRegistration
         services.Replace(ServiceDescriptor.Singleton<ISyncService>(sp => sp.GetRequiredService<ActiveProfileDeviceSync>()));
         services.Replace(ServiceDescriptor.Singleton<IDevicePendingWrites>(sp =>
             sp.GetRequiredService<ActiveProfileDeviceSync>()));
+        // Channels and video imports live on the server (as on the native heads).
+        services.AddHttpClient(ApiYouTubeLibrary.HttpClientName, client =>
+        {
+            client.BaseAddress = endpoint;
+            client.Timeout = TimeSpan.FromSeconds(30);
+        }).AddHttpMessageHandler<SentenceStudio.Services.AuthenticatedHttpMessageHandler>();
+        services.Replace(ServiceDescriptor.Singleton<ApiYouTubeLibrary, ApiYouTubeLibrary>());
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Services.IChannelMonitor>(sp => sp.GetRequiredService<ApiYouTubeLibrary>()));
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Services.IVideoImportPipeline>(sp => sp.GetRequiredService<ApiYouTubeLibrary>()));
         services.AddHttpClient(ActiveProfileDeviceSync.HttpClientName, client =>
         {
             client.BaseAddress = endpoint;
@@ -79,6 +88,12 @@ public static class SharedUiDeviceRegistration
     internal static readonly Type[] EfTypes =
     [
         typeof(ApplicationDbContext),
+        typeof(SentenceStudio.Services.ChannelMonitorService),
+        typeof(SentenceStudio.Services.VideoImportPipelineService),
+        typeof(SentenceStudio.Services.EfContentImportCommitter),
+        typeof(SentenceStudio.Data.Stores.EfTranscriptHarvestStore),
+        typeof(SentenceStudio.Data.Stores.EfNumberDrillReadStore),
+        typeof(SentenceStudio.Data.Stores.EfDataHealthProbe),
         typeof(Microsoft.EntityFrameworkCore.DbContextOptions<ApplicationDbContext>),
         typeof(Microsoft.EntityFrameworkCore.DbContextOptions),
         typeof(UserProfileRepository),

@@ -215,9 +215,9 @@ else
 @code {
     [Parameter] public string? Id { get; set; }
     
-    [Inject] private ChannelMonitorService? ChannelMonitorSvc { get; set; }
+    [Inject] private IChannelMonitor? ChannelMonitorSvc { get; set; }
     [Inject] private IYouTubeImportService? ImportSvc { get; set; }
-    [Inject] private VideoImportPipelineService? VideoImportPipelineSvc { get; set; }
+    [Inject] private IVideoImportPipeline? VideoImportPipelineSvc { get; set; }
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;

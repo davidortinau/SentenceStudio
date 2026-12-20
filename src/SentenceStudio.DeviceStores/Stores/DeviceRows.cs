@@ -101,6 +101,16 @@ public static class DeviceRows
         LastReviewed = r.TimeOrNull("LastReviewed"),
     };
 
+    public static ExampleSentence ReadExampleSentence(SqliteDataReader r) => new()
+    {
+        Id = r.Str("Id"), VocabularyWordId = r.Str("VocabularyWordId"), LearningResourceId = r.StrOrNull("LearningResourceId"),
+        TargetSentence = r.Str("TargetSentence"), NativeSentence = r.StrOrNull("NativeSentence"),
+        AudioUri = r.StrOrNull("AudioUri"), IsCore = r.Bool("IsCore"), IsFlagged = r.Bool("IsFlagged"),
+        CreatedAt = r.Time("CreatedAt"), UpdatedAt = r.Time("UpdatedAt"), Source = (ExampleSentenceSource)r.Int("Source"),
+        Status = (ExampleSentenceStatus)r.Int("Status"), Register = (SpeechRegister)r.Int("Register"),
+        DifficultyLevel = r.IntOrNull("DifficultyLevel"), UserProfileId = r.StrOrNull("UserProfileId"),
+    };
+
     public static LearningResource ReadLearningResource(SqliteDataReader reader) => new()
     {
         Id = reader.Str("Id"),

@@ -282,8 +282,8 @@
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     
     // NEW: Services for channel monitoring
-    [Inject] private ChannelMonitorService? ChannelMonitorSvc { get; set; }
-    [Inject] private VideoImportPipelineService? VideoImportPipelineSvc { get; set; }
+    [Inject] private IChannelMonitor? ChannelMonitorSvc { get; set; }
+    [Inject] private IVideoImportPipeline? VideoImportPipelineSvc { get; set; }
 
     private enum Tab { Channels, SingleVideo, History }
     private Tab currentTab = Tab.Channels;

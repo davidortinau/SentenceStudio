@@ -90,3 +90,29 @@ public interface IDataHealthProbe
 {
     Task<DataHealthReport> CheckAsync(CancellationToken ct = default);
 }
+
+/// <summary>A learner's resource with a transcript, as the transcript sentence harvest reads it.</summary>
+public sealed record TranscriptHarvestResource(string Id, string? Title, string? Language, string Transcript);
+
+/// <summary>What the transcript sentence harvest reads and writes, for one learner.</summary>
+public interface ITranscriptHarvestStore
+{
+    Task<SentenceStudio.Shared.Models.UserProfile?> GetProfileAsync(string userId, CancellationToken ct);
+
+    /// <summary>The learner's resources with a transcript.</summary>
+    Task<List<TranscriptHarvestResource>> ListTranscriptResourcesAsync(string userId, CancellationToken ct);
+
+    /// <summary>The learner's own words in the resource.</summary>
+    Task<List<SentenceStudio.Shared.Models.VocabularyWord>> ListResourceWordsAsync(string userId, string resourceId, CancellationToken ct);
+
+    /// <summary>The sentences of the learner's words.</summary>
+    Task<List<SentenceStudio.Shared.Models.ExampleSentence>> ListExamplesForWordsAsync(
+        string userId, IReadOnlyCollection<string> wordIds, CancellationToken ct);
+
+    /// <summary>Keeps a transcript sentence as the word's reading example unless the word has it, the
+    /// resource gave the word its cap, or it is blank, too long or lacks the word; null when not kept.</summary>
+    Task<SentenceStudio.Shared.Models.ExampleSentence?> AddReadingSentenceIfNewAsync(
+        SentenceStudio.Shared.Models.VocabularyWord word, string? learningResourceId, string targetSentence,
+        string? nativeSentence, IReadOnlyCollection<SentenceStudio.Shared.Models.ExampleSentence> existingForWord,
+        SentenceStudio.Shared.Models.ExampleSentenceStatus status, int capPerWordPerResource, CancellationToken ct);
+}
