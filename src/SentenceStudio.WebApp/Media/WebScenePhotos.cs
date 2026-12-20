@@ -16,10 +16,13 @@ public static class WebScenePhotos
 
     public static IEndpointRouteBuilder MapScenePhotoRoute(this IEndpointRouteBuilder app)
     {
-        app.MapGet(RoutePrefix + "{id}", async (string id, IScenePhotoApi photos, CancellationToken cancellationToken) =>
+        app.MapGet(RoutePrefix + "{id}", async (string id, IScenePhotoApi photos, HttpResponse response,
+                CancellationToken cancellationToken) =>
             {
                 if (await photos.GetAsync(id, cancellationToken) is not { } photo)
                     return Results.NotFound();
+                // A photo's ID always names the same bytes; only this browser keeps it.
+                response.Headers.CacheControl = "private, max-age=86400";
                 return Results.File(photo.Content, photo.ContentType);
             })
             .RequireAuthorization();

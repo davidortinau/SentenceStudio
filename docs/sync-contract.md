@@ -175,7 +175,9 @@ first write when it is missing. Every client keeps a copy for offline use. Code:
   every such row of the learner. The server stores the photo and makes the learner's row with the
   `scene-photo:` URL, answering `{ "id", "url" }`; the device's row takes that URL and the file stays
   as the offline copy. The same upload again (an answer lost) finds the row and stores nothing more.
-  `409` (the ID is another learner's, or a link image's), `413` and `415` are final: the photo stays
+  `410` means the photo was stored before (that answer lost) and removed on another device since:
+  the device removes its row and file too. `409` (the ID is another learner's, or a link image's),
+  `413` and `415` are final: the photo stays
   on that device and is not sent again until the app starts again. `503` (no storage configured),
   any other failure, or no network leaves it queued for the next sync. A row removed on the device
   while its upload was on the way is queued as `sceneImage.delete`.

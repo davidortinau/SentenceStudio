@@ -143,6 +143,23 @@ public sealed class ScenePhotoEndpointsPostgresTests
             .Should().BeEquivalentTo([(web, true), (device, true)]);
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task A_photo_removed_on_another_device_is_not_made_again_by_a_late_resend()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("scenephoto_resend");
+        var a = Guid.NewGuid().ToString();
+        var photos = new InMemoryScenePhotoStore();
+        var id = Guid.NewGuid().ToString();
+        await UploadAsync(harness, photos, a, id, Png);
+        (await PushAsync(harness, photos, a, new SyncSceneImageDelete(id))).Status.Should().Be(SyncPushStatus.Applied);
+
+        (await UploadAsync(harness, photos, a, id, Png)).Status.Should().Be(StatusCodes.Status410Gone);
+
+        photos.Blobs.Should().BeEmpty();
+        await using var db = harness.NewContext();
+        (await db.SceneImages.CountAsync()).Should().Be(0);
+    }
+
     private static async Task<ScenePhotoEndpoints.UploadResult> UploadAsync(ApplicationOperationPostgresHarness harness,
         InMemoryScenePhotoStore photos, string owner, string id, byte[]? body)
     {

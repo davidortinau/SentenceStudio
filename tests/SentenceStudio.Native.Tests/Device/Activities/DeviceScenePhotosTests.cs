@@ -123,6 +123,21 @@ public sealed class DeviceScenePhotosTests : IDisposable
     }
 
     [Fact]
+    public async Task A_photo_the_server_says_was_removed_elsewhere_goes_here_too()
+    {
+        await _db.SeedLearnerAsync(Owner);
+        var (id, path) = await TakePhotoAsync();
+        var database = await _db.Databases.ForOwnerAsync(Owner, default);
+        _api.Answer = HttpStatusCode.Gone;
+
+        Assert.Equal(0, await _photos.UploadPendingAsync(database, _http, Token, Owner, default));
+
+        Assert.Null(await UrlAsync(id));
+        Assert.False(File.Exists(path));
+        Assert.Empty(await _db.OutboxAsync(Owner));
+    }
+
+    [Fact]
     public async Task Removing_a_stored_photo_queues_its_removal_and_a_photo_not_uploaded_yet_queues_nothing()
     {
         await _db.SeedLearnerAsync(Owner);

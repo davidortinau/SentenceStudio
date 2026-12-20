@@ -113,6 +113,9 @@ public static class ScenePhotoEndpoints
 
         if (await StoredAsync(db, id, cancellationToken) is { } stored)
             return Existing(stored, owner);
+        // Uploaded before, its answer lost, and removed on another device since: it stays removed.
+        if (await RemovedAsync(db, owner, id, cancellationToken))
+            return new UploadResult(StatusCodes.Status410Gone, Reason: "This photo was removed.");
 
         var url = ScenePhotos.Url(rowId, extension);
         await photos.WriteAsync(owner, ScenePhotos.FileName(rowId, extension), body,
@@ -148,6 +151,30 @@ public static class ScenePhotoEndpoints
             .Select(image => new { image.UserProfileId, image.Url })
             .SingleOrDefaultAsync(cancellationToken);
         return row is null ? null : (row.UserProfileId, row.Url);
+    }
+
+    /// <summary>True when the learner's row <paramref name="id"/> was removed (the deletion log).</summary>
+    private static async Task<bool> RemovedAsync(ApplicationDbContext db, string owner, string id,
+        CancellationToken cancellationToken)
+    {
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var select = new NpgsqlCommand(
+                """
+                SELECT 1 FROM "SyncDeletion"
+                WHERE "TableName" = 'SceneImage' AND "RowId" = @id AND "OwnerId" = @owner
+                LIMIT 1
+                """, connection);
+            select.Parameters.AddWithValue("id", id);
+            select.Parameters.AddWithValue("owner", owner);
+            return await select.ExecuteScalarAsync(cancellationToken) is not null;
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
     /// <summary>The learner's stored photo of row <paramref name="id"/>, or null.</summary>

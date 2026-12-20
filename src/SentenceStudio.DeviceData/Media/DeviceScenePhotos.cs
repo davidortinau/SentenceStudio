@@ -27,7 +27,8 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
 
     // Rows the server refused for good this run (the ID taken, a file it will not keep): not sent
     // again until the app starts again, so a refusal does not cost an upload on every sync.
-    private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _refused =
+        new(StringComparer.Ordinal);
 
     public string Root { get; } = root;
 
@@ -89,7 +90,15 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         }
         if (bytes.Length is 0 or > ScenePhotos.MaxBytes || ScenePhotos.DetectExtension(bytes) is null)
             return null;
-        await WriteAtomicAsync(path, bytes, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await WriteAtomicAsync(path, bytes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Shown now all the same; the next view downloads it again.
+            logger.LogWarning(ex, "A downloaded scene photo could not be kept on the device.");
+        }
         return bytes;
     }
 
@@ -116,7 +125,7 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         var uploaded = 0;
         foreach (var (id, url) in pending)
         {
-            if (_refused.Contains(id) || !Guid.TryParse(id, out _))
+            if (_refused.ContainsKey(id) || !Guid.TryParse(id, out _))
                 continue;
             if (FilePath(owner, url) is not { } path
                 || await ReadValidAsync(path, cancellationToken).ConfigureAwait(false) is not { } bytes)
@@ -137,7 +146,12 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
             }
             if (answer is null)
             {
-                _refused.Add(id);
+                _refused[id] = true;
+                continue;
+            }
+            if (ReferenceEquals(answer, Removed))
+            {
+                await DropRemovedAsync(database, id, url, path, cancellationToken).ConfigureAwait(false);
                 continue;
             }
             await AdoptAsync(database, owner, id, url, path, answer.Url, cancellationToken).ConfigureAwait(false);
@@ -146,8 +160,27 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         return uploaded;
     }
 
+    // The answer for a photo removed on another device after an earlier upload of it.
+    private static readonly ScenePhotoUploaded Removed = new(string.Empty, string.Empty);
+
     /// <summary>
-    /// The server's answer, or null when it refused this photo for good. Throws
+    /// A photo the server stored before (its answer lost) and the learner removed elsewhere since:
+    /// it goes here too, unless the row changed meanwhile.
+    /// </summary>
+    private async Task DropRemovedAsync(DeviceDatabase database, string id, string url, string path,
+        CancellationToken cancellationToken)
+    {
+        var dropped = await database.WriteAsync(async (connection, transaction) =>
+            await connection.ExecuteAsync(transaction, "DELETE FROM \"SceneImage\" WHERE \"Id\" = @id AND \"Url\" = @url",
+                cancellationToken, ("@id", id), ("@url", url)).ConfigureAwait(false) > 0,
+            cancellationToken).ConfigureAwait(false);
+        if (dropped)
+            DeleteQuietly(path);
+    }
+
+    /// <summary>
+    /// The server's answer, <see cref="Removed"/> when the photo was removed elsewhere, or null when
+    /// it refused this photo for good. Throws
     /// <see cref="HttpRequestException"/> for a failure worth trying again (5xx, 401, 429).
     /// </summary>
     private async Task<ScenePhotoUploaded?> PutAsync(HttpClient http, Func<CancellationToken, Task<string?>> token,
@@ -166,6 +199,8 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
         if (response.IsSuccessStatusCode)
             return await response.Content.ReadFromJsonAsync(SyncJson.Default.ScenePhotoUploaded, cancellationToken)
                 .ConfigureAwait(false) ?? throw new HttpRequestException("The photo upload had no answer.");
+        if (response.StatusCode == HttpStatusCode.Gone)
+            return Removed;
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict
             or HttpStatusCode.RequestEntityTooLarge or HttpStatusCode.UnsupportedMediaType)
         {
@@ -240,7 +275,8 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
     private static async Task WriteAtomicAsync(string path, byte[] bytes, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".part";
+        // Two views of the same photo may download it at once: each writes its own part file.
+        var temp = $"{path}.{Guid.NewGuid():N}.part";
         await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
         File.Move(temp, path, overwrite: true);
     }
