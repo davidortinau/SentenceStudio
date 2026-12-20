@@ -9,6 +9,35 @@ MAUI is not built with NativeAOT, so EF Core itself is not what forces the move;
 removes CoreSync, the merge rules and the old endpoints, and a MAUI install still on CoreSync would
 stop syncing then.
 
+## Status, 2026-12-19 (branch maui-device-layer, not pushed)
+
+The move is done on the branch; the sections below are the plan as written before it.
+
+- **Cut-over.** `SentenceStudioAppBuilder` registers `AddSharedUiDeviceData` (one SQLite database
+  per owner under `AppData/device/<owner>/device.sqlite`) and the v2 sync (`ActiveProfileDeviceSync`)
+  instead of `AddDataServices`, `AddSyncServices` and CoreSync. The old `sstudio.db3` is left on
+  the device, unread and not deleted. `MauiDeviceDataSourceContractTests` pins this.
+- **Composition.** The SharedUi device composition lives in `SentenceStudio.Native`
+  (`Device/SharedUi`); `SentenceStudio.MauiCompatibility` references Native. Nothing references
+  MauiCompatibility.
+- **Gates.** `SharedUiDeviceHostTests`: every `[Inject]` of every shared component resolves and
+  reaches no EF type (the open-gaps list is empty), and every service of ours the composition
+  registers resolves.
+- **First launch of an install signed in from before:** its device database has never pulled, so
+  `InitializeDatabaseAsync` marks the first sync as running and the router waits for it instead of
+  sending the learner to onboarding. The startup sync runs after the silent session restore.
+- **Server-owned features.** Channels and video imports go to `api/channels` and `api/imports`
+  (`ApiYouTubeLibrary`, no retries on its POSTs); `CleanupStaleImportsAsync` returns 0 because the
+  server owns import state. Custom conversation scenarios are read only on devices: saving one
+  throws instead of reporting it saved.
+- **Kept on EF:** the DEBUG migration-validation mode (`MigrationValidationOptions`) still uses
+  `AddMigrationValidationDataServices`; it validates the old database and is never on in Release.
+- **Left for later:** Shared and AppLib still reference the CoreSync packages (the server and the
+  validation mode use them); they go with phase 6.
+- **Ran:** the MAUI iOS head on an iPad simulator against an isolated stack: sign-in, full pull
+  (3,013 words), Home, Vocabulary, a quiz answer written locally and pushed (200, outbox empty),
+  restart with the row kept and the startup sync pulling.
+
 ## How MAUI reaches data today
 
 | Layer | What it uses | Where |
