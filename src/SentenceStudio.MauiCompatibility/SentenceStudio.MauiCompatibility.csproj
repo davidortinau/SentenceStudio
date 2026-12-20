@@ -12,6 +12,8 @@
   <!-- Transitional dependency of the frozen MAUI heads only. Never reference this from a server project. -->
   <ItemGroup>
     <ProjectReference Include="..\SentenceStudio.AppLib\SentenceStudio.AppLib.csproj" />
+    <!-- The device data layer and its shared-page composition (Device/SharedUi). -->
+    <ProjectReference Include="..\SentenceStudio.Native\SentenceStudio.Native.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" />
     <!-- Lifts every MAUI head's blazor.webview.js to the Components.Web version; see Directory.Packages.props. -->
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView" />

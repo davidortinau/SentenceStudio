@@ -12,6 +12,7 @@ using OpenTelemetry.Trace;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Theme;
+using SentenceStudio.Native.Device.SharedUi;
 #if DEBUG
 using System.Data;
 using Microsoft.Data.Sqlite;
@@ -23,6 +24,9 @@ namespace SentenceStudio;
 
 public static class SentenceStudioAppBuilder
 {
+    /// <summary>The device databases' folder under the app's data directory.</summary>
+    public const string DeviceDataFolder = "device";
+
     public static MauiAppBuilder UseSentenceStudioApp(this MauiAppBuilder builder)
     {
 #if DEBUG
@@ -107,67 +111,38 @@ public static class SentenceStudioAppBuilder
         // Speech and voice lists go through the API (/api/v1/speech/*) with the learner's token
         // (AddApiClients below), so the app carries no ElevenLabs key.
 
-        // --- CoreSync setup ---
-        var dbPath = Path.GetFullPath(databasePath);
-#if DEBUG
-        if (validationConnection is null)
-        {
-            builder.Services.AddDataServices(dbPath);
-        }
-        else
-        {
-            AddMigrationValidationDataServices(builder.Services, validationConnection);
-        }
-#else
-        builder.Services.AddDataServices(dbPath);
-#endif
-
-        // Use Aspire service discovery: "https+http://servicename" is resolved by
-        // MauiServiceDefaults → AddServiceDiscovery(). When launched from Aspire,
-        // env vars (services__api__https__0 etc.) override the config. When launched
-        // manually, the Services section in appsettings.json provides fallback URLs.
-        // CoreSync server is hosted on the API (not the separate 'web' service) so
-        // mobile clients can reach it through the existing dev tunnel / service discovery.
-        var syncServerUri = new Uri("https+http://api");
-        // Owner-checked sync: the server refuses sync without the
-        // signed-in learner's owner header, and this install's database is bound to one learner.
-#if DEBUG
-        if (validationConnection is null)
-        {
-            builder.Services.AddSyncServices(dbPath, syncServerUri);
-            builder.Services.AddOwnerCheckedSync();
-        }
-#else
-        builder.Services.AddSyncServices(dbPath, syncServerUri);
-        builder.Services.AddOwnerCheckedSync();
-#endif
-
         var apiBaseUri = new Uri("https+http://api");
 
         // Auth services — pass resolved API URI so AuthClient always has a BaseAddress
         builder.Services.AddAuthServices(builder.Configuration, apiBaseUri);
 
         builder.Services.AddApiClients(apiBaseUri);
+
+        // Data: one SQLite database per signed-in learner under AppData/device, written through
+        // the device stores and synced by sync v2 with the API (docs/maui-device-layer-plan.md).
+        // The old EF database file (Constants.DatabaseFilename) is left where it is, unread.
 #if DEBUG
         if (validationConnection is null)
         {
-            builder.Services.AddSingleton<SentenceStudio.Services.ISyncService, SentenceStudio.Services.SyncService>();
+            builder.Services.AddSharedUiDeviceData(
+                Path.Combine(FileSystem.AppDataDirectory, DeviceDataFolder), apiBaseUri);
         }
         else
         {
+            // Migration validation still applies the EF migrations to the given database.
+            AddMigrationValidationDataServices(builder.Services, validationConnection);
             builder.Services.AddSingleton<SentenceStudio.Services.ISyncService>(serviceProvider =>
                 new MigrationValidationSyncService(
                     serviceProvider,
                     validationConnection,
                     serviceProvider.GetRequiredService<ILogger<MigrationValidationSyncService>>()));
+            builder.Services.AddScoped<SentenceStudio.Repositories.MinimalPairRepository>();
+            builder.Services.AddScoped<SentenceStudio.Repositories.MinimalPairSessionRepository>();
         }
 #else
-        builder.Services.AddSingleton<SentenceStudio.Services.ISyncService, SentenceStudio.Services.SyncService>();
+        builder.Services.AddSharedUiDeviceData(
+            Path.Combine(FileSystem.AppDataDirectory, DeviceDataFolder), apiBaseUri);
 #endif
-
-        // Register Minimal Pair repositories
-        builder.Services.AddScoped<SentenceStudio.Repositories.MinimalPairRepository>();
-        builder.Services.AddScoped<SentenceStudio.Repositories.MinimalPairSessionRepository>();
 
         // Apply saved DisplayLanguage from UserProfile at MAUI launch (client only — single-user process).
         builder.Services.AddSingleton<IMauiInitializeService, LocalizationInitializer>();
@@ -293,40 +268,19 @@ public static class SentenceStudioAppBuilder
             }
         });
 
+        // The first sync once signed in; the device stores seed nothing (the reference content is
+        // read from the embedded seed, the built-in scenarios are added on first read).
         Task.Run(async () =>
         {
             try
             {
-                logger.LogDebug("Starting async database initialization");
                 var backgroundSyncService = app.Services.GetRequiredService<SentenceStudio.Services.ISyncService>();
-
-                await backgroundSyncService.InitializeDatabaseAsync();
-                logger.LogDebug("Database initialization complete");
-
-                var scenarioService = app.Services.GetRequiredService<SentenceStudio.Services.IScenarioService>();
-                await scenarioService.SeedPredefinedScenariosAsync();
-                logger.LogDebug("Conversation scenarios seeded");
-
-                // Seed Number drill content (NumberContext, NumberSubMode, NumberCounter rows from embedded JSON).
-                // Without this, the NumberDrill picker is empty on MAUI heads (only the Api seeds in Program.cs).
-                try
-                {
-                    using var seedScope = app.Services.CreateScope();
-                    var numberSeeder = seedScope.ServiceProvider.GetRequiredService<SentenceStudio.Services.Numbers.NumberContentSeeder>();
-                    await numberSeeder.SeedAsync("ko");
-                    logger.LogDebug("Number drill content seeded");
-                }
-                catch (Exception numEx)
-                {
-                    logger.LogWarning(numEx, "Number content seeding failed — NumberDrill picker may be empty");
-                }
-
                 await backgroundSyncService.TriggerSyncAsync();
-                logger.LogInformation("[CoreSync] Background sync completed successfully");
+                logger.LogInformation("[DeviceSync] Startup sync finished");
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "[CoreSync] Background sync failed");
+                logger.LogWarning(ex, "[DeviceSync] Startup sync failed");
             }
         });
 
@@ -340,11 +294,11 @@ public static class SentenceStudioAppBuilder
                     {
                         var connectivitySyncService = app.Services.GetRequiredService<SentenceStudio.Services.ISyncService>();
                         await connectivitySyncService.TriggerSyncAsync();
-                        logger.LogInformation("[CoreSync] Connectivity sync completed successfully");
+                        logger.LogInformation("[DeviceSync] Connectivity sync finished");
                     }
                     catch (Exception ex)
                     {
-                        logger.LogWarning(ex, "[CoreSync] Sync on connectivity failed");
+                        logger.LogWarning(ex, "[DeviceSync] Sync on connectivity failed");
                     }
                 });
             }
