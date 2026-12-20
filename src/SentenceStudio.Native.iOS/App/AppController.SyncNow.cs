@@ -50,7 +50,7 @@ internal sealed partial class AppController
         if (_disposed || boundary != _settingsSyncBoundary)
             return;
         _settingsSyncBusy = false;
-        _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now);
+        _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, monitor.Status.WaitingChanges);
         _logger?.LogInformation("Sync now from Settings ended {Outcome}.", outcome);
         Publish();
         if (outcome == NativeSyncOutcome.Confirmed)

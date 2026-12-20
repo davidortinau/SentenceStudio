@@ -5,6 +5,7 @@ using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Media;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.Stores;
+using SentenceStudio.Native.Device.Sync;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 
@@ -224,7 +225,10 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
                 _logger.LogInformation("Device sync stopped: the learner signed out or switched account.");
                 return SyncPass.OwnerChanged;
             }
-            _status?.Finished(owner, _online() == false ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
+            // What is still on the device for the notice to say: a failed sync leaves the outbox as it was.
+            var waiting = _status is null ? null
+                : await DeviceWaitingChanges.CountAsync(_databases, owner, _logger, CancellationToken.None).ConfigureAwait(false);
+            _status?.Finished(owner, _online() == false ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed, waiting);
             throw;
         }
         finally

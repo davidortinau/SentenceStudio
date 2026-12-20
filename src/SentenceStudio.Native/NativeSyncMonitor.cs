@@ -9,6 +9,8 @@ namespace SentenceStudio.Native;
 /// <summary>
 /// What is known about the signed-in owner's sync. <see cref="FailingSince"/> is the first
 /// failed attempt of the present run of failures; a confirmed sync ends the run.
+/// <see cref="WaitingChanges"/> is how many of the owner's changes were still queued on the device
+/// when the last failed attempt ended; null when unknown or nothing failed.
 /// </summary>
 public sealed record NativeSyncStatus(
     bool HasPendingWrites,
@@ -16,7 +18,8 @@ public sealed record NativeSyncStatus(
     NativeSyncOutcome? LastOutcome,
     DateTimeOffset? LastConfirmedAt,
     DateTimeOffset? FailingSince,
-    int FailedAttempts)
+    int FailedAttempts,
+    int? WaitingChanges = null)
 {
     public static NativeSyncStatus Idle { get; } = new(false, false, null, null, null, 0);
 }
@@ -63,6 +66,7 @@ public sealed class NativeSyncMonitor : IDisposable
     private readonly ILogger<NativeSyncMonitor> _logger;
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly Func<string, CancellationToken, Task<int?>> _waitingChanges;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _stopped;
     private readonly object _gate = new();
@@ -85,8 +89,11 @@ public sealed class NativeSyncMonitor : IDisposable
         IPreferencesService preferences,
         ILogger<NativeSyncMonitor> logger,
         TimeProvider? time = null,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        Func<string, CancellationToken, Task<int?>>? waitingChanges = null)
     {
+        // Without the device's outbox (a host with no device data) the count is unknown.
+        _waitingChanges = waitingChanges ?? ((_, _) => Task.FromResult<int?>(null));
         _pendingWrites = pendingWrites;
         _sync = sync;
         _userScope = userScope;
@@ -459,6 +466,21 @@ public sealed class NativeSyncMonitor : IDisposable
                 return NativeSyncOutcome.Unconfirmed;
             if (outcome == NativeSyncOutcome.Confirmed)
                 _pendingWrites.MarkConfirmedIfUnchanged(owner, revision);
+            // A failed attempt leaves the owner's outbox as it was: say how much of it waits.
+            int? waiting = null;
+            if (outcome != NativeSyncOutcome.Confirmed)
+            {
+                try
+                {
+                    waiting = await _waitingChanges(owner, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    return NativeSyncOutcome.Unconfirmed;
+                }
+            }
+            if (!IsCurrentOwner(owner))
+                return NativeSyncOutcome.Unconfirmed;
 
             var now = _time.GetUtcNow();
             lock (_gate)
@@ -473,7 +495,8 @@ public sealed class NativeSyncMonitor : IDisposable
                         LastOutcome = outcome,
                         LastConfirmedAt = now,
                         FailingSince = null,
-                        FailedAttempts = 0
+                        FailedAttempts = 0,
+                        WaitingChanges = null
                     }
                     : before with
                     {
@@ -481,7 +504,8 @@ public sealed class NativeSyncMonitor : IDisposable
                         Syncing = false,
                         LastOutcome = outcome,
                         FailingSince = before.FailingSince ?? now,
-                        FailedAttempts = before.FailedAttempts + 1
+                        FailedAttempts = before.FailedAttempts + 1,
+                        WaitingChanges = waiting
                     });
                 recorded = true;
             }

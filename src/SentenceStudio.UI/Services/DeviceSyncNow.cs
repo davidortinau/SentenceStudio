@@ -21,7 +21,7 @@ public sealed class DeviceSyncNow(
     private readonly IRemoteSyncCompletion? _completion =
         // The sync that waits for its own run and reports a failure (TriggerSyncAsync only logs it).
         services.GetService<DeviceSyncStatus>() is null ? null : services.GetService<ISyncService>() as IRemoteSyncCompletion;
-    private Task<string?>? _running;
+    private Task<SyncNowFailure?>? _running;
 
     public DeviceSyncStatus? Status { get; } = services.GetService<DeviceSyncStatus>();
 
@@ -41,10 +41,10 @@ public sealed class DeviceSyncNow(
 
     /// <summary>
     /// Runs one sync, or joins the one running. Returns null when it was confirmed (or nothing
-    /// could run), else the resource key of why it failed. A result that ended after another
-    /// learner signed in is not theirs, and is null.
+    /// could run), else why it failed and how many changes still wait. A result that ended after
+    /// another learner signed in is not theirs, and is null.
     /// </summary>
-    public Task<string?> RunAsync()
+    public Task<SyncNowFailure?> RunAsync()
     {
         if (_busy && _running is { } running)
             return running;
@@ -54,7 +54,7 @@ public sealed class DeviceSyncNow(
         return _running;
     }
 
-    private async Task<string?> RunOnceAsync(CancellationToken cancellationToken)
+    private async Task<SyncNowFailure?> RunOnceAsync(CancellationToken cancellationToken)
     {
         // Let the caller draw its busy state before the sync starts.
         await Task.Yield();
@@ -85,7 +85,11 @@ public sealed class DeviceSyncNow(
             if (!string.Equals(Owner, owner, StringComparison.Ordinal))
                 return null;
             if (!confirmed)
-                return SyncNowText.FailureKey(Status!.For(owner).LastOutcome == DeviceSyncOutcome.Offline);
+            {
+                var state = Status!.For(owner);
+                return SyncNowText.Failure(state.LastOutcome == DeviceSyncOutcome.Offline, state.WaitingChanges,
+                    DateTimeOffset.UtcNow);
+            }
             logger.LogInformation("Sync now confirmed.");
             await deviceSettings.ApplyAsync(cancellationToken);
             Synced?.Invoke();

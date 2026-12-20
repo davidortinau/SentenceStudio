@@ -301,6 +301,36 @@ study, the `SelfStudyRecent` row is in PostgreSQL, and Recent lists it once anot
 chosen; no console errors. Not run: the MAUI apps (Sync now on the MAUI path has only the tests
 above), the native heads on a simulator or device after the merge.
 
+## The sync notice says what is waiting (Captain, 2026-12-20)
+
+"Make the notice more specific." Since main syncs about 3 seconds after each write, an offline
+MAUI app fails a sync after every change, so the notice now says whether anything of the
+learner's is actually waiting to reach the server.
+
+- The count is the signed-in learner's rows in their own device database's `_sync_outbox`
+  (`DeviceOutbox.PendingCountAsync`, through `Native/Device/Sync/DeviceWaitingChanges`), taken
+  after each failed sync: by `ActiveProfileDeviceSync` into `DeviceSyncState.WaitingChanges` on
+  the MAUI apps, and by `NativeSyncMonitor` into `NativeSyncStatus.WaitingChanges` on iOS and
+  Android. A count that cannot be read is null (unknown), never a guessed zero.
+- The rule is shared (`SyncNoticeText.BodyKey` / `Body` / `Shows`, `SyncNowText.Failure`):
+  "Couldn't sync: you're offline." or "...the server isn't answering.", then "Nothing is waiting
+  to sync.", "1 change is waiting..." or "{0} changes are waiting and will sync when you're back
+  online / when the server answers." Korean counts with 건. Without a count the earlier wording
+  stays.
+- The notice shows only while something is waiting (or the count is unknown). With nothing
+  waiting no work is at risk, and the MAUI apps would otherwise warn an offline learner after
+  every sync attempt. On the native heads a notice already up is resolved ("Everything on this
+  device reached the server") when a failed attempt finds nothing waiting. Settings' Sync now
+  line says the same sentence, "Nothing is waiting to sync" included, on MAUI, iOS and Android.
+  Sync now stays on the notice.
+- Not changed: the line a native notice card shows after its own Sync now fails
+  (`NoticeRules.SyncResultKey`) keeps the short reason; the card's body above it has the count.
+- Tests: `DeviceSyncStatusTests` (Unit: 0, 1 and several, offline and server, English and Korean
+  from the real resources), `ActiveProfileDeviceSyncFirstSyncTests` (Native: the count is the
+  signed-in learner's only, with another learner's rows in both files), `NativeSyncNoticesTests`
+  and `NativeSyncNowTextTests` (Native), `DeviceSyncNowTests` (UI: notice and Settings line,
+  English and Korean, no notice with nothing waiting).
+
 ## Open checks
 
 - Android fixes never run on a device: Shadowing seek (dfecc9c9), quiz term with surrounding

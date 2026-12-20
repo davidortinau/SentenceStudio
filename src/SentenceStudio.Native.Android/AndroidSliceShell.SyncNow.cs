@@ -45,7 +45,8 @@ internal sealed partial class AndroidSliceShell
                 if (boundary != _settingsSyncBoundary)
                     return;
                 _settingsSyncBusy = false;
-                _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now);
+                _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now,
+                    monitor.Status.WaitingChanges);
                 // What came down may hold a setting changed on another device or by Sam.
                 if (outcome == NativeSyncOutcome.Confirmed && _tab == ShellTab.Settings)
                 {

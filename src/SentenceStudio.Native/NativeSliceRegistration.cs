@@ -35,7 +35,8 @@ public static class NativeSliceRegistration
             sp.GetRequiredService<INativeSyncReadiness>(),
             sp.GetRequiredService<DeviceUserScopeProvider>(),
             sp.GetRequiredService<IPreferencesService>(),
-            sp.GetRequiredService<ILogger<NativeSyncMonitor>>()));
+            sp.GetRequiredService<ILogger<NativeSyncMonitor>>(),
+            waitingChanges: WaitingChanges(sp)));
         // System notices (shown in Sam): the owner's store, and the rule that makes a sync
         // that keeps failing into a notice.
         services.TryAddSingleton<SentenceStudio.Native.Notices.NativeNoticeCenter>(sp =>
@@ -198,5 +199,18 @@ public static class NativeSliceRegistration
         }
 
         public void Dispose() => _timer.Dispose();
+    }
+
+    /// <summary>
+    /// The owner's queued changes in their device database, for the sync notice; null (unknown)
+    /// on a host without the device data layer.
+    /// </summary>
+    private static Func<string, CancellationToken, Task<int?>>? WaitingChanges(IServiceProvider services)
+    {
+        if (services.GetService<SentenceStudio.DeviceData.DeviceDatabases>() is not { } databases)
+            return null;
+        var logger = services.GetRequiredService<ILogger<NativeSyncMonitor>>();
+        return (owner, cancellationToken) =>
+            SentenceStudio.Native.Device.Sync.DeviceWaitingChanges.CountAsync(databases, owner, logger, cancellationToken);
     }
 }

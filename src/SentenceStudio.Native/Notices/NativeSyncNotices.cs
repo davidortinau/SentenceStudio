@@ -1,3 +1,4 @@
+using System.Globalization;
 using SentenceStudio.Native;
 using SentenceStudio.Services;
 
@@ -33,11 +34,19 @@ public sealed class NativeSyncNotices : IDisposable
             return;
         if (status.FailingSince is not null)
         {
-            if (status.FailedAttempts >= AnnounceAfterFailedAttempts)
+            if (status.FailedAttempts < AnnounceAfterFailedAttempts)
+                return;
+            // Said only while something waits (SyncNoticeText.Shows). With nothing left on the
+            // device (a screen's own sync sent it), everything reached the server: the notice is over.
+            if (SyncNoticeText.Shows(status.WaitingChanges))
                 _center.Raise(owner, WaitingKey, NativeNoticeKind.Sync, NativeNoticeSeverity.Warning,
                     SyncNoticeText.WaitingTitle,
-                    SyncNoticeText.WaitingBody(offline: status.LastOutcome == NativeSyncOutcome.Offline),
+                    SyncNoticeText.BodyKey(offline: status.LastOutcome == NativeSyncOutcome.Offline,
+                        status.WaitingChanges),
+                    status.WaitingChanges?.ToString(CultureInfo.InvariantCulture),
                     actions: [NativeNoticeAction.SyncNow]);
+            else
+                _center.Resolve(owner, WaitingKey, SyncNoticeText.SyncedTitle, SyncNoticeText.SyncedBody);
             return;
         }
         // Nothing is failing: a sync just confirmed, or nothing is pending at all. The second

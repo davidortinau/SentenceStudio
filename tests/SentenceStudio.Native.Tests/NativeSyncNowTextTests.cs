@@ -14,6 +14,7 @@ public sealed class NativeSyncNowTextTests
         NativeSyncNowText.LastSynced => "Last synced {0}",
         "NativeNotice_SyncFailedOffline" => "Could not sync: this device is offline.",
         "NativeNotice_SyncFailedServer" => "Could not sync: the server is not answering.",
+        "NativeNotice_SyncOfflineManyWaiting" => "Couldn't sync: you're offline. {0} changes are waiting.",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -39,6 +40,14 @@ public sealed class NativeSyncNowTextTests
     {
         Assert.Equal("Could not sync: this device is offline.", NativeSyncNowText.Caption(false,
             NativeSyncNowText.Failure(NativeSyncOutcome.Offline, Now), Now.AddHours(-1), Now, Chicago, Text));
+    }
+
+    [Fact]
+    public void Caption_SaysHowManyChangesWait_WhenTheMonitorCountedThem()
+    {
+        Assert.Equal("Couldn't sync: you're offline. 3 changes are waiting.", NativeSyncNowText.Caption(false,
+            NativeSyncNowText.Failure(NativeSyncOutcome.Offline, Now, waitingChanges: 3), null, Now, Chicago, Text));
+        Assert.Null(NativeSyncNowText.Failure(NativeSyncOutcome.Confirmed, Now, waitingChanges: 3));
     }
 
     [Fact]

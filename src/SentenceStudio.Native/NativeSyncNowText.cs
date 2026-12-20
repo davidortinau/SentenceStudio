@@ -18,9 +18,14 @@ public static class NativeSyncNowText
             ? null
             : SyncNowText.FailureKey(offline: outcome == NativeSyncOutcome.Offline);
 
-    /// <summary>The failure kept under the row, stamped with when it ended; null when confirmed.</summary>
-    public static SyncNowFailure? Failure(NativeSyncOutcome outcome, DateTimeOffset at) =>
-        FailureKey(outcome) is { } key ? new SyncNowFailure(key, at) : null;
+    /// <summary>
+    /// The failure kept under the row, stamped with when it ended, with how many changes still
+    /// wait (<see cref="SyncNowText.Failure"/>); null when confirmed.
+    /// </summary>
+    public static SyncNowFailure? Failure(NativeSyncOutcome outcome, DateTimeOffset at, int? waitingChanges = null) =>
+        outcome == NativeSyncOutcome.Confirmed
+            ? null
+            : SyncNowText.Failure(offline: outcome == NativeSyncOutcome.Offline, waitingChanges, at);
 
     /// <inheritdoc cref="SyncNowText.Caption"/>
     public static string? Caption(bool busy, SyncNowFailure? failure, DateTimeOffset? lastConfirmedAt,

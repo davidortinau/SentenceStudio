@@ -1,4 +1,6 @@
+using System.Globalization;
 using FluentAssertions;
+using SentenceStudio.Resources.Strings;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.UnitTests.Services;
@@ -86,6 +88,79 @@ public sealed class DeviceSyncStatusTests
             .Should().StartWith("Last synced ");
     }
 
+
+    [Theory]
+    [InlineData(true, 0, "NativeNotice_SyncOfflineNothingWaiting")]
+    [InlineData(true, 1, "NativeNotice_SyncOfflineOneWaiting")]
+    [InlineData(true, 3, "NativeNotice_SyncOfflineManyWaiting")]
+    [InlineData(false, 0, "NativeNotice_SyncServerNothingWaiting")]
+    [InlineData(false, 1, "NativeNotice_SyncServerOneWaiting")]
+    [InlineData(false, 12, "NativeNotice_SyncServerManyWaiting")]
+    public void TheNotice_SaysWhetherAnythingWaits_NoneOneOrSeveral(bool offline, int waiting, string key)
+    {
+        SyncNoticeText.BodyKey(offline, waiting).Should().Be(key);
+        SyncNowText.Failure(offline, waiting, DateTimeOffset.UnixEpoch)
+            .Should().Be(new SyncNowFailure(key, DateTimeOffset.UnixEpoch, waiting));
+    }
+
+    [Theory]
+    [InlineData(true, "NativeNotice_SyncWaitingOffline", "NativeNotice_SyncFailedOffline")]
+    [InlineData(false, "NativeNotice_SyncWaitingServer", "NativeNotice_SyncFailedServer")]
+    public void WithoutACount_TheWordsStayAsTheyWere(bool offline, string body, string failure)
+    {
+        SyncNoticeText.BodyKey(offline, null).Should().Be(body);
+        SyncNoticeText.Shows(null).Should().BeTrue("what waits is unknown, so it may be the learner's work");
+        SyncNowText.Failure(offline, null, DateTimeOffset.UnixEpoch)
+            .Should().Be(new SyncNowFailure(failure, DateTimeOffset.UnixEpoch));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(5, true)]
+    public void TheNotice_ShowsOnlyWhileSomethingWaits(int waiting, bool shows) =>
+        SyncNoticeText.Shows(waiting).Should().Be(shows);
+
+    [Theory]
+    [InlineData("en", true, 0, "Couldn't sync: you're offline. Nothing is waiting to sync.")]
+    [InlineData("en", true, 1, "Couldn't sync: you're offline. 1 change is waiting and will sync when you're back online.")]
+    [InlineData("en", true, 3, "Couldn't sync: you're offline. 3 changes are waiting and will sync when you're back online.")]
+    [InlineData("en", false, 0, "Couldn't sync: the server isn't answering. Nothing is waiting to sync.")]
+    [InlineData("en", false, 1, "Couldn't sync: the server isn't answering. 1 change is waiting and will sync when the server answers.")]
+    [InlineData("en", false, 4, "Couldn't sync: the server isn't answering. 4 changes are waiting and will sync when the server answers.")]
+    [InlineData("ko", true, 0, "동기화하지 못했습니다. 오프라인 상태입니다. 동기화를 기다리는 변경 사항이 없습니다.")]
+    [InlineData("ko", true, 1, "동기화하지 못했습니다. 오프라인 상태입니다. 변경 사항 1건이 대기 중이며, 다시 온라인이 되면 동기화됩니다.")]
+    [InlineData("ko", true, 3, "동기화하지 못했습니다. 오프라인 상태입니다. 변경 사항 3건이 대기 중이며, 다시 온라인이 되면 동기화됩니다.")]
+    [InlineData("ko", false, 0, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 동기화를 기다리는 변경 사항이 없습니다.")]
+    [InlineData("ko", false, 1, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 1건이 대기 중이며, 서버가 응답하면 동기화됩니다.")]
+    [InlineData("ko", false, 4, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 4건이 대기 중이며, 서버가 응답하면 동기화됩니다.")]
+    public void TheWords_ReadInEnglishAndKorean_InTheNoticeAndUnderSyncNow(
+        string language, bool offline, int waiting, string expected)
+    {
+        var culture = CultureInfo.GetCultureInfo(language);
+        string Text(string key) => LocalizationManager.Instance.GetString(key, culture);
+
+        SyncNoticeText.Body(offline, waiting, Text).Should().Be(expected);
+        var failedAt = new DateTimeOffset(2026, 12, 20, 18, 0, 0, TimeSpan.Zero);
+        SyncNowText.Caption(false, SyncNowText.Failure(offline, waiting, failedAt), null, failedAt,
+            TimeZoneInfo.Utc, Text).Should().Be(expected);
+    }
+
+    [Fact]
+    public void AFailure_RecordsWhatWaits_AndAConfirmedSyncForgetsIt()
+    {
+        var status = new DeviceSyncStatus();
+        status.Started(OwnerA);
+        status.Finished(OwnerA, DeviceSyncOutcome.Offline, waitingChanges: 3);
+        status.For(OwnerA).WaitingChanges.Should().Be(3);
+        status.For(OwnerB).WaitingChanges.Should().BeNull("another owner sees nothing of the first's");
+
+        status.Finished(OwnerA, DeviceSyncOutcome.Offline, waitingChanges: 4);
+        status.For(OwnerA).Should().Match<DeviceSyncState>(state => state.WaitingChanges == 4 && state.FailedAttempts == 2);
+
+        status.Finished(OwnerA, DeviceSyncOutcome.Confirmed);
+        status.For(OwnerA).WaitingChanges.Should().BeNull();
+    }
 
     private sealed class SteppedClock : TimeProvider
     {

@@ -147,6 +147,56 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
         Assert.NotNull(confirmed.LastConfirmedAt);
     }
 
+    // The sync notice says whether anything is waiting (Captain, 2026-12-20): the count is the
+    // signed-in learner's own queued changes, in their own database, and no one else's.
+
+    [Fact]
+    public async Task A_failed_sync_records_how_many_of_the_signed_in_learners_changes_wait_and_no_one_elses()
+    {
+        using var db = new DeviceTestDatabase();
+        for (var i = 0; i < 3; i++)
+            await QueueAsync(db, Owner, Owner);
+        // A row of another learner's in this learner's file is not theirs, nor are that learner's own.
+        await QueueAsync(db, Owner, DeviceTestDatabase.OwnerB);
+        for (var i = 0; i < 5; i++)
+            await QueueAsync(db, DeviceTestDatabase.OwnerB, DeviceTestDatabase.OwnerB);
+        var auth = new SwitchableAuth { SignedIn = true, Owner = Owner };
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, auth, new PullServer { Fail = true }, status, () => false);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncOutcome.Offline, status.For(Owner).LastOutcome);
+        Assert.Equal(3, status.For(Owner).WaitingChanges);
+        Assert.Null(status.For(DeviceTestDatabase.OwnerB).WaitingChanges);
+        Assert.Equal("NativeNotice_SyncOfflineManyWaiting",
+            SyncNoticeText.BodyKey(offline: true, status.For(Owner).WaitingChanges));
+    }
+
+    [Fact]
+    public async Task A_failed_sync_with_nothing_queued_records_that_nothing_waits()
+    {
+        using var db = new DeviceTestDatabase();
+        await QueueAsync(db, DeviceTestDatabase.OwnerB, DeviceTestDatabase.OwnerB);
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner }, new PullServer { Fail = true },
+            status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
+        Assert.Equal(0, status.For(Owner).WaitingChanges);
+        Assert.False(SyncNoticeText.Shows(status.For(Owner).WaitingChanges));
+    }
+
+    private static Task QueueAsync(DeviceTestDatabase db, string file, string owner) =>
+        db.ExecAsync(file,
+            """
+            INSERT INTO "_sync_outbox" ("ChangeId", "OwnerId", "Kind", "TableName", "RowId", "Data", "At")
+            VALUES (@change, @owner, 'Upsert', 'VocabularyWord', @row, '{}', '2026-12-20T18:00:00Z')
+            """,
+            ("@change", Guid.NewGuid().ToString()), ("@owner", owner), ("@row", Guid.NewGuid().ToString()));
+
     [Fact]
     public async Task A_sync_with_no_signed_in_learner_records_nothing()
     {
@@ -283,6 +333,9 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            // A failing server refuses a push as it does a pull (the tests that queue changes).
+            if (Fail && !request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
             Assert.EndsWith("/pull", request.RequestUri!.AbsolutePath);
             Interlocked.Increment(ref Pulls);
             var switched = DuringPull is not null;

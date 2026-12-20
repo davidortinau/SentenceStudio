@@ -92,6 +92,59 @@ public sealed class DeviceSyncNowTests
         Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse("a confirmed sync ends the notice");
     }
 
+    [Theory]
+    [InlineData(true, 3, "Couldn't sync: you're offline. 3 changes are waiting and will sync when you're back online.")]
+    [InlineData(true, 1, "Couldn't sync: you're offline. 1 change is waiting and will sync when you're back online.")]
+    [InlineData(false, 2, "Couldn't sync: the server isn't answering. 2 changes are waiting and will sync when the server answers.")]
+    public async Task AFailedSync_SaysHowManyChangesWait_UnderTheRowAndInTheNotice(bool offline, int waiting, string words)
+    {
+        var sync = new FakeDeviceSync { Fails = true, Offline = offline, Waiting = waiting };
+        await using var fixture = await MauiFixtureAsync(sync);
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var (noticeId, _) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await WaitIdleAsync(fixture);
+
+        Text(fixture, id, "settings-sync-caption").Should().Be(words);
+        fixture.Renderer.RenderedText(noticeId).Should().Contain("Changes waiting to sync").And.Contain(words);
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeTrue("Sync now stays on the notice");
+    }
+
+    [Theory]
+    [InlineData(true, "Couldn't sync: you're offline. Nothing is waiting to sync.")]
+    [InlineData(false, "Couldn't sync: the server isn't answering. Nothing is waiting to sync.")]
+    public async Task AFailedSync_WithNothingWaiting_IsSaidUnderTheRow_ButIsNoNotice(bool offline, string words)
+    {
+        var sync = new FakeDeviceSync { Fails = true, Offline = offline, Waiting = 0 };
+        await using var fixture = await MauiFixtureAsync(sync);
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var (noticeId, _) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await WaitIdleAsync(fixture);
+
+        Text(fixture, id, "settings-sync-caption").Should().Be(words);
+        Has(fixture, noticeId, "sync-notice-sync-now").Should().BeFalse("nothing of the learner's is at risk");
+    }
+
+    [Fact]
+    public async Task TheNotice_ReadsInKorean_WithTheCountOfChanges()
+    {
+        var sync = new FakeDeviceSync { Fails = true, Offline = true, Waiting = 3 };
+        await using var fixture = await MauiFixtureAsync(sync);
+        fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture("ko");
+        var (id, _) = await fixture.Renderer.RenderAsync<SettingsPage>();
+        var (noticeId, _) = await fixture.Renderer.RenderAsync<DeviceSyncNotice>();
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "settings-sync-now");
+        await WaitIdleAsync(fixture);
+
+        const string words = "동기화하지 못했습니다. 오프라인 상태입니다. 변경 사항 3건이 대기 중이며, 다시 온라인이 되면 동기화됩니다.";
+        Text(fixture, id, "settings-sync-caption").Should().Be(words);
+        fixture.Renderer.RenderedText(noticeId).Should().Contain("동기화 대기 중인 변경 사항").And.Contain(words);
+    }
+
     [Fact]
     public async Task AFailedSyncNow_GivesWay_WhenALaterBackgroundSyncConfirms()
     {
@@ -181,6 +234,8 @@ public sealed class DeviceSyncNowTests
         public IServiceProvider Services { get; set; } = default!;
         public bool Fails { get; set; }
         public bool Offline { get; set; }
+        /// <summary>The learner's changes still on the device after a failure, as the device sync counts them.</summary>
+        public int? Waiting { get; set; }
         public Func<ApplicationDbContext, Task>? OnSync { get; set; }
         public TaskCompletionSource Ran { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -193,7 +248,7 @@ public sealed class DeviceSyncNowTests
             await Task.Yield();
             if (Fails)
             {
-                status.Finished(owner, Offline ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed);
+                status.Finished(owner, Offline ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed, Waiting);
                 throw new HttpRequestException("Synthetic failure.");
             }
             if (OnSync is { } write)

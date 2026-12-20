@@ -53,8 +53,7 @@
             return;
         failure = null;
         var owner = SyncNow.Owner;
-        var failed = await SyncNow.RunAsync();
-        failure = failed is null ? null : new SyncNowFailure(failed, DateTimeOffset.UtcNow);
+        failure = await SyncNow.RunAsync();
         failureOwner = owner;
     }
 

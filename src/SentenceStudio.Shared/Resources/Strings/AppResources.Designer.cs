@@ -10057,6 +10057,60 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: you&apos;re offline. {0} changes are waiting and will sync when you&apos;re back online..
+        /// </summary>
+        internal static string NativeNotice_SyncOfflineManyWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncOfflineManyWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: you&apos;re offline. Nothing is waiting to sync..
+        /// </summary>
+        internal static string NativeNotice_SyncOfflineNothingWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncOfflineNothingWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: you&apos;re offline. {0} change is waiting and will sync when you&apos;re back online..
+        /// </summary>
+        internal static string NativeNotice_SyncOfflineOneWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncOfflineOneWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: the server isn&apos;t answering. {0} changes are waiting and will sync when the server answers..
+        /// </summary>
+        internal static string NativeNotice_SyncServerManyWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncServerManyWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: the server isn&apos;t answering. Nothing is waiting to sync..
+        /// </summary>
+        internal static string NativeNotice_SyncServerNothingWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncServerNothingWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t sync: the server isn&apos;t answering. {0} change is waiting and will sync when the server answers..
+        /// </summary>
+        internal static string NativeNotice_SyncServerOneWaiting {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncServerOneWaiting", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to This device is offline. What you did is saved here and will upload by itself when it can..
         /// </summary>
         internal static string NativeNotice_SyncWaitingOffline {

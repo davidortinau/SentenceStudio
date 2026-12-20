@@ -8,13 +8,16 @@ public enum DeviceSyncOutcome { Confirmed, Offline, Failed }
 /// <summary>
 /// What a device that syncs knows about the signed-in learner's last syncs. <see cref="FailingSince"/>
 /// is the first failure of the present run of failures; a confirmed sync ends the run.
+/// <see cref="WaitingChanges"/> is how many of the learner's changes were still on the device,
+/// not yet on the server, when the last failed sync ended; null when unknown.
 /// </summary>
 public sealed record DeviceSyncState(
     bool Syncing,
     DeviceSyncOutcome? LastOutcome,
     DateTimeOffset? LastConfirmedAt,
     DateTimeOffset? FailingSince,
-    int FailedAttempts)
+    int FailedAttempts,
+    int? WaitingChanges = null)
 {
     public static DeviceSyncState Idle { get; } = new(false, null, null, null, 0);
 }
@@ -49,15 +52,21 @@ public sealed class DeviceSyncStatus(TimeProvider? time = null)
     /// <summary>A run that ended with no outcome (cancelled): no longer syncing, nothing else known.</summary>
     public void Abandoned(string owner) => Update(owner, starts: false, state => state with { Syncing = false });
 
-    public void Finished(string owner, DeviceSyncOutcome outcome)
+    /// <param name="waitingChanges">For a failure: the owner's changes still waiting on the device, when counted.</param>
+    public void Finished(string owner, DeviceSyncOutcome outcome, int? waitingChanges = null)
     {
         var now = _time.GetUtcNow();
         Update(owner, starts: false, state => outcome == DeviceSyncOutcome.Confirmed
-            ? state with { Syncing = false, LastOutcome = outcome, LastConfirmedAt = now, FailingSince = null, FailedAttempts = 0 }
+            ? state with
+            {
+                Syncing = false, LastOutcome = outcome, LastConfirmedAt = now, FailingSince = null, FailedAttempts = 0,
+                WaitingChanges = null
+            }
             : state with
             {
                 Syncing = false, LastOutcome = outcome,
-                FailingSince = state.FailingSince ?? now, FailedAttempts = state.FailedAttempts + 1
+                FailingSince = state.FailingSince ?? now, FailedAttempts = state.FailedAttempts + 1,
+                WaitingChanges = waitingChanges
             });
     }
 
@@ -81,8 +90,9 @@ public sealed class DeviceSyncStatus(TimeProvider? time = null)
 
 /// <summary>
 /// A Settings Sync now that failed: why, and when, so a sync confirmed after it replaces it.
+/// <see cref="WaitingChanges"/> fills the {0} of <see cref="Key"/>'s text when it has one.
 /// </summary>
-public sealed record SyncNowFailure(string Key, DateTimeOffset At);
+public sealed record SyncNowFailure(string Key, DateTimeOffset At, int? WaitingChanges = null);
 
 /// <summary>
 /// The line under Settings' Sync now, the same on every client that has one: what is happening,
@@ -95,9 +105,18 @@ public static class SyncNowText
     public const string Syncing = "NativeNotice_Syncing";
     public const string LastSynced = "Settings_LastSynced";
 
-    /// <summary>The failure said for a sync that did not confirm.</summary>
+    /// <summary>The failure said for a sync that did not confirm, when nothing is known of what waits.</summary>
     public static string FailureKey(bool offline) =>
         offline ? "NativeNotice_SyncFailedOffline" : "NativeNotice_SyncFailedServer";
+
+    /// <summary>
+    /// The failure said for a sync that did not confirm, with how many changes are still waiting
+    /// (<see cref="SyncNoticeText.FailedBodyKey"/>); without a count, <see cref="FailureKey(bool)"/>.
+    /// </summary>
+    public static SyncNowFailure Failure(bool offline, int? waitingChanges, DateTimeOffset at) =>
+        waitingChanges is { } waiting
+            ? new SyncNowFailure(SyncNoticeText.FailedBodyKey(offline, waiting), at, waiting)
+            : new SyncNowFailure(FailureKey(offline), at);
 
     /// <param name="busy">A Sync now from Settings is running.</param>
     /// <param name="failure">The last Settings Sync now's failure, if it failed.</param>
@@ -110,7 +129,7 @@ public static class SyncNowText
             return text(Syncing);
         // A background sync confirmed after the failure answers it.
         if (failure is not null && !(lastConfirmedAt > failure.At))
-            return text(failure.Key);
+            return string.Format(CultureInfo.CurrentCulture, text(failure.Key), failure.WaitingChanges ?? 0);
         if (lastConfirmedAt is not { } confirmed)
             return null;
         var local = TimeZoneInfo.ConvertTime(confirmed, zone);
@@ -122,13 +141,47 @@ public static class SyncNowText
     }
 }
 
-/// <summary>The sync notice's words, the same on every client that shows one.</summary>
+/// <summary>
+/// The sync notice's words and when it shows, the same on every client that shows one: why the
+/// sync failed (offline, or the server) and whether anything of the learner's is still waiting
+/// on the device to reach the server.
+/// </summary>
 public static class SyncNoticeText
 {
     public const string WaitingTitle = "NativeNotice_SyncWaitingTitle";
     public const string SyncedTitle = "NativeNotice_SyncedTitle";
     public const string SyncedBody = "NativeNotice_SyncedBody";
 
+    /// <summary>The body when the waiting changes could not be counted.</summary>
     public static string WaitingBody(bool offline) =>
         offline ? "NativeNotice_SyncWaitingOffline" : "NativeNotice_SyncWaitingServer";
+
+    /// <summary>
+    /// "Couldn't sync", why, and how many changes wait: none, one, or several (the text's {0}).
+    /// </summary>
+    public static string FailedBodyKey(bool offline, int waitingChanges) => (offline, waitingChanges) switch
+    {
+        (true, <= 0) => "NativeNotice_SyncOfflineNothingWaiting",
+        (true, 1) => "NativeNotice_SyncOfflineOneWaiting",
+        (true, _) => "NativeNotice_SyncOfflineManyWaiting",
+        (false, <= 0) => "NativeNotice_SyncServerNothingWaiting",
+        (false, 1) => "NativeNotice_SyncServerOneWaiting",
+        (false, _) => "NativeNotice_SyncServerManyWaiting",
+    };
+
+    /// <summary>The notice's body key: with a count, <see cref="FailedBodyKey"/>; without, <see cref="WaitingBody"/>.</summary>
+    public static string BodyKey(bool offline, int? waitingChanges) =>
+        waitingChanges is { } waiting ? FailedBodyKey(offline, waiting) : WaitingBody(offline);
+
+    /// <summary>The notice's body, its count filled in.</summary>
+    public static string Body(bool offline, int? waitingChanges, Func<string, string> text) =>
+        string.Format(CultureInfo.CurrentCulture, text(BodyKey(offline, waitingChanges)), waitingChanges ?? 0);
+
+    /// <summary>
+    /// A failed sync is a notice only while something is waiting to reach the server (or the
+    /// count is unknown): with nothing waiting no work is at risk, and the device tries again
+    /// after every change, so an offline learner who only reads would otherwise be told again and
+    /// again. Settings' Sync now still says it ("Nothing is waiting to sync").
+    /// </summary>
+    public static bool Shows(int? waitingChanges) => waitingChanges is not 0;
 }

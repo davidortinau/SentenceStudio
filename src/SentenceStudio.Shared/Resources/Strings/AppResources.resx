@@ -6944,6 +6944,28 @@ For example: {0} ...</value>
   <data name="NativeNotice_SyncFailedServer" xml:space="preserve">
     <value>Could not sync: the server is not answering.</value>
   </data>
+  <data name="NativeNotice_SyncOfflineNothingWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. Nothing is waiting to sync.</value>
+  </data>
+  <data name="NativeNotice_SyncOfflineOneWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. {0} change is waiting and will sync when you're back online.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncOfflineManyWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. {0} changes are waiting and will sync when you're back online.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncServerNothingWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. Nothing is waiting to sync.</value>
+  </data>
+  <data name="NativeNotice_SyncServerOneWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. {0} change is waiting and will sync when the server answers.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncServerManyWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. {0} changes are waiting and will sync when the server answers.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
   <data name="NativeCommon_ConnectionInterrupted" xml:space="preserve">
     <value>The connection was interrupted before this finished loading. Tap Retry to load it again.</value>
   </data>
