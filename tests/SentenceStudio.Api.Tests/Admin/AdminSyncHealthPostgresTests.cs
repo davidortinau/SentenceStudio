@@ -58,6 +58,41 @@ public sealed class AdminSyncHealthPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_hidden_words_answers_are_still_counted_as_the_learners_history()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("synchealth_hidden");
+        var learner = Guid.NewGuid().ToString();
+        var word = Guid.NewGuid().ToString();
+        await using (var seed = harness.NewContext())
+        {
+            seed.UserProfiles.Add(new UserProfile { Id = learner, Name = "One" });
+            seed.VocabularyWords.Add(new VocabularyWord { Id = word, UserProfileId = learner, TargetLanguageTerm = "t", NativeLanguageTerm = "n", CreatedAt = Monday, UpdatedAt = Monday });
+            await seed.SaveChangesAsync();
+            var progress = new VocabularyProgress { Id = Guid.NewGuid().ToString(), VocabularyWordId = word, UserId = learner, UpdatedAt = Monday };
+            seed.VocabularyProgresses.Add(progress);
+            await seed.SaveChangesAsync();
+            seed.VocabularyLearningContexts.AddRange(
+                new VocabularyLearningContext { Id = Guid.NewGuid().ToString(), VocabularyProgressId = progress.Id, UpdatedAt = Monday },
+                new VocabularyLearningContext { Id = Guid.NewGuid().ToString(), VocabularyProgressId = progress.Id, UpdatedAt = Monday.AddHours(1) });
+            await seed.SaveChangesAsync();
+        }
+        await using (var hide = harness.NewContext())
+        {
+            await using var transaction = await hide.Database.BeginTransactionAsync();
+            await SentenceStudio.Data.HiddenRows.HideWordAsync(hide, learner, word, Monday.AddDays(1), CancellationToken.None);
+            await transaction.CommitAsync();
+        }
+
+        await using var db = harness.NewContext();
+        var tables = await AdminSyncHealthReader.ReadTablesAsync(db, learner, CancellationToken.None);
+        long Count(string t) => tables.Single(x => x.Table == t).RowCount!.Value;
+        Count("VocabularyWord").Should().Be(0);
+        Count("VocabularyProgress").Should().Be(0);
+        Count("VocabularyLearningContext").Should().Be(2);
+        tables.Single(x => x.Table == "VocabularyLearningContext").NewestChangeUtc.Should().Be(Monday.AddHours(1));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task The_device_sync_records_are_read_for_the_learner_only()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("syncrecords");

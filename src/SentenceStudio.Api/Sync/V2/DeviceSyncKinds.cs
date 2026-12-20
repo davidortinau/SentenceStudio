@@ -725,7 +725,9 @@ public static partial class DeviceSyncEndpoints
 
     /// <summary>
     /// The row's reference columns point at the learner's own rows: a reference to another
-    /// learner's row, or to none, refuses the change.
+    /// learner's row, or to none, refuses the change. Unless the learner deleted the row it points
+    /// at, the refusal keeps the device's row (<see cref="Refusal.KeepDeviceRow"/>): the parent may
+    /// not have reached the server yet, and whether another learner holds that ID is not told.
     /// </summary>
     private static async Task<Refusal?> ReferenceRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string owner, IReadOnlyList<DeviceSyncTables.Reference>? references, JsonElement fields,
@@ -738,9 +740,27 @@ public static partial class DeviceSyncEndpoints
             if (value.ValueKind != JsonValueKind.String
                 || !await OwnsAllAsync(connection, transaction, owner, reference.Table, [value.GetString()!],
                     cancellationToken))
-                return new Refusal($"{reference.Column} does not name one of this learner's {reference.Table} rows.");
+                return new Refusal($"{reference.Column} does not name one of this learner's {reference.Table} rows.",
+                    KeepDeviceRow: value.ValueKind == JsonValueKind.String
+                        && !await DeletedByAsync(connection, transaction, owner, reference.Table, value.GetString()!,
+                            cancellationToken));
         }
         return null;
+    }
+
+    /// <summary>Whether the newest deletion of the row (the deletion log, AddSyncDeletionLog) was this learner's.</summary>
+    private static async Task<bool> DeletedByAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, string tableName, string id, CancellationToken cancellationToken)
+    {
+        await using var select = new NpgsqlCommand(
+            """
+            SELECT "OwnerId" FROM "SyncDeletion"
+            WHERE "TableName" = @table AND "RowId" = @id ORDER BY "Id" DESC LIMIT 1
+            """, connection, transaction);
+        select.Parameters.AddWithValue("table", tableName);
+        select.Parameters.AddWithValue("id", id);
+        return await select.ExecuteScalarAsync(cancellationToken) is string deletedFor
+            && string.Equals(deletedFor, owner, StringComparison.Ordinal);
     }
 
     private static async Task<bool> OwnsAllAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,

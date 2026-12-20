@@ -102,7 +102,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 
 builder.Services.AddHttpContextAccessor();
 
-// Identity cookie auth — ApplicationDbContext is registered below via AddDataServices.
+// Identity cookie auth — ApplicationDbContext is registered above (AddNpgsqlDbContext).
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
     // Single source of truth shared with the API and every client checklist.

@@ -32,7 +32,10 @@ public sealed class DeviceSyncClient(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, HashSet<string>> _columns = new(StringComparer.Ordinal);
 
-    /// <summary>Push, then pull. One sync at a time; a second caller waits for the first.</summary>
+    /// <summary>
+    /// Push, then pull, then (once) queue and push the rows kept before their table synced. One
+    /// sync at a time; a second caller waits for the first.
+    /// </summary>
     public async Task<DeviceSyncResult> SyncAsync(string ownerId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
@@ -46,6 +49,15 @@ public sealed class DeviceSyncClient(
                     .ConfigureAwait(false);
             var (pushed, refused) = await PushCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
             var (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            // Rows kept before their table synced go once, after the pull brought the server's
+            // copies of those it holds (DeviceSyncBackfill).
+            if (await DeviceSyncBackfill.PendingAsync(database, cancellationToken).ConfigureAwait(false)
+                && await DeviceSyncBackfill.QueueAsync(database, ownerId, cancellationToken).ConfigureAwait(false) > 0)
+            {
+                var (more, moreRefused) = await PushCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+                pushed += more;
+                refused += moreRefused;
+            }
             var result = new DeviceSyncResult(pushed, refused, pulled, position, clock.Elapsed);
             logger.LogInformation(
                 "Device sync: pushed {Pushed} ({Refused} refused), pulled {Pulled} rows, position {Position}, {Elapsed} ms",

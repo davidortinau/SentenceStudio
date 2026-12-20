@@ -103,8 +103,9 @@ public static class ScenePhotoEndpoints
     internal static async Task<UploadResult> UploadAsync(ApplicationDbContext db, IScenePhotoStore photos,
         string owner, string id, byte[]? body, ILogger logger, CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(id, out var rowId))
-            return new UploadResult(StatusCodes.Status400BadRequest, Reason: "A photo's ID is its row's GUID.");
+        if (!ScenePhotos.TryParseId(id, out var rowId))
+            return new UploadResult(StatusCodes.Status400BadRequest,
+                Reason: "A photo's ID is its row's GUID, lowercase with dashes.");
         if (body is null)
             return new UploadResult(StatusCodes.Status413PayloadTooLarge, Reason: "The photo is larger than 8 MB.");
         if (body.Length == 0 || ScenePhotos.DetectExtension(body) is not { } extension)
@@ -209,7 +210,8 @@ public static class ScenePhotoEndpoints
     internal static async Task RemovePhotoAsync(IScenePhotoStore? photos, string owner, string id, ILogger logger,
         CancellationToken cancellationToken)
     {
-        if (photos is null || !Guid.TryParse(id, out var rowId))
+        // Another spelling of an ID names another row, never this photo's file.
+        if (photos is null || !ScenePhotos.TryParseId(id, out var rowId))
             return;
         try
         {

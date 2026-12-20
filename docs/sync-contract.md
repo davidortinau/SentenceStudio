@@ -25,7 +25,9 @@ What a pull brings replaces the device's copy, except a row the device still has
 
 ## Sync round
 
-Push first, then pull, one round at a time per device database.
+Push first, then pull, one round at a time per device database. Once per device database, after
+the pull, the rows it kept before their table synced are queued and pushed ("Rows kept before
+sync" below).
 
 ### `POST /api/sync/v2/push`
 
@@ -89,6 +91,12 @@ Answer, one result per change in the same order:
   matching row). The device removes every answered change from its outbox, refused ones included,
   and puts `current` and `rows` in place of its own copies, so a refused edit does not linger on the
   device. A change with no answer stays queued.
+- A row that points at a row the server does not hold for this learner (a message whose
+  conversation is not there) is refused. When the learner deleted that row (the deletion log names
+  them), `current` is as above, so the device removes its copy. Otherwise the parent may still be
+  on its way (queued after the child, or by an older build), so a refused change whose row the
+  server does not hold either carries no `current`: the device keeps its row, and sends it again
+  once the parent has arrived. Whether another learner holds that ID is not told.
 - A value the database rejects (PostgreSQL SQL state class 22 or 23: wrong type, NOT NULL, unique,
   foreign key) refuses that change only; the rest of the batch still applies.
 - A server error (HTTP 5xx, a timeout) answers nothing: everything stays queued and is sent again
@@ -189,7 +197,9 @@ first write when it is missing. Every client keeps a copy for offline use. Code:
 (device).
 
 - **A photo's row.** `SceneImage.Url` is `scene-photo:{id:N}.{ext}`: the row's ID without dashes and
-  the format's extension. PNG, JPEG, GIF and WebP, told by their first bytes; at most 8 MB.
+  the format's extension. The ID is the GUID as `Guid.ToString()` writes it (lowercase, with
+  dashes); an upload under any other spelling is refused (`400`), and a removal under one leaves
+  every photo alone, since it would name another row but the same file. PNG, JPEG, GIF and WebP, told by their first bytes; at most 8 MB.
 - **Taking one on a device.** The device writes the file as `{id:N}.{ext}` in
   `{AppData}/SceneImages/{owner:N}/` and a row with `native-scene-image:{id:N}.{ext}`; nothing goes
   in the outbox, and the row stays on the device (a pull never removes it) until the upload.
@@ -354,6 +364,18 @@ the server's time in `SyncFieldTime` for a changed profile or word field and for
 removed outside the device sync. The push turns them off for its own transaction
 (`set_config('sentencestudio.device_sync', 'on', true)`) and records the device's times itself.
 
+### Rows kept before sync
+
+Conversations stayed on the device before they synced, so the server never heard of them, and a
+message sent in one now would be refused. Device schema script 003 (`_sync_backfill`) lists the
+conversations the device holds at the upgrade (rowids up to the largest then). After the next pull,
+`DeviceSyncBackfill` queues each of the learner's listed conversations, then every message of
+those conversations (one sent since the upgrade included), as `row.upsert`, in batches of 500
+rows each in its own write, and pushes them; the list is emptied as it goes, so it happens once
+and a sync stopped halfway goes on where it stopped. After the pull, a row the server already
+holds goes back as the server has it; a conversation the server deleted is refused and removed.
+Rows of another owner, or of none, stay as they are.
+
 On the device: a refused `vocabulary.mark` for a word the server holds no progress for removes the
 row the mark made there (and its stage change), unless an answer to the word is still queued; a pull
 that removes a word removes the progress and stage changes the device calculated for it offline
@@ -377,6 +399,10 @@ Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
 `tests/SentenceStudio.Native.Tests/Device/Quiz/DeviceLearnerWritesTests.cs` (Mark Known, the
 photo-text choice and the starter skill on the device),
 `tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).
+Rows kept before sync: `tests/SentenceStudio.Native.Tests/Device/Activities/DeviceConversationBackfillTests.cs`,
+`DeviceSyncPostgresTests.A_message_whose_conversation_has_not_arrived_is_refused_without_removing_the_devices_copy`
+and `ConversationSyncTests.Conversations_kept_before_sync_reach_the_server_when_one_is_continued_after_the_upgrade`.
+
 `tests/SentenceStudio.Sync.Simulation.Tests`: the seeded run (conversation steps among the others),
 `ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
 device's older offline edit against the web's later one), `KnownWordMarkSyncTests` (marks against

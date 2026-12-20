@@ -99,6 +99,35 @@ public sealed class ScenePhotoEndpointsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task Only_the_lowercase_dashed_form_of_an_id_is_a_photos_id_so_one_photo_has_one_row()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("scenephoto_idcase");
+        var a = Guid.NewGuid().ToString();
+        var photos = new InMemoryScenePhotoStore();
+        var id = Guid.NewGuid();
+
+        foreach (var other in new[] { id.ToString("D").ToUpperInvariant(), id.ToString("N"), id.ToString("B") })
+            (await UploadAsync(harness, photos, a, other, Png)).Status.Should().Be(StatusCodes.Status400BadRequest);
+        photos.Blobs.Should().BeEmpty();
+        (await UploadAsync(harness, photos, a, id.ToString(), Png)).Status.Should().Be(StatusCodes.Status200OK);
+        photos.Blobs.Should().ContainSingle();
+
+        // A removal under another spelling names no row of the learner's and leaves the photo.
+        await using (var db = harness.NewContext())
+            (await ScenePhotoEndpoints.DeleteAsync(db, photos, a, id.ToString("D").ToUpperInvariant(),
+                NullLogger.Instance, CancellationToken.None)).Should().BeTrue();
+        (await PushAsync(harness, photos, a, new SyncSceneImageDelete(id.ToString("N"))))
+            .Status.Should().Be(SyncPushStatus.Applied);
+        photos.Blobs.Should().ContainSingle();
+        await using (var db = harness.NewContext())
+            (await db.SceneImages.Select(image => image.Id).ToListAsync()).Should().Equal(id.ToString());
+
+        (await PushAsync(harness, photos, a, new SyncSceneImageDelete(id.ToString())))
+            .Status.Should().Be(SyncPushStatus.Applied);
+        photos.Blobs.Should().BeEmpty();
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task A_link_image_under_the_same_id_is_not_turned_into_a_photo()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("scenephoto_link");

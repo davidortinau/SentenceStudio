@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Api.Sync.V2;
 using SentenceStudio.Contracts.Sync;
+using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Activities;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -180,6 +181,110 @@ public sealed class ConversationSyncTests(SyncSimulationTests.Server server) : I
             }
             foreach (var device in new[] { phone, tablet })
                 Assert.Equal(0, await device.PendingAsync());
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// A device that kept conversations before they synced (the build before conversations synced
+    /// queued nothing for them) upgrades, and the learner continues an older one before the first
+    /// sync: the server refuses the message without removing it (its conversation is not there
+    /// yet), the upgrade queues the older conversations and their messages, and everything reaches
+    /// the server and the learner's other device with nothing deleted on the phone.
+    /// </summary>
+    [SimulationFact]
+    public async Task Conversations_kept_before_sync_reach_the_server_when_one_is_continued_after_the_upgrade()
+    {
+        var owner = Guid.NewGuid().ToString();
+        var folder = Path.Combine(Path.GetTempPath(), "ss-sync-simulation", $"conversation-upgrade-{Guid.NewGuid():N}");
+        await server.SeedLearnerAsync(owner, 3);
+        using var phone = server.Device("phone", owner, folder);
+        using var tablet = server.Device("tablet", owner, folder);
+        try
+        {
+            // One the server holds already (the web's), on the phone by a pull.
+            var fromWeb = Guid.NewGuid().ToString();
+            await using (var db = server.Harness.NewContext())
+            {
+                db.Conversations.Add(new Conversation
+                {
+                    Id = fromWeb, UserProfileId = owner, Language = "Korean", CreatedAt = DateTime.UtcNow.AddDays(-2),
+                });
+                db.ConversationChunks.Add(new ConversationChunk
+                {
+                    Id = Guid.NewGuid().ToString(), ConversationId = fromWeb, UserProfileId = owner, Author = "AI",
+                    Role = ConversationRole.Assistant, Text = "어서 오세요", SentTime = DateTime.UtcNow.AddDays(-2),
+                    Comprehension = 0,
+                });
+                await db.SaveChangesAsync();
+            }
+            await phone.SyncAsync();
+
+            // Two kept on the phone alone, as the build before this one left them: nothing queued.
+            var older = new[] { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
+            var database = await phone.Databases.ForOwnerAsync(owner, default);
+            var day = DateTime.UtcNow.AddDays(-1);
+            await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+                """
+                INSERT INTO "Conversation" ("Id", "CreatedAt", "Language", "UserProfileId")
+                VALUES (@a, @day, 'Korean', @owner), (@b, @day, 'Korean', @owner);
+                INSERT INTO "ConversationChunk" ("Id", "SentTime", "Author", "ConversationId", "Role", "Text",
+                    "Comprehension", "UserProfileId")
+                VALUES (@a1, @day, 'Me', @a, 0, '커피 주세요', 70, @owner),
+                       (@a2, @later, 'AI', @a, 1, '네, 잠시만요', 0, @owner),
+                       (@b1, @day, 'Me', @b, 0, '안녕하세요', 0, @owner);
+                """, default, ("@a", older[0]), ("@b", older[1]), ("@day", day), ("@later", day.AddSeconds(5)),
+                ("@owner", owner), ("@a1", Guid.NewGuid().ToString()), ("@a2", Guid.NewGuid().ToString()),
+                ("@b1", Guid.NewGuid().ToString())), default);
+            await using (var file = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database.Path}"))
+            {
+                await file.OpenAsync();
+                await using var command = file.CreateCommand();
+                command.CommandText = "DROP TABLE \"_sync_backfill\"; PRAGMA user_version = 2;";
+                await command.ExecuteNonQueryAsync();
+            }
+            Assert.Equal(0, await phone.PendingAsync());
+
+            // The upgrade; the learner continues the older conversation before any sync.
+            phone.Restart();
+            var phoneStore = Store(phone, owner);
+            var resumed = SentenceStudio.Services.ConversationTranscript.Resume(
+                (await phoneStore.GetConversationAsync(older[0]))!);
+            Assert.True(await resumed.SaveAsync(phoneStore, Chunk("또 왔어요", ConversationRole.User),
+                Chunk("반가워요", ConversationRole.Assistant)));
+
+            await phone.SyncAsync();
+            await tablet.SyncAsync();
+
+            var expected = new[] { "커피 주세요", "네, 잠시만요", "또 왔어요", "반가워요" };
+            Assert.Equal(expected, (await phoneStore.GetConversationChunksAsync(older[0])).Select(c => c.Text));
+            Assert.Equal(["안녕하세요"], (await phoneStore.GetConversationChunksAsync(older[1])).Select(c => c.Text));
+            Assert.Single(await phoneStore.GetConversationChunksAsync(fromWeb));
+            Assert.Equal(0, await phone.PendingAsync());
+            await using (var db = server.Harness.NewContext())
+            {
+                Assert.Equal(new[] { fromWeb, older[0], older[1] }.Order(),
+                    (await db.Conversations.Where(c => c.UserProfileId == owner).Select(c => c.Id).ToListAsync()).Order());
+                Assert.Equal(expected, await db.ConversationChunks.Where(c => c.ConversationId == older[0])
+                    .OrderBy(c => c.SentTime).Select(c => c.Text).ToListAsync());
+                Assert.Equal(70, (await db.ConversationChunks.SingleAsync(c => c.Text == "커피 주세요"
+                    && c.ConversationId == older[0])).Comprehension);
+                Assert.Equal(1, await db.ConversationChunks.CountAsync(c => c.ConversationId == older[1]));
+                Assert.Equal(1, await db.ConversationChunks.CountAsync(c => c.ConversationId == fromWeb));
+            }
+            var tabletStore = Store(tablet, owner);
+            Assert.Equal(expected, (await tabletStore.GetConversationChunksAsync(older[0])).Select(c => c.Text));
+            Assert.Equal(3, (await tabletStore.GetAllConversationsAsync()).Count);
+
+            // Once: a later sync queues nothing again.
+            await phone.SyncAsync();
+            Assert.Equal(0, await phone.PendingAsync());
+            Assert.Empty(await phone.QueryAsync("SELECT \"TableName\" FROM \"_sync_backfill\"", r => r.GetString(0)));
         }
         finally
         {

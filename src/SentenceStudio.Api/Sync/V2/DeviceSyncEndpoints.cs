@@ -223,8 +223,11 @@ public static partial class DeviceSyncEndpoints
     /// Why a change was refused. <see cref="KeepWrites"/>: what the change wrote before it was
     /// refused stays (a losing run kept as its own record), but the change is not recorded as
     /// applied, so a resend is refused again and brings the server's row back again.
+    /// <see cref="KeepDeviceRow"/>: the change points at a row the server does not hold for this
+    /// learner and the learner did not delete (it has not arrived yet), so when the server holds no
+    /// copy of the changed row either, the answer carries none and the device keeps its own.
     /// </summary>
-    private sealed record Refusal(string Reason, bool KeepWrites = false);
+    private sealed record Refusal(string Reason, bool KeepWrites = false, bool KeepDeviceRow = false);
 
     /// <param name="resources">Runs <c>vocabulary.merge</c> (the web's merge); without it a merge is refused.</param>
     /// <param name="repairs">
@@ -254,13 +257,19 @@ public static partial class DeviceSyncEndpoints
                     "A change needs an ID of at most 100 characters."));
                 continue;
             }
-            var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
+            var (result, keepDeviceRow) = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
                 cancellationToken);
             db.ChangeTracker.Clear();
             if (result.Status == SyncPushStatus.Refused)
             {
                 if (TryReadTarget(change) is { } target)
-                    result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
+                {
+                    var current = await CurrentRowAsync(db, owner, target, cancellationToken);
+                    // A null row would remove the device's copy: not for a row whose parent is
+                    // still on its way (a conversation queued after its message).
+                    if (!keepDeviceRow || current.Row is not null)
+                        result = result with { Current = current };
+                }
                 else if (TryReadRowsTargets(change, owner) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
@@ -373,7 +382,7 @@ public static partial class DeviceSyncEndpoints
         return new SyncPulledRow(table.Name, target.Id, null);
     }
 
-    private static async Task<SyncPushResult> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
+    private static async Task<(SyncPushResult Result, bool KeepDeviceRow)> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
         SyncPushedChange change, ILogger logger, LearningResourceRepository? resources,
         CancellationToken cancellationToken)
     {
@@ -409,7 +418,7 @@ public static partial class DeviceSyncEndpoints
                 record.Parameters.AddWithValue("device", deviceId);
                 record.Parameters.AddWithValue("kind", change.Kind);
                 if (await record.ExecuteNonQueryAsync(cancellationToken) == 0)
-                    return new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate);
+                    return (new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate), false);
             }
 
             var at = Utc(change.At);
@@ -489,10 +498,11 @@ public static partial class DeviceSyncEndpoints
             if (refusal is not null)
             {
                 logger.LogWarning("Device sync: refused a {Kind} change: {Reason}", change.Kind, refusal.Reason);
-                return new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason);
+                return (new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason),
+                    refusal.KeepDeviceRow);
             }
             await transaction.CommitAsync(cancellationToken);
-            return new SyncPushResult(change.ChangeId, SyncPushStatus.Applied);
+            return (new SyncPushResult(change.ChangeId, SyncPushStatus.Applied), false);
         });
     }
 

@@ -591,13 +591,13 @@ podman rm -f -v ss-migration-rehearsal   # the copy holds production data
 This rehearses the schema only: the API's startup backfills (such as word owners) run
 on the real deploy, after `MigrateAsync`, under the API's startup lock.
 
-**Devices back up automatically.** The MAUI apps (DX24), the native iOS head, and
-the native Android head copy an existing on-device SQLite database before applying
-pending migrations (`SqliteMigrationBackup`). The copy sits next to the database as
-`<db>.premigration-<utc-time>-<migration>.sqlite` (Android keeps it in the app's
-no-backup folder, outside Auto Backup), and only the newest 2 are kept. If
-the copy can't be written and verified (integrity check plus matching row counts in
-every table), nothing is migrated and startup fails with a clear log entry.
+**Device databases are not EF databases.** The MAUI apps and both native heads keep
+the learner's rows in the device data layer (`src/SentenceStudio.DeviceData`), whose
+schema is numbered SQL scripts (`Schema/NNN_*.sql`), each applied in one transaction and
+recorded in `PRAGMA user_version`; a failed script leaves the file as it was. The EF
+pre-migration copy (`SqliteMigrationBackup`) went with the EF device path and is no
+longer in the code. A device script must only add: never drop or rewrite a table that
+holds learner rows.
 
 **If either gate fails: DO NOT DEPLOY.** Fix the migration first. Common failures:
 - Missing `[Migration]` attribute on the SQLite copy → migration silently skipped (4a catches this)

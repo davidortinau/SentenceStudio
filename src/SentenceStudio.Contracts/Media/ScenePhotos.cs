@@ -27,6 +27,14 @@ public static class ScenePhotos
     public static string FileName(Guid id, string extension) => $"{id:N}.{extension}";
 
     /// <summary>
+    /// A photo's row ID in the one form every client makes it (<c>Guid.ToString()</c>: lowercase,
+    /// with dashes). Another spelling of the same GUID would name a second row but the same file,
+    /// so it is not a photo's ID.
+    /// </summary>
+    public static bool TryParseId(string? id, out Guid rowId) =>
+        Guid.TryParseExact(id, "D", out rowId) && string.Equals(id, rowId.ToString("D"), StringComparison.Ordinal);
+
+    /// <summary>
     /// The file name a stored photo's URL names, or null when the URL is not one this format makes
     /// (so it can never point outside the folder it is looked up in).
     /// </summary>

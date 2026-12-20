@@ -101,12 +101,14 @@ internal static class AdminSyncHealthReader
             return (await rows.LongCountAsync(ct), (DateTime?)null);
         });
 
-    // A learning record takes its owner from its progress row.
+    // A learning record takes its owner from its progress row. A hidden word's answers stay the
+    // learner's history, on the server and on devices (the sync's rule), so they are counted too.
     private static TableSpec Context() =>
         new("VocabularyLearningContext", "UpdatedAt", async (db, learnerId, ct) =>
         {
+            var progresses = db.VocabularyProgresses.IgnoreQueryFilters([HiddenRows.Filter]);
             var rows = db.VocabularyLearningContexts.AsNoTracking().Where(c =>
-                db.VocabularyProgresses.Any(p => p.Id == c.VocabularyProgressId && p.UserId == learnerId));
+                progresses.Any(p => p.Id == c.VocabularyProgressId && p.UserId == learnerId));
             return (await rows.LongCountAsync(ct), await rows.MaxAsync(c => (DateTime?)c.UpdatedAt, ct));
         });
 
