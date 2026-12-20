@@ -200,6 +200,7 @@ ApiMigrationReadinessGate.RegisterClient(builder.Services, new Uri(apiBaseUrl));
 builder.Services.AddScoped<IAuthService, ServerAuthService>();
 builder.Services.AddTransient<AuthenticatedHttpMessageHandler>();
 builder.Services.AddApiClients(new Uri(apiBaseUrl));
+builder.Services.AddSingleton<SentenceStudio.Data.Stores.ISceneImageSource, SentenceStudio.WebApp.Media.WebScenePhotos.Source>();
 
 // The admin portal (docs/admin-portal-plan.md). Registered in every environment: the API decides
 // per request who is an admin, and answers everyone else 404. No resilience pipeline, because
@@ -364,6 +365,7 @@ app.UseAntiforgery();
 app.MapStaticAssets().AllowAnonymous();
 
 app.MapAccountEndpoints();
+SentenceStudio.WebApp.Media.WebScenePhotos.MapScenePhotoRoute(app);
 
 app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(SentenceStudio.WebUI.Routes).Assembly)

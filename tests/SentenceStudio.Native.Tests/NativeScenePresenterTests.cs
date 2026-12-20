@@ -448,6 +448,66 @@ public sealed class NativeScenePresenterTests
     }
 
     [Fact]
+    public async Task ImageStore_NamesAPhotoByItsRowAndShowsAStoredPhotoFromItsCopyOrTheSync()
+    {
+        var ownerA = Guid.NewGuid().ToString();
+        using var fixture = new NativeSliceFixture();
+        fixture.RegisterUser("scene-stored@example.invalid", ownerA);
+        await SignInAsync(fixture, "scene-stored@example.invalid");
+        var files = fixture.Provider.GetRequiredService<IFileSystemService>();
+        var loader = new StoredPhotos();
+        using var store = new NativeSceneImageStore(
+            fixture.Provider.GetRequiredService<INativeSceneImageRows>(),
+            fixture.Provider.GetRequiredService<NativeActivityOwner>(), files,
+            NullLogger<NativeSceneImageStore>.Instance, loader);
+        var none = CancellationToken.None;
+        try
+        {
+            // The file is named by the row's ID: the name its stored copy keeps after the upload.
+            var photo = (await store.AddPhotoAsync(ownerA, new NativeScenePickedPhoto(Jpeg, "image/jpeg"), none))!;
+            Assert.Equal(NativeSceneImageStore.LocalScheme
+                + SentenceStudio.Contracts.Media.ScenePhotos.FileName(Guid.Parse(photo.Id), "jpg"), photo.Url);
+            var uploaded = new SceneImage
+            {
+                Id = photo.Id, Url = SentenceStudio.Contracts.Media.ScenePhotos.Url(Guid.Parse(photo.Id), "jpg"),
+            };
+            Assert.Equal(store.LocalPath(ownerA, photo.Url), store.LocalPath(ownerA, uploaded.Url));
+            Assert.Equal(Jpeg, await store.LoadBytesAsync(ownerA, uploaded, none));
+            Assert.Equal(0, loader.Calls);
+
+            // Taken on another device: the sync brings it down (and keeps it).
+            var elsewhere = Guid.NewGuid();
+            var remote = new SceneImage
+            {
+                Id = elsewhere.ToString(), Url = SentenceStudio.Contracts.Media.ScenePhotos.Url(elsewhere, "jpg"),
+            };
+            Assert.Equal(Jpeg, await store.LoadBytesAsync(ownerA, remote, none));
+            Assert.Equal((1, ownerA, remote.Id), (loader.Calls, loader.LastOwner, loader.LastId));
+            Assert.Null(await store.LoadBytesAsync(Guid.NewGuid().ToString(), remote, none));
+            Assert.Equal(1, loader.Calls);
+        }
+        finally
+        {
+            var folder = Path.Combine(files.AppDataDirectory, "SceneImages");
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class StoredPhotos : SentenceStudio.DeviceData.Media.IDeviceScenePhotoLoader
+    {
+        public int Calls { get; private set; }
+        public string? LastOwner { get; private set; }
+        public string? LastId { get; private set; }
+
+        public Task<byte[]?> LoadAsync(string owner, string id, string url, CancellationToken cancellationToken)
+        {
+            (Calls, LastOwner, LastId) = (Calls + 1, owner, id);
+            return Task.FromResult<byte[]?>(Jpeg);
+        }
+    }
+
+    [Fact]
     public async Task SceneAi_RendersTheSourceGradeMyDescriptionPrompt()
     {
         using var fixture = new NativeSliceFixture(sentenceGradingEnabled: true);

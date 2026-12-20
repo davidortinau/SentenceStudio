@@ -101,6 +101,13 @@ public class SceneImageService : SentenceStudio.Data.Stores.ISceneImageStore
             var stored = await Visible(db, owner).SingleOrDefaultAsync(image => image.Id == item.Id);
             if (stored is null)
                 return 0;
+            // A photo in media storage goes through the API, which removes the row and the photo.
+            if (SentenceStudio.Contracts.Media.ScenePhotos.IsStored(stored.Url)
+                && scope.ServiceProvider.GetService<IScenePhotoApi>() is { } photos)
+            {
+                await photos.DeleteAsync(stored.Id, CancellationToken.None);
+                return 1;
+            }
             db.SceneImages.Remove(stored);
             int result = await db.SaveChangesAsync();
 

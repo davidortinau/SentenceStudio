@@ -18,6 +18,7 @@ Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
 |---|---|---|
 | History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
 | Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Media | `SceneImage` photos | uploads the photo (the server makes the row), removes with `sceneImage.delete` ("Scene photos" below) |
 | Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
 
 What a pull brings replaces the device's copy, except a row the device still has a change queued for.
@@ -134,6 +135,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
 | `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
 | `profile.update` | `{ "id", "fields", "base" }` | the learner's own profile, merged field by field; only the fields a learner edits (not `Email`, `Id`, `CreatedAt`) |
+| `sceneImage.delete` | `{ "id" }` | removes the learner's Describe a Scene image and, once the push is committed, its stored photo (below); a row already gone is done, another learner's is refused |
 
 - **Field by field.** A field applies when the server's copy still holds the value the device last
   saw (`base`: nobody else changed it), or when this edit is not older than that field's last
@@ -153,6 +155,45 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   server chooses their words (Captain, 2026-12-19).
 - **References.** A row a device writes may only point at the learner's own rows: an example
   sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.
+
+### Scene photos
+
+Describe a Scene photos live in the API's media storage, the blob container the speech clip cache
+uses (`ConnectionStrings:media-container`, Azurite locally), under
+`scene-images/{owner:N}/{id:N}.{ext}`; the API makes the container with `CreateIfNotExists` at the
+first write when it is missing. Every client keeps a copy for offline use. Code:
+`src/SentenceStudio.Contracts/Media/ScenePhotos.cs` (names and limits),
+`src/SentenceStudio.Api/Media/` (store and routes), `src/SentenceStudio.DeviceData/Media/DeviceScenePhotos.cs`
+(device).
+
+- **A photo's row.** `SceneImage.Url` is `scene-photo:{id:N}.{ext}`: the row's ID without dashes and
+  the format's extension. PNG, JPEG, GIF and WebP, told by their first bytes; at most 8 MB.
+- **Taking one on a device.** The device writes the file as `{id:N}.{ext}` in
+  `{AppData}/SceneImages/{owner:N}/` and a row with `native-scene-image:{id:N}.{ext}`; nothing goes
+  in the outbox, and the row stays on the device (a pull never removes it) until the upload.
+- **Upload.** Each sync round, before the push: `PUT /api/media/scene-images/{id}` with the bytes for
+  every such row of the learner. The server stores the photo and makes the learner's row with the
+  `scene-photo:` URL, answering `{ "id", "url" }`; the device's row takes that URL and the file stays
+  as the offline copy. The same upload again (an answer lost) finds the row and stores nothing more.
+  `409` (the ID is another learner's, or a link image's), `413` and `415` are final: the photo stays
+  on that device and is not sent again until the app starts again. `503` (no storage configured),
+  any other failure, or no network leaves it queued for the next sync. A row removed on the device
+  while its upload was on the way is queued as `sceneImage.delete`.
+- **Other devices.** The row arrives by pull like any other. The photo is fetched on first view,
+  `GET /api/media/scene-images/{id}` with the learner's token (the learner's own row only, else
+  `404`), and kept under the same file name; later views read the copy, offline too.
+- **Removal.** A device removing an image the server may hold (any of the learner's rows but a photo
+  not uploaded yet) queues `sceneImage.delete` in the same transaction; the server removes the row
+  (devices pull it as removed and drop their copy) and then the stored photo. A photo that cannot be
+  removed from storage is logged; the row is gone either way. The web removes a stored photo through
+  `DELETE /api/media/scene-images/{id}` (row and photo).
+- **The web** shows a stored photo through its own route `/media/scene-images/{id}`, which fetches it
+  from the API as the signed-in learner; the browser holds no token.
+- **Old CoreSync clients** never receive a `scene-photo:` row: they cannot fetch it.
+
+A link image (`https://...`) added on a device still stays on that device: `SceneImage` has no write
+rule yet (it has no time column to order edits by). Its removal is sent, so a link the web added and a
+device removed goes everywhere.
 
 ### Write rules
 
@@ -295,6 +336,12 @@ resources when words change. A row the web or the API deletes is compared by the
 delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);
 the change log and the deletion log are not yet cleared when a learner's account is deleted.
+
+Scene photos: `tests/SentenceStudio.Api.Tests/Media/ScenePhotoEndpointsPostgresTests.cs` (two learners
+on PostgreSQL), `AzureBlobScenePhotoStoreAzuriteTests.cs` (the real store on Azurite),
+`tests/SentenceStudio.Native.Tests/Device/Activities/DeviceScenePhotosTests.cs` (the device side),
+`tests/SentenceStudio.Sync.Simulation.Tests/ScenePhotoSimulationTests.cs` (two devices and another
+learner end to end).
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
 `DeviceSyncKindsPostgresTests.cs` (two learners on PostgreSQL),

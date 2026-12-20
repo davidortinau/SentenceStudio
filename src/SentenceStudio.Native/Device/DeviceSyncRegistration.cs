@@ -21,6 +21,9 @@ public static class DeviceSyncRegistration
         this IServiceCollection services, string root, Uri endpoint)
     {
         services.TryAddSingleton(sp => CreateDatabases(sp, root));
+        services.TryAddSingleton(CreateScenePhotos);
+        services.TryAddSingleton<SentenceStudio.DeviceData.Media.IDeviceScenePhotoLoader>(
+            sp => sp.GetRequiredService<DeviceSyncService>());
         services.TryAddSingleton<NativeSyncDownloads>();
         services.TryAddSingleton<NativeServerReachability>();
         services.TryAddSingleton<DeviceSyncService>();
@@ -47,6 +50,15 @@ public static class DeviceSyncRegistration
         services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
         return services;
     }
+
+    /// <summary>
+    /// Scene photos in the app's data folder, where the native heads have always kept the photos
+    /// taken on the device (<see cref="SentenceStudio.DeviceData.Media.DeviceScenePhotos.FolderName"/>).
+    /// </summary>
+    public static SentenceStudio.DeviceData.Media.DeviceScenePhotos CreateScenePhotos(IServiceProvider services) =>
+        new(Path.Combine(services.GetRequiredService<IFileSystemService>().AppDataDirectory,
+                SentenceStudio.DeviceData.Media.DeviceScenePhotos.FolderName),
+            services.GetRequiredService<ILogger<SentenceStudio.DeviceData.Media.DeviceScenePhotos>>());
 
     /// <summary>
     /// The device databases under <paramref name="root"/>, wired so a write that queues a change for

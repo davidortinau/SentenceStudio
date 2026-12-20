@@ -37,7 +37,14 @@ else if (!string.IsNullOrEmpty(imageUrl))
             @* Scene image *@
             <div class="col-md-6">
                 <div class="card card-ss p-2 text-center">
-                    <img src="@imageUrl" alt='@Localize["NativeScene_SceneImage"]' class="img-fluid rounded" style="max-height: 400px; object-fit: contain;" />
+                    @if (imageSrc is not null)
+                    {
+                        <img src="@imageSrc" alt='@Localize["NativeScene_SceneImage"]' class="img-fluid rounded" style="max-height: 400px; object-fit: contain;" />
+                    }
+                    else
+                    {
+                        <i class="bi bi-image text-secondary-ss" role="img" aria-label='@Localize["NativeScene_SceneImage"]' style="font-size: 4rem;"></i>
+                    }
                 </div>
             </div>
 
@@ -189,9 +196,17 @@ else
                 {
                     var isActive = img.Url == imageUrl;
                     var isChecked = selectedImageIds.Contains(img.Id);
+                    var src = gallerySources.GetValueOrDefault(img.Id);
                     <div class="scene-gallery-item @(isActive ? "active" : "") @(isChecked ? "selected" : "")"
                          @onclick="() => OnGalleryItemClick(img)">
-                        <img src="@img.Url" alt="@(img.Description ?? Localize["NativeScene_SceneImage"])" loading="lazy" />
+                        @if (src is not null)
+                        {
+                            <img src="@src" alt="@(img.Description ?? Localize["NativeScene_SceneImage"])" loading="lazy" />
+                        }
+                        else
+                        {
+                            <i class="bi bi-image text-secondary-ss" role="img" aria-label="@(img.Description ?? Localize["NativeScene_SceneImage"])" style="font-size: 2rem;"></i>
+                        }
                         @if (isActive)
                         {
                             <span class="scene-gallery-active-badge">@Localize["Scene_Current"]</span>
@@ -253,6 +268,8 @@ else
     private bool fromPlan;
     private int targetMinutes;
     private string imageUrl = "";
+    // What the page shows for the current image: its link, or this client's way to a stored photo.
+    private string? imageSrc;
     private string sceneDescription = "";
     private string userInput = "";
     private string targetLanguage = "Korean";
@@ -267,6 +284,7 @@ else
     private bool isSelecting;
     private string newImageUrl = "";
     private List<SceneImage> galleryImages = new();
+    private Dictionary<string, string?> gallerySources = new();
     private HashSet<string> selectedImageIds = new();
     private string? currentSceneId;
 
@@ -339,6 +357,7 @@ else
                 // A grade in flight belongs to the scene it was written for.
                 _generation++;
                 imageUrl = scene.Url ?? "";
+                imageSrc = await SourceAsync(scene);
                 sceneDescription = scene.Description ?? "";
                 currentSceneId = scene.Id;
             }
@@ -486,6 +505,7 @@ else
         try
         {
             galleryImages = await SceneSvc.ListAsync() ?? new();
+            await LoadGallerySourcesAsync();
         }
         catch (Exception ex)
         {
@@ -524,6 +544,7 @@ else
         {
             _generation++;
             imageUrl = img.Url ?? "";
+            imageSrc = gallerySources.GetValueOrDefault(img.Id);
             sceneDescription = img.Description ?? "";
             currentSceneId = img.Id;
             gradedSentences.Clear();
@@ -544,6 +565,7 @@ else
             var sceneImage = new SceneImage { Url = url };
             await SceneSvc.SaveAsync(sceneImage);
             galleryImages = await SceneSvc.ListAsync() ?? new();
+            await LoadGallerySourcesAsync();
             Toast.ShowSuccess(Localize["NativeScene_ImageAdded"]);
         }
         catch (Exception ex)
@@ -566,6 +588,7 @@ else
             }
 
             galleryImages = await SceneSvc.ListAsync() ?? new();
+            await LoadGallerySourcesAsync();
             selectedImageIds.Clear();
             isSelecting = false;
 
@@ -574,6 +597,7 @@ else
             {
                 _generation++;
                 imageUrl = "";
+                imageSrc = null;
                 sceneDescription = "";
             }
 
@@ -584,6 +608,32 @@ else
             Logger.LogError(ex, "Failed to delete images");
             Toast.ShowError(Localize["NativeScene_DeleteFailed"]);
         }
+    }
+
+    /// <summary>The image's <c>src</c> on this client; a client without its own way shows links only.</summary>
+    private async Task<string?> SourceAsync(SceneImage image)
+    {
+        var source = CoachScreenServices.GetService<SentenceStudio.Data.Stores.ISceneImageSource>()
+            ?? SentenceStudio.Data.Stores.LinkSceneImageSource.Instance;
+        try
+        {
+            return await source.SourceAsync(image, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The image shows as a placeholder; the rest of the page works.
+            Logger.LogWarning(ex, "Describe a Scene could not get an image's source.");
+            return null;
+        }
+    }
+
+    private async Task LoadGallerySourcesAsync()
+    {
+        var images = galleryImages.ToList();
+        var sources = await Task.WhenAll(images.Select(SourceAsync));
+        gallerySources = images.Select((image, i) => (image.Id, Source: sources[i]))
+            .DistinctBy(entry => entry.Id)
+            .ToDictionary(entry => entry.Id, entry => entry.Source, StringComparer.Ordinal);
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);

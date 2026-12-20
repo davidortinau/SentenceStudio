@@ -545,6 +545,9 @@ if (!string.IsNullOrWhiteSpace(elevenLabsKey))
 // Generated speech clips are kept in the media blob container and reused across clients and
 // learners, so each distinct clip is paid for once. Off when no container is configured.
 builder.Services.AddSpeechClipCache(builder.Configuration, builder.Environment);
+// Describe a Scene photos live in the same container, under scene-images/, one prefix per learner.
+SentenceStudio.Api.Media.ScenePhotoStorageServiceCollectionExtensions.AddScenePhotoStorage(
+    builder.Services, builder.Configuration, builder.Environment);
 // Voice slugs and the IDs this API offers (built-in, configured, or listed by /speech/voices).
 builder.Services.AddSingleton<SpeechVoiceResolver>();
 
@@ -1079,6 +1082,7 @@ app.MapPost("/api/v1/ai/analyze-image", async (AnalyzeImageRequest request, [Fro
 SentenceStudio.Api.Sync.SyncResendEndpoint.MapSyncResend(app);
 // The device sync protocol that replaces CoreSync for the native apps (docs/sync-contract.md).
 SentenceStudio.Api.Sync.V2.DeviceSyncEndpoints.MapDeviceSync(app);
+SentenceStudio.Api.Media.ScenePhotoEndpoints.MapScenePhotos(app);
 
 app.MapPost("/api/v1/speech/synthesize", async (
         SynthesizeRequest request,

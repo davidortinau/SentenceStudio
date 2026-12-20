@@ -405,6 +405,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
             services.AddSingleton<SmartResourceService>();
             services.AddSingleton<VocabularyClassificationBackfillService>();
             services.AddSingleton<DeviceSyncRepairs>();
+            services.AddSingleton<SentenceStudio.Api.Media.IScenePhotoStore, SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore>();
             services.AddScoped<SentenceStudio.Services.Plans.IPlanDateContext>(
                 _ => new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
             _app = services.BuildServiceProvider();
@@ -419,6 +420,10 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
 
         internal SimulatedDevice Device(string name, string owner, string folder) =>
             new(name, owner, folder, Harness, _app!);
+
+        /// <summary>The scene photos the server keeps, by blob name.</summary>
+        internal SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore Photos =>
+            (SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore)_app!.GetRequiredService<SentenceStudio.Api.Media.IScenePhotoStore>();
 
         /// <summary>A learner with a profile, a skill, three resources and their words, on the server.</summary>
         internal async Task<List<string>> SeedLearnerAsync(string owner, int words)

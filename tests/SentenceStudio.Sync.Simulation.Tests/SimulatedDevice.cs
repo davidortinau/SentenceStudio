@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Media;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.History;
 using SentenceStudio.Native.Device.Progress;
@@ -54,11 +55,10 @@ internal sealed class SimulatedDevice : IDisposable
         if (!Online)
             return null;
         _server.LoseNextPushAnswer = loseTheAnswer;
-        _client ??= new DeviceSyncClient(await Databases.ForOwnerAsync(Owner, default), _http,
-            _ => Task.FromResult<string?>(Owner), Name, NullLogger<DeviceSyncClient>.Instance);
+        var client = await ClientAsync();
         try
         {
-            return await _client.SyncAsync(Owner, default);
+            return await client.SyncAsync(Owner, default);
         }
         catch (HttpRequestException) when (loseTheAnswer)
         {
@@ -69,6 +69,17 @@ internal sealed class SimulatedDevice : IDisposable
             _server.LoseNextPushAnswer = false;
         }
     }
+
+    /// <summary>This device's scene photos: taken here, and stored ones it has downloaded.</summary>
+    public DeviceScenePhotos ScenePhotos { get; private set; } = null!;
+
+    /// <summary>A stored scene photo, as the Scene page asks for it: the device's copy, else downloaded.</summary>
+    public async Task<byte[]?> LoadScenePhotoAsync(string id, string url) =>
+        await (await ClientAsync()).LoadScenePhotoAsync(Owner, id, url, default);
+
+    private async Task<DeviceSyncClient> ClientAsync() =>
+        _client ??= new DeviceSyncClient(await Databases.ForOwnerAsync(Owner, default), _http,
+            _ => Task.FromResult<string?>(Owner), Name, NullLogger<DeviceSyncClient>.Instance, ScenePhotos);
 
     public async Task<long> PendingAsync()
     {
@@ -111,6 +122,8 @@ internal sealed class SimulatedDevice : IDisposable
     private void Open()
     {
         Databases = new DeviceDatabases(_root, NullLoggerFactory.Instance);
+        ScenePhotos = new DeviceScenePhotos(Path.Combine(_root, DeviceScenePhotos.FolderName),
+            NullLogger<DeviceScenePhotos>.Instance);
         var scope = new SignedIn(Owner);
         Progress = new DeviceVocabularyProgressService(Databases, scope, NullLogger<DeviceVocabularyProgressService>.Instance);
         History = new DeviceHistoryWriter(Databases, scope, NullLogger<DeviceHistoryWriter>.Instance);

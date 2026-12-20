@@ -340,8 +340,11 @@ public sealed class DeviceActivityStoresTests
         Assert.Equal(["old"], (await rows.ListAsync(Owner, default)).Select(i => i.Id));
         Assert.Equal(1, (await db.QueryAsync(Owner, "SELECT COUNT(*) FROM \"SceneImage\" WHERE \"Id\" = 'theirs'", r => r.GetInt32(0))).Single());
 
-        // Protocol v2 has no write rule for scene images: nothing is queued (a documented gap).
-        Assert.Empty(await db.OutboxAsync(Owner));
+        // Adding a link image is local (no write rule for scene image rows); removing the owner's
+        // image is queued for the server (sceneImage.delete), and only the owner's.
+        var queued = Assert.Single(await db.OutboxAsync(Owner));
+        Assert.Equal((SentenceStudio.Contracts.Sync.SyncChangeKinds.SceneImageDelete, "SceneImage", saved.Id),
+            (queued.Kind, queued.Table, queued.Row));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => rows.AddAsync(Other, new SceneImage { Url = "https://x.invalid/b" }, default));
     }
 
