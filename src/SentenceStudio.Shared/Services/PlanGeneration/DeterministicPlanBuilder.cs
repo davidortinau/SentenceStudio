@@ -35,9 +35,8 @@ public class DeterministicPlanBuilder
 
     /// <summary>
     /// The stores come through the constructor so scope validation sees their lifetimes (a
-    /// singleton builder over a scoped store fails at build). Hosts on EF map them with
-    /// <see cref="EfStoreRegistration.AddEfStores"/>. <see cref="IPlanBuildQueries"/> falls back
-    /// to <see cref="EfPlanBuildQueries"/>, which opens its own scope per query.
+    /// singleton builder over a scoped store fails at build). <see cref="IPlanBuildQueries"/> comes
+    /// from the host: the device stores on a client, the EF queries on the server.
     /// </summary>
     public DeterministicPlanBuilder(
         IUserProfileStore userProfileRepo,
@@ -47,14 +46,13 @@ public class DeterministicPlanBuilder
         IServiceProvider serviceProvider,
         ILogger<DeterministicPlanBuilder> logger)
         : this(userProfileRepo, resourceRepo, skillRepo, vocabProgressRepo,
-            serviceProvider.GetService<IPlanBuildQueries>() ?? new EfPlanBuildQueries(serviceProvider),
+            serviceProvider.GetRequiredService<IPlanBuildQueries>(),
             serviceProvider, logger)
     {
     }
 
     /// <summary>
-    /// With the queries given: the native device build constructs the builder this way, so the EF
-    /// queries above are not compiled into its NativeAOT app.
+    /// With the queries given, as the native heads construct it.
     /// </summary>
     public DeterministicPlanBuilder(
         IUserProfileStore userProfileRepo,

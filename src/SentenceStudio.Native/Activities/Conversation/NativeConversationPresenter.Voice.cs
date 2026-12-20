@@ -333,6 +333,8 @@ public sealed partial class NativeConversationPresenter
             if (_voice == NativeConversationVoice.Off)
                 return State;
             StopVoiceCore();
+            if (!await SaveSpokenTurnsAsync(all: true))
+                AddNotice(NativeConversationText.SaveFailed);
             return PublishCurrent();
         }
         finally
@@ -351,6 +353,8 @@ public sealed partial class NativeConversationPresenter
                 return;
             StopVoiceCore();
             _notices = [new(NativeMessageKind.Error, noticeKey)];
+            if (!await SaveSpokenTurnsAsync(all: true))
+                AddNotice(NativeConversationText.SaveFailed);
             PublishCurrent();
         }
         finally
@@ -400,7 +404,9 @@ public sealed partial class NativeConversationPresenter
         {
             if (string.IsNullOrWhiteSpace(text))
                 return false;
-            PartnerTurn(itemId).Text = text;
+            var turn = PartnerTurn(itemId);
+            turn.Text = text;
+            _spokenToSave.Add(turn);
             return true;
         });
         session.ToolInvoked += (term, matches) =>
@@ -438,6 +444,12 @@ public sealed partial class NativeConversationPresenter
                     var changed = false;
                     while (generation == _voiceGeneration && reader.TryRead(out var apply))
                         changed |= apply();
+                    // Spoken turns are saved as they complete, as typed ones are when sent.
+                    if (_spokenToSave.Count > 0 && !await SaveSpokenTurnsAsync(all: false))
+                    {
+                        AddNotice(NativeConversationText.SaveFailed);
+                        changed = true;
+                    }
                     if (changed)
                         PublishCurrent();
                 }
@@ -538,6 +550,8 @@ public sealed partial class NativeConversationPresenter
             _voiceLearnerTurns[itemId] = turn;
         }
         turn.Text = string.IsNullOrWhiteSpace(text) ? Untranscribed : text;
+        if (HasWords(turn))
+            _spokenToSave.Add(turn);
         return true;
     }
 

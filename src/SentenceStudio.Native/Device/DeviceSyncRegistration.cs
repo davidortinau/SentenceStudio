@@ -13,14 +13,17 @@ public static class DeviceSyncRegistration
 {
     /// <summary>
     /// The device databases (one per owner under <paramref name="root"/>) and the device sync
-    /// against <paramref name="endpoint"/>, behind the same owner-bound trigger and readiness
-    /// the CoreSync build uses. Call after <c>AddSentenceStudioNativeSlice</c>, in place of
-    /// <c>AddSyncServices</c> and <c>AddOwnerBoundNativeSyncReadiness</c>.
+    /// against <paramref name="endpoint"/>, behind the owner-bound trigger and readiness. Call
+    /// after <c>AddSentenceStudioNativeSliceCore</c>, which registers the offline defaults this
+    /// replaces.
     /// </summary>
     public static IServiceCollection AddDeviceSync(
         this IServiceCollection services, string root, Uri endpoint)
     {
         services.TryAddSingleton(sp => CreateDatabases(sp, root));
+        services.TryAddSingleton(CreateScenePhotos);
+        services.TryAddSingleton<SentenceStudio.DeviceData.Media.IDeviceScenePhotoLoader>(
+            sp => sp.GetRequiredService<DeviceSyncService>());
         services.TryAddSingleton<NativeSyncDownloads>();
         services.TryAddSingleton<NativeServerReachability>();
         services.TryAddSingleton<DeviceSyncService>();
@@ -47,6 +50,15 @@ public static class DeviceSyncRegistration
         services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
         return services;
     }
+
+    /// <summary>
+    /// Scene photos in the app's data folder, where the native heads have always kept the photos
+    /// taken on the device (<see cref="SentenceStudio.DeviceData.Media.DeviceScenePhotos.FolderName"/>).
+    /// </summary>
+    public static SentenceStudio.DeviceData.Media.DeviceScenePhotos CreateScenePhotos(IServiceProvider services) =>
+        new(Path.Combine(services.GetRequiredService<IFileSystemService>().AppDataDirectory,
+                SentenceStudio.DeviceData.Media.DeviceScenePhotos.FolderName),
+            services.GetRequiredService<ILogger<SentenceStudio.DeviceData.Media.DeviceScenePhotos>>());
 
     /// <summary>
     /// The device databases under <paramref name="root"/>, wired so a write that queues a change for

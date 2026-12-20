@@ -18,6 +18,8 @@ namespace SentenceStudio.DeviceData.Sync;
 [JsonSerializable(typeof(SyncFieldsUpdate))]
 [JsonSerializable(typeof(SyncVocabularyDelete))]
 [JsonSerializable(typeof(SyncVocabularyMerge))]
+[JsonSerializable(typeof(SyncVocabularyKeepApart))]
+[JsonSerializable(typeof(SyncVocabularyUndoDecision))]
 [JsonSerializable(typeof(SyncVocabularyMark))]
 [JsonSerializable(typeof(SyncResourceCreate))]
 [JsonSerializable(typeof(SyncResourceDelete))]
@@ -25,4 +27,6 @@ namespace SentenceStudio.DeviceData.Sync;
 [JsonSerializable(typeof(SyncPhraseParts))]
 [JsonSerializable(typeof(SyncHistoryAdd))]
 [JsonSerializable(typeof(SyncHistoryCorrect))]
+[JsonSerializable(typeof(SyncSceneImageDelete))]
+[JsonSerializable(typeof(SentenceStudio.Contracts.Media.ScenePhotoUploaded))]
 internal sealed partial class SyncJson : JsonSerializerContext;

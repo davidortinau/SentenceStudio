@@ -5,8 +5,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.UnitTests.Properties;
 
 /// <summary>
-/// Properties of the two ways progress rows are combined (docs/quality-gates.md, step 5): native
-/// sync's concurrent merge of two copies of one row, and the fold of several rows into one. Each
+/// Properties of the fold of several progress rows into one (docs/quality-gates.md, step 5). Each
 /// holds for any rows and attempts CsCheck generates, not only for the cases written by hand; a
 /// failure is shrunk to the smallest example and printed with its seed.
 /// </summary>
@@ -42,60 +41,6 @@ public class ProgressMergeProperties
         CorrectAttempts = p.CorrectAttempts, ExposureCount = p.ExposureCount, MasteryScore = p.MasteryScore,
         FirstSeenAt = p.FirstSeenAt, CreatedAt = p.CreatedAt, LastPracticedAt = p.LastPracticedAt,
     };
-
-    private static (int Total, int Correct, int Exposure, float Mastery, int Streak) Outcome(VocabularyProgress p) =>
-        (p.TotalAttempts, p.CorrectAttempts, p.ExposureCount, p.MasteryScore, (int)p.CurrentStreak);
-
-    private static VocabularyProgress Merge(VocabularyProgress stored, VocabularyProgress incoming,
-        VocabularyLearningContext[] storedContexts, VocabularyLearningContext[] uploaded)
-    {
-        VocabularyProgressConcurrentMerge.TryMerge(Copy(stored), Copy(incoming), storedContexts, uploaded,
-            T0.AddDays(60), out var merged);
-        return merged;
-    }
-
-    [Fact]
-    public void A_concurrent_merge_never_loses_the_stored_attempts_and_stays_consistent() =>
-        Gen.Select(Progress, Progress, Context.Array[0, 6], Context.Array[0, 6])
-            .Sample((stored, incoming, storedContexts, uploaded) =>
-            {
-                var merged = Merge(stored, incoming, storedContexts, uploaded);
-                return merged.TotalAttempts >= stored.TotalAttempts
-                    && merged.CorrectAttempts <= merged.TotalAttempts
-                    && merged.MasteryScore is >= 0f and <= 1f;
-            }, iter: Iterations);
-
-    [Fact]
-    public void A_concurrent_merge_does_not_depend_on_the_order_of_the_uploaded_attempts() =>
-        Gen.Select(Progress, Progress, Context.Array[0, 6], Context.Array[0, 6])
-            .Sample((stored, incoming, storedContexts, uploaded) =>
-                Outcome(Merge(stored, incoming, storedContexts, uploaded))
-                == Outcome(Merge(stored, incoming, storedContexts, uploaded.Reverse().ToArray())),
-                iter: Iterations);
-
-    // Attempts saved in the same instant (a burst of answers, a coarse clock) tie on time.
-    private static readonly Gen<VocabularyLearningContext> TiedContext =
-        Gen.Int[0, 30].Select(id => new VocabularyLearningContext
-        {
-            Id = $"c{id}", VocabularyProgressId = "p", Activity = Activities[id % 3], InputMode = Modes[id % 2],
-            WasCorrect = id % 3 != 0, LearnedAt = T0.AddMinutes(id % 3), CreatedAt = T0.AddMinutes(id % 3),
-        });
-
-    [Fact]
-    public void Attempts_saved_in_the_same_instant_merge_the_same_in_any_order() =>
-        Gen.Select(Progress, Progress, TiedContext.Array[0, 6], TiedContext.Array[0, 6])
-            .Sample((stored, incoming, storedContexts, uploaded) =>
-                Outcome(Merge(stored, incoming, storedContexts, uploaded))
-                == Outcome(Merge(stored, incoming, storedContexts, uploaded.Reverse().ToArray())),
-                iter: Iterations);
-
-    [Fact]
-    public void A_resent_attempt_is_counted_once() =>
-        Gen.Select(Progress, Progress, Context.Array[0, 6], Context.Array[0, 6])
-            .Sample((stored, incoming, storedContexts, uploaded) =>
-                Outcome(Merge(stored, incoming, storedContexts, uploaded))
-                == Outcome(Merge(stored, incoming, storedContexts, [.. uploaded, .. uploaded])),
-                iter: Iterations);
 
     [Fact]
     public void A_fold_keeps_every_count_and_the_widest_dates() =>

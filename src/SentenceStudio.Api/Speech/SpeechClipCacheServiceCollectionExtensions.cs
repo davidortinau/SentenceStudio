@@ -1,25 +1,19 @@
-using Azure.Core;
-using Azure.Identity;
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using SentenceStudio.Api.Security.DataProtection;
+using SentenceStudio.Api.Media;
 
 namespace SentenceStudio.Api.Speech;
 
-/// <summary>Wires the speech clip cache to the <c>media</c> blob container.</summary>
+/// <summary>Wires the speech clip cache to the <c>media</c> blob container (<see cref="MediaContainer"/>).</summary>
 /// <remarks>
-/// Aspire injects <c>ConnectionStrings:media-container</c>: the Azurite connection string locally,
-/// and <c>Endpoint=https://...;ContainerName=media</c> in Azure, where the managed identity
-/// (DefaultAzureCredential, as for Foundry) authenticates. With no connection string, the cache is
-/// off and every request goes to the provider, exactly as before.
+/// With no connection string, the cache is off and every request goes to the provider, exactly as
+/// before.
 /// </remarks>
 public static class SpeechClipCacheServiceCollectionExtensions
 {
     public const string SectionName = "SpeechCache";
-    public const string ConnectionName = "media-container";
-    public const string DefaultContainerName = "media";
-
-    private const string EndpointSegment = "Endpoint=";
+    public const string ConnectionName = MediaContainer.ConnectionName;
+    public const string DefaultContainerName = MediaContainer.DefaultContainerName;
 
     public static IServiceCollection AddSpeechClipCache(
         this IServiceCollection services,
@@ -62,44 +56,14 @@ public static class SpeechClipCacheServiceCollectionExtensions
             return (null, "Reason=TurnedOff");
         }
 
-        // Tests boot the real Program; never let one reach an Azure endpoint with the machine's
-        // credential. Same rule as the coach key ring.
-        if (environment.IsEnvironment(CoachDataProtectionServiceCollectionExtensions.TestingEnvironmentName))
+        var (read, description) = MediaContainer.Create(configuration, environment, ReadOptions());
+        if (read is null)
         {
-            return (null, "Reason=TestingEnvironment");
+            return (null, description);
         }
 
-        var connectionString = configuration.GetConnectionString(ConnectionName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            return (null, "Reason=NoConnectionString");
-        }
-
-        var (target, containerName) = CoachKeyRingPlanner.SplitConnectionString(connectionString, DefaultContainerName);
-
-        try
-        {
-            var useIdentity = target.StartsWith(EndpointSegment, StringComparison.OrdinalIgnoreCase);
-            var credential = useIdentity ? new DefaultAzureCredential() : null;
-            BlobContainerClient Client(BlobClientOptions options) => useIdentity
-                ? new BlobContainerClient(ContainerUri(target, containerName), credential!, options)
-                : new BlobContainerClient(target, containerName, options);
-
-            var store = new AzureBlobSpeechClipStore(Client(ReadOptions()), Client(WriteOptions()));
-            var mode = useIdentity ? "ManagedIdentity" : "ConnectionString";
-            return (store, $"Mode={mode} Container={containerName} Prefix={SpeechClipCacheKey.Prefix}");
-        }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or UriFormatException)
-        {
-            // The value is not repeated: a connection string can carry an account key.
-            return (null, $"Reason=InvalidConnectionString ExceptionType={ex.GetType().Name}");
-        }
-    }
-
-    private static Uri ContainerUri(string target, string containerName)
-    {
-        var endpoint = target[EndpointSegment.Length..].Split(';')[0].Trim().TrimEnd('/');
-        return new Uri($"{new Uri(endpoint, UriKind.Absolute).AbsoluteUri.TrimEnd('/')}/{containerName}");
+        var (write, _) = MediaContainer.Create(configuration, environment, WriteOptions());
+        return (new AzureBlobSpeechClipStore(read, write), $"{description} Prefix={SpeechClipCacheKey.Prefix}");
     }
 
     /// <summary>

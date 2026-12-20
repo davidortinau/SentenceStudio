@@ -133,7 +133,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(0, scenario.Sync.Calls);
         Assert.Equal(0, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -141,11 +141,11 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     public async Task ForeignLocalOwnerOrJwtClaimCannotStartSync()
     {
         using var scenario = new Scenario();
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OtherOwner);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, OtherOwner);
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
 
-        scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        scenario.Preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scenario.Auth.Token = TokenFor(OtherOwner);
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
@@ -216,7 +216,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
     {
         using var scenario = new Scenario();
         scenario.Sync.Run = _ => throw new InvalidOperationException(
-            "Synthetic CoreSync failure, not a completion receipt.");
+            "Synthetic sync failure, not a completion receipt.");
 
         Assert.Equal(NativeSyncOutcome.Unconfirmed,
             await scenario.Readiness.SynchronizeAsync(Owner, CancellationToken.None));
@@ -274,7 +274,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(1, scenario.Sync.Calls);
         Assert.Equal(0, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -300,7 +300,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         using var scenario = new Scenario();
         scenario.Server.Reply = _ =>
         {
-            scenario.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OtherOwner);
+            scenario.Preferences.Set(ActiveProfile.PreferenceKey, OtherOwner);
             return Task.FromResult(ProfileResponse(Owner));
         };
 
@@ -334,7 +334,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         Assert.Equal(1, scenario.Sync.Calls);
         Assert.Equal(1, scenario.Server.Calls);
         Assert.Equal(Owner,
-            scenario.Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            scenario.Preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
         Assert.Equal(originalToken, scenario.Auth.Token);
     }
 
@@ -389,20 +389,6 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
-    }
-
-    [Fact]
-    public void LegacySuccessShapedISyncServiceDoesNotSatisfyExplicitReceipt()
-    {
-        var services = new ServiceCollection();
-        var legacy = new LegacySuccessShapedSync();
-        services.AddSingleton<ISyncService>(legacy);
-        services.AddOwnerBoundNativeSyncReadiness();
-        using var provider = services.BuildServiceProvider();
-
-        Assert.Throws<NotSupportedException>(() =>
-            provider.GetRequiredService<IRemoteSyncCompletion>());
-        Assert.Equal(0, legacy.Calls);
     }
 
     private static HttpResponseMessage ProfileResponse(string owner) =>
@@ -559,7 +545,7 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         public Scenario(Action<IServiceCollection>? configure = null)
         {
             Auth.Token = TokenFor(Owner);
-            Preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+            Preferences.Set(ActiveProfile.PreferenceKey, Owner);
             Scope.SetActiveUser(Owner);
             Server.ExpectedToken = Auth.Token;
             _client = new HttpClient(Server)
@@ -578,7 +564,10 @@ public sealed class OwnerBoundNativeSyncReadinessTests
             services.AddSingleton<ILogger<OwnerBoundNativeSyncReadiness>>(
                 NullLogger<OwnerBoundNativeSyncReadiness>.Instance);
             configure?.Invoke(services);
-            services.AddOwnerBoundNativeSyncReadiness();
+            // As the heads register it (DeviceSyncRegistration.AddDeviceSync).
+            services.TryAddSingleton<NativeSyncDownloads>();
+            services.TryAddSingleton<NativeServerReachability>();
+            services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
             _services = services.BuildServiceProvider(validateScopes: true);
             Assert.Same(Scope, _services.GetRequiredService<IUserScopeProvider>());
             Readiness = _services.GetRequiredService<INativeSyncReadiness>();
@@ -686,17 +675,4 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         public bool IsInternetAvailable => Available;
     }
 
-    private sealed class LegacySuccessShapedSync : ISyncService
-    {
-        public int Calls { get; private set; }
-        public bool IsInitialSyncInProgress => false;
-        public event Action? InitialSyncCompleted { add { } remove { } }
-        public Task InitializeDatabaseAsync() => Task.CompletedTask;
-        public Task TriggerSyncAsync()
-        {
-            Calls++;
-            return Task.CompletedTask;
-        }
-        public void BeginInitialSync() { }
-    }
 }

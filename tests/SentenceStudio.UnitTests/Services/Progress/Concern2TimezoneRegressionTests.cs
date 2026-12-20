@@ -290,6 +290,9 @@ public partial class Concern2TimezoneRegressionTests
     {
         Path.Combine("src", "SentenceStudio.Shared", "Services", "Progress"),
         Path.Combine("src", "SentenceStudio.Shared", "Services", "Plans"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Services", "Progress"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Services", "Plans"),
+        Path.Combine("src", "SentenceStudio.DeviceStores", "Progress"),
     };
 
     private const string AllowMarker = "// allow:plan-date";
@@ -304,16 +307,17 @@ public partial class Concern2TimezoneRegressionTests
         Path.Combine("src", "SentenceStudio.Shared", "Models", "WordAssociationScore.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Models", "Numbers", "NumberAttempt.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Models", "Numbers", "NumberMasteryProgress.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Data", "VocabularyProgressRepository.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Data", "VocabularyProgressRepository.Queries.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Data", "VocabularyLearningContextRepository.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Services", "VocabularyProgressService.cs"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Data", "VocabularyProgressRepository.cs"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Data", "VocabularyProgressRepository.Queries.cs"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Data", "VocabularyLearningContextRepository.cs"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Services", "VocabularyProgressService.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Services", "VocabularyProgressFold.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Services", "VocabularyMasteryCalculator.cs"),
         Path.Combine("src", "SentenceStudio.Shared", "Services", "VocabQuizSourcePolicy.cs"),
-        Path.Combine("src", "SentenceStudio.Shared", "Services", "SmartResourceService.cs"),
-        Path.Combine("src", "SentenceStudio.Native", "Adapters", "NativeQuizAttemptCommitterAdapter.cs"),
-        Path.Combine("src", "SentenceStudio.Native", "Adapters", "NativeQuizSentenceAttemptCommitter.cs"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Services", "SmartResourceService.cs"),
+        Path.Combine("src", "SentenceStudio.Shared", "Services", "VocabularyProgressRules.cs"),
+        Path.Combine("src", "SentenceStudio.Native", "Device", "Quiz", "DeviceQuizAttemptCommitter.cs"),
+        Path.Combine("src", "SentenceStudio.Native", "Device", "Quiz", "DeviceQuizLearnerWrites.cs"),
         Path.Combine("src", "SentenceStudio.Native", "Adapters", "NativeQuizEligibilityAdapter.cs"),
     };
 

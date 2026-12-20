@@ -192,7 +192,7 @@ public class QuizAudioPersistenceTests
         {
             var fixture = new QuizSqliteFixture();
             await fixture._connection.OpenAsync();
-            fixture._preferences.Set(UserProfileRepository.ActiveProfileIdKey, fixture.OwnerId);
+            fixture._preferences.Set(ActiveProfile.PreferenceKey, fixture.OwnerId);
 
             var services = new ServiceCollection();
             services.AddLogging();

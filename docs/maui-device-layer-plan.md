@@ -33,7 +33,8 @@ The move is done on the branch; the sections below are the plan as written befor
 - **Kept on EF:** the DEBUG migration-validation mode (`MigrationValidationOptions`) still uses
   `AddMigrationValidationDataServices`; it validates the old database and is never on in Release.
 - **Left for later:** Shared and AppLib still reference the CoreSync packages (the server and the
-  validation mode use them); they go with phase 6.
+  validation mode use them); they go with phase 6. (Done in phase 6: no client references EF Core
+  or CoreSync, `docs/nativeaot-phase6.md`.)
 - **Ran:** the MAUI iOS head on an iPad simulator against an isolated stack: sign-in, full pull
   (3,013 words), Home, Vocabulary, a quiz answer written locally and pushed (200, outbox empty),
   restart with the row kept and the startup sync pulling.

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Media;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Services;
@@ -11,12 +12,13 @@ namespace SentenceStudio.Native.Device.SharedUi;
 
 /// <summary>
 /// The device sync (docs/sync-contract.md) on a host that runs the shared Razor UI: the signed-in
-/// learner's device database against the API, in place of CoreSync. The owner is
+/// learner's device database against the API. The owner is
 /// <see cref="ActiveProfileUserScope"/>'s; every request's bearer must carry that same owner, checked
 /// again before each send, so a sign-out or account switch mid-sync stops it. A local write marks the
-/// owner pending and a sync follows a few seconds later, as CoreSync's write trigger did.
+/// owner pending and a sync follows a few seconds later. Stored
+/// scene photos come down through <see cref="LoadAsync"/>, with the same token check.
 /// </summary>
-public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites, IDisposable
+public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites, IDeviceScenePhotoLoader, IDisposable
 {
     public const string HttpClientName = "DeviceSync";
     internal const string DeviceIdKey = "device_sync_id_v1";
@@ -30,6 +32,7 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites
     private readonly ILoggerFactory _loggers;
     private readonly ILogger _logger;
     private readonly TimeSpan _writeDelay;
+    private readonly DeviceScenePhotos? _scenePhotos;
     private readonly Dictionary<string, DeviceSyncClient> _syncClients = new(StringComparer.Ordinal);
     private readonly object _gate = new();
     private Task? _running;
@@ -40,13 +43,16 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites
     // The sign-in service takes the sync service (it starts the first sync), so it is resolved on use.
     public ActiveProfileDeviceSync(DeviceDatabases databases, IHttpClientFactory clients, IServiceProvider services,
         IPreferencesService preferences, IUserScopeProvider scope, ILoggerFactory loggers)
-        : this(databases, clients, () => services.GetRequiredService<IAuthService>(), preferences, scope, loggers, WriteDelay)
+        : this(databases, clients, () => services.GetRequiredService<IAuthService>(), preferences, scope, loggers, WriteDelay,
+            services.GetService<DeviceScenePhotos>())
     {
     }
 
     internal ActiveProfileDeviceSync(DeviceDatabases databases, IHttpClientFactory clients, Func<IAuthService> auth,
-        IPreferencesService preferences, IUserScopeProvider scope, ILoggerFactory loggers, TimeSpan writeDelay)
+        IPreferencesService preferences, IUserScopeProvider scope, ILoggerFactory loggers, TimeSpan writeDelay,
+        DeviceScenePhotos? scenePhotos = null)
     {
+        _scenePhotos = scenePhotos;
         _databases = databases;
         _clients = clients;
         _auth = auth;
@@ -204,12 +210,21 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites
         }
         var database = await _databases.ForOwnerAsync(owner, CancellationToken.None).ConfigureAwait(false);
         var client = new DeviceSyncClient(database, _clients.CreateClient(HttpClientName),
-            token => TokenForAsync(owner, token), DeviceId(), _loggers.CreateLogger<DeviceSyncClient>());
+            token => TokenForAsync(owner, token), DeviceId(), _loggers.CreateLogger<DeviceSyncClient>(), _scenePhotos);
         lock (_gate)
         {
             _syncClients.TryAdd(owner, client);
             return _syncClients[owner];
         }
+    }
+
+    public async Task<byte[]?> LoadAsync(string owner, string id, string url, CancellationToken cancellationToken)
+    {
+        if (_scenePhotos is null || !_scope.TryGetUserProfileId(out var current)
+            || !string.Equals(current, owner, StringComparison.Ordinal))
+            return null;
+        var client = await ClientForAsync(owner).ConfigureAwait(false);
+        return await client.LoadScenePhotoAsync(owner, id, url, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string?> TokenForAsync(string owner, CancellationToken cancellationToken)

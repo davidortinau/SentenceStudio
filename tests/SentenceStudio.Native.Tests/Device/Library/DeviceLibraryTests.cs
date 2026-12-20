@@ -169,9 +169,17 @@ public sealed class DeviceLibraryTests : IDisposable
             INSERT INTO "VocabularyProgress" ("Id", "UserId", "VocabularyWordId", "CreatedAt", "UpdatedAt", "FirstSeenAt", "LastPracticedAt", "ApplicationAttempts", "ApplicationCorrect", "CorrectAttempts", "CurrentPhase", "CurrentStreak", "EaseFactor", "ExposureCount", "IsCompleted", "IsPromoted", "IsUserDeclared", "MasteryScore", "MultipleChoiceCorrect", "ProductionAttempts", "ProductionCorrect", "ProductionInStreak", "RecognitionAttempts", "RecognitionCorrect", "ReviewInterval", "TextEntryCorrect", "TotalAttempts", "VerificationState")
             VALUES ('p1', @owner, @w, @now, @now, @now, @now, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             """, ("@owner", A), ("@w", word), ("@now", DateTime.UtcNow));
+        await _db.ExecAsync(A,
+            """
+            INSERT INTO "VocabularyLearningContext" ("Id", "VocabularyProgressId", "Activity", "InputMode", "WasCorrect",
+                "DifficultyScore", "ResponseTimeMs", "LearnedAt", "CorrectAnswersInContext", "CreatedAt", "UpdatedAt")
+            VALUES ('answer-1', 'p1', 'VocabularyQuiz', 'Text', 1, 0, 0, @now, 0, @now, @now)
+            """, ("@now", DateTime.UtcNow));
 
         await _store.DeleteOwnedVocabularyAsync(A, word, default);
-        Assert.Single(await _db.QueryAsync(A, "SELECT 1 FROM \"VocabularyProgress\" WHERE \"Id\" = 'p1'", r => 1));
+        Assert.Single(await _db.QueryAsync(A, "SELECT 1 FROM \"VocabularyLearningContext\" WHERE \"Id\" = 'answer-1'", r => 1));
+        // The server keeps the word's progress, hidden, and never sends it to a device again.
+        Assert.Empty(await _db.QueryAsync(A, "SELECT 1 FROM \"VocabularyProgress\" WHERE \"Id\" = 'p1'", r => 1));
     }
 
     [Fact]
@@ -328,7 +336,7 @@ public sealed class DeviceLibraryTests : IDisposable
         await _db.SeedLearnerAsync(A);
         await _db.SeedLearnerAsync(B);
         var repository = new DeviceVocabularyLookupRepository(_db.Databases, _db.Scope,
-            new DeviceLookupVocabularyWriter(_store), NullLogger<VocabularyLookupRepository>.Instance);
+            new DeviceLookupVocabularyWriter(_store), NullLogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository>.Instance);
         var entry = new VocabularyLookupEntry("사과", "apple", VocabularyLookupOrigin.OwnedTargetTerm, "Reading", null, "Korean");
 
         Assert.Equal(VocabularyLookupRecordStatus.Recorded, await repository.RecordAsync(A, entry, default));
@@ -348,7 +356,7 @@ public sealed class DeviceLibraryTests : IDisposable
     {
         await _db.SeedLearnerAsync(A, "LearnerLed", "w1", "w2");
         var summaries = new DeviceResourceStudySummaryService(_db.Databases, _db.Scope,
-            NullLogger<SentenceStudio.Services.Progress.ResourceStudySummaryService>.Instance);
+            NullLogger<DeviceResourceStudySummaryService>.Instance);
         var summary = await summaries.GetAsync(A, "resource-" + A[..8], default);
         Assert.NotNull(summary);
         Assert.Equal(2, summary!.WordCount);

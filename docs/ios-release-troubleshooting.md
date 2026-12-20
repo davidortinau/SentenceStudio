@@ -36,6 +36,10 @@ if (!exists) continue; // Skip patch if table doesn't exist yet
 
 ## Issue 2: EF Core 10 Model Building on iOS Release (AOT)
 
+> **Resolved by removal (phase 6, `docs/nativeaot-phase6.md`):** the MAUI apps no longer run EF Core,
+> and the Release `UseInterpreter` setting below was removed from `src/SentenceStudio.iOS` after a
+> Release simulator build without it signed in, pulled and loaded Home. Kept as history.
+
 ### Symptom
 Build succeeds but database queries fail in Release builds with error: `Model building is not supported when publishing with NativeAOT`. All data operations fail.
 
@@ -194,9 +198,9 @@ This method is significantly faster than `dotnet build -t:Run` for iterative dev
 ## Prevention Checklist
 
 - [ ] **Database Init:** Verify `PatchMissingColumnsAsync()` checks `sqlite_master` before ALTER TABLE
-- [ ] **AOT Compatibility:** For EF Core, either use compiled models or enable `UseInterpreter` in Release builds
+- [ ] **AOT Compatibility:** no reflection-based JSON or EF on device paths (no client runs EF Core)
 - [ ] **Authentication:** After logout, always navigate to login page with `forceLoad: true`
-- [ ] **Post-Login Sync:** Trigger CoreSync after successful login if local data is empty
+- [ ] **Post-Login Sync:** Trigger the device sync after successful login if local data is empty
 - [ ] **Environment Config:** Ensure `appsettings.{Environment}.json` is loaded as embedded resource
 - [ ] **Build Flags:** Include `-p:EnableILStrip=false` in iOS Release builds
 - [ ] **Device Deployment:** Use `xcrun devicectl` for faster physical device iteration

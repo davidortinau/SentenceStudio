@@ -120,7 +120,7 @@ public sealed class AndroidResourcesCoordinatorTests
         Assert.Equal(0, store.ListCalls);
         Assert.Empty(store.Created);
         Assert.Equal(string.Empty,
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty));
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class AndroidResourcesCoordinatorTests
         var scope = new DeviceUserScopeProvider();
         if (activate)
         {
-            preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+            preferences.Set(ActiveProfile.PreferenceKey, Owner);
             scope.SetActiveUser(Owner);
         }
         var store = new FakeStore();

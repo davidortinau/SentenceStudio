@@ -5,7 +5,7 @@ namespace SentenceStudio.Services;
 /// <summary>
 /// Pure, stateless scoring engine for vocabulary mastery. This is the single source of truth for
 /// the streak-based mastery/spaced-repetition math so that the live attempt path
-/// (<see cref="VocabularyProgressService.RecordAttemptAsync"/>), duplicate-merge recalculation
+/// (the progress service's RecordAttemptAsync), duplicate-merge recalculation
 /// (<c>LearningResourceRepository.MergeVocabularyWordsAsync</c>), and the word-page mastery chart all
 /// produce identical results.
 ///

@@ -56,7 +56,7 @@ public sealed class DeviceVocabularyProgressService(
             ? null
             : await DeviceQuizRows.FindProgressAsync(connection, null, owner, vocabularyWordId, default)
                 .ConfigureAwait(false);
-        return stored ?? VocabularyProgressService.CreateNewProgress(owner, vocabularyWordId, DateTime.UtcNow);
+        return stored ?? VocabularyProgressRules.CreateNewProgress(owner, vocabularyWordId, DateTime.UtcNow);
     }
 
     public Task<VocabularyProgress> GetOrCreateProgressAsync(string vocabularyWordId) =>
@@ -176,7 +176,7 @@ public sealed class DeviceVocabularyProgressService(
         string activity, float difficultyWeight, float? penaltyOverride = null)
     {
         var results = new List<VocabScoringResult>();
-        foreach (var (word, attempt, analysis) in VocabularyProgressService.MatchGradedVocabulary(
+        foreach (var (word, attempt, analysis) in VocabularyProgressRules.MatchGradedVocabulary(
                      vocabularyAnalysis, userVocabulary, userId, activity, difficultyWeight, penaltyOverride))
         {
             results.Add(new VocabScoringResult
@@ -222,7 +222,7 @@ public sealed class DeviceVocabularyProgressService(
         InputMode = inputMode.ToString(),
         LearningResourceId = learningResourceId,
         WasCorrect = wasCorrect,
-        DifficultyWeight = VocabularyProgressService.CalculateLegacyDifficultyWeight(inputMode),
+        DifficultyWeight = VocabularyProgressRules.CalculateLegacyDifficultyWeight(inputMode),
         ResponseTimeMs = 0,
         ContextType = "Isolated",
     };

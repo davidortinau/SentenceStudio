@@ -63,7 +63,7 @@ public sealed partial class DeviceResourceStore
                     && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm) && seen.Add(word.TargetLanguageTerm.Trim()))
                 .Select(word => new NativeResourceVocabularyRow(word.Id, word.TargetLanguageTerm!.Trim(),
                     word.NativeLanguageTerm!.Trim(),
-                    VocabularyClassificationBackfillService.ClassifyHeuristic(word.TargetLanguageTerm!, word.Tags),
+                    VocabularyClassificationRules.ClassifyHeuristic(word.TargetLanguageTerm!, word.Tags),
                     Language: targetLanguage))
                 .ToImmutableArray();
             if (rows.IsDefaultOrEmpty)
@@ -153,7 +153,7 @@ public sealed partial class DeviceResourceStore
                 continue;
             rows.Add(new NativeResourceVocabularyRow(Guid.NewGuid().ToString(), target, native,
                 word.LexicalUnitType == LexicalUnitType.Unknown
-                    ? VocabularyClassificationBackfillService.ClassifyHeuristic(target, word.Tags)
+                    ? VocabularyClassificationRules.ClassifyHeuristic(target, word.Tags)
                     : word.LexicalUnitType,
                 word.Tags, string.IsNullOrWhiteSpace(word.Language) ? targetLanguage : word.Language, word.Lemma,
                 word.PartOfSpeech));

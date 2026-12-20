@@ -26,8 +26,8 @@ public sealed class AppHostMigrationStartupOrderTests
         var constituents = api.IndexOf(
             "await backfillService.BackfillPhraseConstituentsAsync(db, assertSession, startupToken);",
             StringComparison.Ordinal);
-        var provisioning = api.IndexOf(
-            "await startupLock.ProvisionAsync(syncProvider, startupToken);",
+        var numberSeed = api.IndexOf(
+            "await numberSeeder.SeedAsync(\"ko\", assertSession, startupToken);",
             StringComparison.Ordinal);
         var coachMigration = api.IndexOf("await coachDb.Database.MigrateAsync(ct);", StringComparison.Ordinal);
         var feedbackMigration = api.IndexOf("await feedbackDb.Database.MigrateAsync(ct);", StringComparison.Ordinal);
@@ -40,11 +40,11 @@ public sealed class AppHostMigrationStartupOrderTests
             .And.BeLessThan(migration, "the API replica lock must span migration and backfills");
         migration.Should().BeGreaterThan(startupLock).And.BeLessThan(classification);
         classification.Should().BeGreaterThan(migration).And.BeLessThan(constituents);
-        constituents.Should().BeGreaterThan(classification).And.BeLessThan(provisioning);
-        coachMigration.Should().BeGreaterThan(provisioning).And.BeLessThan(feedbackMigration);
+        constituents.Should().BeGreaterThan(classification).And.BeLessThan(numberSeed);
+        coachMigration.Should().BeGreaterThan(numberSeed).And.BeLessThan(feedbackMigration);
         feedbackMigration.Should().BeGreaterThan(coachMigration).And.BeLessThan(versionMapping);
         adminMigration.Should().BeGreaterThan(feedbackMigration).And.BeLessThan(versionMapping);
-        provisioning.Should().BeGreaterThan(constituents).And.BeLessThan(versionMapping,
+        numberSeed.Should().BeGreaterThan(constituents).And.BeLessThan(versionMapping,
             "the API must finish shared startup writes before the probe can respond");
         api.Should().Contain("new StartupDbContextFactory(startupLock)")
             .And.Contain("using var db = contexts.CreateApplication();")
@@ -53,10 +53,8 @@ public sealed class AppHostMigrationStartupOrderTests
             .And.Contain("using var feedbackDb = contexts.CreateFeedback();")
             .And.Contain("using var adminDb = contexts.CreateAdmin();")
             .And.Contain("await devSeeder.SeedAsync(userManager, identityDb, assertSession, startupToken);")
-            .And.Contain("StartupDbContextFactory.RequireSingleDatabase(app.Configuration)")
-            .And.NotContain("await syncProvider.ApplyProvisionAsync();",
-                "the interface method would provision on a different backend");
-        versionMapping.Should().BeGreaterThan(provisioning)
+            .And.Contain("StartupDbContextFactory.RequireSingleDatabase(app.Configuration)");
+        versionMapping.Should().BeGreaterThan(numberSeed)
             .And.BeLessThan(run, "the version route must be mapped before the API starts listening");
         Regex.IsMatch(api, @"(?m)^app\.MapVersionEndpoints\(\);[ \t\r]*$",
                 RegexOptions.CultureInvariant)
@@ -84,10 +82,7 @@ public sealed class AppHostMigrationStartupOrderTests
         startupLockSource.Should().Contain("await connection.OpenAsync(")
             .And.Contain("await connection.DisposeAsync(")
             .And.Contain("Pooling = false")
-            .And.Contain("FROM pg_locks")
-            .And.Contain("await _connection.BeginTransactionAsync(cancellationToken)")
-            .And.Contain("provider.ApplyProvisionAsync(_connection, transaction, cancellationToken)")
-            .And.Contain("await transaction.CommitAsync(cancellationToken)");
+            .And.Contain("FROM pg_locks");
         versionEndpoints.Should().NotContain("RequireAuthorization",
             "the health probe must be able to reach the already-public version endpoint without credentials");
     }
@@ -125,7 +120,7 @@ public sealed class AppHostMigrationStartupOrderTests
     }
 
     [Fact]
-    public void Fenced_startup_does_not_replace_runtime_DbContext_or_CoreSync_registrations()
+    public void Fenced_startup_does_not_replace_runtime_DbContext_registrations()
     {
         var api = ReadSource("SentenceStudio.Api", "Program.cs");
         var feedback = ReadSource(
@@ -133,11 +128,8 @@ public sealed class AppHostMigrationStartupOrderTests
 
         api.Should().Contain("builder.AddNpgsqlDbContext<ApplicationDbContext>(\"sentencestudio\"")
             .And.Contain("builder.Services.AddDbContext<SentenceStudio.Api.Coach.Persistence.CoachDbContext>(options =>")
-            .And.Contain("builder.Services.AddSingleton<PostgreSQLSyncProvider>(sp =>")
-            .And.Contain("return new PostgreSQLSyncProvider(configurationBuilder.Build(), ProviderMode.Remote);")
-            .And.Contain("builder.Services.AddSingleton<ISyncProvider, NativeOwnerSyncProvider>();")
-            .And.Contain("app.Services.GetRequiredService<PostgreSQLSyncProvider>()")
-            .And.Contain("var contexts = new StartupDbContextFactory(startupLock);");
+            .And.Contain("var contexts = new StartupDbContextFactory(startupLock);")
+            .And.NotContain("CoreSync", "the device sync protocol replaced CoreSync on the server");
         feedback.Should().Contain("services.AddDbContext<FeedbackDbContext>(options =>")
             .And.Contain("services.AddHostedService<FeedbackRetentionBackgroundService>();");
     }

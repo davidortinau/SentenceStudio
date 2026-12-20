@@ -893,9 +893,9 @@ public sealed class NativeQuizSettingsByLanguageTests
         internal void Activate(string? owner)
         {
             if (owner is null)
-                Preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+                Preferences.Remove(ActiveProfile.PreferenceKey);
             else
-                Preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+                Preferences.Set(ActiveProfile.PreferenceKey, owner);
             Scope.SetActiveUser(owner);
         }
 

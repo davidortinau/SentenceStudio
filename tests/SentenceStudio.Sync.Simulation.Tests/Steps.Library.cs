@@ -13,8 +13,8 @@ using Xunit.Abstractions;
 namespace SentenceStudio.Sync.Simulation.Tests;
 
 /// <summary>
-/// Batch B's simulation steps (docs/nativeaot-phase2-plan.md): word edits, creates, deletes and merges
-/// on a device's <see cref="DeviceResourceStore"/>, and end check 5, "a deleted word is hidden on the
+/// Batch B's simulation steps (docs/nativeaot-phase2-plan.md): word edits, creates, deletes, merges,
+/// copies kept apart and duplicate decisions undone on a device's <see cref="DeviceResourceStore"/>, and end check 5, "a deleted word is hidden on the
 /// server and every device, and its answers are all still there". <c>SyncSimulationTests.cs</c> calls
 /// <see cref="LibrarySteps.StepAsync"/> and <see cref="LibrarySteps.CheckAsync"/>; the library run
 /// below also runs them on their own.
@@ -85,10 +85,12 @@ internal static class LibrarySteps
                 var resources = await device.QueryAsync("SELECT \"Id\" FROM \"LearningResource\" ORDER BY \"Id\"", r => r.GetString(0));
                 if (resources.Count == 0)
                     return "create skipped (no resource)";
-                // Most new words use a term from a small shared pool, so devices that create offline make duplicates.
+                // Most new words use a term from a small shared pool, so devices that create offline make duplicates;
+                // some with another meaning, so the duplicate screen has groups for the AI to review.
                 var target = random.Next(3) == 0 ? $"새{++model.Created}-{random.Next(100000)}-{device.Name[^1]}" : $"공유{random.Next(5)}";
+                var meaning = random.Next(3) == 0 ? "another sense" : "new word";
                 var made = await store.CreateOwnedVocabularyAsync(owner,
-                    new NativeVocabularyEditDraft(string.Empty, default, target, "new word", null, "Korean", null, null, null,
+                    new NativeVocabularyEditDraft(string.Empty, default, target, meaning, null, "Korean", null, null, null,
                         LexicalUnitType.Word, [resources[random.Next(resources.Count)]]), default);
                 if (made.WordId is not null)
                     model.Words.Add(made.WordId);
@@ -118,11 +120,43 @@ internal static class LibrarySteps
             }
             default:
             {
-                // What the Library's duplicate screen does: scan, then merge a group into its recommended word.
+                // What the Library's duplicate screen does: scan, then merge a group into its recommended
+                // word, keep a group's copies apart, or undo a standing decision (one made on any device).
                 var scan = await store.FindOwnedVocabularyDuplicatesAsync(owner, null, 0, 20, default);
-                if (scan.Groups.Count == 0)
-                    return "merge skipped (no duplicates here)";
+                if (scan.Groups.Count == 0 || random.Next(4) == 0)
+                {
+                    var decisions = await store.GetOwnedVocabularyDuplicateDecisionsAsync(owner, null, default);
+                    if (decisions.Count == 0)
+                        return "duplicates skipped (no duplicates or decisions here)";
+                    var decision = decisions[random.Next(decisions.Count)];
+                    var undone = await store.UndoOwnedVocabularyDuplicateDecisionAsync(owner, decision.Id, default);
+                    return $"undoes {decision.Kind} {decision.DisplayTerm}: {(undone.Changed ? "undone" : undone.RefusalKey ?? "not undone")}";
+                }
                 var group = scan.Groups[random.Next(scan.Groups.Count)];
+                var choice = random.Next(3);
+                if (choice == 2)
+                {
+                    // A stand-in for the AI's sure call that the group is one word: merged with its
+                    // decision, as Resolve with AI applies it, so a later step can undo it.
+                    var shared = new SentenceStudio.Native.Device.Stores.DeviceLearningResourceStore(device.Databases,
+                        new Learner(owner), NullLogger<SentenceStudio.Native.Device.Stores.DeviceLearningResourceStore>.Instance);
+                    var asked = (await shared.GetDuplicateGroupsForAiAsync(default, owner))
+                        .Where(seen => seen.GroupId == group.NormalizedTerm).ToList();
+                    if (asked.Count == 0)
+                        return $"AI merge of {group.DisplayTerm} skipped (nothing to review)";
+                    var call = new VocabularyDuplicateAiCall(group.NormalizedTerm, VocabularyDuplicateAiVerdict.SameWord,
+                        [new VocabularyDuplicateAiSet(asked[0].Copies.Select(copy => copy.Id).ToArray(),
+                            asked[0].Copies[0].Meaning, null)], 0.99, "one word", null);
+                    var applied = await shared.ApplyDuplicateResolutionAsync(asked,
+                        [new VocabularyDuplicateAiResult(call, AiTier.Fast)], default, owner);
+                    return $"AI merges {group.DisplayTerm}: {applied.Applied.Count} applied, {applied.Refused.Count} refused";
+                }
+                if (choice == 1)
+                {
+                    var kept = await store.KeepOwnedVocabularyDuplicatesApartAsync(owner,
+                        group.Words.Select(w => w.Id).ToArray(), default);
+                    return $"keeps {group.DisplayTerm} apart ({group.Words.Count} copies): {(kept.Changed ? "kept" : kept.RefusalKey)}";
+                }
                 var keeper = group.RecommendedKeeperId;
                 var copies = group.Words.Select(w => w.Id).Where(id => id != keeper).ToList();
                 var merged = await store.MergeOwnedVocabularyDuplicatesAsync(owner, keeper, copies, default);
@@ -150,14 +184,16 @@ internal static class LibrarySteps
         Assert.All(hidden, id => Assert.Contains(id, model.Deleted));
         foreach (var id in hidden)
         {
-            Assert.True(await db.VocabularyWords.AsNoTracking().AnyAsync(w => w.Id == id),
+            Assert.True(await db.VocabularyWords.AsNoTracking().IgnoreQueryFilters().AnyAsync(w => w.Id == id),
                 $"hidden word {id} was erased from the server");
             foreach (var device in devices.Where(d => d.Owner == owner))
                 Assert.Empty(await device.QueryAsync("SELECT \"Id\" FROM \"VocabularyWord\" WHERE \"Id\" = @id",
                     r => r.GetString(0), ("@id", id)));
         }
+        // A hidden word's progress is out of every read but still holds its answers.
         var answers = await db.VocabularyLearningContexts.AsNoTracking()
-            .Join(db.VocabularyProgresses.AsNoTracking().Where(p => p.UserId == owner && !others.Contains(p.VocabularyWordId)),
+            .Join(db.VocabularyProgresses.AsNoTracking().IgnoreQueryFilters()
+                    .Where(p => p.UserId == owner && !others.Contains(p.VocabularyWordId)),
                 c => c.VocabularyProgressId, p => p.Id, (c, p) => p.Id).CountAsync();
         Assert.Equal(model.Answers, answers);
     }

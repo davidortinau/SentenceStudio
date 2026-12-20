@@ -12,6 +12,11 @@
 <div class="d-flex flex-column h-100">
 <PageHeader Title='@Localize["Activity_Conversation"]' ShowBack="true" OnBack="GoBack">
     <ToolbarActions>
+        <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" type="button"
+                id="conversation-history-open" @onclick="OpenHistory" disabled="@(isBusy || isWaitingForReply)"
+                title='@Localize["Conversation_History"]' aria-label='@Localize["Conversation_History"]'>
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+        </button>
         <div class="dropdown">
             <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
                     type="button" data-bs-toggle="dropdown" aria-expanded="false"
@@ -168,6 +173,83 @@ else
 }
 </div>
 
+@if (showHistory)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true"
+         aria-labelledby="conversation-history-title" id="conversation-history">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div class="modal-content bg-surface">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title" id="conversation-history-title">@Localize["Conversation_History"]</h5>
+                    <button type="button" class="btn-close" id="conversation-history-close" @onclick="CloseHistory"
+                            aria-label='@Localize["Common_Close"]'></button>
+                </div>
+                <div class="modal-body">
+                    @if (historyLoading)
+                    {
+                        <div class="d-flex justify-content-center p-4">
+                            <div class="spinner-border text-primary" role="status" id="conversation-history-loading"
+                                 aria-label='@Localize["Common_Loading"]'></div>
+                        </div>
+                    }
+                    else if (history.Count == 0)
+                    {
+                        <p class="ss-body1 text-secondary-ss text-center p-4 mb-0" id="conversation-history-empty">@Localize["Conversation_HistoryEmpty"]</p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled d-flex flex-column gap-2 mb-0" id="conversation-history-list"
+                            aria-label='@Localize["Conversation_History"]'>
+                            @foreach (var item in history)
+                            {
+                                var row = item;
+                                var key = AutomationKey(row.Id);
+                                var current = row.Id == transcript?.ConversationId;
+                                <li class="card card-ss p-3" id="conversation-history-@key" data-conversation-id="@row.Id">
+                                    @if (pendingDeleteId == row.Id)
+                                    {
+                                        <p class="ss-body2 mb-2" id="conversation-history-@key-confirm">@Localize["Conversation_DeleteConfirm"]</p>
+                                        <div class="d-flex gap-2 justify-content-end">
+                                            <button type="button" class="btn btn-sm btn-ss-secondary" id="conversation-history-@key-cancel"
+                                                    @onclick="() => pendingDeleteId = null" disabled="@isDeleting">@Localize["Common_Cancel"]</button>
+                                            <button type="button" class="btn btn-sm btn-ss-danger" id="conversation-history-@key-delete-confirm"
+                                                    @onclick="() => DeleteHistoryAsync(row.Id)" disabled="@isDeleting">
+                                                @if (isDeleting)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                                }
+                                                @Localize["Common_Delete"]
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex align-items-start gap-2">
+                                            <button type="button" class="btn btn-link text-start text-decoration-none p-0 flex-grow-1"
+                                                    style="min-width: 0;" id="conversation-history-@key-open"
+                                                    @onclick="() => ResumeAsync(row.Id)" disabled="@current">
+                                                <span class="d-block ss-body1 fw-bold text-body">@HistoryTitle(row)</span>
+                                                <span class="d-block ss-body2 text-body text-truncate" id="conversation-history-@key-preview">@row.Preview</span>
+                                                <small class="text-secondary-ss">@HistoryDetail(row, current)</small>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0" id="conversation-history-@key-delete"
+                                                    @onclick="() => pendingDeleteId = row.Id"
+                                                    title='@Localize["Common_Delete"]' aria-label='@Localize.Get("Conversation_DeleteNamed", HistoryTitle(row))'>
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [SupplyParameterFromQuery(Name = "scenarioId")]
     public string? ScenarioIdParam { get; set; }
@@ -195,6 +277,8 @@ else
     public string? SkillIdParam { get; set; }
 
     [Inject] private ConversationService ConversationSvc { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IConversationStore ConversationStore { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Plans.IPlanDateContext LearnerClock { get; set; } = default!;
     [Inject] private IScenarioService ScenarioSvc { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private SpeechVoicePreferences VoicePrefs { get; set; } = default!;
@@ -231,6 +315,13 @@ else
     private string voiceId = "";
 
     private List<ConversationChunk> chunks = new();
+    // The conversation on screen, saved as it happens; null until its opening line arrives.
+    private ConversationTranscript? transcript;
+    private bool showHistory;
+    private bool historyLoading;
+    private bool isDeleting;
+    private string? pendingDeleteId;
+    private IReadOnlyList<ConversationSummary> history = [];
     private List<ConversationScenario> scenarios = new();
     private List<VocabularyWord> userVocabulary = new();
     private ConversationScenario? activeScenario;
@@ -359,6 +450,7 @@ else
         try
         {
             chunks.Clear();
+            transcript = null;
             var scenario = activeScenario;
             var opening = await StartConversationOpeningAsync(scenario, targetLanguage);
             if (_disposed || generation != _conversationGeneration)
@@ -370,13 +462,17 @@ else
                 Toast.ShowError(Localize["NativeConversation_StartFailed"]);
                 return;
             }
-            chunks.Add(new ConversationChunk
+            var openingChunk = new ConversationChunk
             {
                 Text = opening,
                 Author = scenario?.PersonaName ?? "AI",
                 Role = ConversationRole.Assistant,
                 SentTime = DateTime.UtcNow
-            });
+            };
+            chunks.Add(openingChunk);
+            // Saved with the learner's first message, so a visit with nothing said leaves no history.
+            transcript = new ConversationTranscript(targetLanguage, scenario?.Id);
+            transcript.Hold(openingChunk);
         }
         catch (Exception ex)
         {
@@ -392,14 +488,50 @@ else
     }
 
     /// <summary>
-    /// A message that got no reply leaves the transcript (it was never saved) and goes back in
+    /// A message that got no reply leaves the transcript and the saved history, and goes back in
     /// the input box, so sending again sends it once; text typed meanwhile is kept.
     /// </summary>
-    private void ReturnUnansweredMessage(ConversationChunk userChunk, string message)
+    private async Task ReturnUnansweredMessageAsync(ConversationTranscript? saving, ConversationChunk userChunk, string message)
     {
         chunks.Remove(userChunk);
         if (string.IsNullOrWhiteSpace(userInput))
             userInput = message;
+        if (saving is null)
+            return;
+        bool forgotten;
+        try
+        {
+            forgotten = await saving.ForgetAsync(ConversationStore, userChunk);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "Conversation could not take back an unanswered message.");
+            forgotten = false;
+        }
+        if (!forgotten && !_disposed)
+            Toast.ShowError(Localize["Conversation_SaveFailed"]);
+    }
+
+    /// <summary>
+    /// Saves new or newly graded messages of <paramref name="saving"/>. A failure is told to the
+    /// learner; the messages stay on screen and queued, and the next save sends them again.
+    /// </summary>
+    private async Task SaveMessagesAsync(ConversationTranscript? saving, params ConversationChunk[] messages)
+    {
+        if (saving is null)
+            return;
+        bool saved;
+        try
+        {
+            saved = await saving.SaveAsync(ConversationStore, messages);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "Conversation could not save its messages.");
+            saved = false;
+        }
+        if (!saved && !_disposed)
+            Toast.ShowError(Localize["Conversation_SaveFailed"]);
     }
 
     private Task<string> StartConversationOpeningAsync(
@@ -431,23 +563,27 @@ else
         chunks.Add(userChunk);
         var scenario = activeScenario;
         var generation = _conversationGeneration;
+        // An opening line that failed leaves no transcript; the learner's message starts one.
+        var saving = transcript ??= new ConversationTranscript(targetLanguage, scenario?.Id);
+        var sent = chunks.ToList();
         isWaitingForReply = true;
         StateHasChanged();
 
         try
         {
+            await SaveMessagesAsync(saving, userChunk);
             Reply? reply;
             try
             {
-                reply = await ConversationSvc.ContinueConversation(chunks.ToList(), scenario, targetLanguage);
+                reply = await ConversationSvc.ContinueConversation(sent, scenario, targetLanguage);
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex, "Failed to get reply");
                 if (!_disposed && generation == _conversationGeneration)
                 {
-                    ReturnUnansweredMessage(userChunk, message);
                     Toast.ShowError(Localize["NativeConversation_ReplyFailed"]);
+                    await ReturnUnansweredMessageAsync(saving, userChunk, message);
                 }
                 return;
             }
@@ -460,8 +596,8 @@ else
             {
                 // No reply is a failure the learner is told about, not an empty bubble.
                 Logger.LogWarning("Conversation reply was empty.");
-                ReturnUnansweredMessage(userChunk, message);
                 Toast.ShowError(Localize["NativeConversation_ReplyFailed"]);
+                await ReturnUnansweredMessageAsync(saving, userChunk, message);
                 return;
             }
 
@@ -472,13 +608,16 @@ else
             }
             userChunk.Comprehension = Reply.NormalizeComprehension(reply.Comprehension);
 
-            chunks.Add(new ConversationChunk
+            var replyChunk = new ConversationChunk
             {
                 Text = reply.Message,
                 Author = scenario?.PersonaName ?? "AI",
                 Role = ConversationRole.Assistant,
                 SentTime = DateTime.UtcNow
-            });
+            };
+            chunks.Add(replyChunk);
+            // The learner's message again with its grade, then the reply.
+            await SaveMessagesAsync(saving, userChunk, replyChunk);
 
             // Record vocabulary progress via shared extraction pipeline (softer penalty for chat),
             // for the owner's words only.
@@ -508,6 +647,146 @@ else
     private bool OwnerStillActive() =>
         !string.IsNullOrWhiteSpace(_owner)
         && string.Equals(_owner, Preferences.Get("active_profile_id", string.Empty), StringComparison.Ordinal);
+
+    // ---- Earlier conversations ----
+
+    private async Task OpenHistory()
+    {
+        if (!OwnerStillActive())
+        {
+            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            return;
+        }
+        showHistory = true;
+        pendingDeleteId = null;
+        await LoadHistoryAsync();
+    }
+
+    private void CloseHistory()
+    {
+        showHistory = false;
+        pendingDeleteId = null;
+    }
+
+    /// <summary>The learner's conversations in the language on screen, most recently used first.</summary>
+    private async Task LoadHistoryAsync()
+    {
+        historyLoading = true;
+        StateHasChanged();
+        try
+        {
+            history = ConversationHistory.Summaries(await ConversationStore.GetAllConversationsAsync(), targetLanguage);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "Conversation history could not be read.");
+            history = [];
+            showHistory = false;
+            Toast.ShowError(Localize["Conversation_HistoryLoadFailed"]);
+        }
+        finally
+        {
+            historyLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Continues an earlier conversation: its messages, scenario and language come back, and the
+    /// next message is added to it. A reply still on its way belongs to the chat that was left.
+    /// </summary>
+    private async Task ResumeAsync(string conversationId)
+    {
+        if (!OwnerStillActive())
+        {
+            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            return;
+        }
+        await StopAudioAsync();
+        var generation = ++_conversationGeneration;
+        SentenceStudio.Shared.Models.Conversation? stored;
+        try
+        {
+            stored = await ConversationStore.GetConversationAsync(conversationId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "An earlier conversation could not be read.");
+            stored = null;
+        }
+        if (_disposed || generation != _conversationGeneration)
+            return;
+        if (stored is null)
+        {
+            Toast.ShowError(Localize["Conversation_ResumeFailed"]);
+            return;
+        }
+        transcript = ConversationTranscript.Resume(stored);
+        chunks = [.. (stored.Chunks ?? []).OrderBy(chunk => chunk.SentTime)];
+        activeScenario = scenarios.FirstOrDefault(scenario => scenario.Id == stored.ScenarioId);
+        if (SentenceStudio.Common.Constants.Languages.Contains(stored.Language))
+        {
+            targetLanguage = stored.Language;
+            voiceId = VoicePrefs.GetVoiceForLanguage(targetLanguage);
+        }
+        isBusy = false;
+        isWaitingForReply = false;
+        showQuickPhrases = false;
+        CloseHistory();
+    }
+
+    /// <summary>Deletes a conversation everywhere (sync carries the delete); deleting the one on screen starts a new chat.</summary>
+    private async Task DeleteHistoryAsync(string conversationId)
+    {
+        if (isDeleting)
+            return;
+        isDeleting = true;
+        bool deleted;
+        try
+        {
+            deleted = await ConversationStore.DeleteConversationAsync(conversationId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError(ex, "A conversation could not be deleted.");
+            deleted = false;
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+        pendingDeleteId = null;
+        if (!deleted)
+        {
+            Toast.ShowError(Localize["Conversation_DeleteFailed"]);
+            return;
+        }
+        history = [.. history.Where(item => item.Id != conversationId)];
+        if (transcript?.ConversationId == conversationId)
+        {
+            CloseHistory();
+            await StartConversation();
+        }
+    }
+
+    private string HistoryTitle(ConversationSummary item) =>
+        scenarios.FirstOrDefault(scenario => scenario.Id == item.ScenarioId)?.DisplayName
+            ?? Localize["Activity_Conversation"];
+
+    private string HistoryDetail(ConversationSummary item, bool current)
+    {
+        var parts = new List<string>
+        {
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(item.LastMessageAt, DateTimeKind.Utc), LearnerClock.TimeZone).ToString("g", Localize.Culture),
+            Localize.Get("Conversation_MessageCount", item.MessageCount),
+        };
+        if (current)
+            parts.Add(Localize["Conversation_HistoryCurrent"]);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>A stable element ID part from a row ID.</summary>
+    private static string AutomationKey(string id) =>
+        new(id.Select(character => char.IsLetterOrDigit(character) ? character : '-').ToArray());
 
     private async Task PlayChunkAudio(ConversationChunk chunk)
     {

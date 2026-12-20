@@ -8,7 +8,7 @@ namespace SentenceStudio.Shared.Models;
 [Table("Conversations")]
 public partial class Conversation : ObservableObject
 {
-    // Id property for CoreSync (Entity Framework/Database)
+    // Id property (the primary key everywhere the row is stored)
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -40,7 +40,7 @@ public partial class Conversation : ObservableObject
     /// </remarks>
     public string? ScenarioId { get; set; }
 
-    // Navigation property for EF Core and CoreSync
+    // Navigation property for EF Core
     public List<ConversationChunk>? Chunks { get; set; }
 
     // Constructors

@@ -1,7 +1,7 @@
 # Device sync contract, version 2
 
-The protocol between a device's own database and the server, replacing CoreSync
-(`docs/nativeaot-data-plan-2026-12.md`). Every client that keeps a local database follows it: the
+The protocol between a device's own database and the server, and the only one: CoreSync was removed
+in phase 6 (`docs/nativeaot-data-plan-2026-12.md`, `docs/nativeaot-phase6.md`). Every client that keeps a local database follows it: the
 native iOS and Android heads first, then MAUI and a future Flutter port. Messages are C# records in
 `src/SentenceStudio.Contracts/Sync/SyncContract.cs`; the server is
 `src/SentenceStudio.Api/Sync/V2/`; the .NET device side is `src/SentenceStudio.DeviceData/Sync/`.
@@ -17,14 +17,17 @@ Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
 | Kind | Tables | A device |
 |---|---|---|
 | History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
-| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup`, `Conversation`, `ConversationChunk` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Media | `SceneImage` photos | uploads the photo (the server makes the row), removes with `sceneImage.delete` ("Scene photos" below) |
 | Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
 
 What a pull brings replaces the device's copy, except a row the device still has a change queued for.
 
 ## Sync round
 
-Push first, then pull, one round at a time per device database.
+Push first, then pull, one round at a time per device database. Once per device database, after
+the pull, the rows it kept before their table synced are queued and pushed ("Rows kept before
+sync" below).
 
 ### `POST /api/sync/v2/push`
 
@@ -88,12 +91,22 @@ Answer, one result per change in the same order:
   matching row). The device removes every answered change from its outbox, refused ones included,
   and puts `current` and `rows` in place of its own copies, so a refused edit does not linger on the
   device. A change with no answer stays queued.
+- A row that points at a row the server does not hold for this learner (a message whose
+  conversation is not there) is refused. When the learner deleted that row (the deletion log names
+  them), `current` is as above, so the device removes its copy. Otherwise the parent may still be
+  on its way (queued after the child, or by an older build), so a refused change whose row the
+  server does not hold either carries no `current`: the device keeps its row, and sends it again
+  once the parent has arrived. Whether another learner holds that ID is not told.
 - A value the database rejects (PostgreSQL SQL state class 22 or 23: wrong type, NOT NULL, unique,
   foreign key) refuses that change only; the rest of the batch still applies.
 - A server error (HTTP 5xx, a timeout) answers nothing: everything stays queued and is sent again
   with the same change IDs.
 - `vocabulary.attempt`: kept once under `contextId` and scored into the word's progress with the
   shared scoring (`VocabularyProgressService.ApplyAttemptScoring`). The word must be the learner's.
+  An answer made before the word's Practice again or Start over (made elsewhere, arriving first),
+  or before the practice that grew the word back from one, counts in the totals but leaves the
+  score, streaks and schedule as the reset and the answers after it set them. An answer never
+  removes a Known mark (`AfterLiveAttempt`).
 - `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields, if the
   table's write rule allows it (below); when absent, an `INSERT` of the named fields. Not
   `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL on the proposed row before the conflict, which
@@ -125,26 +138,45 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink` |
 | `vocabulary.update` | `{ "id", "fields", "base" }` | merges field by field (below) |
 | `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
-| `vocabulary.merge` | `{ "keeperId", "mergedIds" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers |
-| `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`); Mark Known is refused in Practice-led |
+| `vocabulary.merge` | `{ "keeperId", "mergedIds", "decision" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). With `decision` (`{ "termKey", "decidedBy", "reason", "meaning", "language" }`, the AI's call) it runs `MergeAndRecordInCallerTransactionAsync` instead: every copy must be of `termKey`, the keeper takes `meaning` and `language` (null keeps its own), and the merge is recorded as a duplicate decision (ID `SyncIds.VocabularyDuplicateDecision`, kind `Merged`, with its undo record). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers, and the decision it would have made |
+| `vocabulary.keepApart` | `{ "copies": [{ "id", "meaning", "language" }], "decidedBy", "reason", "termKey" }` | the web's Keep Apart (`KeepApartInCallerTransactionAsync`), serializable: two or more of the learner's words of one term (`termKey`), each given its `meaning` and `language` when named; records the `KeptApart` decision under its shared ID, so the duplicate scan leaves them out. `decidedBy` is `Learner` or `Ai`. A refused one sends back its copies and, as removed, the decision |
+| `vocabulary.undoDecision` | `{ "decisionId", "wordIds" }` | the web's Undo (`UndoDuplicateDecisionInCallerTransactionAsync`), serializable: the fields the decision changed go back unless edited since; an undone merge brings each removed copy back under `SyncIds.RestoredDuplicateCopy` (decision, copy), the ID the device gave it, with the learner's resources it was in; its answers stay with the kept word. Refused for another learner's decision or one undone already; a refused one sends back the decision and the words in `wordIds` (what the device's undo changed or brought back) with their links |
+| `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`), timed by `at` (never later than the server's clock): a word whose mark was made after `at` (on another device, on the web, or a word grown back to Known) keeps it, so between two marks the later one stands whichever arrives last; a mark with any word left alone for that reason is refused and brings back the progress of every word it named; the words it did change stay changed. Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
-| `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs |
+| `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs; a pair linked or unlinked later than `at` keeps that later state (below) |
 | `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
 | `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
 | `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
 | `profile.update` | `{ "id", "fields", "base" }` | the learner's own profile, merged field by field; only the fields a learner edits (not `Email`, `Id`, `CreatedAt`) |
+| `sceneImage.delete` | `{ "id" }` | removes the learner's Describe a Scene image and, once the push is committed, its stored photo (below); a row already gone is done, another learner's is refused |
 
 - **Field by field.** A field applies when the server's copy still holds the value the device last
   saw (`base`: nobody else changed it), or when this edit is not older than that field's last
-  change: when a device last set it (`SyncFieldTime`), else the row's `UpdatedAt` (the profile has
-  none: the edit applies). So two devices' edits of different fields both stand, and the later edit
-  of one field wins. An edit none of whose fields applies is refused and the device takes the
-  server's row.
+  change: when it was last set (`SyncFieldTime`), else the row's `UpdatedAt` (the profile has no row
+  time: a field nobody has changed since the trigger below was added takes the edit). A device's edit records the device's time; the web, the API, Sam and the
+  server's jobs record the server's time through a trigger (`AddSyncChangeTimeTriggers`), so an
+  offline edit made before the web changed that field loses when it arrives. So two devices' edits
+  of different fields both stand, and the later edit of one field wins, wherever it was made. An
+  edit none of whose fields applies is refused and the device takes the server's row.
+- **Links by time.** When a word was last linked to or unlinked from a resource is kept per pair
+  (`SyncFieldTime`, row `ResourceId/VocabularyWordId`, column `Linked`): a device's change at its
+  time, the web's at the server's (the same trigger; smart resources are left out). A
+  `resource.link` or `resource.unlink` changes only the pairs it is not older than. When it names a
+  pair changed later, the rest of it still applies, but it is answered `refused` with the server's
+  link rows for every pair it named, so the device that sent it takes the later state (a removed
+  link comes back to it, or a link it made goes).
 - **Hidden, not erased.** A deleted word or minimal pair stays on the server with its answers and
   progress (Captain, 2026-12-19), listed in `SyncHiddenRow`; a pull sends it as `row: null` and a full
   copy leaves it out. Deleting a word also removes its links to the learner's resources and its
-  phrase parts, and hides its minimal pairs. An edit, link or merge of a hidden row is refused;
+  phrase parts, and hides its minimal pairs; its progress and example sentences stay on the server
+  but are no longer sent to devices (pulled as `row: null`), and a device removes them when it
+  deletes the word. The web deletes the same way on PostgreSQL (`HiddenRows.HideWordAsync`), so
+  every client hides. On the server a hidden row is out of every read through one named EF Core
+  query filter (`HiddenRows.Filter`, PostgreSQL only) on words, progress, example sentences and
+  minimal pairs, for the learner who hid it; answer history is not filtered, and the few writes
+  that must still reach a hidden word's progress (a late answer) ask for it with
+  `IgnoreQueryFilters([HiddenRows.Filter])`. An edit, link or merge of a hidden row is refused;
   a refused delete (the word was changed after it) sends back the word with its links and minimal
   pairs. A minimal pair made again after its delete (a `CreatedAt` later than when it was hidden)
   comes back with its answers.
@@ -154,10 +186,52 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 - **References.** A row a device writes may only point at the learner's own rows: an example
   sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.
 
+### Scene photos
+
+Describe a Scene photos live in the API's media storage, the blob container the speech clip cache
+uses (`ConnectionStrings:media-container`, Azurite locally), under
+`scene-images/{owner:N}/{id:N}.{ext}`; the API makes the container with `CreateIfNotExists` at the
+first write when it is missing. Every client keeps a copy for offline use. Code:
+`src/SentenceStudio.Contracts/Media/ScenePhotos.cs` (names and limits),
+`src/SentenceStudio.Api/Media/` (store and routes), `src/SentenceStudio.DeviceData/Media/DeviceScenePhotos.cs`
+(device).
+
+- **A photo's row.** `SceneImage.Url` is `scene-photo:{id:N}.{ext}`: the row's ID without dashes and
+  the format's extension. The ID is the GUID as `Guid.ToString()` writes it (lowercase, with
+  dashes); an upload under any other spelling is refused (`400`), and a removal under one leaves
+  every photo alone, since it would name another row but the same file. PNG, JPEG, GIF and WebP, told by their first bytes; at most 8 MB.
+- **Taking one on a device.** The device writes the file as `{id:N}.{ext}` in
+  `{AppData}/SceneImages/{owner:N}/` and a row with `native-scene-image:{id:N}.{ext}`; nothing goes
+  in the outbox, and the row stays on the device (a pull never removes it) until the upload.
+- **Upload.** Each sync round, before the push: `PUT /api/media/scene-images/{id}` with the bytes for
+  every such row of the learner. The server stores the photo and makes the learner's row with the
+  `scene-photo:` URL, answering `{ "id", "url" }`; the device's row takes that URL and the file stays
+  as the offline copy. The same upload again (an answer lost) finds the row and stores nothing more.
+  `410` means the photo was stored before (that answer lost) and removed on another device since:
+  the device removes its row and file too. `409` (the ID is another learner's, or a link image's),
+  `413` and `415` are final: the photo stays
+  on that device and is not sent again until the app starts again. `503` (no storage configured),
+  any other failure, or no network leaves it queued for the next sync. A row removed on the device
+  while its upload was on the way is queued as `sceneImage.delete`.
+- **Other devices.** The row arrives by pull like any other. The photo is fetched on first view,
+  `GET /api/media/scene-images/{id}` with the learner's token (the learner's own row only, else
+  `404`), and kept under the same file name; later views read the copy, offline too.
+- **Removal.** A device removing an image the server may hold (any of the learner's rows but a photo
+  not uploaded yet) queues `sceneImage.delete` in the same transaction; the server removes the row
+  (devices pull it as removed and drop their copy) and then the stored photo. A photo that cannot be
+  removed from storage is logged; the row is gone either way. The web removes a stored photo through
+  `DELETE /api/media/scene-images/{id}` (row and photo).
+- **The web** shows a stored photo through its own route `/media/scene-images/{id}`, which fetches it
+  from the API as the signed-in learner; the browser holds no token.
+
+A link image (`https://...`) added on a device still stays on that device: `SceneImage` has no write
+rule yet (it has no time column to order edits by). Its removal is sent, so a link the web added and a
+device removed goes everywhere.
+
 ### Write rules
 
-`DeviceSyncTables.cs` gives every editable table a rule; they carry over the CoreSync upload merges
-(`Api/Sync/*UploadMerge.cs`).
+`DeviceSyncTables.cs` gives every editable table a rule; they carried over the CoreSync upload merges
+that were removed in phase 6.
 
 | Table | Edits ordered by | Also |
 |---|---|---|
@@ -174,6 +248,8 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `ExampleSentence` | `UpdatedAt` | its word and resource are the learner's |
 | `MinimalPair` | `UpdatedAt` | its words are the learner's; `row.delete` hides it |
 | `MinimalPairSession` | `UpdatedAt` | |
+| `Conversation` | `CreatedAt` | it has no row time: its fields are set when it starts, so an edit is ordered only against a delete; deleting it removes its messages (the foreign key cascades) |
+| `ConversationChunk` | `SentTime` | one message, written once; its grading may be added after it by the device that sent it; its conversation is the learner's; `row.delete` takes back a message no reply came to (its `at` must be its `SentTime` or later) |
 
 - **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
   the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused
@@ -283,21 +359,51 @@ pairs devices deleted (`SyncHiddenRow`), and when a device last set each field i
 field (`SyncFieldTime`). `20261220000000_AddSyncWordMerge` (PostgreSQL, no model change): each word a
 merge removed and the word kept (`SyncWordMerge`), so a later answer to the copy reaches the keeper.
 
+`20261220150000_AddSyncChangeTimeTriggers` (PostgreSQL, no model change): the triggers that record
+the server's time in `SyncFieldTime` for a changed profile or word field and for a link made or
+removed outside the device sync. The push turns them off for its own transaction
+(`set_config('sentencestudio.device_sync', 'on', true)`) and records the device's times itself.
+
+### Rows kept before sync
+
+Conversations stayed on the device before they synced, so the server never heard of them, and a
+message sent in one now would be refused. Device schema script 003 (`_sync_backfill`) lists the
+conversations the device holds at the upgrade (rowids up to the largest then). After the next pull,
+`DeviceSyncBackfill` queues each of the learner's listed conversations, then every message of
+those conversations (one sent since the upgrade included), as `row.upsert`, in batches of 500
+rows each in its own write, and pushes them; the list is emptied as it goes, so it happens once
+and a sync stopped halfway goes on where it stopped. After the pull, a row the server already
+holds goes back as the server has it; a conversation the server deleted is refused and removed.
+Rows of another owner, or of none, stay as they are.
+
 On the device: a refused `vocabulary.mark` for a word the server holds no progress for removes the
 row the mark made there (and its stage change), unless an answer to the word is still queued; a pull
 that removes a word removes the progress and stage changes the device calculated for it offline
 (the server sends the rows its answers now count in).
 
-Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
-hid; a link one device removes comes back if another device that has not heard of it links the pair
-again; the server does not yet refill smart
+Not covered yet: the server does not yet refill smart
 resources when words change. A row the web or the API deletes is compared by the server's time of the
 delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);
-the change log and the deletion log are not yet cleared when a learner's account is deleted.
+the change log, the deletion log and the field times are not yet cleared when a learner's account is
+deleted.
+
+Scene photos: `tests/SentenceStudio.Api.Tests/Media/ScenePhotoEndpointsPostgresTests.cs` (two learners
+on PostgreSQL), `AzureBlobScenePhotoStoreAzuriteTests.cs` (the real store on Azurite),
+`tests/SentenceStudio.Native.Tests/Device/Activities/DeviceScenePhotosTests.cs` (the device side),
+`tests/SentenceStudio.Sync.Simulation.Tests/ScenePhotoSimulationTests.cs` (two devices and another
+learner end to end).
 
 Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
 `DeviceSyncKindsPostgresTests.cs` (two learners on PostgreSQL),
 `tests/SentenceStudio.Native.Tests/Device/Quiz/DeviceLearnerWritesTests.cs` (Mark Known, the
 photo-text choice and the starter skill on the device),
 `tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).
+Rows kept before sync: `tests/SentenceStudio.Native.Tests/Device/Activities/DeviceConversationBackfillTests.cs`,
+`DeviceSyncPostgresTests.A_message_whose_conversation_has_not_arrived_is_refused_without_removing_the_devices_copy`
+and `ConversationSyncTests.Conversations_kept_before_sync_reach_the_server_when_one_is_continued_after_the_upgrade`.
+
+`tests/SentenceStudio.Sync.Simulation.Tests`: the seeded run (conversation steps among the others),
+`ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
+device's older offline edit against the web's later one), `KnownWordMarkSyncTests` (marks against
+answers and other marks, from devices and the web) and `ConversationSyncTests`.

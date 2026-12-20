@@ -39,7 +39,7 @@ public sealed class ApiSpeechSynthesisTests : IDisposable
 
     public ApiSpeechSynthesisTests()
     {
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        _preferences.Set(ActiveProfile.PreferenceKey, Owner);
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.ClearProviders());
         services.AddSingleton<IPreferencesService>(_preferences);
@@ -119,9 +119,9 @@ public sealed class ApiSpeechSynthesisTests : IDisposable
     [InlineData("")]
     public async Task Without_an_active_learner_nothing_is_sent_and_the_call_fails_closed(string? owner)
     {
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner ?? string.Empty);
+        _preferences.Set(ActiveProfile.PreferenceKey, owner ?? string.Empty);
         if (owner is null)
-            _preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+            _preferences.Remove(ActiveProfile.PreferenceKey);
 
         var speak = () => Speech.TextToSpeechAsync("사과", JiYoung);
         var read = () => Speech.GenerateTimestampedAudioAsync(Resource(Owner));

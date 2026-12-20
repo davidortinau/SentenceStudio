@@ -99,7 +99,7 @@ public class CoachApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            TestApiHostConfigurator.ConfigureSqliteDatabaseAndSync(services, _dbPath);
+            TestApiHostConfigurator.ConfigureSqliteDatabase(services, _dbPath);
             ReplaceCoachContextWithSqlite(services, _coachDbPath);
 
             // The shared test host already supplies a stand-in IChatClient so the API's
@@ -132,7 +132,7 @@ public class CoachApiFactory : WebApplicationFactory<Program>
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var host = base.CreateHost(builder);
-        TestApiHostConfigurator.InitializeSqliteDatabaseAndSync(host.Services);
+        TestApiHostConfigurator.InitializeSqliteDatabase(host.Services);
 
         using var scope = host.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<CoachDbContext>().Database.EnsureCreated();

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Api.Media;
 using SentenceStudio.Api.Sync.V2;
 using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.Contracts.Sync;
@@ -34,8 +35,10 @@ internal sealed class InProcessSyncServer(ApplicationOperationPostgresHarness ha
             : null;
         if (string.IsNullOrWhiteSpace(owner))
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
-        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
         await using var db = harness.NewContext();
+        if (request.RequestUri!.AbsolutePath.StartsWith("/api/media/scene-images/", StringComparison.Ordinal))
+            return await ScenePhotoAsync(db, owner, request, cancellationToken);
+        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
         string json;
         if (request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
         {
@@ -47,7 +50,8 @@ internal sealed class InProcessSyncServer(ApplicationOperationPostgresHarness ha
         {
             var push = JsonSerializer.Deserialize<SyncPushRequest>(body, Web)!;
             var answer = await DeviceSyncEndpoints.PushAsync(db, owner, push, NullLogger.Instance, cancellationToken,
-                app.GetRequiredService<LearningResourceRepository>(), app.GetRequiredService<DeviceSyncRepairs>());
+                app.GetRequiredService<LearningResourceRepository>(), app.GetRequiredService<DeviceSyncRepairs>(),
+                app.GetService<IScenePhotoStore>());
             if (LoseNextPushAnswer)
             {
                 LoseNextPushAnswer = false;
@@ -59,5 +63,31 @@ internal sealed class InProcessSyncServer(ApplicationOperationPostgresHarness ha
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
+    }
+
+    /// <summary>The API's scene photo routes (<see cref="ScenePhotoEndpoints"/>) on the same database.</summary>
+    private async Task<HttpResponseMessage> ScenePhotoAsync(SentenceStudio.Data.ApplicationDbContext db, string owner,
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var photos = app.GetRequiredService<IScenePhotoStore>();
+        var id = Uri.UnescapeDataString(request.RequestUri!.AbsolutePath.Split('/')[^1]);
+        if (request.Method == HttpMethod.Get)
+        {
+            return await ScenePhotoEndpoints.ReadAsync(db, photos, owner, id, cancellationToken) is { } photo
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(photo.Content) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+        var body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+        var result = await ScenePhotoEndpoints.UploadAsync(db, photos, owner, id,
+            body.Length > SentenceStudio.Contracts.Media.ScenePhotos.MaxBytes ? null : body, NullLogger.Instance,
+            cancellationToken);
+        return result.Status == 200
+            ? new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(
+                    new SentenceStudio.Contracts.Media.ScenePhotoUploaded(id, result.Url!), Web), Encoding.UTF8,
+                    "application/json"),
+            }
+            : new HttpResponseMessage((HttpStatusCode)result.Status);
     }
 }

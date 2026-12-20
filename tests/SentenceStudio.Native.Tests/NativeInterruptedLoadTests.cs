@@ -171,7 +171,7 @@ public sealed class NativeInterruptedLoadTests
         center.Record("problem.study", NativeNoticeKind.Problem, "title", "body", "IOException");
         Assert.Equal(NativeNoticeState.Empty, center.State);
 
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, "owner-a");
+        preferences.Set(ActiveProfile.PreferenceKey, "owner-a");
         scope.SetActiveUser("owner-a");
         center.Record("problem.study", NativeNoticeKind.Problem, "title", "body", "InvalidOperationException");
         clock.Advance(TimeSpan.FromMinutes(5));

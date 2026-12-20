@@ -7,7 +7,6 @@ global using System.Threading;
 global using System.Threading.Tasks;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.DependencyInjection;
-global using CoreSync.Sqlite;
 global using SentenceStudio.Shared.Models;
 global using SentenceStudio.Data;
 global using SentenceStudio.Services;

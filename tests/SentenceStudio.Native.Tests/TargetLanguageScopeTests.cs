@@ -64,7 +64,7 @@ public sealed class TargetLanguageScopeTests
         using var scope = fixture.Scope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        Assert.Equal("Korean", await TargetLanguageScope.ForOwnerAsync(db, UserA));
+        Assert.Equal("Korean", await TargetLanguageQueries.ForOwnerAsync(db, UserA));
         Assert.Equal(
             Sorted([.. KoreanWords, KoreanByResource]),
             await WordIdsAsync(db.VocabularyWords.OwnedBy(UserA).InLanguage("Korean")));
@@ -80,7 +80,7 @@ public sealed class TargetLanguageScopeTests
                 .Select(s => s.Id).ToArrayAsync());
         // The untagged resource gives no language to switch to.
         Assert.Equal(["German", "Korean"],
-            (await TargetLanguageScope.ContentLanguagesAsync(db, UserA)).Order(StringComparer.Ordinal).ToArray());
+            (await TargetLanguageQueries.ContentLanguagesAsync(db, UserA)).Order(StringComparer.Ordinal).ToArray());
         // Owner B's German words are never A's.
         Assert.DoesNotContain(
             await WordIdsAsync(db.VocabularyWords.OwnedBy(UserA).InLanguage("German")),

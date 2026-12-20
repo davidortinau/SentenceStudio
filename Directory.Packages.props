@@ -163,25 +163,6 @@
     <PackageVersion Include="Microsoft.Maui.Platforms.MacOS.BlazorWebView" Version="0.26.0-dev" />
     <PackageVersion Include="Microsoft.Maui.Platforms.MacOS.Essentials" Version="0.26.0-dev" />
 
-    <!-- CoreSync -->
-    <PackageVersion Include="CoreSync.Http.Client" Version="0.1.129" />
-    <PackageVersion Include="CoreSync.Http.Server" Version="0.1.129" />
-    <!-- Only the providers are local builds; Http requires the stable CoreSync base, which the
-         local packages' CoreSync >= 0.1.129-localN dependency resolves to. -->
-    <PackageVersion Include="CoreSync.PostgreSQL" Version="[0.1.129-local3]" />
-    <!-- 0.1.129 plus upstream 429c330 (v0.1.132): an apply marks every change-log entry it writes
-         as the server's, so a downloaded delete's foreign-key cascade no longer uploads as the
-         device's own (B87, docs/progress-count-repair-2026-11-13.md). Built from
-         davidortinau/CoreSync fix/sqlite-cascade-src; without 0.1.132's dependency upgrades. -->
-    <PackageVersion Include="CoreSync.Sqlite" Version="[0.1.129-local4]" />
-    <!-- CoreSync.Http 0.1.129 asks for MessagePack 2.5.187, which has two high and ten moderate
-         advisories; 2.5.303 is the first 2.5 build without any of them (2.5.301 fixes eleven,
-         2.5.303 the twelfth, GHSA-qhrr-8q5h-9q3h). Transitive pinning is off, so this line
-         only takes effect through the explicit reference in SentenceStudio.Shared, the project
-         that brings CoreSync.Http.Client to every client and the API. Stays on 2.5: CoreSync
-         0.1.132 moved to MessagePack 3, and that is a CoreSync upgrade, not this (issue 653). -->
-    <PackageVersion Include="MessagePack" Version="2.5.303" />
-
     <!-- Audio / Media -->
     <PackageVersion Include="Plugin.Maui.Audio" Version="4.0.0" />
     <PackageVersion Include="NAudio" Version="2.2.1" />

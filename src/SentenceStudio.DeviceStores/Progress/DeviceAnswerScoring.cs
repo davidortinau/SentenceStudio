@@ -32,8 +32,8 @@ internal static class DeviceAnswerScoring
             attempt.VocabularyWordId, cancellationToken).ConfigureAwait(false);
         // EF reads the stage before the save from the stored row (StageChanges.cs).
         var stageBefore = DeviceQuizRows.StageOf(mode, stored);
-        var progress = stored ?? VocabularyProgressService.CreateNewProgress(owner, attempt.VocabularyWordId, now);
-        VocabularyProgressService.ApplyAttemptScoring(progress, attempt, now, mode);
+        var progress = stored ?? VocabularyProgressRules.CreateNewProgress(owner, attempt.VocabularyWordId, now);
+        VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, now, mode);
         // VocabularyProgressRepository.SaveAsync also refreshes UpdatedAt.
         progress.UpdatedAt = now;
         await DeviceQuizRows.SaveProgressAsync(connection, transaction, progress, stored is not null,
@@ -43,7 +43,7 @@ internal static class DeviceAnswerScoring
 
         await ExposePartsAsync(connection, transaction, owner, attempt.VocabularyWordId, lexicalUnitType, attempt,
             mode, cancellationToken).ConfigureAwait(false);
-        var context = VocabularyProgressService.CreateLearningContext(progress.Id, attempt, now);
+        var context = VocabularyProgressRules.CreateLearningContext(progress.Id, attempt, now);
         // Match the source repository's new-context timestamp treatment.
         context.CreatedAt = now;
         context.UpdatedAt = now;
@@ -72,11 +72,11 @@ internal static class DeviceAnswerScoring
             cancellationToken).ConfigureAwait(false);
         var stageBefore = DeviceQuizRows.StageOf(mode, stored);
         var exposedAt = DateTime.UtcNow;
-        var progress = stored ?? VocabularyProgressService.CreateNewProgress(owner, wordId, exposedAt);
-        var context = VocabularyProgressService.CreatePassiveExposureContext(progress.Id, activity, exposedAt);
+        var progress = stored ?? VocabularyProgressRules.CreateNewProgress(owner, wordId, exposedAt);
+        var context = VocabularyProgressRules.CreatePassiveExposureContext(progress.Id, activity, exposedAt);
         context.CreatedAt = exposedAt;
         context.UpdatedAt = exposedAt;
-        VocabularyProgressService.ApplyPassiveExposure(progress, exposedAt);
+        VocabularyProgressRules.ApplyPassiveExposure(progress, exposedAt);
         await DeviceQuizRows.SaveProgressAsync(connection, transaction, progress, stored is not null,
             cancellationToken).ConfigureAwait(false);
         await DeviceQuizRows.RecordStageChangeAsync(connection, transaction, stageBefore, progress, mode, exposedAt,
@@ -93,7 +93,7 @@ internal static class DeviceAnswerScoring
         string owner, string phraseWordId, LexicalUnitType lexicalUnitType, VocabularyAttempt attempt,
         LearningMode mode, CancellationToken cancellationToken)
     {
-        var activity = VocabularyProgressService.CreateConstituentCascadeActivity(lexicalUnitType, attempt);
+        var activity = VocabularyProgressRules.CreateConstituentCascadeActivity(lexicalUnitType, attempt);
         if (activity is null)
             return;
         var constituentIds = await connection.QueryAsync(transaction,

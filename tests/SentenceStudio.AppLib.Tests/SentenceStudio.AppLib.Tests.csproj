@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SentenceStudio.AppLib\SentenceStudio.AppLib.csproj" />
+    <ProjectReference Include="..\..\src\SentenceStudio.Data.Ef\SentenceStudio.Data.Ef.csproj" />
   </ItemGroup>
 
 </Project>

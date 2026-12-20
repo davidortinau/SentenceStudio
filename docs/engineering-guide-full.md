@@ -221,8 +221,8 @@ the activity -> return -> completed plan item -> restart with state preserved`
 
 Per Captain, the existing Web API, authentication, daily-plan generation, and
 sync paths have run in Azure and were largely reused by the Flutter client.
-Native clients now sync through sync v2 (`docs/sync-contract.md`); CoreSync
-serves the MAUI apps until they move to the device data layer.
+Every device (native and MAUI) syncs through sync v2 (`docs/sync-contract.md`);
+CoreSync is gone from the repository.
 Presume these paths are reusable for native ports. Wire and exercise them first
 with authenticated, populated test accounts and real data in isolated stores.
 During integration, inspect local and server owner IDs, transferred rows, plan
@@ -462,9 +462,9 @@ For shared/data changes:
 
 For migrations:
 
-- run both migration validation scripts;
-- prove discovery and application on real scratch SQLite;
-- validate PostgreSQL on isolated storage;
+- run `scripts/validate-migration-attributes.sh`;
+- prove discovery and application on real scratch PostgreSQL
+  (`__EFMigrationsHistory` and the resulting schema);
 - verify Up and Down on a verified backup when the operation is safe and
   explicitly authorized;
 - never use Captain's live database as a validator.
@@ -492,8 +492,7 @@ This includes:
 - Git history rewriting;
 - cloud resource deletion.
 
-Cloud sync is not a backup. Preserve unsynced SQLite rows (the device outbox,
-CoreSync state),
+Cloud sync is not a backup. Preserve unsynced SQLite rows (the device outbox),
 preferences, media, keychain entries, migration history, WAL/SHM sidecars, and
 local-only tables.
 
@@ -531,7 +530,9 @@ detail, review, evidence, notices, and export must not cross owners.
 
 ## Device Data Layer and NativeAOT
 
-The native iOS and Android apps use no EF Core on the device
+No client has EF Core or CoreSync: EF lives only in the server project
+`src/SentenceStudio.Data.Ef`. The native iOS and Android apps and the MAUI apps use
+the device data layer
 (`docs/nativeaot-data-plan-2026-12.md`; phase results in
 `docs/nativeaot-phase0.md` to `docs/nativeaot-phase5.md`):
 
@@ -544,8 +545,8 @@ The native iOS and Android apps use no EF Core on the device
   every table is history (append-only), editable (later edit wins, per field
   where the contract says so) or calculated (the server derives it; device
   copies are provisional);
-- builds take `-p:NativeDataLayer=Device`; phone builds add
-  `-p:NativeAot=true -p:_IsPublishing=true`.
+- phone builds take `-p:NativeAot=true -p:_IsPublishing=true`; there is no
+  data-layer build switch, the native heads always use the device layer.
 
 Rules:
 
@@ -556,43 +557,49 @@ Rules:
   computes them;
 - no reflection on device paths: source-generated JSON, `PromptModel` for
   Scriban templates;
-- nothing registered for the device build may reach EF; the no-EF resolution
-  tests in `tests/SentenceStudio.Native.Tests` check it;
+- no client project references EF Core or CoreSync;
+  `scripts/validate-platform-neutral-dependencies.py` refuses them and
+  `scripts/ios-build.sh` fails if the app bundle holds `Microsoft.EntityFrameworkCore*`
+  or `CoreSync*` files;
 - trimming and NativeAOT warnings are fixed, not suppressed;
 - read server values as they come: PostgreSQL sends `-infinity` and `infinity`
   for some times, and the device reads them as the earliest and latest time.
 
-## EF Core and Dual-Provider Migrations
+## Server Migrations (EF Core, PostgreSQL only)
 
 SentenceStudio uses:
 
-- PostgreSQL for API/WebApp;
-- SQLite through plain SQL for the native and MAUI apps (`src/SentenceStudio.DeviceData`);
-  the SQLite EF migrations remain for the native heads' default EF build until
-  CoreSync retires.
+- PostgreSQL through EF Core for the API, WebApp and Workers; the code is in
+  `src/SentenceStudio.Data.Ef`, and its migrations are in
+  `src/SentenceStudio.Data.Ef/Migrations`;
+- SQLite through plain SQL for the native and MAUI apps
+  (`src/SentenceStudio.DeviceData`). No client runs EF, so there are no SQLite
+  EF migrations and no dual-provider rule.
 
-Every EF schema change that reaches devices requires both provider migrations
-while any SQLite EF path remains, unless genuinely provider-specific. Server-only tables
-(the sync v2 change log, deletions, hidden rows, field times, word merges) are
-PostgreSQL only.
+A shared schema change is a PostgreSQL EF migration, plus, when devices store
+the table, a device schema file `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`
+(applied by `PRAGMA user_version`; never edit a shipped one) and the sync
+contract: `docs/sync-contract.md`,
+`src/SentenceStudio.Api/Sync/V2/DeviceSyncTables.cs` and a step in
+`tests/SentenceStudio.Sync.Simulation.Tests`. Server-only tables (the sync v2
+change log, deletions, hidden rows, field times, word merges) take the
+PostgreSQL migration only.
 
 Workflow:
 
-1. Scaffold the PostgreSQL migration with `dotnet ef`.
+1. Scaffold the migration with `dotnet ef`.
 2. Review effective table names from `OnModelCreating`.
-3. Create the SQLite counterpart under `Migrations/Sqlite/`.
-4. Put `[DbContext(typeof(ApplicationDbContext))]` and
-   `[Migration("<id>")]` directly on hand-written SQLite migration classes.
-5. Update both snapshots.
-6. Run:
+3. Check `[DbContext(typeof(ApplicationDbContext))]` and `[Migration("<id>")]`
+   are on the migration class and its designer file.
+4. Update the snapshot.
+5. Run:
 
 ```bash
 bash scripts/validate-migration-attributes.sh
-bash scripts/validate-mobile-migrations.sh
 ```
 
-7. Prove the migration is present in `__EFMigrationsHistory` and the resulting
-   schema on real scratch SQLite.
+6. Prove the migration is present in `__EFMigrationsHistory` and the resulting
+   schema on real scratch PostgreSQL.
 
 Never:
 
@@ -602,14 +609,18 @@ Never:
 - reset a database to make a migration pass;
 - backfill ambiguous ownership by guessing.
 
+The migration `20261220180000_DropCoreSyncTracking` drops CoreSync's tracking
+tables and triggers; it holds no learner data and needs the Captain's go
+before production.
+
 Use `.squad/skills/ef-dual-provider-migrations/SKILL.md`.
 
 ## Sync and Startup Safety
 
-- Keep synchronization owner-scoped, in sync v2 and CoreSync alike.
+- Keep synchronization owner-scoped in sync v2.
 - Do not treat server sync as recovery for unsynced local-only data.
-- Preserve tracking tables, anchors, pending operations, and conflict state.
-- API startup migrations, backfills, seeding, and CoreSync provisioning must be
+- Preserve the device outbox, sync cursors, pending operations, and conflict state.
+- API startup migrations, backfills, and seeding must be
   fenced by the same lock-owning PostgreSQL session.
 - Workers and WebApp must validate API/schema readiness against the same
   database identity before database work.

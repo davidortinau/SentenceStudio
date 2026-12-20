@@ -6,7 +6,8 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Native.Tests.Device.Activities;
 
 /// <summary>The shared Scene page's images on a real device database: the learner's own and unowned
-/// images, kept on this device (nothing queued), another learner's never touched.</summary>
+/// images; an added link stays on this device, a removal is queued for the server; another learner's
+/// never touched.</summary>
 public sealed class DeviceSceneImageStoreTests
 {
     private const string Owner = DeviceTestDatabase.OwnerA;
@@ -34,7 +35,9 @@ public sealed class DeviceSceneImageStoreTests
 
         Assert.Equal(1, await store.DeleteAsync(image));
         Assert.Empty(await store.ListAsync());
-        Assert.Empty(await db.OutboxAsync(Owner));
+        // The removal goes to the server, which may hold the image (the web's, or another device's).
+        var queued = Assert.Single(await db.OutboxAsync(Owner));
+        Assert.Equal((SentenceStudio.Contracts.Sync.SyncChangeKinds.SceneImageDelete, image.Id), (queued.Kind, queued.Row));
     }
 
     [Fact]

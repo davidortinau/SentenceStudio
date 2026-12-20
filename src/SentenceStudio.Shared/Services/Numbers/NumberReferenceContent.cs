@@ -42,7 +42,7 @@ public sealed class NumberReferenceContent
 
     private static NumberReferenceContent ReadSeed(string languageCode)
     {
-        var assembly = typeof(NumberContentSeeder).Assembly;
+        var assembly = typeof(NumberReferenceContent).Assembly;
         var suffix = $".Numbers.{languageCode}.json";
         var resourceName = assembly.GetManifestResourceNames()
             .FirstOrDefault(name => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))

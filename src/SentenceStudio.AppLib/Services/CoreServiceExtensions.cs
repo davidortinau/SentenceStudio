@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SentenceStudio.Abstractions;
-using SentenceStudio.Repositories;
 using SentenceStudio.Services.LanguageSegmentation;
 using SentenceStudio.Services.Numbers;
 using SentenceStudio.Services.PlanGeneration;
@@ -13,7 +12,9 @@ namespace SentenceStudio.Services;
 /// Registers the core SentenceStudio application services shared by all hosts
 /// (MAUI Hybrid and server-side Blazor). Platform-specific abstractions
 /// (IFileSystemService, IPreferencesService, etc.) must be registered by
-/// each host before calling this method.
+/// each host before calling this method. No data store is registered here: the web host adds
+/// the EF one (<c>AddSentenceStudioEfData</c> in SentenceStudio.Data.Ef), the MAUI apps the
+/// device one (<c>AddSharedUiDeviceData</c>).
 /// </summary>
 public static class CoreServiceExtensions
 {
@@ -31,10 +32,8 @@ public static class CoreServiceExtensions
         services.AddSingleton<DiaryService>();
         services.AddSingleton<AiService>();
         services.AddSingleton<IAiService>(sp => sp.GetRequiredService<AiService>());
-        services.AddSingleton<SceneImageService>();
         services.AddSingleton<ClozureService>();
         services.AddSingleton<WordAssociationService>();
-        services.AddSingleton<StorytellerService>();
         services.AddSingleton<TranslationService>();
         services.AddSingleton<ShadowingService>();
         services.AddSingleton<VideoWatchingService>();
@@ -42,11 +41,6 @@ public static class CoreServiceExtensions
         services.AddSingleton<IYouTubeImportService, YouTubeImportService>();
         services.AddSingleton<ElevenLabsSpeechService>();
         
-        // YouTube channel monitoring services
-        services.AddSingleton<ChannelMonitorService>();
-        services.TryAddSingleton<IChannelMonitor>(sp => sp.GetRequiredService<ChannelMonitorService>());
-        services.AddSingleton<VideoImportPipelineService>();
-        services.AddSingleton<IVideoImportPipeline>(sp => sp.GetRequiredService<VideoImportPipelineService>());
         services.AddSingleton<NameGenerationService>();
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<SpeechVoicePreferences>();
@@ -74,58 +68,21 @@ public static class CoreServiceExtensions
         services.AddSingleton<TranscriptFormattingService>();
         services.AddSingleton<TranscriptSentenceExtractor>();
 
-        // Repositories
-        services.AddSingleton<StoryRepository>();
-        services.AddSingleton<UserProfileRepository>();
-        services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp => sp.GetRequiredService<UserProfileRepository>());
-        services.AddSingleton<UserActivityRepository>();
-        services.AddSingleton<DiaryEntryRepository>();
-        services.AddSingleton<ConversationRepository>();
-        // Account export/deletion contributor for the legacy conversation activity.
-        // Registered against the interface so the auth/account layer never has to
-        // reference the repository (or know how ownership is enforced).
-        services.AddSingleton<IConversationOwnerDataService>(sp =>
-            sp.GetRequiredService<ConversationRepository>());
-        services.AddSingleton<SkillProfileRepository>();
-        services.AddSingleton<LearningResourceRepository>();
-        services.AddSingleton<StreamHistoryRepository>();
-        services.AddSingleton<VocabularyLookupRepository>();
-        services.AddSingleton<VocabularyProgressRepository>();
-        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
-        services.AddSingleton<VocabularyLearningContextRepository>();
-        services.AddSingleton<VocabularyProgressService>();
-        services.AddSingleton<IVocabularyProgressService>(provider =>
-            provider.GetRequiredService<VocabularyProgressService>());
-        services.AddSingleton<SmartResourceService>();
-        // A Learning Resource's study history (issue #219), owner-scoped per call.
-        services.AddSingleton<ResourceStudySummaryService>();
         services.AddSingleton<VocabQuizLaunchValidator>();
 
         // Post-login routing decision (issue #187) — keep the rule out of LoginPage
         // and MainLayout so it's testable and consistent.
         services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
 
-        services.AddScoped<MinimalPairRepository>();
-        services.AddScoped<MinimalPairSessionRepository>();
-        services.AddSingleton<ActivitySessionService>();
-        services.AddSingleton<IActivitySessionService>(provider =>
-            provider.GetRequiredService<ActivitySessionService>());
-
-        services.AddSingleton<ScenarioRepository>();
         services.AddSingleton<IScenarioService, ScenarioService>();
 
         services.AddSingleton<EncodingStrengthCalculator>();
-        services.AddScoped<ExampleSentenceRepository>();
-        services.AddScoped<VocabularyEncodingRepository>();
-        services.AddScoped<VocabularyFilterService>();
 
         services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
 
         // Content import
         services.AddScoped<IContentImportService, ContentImportService>();
-        services.TryAddSingleton<IContentImportCommitter, EfContentImportCommitter>();
         services.AddScoped<ITranscriptSentenceHarvestService, TranscriptSentenceHarvestService>();
-        services.TryAddScoped<SentenceStudio.Data.Stores.ITranscriptHarvestStore, SentenceStudio.Data.Stores.EfTranscriptHarvestStore>();
 
         // Shared ingest supporting services (cross-platform; queue is iOS-only, registered per head)
         services.AddSingleton<SharedIngestNotifier>();
@@ -136,7 +93,6 @@ public static class CoreServiceExtensions
 
         // Progress & timing
         services.AddSingleton<ProgressCacheService>();
-        services.AddSingleton<IProgressService, ProgressService>();
 
         // Plan generation — use local DeterministicPlanBuilder for rich narratives
         services.AddSingleton<DeterministicPlanBuilder>();
@@ -174,18 +130,10 @@ public static class CoreServiceExtensions
         // App state
         services.AddSingleton<IAppState, AppState>();
 
-        // Backfill services
-        services.AddSingleton<VocabularyClassificationBackfillService>();
-        
-        // Mobile schema sanity check service (DEBUG only on mobile)
-        services.AddSingleton<MigrationSanityCheckService>();
 
         // Number activity services (Phase 1: Korean)
         services.AddSingleton<INumberItemGenerator, KoreanNumberItemGenerator>();
         services.AddSingleton<INumberAnswerGrader, KoreanNumberAnswerGrader>();
-        services.AddScoped<NumberContentSeeder>();
-        services.AddScoped<NumberSessionService>();
-        services.TryAddScoped<INumberSessionService>(sp => sp.GetRequiredService<NumberSessionService>());
         services.AddSingleton<INumberTtsService>(sp =>
         {
             var elevenLabsService = sp.GetRequiredService<ElevenLabsSpeechService>();

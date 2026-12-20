@@ -405,7 +405,7 @@ public sealed class NativeSyncMonitorTests
 
         public void Activate(string owner)
         {
-            _preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+            _preferences.Set(ActiveProfile.PreferenceKey, owner);
             _scope.SetActiveUser(owner);
         }
 
@@ -421,10 +421,10 @@ public sealed class NativeSyncMonitorTests
         }
 
         public void ClearActiveProfile() =>
-            _preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+            _preferences.Remove(ActiveProfile.PreferenceKey);
 
         public void RestoreActiveProfile(string owner) =>
-            _preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+            _preferences.Set(ActiveProfile.PreferenceKey, owner);
 
         public void Dispose() => Monitor.Dispose();
     }

@@ -1,6 +1,7 @@
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Data.Stores;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
@@ -17,7 +18,7 @@ internal static class NativeQuizOwnerGuard
             || !scope.TryGetUserProfileId(out var active)
             || !string.Equals(active, userId, StringComparison.Ordinal)
             || !string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 userId, StringComparison.Ordinal))
         {
             throw new UnauthorizedAccessException(

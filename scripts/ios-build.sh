@@ -53,7 +53,10 @@ done
 # An app built here on an earlier SwiftUI runtime (the 0.1.x bridge, or this one before its
 # rename) would be built into, keeping that runtime's framework beside the current one, and
 # scripts/ios-phone.sh --no-build would install it. It goes aside whole.
-if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
+# Likewise an app built when the app still used EF Core and CoreSync: a build into it leaves
+# their assemblies in place, unused but shipped.
+if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1 \
+    || ls "$APP"/Microsoft.EntityFrameworkCore*.dll "$APP"/CoreSync*.dll >/dev/null 2>&1; then
   mkdir -p "$ASIDE"
   mv "$APP" "$ASIDE/"
   # Its signing stamps go too: with them the libraries copied into the new folder stay
@@ -134,6 +137,9 @@ if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
 else
   ok "no earlier SwiftUI runtime"
 fi
+
+SERVER_ONLY=$(find "$APP" \( -iname 'Microsoft.EntityFrameworkCore*' -o -iname 'CoreSync*' \) | wc -l | tr -d ' ')
+if [ "$SERVER_ONLY" = 0 ]; then ok "no EF Core or CoreSync assemblies"; else fail "$SERVER_ONLY EF Core or CoreSync files in the app"; fi
 
 if [ "$CFG" = Release ]; then
   AILOHA=$(find "$APP" -iname '*ailoha*' | wc -l | tr -d ' ')

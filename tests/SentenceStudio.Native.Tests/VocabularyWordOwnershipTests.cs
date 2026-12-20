@@ -186,7 +186,7 @@ public sealed class VocabularyWordOwnershipTests
                 new VocabularyWord { Id = "legacy-shared", TargetLanguageTerm = "나", NativeLanguageTerm = "b" },
                 new VocabularyWord { Id = "legacy-unlinked", TargetLanguageTerm = "다", NativeLanguageTerm = "c",
                     MnemonicText = "nobody can be shown this" });
-            // Links written by raw SQL, as CoreSync does.
+            // Links written by raw SQL, as a sync apply does.
             await db.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId)
@@ -605,7 +605,7 @@ public sealed class VocabularyWordOwnershipTests
             db.Entry(word).State = EntityState.Detached;
     }
 
-    /// <summary>Writes a sentence the way CoreSync and old rows arrive: raw, past every save hook.</summary>
+    /// <summary>Writes a sentence the way synced and old rows arrive: raw, past every save hook.</summary>
     private static Task InsertSentenceAsync(
         ApplicationDbContext db, string id, string wordId, string? resourceId, string? owner) =>
         db.Database.ExecuteSqlRawAsync(

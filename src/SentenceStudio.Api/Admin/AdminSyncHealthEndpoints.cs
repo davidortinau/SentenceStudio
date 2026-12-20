@@ -7,8 +7,9 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Api.Admin;
 
 /// <summary>
-/// Sync and data health, read-only: what the server holds for a learner, which device stores it
-/// has synced with, and what is deployed. Counts, timestamps and ids; no row's content is read.
+/// Sync and data health, read-only: what the server holds for a learner, which devices pushed for
+/// it and what the device sync recorded, and what is deployed. Counts, timestamps, ids and change
+/// kinds; no row's content is read.
 /// </summary>
 /// <remarks>
 /// These routes do not ask for the password again: they return numbers and no content. Each is
@@ -50,15 +51,16 @@ internal static class AdminSyncHealthEndpoints
     {
         var applied = (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Count();
-        var (newest, oldest) = await AdminSyncHealthReader.ReadChangeLogRangeAsync(db, cancellationToken);
 
+        var records = await AdminSyncRecordsReader.ReadAppAsync(db, cancellationToken);
         return Results.Ok(new AdminSyncHealthApp(
             AdminSyncHealthReader.ApiVersion(),
             applied.Count == 0 ? null : applied[^1],
             applied.Count,
             pending,
-            newest,
-            oldest));
+            records.DevicesSeen,
+            records.LearnersSyncing,
+            records.LastPushUtc));
     }
 
     private static Task<IResult> ListLearnersAsync(
@@ -188,17 +190,18 @@ internal static class AdminSyncHealthEndpoints
         var learner = new AdminLearnerSummary(
             profile.Id, account?.DisplayName ?? profile.Name, account?.Email ?? profile.Email);
 
-        var (serverVersion, _) = await AdminSyncHealthReader.ReadChangeLogRangeAsync(db, cancellationToken);
         var tables = await AdminSyncHealthReader.ReadTablesAsync(db, learnerId, cancellationToken);
-        var devices = await AdminSyncHealthReader.ReadDevicesAsync(db, learnerId, serverVersion, cancellationToken);
         DateTime? newest = tables.Where(t => t.NewestChangeUtc is not null).Select(t => t.NewestChangeUtc).Max();
 
+        var records = await AdminSyncRecordsReader.ReadLearnerAsync(db, learnerId, cancellationToken);
         return Results.Ok(new AdminSyncHealthLearner(
             learner,
             tables,
             newest,
-            devices,
-            serverVersion,
-            [AdminSyncNotRecorded.LastSyncTime, AdminSyncNotRecorded.RefusedRows]));
+            records.Devices,
+            records.ChangeCounter,
+            records.RecentChanges,
+            records.RecentPushes,
+            [AdminSyncNotRecorded.LastPullTime, AdminSyncNotRecorded.RefusedRows]));
     }
 }

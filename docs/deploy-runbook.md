@@ -78,8 +78,7 @@ or inventing a secret.
 The API is the **only server host** that applies `ApplicationDbContext` migrations
 **and runs its shared vocabulary/phrase startup backfills**. It now uses one
 nonpooled PostgreSQL session for the application, coach, and feedback migrations,
-shared backfills, number seeding, development-account seeding, and CoreSync
-provisioning through the caller-owned local3 provider overload. A latched
+shared backfills, number seeding and development-account seeding. A latched
 session/backend check must abort startup rather than retry writes after losing
 the advisory lock. This source wiring has built locally, but a two-replica
 connection-loss proof is still required before deployment. Only after startup
@@ -119,7 +118,7 @@ The API refuses
 **Production HOLD — lock survivability:** the same-session implementation is not
 yet a passing fault-injection result. Do not deploy until a separately attested,
 fresh PostgreSQL cluster proves that killing the lock backend stops the old
-replica's migration, backfill, and CoreSync writes before the next replica writes.
+replica's migration, backfill and seeding writes before the next replica writes.
 The currently drafted fault-test fixture is rejected for execution; do not run
 it or infer safety from healthy-connection tests.
 
@@ -133,54 +132,22 @@ read-only checks that day:
 
 The hold stands for later releases until the fault test passes.
 
-**Production HOLD — CoreSync package distribution:** `CoreSync.PostgreSQL` uses
-the exact range `[0.1.129-local3]` from the reviewed local CoreSync commit
-`d611359` (the provider nuspec records that commit). The staged provider-only
-repository feed contains this SHA-256-verified archive:
+**CoreSync is gone (phase 6, `docs/nativeaot-phase6.md`).** No project references CoreSync and
+the API provisions nothing for it at startup; every device syncs through sync v2
+(`docs/sync-contract.md`). The repository-local CoreSync feeds (`lib/coresync`,
+`lib/coresync-postgresql-local3`) and their hold were removed with it.
+`scripts/validate-platform-neutral-dependencies.py` refuses any CoreSync package.
 
-| Package | SHA-256 |
-| --- | --- |
-| `CoreSync.PostgreSQL.0.1.129-local3.nupkg` | `c301f31bb4c7415242b545835230d566499f6805fd3bc74cd51098e10c0a05f9` |
-
-`src/NuGet.config` maps the **exact provider ID** to
-`lib/coresync-postgresql-local3`, a repository-local feed containing only the
-SHA-verified provider archive. It maps the **exact base ID** `CoreSync` to
-nuget.org, which serves the stable `CoreSync/0.1.129` needed by the 0.1.129
-HTTP and SQLite packages. NuGet's
-[package pattern precedence](https://learn.microsoft.com/en-us/nuget/consume-packages/package-source-mapping#package-pattern-precedence)
-puts exact IDs ahead of every `CoreSync*` prefix or `*` wildcard on the
-legacy `coresync-local`, public, and developer-local feeds; source-list
-order does not override this rule.
-The provider nuspec's minimum base dependency accepts stable 0.1.129, which
-the stable HTTP and SQLite packages also require. The base is not part of the
-repo-local provider seam; do not force the lower prerelease base or suppress
-NU1603/NU1605.
-
-A package already in the global cache bypasses source mapping, so a warm
-restore is not evidence for this fix. To prove cold resolution from the
-worktree root, run the following on a machine with the reviewed feed archive
-available (retain the scratch cache for inspection):
-
-```bash
-export NUGET_PACKAGES="$(mktemp -d "${TMPDIR:-/tmp}/ss-coresync.XXXXXX")"
-dotnet restore tests/SentenceStudio.Api.Tests/SentenceStudio.Api.Tests.csproj \
-  --configfile src/NuGet.config --force --no-cache \
-  -p:IncludeMobileTargets=false -p:Configuration=Release \
-  -warnaserror:NU1603,NU1605
-dotnet test tests/SentenceStudio.Api.Tests/SentenceStudio.Api.Tests.csproj \
-  --no-restore -c Release -p:IncludeMobileTargets=false \
-  --filter FullyQualifiedName~CoreSyncProviderPackageTests
-```
-
-The provenance test checks effective mappings, both resolved package IDs,
-the one-package reviewed feed, the cached provider archive's SHA-256, and the
-caller-owned overload. The CI workflows disable `localnugets`; CI has no
-access to `$HOME/work/LocalNuGets`. **Committed 2026-11-05** with the Captain's
-approval (`7b0b8931`, explicit `.gitignore` exception). In a clean checkout of that
-commit, the cold restore above passed with an empty package cache and
-`localnugets` disabled, and the provenance test passed 2 of 2. The remaining
-check for this hold is the first CI run on `main`. The separate lock-survivability
-and rollout gates above still apply. No package was published to any feed.
+**Production HOLD — `20261220180000_DropCoreSyncTracking`:** this migration drops CoreSync's
+change-tracking tables (`__core_sync_ct`, `__core_sync_remote_anchor`, `__core_sync_local_id`)
+and its `__<table>_ct_{insert,update,delete}__` triggers and functions on the 35 tables it
+tracked. They hold change positions and store IDs, no learner rows. It is destructive and
+cannot be undone, so it needs the Captain's go before it reaches production: back up first
+(Step 1). The same release removes the CoreSync endpoints, so deploy it only once every
+installed app (native and MAUI) is on a sync v2 build; an older install would stop syncing and
+keep its unsent changes on the device. Proven on scratch PostgreSQL only
+(`tests/SentenceStudio.Api.Tests/Migrations/DropCoreSyncTrackingPostgresTests.cs`, and the real
+provider's 105 triggers and functions on a scratch database, `docs/nativeaot-phase6.md`).
 
 **Rollout hold — older revisions:** a new WebApp will not run these backfills,
 but a previously deployed WebApp or API revision still contains the old startup
@@ -217,113 +184,14 @@ migration-history checks below still apply.
 
 ---
 
-## Ownerless shared words and withheld rows (one-time, owner-only words)
+## Ownerless shared words and withheld rows (one-time, owner-only words): retired
 
-Prepared 2026-11-06 with the owner-only word rule (Captain: "every word should have an owner
-and only be visible and used by those owners. There is no reason for a mobile device to sync any
-data for another user/owner than the one logged in."). **Nothing below has been run against
-Azure.** Rehearsed only on isolated local PostgreSQL. Each step runs only with the Captain's go
-in that turn, never automatically, never from a deploy pipeline.
-
-Two scripts, in this order:
-
-- `scripts/record-shared-vocabulary-words.sql` records to one profile the ownerless words that
-  profile shares only with test accounts (listed email domains) and with progress left by deleted
-  accounts. The 2026-11-05 backup has 96: 52 shared with the test account, 41 with a deleted
-  account's progress, 3 with both, all in the Captain's resources, 60 of them practised by him.
-  The owner backfill left them ownerless because two accounts use them.
-- `scripts/send-withheld-vocabulary-rows.sql` records a no-op change for every row the new sync
-  filter sends that the old one withheld (words recorded to a learner that none of the learner's
-  resources link, and their progress, learning contexts, sentences, phrase parts and minimal
-  pairs), so devices download them. The 2026-11-05 backup has 3 such words of the Captain's.
-
-**Order (do not reorder; each step only with the Captain's go):**
-
-1. Fresh verified backup (Step 1 below). Cloud sync is not a backup.
-2. `record-shared-vocabulary-words.sql`: dry run, then apply with its counts (2026-11-05 backup:
-   52, 41, 3). Production already has `VocabularyWord.UserProfileId` (the 2026-11-05 deploy
-   applied `AddVocabularyWordOwner` and stamped 4753 words), and today's production code still
-   shows these 96 words as normal, so this runs **before** the hiding change ships. The change
-   that hides ownerless words must not reach production before this step commits, or the 96
-   words (60 of them practised) disappear from the Captain's resources on the web, MAUI and
-   native (hidden, not deleted: the rows stay).
-3. Let the Captain's devices sync (they download the newly recorded owners).
-4. Deploy this release (the new owner-only sync filter and the hiding ship together). The touch
-   in step 6 needs the new filter live: under the old filter a touched word outside the
-   learner's resources is filtered out of the download and the device's anchor moves past it,
-   so it would be lost again.
-5. Let every one of the Captain's devices sync against the new server and finish (no pending
-   changes).
-6. `send-withheld-vocabulary-rows.sql`: dry run, then apply with its counts, straight away
-   after step 5 and before he edits or practises again. A device's unsynced delete of a touched
-   row is undone by the touch (the row comes back; nothing is lost), which is why this step runs
-   right after the devices synced.
-7. Let the devices sync again (they download the touched rows).
-
-Look up the target profile at run time; never write a real ID or email into the repository:
-
-```bash
-# PG* variables from the private credentials file of Step 1; never on a command line.
-TARGET=$(psql -d sentencestudio -At -v email="$CAPTAIN_SIGN_IN_EMAIL" <<'SQL'
-SELECT "UserProfileId" FROM "AspNetUsers" WHERE "NormalizedEmail" = upper(:'email');
-SQL
-)
-echo "${TARGET:0:8}"   # check the prefix only; it must be exactly one profile
-
-# Step 2: dry run, then apply with the dry run's counts (2026-11-05: 52, 41, 3).
-psql -d sentencestudio -v ON_ERROR_STOP=1 -v target_profile="$TARGET" \
-  -v test_domains=sentencestudio.test -f scripts/record-shared-vocabulary-words.sql
-psql -d sentencestudio -v ON_ERROR_STOP=1 -v target_profile="$TARGET" \
-  -v test_domains=sentencestudio.test -v expected_test=52 -v expected_nonprofile=41 \
-  -v expected_both=3 -v expected_sentences=<dry run> -v apply=true \
-  -f scripts/record-shared-vocabulary-words.sql
-
-# Step 6: dry run, then apply at once with every count and its "tracked up to" value.
-psql -d sentencestudio -v ON_ERROR_STOP=1 -f scripts/send-withheld-vocabulary-rows.sql
-psql -d sentencestudio -v ON_ERROR_STOP=1 -v expected_words=<n> -v expected_progress=<n> \
-  -v expected_contexts=<n> -v expected_sentences=<n> -v expected_phrases=<n> \
-  -v expected_pairs=<n> -v expected_answers=<n> -v expected_tracked=<n> -v apply=true \
-  -f scripts/send-withheld-vocabulary-rows.sql
-```
-
-The record script refuses a target whose email is in a listed domain, a word any other learner
-uses (link, progress, sentence, pair, answer or phrase), a link from a resource with no owner,
-and a word the target neither links nor practises; it reports those, and the words only the
-target uses (the owner backfill's), without recording them. Other accounts' rows are not
-changed. A second run records nothing. The touch script's `expected_tracked` is the newest
-CoreSync change ID at the dry run, so any sync or edit in between, or an earlier apply, refuses
-the apply until a fresh dry run. Both scripts check that CoreSync recorded one change per row.
-
-**Why "right after every device synced"** (CoreSync.PostgreSQL 0.1.129-local3, CoreSync.Sqlite
-0.1.129, CoreSync.Http.Server/Client 0.1.129, read from the packages):
-
-- Each tracked table has an `AFTER UPDATE ... FOR EACH ROW` trigger with no condition that
-  inserts `(tbl, 'U', id)` into `__core_sync_ct` with `src` NULL, so `SET "Id" = "Id"` is logged.
-  A download sends every row with a change newer than the device's anchor whose `src` is NULL or
-  another store, with the row's current values. The sync agent uploads first, then downloads.
-- A device's **unsynced edit** of a touched row uploads with an anchor older than the touch, so
-  the server's guarded UPDATE (`MAX(__core_sync_ct.id) for the row <= the device's server
-  anchor`) reports a conflict. The CoreSync HTTP server resolves an update conflict with
-  ForceWrite (`SyncAgentController` passes ForceWrite for updates and Skip for deletes;
-  `NativeOwnerSyncProvider` falls back to it), so the device's edit wins and comes back to it
-  unchanged in the same sync. Nothing is lost.
-- A device's **unsynced delete** of a touched row is skipped by the server (delete conflicts are
-  Skip), and the touch then downloads the row, which the device re-inserts (`SyncService`
-  resolves a local update conflict with ForceWrite). Nothing is lost, but the delete is undone.
-  Syncing every device first leaves no pending deletes.
-- A device's edit that the **old filter left out** of an earlier upload (a word the learner's
-  resources stopped linking, edited or practised on a device afterwards) was never stored on the
-  server, and the device's anchor already moved past it. The touch downloads the server's copy
-  over it without a conflict. Syncing first does not help these. The touch script's per-learner
-  counts are the upper bound (2026-11-05: 3 of the Captain's words).
-- **Native heads:** `NativeLocalOnlyMappingExportProvider` used to resolve every downloaded
-  `VocabularyProgress` update conflict as Skip (to protect a local attempt), so a touched
-  progress row the device did not have (an update that changes no row) was skipped instead of
-  inserted, and its learning contexts then failed their foreign key. Fixed with this change: the
-  device keeps its own copy only when that progress row exists locally; otherwise the download
-  inserts it, as MAUI's `SyncService` always did
-  (`tests/SentenceStudio.Native.Tests/NativeLocalOnlyMappingExportProviderTests.cs`). The native
-  build with that fix must be on the devices before step 6.
+Step 2 (`record-shared-vocabulary-words.sql`) ran in production on 2026-11-07
+(`docs/release-2026-11-native-platform-heads.md`). Step 6 (`send-withheld-vocabulary-rows.sql`)
+never ran; it only told CoreSync to resend rows, and sync v2 needs no resend: a device's first
+pull is a full copy of its owner's rows read from the tables. Both scripts, and
+`assign-vocabulary-word-owners.sql` (the API's startup `VocabularyWordOwnership.BackfillAsync`
+applies the same owner rule), required CoreSync's change log, so they were removed in phase 6.
 
 ---
 
@@ -682,7 +550,7 @@ az lock create --name do-not-delete-postgres \
 
 ### Step 4: Validate migrations (if the deploy includes migration changes)
 
-**If the deploy includes a new or modified EF Core migration, BOTH gates below are MANDATORY and NON-SKIPPABLE.**
+**If the deploy includes a new or modified EF Core migration, the gates below are MANDATORY and NON-SKIPPABLE.** EF migrations are PostgreSQL only (`src/SentenceStudio.Data.Ef/Migrations`): no client runs EF, so the SQLite migrations and their gate were removed in phase 6 (`docs/nativeaot-phase6.md`). Device schema changes are `src/SentenceStudio.DeviceData/Schema/NNN_*.sql` files, proven by the device data tests.
 
 **4a. Static attribute guard (always run — fast, deterministic, no device needed):**
 
@@ -692,34 +560,11 @@ bash scripts/validate-migration-attributes.sh
 
 **Pass condition:** exits 0 with `✅ All migrations carry discoverable [Migration]/[DbContext] attributes.`
 
-This catches the RECURRING dual-provider bug where a hand-written SQLite migration is
-missing its `[Migration("<id>")]` attribute and is **silently skipped** on mobile
-(`AddRefreshTokenReplacedBy` 2026-05-03, `AddActivitySession` 2026-07-02 — both reached
-devices; the second killed dashboard interactivity on iOS). **A raw-DDL/schema-copy test
+This catches a hand-written migration that is missing its `[Migration("<id>")]` attribute and
+is **silently skipped** (it happened twice with the former SQLite migrations, both reaching
+devices). **A raw-DDL/schema-copy test
 CANNOT catch this** — the SQL is valid; EF just never invokes the migration. This same
 check runs in CI (`ci.yml` → `migration-guard`).
-
-**4b. Mobile SQLite migration validation (real EF apply on private scratch databases):**
-
-```bash
-bash scripts/validate-mobile-migrations.sh --validate-native-sqlite-only
-```
-
-**Pass condition:** exits 0 after reporting `SQLite model parity, fresh migrations,
-and data-preserving upgrade passed` for **both** `net11.0-ios` and `net11.0-android`.
-This mode compiles each mobile Shared assembly in isolated outputs, checks EF discovery
-and the model/snapshot differ, applies migrations through real EF on fresh and prior
-scratch SQLite databases, and verifies migration history, schema, and retained rows.
-It does **not** launch an app or verify a signed native bundle. Before deployment,
-the platform owner must separately launch normal `MigrateAsync()` on a disposable
-simulator/emulator app database and inspect `__EFMigrationsHistory` and the affected
-columns/indexes. A Debug `EnsureCreated` preview is not migration proof.
-
-The unqualified script path is **not** this gate: it would launch the old MAUI
-reference head, whose production bundle identity is explicitly blocked. Do not
-disable its production-bundle guard to make the unqualified command pass. For
-isolated EF-only validation of the immediately previous SQLite migration,
-`--validate-ef-discovery-only` is available as an additional check.
 
 **4c. Server migration rehearsal on a copy of production (PostgreSQL):**
 
@@ -746,13 +591,13 @@ podman rm -f -v ss-migration-rehearsal   # the copy holds production data
 This rehearses the schema only: the API's startup backfills (such as word owners) run
 on the real deploy, after `MigrateAsync`, under the API's startup lock.
 
-**Devices back up automatically.** The MAUI apps (DX24), the native iOS head, and
-the native Android head copy an existing on-device SQLite database before applying
-pending migrations (`SqliteMigrationBackup`). The copy sits next to the database as
-`<db>.premigration-<utc-time>-<migration>.sqlite` (Android keeps it in the app's
-no-backup folder, outside Auto Backup), and only the newest 2 are kept. If
-the copy can't be written and verified (integrity check plus matching row counts in
-every table), nothing is migrated and startup fails with a clear log entry.
+**Device databases are not EF databases.** The MAUI apps and both native heads keep
+the learner's rows in the device data layer (`src/SentenceStudio.DeviceData`), whose
+schema is numbered SQL scripts (`Schema/NNN_*.sql`), each applied in one transaction and
+recorded in `PRAGMA user_version`; a failed script leaves the file as it was. The EF
+pre-migration copy (`SqliteMigrationBackup`) went with the EF device path and is no
+longer in the code. A device script must only add: never drop or rewrite a table that
+holds learner rows.
 
 **If either gate fails: DO NOT DEPLOY.** Fix the migration first. Common failures:
 - Missing `[Migration]` attribute on the SQLite copy → migration silently skipped (4a catches this)

@@ -48,7 +48,7 @@ public sealed class NativeReadingAudioSource(
             !string.IsNullOrWhiteSpace(owner)
             && stamp.PublishedOwner == owner && scope.IsCurrent(stamp)
             && scope.TryGetUserProfileId(out var active) && active == owner
-            && preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner
             && auth.IsSignedIn;
         if (!HasOwner() || resource.UserProfileId != owner
             || string.IsNullOrEmpty(resource.Transcript) || string.IsNullOrWhiteSpace(resource.Id))

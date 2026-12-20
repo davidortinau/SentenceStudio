@@ -229,7 +229,7 @@ public sealed class AndroidResourceVocabularyImportTests
     {
         var preferences = new ScratchPreferences();
         var scope = new DeviceUserScopeProvider();
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, Owner);
+        preferences.Set(ActiveProfile.PreferenceKey, Owner);
         scope.SetActiveUser(Owner);
         var store = new FakeStore();
         var presenter = new NativeResourcePresenter(scope, preferences, store,

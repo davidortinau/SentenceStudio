@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Android.Tests;
 public sealed class AndroidAuthCompositionTests
 {
     [Fact]
-    public void NormalHeadUsesOwnerBoundCoreSyncAndProductionPlanAndQuiz()
+    public void NormalHeadUsesTheDeviceSyncAndProductionPlanAndQuiz()
     {
         var root = Path.GetFullPath(typeof(AndroidAuthCompositionTests).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -17,37 +17,33 @@ public sealed class AndroidAuthCompositionTests
         var source = File.ReadAllText(Path.Combine(root, "AndroidServiceHost.cs"));
 
         Assert.Contains("services.AddHttpClient(\"AuthClient\"", source);
-        Assert.Contains("services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);", source);
         Assert.DoesNotContain("services.AddApiClients(apiUri);", source);
         var normalOnly = source.IndexOf(
-            "if (!preview)\n        {\n#if !DEVICE_ONLY\n            if (!deviceData)\n            {\n                services.AddSyncServices(databasePath, apiUri, downloadOnlyProfile: true);",
+            "if (!preview)\n        {\n            services.AddOwnerBoundNativeAiGateway(apiUri);",
             StringComparison.Ordinal);
-        Assert.True(normalOnly >= 0,
-            "Owner-bound CoreSync must be normal-only, and never on the device data layer.");
+        Assert.True(normalOnly >= 0, "The owner-bound API clients must be normal-only.");
         var normalEnd = source.IndexOf("services.AddTransient<IPlanDateContext>",
             normalOnly, StringComparison.Ordinal);
         Assert.True(normalEnd > normalOnly);
         Assert.DoesNotContain("IAiGatewayClient", source[normalOnly..normalEnd]);
         Assert.DoesNotContain("AuthenticatedHttpMessageHandler", source);
-        Assert.Contains("services.AddOwnerBoundNativeAiGateway(apiUri);",
-            source[normalOnly..normalEnd]);
-        Assert.Contains("services.AddSingleton<ISyncService, SyncService>();", source);
-        Assert.Contains("services.AddSentenceStudioNativeSlice();", source);
+        Assert.Contains("services.AddSentenceStudioNativeSliceCore();", source);
         Assert.Contains("services.AddSentenceStudioNativeIdentityAuth();", source);
-        Assert.Contains("services.AddOwnerBoundNativeSyncReadiness();", source);
-        Assert.Contains("services.AddSentenceStudioNativeProductionAdapters();", source);
-        Assert.True(source.IndexOf("services.AddSentenceStudioNativeSlice();", StringComparison.Ordinal)
-            < source.IndexOf("services.AddSentenceStudioNativeProductionAdapters();",
-                StringComparison.Ordinal));
         Assert.Contains("AndroidPlanServiceRegistrations.AddProduction(services);", source);
-        Assert.Contains("AndroidPlanServiceRegistrations.AddCommon(services, efStores: !deviceData);", source);
+        Assert.Contains("AndroidPlanServiceRegistrations.AddCommon(services);", source);
         Assert.Contains("services.Replace(ServiceDescriptor.Singleton<INativeQuizMedia>(sp =>",
             source);
         Assert.Contains("sp.GetRequiredService<AndroidQuizMedia>()", source);
-        Assert.Contains("if (!preview)\n        {\n#if DEVICE_ONLY\n            services.AddSentenceStudioNativeQuizAdapters();\n#else\n            services.AddSentenceStudioNativeProductionAdapters();",
+        Assert.Contains("if (!preview)\n        {\n            services.AddSentenceStudioNativeQuizAdapters();",
             source);
-        // The Release device build compiles no EF slice data (NativeAOT keeps none of EF).
-        Assert.Contains("#if DEVICE_ONLY\n        services.AddSentenceStudioNativeSliceCore();\n#else\n        services.AddSentenceStudioNativeSlice();", source);
+        // The device data layer and its sync come last, after the slice; the preview has no API.
+        Assert.Contains("AndroidDeviceDataRegistrations.AddDeviceData(services, deviceRoot, preview ? null : apiUri);", source);
+        Assert.True(source.IndexOf("services.AddSentenceStudioNativeSliceCore();", StringComparison.Ordinal)
+            < source.IndexOf("AndroidDeviceDataRegistrations.AddDeviceData(", StringComparison.Ordinal));
+        // No EF Core and no CoreSync anywhere in the head's composition.
+        Assert.DoesNotContain("EntityFrameworkCore", source);
+        Assert.DoesNotContain("AddSyncServices", source);
+        Assert.DoesNotContain("ApplicationDbContext", source);
     }
 
     [Fact]
@@ -55,7 +51,7 @@ public sealed class AndroidAuthCompositionTests
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConnectivityService>(new OnlineConnectivity());
-        services.AddSentenceStudioNativeSlice();
+        services.AddSentenceStudioNativeSliceCore();
         using var provider = services.BuildServiceProvider(validateScopes: true);
 
         var readiness = provider.GetRequiredService<INativeSyncReadiness>();

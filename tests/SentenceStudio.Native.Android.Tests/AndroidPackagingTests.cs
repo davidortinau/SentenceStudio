@@ -169,7 +169,7 @@ public sealed class AndroidPackagingTests
         Assert.Contains("native.dashboard.sync.retry", composition);
         Assert.Contains("Localize(\"Native_SyncPending\")", composition);
         Assert.Contains("native.dashboard.sync.caption", composition);
-        Assert.DoesNotContain("DebugHealth_CoreSync", composition);
+        Assert.DoesNotContain("DebugHealth_Sync", composition);
         Assert.Contains("native.quiz.loading.progress", composition);
     }
 

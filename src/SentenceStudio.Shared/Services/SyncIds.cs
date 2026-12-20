@@ -174,6 +174,20 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// A copy an undone merge brings back (<c>vocabulary.undoDecision</c>): "rw:" and the first 16
+    /// bytes, as lower-case hex, of the SHA-256 of the UTF-8 text <c>decision U+001F copy</c>, where
+    /// decision is the merge's decision ID and copy is the ID the copy had before the merge. A new
+    /// ID, so no device mistakes it for the removed row, and the same on every client, so a device
+    /// that undoes the merge offline makes the server's row.
+    /// </summary>
+    public static string RestoredDuplicateCopy(string decisionId, string copyId)
+    {
+        Require(decisionId, nameof(decisionId));
+        Require(copyId, nameof(copyId));
+        return HashedId("rw:", decisionId, copyId);
+    }
+
+    /// <summary>
     /// A decision's copies as stored and hashed: the distinct, trimmed word IDs, ordinal-sorted,
     /// joined with ",".
     /// </summary>

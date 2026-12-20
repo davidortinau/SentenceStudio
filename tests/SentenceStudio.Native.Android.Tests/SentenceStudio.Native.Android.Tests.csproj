@@ -15,6 +15,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
+    <ProjectReference Include="../SentenceStudio.Native.EfTestSupport/SentenceStudio.Native.EfTestSupport.csproj" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidPlanServiceRegistrations.cs"
              Link="AndroidPlanServiceRegistrations.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidDeviceDataRegistrations.cs"

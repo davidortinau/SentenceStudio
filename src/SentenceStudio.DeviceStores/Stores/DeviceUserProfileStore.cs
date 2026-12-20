@@ -171,7 +171,7 @@ public sealed partial class DeviceUserProfileStore(
                 reader => reader.Str("Id"), cancellationToken, ("@owner", owner)).ConfigureAwait(false))
                 .ToHashSet(StringComparer.Ordinal);
             // Stamped at the start of time, so a value chosen anywhere since wins a sync.
-            var changedAt = LearnerLevelBackfill.ChangedAt;
+            var changedAt = LearnerLevelRules.ChangedAt;
             var queuedAt = TimeProvider.System.GetUtcNow().UtcDateTime;
             foreach (var (language, name, value) in values)
             {

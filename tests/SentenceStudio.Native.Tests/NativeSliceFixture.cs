@@ -53,17 +53,14 @@ internal sealed class NativeSliceFixture : IDisposable
     private readonly bool _sentenceGradingEnabled;
     private readonly INativeQuizSentenceGrader? _sentenceGraderOverride;
     private readonly bool _validateScopes;
-    private readonly bool _ownerStores;
 
     public NativeSliceFixture(
         bool productionAdapters = false, bool realPlanGenerator = false,
         bool ownerBoundReadiness = false, bool resourceAiEnabled = false,
         bool scopedResourceRepository = false,
         bool sentenceGradingEnabled = false, bool validateScopes = false,
-        INativeQuizSentenceGrader? sentenceGraderOverride = null,
-        bool ownerStores = false)
+        INativeQuizSentenceGrader? sentenceGraderOverride = null)
     {
-        _ownerStores = ownerStores;
         _productionAdapters = productionAdapters;
         _realPlanGenerator = realPlanGenerator;
         _ownerBoundReadiness = ownerBoundReadiness;
@@ -77,9 +74,6 @@ internal sealed class NativeSliceFixture : IDisposable
         _authHandler.Register(EmailA, UserA);
         _authHandler.Register(EmailB, UserB);
         _provider = BuildProvider();
-        // Owner-routed databases are created and migrated when their owner signs in.
-        if (ownerStores)
-            return;
         using var scope = _provider.CreateScope();
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
         using var connection = OpenConnection();
@@ -111,6 +105,7 @@ internal sealed class NativeSliceFixture : IDisposable
     public ScratchSecureStorage SecureStorage => _secureStorage;
     public DeviceUserScopeProvider UserScope => _userScope;
     public int RemoteProfileRequests => _authHandler.ProfileRequests;
+    public int RemoteRefreshRequests => _authHandler.RefreshRequests;
     public IReadOnlyList<string> RemoteProfileWrites => _authHandler.ProfileWrites;
     public bool? LastPlanGenerationAllowedWrites => _generator.LastAllowWrites;
     public VocabularyQuizPreferences QuizPreferences => _provider
@@ -159,13 +154,13 @@ internal sealed class NativeSliceFixture : IDisposable
 
     public void Activate(string userId)
     {
-        _preferences.Set(UserProfileRepository.ActiveProfileIdKey, userId);
+        _preferences.Set(ActiveProfile.PreferenceKey, userId);
         _userScope.SetActiveUser(userId);
     }
 
     public void LoseOwner()
     {
-        _preferences.Remove(UserProfileRepository.ActiveProfileIdKey);
+        _preferences.Remove(ActiveProfile.PreferenceKey);
         _userScope.SetActiveUser(null);
     }
 
@@ -346,34 +341,26 @@ internal sealed class NativeSliceFixture : IDisposable
         try
         {
             _provider.Dispose();
-            if (_ownerStores)
+            foreach (var name in new[] {
+                "native-slice.sqlite", "native-slice.sqlite-wal", "native-slice.sqlite-shm" })
             {
-                SqliteConnection.ClearAllPools();
-                Directory.Delete(_directory, recursive: true);
+                var file = Path.Combine(_directory, name);
+                if (File.Exists(file))
+                    File.Delete(file);
             }
-            else
+            // Not recursive: anything else left here was written by work that outlived its
+            // test (a lifetime leak, such as a presenter's background playback caching a clip
+            // after Back), and the failure names it.
+            try
             {
-                foreach (var name in new[] {
-                    "native-slice.sqlite", "native-slice.sqlite-wal", "native-slice.sqlite-shm" })
-                {
-                    var file = Path.Combine(_directory, name);
-                    if (File.Exists(file))
-                        File.Delete(file);
-                }
-                // Not recursive: anything else left here was written by work that outlived its
-                // test (a lifetime leak, such as a presenter's background playback caching a clip
-                // after Back), and the failure names it.
-                try
-                {
-                    Directory.Delete(_directory);
-                }
-                catch (IOException ex)
-                {
-                    throw new IOException("Work outlived its test and wrote into the fixture's folder: "
-                        + string.Join(", ", Directory.EnumerateFileSystemEntries(
-                            _directory, "*", SearchOption.AllDirectories)
-                            .Select(entry => Path.GetRelativePath(_directory, entry))), ex);
-                }
+                Directory.Delete(_directory);
+            }
+            catch (IOException ex)
+            {
+                throw new IOException("Work outlived its test and wrote into the fixture's folder: "
+                    + string.Join(", ", Directory.EnumerateFileSystemEntries(
+                        _directory, "*", SearchOption.AllDirectories)
+                        .Select(entry => Path.GetRelativePath(_directory, entry))), ex);
             }
         }
         finally
@@ -401,18 +388,11 @@ internal sealed class NativeSliceFixture : IDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        if (_ownerStores)
-            services.AddNativeOwnerSqlite(sp => new NativeOwnerStores(
-                _directory, Path.GetFileName(_database),
-                sp.GetRequiredService<DeviceUserScopeProvider>(),
-                sp.GetRequiredService<ILogger<NativeOwnerStores>>(),
-                // SQLite migrations compile only for platform heads; tests use the model.
-                prepare: (db, _, ct) => db.Database.EnsureCreatedAsync(ct)));
-        else
-            services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlite($"Data Source={_database};Pooling=False")
-                    .ConfigureWarnings(w =>
-                        w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+        services.AddDbContext<ApplicationDbContext>(options =>
+            options.UseSqlite($"Data Source={_database};Pooling=False")
+                .ConfigureWarnings(w =>
+                    w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+        DeviceShapedDbContext.Replace(services);
         // Every query in these tests also runs the CoreCLR iOS interpreter check; Dispose fails
         // the test if any query tripped it, even when app code caught the exception.
         DeviceInterpreterQueryGuard.Register(services, _queryGuardFindings);
@@ -461,6 +441,8 @@ internal sealed class NativeSliceFixture : IDisposable
         services.AddSingleton<SentenceStudio.Data.Stores.IVocabularyProgressStore>(sp =>
             sp.GetRequiredService<VocabularyProgressRepository>());
         services.AddSingleton<UserActivityRepository>();
+        // Conversation saves its transcript through the owner-scoped store.
+        services.AddSingleton<SentenceStudio.Data.Stores.IConversationStore, ConversationRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
@@ -513,7 +495,7 @@ internal sealed class NativeSliceFixture : IDisposable
         {
             services.AddSentenceStudioNativeProductionAdapters();
             if (_ownerBoundReadiness)
-                services.AddOwnerBoundNativeSyncReadiness();
+                AddOwnerBoundReadiness(services);
             else
             {
                 // No remote server runs in this isolated SQLite fixture.
@@ -521,10 +503,20 @@ internal sealed class NativeSliceFixture : IDisposable
             }
         }
         else if (_ownerBoundReadiness)
-            services.AddOwnerBoundNativeSyncReadiness();
+            AddOwnerBoundReadiness(services);
         return services.BuildServiceProvider(new ServiceProviderOptions {
             ValidateScopes = _scopedResourceRepository || _validateScopes
         });
+    }
+
+    /// <summary>The owner-bound readiness as the heads register it (DeviceSyncRegistration.AddDeviceSync).</summary>
+    private static void AddOwnerBoundReadiness(IServiceCollection services)
+    {
+        services.TryAddSingleton<NativeSyncDownloads>();
+        services.TryAddSingleton<NativeServerReachability>();
+        services.TryAddTransient<NativeServerReachabilityHandler>();
+        services.AddHttpClient("AuthClient").AddHttpMessageHandler<NativeServerReachabilityHandler>();
+        services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
     }
 
     internal sealed class ScratchPreferences : IPreferencesService
@@ -640,6 +632,7 @@ internal sealed class NativeSliceFixture : IDisposable
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>?
             RecoveryResponseAsync { get; set; }
         public int ProfileRequests { get; private set; }
+        public int RefreshRequests { get; private set; }
         public List<string> ProfileWrites { get; } = [];
         public bool Offline { get; set; }
         public void Register(string email, string userId) => _users[email] = userId;
@@ -678,6 +671,18 @@ internal sealed class NativeSliceFixture : IDisposable
                 return await recover(request, cancellationToken);
             if (ForcedStatus is { } status)
                 return new HttpResponseMessage(status);
+            if (request.RequestUri?.AbsolutePath == "/api/auth/refresh")
+            {
+                // The refresh answers for the learner whose refresh token the login issued.
+                RefreshRequests++;
+                var refresh = JsonDocument.Parse(
+                    await request.Content!.ReadAsStringAsync(cancellationToken))
+                    .RootElement.GetProperty("refreshToken").GetString();
+                var refreshed = _users.FirstOrDefault(user => RefreshTokenFor(user.Value) == refresh);
+                return refreshed.Key is null
+                    ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                    : Issue(refreshed.Key, refreshed.Value);
+            }
             if (request.RequestUri?.AbsolutePath != "/api/auth/login")
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             var json = JsonDocument.Parse(
@@ -690,6 +695,13 @@ internal sealed class NativeSliceFixture : IDisposable
 
             if (BeforeLoginResponseAsync is { } beforeLogin)
                 await beforeLogin(email, cancellationToken);
+            return Issue(email, userId);
+        }
+
+        private static string RefreshTokenFor(string userId) => $"fixture-refresh:{userId}";
+
+        private HttpResponseMessage Issue(string email, string userId)
+        {
             var expiry = DateTime.UtcNow.AddHours(1);
             var ownerClaims = new List<Claim>
             {
@@ -705,7 +717,7 @@ internal sealed class NativeSliceFixture : IDisposable
             {
                 Content = JsonContent.Create(new {
                     token,
-                    refreshToken = "fixture-refresh",
+                    refreshToken = RefreshTokenFor(userId),
                     expiresAt = expiry,
                     userName = email,
                     userProfileId = userId

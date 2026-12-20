@@ -31,7 +31,7 @@ internal static class DeviceSyncTables
 
     /// <summary>
     /// How the server settles a device's change to a row it holds (docs/sync-contract.md, "Write
-    /// rules"). The rules of the CoreSync upload merges (<c>Api/Sync/*UploadMerge.cs</c>) carried over.
+    /// rules").
     /// </summary>
     /// <param name="ChangedAt">
     /// The time column that orders edits: a change applies when its time is the stored one's or
@@ -70,11 +70,21 @@ internal static class DeviceSyncTables
 
     /// <summary>
     /// A table whose rows a delete hides (<see cref="WriteRule.HideOnDelete"/>): a hidden row is
-    /// not the owner's as far as devices are concerned, so a pull sends it as removed.
+    /// not the owner's as far as devices are concerned, so a pull sends it as removed. A row is
+    /// hidden only for the owner who hid it.
     /// </summary>
     private static Table Hideable(string name, string column, WriteRule? write = null) =>
         new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
-            + $"WHERE h.\"TableName\" = '{name}' AND h.\"RowId\" = t.\"Id\")", column, write);
+            + $"WHERE h.\"TableName\" = '{name}' AND h.\"RowId\" = t.\"Id\" AND h.\"OwnerId\" = t.\"{column}\")", column, write);
+
+    /// <summary>
+    /// A table whose rows belong to a word: a row of a word the owner hid is not the owner's for
+    /// devices either (a hidden word's progress and sentences stay on the server only).
+    /// </summary>
+    private static Table OfWord(string name, string column, WriteRule? write = null) =>
+        new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
+            + $"WHERE h.\"TableName\" = 'VocabularyWord' AND h.\"RowId\" = t.\"VocabularyWordId\" AND h.\"OwnerId\" = t.\"{column}\")",
+            column, write);
 
     private static readonly Reference Word = new("VocabularyWordId", "VocabularyWord");
 
@@ -101,9 +111,9 @@ internal static class DeviceSyncTables
         new("PhraseConstituent",
             "EXISTS (SELECT 1 FROM \"VocabularyWord\" w WHERE w.\"Id\" = t.\"PhraseWordId\" AND w.\"UserProfileId\" = @owner)",
             null),
-        Direct("ExampleSentence", "UserProfileId", new WriteRule("UpdatedAt",
+        OfWord("ExampleSentence", "UserProfileId", new WriteRule("UpdatedAt",
             References: [Word, new("LearningResourceId", "LearningResource")])),
-        Direct("VocabularyProgress", "UserId"),
+        OfWord("VocabularyProgress", "UserId"),
         new("VocabularyLearningContext",
             "EXISTS (SELECT 1 FROM \"VocabularyProgress\" p WHERE p.\"Id\" = t.\"VocabularyProgressId\" AND p.\"UserId\" = @owner)",
             null),
@@ -129,8 +139,12 @@ internal static class DeviceSyncTables
             new("SessionId", "MinimalPairSession"), new("PairId", "MinimalPair"),
             new("PromptWordId", "VocabularyWord"), new("SelectedWordId", "VocabularyWord"),
         ])),
-        Direct("Conversation", "UserProfileId"),
-        Direct("ConversationChunk", "UserProfileId"),
+        // A conversation's fields are set when it starts and it has no row time: an edit is ordered
+        // only against a delete, which removes its messages too (the foreign key cascades).
+        Direct("Conversation", "UserProfileId", new WriteRule("CreatedAt")),
+        // A message is written once; its grading may be added afterwards, by the device that sent it.
+        Direct("ConversationChunk", "UserProfileId", new WriteRule("SentTime",
+            References: [new("ConversationId", "Conversation")])),
         Direct("ConversationMemoryState", "UserProfileId"),
         Direct("ConversationScenario", "UserProfileId"),
         Direct("DiaryEntry", "UserProfileId", new WriteRule("UpdatedAt",

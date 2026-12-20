@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -10,8 +11,9 @@ namespace SentenceStudio.Native.Device.Activities;
 
 /// <summary>
 /// <see cref="IConversationStore"/> in plain SQL on the signed-in learner's device database, with
-/// the owner checks of <c>ConversationRepository</c>. Conversations stay on this device: protocol
-/// v2 has no write rule for <c>Conversation</c> or <c>ConversationChunk</c> yet, so nothing is queued.
+/// the owner checks of <c>ConversationRepository</c>. Each save and delete is queued for the server
+/// (<c>row.upsert</c>, <c>row.delete</c>; docs/sync-contract.md), so the web and the learner's other
+/// devices hold the same conversations; deleting a conversation on the server removes its messages.
 /// </summary>
 public sealed class DeviceConversationStore(
     DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceConversationStore> logger)
@@ -109,6 +111,11 @@ public sealed class DeviceConversationStore(
                     """, CancellationToken.None, ("@id", conversation.Id), ("@created", conversation.CreatedAt),
                     ("@language", conversation.Language), ("@scenario", conversation.ScenarioId), ("@owner", owner))
                     .ConfigureAwait(false);
+                await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "Conversation", conversation.Id,
+                [
+                    ("CreatedAt", conversation.CreatedAt), ("Language", conversation.Language),
+                    ("ScenarioId", conversation.ScenarioId),
+                ], DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
                 return conversation.Id;
             }, CancellationToken.None).ConfigureAwait(false);
         }
@@ -158,6 +165,13 @@ public sealed class DeviceConversationStore(
                     ("@corrections", chunk.GrammarCorrectionsJson), ("@text", chunk.Text),
                     ("@comprehension", chunk.Comprehension), ("@notes", chunk.ComprehensionNotes), ("@owner", owner))
                     .ConfigureAwait(false);
+                await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "ConversationChunk", chunk.Id,
+                [
+                    ("SentTime", chunk.SentTime), ("Author", chunk.Author), ("ConversationId", chunk.ConversationId),
+                    ("Role", (int)chunk.Role), ("GrammarCorrectionsJson", chunk.GrammarCorrectionsJson),
+                    ("Text", chunk.Text), ("Comprehension", chunk.Comprehension),
+                    ("ComprehensionNotes", chunk.ComprehensionNotes),
+                ], DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
                 return true;
             }, CancellationToken.None).ConfigureAwait(false);
         }
@@ -190,12 +204,45 @@ public sealed class DeviceConversationStore(
                 await connection.ExecuteAsync(transaction,
                     "DELETE FROM \"ConversationChunk\" WHERE \"ConversationId\" = @id AND \"UserProfileId\" = @owner",
                     CancellationToken.None, ("@id", conversationId), ("@owner", owner)).ConfigureAwait(false);
+                await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, "Conversation", conversationId,
+                    DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
                 return true;
             }, CancellationToken.None).ConfigureAwait(false);
         }
         catch (SqliteException ex)
         {
             logger.LogError(ex, "A conversation was not deleted.");
+            return false;
+        }
+    }
+
+    public async Task<bool> DeleteConversationChunkAsync(string chunkId)
+    {
+        if (string.IsNullOrWhiteSpace(chunkId))
+            return false;
+        var owner = _access.ActiveOwner;
+        if (await _access.DatabaseAsync(owner, nameof(DeleteConversationChunkAsync), CancellationToken.None)
+                .ConfigureAwait(false) is not { } database)
+            return false;
+        try
+        {
+            return await database.WriteAsync(async (connection, transaction) =>
+            {
+                if (await connection.ExecuteAsync(transaction,
+                        "DELETE FROM \"ConversationChunk\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+                        CancellationToken.None, ("@id", chunkId), ("@owner", owner)).ConfigureAwait(false) == 0)
+                {
+                    logger.LogWarning("DeleteConversationChunkAsync refused: the message is not the active learner's.");
+                    return false;
+                }
+                await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, "ConversationChunk", chunkId,
+                    DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "A conversation message was not deleted.");
             return false;
         }
     }

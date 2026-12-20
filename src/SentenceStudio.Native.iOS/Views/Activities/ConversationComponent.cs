@@ -189,8 +189,20 @@ internal sealed class ConversationComponent : Component, IActivityPage
                 Placement = "primaryAction",
                 Children = [LanguageMenu(state, style)],
             });
+            toolbar.Add(new ToolbarItem(NativeConversationAccess.History + ".item")
+            {
+                Placement = "primaryAction",
+                Children = [new ActionButton(NativeConversationAccess.History)
+                {
+                    Title = Text(NativeConversationText.History),
+                    Symbol = "clock.arrow.circlepath",
+                    AccessibilityText = Text(NativeConversationText.History),
+                    IsEnabled = state.CanOpenHistory,
+                    Action = () => Fire(_presenter.OpenHistoryAsync),
+                }],
+            });
         }
-        var page = new Toolbar("native.conversation.toolbar") { Children = [.. toolbar] };
+        Element page = HistorySheet(state, new Toolbar("native.conversation.toolbar") { Children = [.. toolbar] });
         var toast = NativeMessages.LatestToast(state.Notices) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
         return style.MessageToast("native.conversation.toast", toast, id =>
@@ -200,6 +212,143 @@ internal sealed class ConversationComponent : Component, IActivityPage
             _toastClosedId = id;
             _host.Publish();
         }, page);
+    }
+
+    // ---- Earlier conversations ----
+
+    /// <summary>
+    /// The earlier conversations in the chat's language, in a sheet over the chat: tap one to
+    /// continue it, swipe it to delete it (asked first). A swipe down closes the sheet.
+    /// </summary>
+    private Sheet HistorySheet(NativeConversationState state, Element page) => new(NativeConversationAccess.History + ".sheet")
+    {
+        Destination = state.History is { } history ? HistoryList(history) : null,
+        Detents = "medium,large",
+        DragIndicator = "visible",
+        Dismissed = reason =>
+        {
+            if (!DismissReason.ByApp(reason))
+            {
+                _pendingDelete = null;
+                Fire(_presenter.CloseHistoryAsync);
+            }
+        },
+        Children = [page],
+    };
+
+    private NativeConversationHistoryItem? _pendingDelete;
+
+    private Element HistoryList(NativeConversationHistory history)
+    {
+        var rows = new List<Element>();
+        if (history.ErrorKey is { } error)
+            rows.Add(new Caption(NativeConversationAccess.HistoryError) { Value = Text(error) });
+        if (history.IsLoading)
+            rows.Add(new Progress(NativeConversationAccess.HistoryLoading)
+            {
+                Title = string.Empty,
+                AccessibilityText = Text(NativeConversationText.History),
+            });
+        else if (history.Items.IsDefaultOrEmpty)
+            rows.Add(new Caption(NativeConversationAccess.HistoryEmpty) { Value = Text(NativeConversationText.HistoryEmpty) });
+        else
+            rows.AddRange(history.Items.Select(HistoryRow));
+        var list = new Microsoft.SwiftUI.Elements.List(NativeConversationAccess.HistoryList)
+        {
+            TitleDisplayMode = "inline",
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            RowBackgroundLight = AppColors.Card.Light,
+            RowBackgroundDark = AppColors.Card.Dark,
+            Children = [new Section(NativeConversationAccess.HistoryList + ".section") { Children = [.. rows] }],
+        }.NavigationTitle(Text(NativeConversationText.History));
+        var pending = _pendingDelete;
+        var confirm = new Alert(NativeConversationAccess.HistoryDeleteConfirm + ".dialog")
+        {
+            Title = Text(NativeConversationText.DeleteConfirm),
+            Message = pending?.Name(Text) ?? string.Empty,
+            IsPresented = pending is not null,
+            Actions =
+            [
+                new DialogAction { Identifier = "cancel", Title = Text(NativeConversationText.Cancel) },
+                new DialogAction { Identifier = "confirm", Title = Text(NativeConversationText.Delete) },
+            ],
+            Selected = choice =>
+            {
+                _pendingDelete = null;
+                if (choice == "confirm" && pending is not null)
+                    Fire(token => _presenter.DeleteHistoryAsync(pending.Id, token));
+                else
+                    _host.Publish();
+            },
+            Dismissed = _ =>
+            {
+                if (_pendingDelete is null)
+                    return;
+                _pendingDelete = null;
+                _host.Publish();
+            },
+            Children = [list],
+        };
+        return new NavigationStack(NativeConversationAccess.History + ".stack")
+        {
+            Children = [new Toolbar(NativeConversationAccess.History + ".toolbar")
+            {
+                Children =
+                [
+                    confirm,
+                    new ToolbarItem(NativeConversationAccess.HistoryDone + ".item")
+                    {
+                        Placement = "confirmationAction",
+                        Children = [new ActionButton(NativeConversationAccess.HistoryDone)
+                        {
+                            Title = Text(NativeConversationText.Done),
+                            Action = () => Fire(_presenter.CloseHistoryAsync),
+                        }],
+                    },
+                ],
+            }],
+        };
+    }
+
+    private Element HistoryRow(NativeConversationHistoryItem item)
+    {
+        var style = _host.Style();
+        var id = item.AccessibilityId;
+        var name = item.Name(Text);
+        var detail = item.Detail(Text, TimeZoneInfo.Local);
+        Element row = new Button(id)
+        {
+            AccessibilityText = item.IsCurrent ? $"{name}, {detail}, {item.Preview}"
+                : $"{string.Format(CultureInfo.CurrentCulture, Text(NativeConversationText.ResumeNamed), name)}, {detail}, {item.Preview}",
+            Action = () =>
+            {
+                if (!item.IsCurrent)
+                    Fire(token => _presenter.ResumeAsync(item.Id, token));
+            },
+            Children = [new Surface(id + ".label")
+            {
+                Alignment = "leading",
+                Spacing = 2,
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                Children =
+                [
+                    style.Text(id + ".title", name, TextRole.ListTitle, lineLimit: 1),
+                    style.Text(id + ".detail", detail, TextRole.Small, AppTextTone.Secondary, lineLimit: 1),
+                    style.Text(id + ".preview", item.Preview, TextRole.Body2, AppTextTone.Secondary, lineLimit: 2),
+                ],
+            }],
+        };
+        return row.SwipeActions(HorizontalEdge.Trailing, false,
+            AppSwipe.Action(item.DeleteId, Text(NativeConversationText.Delete), "trash",
+                AppColors.DangerFill.Light, AppColors.DangerFill.Dark,
+                () =>
+                {
+                    _pendingDelete = item;
+                    _host.Publish();
+                },
+                accessibilityText: string.Format(CultureInfo.CurrentCulture, Text(NativeConversationText.DeleteNamed), name)));
     }
 
     // ---- Toolbar menus ----

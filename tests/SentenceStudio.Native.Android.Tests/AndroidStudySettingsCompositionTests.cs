@@ -1,77 +1,56 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Profiles;
-using SentenceStudio.Data;
+using SentenceStudio.DeviceData;
 using SentenceStudio.Services;
-using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
-using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Android.Tests;
 
 /// <summary>
-/// The Android head validates scopes, and its repositories are scoped. DeviceStudySettings is a
-/// singleton that sign-in resolves at launch: registered as a plain singleton it asked for the
-/// scoped profile repository, and the app stopped at its first screen with "An unexpected error
-/// occurred" (found running the app, 2026-12-17). These build the head's own registrations
-/// (AndroidPlanServiceRegistrations is the head's file, compiled into this project).
+/// The Android head validates scopes. DeviceStudySettings is a singleton that sign-in resolves at
+/// launch; it reads the device data layer's profile store, one for the app. These build the head's
+/// own registrations (AndroidPlanServiceRegistrations and AndroidDeviceDataRegistrations are the
+/// head's files, compiled into this project).
 /// </summary>
 public sealed class AndroidStudySettingsCompositionTests : IDisposable
 {
-    private const string Owner = "android-study-settings-owner";
-    private readonly string _database = Path.Combine(Path.GetTempPath(), $"android-study-settings-{Guid.NewGuid():N}.sqlite");
+    private const string Owner = "3c9e7a10-2b4d-4f8e-9a61-5d7c0b2e4f18";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"android-study-settings-{Guid.NewGuid():N}");
 
     [Fact]
     public async Task TheDevicesStudySettingsResolveUnderScopeValidation_AndApplyTheOwnersRows()
     {
         await using var provider = Services().BuildServiceProvider(
-            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
-        using (var setup = provider.CreateScope())
-        {
-            var db = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.EnsureCreatedAsync();
-            db.UserProfiles.Add(new UserProfile
-            {
-                Id = Owner, Name = "Learner", Email = "learner@example.invalid",
-                NativeLanguage = "English", TargetLanguage = "Korean", CreatedAt = DateTime.UtcNow,
-            });
-            await db.SaveChangesAsync();
-        }
+            new ServiceProviderOptions { ValidateScopes = true });
+        var database = await provider.GetRequiredService<DeviceDatabases>().ForOwnerAsync(Owner, default);
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO "UserProfile" ("Id", "Name", "Email", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "CreatedAt")
+            VALUES (@owner, 'Learner', 'learner@example.invalid', 'English', 'Korean', 20, @now)
+            """, default, ("@owner", Owner), ("@now", DateTime.UtcNow)), default);
 
         // One for the device, from the root and from a scope (the shell's presenters are scoped).
         var study = provider.GetRequiredService<DeviceStudySettings>();
         using var scope = provider.CreateScope();
         Assert.Same(study, scope.ServiceProvider.GetRequiredService<DeviceStudySettings>());
-        // The scoped repository of a screen is another one: this head keeps its repositories scoped.
-        Assert.NotSame(Dependency<UserProfileRepository>(study, "_profiles"),
-            scope.ServiceProvider.GetRequiredService<UserProfileRepository>());
 
         // The real path: a row is stored for the owner and reaches the quiz's preferences.
         Assert.True(await study.SetAsync(Owner, null, LearnerSettings.QuizDirection, "NativeToTarget"));
         Assert.True(await study.ApplyAsync(Owner));
         Assert.Equal("NativeToTarget", provider.GetRequiredService<VocabularyQuizPreferences>().DisplayDirection);
-        using var check = provider.CreateScope();
-        var rows = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().LearnerSettings
-            .AsNoTracking().Where(row => row.Name == LearnerSettings.QuizDirection).ToListAsync();
+        await using var connection = await database.OpenAsync(default);
+        var rows = await connection.QueryAsync(
+            "SELECT \"UserProfileId\", \"Value\" FROM \"LearnerSetting\" WHERE \"Name\" = @name",
+            reader => (Owner: reader.GetString(0), Value: reader.GetString(1)), default,
+            ("@name", LearnerSettings.QuizDirection));
         var stored = Assert.Single(rows);
-        Assert.Equal(Owner, stored.UserProfileId);
+        Assert.Equal(Owner, stored.Owner);
         Assert.Equal("NativeToTarget", stored.Value);
         // No owner, nothing applied.
         Assert.False(await study.ApplyAsync(null));
-    }
-
-    [Fact]
-    public void APlainSingletonIsRejected_AsItWasAtLaunch()
-    {
-        var services = Services();
-        services.AddSingleton<DeviceStudySettings>();
-        var exception = Assert.Throws<AggregateException>(() => services.BuildServiceProvider(
-            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }));
-        Assert.Contains("Cannot consume scoped service 'SentenceStudio.Data.Stores.IUserProfileStore' from singleton "
-            + "'SentenceStudio.Services.DeviceStudySettings'", exception.ToString());
     }
 
     [Fact]
@@ -81,7 +60,7 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!);
         var host = File.ReadAllText(Path.Combine(root, "AndroidServiceHost.cs"));
-        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services, deviceData);", host);
+        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services);", host);
         foreach (var service in new[] { "DeviceStudySettings", "VocabularyQuizPreferences", "SpeechVoicePreferences" })
             Assert.DoesNotContain($"services.AddSingleton<{service}>", host);
         // The host validates scopes in every configuration.
@@ -91,15 +70,14 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var file in new[] { _database, _database + "-wal", _database + "-shm" })
-            File.Delete(file);
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
     }
 
     private ServiceCollection Services()
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite($"Data Source={_database}"));
         services.AddSingleton<IPreferencesService>(new ScratchPreferences());
         services.AddSingleton<IFileSystemService>(new NoFiles());
         services.AddSingleton<DeviceUserScopeProvider>();
@@ -108,12 +86,9 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
         AndroidPlanServiceRegistrations.AddProduction(services);
         AndroidPlanServiceRegistrations.AddCommon(services);
         AndroidPlanServiceRegistrations.AddStudySettings(services);
+        AndroidDeviceDataRegistrations.AddDeviceData(services, _root, apiUri: null);
         return services;
     }
-
-    private static T Dependency<T>(object service, string name) =>
-        Assert.IsAssignableFrom<T>(service.GetType()
-            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service));
 
     private sealed class NoFiles : IFileSystemService
     {
