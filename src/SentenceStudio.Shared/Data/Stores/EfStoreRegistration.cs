@@ -50,6 +50,13 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<SentenceStudio.Services.Progress.ResourceStudySummaryService>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IScenarioStore),
             sp => sp.GetRequiredService<ScenarioRepository>(), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IWordAssociationScoreStore),
+            typeof(EfWordAssociationScoreStore), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IVocabularyLearningContextStore),
+            sp => sp.GetRequiredService<VocabularyLearningContextRepository>(), lifetime));
+        // The sentence repository holds a context: scoped wherever a host registers it.
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IExampleSentenceStore),
+            sp => sp.GetRequiredService<ExampleSentenceRepository>(), ServiceLifetime.Scoped));
         return services;
     }
 }

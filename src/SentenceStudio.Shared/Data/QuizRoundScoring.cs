@@ -42,7 +42,7 @@ public static class QuizRoundScoring
             .AnyAsync(cancellationToken);
     }
 
-    private static DateTime AsUtc(DateTime value) => value.Kind switch
+    public static DateTime AsUtc(DateTime value) => value.Kind switch
     {
         DateTimeKind.Local => value.ToUniversalTime(),
         DateTimeKind.Unspecified => DateTime.SpecifyKind(value, DateTimeKind.Utc),

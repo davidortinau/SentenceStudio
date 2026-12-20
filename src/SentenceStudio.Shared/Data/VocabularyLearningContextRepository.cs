@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Data;
 
-public class VocabularyLearningContextRepository
+public class VocabularyLearningContextRepository : SentenceStudio.Data.Stores.IVocabularyLearningContextStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

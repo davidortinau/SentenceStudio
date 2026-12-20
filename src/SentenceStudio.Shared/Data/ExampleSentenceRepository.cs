@@ -15,7 +15,7 @@ namespace SentenceStudio.Data;
 /// are scoped to the active learner (<see cref="ActiveOwner"/>); sentences saved before they had
 /// an owner, with no proven owner, stay visible only on the device that holds them (D3).
 /// </summary>
-public class ExampleSentenceRepository
+public class ExampleSentenceRepository : SentenceStudio.Data.Stores.IExampleSentenceStore
 {
     // Matches ExampleSentence.TargetSentence / NativeSentence [StringLength(500)] — enforced by the
     // Postgres provider. Guard harvest inserts against it so a run-on segment can't abort a batch.

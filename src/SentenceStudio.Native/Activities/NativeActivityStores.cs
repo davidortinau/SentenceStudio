@@ -40,16 +40,7 @@ public interface INativeLookupRecorder
 }
 
 /// <summary>Word Association's rounds (<see cref="WordAssociationScore"/>).</summary>
-public interface INativeWordAssociationScoreStore
-{
-    /// <summary>
-    /// The owner's best round score, among rounds created at or after <paramref name="sinceUtc"/>
-    /// when given; 0 when there is none.
-    /// </summary>
-    Task<int> BestScoreAsync(string owner, DateTime? sinceUtc, CancellationToken cancellationToken);
-
-    Task AddAsync(WordAssociationScore round, CancellationToken cancellationToken);
-}
+public interface INativeWordAssociationScoreStore : SentenceStudio.Data.Stores.IWordAssociationScoreStore;
 
 /// <summary>The EF implementations the native apps use outside the device data layer.</summary>
 public static class EfNativeActivityStores
@@ -59,7 +50,7 @@ public static class EfNativeActivityStores
         services.TryAddTransient<INativeUserActivityWriter, EfUserActivityWriter>();
         services.TryAddTransient<INativeActivityVocabulary, EfActivityVocabulary>();
         services.TryAddTransient<INativeLookupRecorder, RepositoryLookupRecorder>();
-        services.TryAddTransient<INativeWordAssociationScoreStore, EfWordAssociationScoreStore>();
+        services.TryAddTransient<INativeWordAssociationScoreStore, EfNativeWordAssociationScoreStore>();
         services.TryAddTransient<INativeSceneImageRows, EfSceneImageRows>();
         return services;
     }
@@ -92,25 +83,15 @@ internal sealed class RepositoryLookupRecorder(INativeLookupStore repository) : 
         repository.RecordAsync(owner, entry, cancellationToken);
 }
 
-internal sealed class EfWordAssociationScoreStore(IServiceScopeFactory scopes) : INativeWordAssociationScoreStore
+internal sealed class EfNativeWordAssociationScoreStore(IServiceScopeFactory scopes) : INativeWordAssociationScoreStore
 {
-    public async Task<int> BestScoreAsync(string owner, DateTime? sinceUtc, CancellationToken cancellationToken)
-    {
-        using var scope = scopes.CreateScope();
-        var rows = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
-            .WordAssociationScores.AsNoTracking().Where(row => row.UserProfileId == owner);
-        if (sinceUtc is { } since)
-            rows = rows.Where(row => row.CreatedAt >= since);
-        return await rows.Select(row => (int?)row.RoundScore).MaxAsync(cancellationToken) ?? 0;
-    }
+    private readonly SentenceStudio.Data.Stores.EfWordAssociationScoreStore _inner = new(scopes);
 
-    public async Task AddAsync(WordAssociationScore round, CancellationToken cancellationToken)
-    {
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.WordAssociationScores.Add(round);
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    public Task<int> BestScoreAsync(string owner, DateTime? sinceUtc, CancellationToken cancellationToken) =>
+        _inner.BestScoreAsync(owner, sinceUtc, cancellationToken);
+
+    public Task AddAsync(WordAssociationScore round, CancellationToken cancellationToken) =>
+        _inner.AddAsync(round, cancellationToken);
 }
 
 internal sealed class EfSceneImageRows(IServiceScopeFactory scopes) : INativeSceneImageRows

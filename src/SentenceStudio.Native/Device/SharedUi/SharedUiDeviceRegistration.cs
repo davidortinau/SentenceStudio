@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.DeviceData;
+using SentenceStudio.Native.Device.Quiz;
 using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Services.PlanGeneration;
@@ -56,6 +57,12 @@ public static class SharedUiDeviceRegistration
             new SentenceStudio.Native.Device.Library.DeviceLookupVocabularyWriter(
                 sp.GetRequiredService<SentenceStudio.Native.Device.Library.DeviceResourceStore>())));
         services.AddDeviceSharedPageStores();
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IVocabularyLearningContextStore,
+            SentenceStudio.Native.Device.Progress.DeviceLearningContextStore>());
+        services.Replace(ServiceDescriptor.Singleton<DeviceQuizQueries, DeviceQuizQueries>());
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IExampleSentenceStore, DeviceExampleSentenceStore>());
+        services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IWordAssociationScoreStore>(sp =>
+            sp.GetRequiredService<INativeWordAssociationScoreStore>()));
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IResourceStudySummaryStore>(sp =>
             sp.GetRequiredService<INativeResourceStudySummaries>()));
         services.Replace(ServiceDescriptor.Singleton(sp => new DeterministicPlanBuilder(
@@ -96,6 +103,7 @@ public static class SharedUiDeviceRegistration
         typeof(ActivitySessionService),
         typeof(SentenceStudio.Services.Numbers.NumberSessionService),
         typeof(SentenceStudio.Services.Numbers.NumberContentSeeder),
+        typeof(SentenceStudio.Data.Stores.EfWordAssociationScoreStore),
     ];
 
     private static void RemoveEf(IServiceCollection services)

@@ -86,15 +86,8 @@ public sealed class SharedUiDeviceHostTests : IDisposable
         "NumberDrill itself",
         "NumberDrill.Db",
         "NumberDrill.SessionService",
-        "ReferenceSentencesSection itself",
         "Settings.TranscriptSentenceHarvestService",
-        "VocabQuiz itself",
-        "VocabQuiz.ExampleSentenceRepo",
-        "VocabQuiz.LearningContexts",
-        "VocabularyWordEdit itself",
-        "VocabularyWordEdit.ContextRepo",
-        "WordAssociation itself",
-        "WordAssociation.WordAssocSvc"
+        "VocabularyWordEdit itself"
     };
 
     private static string GapKey(string failure)

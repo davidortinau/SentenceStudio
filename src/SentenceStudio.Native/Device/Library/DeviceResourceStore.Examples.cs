@@ -109,6 +109,44 @@ public sealed partial class DeviceResourceStore
         return new VocabQuizSentenceHint(savedId, wordId, clean.TargetSentence);
     }
 
+    /// <summary>
+    /// One new sentence of the owner on the owner's own word, as the shared pages save it
+    /// (<c>IExampleSentenceStore</c>): returned as stored, or null when refused (not the owner's
+    /// word, or blank or too long).
+    /// </summary>
+    public async Task<ExampleSentence?> CreateOwnedExampleAsync(string owner, string wordId,
+        NativeExampleSentenceDraft draft, ExampleSentenceSource source, ExampleSentenceStatus status,
+        bool coreWhenFirst, CancellationToken cancellationToken)
+    {
+        string? savedId = null;
+        var result = await WriteExampleAsync(owner, wordId, async (connection, transaction, owned) =>
+        {
+            if (Cleaned(draft) is not { } clean || !Enum.IsDefined(source) || !Enum.IsDefined(status))
+                return NativeExampleSentenceStatus.Invalid;
+            savedId = await InsertExampleAsync(connection, transaction, owner, wordId, clean, source, status,
+                coreWhenFirst && owned.Count == 0, cancellationToken).ConfigureAwait(false);
+            return NativeExampleSentenceStatus.Saved;
+        }, cancellationToken).ConfigureAwait(false);
+        return result.Saved && savedId is not null
+            ? await OwnedExampleAsync(owner, savedId, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>The owner's sentences on a word, oldest first; none for another learner's word.</summary>
+    public Task<List<ExampleSentence>> OwnedExamplesOfWordAsync(string owner, string wordId,
+        CancellationToken cancellationToken) =>
+        ReadAsync(owner, new List<ExampleSentence>(), connection => connection.QueryAsync(
+            """
+            SELECT * FROM "ExampleSentence" WHERE "UserProfileId" = @owner AND "VocabularyWordId" = @word
+            ORDER BY "CreatedAt", "Id"
+            """, ReadExample, cancellationToken, ("@owner", owner), ("@word", wordId)), cancellationToken);
+
+    /// <summary>One of the owner's sentences; null when it is not theirs.</summary>
+    public Task<ExampleSentence?> OwnedExampleAsync(string owner, string exampleId, CancellationToken cancellationToken) =>
+        ReadAsync<ExampleSentence?>(owner, null, connection => connection.FirstOrDefaultAsync(
+            "SELECT * FROM \"ExampleSentence\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+            ReadExample, cancellationToken, ("@id", exampleId), ("@owner", owner)), cancellationToken);
+
     private async Task<IReadOnlyList<NativeExampleSentenceDraft>> SuggestAsync(
         string owner, string wordId, string targetLanguage, int count, string? cefrLevel,
         CancellationToken cancellationToken)

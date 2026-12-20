@@ -1,5 +1,4 @@
 #nullable enable
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Scriban;
 using SentenceStudio.Abstractions;
@@ -10,22 +9,22 @@ namespace SentenceStudio.Services;
 
 public class WordAssociationService
 {
-    private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<WordAssociationService> _logger;
     private readonly AiService _aiService;
     private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private readonly IFileSystemService _fileSystem;
 
     private readonly IVocabularyProgressService _progressService;
+    private readonly SentenceStudio.Data.Stores.IWordAssociationScoreStore _scores;
 
     public WordAssociationService(IServiceProvider serviceProvider, ILogger<WordAssociationService> logger)
     {
-        _serviceProvider = serviceProvider;
         _logger = logger;
         _aiService = serviceProvider.GetRequiredService<AiService>();
         _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
         _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
+        _scores = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IWordAssociationScoreStore>();
     }
 
     /// <summary>
@@ -156,9 +155,6 @@ public class WordAssociationService
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
             var score = new WordAssociationScore
             {
                 UserProfileId = userId,
@@ -170,8 +166,7 @@ public class WordAssociationService
                 UpdatedAt = DateTime.UtcNow
             };
 
-            db.WordAssociationScores.Add(score);
-            await db.SaveChangesAsync();
+            await _scores.AddAsync(score, CancellationToken.None);
 
             _logger.LogDebug("Saved round score {Score} for user {UserId}", roundScore, userId);
             return true;
@@ -193,14 +188,7 @@ public class WordAssociationService
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            return await db.WordAssociationScores
-                .Where(s => s.UserProfileId == userId)
-                .Select(s => s.RoundScore)
-                .DefaultIfEmpty(0)
-                .MaxAsync();
+            return await _scores.BestScoreAsync(userId, null, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -219,9 +207,6 @@ public class WordAssociationService
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
             // The week is the learner's local Monday-Sunday; CreatedAt is a UTC instant,
             // so compare against the instant that opens the local Monday.
             var today = DateTime.Now.Date;
@@ -229,11 +214,7 @@ public class WordAssociationService
             var weekStart = DateTime.SpecifyKind(today.AddDays(-daysSinceMonday), DateTimeKind.Local)
                 .ToUniversalTime();
 
-            return await db.WordAssociationScores
-                .Where(s => s.UserProfileId == userId && s.CreatedAt >= weekStart)
-                .Select(s => s.RoundScore)
-                .DefaultIfEmpty(0)
-                .MaxAsync();
+            return await _scores.BestScoreAsync(userId, weekStart, CancellationToken.None);
         }
         catch (Exception ex)
         {

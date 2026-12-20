@@ -232,7 +232,7 @@
         try
         {
             using var scope = Services.CreateScope();
-            var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+            var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
             sentences = await repo.GetByVocabularyWordIdAsync(Word.Id);
         }
         catch (Exception ex)
@@ -280,7 +280,7 @@
         s.NativeSentence = string.IsNullOrWhiteSpace(s.NativeSentence) ? null : s.NativeSentence.Trim();
         s.Status = ExampleSentenceStatus.Curated;
         using var scope = Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+        var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
         var saved = await repo.CreateAsync(s);
         suggestions.Remove(s);
         sentences.Add(saved);
@@ -305,7 +305,7 @@
             IsCore = sentences.Count == 0,
         };
         using var scope = Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+        var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
         var saved = await repo.CreateAsync(s);
         sentences.Add(saved);
         revealedIds.Add(saved.Id);
@@ -334,7 +334,7 @@
         s.NativeSentence = string.IsNullOrWhiteSpace(editNative) ? null : editNative.Trim();
         s.Register = editRegister;
         using var scope = Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+        var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
         await repo.UpdateAsync(s);
         editingId = null;
         Toast.ShowSuccess($"{Localize["RefSentences_Saved"]}");
@@ -346,7 +346,7 @@
         var makeCore = !s.IsCore;
         using (var scope = Services.CreateScope())
         {
-            var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+            var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
             await repo.SetCoreAsync(s.Id, makeCore);
         }
         // Reflect single-core invariant locally.
@@ -362,7 +362,7 @@
         openMenuId = null;
         s.IsFlagged = !s.IsFlagged;
         using var scope = Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+        var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
         await repo.UpdateAsync(s);
     }
 
@@ -371,7 +371,7 @@
         openMenuId = null;
         using (var scope = Services.CreateScope())
         {
-            var repo = scope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>();
+            var repo = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
             await repo.DeleteAsync(s.Id);
         }
         sentences.Remove(s);

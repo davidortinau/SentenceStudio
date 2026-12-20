@@ -755,10 +755,10 @@ else
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo { get; set; } = default!;
     [Inject] private IActivitySessionService SessionService { get; set; } = default!;
-    [Inject] private VocabularyLearningContextRepository LearningContexts { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyLearningContextStore LearningContexts { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext PlanDateContext { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.PhotoViewerCoordinator PhotoViewer { get; set; } = default!;
-    [Inject] private ExampleSentenceRepository ExampleSentenceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IExampleSentenceStore ExampleSentenceRepo { get; set; } = default!;
     [Inject] private VocabularyExampleGenerationService ExampleGeneration { get; set; } = default!;
     [Inject] private SentenceStudio.Services.LanguageSegmentation.LanguageSegmenterFactory LanguageSegmenters { get; set; } = default!;
 
