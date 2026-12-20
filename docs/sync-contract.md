@@ -1,7 +1,7 @@
 # Device sync contract, version 2
 
-The protocol between a device's own database and the server, replacing CoreSync
-(`docs/nativeaot-data-plan-2026-12.md`). Every client that keeps a local database follows it: the
+The protocol between a device's own database and the server, and the only one: CoreSync was removed
+in phase 6 (`docs/nativeaot-data-plan-2026-12.md`, `docs/nativeaot-phase6.md`). Every client that keeps a local database follows it: the
 native iOS and Android heads first, then MAUI and a future Flutter port. Messages are C# records in
 `src/SentenceStudio.Contracts/Sync/SyncContract.cs`; the server is
 `src/SentenceStudio.Api/Sync/V2/`; the .NET device side is `src/SentenceStudio.DeviceData/Sync/`.
@@ -209,7 +209,6 @@ first write when it is missing. Every client keeps a copy for offline use. Code:
   `DELETE /api/media/scene-images/{id}` (row and photo).
 - **The web** shows a stored photo through its own route `/media/scene-images/{id}`, which fetches it
   from the API as the signed-in learner; the browser holds no token.
-- **Old CoreSync clients** never receive a `scene-photo:` row: they cannot fetch it.
 
 A link image (`https://...`) added on a device still stays on that device: `SceneImage` has no write
 rule yet (it has no time column to order edits by). Its removal is sent, so a link the web added and a
@@ -217,8 +216,8 @@ device removed goes everywhere.
 
 ### Write rules
 
-`DeviceSyncTables.cs` gives every editable table a rule; they carry over the CoreSync upload merges
-(`Api/Sync/*UploadMerge.cs`).
+`DeviceSyncTables.cs` gives every editable table a rule; they carried over the CoreSync upload merges
+that were removed in phase 6.
 
 | Table | Edits ordered by | Also |
 |---|---|---|
@@ -356,8 +355,7 @@ row the mark made there (and its stage change), unless an answer to the word is 
 that removes a word removes the progress and stage changes the device calculated for it offline
 (the server sends the rows its answers now count in).
 
-Not covered yet: the legacy CoreSync download (MAUI) still sends a hidden word's rows; the server
-does not yet refill smart
+Not covered yet: the server does not yet refill smart
 resources when words change. A row the web or the API deletes is compared by the server's time of the
 delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
 raised the item's minutes while its timer ran (the device sends only what passes the larger value);

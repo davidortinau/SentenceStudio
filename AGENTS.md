@@ -14,10 +14,9 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   feature views shared between them. **Web:** the Blazor WebApp stays.
 - **The MAUI apps still ship.** API, sync, schema, shared-service and shared Razor UI changes keep
   the MAUI heads building, migrating device databases without losing rows, and syncing with the
-  same owner checks. MAUI runs on the same device data layer and sync v2 as the native apps, with
-  no build switch; an updated install leaves its old `sstudio.db3` unread and starts fresh from a
-  full pull (`docs/maui-device-layer-plan.md`). CoreSync stays on the server until it retires,
-  with his go. MAUI gets features only through the shared Razor UI. `MauiCompatibility` and
+  same owner checks. MAUI runs on the same device data layer and sync v2 as the native apps; an
+  updated install leaves its old `sstudio.db3` unread and starts fresh from a full pull
+  (`docs/maui-device-layer-plan.md`). MAUI gets features only through the shared Razor UI. `MauiCompatibility` and
   `MauiServiceDefaults` never become dependencies of the WebApp, API, Workers, shared libraries,
   tests or native heads.
 - Windows and Linux native heads are out of scope until the Captain adds them.
@@ -95,8 +94,8 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
 - `scripts/ios-sim.sh [UDID]`: build, install, launch and confirm on a simulator.
 - `scripts/ios-phone.sh Duotopia [--yes]`: Release build against production, installed over the
   existing app; `--yes` only after the Captain approves that install. Duotopia's app is the
-  NativeAOT device build: `scripts/ios-build.sh device -- -p:NativeAot=true -p:_IsPublishing=true
-  -p:NativeDataLayer=Device`, then `scripts/ios-phone.sh Duotopia --yes --no-build`.
+  NativeAOT device build: `scripts/ios-build.sh device -- -p:NativeAot=true -p:_IsPublishing=true`,
+  then `scripts/ios-phone.sh Duotopia --yes --no-build`.
 - `scripts/prod-db-access.sh status|open|close|backup` and `scripts/prod-deploy.sh
   check|deploy|after`: production database access with the backup, and the deploy
   (`docs/deploy-runbook.md` is authoritative).
@@ -154,8 +153,8 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   (uninstall, data clearing, database reset or destructive migration, keychain or preferences
   cleanup, deleting files outside task scratch, history rewriting, cloud deletion): make and
   verify a backup, name the step and the data at risk, ask the Captain in that turn, and prefer a
-  non-destructive option. Cloud sync is not a backup: preserve unsynced rows (the device outbox,
-  CoreSync state), preferences, media, keychain entries, migration history and WAL/SHM files.
+  non-destructive option. Cloud sync is not a backup: preserve unsynced rows (the device outbox
+  and sync state), preferences, media, keychain entries, migration history and WAL/SHM files.
 - **Azure:** no commands or deploys without the Captain's go (Claude asks before `az`, `azd` and
   the production scripts). Production database queries are read-only unless he approves a write.
   Schema changes need his approval.
@@ -163,26 +162,28 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   background operation resolves the owner from the trusted user scope, and passes the active
   user ID. An absent owner means no data and no write, logged; never an unfiltered query, never a
   guessed owner. Prove two-user isolation with real database tests.
-- **Migrations:** an EF schema change that reaches devices has both PostgreSQL and SQLite
-  migrations while any SQLite EF path remains (the native heads' default EF build, until CoreSync
-  retires) (`.squad/skills/ef-dual-provider-migrations/SKILL.md`,
-  `scripts/validate-migration-attributes.sh`, `scripts/validate-mobile-migrations.sh`), proven in
-  `__EFMigrationsHistory` on scratch SQLite. Server-only tables (the sync v2 log, deletions,
-  hidden rows, field times, word merges) are PostgreSQL only. Never reset a database or backfill
-  ownership by guessing; never validate against the Captain's live database. Sync stays
-  owner-scoped; API startup migrations, backfills, seeding and
-  CoreSync provisioning stay fenced by the same lock-owning PostgreSQL session.
+- **Migrations:** EF Core runs only on the server (`src/SentenceStudio.Data.Ef`), so its
+  migrations are PostgreSQL only (`src/SentenceStudio.Data.Ef/Migrations`,
+  `.squad/skills/ef-dual-provider-migrations/SKILL.md`, `scripts/validate-migration-attributes.sh`),
+  proven in `__EFMigrationsHistory` on scratch PostgreSQL; the SQLite EF migrations, their tests,
+  `validate-mobile-migrations.sh` and the CI job `test-sqlite-migrations` were removed
+  (`docs/nativeaot-phase6.md`). A table devices also store adds a
+  device schema file and the sync contract (below). Never reset a database or backfill ownership
+  by guessing; never validate against the Captain's live database. Sync stays owner-scoped; API
+  startup migrations, backfills and seeding stay fenced by the same lock-owning PostgreSQL
+  session.
 
 ## Device data, sync and NativeAOT
 
-- **No EF Core on the native or MAUI apps.** Their data is plain SQL on `Microsoft.Data.Sqlite`
-  (`src/SentenceStudio.DeviceData`; the stores the shared pages use are in
-  `src/SentenceStudio.DeviceStores`, the native-only ones under `src/SentenceStudio.Native/Device`).
-  MAUI always uses them; the native heads use them when built with `-p:NativeDataLayer=Device`; the heads' default EF build stays until the old path is
-  retired. Phone builds are NativeAOT (`-p:NativeAot=true -p:_IsPublishing=true`); Duotopia runs
+- **No EF Core and no CoreSync on any client.** The native and MAUI apps keep their data as plain
+  SQL on `Microsoft.Data.Sqlite` (`src/SentenceStudio.DeviceData`; the stores the shared pages use
+  are in `src/SentenceStudio.DeviceStores`, the native-only ones under
+  `src/SentenceStudio.Native/Device`). `scripts/validate-platform-neutral-dependencies.py` refuses
+  EF Core in a client project and CoreSync in any project; `scripts/ios-build.sh` refuses an app
+  that holds either. Phone builds are NativeAOT (`-p:NativeAot=true -p:_IsPublishing=true`); Duotopia runs
   one since 2026-12-19. `docs/nativeaot-data-plan-2026-12.md` and `docs/nativeaot-phase*.md`
   hold the plan and what each phase proved.
-- **Sync v2, the server decides.** Native devices sync through `/api/sync/v2/push` and `/pull`
+- **Sync v2, the server decides.** Every device syncs through `/api/sync/v2/push` and `/pull`
   (`docs/sync-contract.md`); every table is history, editable or calculated. A new table, write
   rule or change kind updates `src/SentenceStudio.Api/Sync/V2/DeviceSyncTables.cs`, the contract
   and a step in `tests/SentenceStudio.Sync.Simulation.Tests`. Repairs and smart lists are

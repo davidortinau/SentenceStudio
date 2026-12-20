@@ -23,7 +23,7 @@ Tests should always assert this invariant on mixed-batch scenarios.
 ## When to Apply
 
 - Content import (ContentImportService.CommitImportAsync) — implemented
-- CoreSync bulk push/pull — candidate
+- Sync v2 push results (per-change refusals) — candidate
 - Vocabulary merge/dedup tools — candidate
 - Any batch DB operation where the user needs per-row feedback
 
