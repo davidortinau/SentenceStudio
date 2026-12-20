@@ -190,7 +190,7 @@ public sealed class NativeReadingPresenterTests
         Assert.Null((await reading.CloseWordPanelAsync()).WordPanel);
         Assert.Null((await reading.TapWordAsync(tokens.First(token => !token.IsWord).Id)).WordPanel);
 
-        // Context is the current sentence once one is selected.
+        // Context is the sentence the word is in (here also the selected one).
         await reading.NextSentenceAsync();
         await reading.NextSentenceAsync();
         state = await reading.TapWordAsync(tokens.Single(token => token.Text == "공원에").Id);
@@ -233,6 +233,38 @@ public sealed class NativeReadingPresenterTests
             mapping.ResourceId == fixture.ResourceId(owner) && mapping.VocabularyWordId == saved.Id));
         // The source's inverted, unowned translation cache word is not written.
         Assert.False(await db.VocabularyWords.AnyAsync(word => word.NativeLanguageTerm == "친구를"));
+    }
+
+    /// <summary>
+    /// Issue 888: the lookup is asked with the sentence the tapped word is in, the one the panel
+    /// shows under "In this text", whether or not a line is selected and whichever line it is.
+    /// </summary>
+    [Fact]
+    public async Task WordLookup_AsksWithTheTappedWordsOwnSentence()
+    {
+        using var fixture = new NativeSliceFixture();
+        var owner = NativeSliceFixture.UserA;
+        await SeedReadingAsync(fixture, owner);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslator("park");
+        using var reading = Presenter(fixture, new ScratchAudioSource(), new ScratchPlayerFactory(), ai);
+        var state = await reading.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await reading.AudioTask;
+        var tokens = state.Sentences.SelectMany(sentence => sentence.Tokens).ToList();
+
+        // No line selected.
+        state = await reading.TapWordAsync(tokens.Single(token => token.Text == "공원에").Id);
+        Assert.Equal("저는 공원에 가요!", state.WordPanel!.Context);
+        Assert.Contains("\"공원에\"", ai.LastPrompt);
+        Assert.Contains("저는 공원에 가요!", ai.LastPrompt);
+
+        // Another line selected: the word's own sentence, not the selected one.
+        await reading.CloseWordPanelAsync();
+        await reading.NextSentenceAsync();
+        state = await reading.TapWordAsync(tokens.Single(token => token.Text == "친구를").Id);
+        Assert.Equal("친구를 만나요.", state.WordPanel!.Context);
+        Assert.Contains("친구를 만나요.", ai.LastPrompt);
+        Assert.DoesNotContain("오늘은 날씨가 좋아요.", ai.LastPrompt);
     }
 
     [Fact]

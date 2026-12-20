@@ -673,10 +673,10 @@ public sealed partial class NativeReadingPresenter(
                     Remember(_panel!);
                 else
                 {
-                    // Source context: the current sentence, when one is selected.
-                    context = _current >= 0 && _current < _sentenceTexts.Count
-                        ? _sentenceTexts[_current] : null;
+                    // The lookup is asked with the sentence the word is in, the one the panel shows
+                    // under "In this text", not the line selected for playback (issue 888).
                     _panel = Panel(token, cleanWord, string.Empty, translating: true, inVocabulary: false);
+                    context = string.IsNullOrEmpty(_panel.Context) ? null : _panel.Context;
                 }
             }
             Publish();
