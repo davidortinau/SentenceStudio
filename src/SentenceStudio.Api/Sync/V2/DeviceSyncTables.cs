@@ -89,7 +89,7 @@ internal static class DeviceSyncTables
         Direct("UserProfile", "Id"),
         Direct("LearnerSetting", "UserProfileId", ByUpdatedAt),
         Direct("SkillProfile", "UserProfileId", ByUpdatedAt),
-        // Smart resources and their links are the server's (Captain, 2026-12-19): a device
+        // Smart resources and their links are the server's: a device
         // neither makes one nor changes one.
         Direct("LearningResource", "UserProfileId", new WriteRule("UpdatedAt",
             Fixed: ["IsSmartResource", "SmartResourceType"], ReadOnlyWhen: "t.\"IsSmartResource\"")),
