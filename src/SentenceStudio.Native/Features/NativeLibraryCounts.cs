@@ -23,11 +23,27 @@ public sealed class NativeLibraryCounts(IServiceScopeFactory scopes)
         if (string.IsNullOrWhiteSpace(owner))
             return null;
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // The device build's source, or the EF build's (AddEfNativeSliceData).
+        var source = scope.ServiceProvider.GetRequiredService<ILibraryCountSource>();
+        return await source.CountAsync(owner, cancellationToken);
+    }
+}
+
+/// <summary>Where the Library's counts are read: EF, or the device's own database.</summary>
+public interface ILibraryCountSource
+{
+    Task<NativeLibraryCountSet> CountAsync(string owner, CancellationToken cancellationToken);
+}
+
+internal sealed class EfLibraryCountSource(IServiceProvider services) : ILibraryCountSource
+{
+    public async Task<NativeLibraryCountSet> CountAsync(string owner, CancellationToken cancellationToken)
+    {
+        var db = services.GetRequiredService<ApplicationDbContext>();
         var words = await db.VocabularyWords.AsNoTracking().OwnedBy(owner)
             .CountAsync(cancellationToken);
         // The repository's own active-skill rule (the one the dashboard counts by).
-        var skills = await scope.ServiceProvider.GetRequiredService<SkillProfileRepository>()
+        var skills = await services.GetRequiredService<SkillProfileRepository>()
             .CountActiveSkillsAsync(owner, cancellationToken);
         var pairs = await NativeMinimalPairStore.OwnedPairs(db, owner).AsNoTracking()
             .CountAsync(cancellationToken);

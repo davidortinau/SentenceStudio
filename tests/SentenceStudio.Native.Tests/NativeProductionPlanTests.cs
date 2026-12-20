@@ -476,6 +476,7 @@ public sealed class NativeProductionPlanTests
             services.GetRequiredService<VocabularyProgressRepository>(),
             services.GetRequiredService<LearningResourceRepository>(),
             services.GetRequiredService<SkillProfileRepository>(),
+            services.GetRequiredService<INativeStudyQueries>(),
             services.GetRequiredService<ILogger<NativeDashboardPresenter>>());
     }
 

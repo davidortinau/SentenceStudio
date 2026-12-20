@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Services;
@@ -13,7 +14,7 @@ public sealed class NativeQuizLaunchService(
     DeviceUserScopeProvider scope,
     IPreferencesService preferences,
     VocabQuizLaunchValidator validator,
-    LearningResourceRepository resources)
+    ILearningResourceStore resources)
 {
     public async Task<NativeQuizLaunch?> CreateChooseOwnAsync(
         string owner, IEnumerable<string>? resourceIds, string? skillId,

@@ -3,7 +3,8 @@ using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Data;
 
-public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries
+public partial class UserProfileRepository : SentenceStudio.Application.Learners.ILearnerProfileQueries,
+    SentenceStudio.Data.Stores.IUserProfileStore
 {
     private readonly IServiceProvider _serviceProvider;
     private ISyncService? _syncService;
@@ -13,7 +14,7 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     private readonly TimeProvider _clock;
 
     /// <summary>Preference key storing the active profile's ID (set during login).</summary>
-    public const string ActiveProfileIdKey = "active_profile_id";
+    public const string ActiveProfileIdKey = SentenceStudio.Services.ActiveProfile.PreferenceKey;
 
     public UserProfileRepository(IServiceProvider serviceProvider, ILogger<UserProfileRepository> logger)
     {
@@ -78,6 +79,12 @@ public partial class UserProfileRepository : SentenceStudio.Application.Learners
     /// existing ones, and a list that has not changed is not written. Failures are swallowed with
     /// a warning so profile load is never blocked.
     /// </summary>
+    async Task<UserProfile?> SentenceStudio.Data.Stores.IUserProfileStore.GetActiveProfileAsync(
+        CancellationToken cancellationToken) => await GetAsync();
+
+    Task SentenceStudio.Data.Stores.IUserProfileStore.EnsureSmartResourcesAsync(
+        UserProfile profile, CancellationToken cancellationToken) => EnsureSmartResourcesAsync(profile);
+
     public async Task EnsureSmartResourcesAsync(UserProfile profile)
     {
         if (profile == null || string.IsNullOrEmpty(profile.Id)) return;

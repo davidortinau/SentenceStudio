@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
-using SentenceStudio.Data;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.WebUI.Services;
@@ -32,7 +31,7 @@ public sealed class DeviceSyncNow(
     public bool IsRunning => _busy;
 
     /// <summary>The signed-in learner; empty when there is none.</summary>
-    public string Owner => preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+    public string Owner => preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
 
     /// <summary>The run started or ended.</summary>
     public event Action? Changed;

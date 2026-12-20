@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
@@ -34,24 +32,24 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
     public const int MaxImageBytes = 8 * 1024 * 1024;
     internal const string Folder = "SceneImages";
 
-    private readonly IServiceScopeFactory _scopes;
+    private readonly INativeSceneImageRows _rows;
     private readonly NativeActivityOwner _owner;
     private readonly IFileSystemService _files;
     private readonly ILogger<NativeSceneImageStore> _logger;
     private readonly NativeRemotePhotoLoader _remote;
 
-    public NativeSceneImageStore(IServiceScopeFactory scopes, NativeActivityOwner owner,
+    public NativeSceneImageStore(INativeSceneImageRows rows, NativeActivityOwner owner,
         IFileSystemService files, ILogger<NativeSceneImageStore> logger)
-        : this(scopes, owner, files, logger,
+        : this(rows, owner, files, logger,
             new NativeRemotePhotoLoader(MaxImageBytes, apiRoot: null, TimeSpan.FromSeconds(20)))
     {
     }
 
-    internal NativeSceneImageStore(IServiceScopeFactory scopes, NativeActivityOwner owner,
+    internal NativeSceneImageStore(INativeSceneImageRows rows, NativeActivityOwner owner,
         IFileSystemService files, ILogger<NativeSceneImageStore> logger,
         NativeRemotePhotoLoader remote)
     {
-        _scopes = scopes;
+        _rows = rows;
         _owner = owner;
         _files = files;
         _logger = logger;
@@ -63,10 +61,7 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
     {
         if (!_owner.IsActive(owner))
             return [];
-        using var scope = _scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await Visible(db, owner).AsNoTracking().OrderBy(image => image.Id)
-            .ToListAsync(cancellationToken);
+        return await _rows.ListAsync(owner, cancellationToken);
     }
 
     /// <summary>Source GetRandomAsync: a uniformly random row, or null when the gallery is empty.</summary>
@@ -118,19 +113,9 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
     {
         if (!_owner.IsActive(owner) || ids.Count == 0)
             return 0;
-        List<SceneImage> rows;
-        using (var scope = _scopes.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            rows = await Visible(db, owner).Where(image => ids.Contains(image.Id))
-                .ToListAsync(cancellationToken);
-            if (rows.Count == 0)
-                return 0;
-            if (!_owner.IsActive(owner))
-                return 0;
-            db.SceneImages.RemoveRange(rows);
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        var rows = await _rows.DeleteAsync(owner, ids, () => _owner.IsActive(owner), cancellationToken);
+        if (rows.Count == 0)
+            return 0;
         // The rows are gone; a file that cannot be removed is logged, not reported as a failed delete.
         foreach (var row in rows)
             if (LocalPath(owner, row.Url) is { } path)
@@ -187,21 +172,8 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
     {
         if (!_owner.IsActive(owner))
             return null;
-        using var scope = _scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        image.UserProfileId = owner;
-        db.SceneImages.Add(image);
-        await db.SaveChangesAsync(cancellationToken);
-        return new SceneImage
-        {
-            Id = image.Id, Url = image.Url, Description = image.Description,
-            UserProfileId = image.UserProfileId
-        };
+        return await _rows.AddAsync(owner, image, cancellationToken);
     }
-
-    /// <summary>The owner's images, and images saved before images had an owner (D3).</summary>
-    private static IQueryable<SceneImage> Visible(ApplicationDbContext db, string owner) =>
-        db.SceneImages.Where(image => image.UserProfileId == owner || image.UserProfileId == null);
 
     /// <summary>Owner IDs are server GUIDs; anything else has no folder and fails closed.</summary>
     private string? OwnerDirectory(string owner) =>

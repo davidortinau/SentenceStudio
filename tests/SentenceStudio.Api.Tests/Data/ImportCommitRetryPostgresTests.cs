@@ -152,6 +152,7 @@ public sealed class ImportCommitRetryPostgresTests : IAsyncLifetime
         services.AddScoped<LearningResourceRepository>();
         services.AddScoped<ExampleSentenceRepository>();
         services.AddScoped<ContentImportService>();
+        services.AddSingleton<IContentImportCommitter, EfContentImportCommitter>();
         _provider = services.BuildServiceProvider();
 
         using var scope = _provider.CreateScope();

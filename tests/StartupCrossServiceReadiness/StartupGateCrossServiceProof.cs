@@ -239,7 +239,6 @@ internal sealed class StartupGateCrossServiceProof : IAsyncDisposable
             "scratch connections require the exact loopback port, run-specific database, owner role and password; no Docker or PostgreSQL socket was opened");
 
         connection.Pooling = false;
-        connection.Multiplexing = false;
         connection.Enlist = false;
         connection.Timeout = 5;
         connection.CommandTimeout = 30;

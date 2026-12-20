@@ -3,7 +3,8 @@ using Microsoft.Extensions.Logging;
 
 namespace SentenceStudio.Data;
 
-public partial class SkillProfileRepository : SentenceStudio.Application.Skills.ISkillProfileQueries
+public partial class SkillProfileRepository : SentenceStudio.Application.Skills.ISkillProfileQueries,
+    SentenceStudio.Data.Stores.ISkillProfileStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

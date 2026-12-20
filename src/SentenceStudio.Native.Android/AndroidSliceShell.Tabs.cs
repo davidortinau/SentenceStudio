@@ -354,8 +354,8 @@ internal sealed partial class AndroidSliceShell
             var provider = _scope.ServiceProvider;
             _learningMode = new SentenceStudio.Native.Features.Settings.LearningModeSetting(
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
-                provider.GetRequiredService<VocabularyProgressRepository>(),
-                provider.GetRequiredService<UserProfileRepository>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.IVocabularyProgressStore>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SentenceStudio.Native.Features.Settings.LearningModeSetting>>());
             _learningMode.Changed += OnMoreChanged;
@@ -375,7 +375,7 @@ internal sealed partial class AndroidSliceShell
         if (_scope is null || _preview || Auth is not { Phase: NativePhase.Ready, UserId: { Length: > 0 } owner }
             || !HasDashboardOwner(owner))
             return;
-        var repository = _scope.ServiceProvider.GetRequiredService<UserProfileRepository>();
+        var repository = _scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>();
         var request = ++_profileSummaryRequest;
         try
         {

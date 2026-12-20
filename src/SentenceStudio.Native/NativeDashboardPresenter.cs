@@ -8,6 +8,7 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
@@ -23,9 +24,10 @@ public sealed partial class NativeDashboardPresenter(
     INativePlanCreation creation,
     IActivitySessionService sessions,
     NativePendingWrites pendingWrites,
-    VocabularyProgressRepository vocabulary,
-    LearningResourceRepository resources,
-    SkillProfileRepository skills,
+    IVocabularyProgressStore vocabulary,
+    ILearningResourceStore resources,
+    ISkillProfileStore skills,
+    INativeStudyQueries queries,
     ILogger<NativeDashboardPresenter> logger)
 {
     private const string ModeKeyPrefix = "DashboardMode:";
@@ -153,6 +155,21 @@ public sealed partial class NativeDashboardPresenter(
             HasPendingSync: pendingWrites.IsPending(owner)), owner);
     }
 
+    /// <summary>
+    /// The owner's pending writes changed (a sync confirmed them, or a write queued more): the
+    /// state's pending caption follows, without reloading Study. Android shows that caption
+    /// whenever <see cref="NativeDashboardState.HasPendingSync"/> is set, so a load taken while a
+    /// write waited would otherwise keep "Sync is pending" after the sync that confirmed it.
+    /// </summary>
+    public NativeDashboardState RefreshPendingSync()
+    {
+        if (!TryCurrentUser(out var owner) || _stateOwner != owner
+            || _state.Phase is NativePhase.Loading or NativePhase.Blocked)
+            return State;
+        var pending = pendingWrites.IsPending(owner);
+        return _state.HasPendingSync == pending ? State : SetState(_state with { HasPendingSync = pending }, owner);
+    }
+
     internal static bool NeedsSyncConfirmation(NativeDashboardState state) =>
         state is { HasPendingSync: true, Phase: NativePhase.Ready or NativePhase.Empty };
 
@@ -187,22 +204,20 @@ public sealed partial class NativeDashboardPresenter(
         try
         {
             using var lease = plans.ForOwner(owner);
-            if (!lease.Database.Database.IsSqlite())
-                throw new NotSupportedException("Native plan regeneration requires SQLite.");
+            queries.RequireRegenerationSupport(new NativeStudyScope(lease));
             ApplyFocusDay(owner, lease.LocalDate);
 
             await LoadVocabStateAsync(owner, cancellationToken);
             var vocabSummary = _vocabSummary;
             if (!TryCurrentUser(out var currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
-            await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
-            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
+            await LoadNumberContextsAsync(lease, owner, cancellationToken);
+            await LoadStudyDayAsync(lease, owner, cancellationToken);
             // The statistics show while the replacement plan is generated.
             SetState(new(NativePhase.Loading, HasPendingSync: pendingWrites.IsPending(owner)),
                 owner);
 
-            await using var transaction = await lease.Database.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, cancellationToken);
+            await using var transaction = await queries.BeginRegenerationAsync(new NativeStudyScope(lease), cancellationToken);
             if (!TryCurrentUser(out currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
@@ -219,7 +234,7 @@ public sealed partial class NativeDashboardPresenter(
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
             var resourceTitles = await GetOwnedResourceTitlesAsync(
-                lease.Database, owner, generated.Items, cancellationToken);
+                lease, owner, generated.Items, cancellationToken);
             if (!TryCurrentUser(out currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
@@ -467,11 +482,9 @@ public sealed partial class NativeDashboardPresenter(
             // own say they have started (the app's smart lists do not count, source
             // CheckNewUserAsync). The sync below waits on the first, the new-learner screen on
             // the second, so a learner with words and only smart lists still gets their plan.
-            var hasAnyResources = await lease.Database.LearningResources.AsNoTracking()
-                .AnyAsync(resource => resource.UserProfileId == owner, cancellationToken);
-            var hasOwnResources = hasAnyResources && await lease.Database.LearningResources.AsNoTracking()
-                .AnyAsync(resource => resource.UserProfileId == owner && !resource.IsSmartResource,
-                    cancellationToken);
+            var presence = await queries.GetResourcePresenceAsync(new NativeStudyScope(lease), owner, cancellationToken);
+            var hasAnyResources = presence.Any;
+            var hasOwnResources = presence.Own;
             var synced = synchronize;
             if (!hasOwnResources)
             {
@@ -486,18 +499,13 @@ public sealed partial class NativeDashboardPresenter(
                         pendingWrites.MarkConfirmedIfUnchanged(owner, revision);
                     pendingSync = readiness != NativeSyncOutcome.Confirmed
                         || pendingWrites.IsPending(owner);
-                    hasAnyResources = await lease.Database.LearningResources.AsNoTracking()
-                        .AnyAsync(resource => resource.UserProfileId == owner, cancellationToken);
-                    hasOwnResources = hasAnyResources && await lease.Database.LearningResources.AsNoTracking()
-                        .AnyAsync(resource => resource.UserProfileId == owner && !resource.IsSmartResource,
-                            cancellationToken);
+                    presence = await queries.GetResourcePresenceAsync(new NativeStudyScope(lease), owner, cancellationToken);
+                    hasAnyResources = presence.Any;
+                    hasOwnResources = presence.Own;
                 }
                 // Source CheckNewUserAsync: a new learner owns no resources of their own and no
                 // vocabulary words; progress rows alone do not count.
-                var hasVocabulary = await lease.Database.VocabularyWords
-                    .AsNoTracking()
-                    .AnyAsync(word => word.UserProfileId == owner,
-                        cancellationToken);
+                var hasVocabulary = await queries.HasVocabularyWordsAsync(new NativeStudyScope(lease), owner, cancellationToken);
                 if (!hasAnyResources && pendingSync)
                     return SetState(new(NativePhase.PendingSync,
                         HasPendingSync: true), owner);
@@ -505,7 +513,7 @@ public sealed partial class NativeDashboardPresenter(
                 {
                     // The start view keeps the language switch, so a language chosen by
                     // mistake can be left.
-                    await LoadStudyLanguagesAsync(lease.Database, owner, cancellationToken);
+                    await LoadStudyLanguagesAsync(lease, owner, cancellationToken);
                     return SetState(new(NativePhase.Empty) {
                         IsNewUser = true
                     }, owner);
@@ -513,8 +521,8 @@ public sealed partial class NativeDashboardPresenter(
             }
             // A language the learner has nothing in yet (no resource of their own, no skill, no
             // word) gets the start view for that language instead of an empty board.
-            if (await TargetLanguageScope.ForOwnerAsync(lease.Database, owner, cancellationToken) is { } studied
-                && !await HasStudyContentAsync(lease.Database, owner, studied, cancellationToken))
+            if (await queries.GetTargetLanguageAsync(new NativeStudyScope(lease), owner, cancellationToken) is { } studied
+                && !await queries.HasStudyContentAsync(new NativeStudyScope(lease), owner, studied, cancellationToken))
             {
                 // What another device made in the language may not be here yet: one sync
                 // before saying there is nothing.
@@ -529,10 +537,10 @@ public sealed partial class NativeDashboardPresenter(
                     pendingSync = readiness != NativeSyncOutcome.Confirmed
                         || pendingWrites.IsPending(owner);
                 }
-                if (synced || !await HasStudyContentAsync(lease.Database, owner, studied, cancellationToken))
+                if (synced || !await queries.HasStudyContentAsync(new NativeStudyScope(lease), owner, studied, cancellationToken))
                 {
                     ClearBoard();
-                    await LoadStudyLanguagesAsync(lease.Database, owner, cancellationToken);
+                    await LoadStudyLanguagesAsync(lease, owner, cancellationToken);
                     return SetState(new(NativePhase.Empty, HasPendingSync: pendingSync) {
                         IsNewUser = true,
                         StartLanguage = studied,
@@ -544,8 +552,8 @@ public sealed partial class NativeDashboardPresenter(
             await LoadVocabStateAsync(owner, cancellationToken);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
-            await LoadNumberContextsAsync(lease.Database, owner, cancellationToken);
-            await LoadStudyDayAsync(lease.Database, owner, lease.DayStartUtc, cancellationToken);
+            await LoadNumberContextsAsync(lease, owner, cancellationToken);
+            await LoadStudyDayAsync(lease, owner, cancellationToken);
             // Publish the statistics now: the source renders them as soon as they load,
             // while the plan (and its create-if-absent) is still loading.
             SetState(keepBoard
@@ -609,7 +617,7 @@ public sealed partial class NativeDashboardPresenter(
                     VocabSummary: vocabSummary), owner);
 
             var resourceTitles = await GetOwnedResourceTitlesAsync(
-                lease.Database, owner, plan.Items, cancellationToken);
+                lease, owner, plan.Items, cancellationToken);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             var cards = MapCards(plan.Items, resourceTitles);
@@ -712,8 +720,8 @@ public sealed partial class NativeDashboardPresenter(
         return false;
     }
 
-    private static async Task<Dictionary<string, string>> GetOwnedResourceTitlesAsync(
-        ApplicationDbContext db, string owner, IEnumerable<PlanItemDto> items,
+    private async Task<Dictionary<string, string>> GetOwnedResourceTitlesAsync(
+        NativePlanLease lease, string owner, IEnumerable<PlanItemDto> items,
         CancellationToken cancellationToken)
     {
         var ids = items.Select(item => item.ResourceId)
@@ -724,11 +732,7 @@ public sealed partial class NativeDashboardPresenter(
         if (ids.Length == 0)
             return new(StringComparer.Ordinal);
 
-        var resources = await db.LearningResources.AsNoTracking()
-            .Where(resource => resource.UserProfileId == owner && ids.Contains(resource.Id))
-            .Select(resource => new { resource.Id, resource.Title })
-            .ToListAsync(cancellationToken);
-        return resources.ToDictionary(resource => resource.Id, resource => resource.Title,
+        return new(await queries.GetOwnedResourceTitlesAsync(new NativeStudyScope(lease), owner, ids, cancellationToken),
             StringComparer.Ordinal);
     }
 
@@ -773,11 +777,11 @@ public sealed partial class NativeDashboardPresenter(
     // language switcher. A failed read offers only the profile's languages rather than failing
     // the load.
     private async Task<IReadOnlyList<string>> ResourceLanguagesAsync(
-        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+        NativePlanLease lease, string owner, CancellationToken cancellationToken)
     {
         try
         {
-            return await TargetLanguageScope.ContentLanguagesAsync(db, owner, cancellationToken);
+            return await queries.ContentLanguagesAsync(new NativeStudyScope(lease), owner, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -793,20 +797,14 @@ public sealed partial class NativeDashboardPresenter(
     // The owner's name and the languages of the Study header's switch: the one studied, the
     // others it can switch to, and those it can add.
     private async Task LoadStudyLanguagesAsync(
-        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+        NativePlanLease lease, string owner, CancellationToken cancellationToken)
     {
-        var owned = await db.UserProfiles.AsNoTracking()
-            .Where(profile => profile.Id == owner)
-            .Select(profile => new
-            {
-                profile.TargetLanguage, profile.TargetLanguages, profile.NativeLanguage, profile.Name,
-            })
-            .SingleOrDefaultAsync(cancellationToken);
+        var owned = await queries.GetStudyProfileAsync(new NativeStudyScope(lease), owner, cancellationToken);
         // Read on every load so a rename shows in the welcome heading.
         _profileName = owned?.Name;
         _targetLanguage = owned?.TargetLanguage;
         _studyLanguages = NativeStudyBoard.Languages(owned?.TargetLanguage, owned?.TargetLanguages,
-            await ResourceLanguagesAsync(db, owner, cancellationToken));
+            await ResourceLanguagesAsync(lease, owner, cancellationToken));
         _addableLanguages = NativeStudyBoard.AddableLanguages(_studyLanguages, owned?.NativeLanguage);
     }
 
@@ -822,27 +820,19 @@ public sealed partial class NativeDashboardPresenter(
         _recentSelfStudy = [];
     }
 
-    // Whether the owner has anything to study in the language (the rule every client shares).
-    private static Task<bool> HasStudyContentAsync(
-        ApplicationDbContext db, string owner, string language, CancellationToken cancellationToken) =>
-        StudyLanguageChoices.HasStudyContentAsync(db, owner, language, cancellationToken);
-
     private async Task LoadNumberContextsAsync(
-        ApplicationDbContext db, string owner, CancellationToken cancellationToken)
+        NativePlanLease lease, string owner, CancellationToken cancellationToken)
     {
         _numberContexts = [];
         _numberErrorKey = null;
         try
         {
-            await LoadStudyLanguagesAsync(db, owner, cancellationToken);
+            await LoadStudyLanguagesAsync(lease, owner, cancellationToken);
             _numbersApplicable = string.Equals(
                 _targetLanguage, "Korean", StringComparison.OrdinalIgnoreCase);
             if (!_numbersApplicable)
                 return;
-            var rows = await db.NumberMasteryProgresses.AsNoTracking()
-                .Where(progress => progress.UserProfileId == owner
-                    && progress.LanguageCode == "ko")
-                .ToListAsync(cancellationToken);
+            var rows = await queries.GetKoreanNumberMasteryAsync(new NativeStudyScope(lease), owner, cancellationToken);
             var now = DateTime.UtcNow;
             _numberContexts = rows.GroupBy(progress => progress.ContextCode)
                 .Select(group =>

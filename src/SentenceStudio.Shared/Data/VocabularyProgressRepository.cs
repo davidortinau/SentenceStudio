@@ -5,7 +5,8 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Data;
 
-public partial class VocabularyProgressRepository : SentenceStudio.Application.Vocabulary.IVocabularyQueries
+public partial class VocabularyProgressRepository : SentenceStudio.Application.Vocabulary.IVocabularyQueries,
+    SentenceStudio.Data.Stores.IVocabularyProgressStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

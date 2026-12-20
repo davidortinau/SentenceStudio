@@ -21,13 +21,13 @@ public class ExampleSentence
     public string? LearningResourceId { get; set; }
     
     [Required]
-    [MaxLength(500)]
+    [StringLength(500)]
     public string TargetSentence { get; set; } = string.Empty;
     
-    [MaxLength(500)]
+    [StringLength(500)]
     public string? NativeSentence { get; set; }
     
-    [MaxLength(2000)]
+    [StringLength(2000)]
     public string? AudioUri { get; set; }
     
     public bool IsCore { get; set; }

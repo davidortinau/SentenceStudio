@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Scriban;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Models;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
@@ -29,17 +30,18 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeReadingPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
-    UserActivityRepository activities,
+    ILearningResourceStore resources,
+    INativeActivityVocabulary vocabularyWords,
+    INativeUserActivityWriter activities,
     IPreferencesService preferences,
     INativeReadingAudioSource audioSource,
     IAudioPlayerFactory players,
     NativePendingWrites pendingWrites,
     ILoggerFactory loggers,
     IOwnerBoundNativeAiGateway? ai = null,
-    VocabularyLookupRepository? lookups = null,
-    VocabularyProgressRepository? progress = null,
-    UserProfileRepository? profiles = null,
+    INativeLookupRecorder? lookups = null,
+    IVocabularyProgressStore? progress = null,
+    IUserProfileStore? profiles = null,
     INativeQuizMedia? media = null) : IDisposable
 {
     public const int DefaultFontSize = 20;
@@ -737,10 +739,10 @@ public sealed partial class NativeReadingPresenter(
     private async Task<(string Text, VocabularyLookupOrigin Origin)> TranslateAsync(
         string userId, string text, string? context, CancellationToken cancellationToken)
     {
-        var byTarget = await resources.GetWordByTargetTermAsync(text, userId);
+        var byTarget = await vocabularyWords.GetWordByTargetTermAsync(text, userId);
         if (!string.IsNullOrEmpty(byTarget?.NativeLanguageTerm))
             return (byTarget.NativeLanguageTerm, VocabularyLookupOrigin.OwnedTargetTerm);
-        var byNative = await resources.GetWordByNativeTermAsync(text, userId);
+        var byNative = await vocabularyWords.GetWordByNativeTermAsync(text, userId);
         if (!string.IsNullOrEmpty(byNative?.TargetLanguageTerm))
             return (byNative.TargetLanguageTerm, VocabularyLookupOrigin.OwnedNativeTerm);
         if (ai is null || !owner.IsActive(userId))
@@ -752,10 +754,10 @@ public sealed partial class NativeReadingPresenter(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("The source Translate template is invalid.");
-        var prompt = await template.RenderAsync(new
+        var prompt = await template.RenderPromptAsync(new PromptModel
         {
-            user_input = text,
-            context = context ?? string.Empty
+            ["user_input"] = text,
+            ["context"] = context ?? string.Empty
         });
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, _lifetime.Token);
@@ -784,7 +786,7 @@ public sealed partial class NativeReadingPresenter(
             Publish();
             try
             {
-                var status = await resources.CreateAndAttachOwnedVocabularyAsync(
+                var status = await vocabularyWords.CreateAndAttachOwnedVocabularyAsync(
                     resource.Id,
                     // The learner saving it creates the word (recorded to them).
                     new VocabularyWord

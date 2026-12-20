@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Contracts.Profiles;
 using Microsoft.EntityFrameworkCore;
@@ -517,6 +518,9 @@ public sealed class OwnerBoundNativeSyncReadinessTests
             services.AddSingleton<SpeechVoicePreferences>();
             services.AddSingleton<VocabularyQuizPreferences>();
             services.AddSingleton<DeviceStudySettings>();
+            services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
+            services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileWriteStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
+            services.TryAddSingleton<SentenceStudio.Data.Stores.ISkillProfileEditStore>(sp => sp.GetRequiredService<SentenceStudio.Data.SkillProfileRepository>());
         }
 
         /// <summary>A row as a sync download leaves it: in the table, with no apply.</summary>

@@ -9,8 +9,8 @@ namespace SentenceStudio.Services;
 public class VideoWatchingService
 {
     private readonly ILogger<VideoWatchingService> _logger;
-    private readonly LearningResourceRepository _resourceRepository;
-    private readonly UserProfileRepository _userProfileRepository;
+    private readonly SentenceStudio.Data.Stores.ILearningResourceStore _resourceRepository;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _userProfileRepository;
 
     // YouTube URL patterns to match
     private static readonly Regex[] YouTubePatterns = new[]
@@ -35,8 +35,8 @@ public class VideoWatchingService
     public VideoWatchingService(IServiceProvider service)
     {
         _logger = service.GetRequiredService<ILogger<VideoWatchingService>>();
-        _resourceRepository = service.GetRequiredService<LearningResourceRepository>();
-        _userProfileRepository = service.GetRequiredService<UserProfileRepository>();
+        _resourceRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceStore>();
+        _userProfileRepository = service.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
     }
 
     /// <summary>
@@ -54,19 +54,32 @@ public class VideoWatchingService
 
         _logger.LogDebug("Extracting video ID from URL: {Url}", url);
 
-        // Try each pattern until we find a match
+        var videoId = TryExtractVideoId(url);
+        if (videoId is not null)
+        {
+            _logger.LogInformation("Successfully extracted video ID: {VideoId}", videoId);
+            return videoId;
+        }
+
+        _logger.LogWarning("Could not extract video ID from URL: {Url}", url);
+        return null;
+    }
+
+    /// <summary>
+    /// The YouTube video ID in <paramref name="url"/> (watch, short, embed and timestamp forms), or
+    /// null. Needs no repository, so the native apps use it without the EF services this class's
+    /// constructor resolves.
+    /// </summary>
+    public static string? TryExtractVideoId(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
         foreach (var pattern in YouTubePatterns)
         {
             var match = pattern.Match(url);
             if (match.Success && match.Groups.Count > 1)
-            {
-                var videoId = match.Groups[1].Value;
-                _logger.LogInformation("Successfully extracted video ID: {VideoId}", videoId);
-                return videoId;
-            }
+                return match.Groups[1].Value;
         }
-
-        _logger.LogWarning("Could not extract video ID from URL: {Url}", url);
         return null;
     }
 

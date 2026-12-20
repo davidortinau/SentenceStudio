@@ -61,6 +61,7 @@ public class SmartResourcePhrasesTests : IDisposable
         services.AddScoped<LearningResourceRepository>();
         services.AddScoped<SkillProfileRepository>();
         services.AddScoped<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Scoped);
 
         // SmartResourceService
         services.AddScoped<SmartResourceService>();

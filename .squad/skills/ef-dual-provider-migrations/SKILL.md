@@ -1,5 +1,11 @@
 # EF Core Dual-Provider Migrations (PostgreSQL + SQLite)
 
+> **Scope (2026-12):** EF's SQLite migrations now serve only the MAUI apps, until they move to the
+> device data layer (`docs/maui-device-layer-plan.md`). The native iOS and Android apps use no EF on
+> the device: their schema is `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied by
+> `PRAGMA user_version` (AGENTS.md, Device data, sync and NativeAOT). Server-only tables, such as
+> the sync v2 change log and deletion log, take a PostgreSQL migration only.
+
 **USE WHEN:** Adding or modifying database schema in a project that targets BOTH server (PostgreSQL via Npgsql) and mobile (SQLite) from the same DbContext.
 
 **PATTERN:** SentenceStudio.Shared multi-targets `net10.0` (server) and `net10.0-{ios,android,maccatalyst}` (mobile). Server uses PostgreSQL for API/Aspire, mobile uses SQLite for offline storage. Schema must stay in sync.

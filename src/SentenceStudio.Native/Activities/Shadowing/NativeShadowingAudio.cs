@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -81,7 +82,7 @@ public sealed class NativeShadowingSpeech(
     IConnectivityService connectivity,
     IFileSystemService files,
     SpeechVoicePreferences voices,
-    StreamHistoryRepository history,
+    IStreamHistoryStore history,
     ILogger<NativeShadowingSpeech> logger,
     INativeQuizSpeechSource? speech = null,
     IAuthService? auth = null) : INativeShadowingSpeech

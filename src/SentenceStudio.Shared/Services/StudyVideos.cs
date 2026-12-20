@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 
 namespace SentenceStudio.Services;
 
@@ -21,7 +21,7 @@ public static class StudyVideos
     /// player can open, newest added first.
     /// </summary>
     public static async Task<ImmutableArray<StudyVideoOption>> PlayableAsync(
-        LearningResourceRepository resources, VideoWatchingService videos, string owner,
+        ILearningResourceStore resources, string owner,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
@@ -31,7 +31,7 @@ public static class StudyVideos
         return [.. owned
             .Where(resource => resource.UserProfileId == owner
                 && !string.IsNullOrWhiteSpace(resource.MediaUrl)
-                && videos.ExtractYouTubeVideoId(resource.MediaUrl) is not null)
+                && VideoWatchingService.TryExtractVideoId(resource.MediaUrl) is not null)
             .OrderByDescending(resource => resource.CreatedAt)
             .Select(resource => new StudyVideoOption(resource.Id, resource.Title ?? string.Empty, resource.CreatedAt))];
     }

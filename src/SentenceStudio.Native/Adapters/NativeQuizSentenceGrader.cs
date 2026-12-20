@@ -6,6 +6,7 @@ using Scriban;
 using SentenceStudio;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Api;
 using SentenceStudio.Services.Plans;
@@ -25,7 +26,7 @@ public sealed class NativeQuizSentenceGrader(
     IOwnerBoundNativeSentenceGateway gateway,
     IUserScopeProvider scope,
     IPreferencesService preferences,
-    LearningResourceRepository resources) : INativeQuizSentenceGrader
+    ILearningResourceStore resources) : INativeQuizSentenceGrader
 {
     private const string TemplateResource =
         "SentenceStudio.Native.Prompts.GradeSentence.scriban-txt";
@@ -49,14 +50,14 @@ public sealed class NativeQuizSentenceGrader(
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("The source sentence grading template is invalid.");
-        var prompt = await template.RenderAsync(new
+        var prompt = await template.RenderPromptAsync(new PromptModel
         {
-            user_input = sentence,
-            user_meaning = string.Empty,
-            native_language = nativeLanguage,
-            target_language = targetLanguage,
-            target_word = word.TargetLanguageTerm,
-            target_word_meaning = word.NativeLanguageTerm
+            ["user_input"] = sentence,
+            ["user_meaning"] = string.Empty,
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage,
+            ["target_word"] = word.TargetLanguageTerm,
+            ["target_word_meaning"] = word.NativeLanguageTerm
         });
         var grade = await gateway.GradeAsync(userId, prompt, cancellationToken)
             ?? throw new InvalidOperationException("The sentence grader returned no verdict.");
@@ -110,7 +111,7 @@ public sealed class OwnerBoundNativeSentenceGateway(
             !string.IsNullOrWhiteSpace(owner)
             && stamp.PublishedOwner == owner && scope.IsCurrent(stamp)
             && scope.TryGetUserProfileId(out var active) && active == owner
-            && preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) == owner
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner
             && auth.IsSignedIn;
         if (!HasOwner())
             throw new UnauthorizedAccessException(

@@ -158,17 +158,12 @@ public sealed partial class NativeQuizPresenter
             estimatedMinutes: 10, cancellationToken);
         if (string.IsNullOrWhiteSpace(adHoc) || !HasOwner(_launch.UserId))
             return false;
-        using var lease = plans.ForOwner(_launch.UserId);
-        var row = await lease.Database.DailyPlanCompletions.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserProfileId == _launch.UserId
-                && item.Date == _launch.PlanDate.ToDateTime(
-                    TimeOnly.MinValue, DateTimeKind.Utc)
-                && item.PlanItemId == adHoc && item.ActivityType == ActivityType
-                && !item.IsArchived, cancellationToken);
-        if (row is null)
+        var rowId = await quizQueries.FindAdHocRowIdAsync(
+            _launch.UserId, _launch.PlanDate, adHoc, cancellationToken);
+        if (rowId is null)
             return false;
         _adHocPlanItemId = adHoc;
-        _planItemRowId = row.Id;
+        _planItemRowId = rowId;
         return true;
     }
 

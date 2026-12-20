@@ -23,6 +23,19 @@ public enum VocabularyKnownSource
 /// </summary>
 public static class VocabularyKnownRule
 {
+    /// <summary>The stage the Study screen counts a word at (stage changes record this).</summary>
+    public static VocabularyStage StageOf(LearningMode mode, VerificationStatus mark, float masteryScore,
+        int productionInStreak, int totalAttempts) =>
+        IsKnown(mode, mark, masteryScore, productionInStreak, totalAttempts) ? VocabularyStage.Known
+        : totalAttempts > 0 ? VocabularyStage.Learning
+        : VocabularyStage.New;
+
+    /// <summary>A word's stage from its progress row; a word with no row is New.</summary>
+    public static VocabularyStage StageOf(LearningMode mode, VocabularyProgress? progress) => progress is null
+        ? VocabularyStage.New
+        : StageOf(mode, progress.VerificationState, progress.MasteryScore, progress.ProductionInStreak,
+            progress.TotalAttempts);
+
     public const float MasteryThreshold = VocabularyMasteryCalculator.MASTERY_THRESHOLD;
     public const int MinProductionForKnown = VocabularyMasteryCalculator.MIN_PRODUCTION_FOR_KNOWN;
 

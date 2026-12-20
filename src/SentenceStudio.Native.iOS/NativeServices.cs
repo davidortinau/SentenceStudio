@@ -5,6 +5,7 @@ using System.Reflection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
+using SentenceStudio.Native.Device;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Services;
 using SentenceStudio.Services.PlanGeneration;
@@ -63,6 +64,7 @@ public sealed class NativeServices : IDisposable
         // One database (and CoreSync store) per signed-in owner; the existing
         // file stays in place for the owner its rows prove.
         var preview = PreviewSchemaEnabled();
+#if !DEVICE_DATA
         services.AddNativeOwnerSqlite(sp => preview
             ? NativeOwnerStores.Fixed(database,
                 sp.GetRequiredService<DeviceUserScopeProvider>(),
@@ -71,6 +73,7 @@ public sealed class NativeServices : IDisposable
                 sp.GetRequiredService<DeviceUserScopeProvider>(),
                 sp.GetRequiredService<ILogger<NativeOwnerStores>>(),
                 afterMigrate: context => context.EnableWalMode()));
+#endif
         services.AddSingleton<IPreferencesService, NativePreferences>();
         services.AddSingleton<ISecureStorageService, NativeKeychain>();
         services.AddSingleton<IConnectivityService, NativeConnectivity>();
@@ -81,32 +84,51 @@ public sealed class NativeServices : IDisposable
         services.AddSingleton<IUserScopeProvider>(sp =>
             sp.GetRequiredService<DeviceUserScopeProvider>());
         services.AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Local));
+#if !DEVICE_DATA
+        // The EF repositories and the services built on them. The device build registers none of
+        // them, so NativeAOT compiles no EF Core (docs/nativeaot-phase5.md).
         services.AddSingleton<UserProfileRepository>();
         services.AddSingleton<LearningResourceRepository>();
         services.AddSingleton<SkillProfileRepository>();
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<StreamHistoryRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
         services.AddSingleton<IVocabularyProgressService>(sp =>
             sp.GetRequiredService<VocabularyProgressService>());
-        services.AddSingleton<ProgressCacheService>();
         services.AddSingleton<IProgressService, ProgressService>();
+#endif
+        services.AddSingleton<ProgressCacheService>();
+#if DEVICE_DATA
+        services.AddSingleton(sp => new DeterministicPlanBuilder(
+            sp.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>(),
+            sp.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceStore>(),
+            sp.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileStore>(),
+            sp.GetRequiredService<SentenceStudio.Data.Stores.IVocabularyProgressStore>(),
+            sp.GetRequiredService<IPlanBuildQueries>(), sp,
+            sp.GetRequiredService<ILogger<DeterministicPlanBuilder>>()));
+#else
         services.AddSingleton<DeterministicPlanBuilder>();
+#endif
         services.AddSingleton<IDeterministicPlanGenerator, DeterministicPlanGenerator>();
         services.AddSingleton<ILlmPlanGenerationService, UnavailableLegacyLlmPlan>();
         services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
         services.AddSingleton<VocabQuizLaunchValidator>();
+#if !DEVICE_DATA
         services.AddSingleton<ActivitySessionService>();
         services.AddSingleton<IActivitySessionService>(sp =>
             sp.GetRequiredService<ActivitySessionService>());
+#endif
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
+#if !DEVICE_DATA
         services.AddSingleton<INativePlanCreation, NativePlanCreationAdapter>();
         services.AddSingleton<INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>();
         services.AddSingleton<INativeQuizSentenceCommitter, NativeQuizSentenceAttemptCommitter>();
+#endif
         services.AddSingleton<INativeQuizChoices, NativeQuizChoicesAdapter>();
         services.AddSingleton<INativeQuizEligibility, NativeQuizEligibilityAdapter>();
         services.AddSingleton<INativeQuizGrader, NativeQuizGraderAdapter>();
@@ -118,21 +140,28 @@ public sealed class NativeServices : IDisposable
                 sp.GetRequiredService<IConnectivityService>(),
                 sp.GetRequiredService<IFileSystemService>(),
                 sp.GetRequiredService<SpeechVoicePreferences>(),
-                sp.GetRequiredService<StreamHistoryRepository>(),
+                sp.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>(),
                 sp.GetService<IAuthService>(),
                 sp.GetService<INativeQuizSpeechSource>(),
                 endpoint));
 
         if (endpoint is not null)
         {
+#if !DEVICE_DATA
             services.AddSyncServices(database, endpoint, downloadOnlyProfile: true);
             services.AddSingleton<ISyncService, SyncService>();
+#endif
             services.AddHttpClient("AuthClient", client =>
             {
                 client.BaseAddress = endpoint;
                 client.Timeout = TimeSpan.FromSeconds(15);
             });
+#if DEVICE_DATA
+            services.AddSingleton<INativeProfileBootstrap, DeviceProfileBootstrap>();
+#else
             services.AddSingleton<NativeProfileBootstrap>();
+            services.AddSingleton<INativeProfileBootstrap>(sp => sp.GetRequiredService<NativeProfileBootstrap>());
+#endif
             services.AddSingleton<IdentityAuthService>(sp =>
                 new IdentityAuthService(
                     sp.GetRequiredService<IHttpClientFactory>(),
@@ -152,9 +181,29 @@ public sealed class NativeServices : IDisposable
         services.AddTransient<INativeShadowingPlayer, NativeShadowingPlayer>();
         // Conversation voice mode: microphone and speaker (offered only with an API origin).
         services.AddTransient<INativeVoiceAudio, NativeVoiceAudio>();
+#if DEVICE_DATA
+        services.AddSentenceStudioNativeSliceCore();
+        // Plain SQL on one database per owner, and the device sync protocol (docs/sync-contract.md).
+        // Registered after the slice so these replace its EF registrations.
+        var deviceRoot = Path.Combine(folder, "device");
+        services.AddSingleton(sp => SentenceStudio.Native.Device.DeviceSyncRegistration.CreateDatabases(sp, deviceRoot));
+        services.AddDeviceSliceStores();
+        services.AddDeviceStudyStores();
+        services.AddDevicePlanStores();
+        services.AddDeviceQuizStores();
+        services.AddDeviceAnswerStores();
+        // Phase 2 batches (docs/nativeaot-phase2-plan.md), one registration file each.
+        services.AddDeviceProfileStores();
+        services.AddDeviceLibraryStores();
+        services.AddDeviceActivityStores();
+        services.AddDeviceActivityTableStores();
+        if (endpoint is not null)
+            services.AddDeviceSync(deviceRoot, endpoint);
+#else
         services.AddSentenceStudioNativeSlice();
         if (endpoint is not null)
             services.AddOwnerBoundNativeSyncReadiness();
+#endif
         var provider = services.BuildServiceProvider(validateScopes: true);
         NativeAppLog.WatchUnhandled(provider.GetRequiredService<ILogger<NativeServices>>());
         return new NativeServices(provider, database);
@@ -166,6 +215,11 @@ public sealed class NativeServices : IDisposable
     /// </summary>
     public async Task InitializeDatabaseAsync(CancellationToken cancellationToken = default)
     {
+#if DEVICE_DATA
+        // The device database is created per owner at sign-in (DeviceDatabases); there is no EF
+        // preview schema to prepare.
+        await Task.CompletedTask;
+#else
         if (!PreviewSchemaEnabled())
             return;
         using var scope = _provider.CreateScope();
@@ -187,6 +241,7 @@ public sealed class NativeServices : IDisposable
                 "Debug preview uses EF EnsureCreated on an isolated simulator sandbox; migrations are not verified.");
         }
         context.EnableWalMode();
+#endif
     }
 
     private static bool PreviewSchemaEnabled()

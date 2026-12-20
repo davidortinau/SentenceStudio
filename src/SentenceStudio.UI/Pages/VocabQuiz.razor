@@ -732,17 +732,17 @@ else
     [SupplyParameterFromQuery(Name = "FocusVocabularyIds")]
     public string? FocusVocabularyIdsParam { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private VocabQuizLaunchValidator LaunchValidator { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private TeacherService TeacherSvc { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<VocabQuiz> Logger { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private IAudioPlayerFactory AudioPlayerFactory { get; set; } = default!;
-    [Inject] private StreamHistoryRepository StreamHistoryRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistoryRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.SpeechVoicePreferences VoicePrefs { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IConnectivityService Connectivity { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IFileSystemService FileSystemService { get; set; } = default!;
@@ -753,12 +753,12 @@ else
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
-    [Inject] private UserProfileRepository UserProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo { get; set; } = default!;
     [Inject] private IActivitySessionService SessionService { get; set; } = default!;
-    [Inject] private VocabularyLearningContextRepository LearningContexts { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyLearningContextStore LearningContexts { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext PlanDateContext { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.PhotoViewerCoordinator PhotoViewer { get; set; } = default!;
-    [Inject] private ExampleSentenceRepository ExampleSentenceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IExampleSentenceStore ExampleSentenceRepo { get; set; } = default!;
     [Inject] private VocabularyExampleGenerationService ExampleGeneration { get; set; } = default!;
     [Inject] private SentenceStudio.Services.LanguageSegmentation.LanguageSegmenterFactory LanguageSegmenters { get; set; } = default!;
 
@@ -1753,7 +1753,7 @@ else
         if (string.IsNullOrWhiteSpace(expectedUserId))
             return false;
 
-        var currentUserId = Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+        var currentUserId = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
         return string.Equals(currentUserId, expectedUserId, StringComparison.Ordinal);
     }
 

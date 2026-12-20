@@ -1,5 +1,11 @@
 # Skill: SQLite Migration Generation (Multi-TFM Project)
 
+> **Scope (2026-12):** EF's SQLite migrations now serve only the MAUI apps, until they move to the
+> device data layer (`docs/maui-device-layer-plan.md`). The native iOS and Android apps use no EF on
+> the device: their schema is `src/SentenceStudio.DeviceData/Schema/NNN_*.sql`, applied by
+> `PRAGMA user_version` (AGENTS.md, Device data, sync and NativeAOT). Server-only tables, such as
+> the sync v2 change log and deletion log, take a PostgreSQL migration only.
+
 ## When to Use
 
 When you need to generate EF Core migrations for the SQLite provider in the `SentenceStudio.Shared` project, which targets multiple TFMs (net10.0, net10.0-ios, net10.0-android, net10.0-maccatalyst).

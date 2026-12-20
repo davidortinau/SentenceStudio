@@ -15,7 +15,7 @@ public sealed class NativeQuizMedia(
     IConnectivityService connectivity,
     IFileSystemService files,
     SpeechVoicePreferences voices,
-    StreamHistoryRepository history,
+    SentenceStudio.Data.Stores.IStreamHistoryStore history,
     IAuthService? auth,
     INativeQuizSpeechSource? speech,
     Uri? apiRoot) : INativeQuizMedia, IDisposable

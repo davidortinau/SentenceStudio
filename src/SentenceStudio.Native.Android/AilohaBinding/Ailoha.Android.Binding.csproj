@@ -8,6 +8,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestoreConfigFile>$(MSBuildProjectDirectory)/../NuGet.Sources.config</RestoreConfigFile>
+    <!-- The shared tools folder on Lilliput (scripts/session-android.sh passes the same); the
+         old session folder is the fallback for the Mac it was first built on. -->
+    <AilohaArtifactsDir Condition="'$(AilohaArtifactsDir)' == '' and Exists('/Users/Shared/sstudio-tools/ailoha-android-compose/local')">/Users/Shared/sstudio-tools/ailoha-android-compose</AilohaArtifactsDir>
     <AilohaArtifactsDir Condition="'$(AilohaArtifactsDir)' == ''">$(HOME)/.copilot/session-state/588e0b81-01aa-497b-8dca-491b234ef8b6/files/ailoha/android-compose-proof/vendor</AilohaArtifactsDir>
   </PropertyGroup>
   <ItemGroup>

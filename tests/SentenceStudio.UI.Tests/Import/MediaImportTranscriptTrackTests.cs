@@ -36,6 +36,9 @@ public sealed class MediaImportTranscriptTrackTests : IDisposable
             services.AddSingleton<TranscriptFormattingService>();
             services.AddSingleton<ChannelMonitorService>();
             services.AddSingleton<VideoImportPipelineService>();
+            // The page reads both through their interfaces, as the web host registers them.
+            services.AddSingleton<IChannelMonitor>(sp => sp.GetRequiredService<ChannelMonitorService>());
+            services.AddSingleton<IVideoImportPipeline>(sp => sp.GetRequiredService<VideoImportPipelineService>());
         });
         fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture(culture);
         var (id, page) = await fixture.Renderer.RenderAsync<MediaImportPage>();

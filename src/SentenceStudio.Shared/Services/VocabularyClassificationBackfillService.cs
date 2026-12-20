@@ -47,7 +47,7 @@ public class VocabularyClassificationBackfillService
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await BackfillLexicalUnitTypesCoreAsync(db, static () => { }, cancellationToken);
+        await BackfillLexicalUnitTypesCoreAsync(db, static () => { }, owner: null, cancellationToken);
     }
 
     /// <summary>Runs the startup backfill on the caller's fenced database session.</summary>
@@ -56,11 +56,23 @@ public class VocabularyClassificationBackfillService
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(assertSession);
-        return BackfillLexicalUnitTypesCoreAsync(db, assertSession, cancellationToken);
+        return BackfillLexicalUnitTypesCoreAsync(db, assertSession, owner: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Classifies one learner's words that are still Unknown, on the caller's database session.
+    /// The server runs it after a device's push (sync v2): devices no longer run the backfill.
+    /// </summary>
+    public Task ClassifyOwnerWordsAsync(
+        ApplicationDbContext db, string owner, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        return BackfillLexicalUnitTypesCoreAsync(db, static () => { }, owner, cancellationToken);
     }
 
     private async Task BackfillLexicalUnitTypesCoreAsync(
-        ApplicationDbContext db, Action assertSession, CancellationToken cancellationToken)
+        ApplicationDbContext db, Action assertSession, string? owner, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         assertSession();
@@ -71,6 +83,7 @@ public class VocabularyClassificationBackfillService
         assertSession();
         var unknownWords = await db.VocabularyWords
             .Where(w => w.LexicalUnitType == LexicalUnitType.Unknown)
+            .Where(w => owner == null || w.UserProfileId == owner)
             .ToListAsync(cancellationToken);
         assertSession();
 
@@ -172,7 +185,7 @@ public class VocabularyClassificationBackfillService
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await BackfillPhraseConstituentsCoreAsync(db, static () => { }, cancellationToken);
+        await BackfillPhraseConstituentsCoreAsync(db, static () => { }, owner: null, phraseIds: null, cancellationToken);
     }
 
     /// <summary>Runs the startup phrase backfill on the caller's fenced database session.</summary>
@@ -181,11 +194,29 @@ public class VocabularyClassificationBackfillService
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(assertSession);
-        return BackfillPhraseConstituentsCoreAsync(db, assertSession, cancellationToken);
+        return BackfillPhraseConstituentsCoreAsync(db, assertSession, owner: null, phraseIds: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds parts to the named phrases of one learner that have none, on the caller's database
+    /// session, by the same rule as the startup backfill. The server runs it for the phrases a
+    /// device's push created or changed (sync v2): devices no longer run the backfill. Limited to
+    /// those phrases because the rule reads each phrase's parts one query at a time.
+    /// </summary>
+    public Task AddOwnerPhrasePartsAsync(ApplicationDbContext db, string owner,
+        IReadOnlyCollection<string> phraseIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentNullException.ThrowIfNull(phraseIds);
+        return phraseIds.Count == 0
+            ? Task.CompletedTask
+            : BackfillPhraseConstituentsCoreAsync(db, static () => { }, owner, phraseIds, cancellationToken);
     }
 
     private async Task BackfillPhraseConstituentsCoreAsync(
-        ApplicationDbContext db, Action assertSession, CancellationToken cancellationToken)
+        ApplicationDbContext db, Action assertSession, string? owner, IReadOnlyCollection<string>? phraseIds,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         assertSession();
@@ -195,6 +226,7 @@ public class VocabularyClassificationBackfillService
         // Get all distinct user IDs from VocabularyProgress (vocabulary is tracked per-user via progress)
         assertSession();
         var userIds = await db.VocabularyProgresses
+            .Where(vp => owner == null || vp.UserId == owner)
             .Select(vp => vp.UserId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -245,6 +277,7 @@ public class VocabularyClassificationBackfillService
             var phrases = userWords
                 .Where(w => w.LexicalUnitType == LexicalUnitType.Phrase 
                          || w.LexicalUnitType == LexicalUnitType.Sentence)
+                .Where(w => phraseIds == null || phraseIds.Contains(w.Id))
                 .ToList();
 
             foreach (var phrase in phrases)

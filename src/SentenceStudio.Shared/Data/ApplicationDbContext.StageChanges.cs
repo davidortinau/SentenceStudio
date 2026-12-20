@@ -42,9 +42,7 @@ public partial class ApplicationDbContext
     /// <summary>The stage the Study screen counts a word at.</summary>
     public static VocabularyStage StageOf(LearningMode mode, VerificationStatus mark, float masteryScore,
         int productionInStreak, int totalAttempts) =>
-        VocabularyKnownRule.IsKnown(mode, mark, masteryScore, productionInStreak, totalAttempts) ? VocabularyStage.Known
-        : totalAttempts > 0 ? VocabularyStage.Learning
-        : VocabularyStage.New;
+        VocabularyKnownRule.StageOf(mode, mark, masteryScore, productionInStreak, totalAttempts);
 
     private sealed record StoredStage(
         string Id, VerificationStatus Mark, float MasteryScore, int ProductionInStreak, int TotalAttempts);

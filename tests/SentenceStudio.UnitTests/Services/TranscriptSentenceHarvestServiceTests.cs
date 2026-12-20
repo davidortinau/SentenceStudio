@@ -38,8 +38,7 @@ public sealed class TranscriptSentenceHarvestServiceTests : IDisposable
             _provider,
             NullLogger<ExampleSentenceRepository>.Instance);
         _service = new TranscriptSentenceHarvestService(
-            _db,
-            exampleRepository,
+            new SentenceStudio.Data.Stores.EfTranscriptHarvestStore(_db, exampleRepository),
             new EchoBulkTranslationAiService(),
             NullLogger<TranscriptSentenceHarvestService>.Instance);
     }

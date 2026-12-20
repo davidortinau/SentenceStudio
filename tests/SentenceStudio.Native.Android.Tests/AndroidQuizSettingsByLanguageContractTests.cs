@@ -338,7 +338,7 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
         // The shared sign-in, sync and profile-save paths apply the settings: they are handed
         // the service by the container, or by the code that builds them.
         var host = Source("AndroidServiceHost.cs");
-        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services);", host);
+        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services, deviceData);", host);
         foreach (var file in new[] { Study, Pages })
             Assert.Contains("GetRequiredService<DeviceStudySettings>()",
                 SourceSlice.From(Source(file), "new ProfileCoordinator("));

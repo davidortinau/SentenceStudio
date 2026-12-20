@@ -48,6 +48,9 @@ public sealed class VocabQuizLaunchValidatorTests : IDisposable
         services.AddSingleton(fileSystem.Object);
         services.AddSingleton<LearningResourceRepository>();
         services.AddSingleton<SkillProfileRepository>();
+        // The store seam (IDeviceSliceStores.cs) the quiz validator and adapters take.
+        services.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceStore>(sp => sp.GetRequiredService<LearningResourceRepository>());
+        services.AddSingleton<SentenceStudio.Data.Stores.ISkillProfileStore>(sp => sp.GetRequiredService<SkillProfileRepository>());
         services.AddSingleton<VocabQuizLaunchValidator>();
 
         _provider = services.BuildServiceProvider();

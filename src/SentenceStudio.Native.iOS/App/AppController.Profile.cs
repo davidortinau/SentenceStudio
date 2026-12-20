@@ -59,7 +59,7 @@ internal sealed partial class AppController
             return;
         }
         _profile ??= new ProfileCoordinator(
-            _services.Provider.GetRequiredService<UserProfileRepository>(), scope,
+            _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(), scope,
             _services.Provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
             _services.Provider.GetRequiredService<DeviceStudySettings>(),
             _services.Provider.GetRequiredService<INativeProfileRemoteStore>());
@@ -301,8 +301,8 @@ internal sealed partial class AppController
         {
             _learningMode = new LearningModeSetting(
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
-                provider.GetRequiredService<VocabularyProgressRepository>(),
-                provider.GetRequiredService<UserProfileRepository>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.IVocabularyProgressStore>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(),
                 provider.GetRequiredService<INativeProfileRemoteStore>(),
                 provider.GetRequiredService<ILogger<LearningModeSetting>>());
             _learningMode.Changed += Publish;
@@ -396,11 +396,11 @@ internal sealed partial class AppController
             return;
         try
         {
-            var profile = await _services.Provider.GetRequiredService<UserProfileRepository>()
+            var profile = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
                 .GetByIdAsync(owner, _lifetime.Token);
             if (profile is null || Auth.UserId != owner)
                 return;
-            var languageSettings = await _services.Provider.GetRequiredService<UserProfileRepository>()
+            var languageSettings = await _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
                 .GetLanguageSettingsAsync(owner, _lifetime.Token);
             if (Auth.UserId != owner)
                 return;

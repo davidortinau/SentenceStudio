@@ -57,10 +57,10 @@ public sealed partial class NativeResourceStore
         var gateway = scope.ServiceProvider.GetService<IOwnerBoundNativeAiGateway>()
             ?? throw new InvalidOperationException(
                 "Native resource starter requires an owner-bound AI gateway.");
-        var prompt = await RenderPromptAsync("GetStarterVocabulary.scriban-txt", new
+        var prompt = await RenderPromptAsync("GetStarterVocabulary.scriban-txt", new PromptModel
         {
-            native_language = profile.NativeLanguage,
-            target_language = targetLanguage
+            ["native_language"] = profile.NativeLanguage,
+            ["target_language"] = targetLanguage
         }, cancellationToken);
         var response = await gateway.SendPromptAsync<string>(
             owner, prompt, cancellationToken);
@@ -140,11 +140,11 @@ public sealed partial class NativeResourceStore
             ?? throw new InvalidOperationException(
                 "Native resource generation requires an owner-bound AI gateway.");
         var prompt = await RenderPromptAsync("ExtractNativeResourceVocabulary.scriban-txt",
-            new
+            new PromptModel
             {
-                native_language = profile.NativeLanguage,
-                target_language = targetLanguage,
-                transcript
+                ["native_language"] = profile.NativeLanguage,
+                ["target_language"] = targetLanguage,
+                ["transcript"] = transcript
             }, cancellationToken);
         var generated = await gateway.SendPromptAsync<VocabularyExtractionResponse>(
             owner, prompt, cancellationToken);
@@ -189,7 +189,7 @@ public sealed partial class NativeResourceStore
     }
 
     private static async Task<string> RenderPromptAsync(
-        string name, object context, CancellationToken cancellationToken)
+        string name, PromptModel context, CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeResourceStore).Assembly.GetManifestResourceStream(
             "SentenceStudio.Native.Prompts." + name)
@@ -198,7 +198,7 @@ public sealed partial class NativeResourceStore
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException("Native resource prompt failed to parse.");
-        return await template.RenderAsync(context);
+        return await template.RenderPromptAsync(context);
     }
 
     private static bool IsLikelyLatinScript(string text)

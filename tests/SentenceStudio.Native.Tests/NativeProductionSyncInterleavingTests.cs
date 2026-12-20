@@ -71,6 +71,7 @@ public sealed class NativeProductionSyncInterleavingTests
             services.GetRequiredService<VocabularyProgressRepository>(),
             services.GetRequiredService<LearningResourceRepository>(),
             services.GetRequiredService<SkillProfileRepository>(),
+            services.GetRequiredService<INativeStudyQueries>(),
             services.GetRequiredService<ILogger<NativeDashboardPresenter>>());
 
         var generating = dashboard.GenerateAsync();
@@ -144,6 +145,8 @@ public sealed class NativeProductionSyncInterleavingTests
             services.GetRequiredService<UserProfileRepository>(),
             services.GetRequiredService<LearningResourceRepository>(),
             services.GetRequiredService<VocabularyProgressRepository>(),
+            services.GetRequiredService<INativeQuizLearnerWrites>(),
+            services.GetRequiredService<INativeQuizQueries>(),
             services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<VocabQuizLaunchValidator>(),
             services.GetRequiredService<IProgressService>(),

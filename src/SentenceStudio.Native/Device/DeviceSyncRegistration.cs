@@ -1,0 +1,63 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using SentenceStudio.Abstractions;
+using SentenceStudio.DeviceData;
+using SentenceStudio.Native.Adapters;
+using SentenceStudio.Native.Device.Sync;
+using SentenceStudio.Services;
+
+namespace SentenceStudio.Native.Device;
+
+public static class DeviceSyncRegistration
+{
+    /// <summary>
+    /// The device databases (one per owner under <paramref name="root"/>) and the device sync
+    /// against <paramref name="endpoint"/>, behind the same owner-bound trigger and readiness
+    /// the CoreSync build uses. Call after <c>AddSentenceStudioNativeSlice</c>, in place of
+    /// <c>AddSyncServices</c> and <c>AddOwnerBoundNativeSyncReadiness</c>.
+    /// </summary>
+    public static IServiceCollection AddDeviceSync(
+        this IServiceCollection services, string root, Uri endpoint)
+    {
+        services.TryAddSingleton(sp => CreateDatabases(sp, root));
+        services.TryAddSingleton<NativeSyncDownloads>();
+        services.TryAddSingleton<NativeServerReachability>();
+        services.TryAddSingleton<DeviceSyncService>();
+        services.Replace(ServiceDescriptor.Singleton<ISyncService>(sp => new OwnerBoundNativeSyncTrigger(
+            sp.GetRequiredService<DeviceSyncService>(),
+            sp.GetRequiredService<IAuthService>(),
+            sp.GetRequiredService<IPreferencesService>(),
+            sp.GetRequiredService<DeviceUserScopeProvider>(),
+            sp.GetRequiredService<ILogger<OwnerBoundNativeSyncTrigger>>(),
+            sp.GetService<NativeServerReachability>(),
+            sp.GetRequiredService<NativeSyncDownloads>(),
+            () => sp.GetService<DeviceStudySettings>())));
+        services.Replace(ServiceDescriptor.Singleton<IRemoteSyncCompletion>(
+            sp => sp.GetRequiredService<DeviceSyncService>()));
+        services.Replace(ServiceDescriptor.Singleton<IPostLoginRouter, DevicePostLoginRouter>());
+        services.TryAddTransient<NativeServerReachabilityHandler>();
+        services.AddHttpClient(DeviceSyncService.HttpClientName, client =>
+        {
+            client.BaseAddress = endpoint;
+            client.Timeout = TimeSpan.FromSeconds(60);
+        }).AddHttpMessageHandler<NativeServerReachabilityHandler>();
+        services.AddHttpClient("AuthClient")
+            .AddHttpMessageHandler<NativeServerReachabilityHandler>();
+        services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
+        return services;
+    }
+
+    /// <summary>
+    /// The device databases under <paramref name="root"/>, wired so a write that queues a change for
+    /// the server marks the owner's writes pending; <see cref="NativeSyncMonitor"/> then syncs a few
+    /// seconds later, as the EF repositories' own sync trigger did.
+    /// </summary>
+    public static DeviceDatabases CreateDatabases(IServiceProvider services, string root)
+    {
+        var databases = new DeviceDatabases(root, services.GetRequiredService<ILoggerFactory>());
+        if (services.GetService<NativePendingWrites>() is { } pending)
+            databases.OutboxQueued += pending.MarkPending;
+        return databases;
+    }
+}

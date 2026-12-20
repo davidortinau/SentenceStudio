@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
@@ -23,8 +24,8 @@ namespace SentenceStudio.Native;
 /// </summary>
 public sealed class NativeHowDoYouSayPresenter(
     NativeActivityOwner owner,
-    UserProfileRepository profiles,
-    StreamHistoryRepository history,
+    IUserProfileStore profiles,
+    INativeStreamHistoryLog history,
     SpeechVoicePreferences voicePreferences,
     DeviceStudySettings studySettings,
     IFileSystemService files,
@@ -207,7 +208,7 @@ public sealed class NativeHowDoYouSayPresenter(
             clip = await speech.GetAsync(userId, phrase, _language, request.Token);
             if (clip.Status == NativeSpeechClipStatus.Ready && owner.IsActive(userId))
             {
-                row = await history.GetStreamHistoryByPhraseAndVoiceAsync(phrase, voiceId);
+                row = await history.GetByPhraseAndVoiceAsync(phrase, voiceId);
                 rows = await LoadHistoryAsync(request.Token);
             }
         }
@@ -422,7 +423,7 @@ public sealed class NativeHowDoYouSayPresenter(
             int deleted;
             try
             {
-                deleted = await history.DeleteStreamHistoryAsync(row);
+                deleted = await history.DeleteAsync(row);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -532,7 +533,7 @@ public sealed class NativeHowDoYouSayPresenter(
         try
         {
             // Owner-scoped: rows cached by every activity for this owner, newest first.
-            var rows = await history.GetAllStreamHistoryAsync();
+            var rows = await history.GetAllAsync();
             cancellationToken.ThrowIfCancellationRequested();
             return rows
                 .Where(row => !string.IsNullOrWhiteSpace(row.Phrase))

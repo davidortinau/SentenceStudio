@@ -99,7 +99,7 @@
     public const string ActiveProfileIdKey = "active_profile_id";
 
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private IAppState AppState { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -211,7 +211,7 @@
             //
             // WHY EVERY MEMBER ACCESS BELOW GOES THROUGH REFLECTION. SentenceStudio.UI is a plain
             // net11.0 assembly that is ALSO bundled into the native heads. It compiles against
-            // SentenceStudio.Shared's net10.0 slice, where ApplicationUser derives from
+            // SentenceStudio.Shared's net11.0 slice, where ApplicationUser derives from
             // IdentityUser; the native heads load Shared's platform slice, where ApplicationUser
             // is a plain DTO and no ASP.NET Identity assembly exists at all. So one compile-time
             // member access that binds to the IdentityUser base is enough to put

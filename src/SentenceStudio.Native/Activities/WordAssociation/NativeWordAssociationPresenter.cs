@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,7 +26,7 @@ namespace SentenceStudio.Native;
 /// </summary>
 public sealed class NativeWordAssociationPresenter(
     NativeActivityOwner owner,
-    LearningResourceRepository resources,
+    ILearningResourceStore resources,
     INativeWordAssociationAi ai,
     NativeWordAssociationScores scores,
     IServiceScopeFactory scopes,
@@ -383,7 +384,7 @@ public sealed class NativeWordAssociationPresenter(
             {
                 try
                 {
-                    var activities = scope.ServiceProvider.GetRequiredService<UserActivityRepository>();
+                    var activities = scope.ServiceProvider.GetRequiredService<INativeUserActivityWriter>();
                     // UserActivity.CreatedAt is a UTC instant (ProgressService.ComputeStreak).
                     var now = DateTime.UtcNow;
                     var saved = await activities.SaveAsync(new UserActivity
@@ -422,7 +423,7 @@ public sealed class NativeWordAssociationPresenter(
     private async Task<(string Target, string Native)> LanguagesAsync(string userId)
     {
         using var scope = scopes.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+        var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileStore>()
             .GetByIdAsync(userId);
         return (string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage,
             string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage);

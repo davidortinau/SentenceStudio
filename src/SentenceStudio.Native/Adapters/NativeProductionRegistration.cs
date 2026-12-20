@@ -17,6 +17,16 @@ public static class NativeProductionRegistration
             INativePlanCreation, NativePlanCreationAdapter>());
         services.Replace(ServiceDescriptor.Singleton<
             INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>());
+        return services.AddSentenceStudioNativeQuizAdapters();
+    }
+
+    /// <summary>
+    /// The quiz adapters that read no database: the device data layer's build registers these
+    /// alone, since its plan creation and attempt committer replace the EF adapters above.
+    /// </summary>
+    public static IServiceCollection AddSentenceStudioNativeQuizAdapters(
+        this IServiceCollection services)
+    {
         services.Replace(ServiceDescriptor.Scoped<
             INativeQuizChoices, NativeQuizChoicesAdapter>());
         services.Replace(ServiceDescriptor.Scoped<

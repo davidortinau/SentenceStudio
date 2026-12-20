@@ -147,7 +147,7 @@ else
 }
 
 @code {
-    [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private ILogger<Skills> Logger { get; set; } = default!;

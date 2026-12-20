@@ -1,9 +1,35 @@
+using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
 
 namespace SentenceStudio.Native.Tests;
 
 public sealed class NativePendingSyncRestartTests
 {
+    /// <summary>
+    /// The Android Study caption reads <see cref="NativeDashboardState.HasPendingSync"/>; it follows
+    /// the owner's pending writes when the sync monitor reports, without a reload (phase 4: "Sync is
+    /// pending" stayed after the device synced).
+    /// </summary>
+    [Fact]
+    public async Task DashboardPendingCaptionFollowsThePendingWritesWithoutAReload()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 2);
+        await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        var dashboard = fixture.Dashboard;
+        Assert.False((await dashboard.RefreshAsync()).HasPendingSync);
+
+        fixture.MarkPendingForTest(NativeSliceFixture.UserA);
+        Assert.True(dashboard.RefreshPendingSync().HasPendingSync);
+
+        using var scope = fixture.Scope();
+        var pending = scope.ServiceProvider.GetRequiredService<NativePendingWrites>();
+        pending.MarkConfirmedIfUnchanged(NativeSliceFixture.UserA, pending.Revision(NativeSliceFixture.UserA));
+        var after = dashboard.RefreshPendingSync();
+        Assert.False(after.HasPendingSync);
+        Assert.Equal(NativePhase.Ready, after.Phase);
+    }
+
     [Fact]
     public async Task CommittedQuizWrite_RemainsPendingAfterRestartUntilOwnerConfirmedSync()
     {

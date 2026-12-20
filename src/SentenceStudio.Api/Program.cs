@@ -433,9 +433,13 @@ builder.Services.AddScoped<SentenceStudio.Services.Plans.IPlanService,
 
 // Vocabulary progress services
 builder.Services.AddSingleton<VocabularyProgressRepository>();
+// The store interfaces the plan builder takes, answered by the repositories above.
+SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(builder.Services, ServiceLifetime.Singleton);
 builder.Services.AddSingleton<VocabularyLearningContextRepository>();
 builder.Services.AddSingleton<VocabularyProgressService>();
 builder.Services.AddSingleton<VocabularyClassificationBackfillService>();
+// The repairs devices on sync v2 no longer run themselves (docs/sync-contract.md, "Server repairs").
+builder.Services.AddSingleton<SentenceStudio.Api.Sync.V2.DeviceSyncRepairs>();
 builder.Services.AddSingleton<IVocabularyProgressService>(provider =>
     provider.GetRequiredService<VocabularyProgressService>());
 builder.Services.AddSingleton<ActivitySessionService>();
@@ -1073,6 +1077,8 @@ app.MapPost("/api/v1/ai/analyze-image", async (AnalyzeImageRequest request, [Fro
 
 // Devices re-request their own rows of newly synced tables (docs/sync-all-tables-plan.md).
 SentenceStudio.Api.Sync.SyncResendEndpoint.MapSyncResend(app);
+// The device sync protocol that replaces CoreSync for the native apps (docs/sync-contract.md).
+SentenceStudio.Api.Sync.V2.DeviceSyncEndpoints.MapDeviceSync(app);
 
 app.MapPost("/api/v1/speech/synthesize", async (
         SynthesizeRequest request,

@@ -1,0 +1,303 @@
+# Device sync contract, version 2
+
+The protocol between a device's own database and the server, replacing CoreSync
+(`docs/nativeaot-data-plan-2026-12.md`). Every client that keeps a local database follows it: the
+native iOS and Android heads first, then MAUI and a future Flutter port. Messages are C# records in
+`src/SentenceStudio.Contracts/Sync/SyncContract.cs`; the server is
+`src/SentenceStudio.Api/Sync/V2/`; the .NET device side is `src/SentenceStudio.DeviceData/Sync/`.
+
+JSON uses web defaults: camelCase message properties; a row's columns keep the database's names.
+Every request carries the signed-in learner's bearer token; the server takes the owner from the
+token alone, never from the message.
+
+## The rule: the server decides
+
+Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
+
+| Kind | Tables | A device |
+|---|---|---|
+| History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
+| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
+
+What a pull brings replaces the device's copy, except a row the device still has a change queued for.
+
+## Sync round
+
+Push first, then pull, one round at a time per device database.
+
+### `POST /api/sync/v2/push`
+
+```json
+{
+  "deviceId": "7f0c2c8e-2a49-4c1e-9d3b-0b1f3d1a6e55",
+  "changes": [
+    {
+      "changeId": "4b8f9a1e-0c55-4d0e-8a51-2f0e6b7c9d10",
+      "kind": "vocabulary.attempt",
+      "at": "2026-12-18T23:41:07.512Z",
+      "data": {
+        "contextId": "e3c1d9a4-5b6f-4a7e-8c9d-0e1f2a3b4c5d",
+        "vocabularyWordId": "0b9d7c1e-...",
+        "activity": "VocabularyQuiz",
+        "inputMode": "Text",
+        "wasCorrect": true,
+        "difficultyWeight": 1.0,
+        "contextType": null,
+        "learningResourceId": "a1b2c3d4-...",
+        "userInput": "사과",
+        "expectedAnswer": "사과",
+        "responseTimeMs": 2140,
+        "userConfidence": null,
+        "penaltyOverride": null,
+        "learnedAt": "2026-12-18T23:41:07.512Z"
+      }
+    },
+    {
+      "changeId": "9a0e7d6c-...",
+      "kind": "row.upsert",
+      "at": "2026-12-18T23:41:09.003Z",
+      "data": {
+        "table": "ActivitySession",
+        "id": "5d4c3b2a-...",
+        "fields": { "Status": 2, "CompletedAt": "2026-12-18 23:41:09.0030000", "UpdatedAt": "2026-12-18 23:41:09.0030000" }
+      }
+    }
+  ]
+}
+```
+
+Answer, one result per change in the same order:
+
+```json
+{ "results": [
+  { "changeId": "4b8f9a1e-...", "status": "applied" },
+  { "changeId": "9a0e7d6c-...", "status": "refused", "reason": "A value does not fit its column.",
+    "current": { "table": "DailyPlan", "id": "5e6f...", "row": { "Id": "5e6f...", "...": "every column" } } }
+] }
+```
+
+- `applied`: done. `duplicate`: this change ID was applied before; nothing happened again.
+  `refused`: it can never apply (another learner's row, a table devices do not write, a value of the
+  wrong type, a second plan for the same day). A refusal records nothing, so sending it again is
+  refused again.
+- A refused `row.upsert`, `row.delete` or `plan.progress` carries `current`: the server's copy of the
+  row, in the pull's row form (`row: null` when the server has none, or it is another learner's). A
+  refused change of any other kind carries `rows`: the server's copy of each row it named (by ID, a
+  null row when there is none; by a column, such as a word's progress or a resource's links, every
+  matching row). The device removes every answered change from its outbox, refused ones included,
+  and puts `current` and `rows` in place of its own copies, so a refused edit does not linger on the
+  device. A change with no answer stays queued.
+- A value the database rejects (PostgreSQL SQL state class 22 or 23: wrong type, NOT NULL, unique,
+  foreign key) refuses that change only; the rest of the batch still applies.
+- A server error (HTTP 5xx, a timeout) answers nothing: everything stays queued and is sent again
+  with the same change IDs.
+- `vocabulary.attempt`: kept once under `contextId` and scored into the word's progress with the
+  shared scoring (`VocabularyProgressService.ApplyAttemptScoring`). The word must be the learner's.
+- `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields, if the
+  table's write rule allows it (below); when absent, an `INSERT` of the named fields. Not
+  `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL on the proposed row before the conflict, which
+  refused every partial update of a row with required columns. A new row therefore names every
+  required field. The owner column is set by the server; naming another owner is refused.
+- `row.delete` (`{ "table", "id" }`, timed by the change's `at`): removes the learner's row unless it
+  was changed after `at`; other devices pull it as `row: null`. Every delete is in the server's
+  deletion log (`SyncDeletion`, AddSyncDeletionLog, filled by a trigger on each owned table for every
+  delete path: devices, the web, cascades, CoreSync). A device's delete adds its own time
+  (`ChangedAt`); any other is timed by the server (`DeletedAt`). A `row.upsert` of a deleted ID timed
+  before the latest delete is refused, one timed after it makes the row again. Deleting a row the
+  server does not hold is logged too, and an ID last deleted for another learner is refused. Rows with history
+  of their own (words, minimal pairs) are not deleted this way: they are hidden by change kinds of
+  their own, and keep their history (Captain, 2026-12-19).
+- `plan.progress` (`{ "id", "date", "planItemId", "addMinutes", "completed" }`, timed by `at`): the
+  minutes this device spent on the item since it last sent any, added to the server's (0 to 240, the
+  total capped at 240 as every client caps it), so two devices' time on one item both count; a
+  completion keeps the earliest completion time. The item is found by learner, day and plan item,
+  not by `id`, so time counts on the server's row even when that row has another ID. A refusal (no
+  such item that day) brings back the server's row for the item, or a null row under `id`.
+
+### Change kinds for words, resources, history and the profile
+
+Each is one transaction on the server: it applies whole or not at all. Owners are always the
+signed-in learner; a row of another learner's, named anywhere in a change, refuses it.
+
+| Kind | `data` | What the server does |
+|---|---|---|
+| `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink` |
+| `vocabulary.update` | `{ "id", "fields", "base" }` | merges field by field (below) |
+| `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
+| `vocabulary.merge` | `{ "keeperId", "mergedIds" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers |
+| `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`); Mark Known is refused in Practice-led |
+| `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
+| `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
+| `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs |
+| `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
+| `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
+| `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
+| `profile.update` | `{ "id", "fields", "base" }` | the learner's own profile, merged field by field; only the fields a learner edits (not `Email`, `Id`, `CreatedAt`) |
+
+- **Field by field.** A field applies when the server's copy still holds the value the device last
+  saw (`base`: nobody else changed it), or when this edit is not older than that field's last
+  change: when a device last set it (`SyncFieldTime`), else the row's `UpdatedAt` (the profile has
+  none: the edit applies). So two devices' edits of different fields both stand, and the later edit
+  of one field wins. An edit none of whose fields applies is refused and the device takes the
+  server's row.
+- **Hidden, not erased.** A deleted word or minimal pair stays on the server with its answers and
+  progress (Captain, 2026-12-19), listed in `SyncHiddenRow`; a pull sends it as `row: null` and a full
+  copy leaves it out. Deleting a word also removes its links to the learner's resources and its
+  phrase parts, and hides its minimal pairs. An edit, link or merge of a hidden row is refused;
+  a refused delete (the word was changed after it) sends back the word with its links and minimal
+  pairs. A minimal pair made again after its delete (a `CreatedAt` later than when it was hidden)
+  comes back with its answers.
+- **Smart resources are the server's.** A device never makes one (`IsSmartResource` and
+  `SmartResourceType` are the server's), and an edit, delete, link or unlink of one is refused: the
+  server chooses their words (Captain, 2026-12-19).
+- **References.** A row a device writes may only point at the learner's own rows: an example
+  sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.
+
+### Write rules
+
+`DeviceSyncTables.cs` gives every editable table a rule; they carry over the CoreSync upload merges
+(`Api/Sync/*UploadMerge.cs`).
+
+| Table | Edits ordered by | Also |
+|---|---|---|
+| `LearnerSetting` | `UpdatedAt` | |
+| `SelfStudyRecent` | `LastStudiedAt` | |
+| `StreamHistory` | `UpdatedAt` | |
+| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress |
+| `DailyPlan` | `UpdatedAt` | one per day: first creation wins; key (owner, `Date`, `Language`) |
+| `DailyPlanCompletion` | `UpdatedAt` | one per day and item: first creation wins; key (owner, `Date`, `PlanItemId`) among rows not archived; `MinutesSpent` only through `plan.progress` |
+| `DiaryEntry` | `UpdatedAt` | key (owner, `EntryDate`, `Language`); the later edit wins (Captain, 2026-12-19) |
+| `VocabularyLookup` | `LastLookedUpAt` | `FirstLookedUpAt` keeps the earlier time |
+| `SkillProfile` | `UpdatedAt` | |
+| `LearningResource` | `UpdatedAt` | edits only (a new one comes with `resource.create`); never a smart resource |
+| `ExampleSentence` | `UpdatedAt` | its word and resource are the learner's |
+| `MinimalPair` | `UpdatedAt` | its words are the learner's; `row.delete` hides it |
+| `MinimalPairSession` | `UpdatedAt` | |
+
+- **Later edit wins.** An edit of a stored row applies when its time (the rule's column as sent, or
+  the change's `at` when it does not name it) is the stored one's or later; otherwise it is refused
+  and the server's row comes back. A refused older edit still lowers the `KeepEarliest` columns
+  it sent (a lookup's first time). PostgreSQL compares the times at the microsecond it keeps. Times
+  are the devices' clocks; the server's own writes use the server's.
+- **First creation wins.** A device's new plan or plan item has the ID every device makes for that
+  learner, day (and item or language) (`SyncIds.DailyPlan`, `SyncIds.DailyPlanCompletion`;
+  `SyncIds.DiaryEntry` for diaries). A second device's new row under that ID, told apart by another
+  `CreatedAt`, is refused, and that device takes the server's row; the time it logged still counts
+  through `plan.progress`. The same device sending its own new row again is the same creation.
+- **Same key, another ID.** A new row the server refuses while it holds another row with the same
+  key (a plan the web made for that day under a GUID) brings that row back as `current`; the device
+  removes its own row and keeps the server's.
+
+### Rows that are one per day
+
+`SyncIds.DailyPlan`, `SyncIds.DailyPlanCompletion` and `SyncIds.DiaryEntry`
+(`src/SentenceStudio.Shared/Services/SyncIds.cs`) are "dp:", "dc:" and "de:" and the first 16
+bytes, as lower-case hex, of the SHA-256 of `owner U+001F yyyy-MM-dd U+001F language` (trimmed,
+lower-case, empty when none) or `owner U+001F yyyy-MM-dd U+001F planItemId`. Every client that makes
+these rows builds them the same way. Rows made before, and rows the server or the web make, keep
+their GUIDs; the key rule above covers them. An item a regenerated plan drops is archived under its
+ID and, if the plan takes it back the same day, made active again with the time already on it.
+
+### `POST /api/sync/v2/pull`
+
+```json
+{ "position": 3011, "cursor": null, "limit": 1000, "tables": null }
+```
+
+```json
+{
+  "rows": [
+    { "table": "VocabularyProgress", "id": "c9d8e7f6-...", "row": { "Id": "c9d8e7f6-...", "UserId": "45d7...", "VocabularyWordId": "0b9d...", "MasteryScore": 0.42, "UpdatedAt": "2026-12-18T23:41:10.218734", "...": "every column" } },
+    { "table": "LearnerSetting", "id": "11aa22bb-...", "row": null }
+  ],
+  "position": 3014,
+  "cursor": null,
+  "more": false
+}
+```
+
+- `position` 0 (or any `cursor`) is a full copy: every row of the learner, table by table, paged;
+  keep sending the returned `cursor` until `more` is false. Otherwise the pull returns each row the
+  learner's change log moved after `position`, newest state only.
+- `row: null` means the row is gone (deleted, or no longer the learner's).
+- A row is every column of the table under its database name. Times are UTC; the device stores them
+  as fixed-width text `yyyy-MM-dd HH:mm:ss.fffffff`. A PostgreSQL `date` column (`DailyPlan.Date`,
+  `DailyPlanCompletion.Date`) is sent as that day's midnight, a time like every other, so the device
+  compares it with what it wrote. Booleans are `true`/`false` (stored 1/0).
+- The device writes each page and the returned `position`/`cursor` in one transaction, so a pull
+  interrupted at any point resumes where it stopped.
+- A device skips a pulled row while it holds a queued change to it (for `VocabularyProgress`, a
+  queued answer for the same word). A device's provisional progress row for a word is replaced by
+  the server's, and its answers are re-pointed to the server's row.
+- `tables` (optional, a list of table names) limits a full copy to those tables: the copy holds
+  only their rows, and its `cursor` pages through only them. A change-log pull ignores it.
+- **Tables a device gains.** A device schema version that adds tables lists them in its own
+  `_sync_catchup` table. Before its next ordinary pull, a device that has pulled before (position
+  above 0, no copy in progress) copies just those tables, `position: 0` with `tables`, keeping
+  each page's cursor in `_sync_catchup` so an interrupted copy resumes; when the copy ends it
+  empties the list. Its position for every other table is unchanged. A row of those tables the
+  device still has a change queued for is skipped as on any pull, so nothing unsynced is lost; a
+  change to them after the device's position arrives through the ordinary pull that follows. A
+  first full copy covers every table and empties the list too.
+
+## Server repairs
+
+Devices on sync v2 run no data repairs. A MAUI device still runs them at its startup
+(`SyncService.InitializeDatabaseAsync`, `src/SentenceStudio.Shared/Services/SyncService.cs`) until
+it moves to this protocol; the device layer's `DeviceSyncService.InitializeDatabaseAsync` does
+nothing. The server runs each of them, and devices receive what they change through their pull:
+
+| Repair | When the server runs it | For whom |
+|---|---|---|
+| Word classification (`VocabularyClassificationBackfillService`) | API startup (fenced session); after a push that applied a change to words | all learners at startup; the pusher after a push |
+| Phrase parts (same service) | API startup; after a push, for the phrases it created, changed or answered that have no parts | as above |
+| Smart lists' words (`SmartResourceService.RefreshAllSmartResourcesAsync`) | after a push that applied an answer, a word change, a resource made with words, or a profile edit | the pusher |
+
+After a push the repairs run in `DeviceSyncRepairs` (`src/SentenceStudio.Api/Sync/V2/DeviceSyncRepairs.cs`)
+once the push's changes are committed, so the device's pull in the same round carries their result.
+A repair that fails leaves the push's results as they are; it is logged and runs again after the
+learner's next such push. Smart lists never hold a word a device deleted (`SyncHiddenRow`).
+
+The MAUI startup's third repair, moving Known words' reviews to 60 days (`FixKnownWordSchedulesAsync`),
+does not move to the server: it decides Known from the score alone, against `VocabularyKnownRule`
+and the learner's own marks (`KnownRuleGuardTests`). It repairs rows scheduled before PR #155, which
+the MAUI devices have repaired and uploaded at every start since; the server's scheduler and the
+web never write such a schedule.
+
+## Server side
+
+`20261219060000_AddSyncChangeLog` (PostgreSQL): a counter per learner (`SyncOwnerVersion`), one
+entry per changed row (`SyncChange`: owner, table, row, version, deleted), and applied change IDs
+(`SyncAppliedChange`). A trigger on every synced table records each insert, update and delete for
+the row's owner (and, when a row moves between learners, a delete for the old one). The triggers are
+`DEFERRABLE INITIALLY DEFERRED` constraint triggers: they run at commit, so a transaction holds a
+learner's counter row only for the moment of its commit and two writers cannot deadlock on it.
+
+`20261219180000_AddSyncDeletionChangedAt` (PostgreSQL, no model change): adds `ChangedAt` to the
+existing deletion log (`SyncDeletion`), the device's time of a `row.delete`. An earlier build of this
+branch made a separate tombstone table; the migration drops it where a local database has it.
+
+`20261219220000_AddSyncHiddenRowAndFieldTime` (PostgreSQL, no model change): the words and minimal
+pairs devices deleted (`SyncHiddenRow`), and when a device last set each field it merges field by
+field (`SyncFieldTime`). `20261220000000_AddSyncWordMerge` (PostgreSQL, no model change): each word a
+merge removed and the word kept (`SyncWordMerge`), so a later answer to the copy reaches the keeper.
+
+On the device: a refused `vocabulary.mark` for a word the server holds no progress for removes the
+row the mark made there (and its stage change), unless an answer to the word is still queued; a pull
+that removes a word removes the progress and stage changes the device calculated for it offline
+(the server sends the rows its answers now count in).
+
+Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
+hid; a link one device removes comes back if another device that has not heard of it links the pair
+again; the server does not yet refill smart
+resources when words change. A row the web or the API deletes is compared by the server's time of the
+delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull
+raised the item's minutes while its timer ran (the device sends only what passes the larger value);
+the change log and the deletion log are not yet cleared when a learner's account is deleted.
+
+Tests: `tests/SentenceStudio.Api.Tests/Sync/DeviceSyncPostgresTests.cs` and
+`DeviceSyncKindsPostgresTests.cs` (two learners on PostgreSQL),
+`tests/SentenceStudio.Native.Tests/Device/Quiz/DeviceLearnerWritesTests.cs` (Mark Known, the
+photo-text choice and the starter skill on the device),
+`tests/SentenceStudio.Native.Tests/Device/Sync/DeviceSyncClientTests.cs` (the device side on SQLite).

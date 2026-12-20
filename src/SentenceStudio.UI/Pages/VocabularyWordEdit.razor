@@ -1,7 +1,6 @@
 @page "/vocabulary/edit/{Id}"
 @attribute [Authorize]
 @using SentenceStudio.Abstractions
-@using Microsoft.EntityFrameworkCore
 @using SentenceStudio.Data
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
@@ -511,24 +510,23 @@ else
     [SupplyParameterFromQuery(Name = "initialTargetTerm")]
     public string? InitialTargetTerm { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyLearningContextStore ContextRepo { get; set; } = default!;
     [Inject] private AiService AiSvc { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
-    [Inject] private VocabularyLearningContextRepository ContextRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<VocabularyWordEdit> Logger { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private IAudioPlayerFactory AudioPlayerFactory { get; set; } = default!;
-    [Inject] private StreamHistoryRepository StreamHistoryRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistoryRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.SpeechVoicePreferences VoicePrefs { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IConnectivityService Connectivity { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IFileSystemService FileSystemService { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
-    [Inject] private IServiceProvider _serviceProvider { get; set; } = default!;
 
     private VocabularyWord word = new();
     private bool isLoading = true;
@@ -760,7 +758,7 @@ else
                 await Task.WhenAll(progressTask, associatedTask, resourcesTask, constituentsTask);
 
                 progress = await progressTask;
-                learningMode = await ProgressService.GetLearningModeAsync(Preferences.Get("active_profile_id", ""));
+                learningMode = await ProgressService.GetLearningModeAsync(Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty));
                 var associatedResources = await associatedTask ?? new();
                 availableResources = await resourcesTask ?? new();
                 var constituentWords = await constituentsTask ?? new();
@@ -972,21 +970,11 @@ else
 
     private async Task<List<VocabularyWord>> LoadConstituentsAsync(string phraseWordId)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
         var owner = ActiveUserId;
         if (string.IsNullOrWhiteSpace(owner))
             return new List<VocabularyWord>();
         // Only constituents recorded to the learner (the one ownership rule).
-        var constituents = await db.PhraseConstituents
-            .Where(pc => pc.PhraseWordId == phraseWordId && pc.ConstituentWordId != null)
-            .Include(pc => pc.ConstituentWord)
-            .Select(pc => pc.ConstituentWord!)
-            .Where(constituent => constituent.UserProfileId == owner)
-            .ToListAsync();
-
-        return constituents;
+        return await ResourceRepo.GetPhraseConstituentsForLearnerAsync(phraseWordId, owner);
     }
 
     private void OnTypeChanged()
@@ -1018,24 +1006,12 @@ else
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var query = constituentSearchQuery.ToLower();
-            var currentLanguage = wordLanguage;
-
             var owner = ActiveUserId;
             if (string.IsNullOrWhiteSpace(owner))
                 return;
-            // Only the learner's own words (the one ownership rule).
-            var suggestions = await db.VocabularyWords.OwnedBy(owner)
-                .Where(w => w.Id != word.Id) // Don't suggest the current word
-                .Where(w => string.IsNullOrEmpty(currentLanguage) || w.Language == currentLanguage) // Same language
-                .Where(w => (w.TargetLanguageTerm != null && w.TargetLanguageTerm.ToLower().Contains(query)) ||
-                            (w.NativeLanguageTerm != null && w.NativeLanguageTerm.ToLower().Contains(query)))
-                .OrderBy(w => w.TargetLanguageTerm)
-                .Take(10)
-                .ToListAsync();
+            // Only the learner's own words of the same language, not the word itself.
+            var suggestions = await ResourceRepo.SearchLearnersWordsAsync(
+                constituentSearchQuery, wordLanguage, word.Id, limit: 10, owner);
 
             // Filter out already selected
             constituentSuggestions = suggestions
@@ -1299,7 +1275,7 @@ else
         isSettingStatus = true;
         try
         {
-            var userId = Preferences.Get("active_profile_id", "");
+            var userId = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
             var marked = await ProgressService.SetLearnerMarkAsync([Id], action, userId);
             if (marked.Changed == 0)
             {

@@ -24,7 +24,7 @@ public sealed class DeviceStudySettings
     /// </summary>
     public const string MovedKey = "vocab_quiz_settings_moved_to_rows";
 
-    private readonly UserProfileRepository _profiles;
+    private readonly SentenceStudio.Data.Stores.IUserProfileStore _profiles;
     private readonly VocabularyQuizPreferences _quiz;
     private readonly SpeechVoicePreferences _voices;
     private readonly IPreferencesService _preferences;
@@ -34,7 +34,7 @@ public sealed class DeviceStudySettings
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
     public DeviceStudySettings(
-        UserProfileRepository profiles, VocabularyQuizPreferences quiz, SpeechVoicePreferences voices,
+        SentenceStudio.Data.Stores.IUserProfileStore profiles, VocabularyQuizPreferences quiz, SpeechVoicePreferences voices,
         IPreferencesService preferences, ILogger<DeviceStudySettings> logger)
     {
         _profiles = profiles;

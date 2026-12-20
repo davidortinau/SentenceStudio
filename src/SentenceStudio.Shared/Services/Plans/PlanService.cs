@@ -65,14 +65,14 @@ public sealed class PlanService : IPlanService
     /// semantics (set-style, <c>max(existing, incoming)</c>) stay
     /// equivalent across paths.
     /// </summary>
-    public const int MaxMinutesSpent = 240;
+    public const int MaxMinutesSpent = PlanDayRules.MaxMinutesSpent;
 
     /// <summary>
     /// How far back to look when computing the user's streak. Hard cap so
     /// even a pathological multi-year practice history doesn't drag the
     /// /today response.
     /// </summary>
-    private const int StreakLookbackDays = 365;
+    private const int StreakLookbackDays = PlanDayRules.StreakLookbackDays;
 
     private readonly ApplicationDbContext _db;
     private readonly IUserScopeProvider _scope;
@@ -211,66 +211,19 @@ public sealed class PlanService : IPlanService
         // revisions. Only currently active rows can carry progress forward.
         var projected = ProjectSkeleton(skeleton, todayKey, language, priorityOffset: 0);
         var existing = await LoadCompletionsAsync(userId, todayKey, language, tracked: true, ct);
-        var existingByItemId = existing.ToDictionary(c => c.PlanItemId, StringComparer.Ordinal);
 
         // Upsert the parent DailyPlan row keyed by (UserProfileId, Date).
         var planRow = await _db.DailyPlans
             .ForDay(userId, todayKey, language).FirstOrDefaultAsync(ct);
 
-        var (rationaleFactsJson, narrativeFactsJson, focusVocabularyFactsJson) = SerializeFacts(skeleton);
-
-        if (planRow is null)
+        var merge = PlanDayRules.MergeGenerated(
+            planRow, existing, projected, skeleton, strategy, userId, todayKey, language, nowUtc);
+        planRow = merge.Plan;
+        if (merge.PlanIsNew)
         {
-            planRow = new DailyPlan
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                UserProfileId = userId,
-                Language = language,
-                Date = todayKey,
-                GeneratedAtUtc = nowUtc,
-                Strategy = strategy,
-                RationaleFacts = rationaleFactsJson,
-                NarrativeFacts = narrativeFactsJson,
-                FocusVocabularyFacts = focusVocabularyFactsJson,
-                CreatedAt = nowUtc,
-                UpdatedAt = nowUtc,
-            };
             _db.DailyPlans.Add(planRow);
         }
-        else
-        {
-            planRow.GeneratedAtUtc = nowUtc;
-            planRow.Strategy = strategy;
-            planRow.RationaleFacts = rationaleFactsJson;
-            planRow.NarrativeFacts = narrativeFactsJson;
-            planRow.FocusVocabularyFacts = focusVocabularyFactsJson;
-            planRow.UpdatedAt = nowUtc;
-        }
-
-        var newIdSet = new HashSet<string>(projected.Select(item => item.PlanItemId), StringComparer.Ordinal);
-        foreach (var stale in existing.Where(row => !newIdSet.Contains(row.PlanItemId)))
-        {
-            stale.IsArchived = true;
-            stale.UpdatedAt = nowUtc;
-        }
-        foreach (var item in projected)
-        {
-            if (existingByItemId.TryGetValue(item.PlanItemId, out var prior))
-            {
-                // Matching active items keep their row identity and all
-                // previously logged progress.
-                prior.ActivityType = item.ActivityType;
-                prior.ResourceId = item.ResourceId;
-                prior.SkillId = item.SkillId;
-                prior.EstimatedMinutes = item.EstimatedMinutes;
-                prior.Priority = item.Priority;
-                prior.UpdatedAt = nowUtc;
-            }
-            else
-            {
-                _db.DailyPlanCompletions.Add(NewCompletionRow(item, userId, todayKey, language, nowUtc));
-            }
-        }
+        _db.DailyPlanCompletions.AddRange(merge.Added);
 
         await _db.SaveChangesAsync(ct);
 
@@ -285,7 +238,6 @@ public sealed class PlanService : IPlanService
     {
         var userId = _scope.UserProfileId;
         var dateKey = ToDateKey(planDate);
-        var clamped = Math.Clamp(minutesSpent, 0, MaxMinutesSpent);
         var nowUtc = _dateContext.UtcNow;
 
         var row = await _db.DailyPlanCompletions
@@ -302,11 +254,7 @@ public sealed class PlanService : IPlanService
         // Set-style with floor of max(existing, incoming) so concurrent
         // updates from two clients never roll the value backwards. §6 of
         // plan.md.
-        if (clamped > row.MinutesSpent)
-        {
-            row.MinutesSpent = clamped;
-        }
-        row.UpdatedAt = nowUtc;
+        PlanDayRules.ApplyProgress(row, minutesSpent, nowUtc);
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -315,7 +263,6 @@ public sealed class PlanService : IPlanService
     {
         var userId = _scope.UserProfileId;
         var dateKey = ToDateKey(planDate);
-        var clamped = Math.Clamp(minutesSpent, 0, MaxMinutesSpent);
         var nowUtc = _dateContext.UtcNow;
 
         var row = await _db.DailyPlanCompletions
@@ -329,30 +276,14 @@ public sealed class PlanService : IPlanService
             return null;
         }
 
-        if (clamped > row.MinutesSpent)
-        {
-            row.MinutesSpent = clamped;
-        }
-        if (!row.IsCompleted)
-        {
-            row.IsCompleted = true;
-            row.CompletedAt ??= nowUtc;
-        }
-        row.UpdatedAt = nowUtc;
+        PlanDayRules.ApplyCompletion(row, minutesSpent, nowUtc);
         await _db.SaveChangesAsync(ct);
 
         var planFacts = await _db.PlanOfItem(userId, dateKey, planItemId).AsNoTracking()
             .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts })
             .FirstOrDefaultAsync(ct);
-        var focusVocabularyIds = DeserializeFocusVocabularyFacts(planFacts?.FocusVocabularyFacts);
-        if (focusVocabularyIds.Count == 0)
-        {
-            var narrative = TryDeserializeNarrative(planFacts?.NarrativeFacts);
-            if (narrative?.VocabInsight?.PreviewWords is { Count: > 0 } previewWords)
-            {
-                focusVocabularyIds = NormalizeFocusVocabularyIds(previewWords.Select(w => w.WordId));
-            }
-        }
+        var focusVocabularyIds = PlanDayRules.PlanFocusVocabularyIds(
+            planFacts?.FocusVocabularyFacts, planFacts?.NarrativeFacts, _copy);
         return MapItem(row, focusVocabularyIds);
     }
 
@@ -1026,75 +957,13 @@ public sealed class PlanService : IPlanService
         return (words, resource);
     }
 
-    /// <summary>
-    /// Maps a skeleton's activities onto stable plan item ids, skipping activity
-    /// types the enum doesn't recognize (the same guard
-    /// <see cref="GenerateTodayAsync"/> applies).
-    /// </summary>
     private List<ProjectedPlanItem> ProjectSkeleton(
-        PlanSkeleton skeleton, DateTime dateForIds, string? language, int priorityOffset)
-    {
-        var items = new List<ProjectedPlanItem>(skeleton.Activities.Count);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        PlanSkeleton skeleton, DateTime dateForIds, string? language, int priorityOffset) =>
+        PlanDayRules.ProjectSkeleton(skeleton, dateForIds, language, priorityOffset, _logger);
 
-        foreach (var activity in skeleton.Activities)
-        {
-            if (!Enum.TryParse<PlanActivityType>(activity.ActivityType, ignoreCase: false, out var activityType))
-            {
-                _logger.LogWarning(
-                    "Skipping unknown activity type '{ActivityType}' returned by generator.",
-                    activity.ActivityType);
-                continue;
-            }
-
-            var planItemId = PlanConverter.GeneratePlanItemId(
-                dateForIds, activityType, activity.ResourceId, activity.SkillId, language);
-
-            if (!seen.Add(planItemId))
-            {
-                // The stable id scheme can collide when a generator emits the
-                // same activity/resource/skill twice; the unique index would
-                // reject the second row, so drop it here instead.
-                continue;
-            }
-
-            items.Add(new ProjectedPlanItem(
-                planItemId,
-                activity.ActivityType,
-                activity.ResourceId,
-                activity.SkillId,
-                activity.EstimatedMinutes,
-                priorityOffset + activity.Priority));
-        }
-
-        return items;
-    }
-
-    private DailyPlanCompletion NewCompletionRow(
-        ProjectedPlanItem item, string userId, DateTime dateKey, string? language, DateTime nowUtc) => new()
-    {
-        Id = Guid.NewGuid().ToString("N"),
-        UserProfileId = userId,
-        Language = language,
-        Date = dateKey,
-        PlanItemId = item.PlanItemId,
-        ActivityType = item.ActivityType,
-        ResourceId = item.ResourceId,
-        SkillId = item.SkillId,
-        IsCompleted = false,
-        CompletedAt = null,
-        MinutesSpent = 0,
-        EstimatedMinutes = item.EstimatedMinutes,
-        Priority = item.Priority,
-        TitleKey = string.Empty,
-        DescriptionKey = string.Empty,
-#pragma warning disable CS0618 // legacy obsolete columns retained until drop-legacy migration
-        Rationale = string.Empty,
-        NarrativeJson = null,
-#pragma warning restore CS0618
-        CreatedAt = nowUtc,
-        UpdatedAt = nowUtc,
-    };
+    private static DailyPlanCompletion NewCompletionRow(
+        ProjectedPlanItem item, string userId, DateTime dateKey, string? language, DateTime nowUtc) =>
+        PlanDayRules.NewCompletionRow(item, userId, dateKey, language, nowUtc);
 
     /// <summary>
     /// Runs one plan-revision unit under the provider's execution strategy.
@@ -1302,37 +1171,11 @@ public sealed class PlanService : IPlanService
         }
     }
 
-    private readonly record struct ProjectedPlanItem(
-        string PlanItemId,
-        string ActivityType,
-        string? ResourceId,
-        string? SkillId,
-        int EstimatedMinutes,
-        int Priority);
-
     // ---------- helpers ----------
 
-    /// <summary>
-    /// Canonical date key: user-local midnight expressed as a UTC instant.
-    /// Matches the existing on-disk format used by both DailyPlan.Date and
-    /// DailyPlanCompletion.Date so CoreSync rows collide on the same value.
-    /// </summary>
-    private static DateTime ToDateKey(DateOnly localDate) =>
-        localDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+    private static DateTime ToDateKey(DateOnly localDate) => PlanDayRules.ToDateKey(localDate);
 
-    private static string ResolveStrategy(string? requested)
-    {
-        if (string.IsNullOrWhiteSpace(requested))
-        {
-            return "deterministic";
-        }
-        return requested.Trim().ToLowerInvariant() switch
-        {
-            "llm" => "llm",
-            "deterministic" => "deterministic",
-            _ => "deterministic", // "auto" + anything else collapses to deterministic for v1
-        };
-    }
+    private static string ResolveStrategy(string? requested) => PlanDayRules.ResolveStrategy(requested);
 
     private async Task<StreakDto> ComputeStreakAsync(string userId, DateOnly todayLocal, CancellationToken ct)
     {
@@ -1347,214 +1190,18 @@ public sealed class PlanService : IPlanService
             .Distinct()
             .ToListAsync(ct);
 
-        if (completedDays.Count == 0)
-        {
-            return new StreakDto { CurrentStreak = 0, LongestStreak = 0, LastPracticeDate = null };
-        }
-
-        var localDays = completedDays
-            .Select(d => DateOnly.FromDateTime(d))
-            .OrderByDescending(d => d)
-            .ToList();
-
-        var lastPractice = localDays[0];
-
-        // Current streak: must include today OR yesterday (grace day) to be
-        // "live". If the most recent completed day is older than yesterday
-        // then current = 0.
-        int currentStreak = 0;
-        var expected = todayLocal;
-        foreach (var day in localDays)
-        {
-            if (day == expected)
-            {
-                currentStreak++;
-                expected = expected.AddDays(-1);
-            }
-            else if (day == expected.AddDays(1) && currentStreak == 0 && day == todayLocal.AddDays(-1))
-            {
-                // Grace: first observed day is yesterday, treat as live streak start.
-                currentStreak = 1;
-                expected = day.AddDays(-1);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        // Longest streak: linear scan over sorted ascending days.
-        int longest = 0;
-        int run = 0;
-        DateOnly? prev = null;
-        foreach (var day in localDays.OrderBy(d => d))
-        {
-            if (prev is null || day == prev.Value.AddDays(1))
-            {
-                run++;
-            }
-            else
-            {
-                run = 1;
-            }
-            if (run > longest)
-            {
-                longest = run;
-            }
-            prev = day;
-        }
-        if (currentStreak > longest)
-        {
-            longest = currentStreak;
-        }
-
-        return new StreakDto
-        {
-            CurrentStreak = currentStreak,
-            LongestStreak = longest,
-            LastPracticeDate = lastPractice,
-        };
+        return PlanDayRules.ComputeStreak(completedDays, todayLocal);
     }
 
-    private TodaysPlanDto BuildDto(DailyPlan plan, List<DailyPlanCompletion> completions, StreakDto streak)
-    {
-        var focusVocabularyIds = DeserializeFocusVocabularyFacts(plan.FocusVocabularyFacts);
-        var narrative = TryDeserializeNarrative(plan.NarrativeFacts);
-        var rationale = TryDeserializeRationale(plan.RationaleFacts);
+    private TodaysPlanDto BuildDto(DailyPlan plan, List<DailyPlanCompletion> completions, StreakDto streak) =>
+        PlanDayRules.BuildDto(plan, completions, streak, _copy);
 
-        // Fallback: if DailyPlan.FocusVocabularyFacts is empty (legacy rows written
-        // before the AddFocusVocabularyFacts migration, or LLM responses that did
-        // not propagate FocusVocabularyIds), hydrate from the narrative's
-        // PreviewWords. The narrative powers the dashboard insight and the
-        // "Preview plan vocabulary" flashcard, so it's the right source to keep
-        // activities aligned with what the user previewed.
-        if (focusVocabularyIds.Count == 0 && narrative?.VocabInsight?.PreviewWords is { Count: > 0 } previewWords)
-        {
-            focusVocabularyIds = NormalizeFocusVocabularyIds(previewWords.Select(w => w.WordId));
-        }
+    private PlanItemDto MapItem(DailyPlanCompletion row, IReadOnlyList<string> planFocusVocabularyIds) =>
+        PlanDayRules.MapItem(row, planFocusVocabularyIds, _copy);
 
-        var items = completions
-            .OrderBy(c => c.Priority)
-            .ThenBy(c => c.PlanItemId, StringComparer.Ordinal)
-            .Select(c => MapItem(c, focusVocabularyIds))
-            .ToList();
-
-        var estimatedTotal = items.Sum(i => i.EstimatedMinutes);
-        var completedCount = items.Count(i => i.IsCompleted);
-        var totalCount = items.Count;
-        var percent = totalCount == 0 ? 0d : (completedCount * 100d) / totalCount;
-
-        return new TodaysPlanDto
-        {
-            GeneratedForDate = DateOnly.FromDateTime(plan.Date),
-            GeneratedAtUtc = DateTime.SpecifyKind(plan.GeneratedAtUtc, DateTimeKind.Utc),
-            Strategy = string.IsNullOrWhiteSpace(plan.Strategy) ? "deterministic" : plan.Strategy,
-            Items = items,
-            FocusVocabularyIds = focusVocabularyIds,
-            EstimatedTotalMinutes = estimatedTotal,
-            CompletedCount = completedCount,
-            TotalCount = totalCount,
-            CompletionPercentage = percent,
-            Streak = streak,
-            Narrative = narrative,
-            Rationale = rationale,
-        };
-    }
-
-    private PlanItemDto MapItem(DailyPlanCompletion row, IReadOnlyList<string> planFocusVocabularyIds)
-    {
-        var activityType = Enum.TryParse<PlanActivityType>(row.ActivityType, out var parsed)
-            ? parsed
-            : PlanActivityType.VocabularyReview;
-        var itemFocusVocabularyIds = ShouldUsePlanFocusVocabularyIds(activityType)
-            ? planFocusVocabularyIds.ToList()
-            : new List<string>();
-
-        // v1: copy provider runs without resource/skill metadata cached on
-        // the row; richer titles land with the resx lane.
-        var (title, description) = _copy.GetItemCopy(activityType, vocabDueCount: null, resourceTitle: null, skillName: null);
-
-        return new PlanItemDto
-        {
-            Id = row.PlanItemId,
-            ActivityType = row.ActivityType,
-            Title = title,
-            Description = description,
-            Priority = row.Priority,
-            EstimatedMinutes = row.EstimatedMinutes,
-            MinutesSpent = Math.Clamp(row.MinutesSpent, 0, MaxMinutesSpent),
-            IsCompleted = row.IsCompleted,
-            CompletedAtUtc = row.CompletedAt is null ? null : DateTime.SpecifyKind(row.CompletedAt.Value, DateTimeKind.Utc),
-            ResourceId = row.ResourceId,
-            ResourceTitle = null,
-            SkillId = row.SkillId,
-            SkillName = null,
-            FocusVocabularyIds = itemFocusVocabularyIds,
-            VocabDueCount = null,
-            DifficultyLevel = null,
-        };
-    }
-
-    /// <summary>
-    /// Persist a minimal language-neutral facts JSON. v1 stores resource +
-    /// vocab summary fields from the generator; richer facts (struggling
-    /// tags, sample words, etc.) land with the narrative-localization-resx
-    /// lane.
-    /// </summary>
     private static (string? Rationale, string? Narrative, string? FocusVocabulary) SerializeFacts(
-        PlanSkeleton skeleton, string? focusSource = null)
-    {
-        var rationaleJson = PlanFactsSerializer.SerializeRationaleFacts(skeleton.ResourceSelectionReason);
-
-        NarrativeFactsDto? narrativeDto = null;
-        if (skeleton.Narrative is not null
-            || skeleton.PrimaryResource is not null
-            || skeleton.VocabularyReview is not null)
-        {
-            narrativeDto = new NarrativeFactsDto
-            {
-                Story = skeleton.Narrative?.Story,
-                FocusAreas = skeleton.Narrative?.FocusAreas ?? new List<string>(),
-                Resources = skeleton.Narrative?.Resources?.Select(r => new NarrativeResourceFactsDto
-                {
-                    Id = r.Id,
-                    Title = r.Title,
-                    MediaType = r.MediaType,
-                    SelectionReason = r.SelectionReason,
-                }).ToList() ?? new List<NarrativeResourceFactsDto>(),
-                VocabInsight = skeleton.Narrative?.VocabInsight is { } vi
-                    ? new NarrativeVocabInsightFactsDto
-                    {
-                        TotalDue = vi.TotalDue,
-                        ReviewCount = vi.ReviewCount,
-                        NewCount = vi.NewCount,
-                        AverageMastery = vi.AverageMastery,
-                        SampleStrugglingWords = vi.SampleStrugglingWords ?? new List<string>(),
-                        PreviewWords = vi.PreviewWords?.Select(w => new NarrativePreviewWordFactsDto
-                        {
-                            WordId = w.WordId,
-                            TargetTerm = w.TargetTerm,
-                            NativeTerm = w.NativeTerm,
-                        }).ToList() ?? new List<NarrativePreviewWordFactsDto>(),
-                        StrugglingCategories = vi.StrugglingCategories?.Select(t => new NarrativeTagInsightFactsDto
-                        {
-                            Tag = t.Tag,
-                            WordCount = t.WordCount,
-                            AverageAccuracy = t.AverageAccuracy,
-                            TotalAttempts = t.TotalAttempts,
-                        }).ToList() ?? new List<NarrativeTagInsightFactsDto>(),
-                        PatternInsight = vi.PatternInsight,
-                    }
-                    : null,
-            };
-        }
-        var narrativeJson = PlanFactsSerializer.SerializeNarrativeFacts(narrativeDto);
-
-        var focusVocabularyJson = PlanFactsSerializer.SerializeFocusVocabularyFacts(
-            skeleton.FocusVocabularyIds, focusSource ?? PlanFactsSerializer.PlannerFocusSource);
-
-        return (rationaleJson, narrativeJson, focusVocabularyJson);
-    }
+        PlanSkeleton skeleton, string? focusSource = null) =>
+        PlanDayRules.SerializeFacts(skeleton, focusSource);
 
     private static List<string> DeserializeFocusVocabularyFacts(string? json) =>
         PlanFactsSerializer.DeserializeFocusVocabularyFacts(json);
@@ -1562,69 +1209,6 @@ public sealed class PlanService : IPlanService
     private static List<string> NormalizeFocusVocabularyIds(IEnumerable<string>? focusVocabularyIds) =>
         PlanFactsSerializer.NormalizeFocusVocabularyIds(focusVocabularyIds);
 
-    private static bool ShouldUsePlanFocusVocabularyIds(PlanActivityType activityType)
-    {
-        return activityType is PlanActivityType.VocabularyReview
-            or PlanActivityType.VocabularyGame
-            or PlanActivityType.Cloze
-            or PlanActivityType.Writing
-            or PlanActivityType.Translation
-            or PlanActivityType.Reading;
-    }
-
-    private string? TryDeserializeRationale(string? json)
-    {
-        var facts = PlanFactsSerializer.DeserializeRationaleFacts(json);
-        if (facts is null || string.IsNullOrWhiteSpace(facts.ResourceSelectionReason))
-        {
-            return null;
-        }
-        return _copy.GetRationale(facts.ResourceSelectionReason!);
-    }
-
-    private PlanNarrativeDto? TryDeserializeNarrative(string? json)
-    {
-        var facts = PlanFactsSerializer.DeserializeNarrativeFacts(json);
-        if (facts is null)
-        {
-            return null;
-        }
-        return new PlanNarrativeDto
-        {
-            Story = string.IsNullOrWhiteSpace(facts.Story) ? string.Empty : facts.Story!,
-            FocusAreas = facts.FocusAreas?.Select(_copy.GetFocusArea).ToList() ?? new List<string>(),
-            Resources = facts.Resources?.Select(r => new PlanResourceSummaryDto
-            {
-                Id = r.Id ?? string.Empty,
-                Title = r.Title ?? string.Empty,
-                MediaType = r.MediaType ?? string.Empty,
-                SelectionReason = _copy.GetSelectionReason(r.SelectionReason ?? string.Empty),
-            }).ToList() ?? new List<PlanResourceSummaryDto>(),
-            VocabInsight = facts.VocabInsight is null ? null : new VocabInsightDto
-            {
-                TotalDue = facts.VocabInsight.TotalDue,
-                ReviewCount = facts.VocabInsight.ReviewCount,
-                NewCount = facts.VocabInsight.NewCount,
-                AverageMastery = facts.VocabInsight.AverageMastery,
-                SampleStrugglingWords = facts.VocabInsight.SampleStrugglingWords ?? new List<string>(),
-                PreviewWords = facts.VocabInsight.PreviewWords?
-                    .Where(w => !string.IsNullOrWhiteSpace(w.TargetTerm) && !string.IsNullOrWhiteSpace(w.NativeTerm))
-                    .Select(w => new PlanPreviewWordDto
-                    {
-                        WordId = w.WordId ?? string.Empty,
-                        TargetTerm = w.TargetTerm ?? string.Empty,
-                        NativeTerm = w.NativeTerm ?? string.Empty,
-                    }).ToList() ?? new List<PlanPreviewWordDto>(),
-                StrugglingCategories = facts.VocabInsight.StrugglingCategories?
-                    .Select(t => new TagInsightDto
-                    {
-                        Tag = t.Tag ?? string.Empty,
-                        WordCount = t.WordCount,
-                        AverageAccuracy = t.AverageAccuracy,
-                        TotalAttempts = t.TotalAttempts,
-                    }).ToList() ?? new List<TagInsightDto>(),
-                PatternInsight = facts.VocabInsight.PatternInsight,
-            },
-        };
-    }
+    private PlanNarrativeDto? TryDeserializeNarrative(string? json) =>
+        PlanDayRules.TryDeserializeNarrative(json, _copy);
 }

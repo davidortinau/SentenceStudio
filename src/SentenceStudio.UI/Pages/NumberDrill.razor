@@ -3,19 +3,18 @@
 @using SentenceStudio.Abstractions
 @using SentenceStudio.Services.Numbers
 @using SentenceStudio.Shared.Models.Numbers
-@using Microsoft.EntityFrameworkCore
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
-@inject NumberSessionService SessionService
-@inject ApplicationDbContext Db
-@inject UserProfileRepository ProfileRepo
+@inject INumberSessionService SessionService
+@inject SentenceStudio.Data.Stores.INumberDrillReadStore NumberContent
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject NavigationManager NavManager
 @inject IJSRuntime JS
 @inject ILogger<NumberDrill> Logger
 @inject IAudioPlayerFactory AudioPlayerFactory
 @inject ElevenLabsSpeechService SpeechService
-@inject StreamHistoryRepository StreamHistoryRepo
+@inject SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistoryRepo
 @inject SentenceStudio.Services.SpeechVoicePreferences VoicePrefs
 @inject LearnerDeviceSettings DeviceSettings
 @inject SentenceStudio.Abstractions.IConnectivityService Connectivity
@@ -702,15 +701,10 @@
         {
             isBusy = true;
             
-            availableContexts = await Db.NumberContexts
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.SortOrder)
-                .ToListAsync();
+            availableContexts = await NumberContent.ListActiveContextsAsync();
             
             // The table has no sort column; keep the seed order.
-            availableSubModes = NumberSubModeOrder.InSeedOrder(await Db.NumberSubModes
-                .Where(m => m.IsActive && m.Phase <= 2)
-                .ToListAsync());
+            availableSubModes = NumberSubModeOrder.InSeedOrder(await NumberContent.ListActiveSubModesAsync(maxPhase: 2));
             
             // Default to first sub-mode if available
             if (availableSubModes.Any() && string.IsNullOrEmpty(selectedSubMode))
@@ -761,7 +755,7 @@
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
     
     private string ActiveOwnerId() =>
-        Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty) ?? string.Empty;
+        Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty) ?? string.Empty;
 
     /// <summary>The page's learner, when it is still the active profile.</summary>
     private bool TryOwner(out string userId)

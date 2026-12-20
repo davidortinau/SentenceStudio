@@ -306,8 +306,17 @@ public sealed partial class NativeQuizPresenter
                 || State.Phase is not (NativePhase.Ready or NativePhase.Feedback)
                 || State.Overlay != NativeQuizOverlay.None)
                 return RefuseInvalidAction();
-            if (!await profiles.SaveVocabQuizShowTextWithPhotoAsync(
-                    _launch.UserId, showText))
+            bool saved;
+            try
+            {
+                saved = await learnerWrites.SaveShowTextWithPhotoAsync(_launch.UserId, showText);
+            }
+            catch (NotSupportedException ex)
+            {
+                logger.LogWarning(ex, "The quiz photo-text choice was not saved.");
+                saved = false;
+            }
+            if (!saved)
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
             if (!HasOwner(_launch.UserId))
                 return RefuseLaunch();
@@ -950,7 +959,8 @@ public sealed partial class NativeQuizPresenter
                 return SetState(State with {
                     Phase = NativePhase.Blocked, ErrorKey = NativeText.QuizUnavailable });
             }
-            catch (DbUpdateException ex)
+            // DbException: the device build writes through Microsoft.Data.Sqlite, not EF.
+            catch (Exception ex) when (ex is DbUpdateException or System.Data.Common.DbException)
             {
                 logger.LogError(ex, "Quiz attempt write failed; question and pending attempt retained.");
                 _needsResumeAfterCommitFailure = _pending is null;
@@ -986,8 +996,7 @@ public sealed partial class NativeQuizPresenter
             // must not leave the word marked with the question still on screen.
             try
             {
-                var marked = await progress.ApplyLearnerActionAsync(
-                    [item.Word.Id], SentenceStudio.Data.VocabularyLearnerAction.MarkKnown, owner, _lifetime.Token);
+                var marked = await learnerWrites.MarkKnownAsync(item.Word.Id, owner, _lifetime.Token);
                 if (!HasOwner(owner))
                     return RefuseLaunch();
                 if (marked.Changed == 0)
@@ -997,7 +1006,7 @@ public sealed partial class NativeQuizPresenter
                         ErrorKey = marked.RefusalKey ?? "Vocabulary_MarkRefusedNotYours" });
                 }
             }
-            catch (DbUpdateException ex)
+            catch (Exception ex) when (ex is DbUpdateException or NotSupportedException)
             {
                 logger.LogError(ex, "Quiz Mark Known was not saved; the question stays.");
                 return SetState(State with { ErrorKey = NativeText.SaveFailed });
@@ -1017,7 +1026,7 @@ public sealed partial class NativeQuizPresenter
                         return RefuseLaunch();
                     return await AdvanceCommittedAsync(receipt, _lifetime.Token);
                 }
-                item.Progress = await progress.GetByWordIdAndUserIdAsync(item.Word.Id, owner)
+                item.Progress = await learnerWrites.GetProgressAsync(item.Word.Id, owner)
                     ?? item.Progress;
                 if (!HasOwner(owner))
                     return RefuseLaunch();

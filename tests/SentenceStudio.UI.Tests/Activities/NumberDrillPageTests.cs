@@ -263,6 +263,8 @@ public sealed class NumberDrillPageTests
                 new KoreanNumberItemGenerator(NullLogger<KoreanNumberItemGenerator>.Instance));
             services.AddSingleton<INumberAnswerGrader, KoreanNumberAnswerGrader>();
             services.AddScoped<NumberSessionService>();
+            services.AddScoped<INumberSessionService>(sp => sp.GetRequiredService<NumberSessionService>());
+            services.AddSingleton<SentenceStudio.Data.Stores.INumberDrillReadStore, SentenceStudio.Data.Stores.EfNumberDrillReadStore>();
         }, targetLanguage);
         await harness.WithDbAsync(async db =>
         {

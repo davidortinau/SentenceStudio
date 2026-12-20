@@ -47,6 +47,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private IServiceScope? _scope;
     private NativeAuthPresenter? _auth;
     private NativeDashboardPresenter? _dashboard;
+    private NativeSyncMonitor? _syncMonitor;
     private NativeQuizPresenter? _quiz;
     private AndroidQuizMedia? _media;
     private AndroidQuizPhotoDialog? _photoDialog;
@@ -117,6 +118,10 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _scope = _host.CreateScope();
             // Before the session is restored, so the sync notice sees the owner arrive.
             StartNotices(_scope.ServiceProvider);
+            // As iOS (AppController.StartSyncMonitor): the monitor syncs the writes the device
+            // queues. Before the session is restored, so its confirmation sees the owner arrive.
+            _syncMonitor = _scope.ServiceProvider.GetRequiredService<NativeSyncMonitor>();
+            _syncMonitor.Changed += OnSyncStatusChanged;
             _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
             _auth = _scope.ServiceProvider.GetRequiredService<NativeAuthPresenter>();
             _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
@@ -298,6 +303,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(ResetMoreScreens);
         Post(DetachSam);
         StopNotices();
+        DetachSyncMonitor();
         _scope?.Dispose();
         _host?.Dispose();
         _auth = null;
@@ -815,8 +821,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private void ShowFailure(Exception ex)
     {
         if (ex is InvalidOperationException
-            && (ex.Message.Contains("pending migrations", StringComparison.OrdinalIgnoreCase)
-                || ex.Message.Contains("PendingModelChangesWarning", StringComparison.Ordinal)))
+            && ex.Message.Contains("pending migrations", StringComparison.OrdinalIgnoreCase))
             global::Android.Util.Log.Error("SentenceStudio.Native",
                 "Android SQLite migration preflight refused startup; existing data was not reset.");
         else
@@ -888,8 +893,23 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         DetachSam();
         StopNotices();
         _noticeToasts?.Dispose();
+        DetachSyncMonitor();
         _scope?.Dispose();
         _host?.Dispose();
         _lifetime.Dispose();
+    }
+
+    /// <summary>
+    /// The monitor reports a sync's outcome on its own thread: the Study caption ("Sync is
+    /// pending") follows the owner's pending writes on the UI thread, without reloading Study.
+    /// </summary>
+    private void OnSyncStatusChanged(string owner, NativeSyncStatus status) =>
+        Post(() => _dashboard?.RefreshPendingSync());
+
+    private void DetachSyncMonitor()
+    {
+        if (_syncMonitor is not null)
+            _syncMonitor.Changed -= OnSyncStatusChanged;
+        _syncMonitor = null;
     }
 }

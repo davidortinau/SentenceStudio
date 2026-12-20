@@ -77,6 +77,7 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddTieredChatClients(configuration, "fixture-only");
         services.AddSingleton<AiService>();
         services.AddSingleton<LearningResourceRepository>();
+        services.AddSingleton<SentenceStudio.Data.Stores.ILearningResourceAppStore>(sp => sp.GetRequiredService<LearningResourceRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<UserProfileRepository>();
         services.AddSingleton<SkillProfileRepository>();
@@ -116,7 +117,8 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         // The Study page: the learner's day and the Video Watching tile's videos.
         services.AddTransient<SentenceStudio.Services.Plans.IPlanDateContext>(_ =>
             new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
-        services.AddSingleton<VideoWatchingService>();
+        // The store interfaces the pages inject, answered by the repositories above (as the web host does).
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         configure?.Invoke(services);
         Services = services.BuildServiceProvider();
 

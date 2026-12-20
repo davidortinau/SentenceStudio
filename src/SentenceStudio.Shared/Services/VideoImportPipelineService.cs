@@ -21,6 +21,20 @@ public interface IVideoImportPipeline
     /// </summary>
     Task<SentenceStudio.Shared.Models.VideoImport> ImportFromUrlAsync(
         string videoUrl, string userProfileId, string? language = null);
+
+    /// <summary>The learner's imports, newest first.</summary>
+    Task<List<SentenceStudio.Shared.Models.VideoImport>> GetImportHistoryAsync(string userProfileId, int limit = 50);
+
+    Task RetryImportAsync(string importId, string userProfileId);
+
+    /// <summary>Marks the learner's imports stuck in progress as failed; how many.</summary>
+    Task<int> CleanupStaleImportsAsync(string userProfileId, TimeSpan? staleThreshold = null);
+
+    /// <summary>The learner's newest import of the video when it failed; null otherwise.</summary>
+    Task<SentenceStudio.Shared.Models.VideoImport?> GetFailedImportForVideoAsync(string videoId, string userProfileId);
+
+    /// <summary>Runs the import of a video the page described (a channel's video).</summary>
+    Task RunPipelineAsync(SentenceStudio.Shared.Models.VideoImport import);
 }
 
 /// <summary>
@@ -406,16 +420,16 @@ public class VideoImportPipelineService : IVideoImportPipeline
         using (StreamReader reader = new StreamReader(templateStream))
         {
             var template = Template.Parse(await reader.ReadToEndAsync());
-            prompt = await template.RenderAsync(new
+            prompt = await template.RenderPromptAsync(new PromptModel
             {
-                native_language = nativeLanguage,
-                target_language = targetLanguage,
-                video_title = (string?)null,      // Could be passed from import if needed
-                channel_name = (string?)null,     // Could be passed from import if needed
-                transcript = transcript,
-                existing_terms = new List<string>(), // Empty for now - could filter known words
-                max_words = 30,                    // Default extraction limit
-                proficiency_level = (string?)null  // Optional TOPIK filter
+                ["native_language"] = nativeLanguage,
+                ["target_language"] = targetLanguage,
+                ["video_title"] = (string?)null,      // Could be passed from import if needed
+                ["channel_name"] = (string?)null,     // Could be passed from import if needed
+                ["transcript"] = transcript,
+                ["existing_terms"] = new List<string>(), // Empty for now - could filter known words
+                ["max_words"] = 30,                    // Default extraction limit
+                ["proficiency_level"] = (string?)null  // Optional TOPIK filter
             });
         }
 

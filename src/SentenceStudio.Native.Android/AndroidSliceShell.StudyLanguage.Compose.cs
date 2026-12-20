@@ -150,7 +150,7 @@ internal sealed partial class AndroidSliceShell
             var saved = await Task.Run(async () =>
             {
                 using var profile = new ProfileCoordinator(
-                    provider.GetRequiredService<UserProfileRepository>(), scope,
+                    provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(), scope,
                     provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
                     provider.GetRequiredService<DeviceStudySettings>(),
                     provider.GetRequiredService<INativeProfileRemoteStore>());

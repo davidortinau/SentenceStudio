@@ -26,12 +26,15 @@ public static class NativeApiEndpoint
                 && !(allowLocalHttp
                     && endpoint.Scheme == Uri.UriSchemeHttp
                     && endpoint.IsLoopback)))
-            throw new ArgumentException("The API endpoint must be a root HTTPS URL or Debug loopback HTTP URL.", nameof(value));
+            throw new ArgumentException("The API endpoint must be a root HTTPS URL, or a loopback HTTP URL in a Debug or simulator build.", nameof(value));
 
         return endpoint;
     }
 
-#if DEBUG
+#if DEBUG || SIMULATOR_LOCAL_HTTP
+    // SIMULATOR_LOCAL_HTTP: a Release build for the simulator (the project defines it only for
+    // an iossimulator runtime), so a Release or NativeAOT build can be tried against a local
+    // stack. A build for a device never has it.
     private const bool IsDebugBuild = true;
 #else
     private const bool IsDebugBuild = false;

@@ -31,7 +31,7 @@ public sealed partial class NativeSamPresenter(
     IConnectivityService connectivity,
     INativeSyncReadiness sync,
     NativePendingWrites pendingWrites,
-    UserProfileRepository profiles,
+    SentenceStudio.Data.Stores.IUserProfileStore profiles,
     ILogger<NativeSamPresenter> logger)
 {
     internal const int MessagePageSize = 50;

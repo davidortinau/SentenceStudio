@@ -1,8 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net10.0</TargetFrameworks>
-		<TargetFrameworks Condition="'$(IncludeMobileTargets)' != 'false'">$(TargetFrameworks);net11.0-ios;net11.0-android;net11.0-maccatalyst;net11.0-macos</TargetFrameworks>
+		<TargetFrameworks>net11.0</TargetFrameworks>
+		<!-- A build that has only some of the mobile workloads names the ones it has: the CI job
+		     test-sqlite-migrations runs on Linux, where only the Android workload installs. -->
+		<MobileTargetFrameworks Condition="'$(MobileTargetFrameworks)' == ''">net11.0-ios;net11.0-android;net11.0-maccatalyst;net11.0-macos</MobileTargetFrameworks>
+		<TargetFrameworks Condition="'$(IncludeMobileTargets)' != 'false'">$(TargetFrameworks);$(MobileTargetFrameworks)</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<PublishSelfContained>false</PublishSelfContained>
@@ -85,8 +88,6 @@
 		<PackageReference Include="NAudio" />
 		<PackageReference Include="NLayer.NAudioSupport" />
 		<PackageReference Include="Scriban" />
-		<PackageReference Include="sqlite-net-pcl" />
-		<PackageReference Include="SQLiteNetExtensions" />
 		<PackageReference Include="YoutubeExplode" />
 	</ItemGroup>
 

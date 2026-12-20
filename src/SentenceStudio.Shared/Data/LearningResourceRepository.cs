@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Scriban;
@@ -5,7 +6,8 @@ using SentenceStudio.Abstractions;
 
 namespace SentenceStudio.Data;
 
-public partial class LearningResourceRepository : SentenceStudio.Application.Resources.ILearningResourceQueries
+public partial class LearningResourceRepository : SentenceStudio.Application.Resources.ILearningResourceQueries,
+    SentenceStudio.Data.Stores.ILearningResourceStore, SentenceStudio.Data.Stores.ILearningResourceAppStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<LearningResourceRepository> _logger;
@@ -1174,27 +1176,9 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// and not yet saved. Empty when the AI answered nothing it could read, or the device is
     /// offline; a failed request throws.
     /// </summary>
-    public async Task<List<VocabularyWord>> GenerateStarterVocabularyAsync(
-        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(nativeLanguage);
-        ArgumentException.ThrowIfNullOrWhiteSpace(targetLanguage);
-        var prompt = await RenderStarterVocabularyPromptAsync(nativeLanguage, targetLanguage, cancellationToken);
-        var response = await AiService.SendPrompt<string>(prompt, cancellationToken);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        return VocabularyWord.ParseVocabularyWords(response ?? string.Empty)
-            .Where(word => !string.IsNullOrWhiteSpace(word.TargetLanguageTerm)
-                && !string.IsNullOrWhiteSpace(word.NativeLanguageTerm)
-                && seen.Add(word.TargetLanguageTerm.Trim()))
-            .Select(word =>
-            {
-                word.TargetLanguageTerm = word.TargetLanguageTerm!.Trim();
-                word.NativeLanguageTerm = word.NativeLanguageTerm!.Trim();
-                word.Language = targetLanguage;
-                return word;
-            })
-            .ToList();
-    }
+    public Task<List<VocabularyWord>> GenerateStarterVocabularyAsync(
+        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default) =>
+        StarterVocabulary.GenerateAsync(AiService, _fileSystem, nativeLanguage, targetLanguage, cancellationToken);
 
     private async Task<string> RenderStarterVocabularyPromptAsync(
         string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default)
@@ -1202,7 +1186,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         using Stream templateStream = await _fileSystem.OpenAppPackageFileAsync("GetStarterVocabulary.scriban-txt");
         using StreamReader reader = new StreamReader(templateStream);
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
-        return await template.RenderAsync(new { native_language = nativeLanguage, target_language = targetLanguage });
+        return await template.RenderPromptAsync(new PromptModel { ["native_language"] = nativeLanguage, ["target_language"] = targetLanguage });
     }
 
     public async Task GetStarterVocabulary(string nativeLanguage, string targetLanguage)
@@ -1718,6 +1702,40 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
     /// is (review of bf701c42, finding 2). Only the learner's own words are linked. False, and
     /// nothing changed, when the phrase is not the learner's or there is no learner.
     /// </summary>
+    public async Task<List<VocabularyWord>> GetPhraseConstituentsForLearnerAsync(
+        string phraseWordId, string? userProfileId, CancellationToken ct = default)
+    {
+        var owner = ResolveUserId(userProfileId);
+        if (string.IsNullOrEmpty(owner) || string.IsNullOrWhiteSpace(phraseWordId))
+            return [];
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.PhraseConstituents
+            .Where(pc => pc.PhraseWordId == phraseWordId && pc.ConstituentWordId != null)
+            .Select(pc => pc.ConstituentWord!)
+            .Where(constituent => constituent.UserProfileId == owner)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<VocabularyWord>> SearchLearnersWordsAsync(
+        string query, string? language, string? excludeWordId, int limit, string? userProfileId, CancellationToken ct = default)
+    {
+        var owner = ResolveUserId(userProfileId);
+        if (string.IsNullOrEmpty(owner) || string.IsNullOrWhiteSpace(query) || limit < 1)
+            return [];
+        var lowered = query.ToLower();
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.VocabularyWords.OwnedBy(owner)
+            .Where(w => excludeWordId == null || w.Id != excludeWordId)
+            .Where(w => string.IsNullOrEmpty(language) || w.Language == language)
+            .Where(w => (w.TargetLanguageTerm != null && w.TargetLanguageTerm.ToLower().Contains(lowered)) ||
+                        (w.NativeLanguageTerm != null && w.NativeLanguageTerm.ToLower().Contains(lowered)))
+            .OrderBy(w => w.TargetLanguageTerm)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
     public async Task<bool> SetPhraseConstituentsForLearnerAsync(
         string phraseWordId, IReadOnlyCollection<string> constituentIds, string? userProfileId,
         CancellationToken ct = default)
@@ -2753,6 +2771,33 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         });
     }
 
+    /// <summary>
+    /// One merge in the caller's open transaction on <paramref name="db"/>, saved but not
+    /// committed, with no sync asked for: the device sync endpoint runs a synced merge in the
+    /// transaction that records the change. The caller opens it serializable, as
+    /// <see cref="MergeWithoutSyncAsync"/> does, and commits only when the result changed.
+    /// </summary>
+    public async Task<VocabularyMergeResult> MergeInCallerTransactionAsync(ApplicationDbContext db,
+        string keeperWordId, IReadOnlyCollection<string> deleteWordIds, string userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var copies = deleteWordIds.Where(id => !string.IsNullOrWhiteSpace(id) && id != keeperWordId)
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(keeperWordId) || copies.Count == 0)
+            return VocabularyMergeResult.Refused("Vocabulary_MergeRefusedNothingToMove");
+        var recorded = db.RecordsStageChanges;
+        // Moving progress between copies is not learning: no stage change is recorded.
+        db.RecordsStageChanges = false;
+        try
+        {
+            return await MergeWithinTransactionAsync(db, keeperWordId, copies, userId, ct);
+        }
+        finally
+        {
+            db.RecordsStageChanges = recorded;
+        }
+    }
+
     private async Task<VocabularyMergeResult> MergeWithinTransactionAsync(ApplicationDbContext db,
         string keeperWordId, List<string> deleteWordIds, string userId, CancellationToken ct)
     {
@@ -2848,6 +2893,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         changed |= await MergeLearningProgressAsync(db, keeperWordId, mergeableDeleteWordIds, userId, ct);
         changed |= await ReparentDependentVocabularyArtifactsAsync(db, keeperWordId, mergeableDeleteWordIds, unsharedDeleteWordIds, userId, ct);
 
+        var removedWordIds = new List<string>();
         foreach (var deleteId in mergeableDeleteWordIds)
         {
             if (deleteWordIdsWithOtherUserReferences.Contains(deleteId))
@@ -2857,6 +2903,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             if (word != null)
             {
                 db.VocabularyWords.Remove(word);
+                removedWordIds.Add(deleteId);
                 deleted++;
                 changed = true;
             }
@@ -2869,9 +2916,42 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             // contexts before deleting the old duplicate progress rows, so no learning history
             // is lost to the cascade.
             await db.SaveChangesAsync(ct);
+            await RecordWordMergesAsync(db, keeperWordId, removedWordIds, userId, ct);
         }
 
         return new VocabularyMergeResult(deleted, changed);
+    }
+
+    /// <summary>
+    /// On the server (PostgreSQL), remembers which word each removed copy went into, and moves any
+    /// earlier copy that went into one of them on to the keeper, so the device sync endpoints can
+    /// apply an answer a device made offline on a copy to the word that has its history now
+    /// (migration AddSyncWordMerge). Devices' SQLite databases have no such table and need none.
+    /// </summary>
+    private static async Task RecordWordMergesAsync(ApplicationDbContext db, string keeperWordId,
+        IReadOnlyCollection<string> removedWordIds, string userId, CancellationToken ct)
+    {
+        if (removedWordIds.Count == 0
+            || db.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) != true)
+            return;
+        // A database made from the model without the migrations (EnsureCreated, in tests) has no
+        // device sync tables, and no device syncs with it.
+        var hasTable = await db.Database.SqlQueryRaw<bool>(
+            "SELECT to_regclass('\"SyncWordMerge\"') IS NOT NULL AS \"Value\"").SingleAsync(ct);
+        if (!hasTable)
+            return;
+        var now = DateTime.UtcNow;
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE "SyncWordMerge" SET "KeeperId" = {keeperWordId}
+            WHERE "OwnerId" = {userId} AND "KeeperId" = ANY({removedWordIds.ToArray()})
+            """, ct);
+        foreach (var removed in removedWordIds)
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt")
+                VALUES ({removed}, {keeperWordId}, {userId}, {now})
+                ON CONFLICT ("MergedId") DO UPDATE SET "KeeperId" = excluded."KeeperId", "MergedAt" = excluded."MergedAt"
+                WHERE "SyncWordMerge"."OwnerId" = excluded."OwnerId"
+                """, ct);
     }
 
     private static async Task<bool> ReparentDependentVocabularyArtifactsAsync(

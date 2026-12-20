@@ -30,7 +30,7 @@ namespace SentenceStudio.UnitTests.Platform;
 ///   * the metadata contract catches a DevFlow package bump that renames/removes the members the
 ///     bridge calls (which would otherwise only fail on a macOS Debug build).
 ///
-/// This test project targets net10.0 and cannot reference the macOS head, so the bridge is verified
+/// This test project targets net11.0 and cannot reference the macOS head, so the bridge is verified
 /// by source text plus reflection-metadata inspection of the DevFlow assembly — never by loading it
 /// (loading would drag in the MAUI workload assemblies).
 /// </summary>
@@ -175,7 +175,7 @@ public class DevFlowMacOSBridgeContractTests
 
     /// <summary>
     /// Reads public member names of a type using metadata only. Loading the assembly would require
-    /// the MAUI workload assemblies (Microsoft.Maui.Controls et al.) that this net10.0 test project
+    /// the MAUI workload assemblies (Microsoft.Maui.Controls et al.) that this net11.0 test project
     /// deliberately does not reference.
     /// </summary>
     private static HashSet<string> ReadPublicMembers(string assemblyPath, string namespaceName, string typeName)

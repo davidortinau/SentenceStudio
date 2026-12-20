@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 #pragma warning disable MEAI001 // IRealtimeClient is experimental in Microsoft.Extensions.AI.
 
 using Microsoft.Extensions.Logging;
@@ -60,20 +61,20 @@ public sealed class NativeConversationVoiceService(
             .Where(turn => !string.IsNullOrWhiteSpace(turn.Text))
             .TakeLast(RecentTurnLimit)
             .Select(turn => $"{(turn.Role == ConversationRole.User ? "Learner" : persona)}: {turn.Text}"));
-        return NativeConversationAi.RenderAsync("Conversation.voice.scriban-txt", new
+        return NativeConversationAi.RenderAsync("Conversation.voice.scriban-txt", new PromptModel
         {
-            scenario = new
+            ["scenario"] = new PromptModel
             {
-                persona_name = persona,
-                persona_description = scenario?.PersonaDescription ?? "a friendly conversation partner",
-                situation_description = scenario?.SituationDescription
+                ["persona_name"] = persona,
+                ["persona_description"] = scenario?.PersonaDescription ?? "a friendly conversation partner",
+                ["situation_description"] = scenario?.SituationDescription
                     ?? "A casual conversation to practise speaking.",
-                conversation_type = (scenario?.ConversationType ?? ConversationType.OpenEnded).ToString(),
-                question_bank = SentenceStudio.Services.ConversationScenarioPrompts.QuestionBankFor(scenario?.QuestionBank, request.TargetLanguage)
+                ["conversation_type"] = (scenario?.ConversationType ?? ConversationType.OpenEnded).ToString(),
+                ["question_bank"] = SentenceStudio.Services.ConversationScenarioPrompts.QuestionBankFor(scenario?.QuestionBank, request.TargetLanguage)
             },
-            target_language = request.TargetLanguage,
+            ["target_language"] = request.TargetLanguage,
             // Scriban treats "" as true, so no turns must be null to leave the section out.
-            recent_turns = recentTurns.Length == 0 ? null : recentTurns
+            ["recent_turns"] = recentTurns.Length == 0 ? null : recentTurns
         }, cancellationToken);
     }
 }

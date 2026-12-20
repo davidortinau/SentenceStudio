@@ -62,8 +62,11 @@ public sealed class ShadowingTranscriptWithoutLanguageTests : IDisposable
         services.AddSingleton<SkillProfileRepository>();
         services.AddSingleton<UserProfileRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
+        // The app registers the interface the same way (CoreServiceExtensions); ShadowingService takes it.
+        services.AddSingleton<IVocabularyProgressService>(sp => sp.GetRequiredService<VocabularyProgressService>());
         services.AddSingleton<TranscriptSentenceExtractor>();
         services.AddSingleton<ShadowingService>();
         _provider = services.BuildServiceProvider();

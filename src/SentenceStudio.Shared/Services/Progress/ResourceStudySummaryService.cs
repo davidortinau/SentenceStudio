@@ -18,10 +18,11 @@ namespace SentenceStudio.Services.Progress;
 /// nothing and returns null (logged), never another learner's rows. Singleton-safe: it opens a
 /// scope per call rather than holding a context.
 /// </remarks>
-public sealed class ResourceStudySummaryService(
+public class ResourceStudySummaryService(
     IServiceProvider services, ILogger<ResourceStudySummaryService> logger)
+    : SentenceStudio.Data.Stores.IResourceStudySummaryStore
 {
-    public async Task<ResourceStudySummary?> GetAsync(
+    public virtual async Task<ResourceStudySummary?> GetAsync(
         string? userProfileId, string? resourceId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(userProfileId))
@@ -114,7 +115,8 @@ public sealed class ResourceStudySummaryService(
             wordCount, unknown, learning, known, average);
     }
 
-    private static PlanActivityType? ParseActivity(string? value) =>
+    /// <summary>Also read by the device data layer's override, which has no EF context.</summary>
+    public static PlanActivityType? ParseActivity(string? value) =>
         Enum.TryParse<PlanActivityType>(value, ignoreCase: false, out var type)
             && Enum.IsDefined(type)
             ? type : null;

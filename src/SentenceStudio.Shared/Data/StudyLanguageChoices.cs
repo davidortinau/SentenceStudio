@@ -70,10 +70,16 @@ public static class StudyLanguageChoices
             .SingleOrDefaultAsync(cancellationToken);
         if (profile is null)
             return null;
-        var studied = Languages(profile.TargetLanguage, profile.TargetLanguages,
+        return Menu(profile.TargetLanguage, profile.TargetLanguages, profile.NativeLanguage,
             await TargetLanguageScope.ContentLanguagesAsync(db, owner, cancellationToken));
-        return new(TargetLanguageScope.Normalize(profile.TargetLanguage), studied,
-            AddableLanguages(studied, profile.NativeLanguage));
+    }
+
+    /// <summary>The switch for a profile's languages and the languages of the owner's content.</summary>
+    public static StudyLanguageMenu Menu(
+        string? targetLanguage, string? targetLanguages, string? nativeLanguage, IEnumerable<string> contentLanguages)
+    {
+        var studied = Languages(targetLanguage, targetLanguages, contentLanguages);
+        return new(TargetLanguageScope.Normalize(targetLanguage), studied, AddableLanguages(studied, nativeLanguage));
     }
 }
 

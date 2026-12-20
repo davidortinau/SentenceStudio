@@ -175,7 +175,9 @@ public sealed class StandInChatClient : IChatClient
     {
         var copy = JsonNode.Parse(node.GetRawText())!.AsObject();
         copy["type"] = type;
-        return JsonSerializer.SerializeToElement(copy);
+        // Through text, not JsonSerializer: serializing a JsonNode by type is reflection that NativeAOT warns on.
+        using var document = JsonDocument.Parse(copy.ToJsonString());
+        return document.RootElement.Clone();
     }
 
     /// <summary>A local JSON pointer ("#/properties/a/items") into <paramref name="root"/>.</summary>

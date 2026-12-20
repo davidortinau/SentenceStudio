@@ -17,6 +17,8 @@
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidPlanServiceRegistrations.cs"
              Link="AndroidPlanServiceRegistrations.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidDeviceDataRegistrations.cs"
+             Link="AndroidDeviceDataRegistrations.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidRoutePolicy.cs"
              Link="AndroidRoutePolicy.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidYouTubeEmbedPolicy.cs"

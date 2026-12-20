@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -22,8 +23,8 @@ namespace SentenceStudio.Native;
 /// </summary>
 public sealed class NativeMinimalPairsPresenter(
     NativeActivityOwner owner,
-    NativeMinimalPairStore store,
-    UserProfileRepository profiles,
+    INativeMinimalPairStore store,
+    IUserProfileStore profiles,
     INativeShadowingSpeech speech,
     INativeShadowingPlayer player,
     ILogger<NativeMinimalPairsPresenter> logger,

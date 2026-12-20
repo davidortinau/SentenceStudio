@@ -340,6 +340,16 @@ Don't just check "app is up." Verify what you deployed:
 
 ## Data Integrity Patterns
 
+### Native apps on the device data layer
+
+A native build with `-p:NativeDataLayer=Device` (what Duotopia runs) keeps one `device.sqlite` per
+learner under `Documents/SentenceStudio.Native.iOS/device/<owner>/` (iOS) and syncs through sync v2,
+not CoreSync. Check a write there: the row in `device.sqlite`, the outbox empty after a sync, and the
+app log's `Device sync: pushed N (0 refused)` line; then the row on the server (PostgreSQL above) and
+on a second device after its pull. On a phone, copy the folder off with `xcrun devicectl device copy
+from --domain-type appDataContainer` and query the copy, never the original. The EF and
+`__EFMigrationsHistory` checks below apply to the MAUI apps and the native apps' default EF build.
+
 ### EF Core + SQLite Gotchas
 
 **NULL in non-nullable columns:** Phone-side SQLite databases may have NULL values in columns marked as `[Required]` or non-nullable when EF migrations weren't applied (e.g., offline-first apps where the schema drifted). Always check for this after data recovery:
@@ -372,6 +382,10 @@ var words = await context.VocabularyWords
 ## Migration validation gate (REQUIRED before mobile deploy)
 
 **Any PR that adds or modifies an EF Core migration MUST pass `scripts/validate-mobile-migrations.sh` before the author can claim the work item complete.**
+
+A device schema change (`src/SentenceStudio.DeviceData/Schema/NNN_*.sql`) is proven instead by
+`tests/SentenceStudio.Native.Tests` on real SQLite, `tests/SentenceStudio.Sync.Simulation.Tests` and a
+device-layer build that pulls the new table on a simulator.
 
 This script:
 - Builds the macOS Debug head (`net11.0-macos`)

@@ -22,7 +22,7 @@ namespace SentenceStudio.Data;
 /// backfilled, exported or deleted by a heuristic — attributing them would be
 /// a guess, and this repository does not guess about ownership.
 /// </summary>
-public class ConversationRepository : IConversationOwnerDataService
+public class ConversationRepository : IConversationOwnerDataService, SentenceStudio.Data.Stores.IConversationStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ConversationRepository> _logger;

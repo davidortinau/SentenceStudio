@@ -406,7 +406,7 @@ internal sealed partial class AndroidSliceShell
         ReleaseSettingsProfile();
         var provider = _scope.ServiceProvider;
         var profile = new ProfileCoordinator(
-            provider.GetRequiredService<UserProfileRepository>(),
+            provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(),
             provider.GetRequiredService<DeviceUserScopeProvider>(),
             provider.GetRequiredService<ILogger<ProfileCoordinator>>(),
             provider.GetRequiredService<DeviceStudySettings>(),

@@ -15,9 +15,9 @@ namespace SentenceStudio.Data;
 /// are scoped to the active learner (<see cref="ActiveOwner"/>); sentences saved before they had
 /// an owner, with no proven owner, stay visible only on the device that holds them (D3).
 /// </summary>
-public class ExampleSentenceRepository
+public class ExampleSentenceRepository : SentenceStudio.Data.Stores.IExampleSentenceStore
 {
-    // Matches ExampleSentence.TargetSentence / NativeSentence [MaxLength(500)] — enforced by the
+    // Matches ExampleSentence.TargetSentence / NativeSentence [StringLength(500)] — enforced by the
     // Postgres provider. Guard harvest inserts against it so a run-on segment can't abort a batch.
     private const int MaxSentenceLength = 500;
     private const int MaxQuizHintWordIds = 20;
@@ -526,7 +526,7 @@ public class ExampleSentenceRepository
     /// The trimmed and normalized form of a harvested sentence, or null when it is blank, too long,
     /// or (when required) does not contain the word.
     /// </summary>
-    private static (string Trimmed, string Normalized)? ReadingSentence(
+    public static (string Trimmed, string Normalized)? ReadingSentence(
         VocabularyWord? word, string? targetSentence, bool requireTermInSentence)
     {
         if (word == null || string.IsNullOrWhiteSpace(word.Id) || string.IsNullOrWhiteSpace(targetSentence))
@@ -536,7 +536,7 @@ public class ExampleSentenceRepository
         if (requireTermInSentence && !SentenceContainsWordTerm(word, trimmedTargetSentence))
             return null;
 
-        // ExampleSentence.TargetSentence is [MaxLength(500)] — enforced as varchar(500) on the
+        // ExampleSentence.TargetSentence is [StringLength(500)] — enforced as varchar(500) on the
         // Postgres (WebApp/API) provider. An overlong segment (e.g. a long newline-delimited
         // transcript line with no sentence-final punctuation) would throw on insert, aborting a
         // whole harvest run. Such a run-on is a poor example anyway, so skip it rather than truncate.
@@ -550,7 +550,7 @@ public class ExampleSentenceRepository
     }
 
     /// <summary>The word already has the sentence, or the resource already gave it its cap of reading sentences.</summary>
-    private static bool HasOrIsCapped(IEnumerable<ExampleSentence> sentencesForWord,
+    public static bool HasOrIsCapped(IEnumerable<ExampleSentence> sentencesForWord,
         string normalizedTargetSentence, string? learningResourceId, int capPerWordPerResource)
     {
         var fromReadingForResource = 0;
@@ -565,7 +565,7 @@ public class ExampleSentenceRepository
         return learningResourceId != null && fromReadingForResource >= capPerWordPerResource;
     }
 
-    private static ExampleSentence NewReadingSentence(string owner, string wordId, string? learningResourceId,
+    public static ExampleSentence NewReadingSentence(string owner, string wordId, string? learningResourceId,
         string trimmedTargetSentence, string? nativeSentence, ExampleSentenceStatus status, SpeechRegister register)
     {
         var now = DateTime.UtcNow;
@@ -645,7 +645,7 @@ public class ExampleSentenceRepository
         return sentence;
     }
 
-    private static string? ClampNativeSentence(string? nativeSentence)
+    public static string? ClampNativeSentence(string? nativeSentence)
     {
         if (string.IsNullOrWhiteSpace(nativeSentence))
             return null;

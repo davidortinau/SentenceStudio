@@ -17,22 +17,26 @@ public sealed class EfApplicationOperationMaintenance(ApplicationDbContext dbCon
             return EmptyExport();
         }
 
-        var operations = await dbContext.ApplicationOperations
+        // Nullable enums are read as stored and named in memory, here and for the events: EF Core
+        // 11 cannot build a reader for `x == null ? null : x.ToString()` on one ("No coercion
+        // operator is defined").
+        var operationRows = await dbContext.ApplicationOperations
             .AsNoTracking()
             .Where(operation => operation.UserProfileId == userProfileId)
             .OrderBy(operation => operation.CreatedAtUtc)
-            .Select(operation => new ApplicationOperationExportRow(
+            .Select(operation => new
+            {
                 operation.Id,
                 operation.UserProfileId,
-                operation.Authority.ToString(),
+                operation.Authority,
                 operation.CapabilityCode,
                 operation.CapabilityFamily,
                 operation.CapabilityVersion,
                 operation.CapabilityFingerprint,
-                operation.Effect.ToString(),
-                operation.Confirmation.ToString(),
-                operation.Status.ToString(),
-                operation.Decision == null ? null : operation.Decision.ToString(),
+                operation.Effect,
+                operation.Confirmation,
+                operation.Status,
+                operation.Decision,
                 operation.ParentOperationId,
                 operation.ParentApplicationVersion,
                 operation.ExpectedDomainVersion,
@@ -44,9 +48,36 @@ public sealed class EfApplicationOperationMaintenance(ApplicationDbContext dbCon
                 operation.ExpiresAtUtc,
                 operation.PurgeAfterUtc,
                 operation.TerminalAtUtc,
-                operation.PayloadPurgedAtUtc))
+                operation.PayloadPurgedAtUtc
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var operations = operationRows
+            .Select(row => new ApplicationOperationExportRow(
+                row.Id,
+                row.UserProfileId,
+                row.Authority.ToString(),
+                row.CapabilityCode,
+                row.CapabilityFamily,
+                row.CapabilityVersion,
+                row.CapabilityFingerprint,
+                row.Effect.ToString(),
+                row.Confirmation.ToString(),
+                row.Status.ToString(),
+                row.Decision?.ToString(),
+                row.ParentOperationId,
+                row.ParentApplicationVersion,
+                row.ExpectedDomainVersion,
+                row.ExpectedSynchronizationVersion,
+                row.ApplicationVersion,
+                row.AttemptCount,
+                row.CreatedAtUtc,
+                row.UpdatedAtUtc,
+                row.ExpiresAtUtc,
+                row.PurgeAfterUtc,
+                row.TerminalAtUtc,
+                row.PayloadPurgedAtUtc))
+            .ToList();
         var payloads = await dbContext.ApplicationProtectedPayloads
             .AsNoTracking()
             .Where(payload => payload.UserProfileId == userProfileId)
@@ -117,23 +148,37 @@ public sealed class EfApplicationOperationMaintenance(ApplicationDbContext dbCon
                 continuation.ResumedAtUtc))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        var events = await dbContext.ApplicationOperationEvents
+        var eventRows = await dbContext.ApplicationOperationEvents
             .AsNoTracking()
             .Where(operationEvent => operationEvent.UserProfileId == userProfileId)
             .OrderBy(operationEvent => operationEvent.OccurredAtUtc)
             .ThenBy(operationEvent => operationEvent.Sequence)
-            .Select(operationEvent => new ApplicationOperationEventExportRow(
+            .Select(operationEvent => new
+            {
                 operationEvent.Id,
                 operationEvent.OperationId,
                 operationEvent.Sequence,
-                operationEvent.Kind.ToString(),
-                operationEvent.FromStatus == null ? null : operationEvent.FromStatus.ToString(),
-                operationEvent.ToStatus.ToString(),
-                operationEvent.FailureCode == null ? null : operationEvent.FailureCode.ToString(),
+                operationEvent.Kind,
+                operationEvent.FromStatus,
+                operationEvent.ToStatus,
+                operationEvent.FailureCode,
                 operationEvent.ApplicationVersion,
-                operationEvent.OccurredAtUtc))
+                operationEvent.OccurredAtUtc
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var events = eventRows
+            .Select(row => new ApplicationOperationEventExportRow(
+                row.Id,
+                row.OperationId,
+                row.Sequence,
+                row.Kind.ToString(),
+                row.FromStatus?.ToString(),
+                row.ToStatus.ToString(),
+                row.FailureCode?.ToString(),
+                row.ApplicationVersion,
+                row.OccurredAtUtc))
+            .ToList();
 
         var authorityCoverage = Enum.GetValues<ApplicationExecutionAuthority>()
             .Where(authority => authority is ApplicationExecutionAuthority.Server

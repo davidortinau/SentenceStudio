@@ -45,12 +45,12 @@ public record PostLoginRoute(string? Path, bool DeferUntilSyncCompletes, bool Sh
 public class PostLoginRouter : IPostLoginRouter
 {
     private readonly ISyncService _syncService;
-    private readonly UserProfileRepository _profileRepo;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _profileRepo;
     private readonly ILogger<PostLoginRouter> _logger;
 
     public PostLoginRouter(
         ISyncService syncService,
-        UserProfileRepository profileRepo,
+        SentenceStudio.Data.Stores.IUserProfileAppStore profileRepo,
         ILogger<PostLoginRouter> logger)
     {
         _syncService = syncService;
@@ -86,17 +86,23 @@ public class PostLoginRouter : IPostLoginRouter
             _logger.LogWarning(ex, "PostLoginRouter: failed to load local profile — falling back to onboarding");
         }
 
+        return RouteFor(profile, _logger);
+    }
+
+    /// <summary>The route rule itself, shared with the native device data layer's router.</summary>
+    public static PostLoginRoute RouteFor(UserProfile? profile, ILogger logger)
+    {
         var hasPopulatedProfile = profile is not null
             && !string.IsNullOrEmpty(profile.TargetLanguage)
             && !string.IsNullOrEmpty(profile.NativeLanguage);
 
         if (hasPopulatedProfile)
         {
-            _logger.LogInformation("PostLoginRouter: populated profile found — routing to dashboard");
+            logger.LogInformation("PostLoginRouter: populated profile found — routing to dashboard");
             return new PostLoginRoute(Path: "/", DeferUntilSyncCompletes: false, ShouldMarkOnboarded: true);
         }
 
-        _logger.LogInformation("PostLoginRouter: profile missing or incomplete — routing to onboarding");
+        logger.LogInformation("PostLoginRouter: profile missing or incomplete — routing to onboarding");
         return new PostLoginRoute(Path: "/onboarding", DeferUntilSyncCompletes: false, ShouldMarkOnboarded: false);
     }
 }

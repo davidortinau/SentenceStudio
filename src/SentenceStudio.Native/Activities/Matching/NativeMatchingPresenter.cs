@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,7 +22,7 @@ namespace SentenceStudio.Native;
 public sealed class NativeMatchingPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
+    ILearningResourceStore resources,
     IServiceScopeFactory scopes,
     NativePendingWrites pendingWrites,
     ILogger<NativeMatchingPresenter> logger) : IDisposable

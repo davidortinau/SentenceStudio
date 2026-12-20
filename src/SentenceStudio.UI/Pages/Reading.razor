@@ -140,14 +140,14 @@
     [SupplyParameterFromQuery(Name = "FocusVocabularyIds")]
     public string? FocusVocabularyIdsParam { get; set; }
 
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private ElevenLabsSpeechService SpeechService { get; set; } = default!;
     [Inject] private TranslationService TranslationSvc { get; set; } = default!;
     [Inject] private AiService AiSvc { get; set; } = default!;
-    [Inject] private UserProfileRepository Profiles { get; set; } = default!;
-    [Inject] private VocabularyProgressRepository ProgressRepo { get; set; } = default!;
-    [Inject] private VocabularyLookupRepository LookupRepo { get; set; } = default!;
-    [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore Profiles { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyProgressStore ProgressRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyLookupStore LookupRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Reading> Logger { get; set; } = default!;
@@ -1090,10 +1090,10 @@
         VocabularyStage? stage = null;
         try
         {
-            var row = await ProgressRepo.GetByWordIdAndUserIdAsync(word.Id, owner);
+            var row = (await ProgressRepo.GetByWordIdsForUserAsync([word.Id], owner)).FirstOrDefault();
             stage = row is null
                 ? VocabularyStage.New
-                : SentenceStudio.Data.ApplicationDbContext.StageOf(await ProgressRepo.GetLearningModeAsync(owner),
+                : VocabularyKnownRule.StageOf(await ProgressRepo.GetLearningModeAsync(owner),
                     row.VerificationState, row.MasteryScore, row.ProductionInStreak, row.TotalAttempts);
         }
         catch (Exception ex)
@@ -1247,7 +1247,7 @@
             var services = CoachScreenServices;
             var language = ReadingText.SpokenLanguage(resource?.Language, resource?.Transcript);
             var voice = services.GetRequiredService<SpeechVoicePreferences>().GetVoiceForLanguage(language);
-            var cache = new UiSpeechClipCache(services.GetRequiredService<StreamHistoryRepository>(),
+            var cache = new UiSpeechClipCache(services.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryPageStore>(),
                 services.GetRequiredService<IFileSystemService>(), Logger);
             var clip = await cache.GetOrCreateAsync(word, voice,
                 services.GetRequiredService<IConnectivityService>().IsInternetAvailable, "word",

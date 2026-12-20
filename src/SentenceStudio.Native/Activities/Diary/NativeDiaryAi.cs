@@ -21,10 +21,10 @@ public sealed class NativeDiaryAi(IServiceProvider services) : INativeDiaryAi
         string targetLanguage, string nativeLanguage, CancellationToken cancellationToken)
     {
         var gateway = Gateway();
-        var prompt = await RenderAsync(PromptTemplate, new
+        var prompt = await RenderAsync(PromptTemplate, new PromptModel
         {
-            target_language = targetLanguage,
-            native_language = nativeLanguage
+            ["target_language"] = targetLanguage,
+            ["native_language"] = nativeLanguage
         }, cancellationToken);
         return await gateway.SendPromptAsync<DiaryPromptResponse>(
             owner, prompt, AiTier.Fast, cancellationToken);
@@ -37,12 +37,12 @@ public sealed class NativeDiaryAi(IServiceProvider services) : INativeDiaryAi
         if (string.IsNullOrWhiteSpace(content))
             return null;
         var gateway = Gateway();
-        var prompt = await RenderAsync(FeedbackTemplate, new
+        var prompt = await RenderAsync(FeedbackTemplate, new PromptModel
         {
-            target_language = targetLanguage,
-            native_language = nativeLanguage,
-            prompt_text = promptText ?? string.Empty,
-            entry_content = content
+            ["target_language"] = targetLanguage,
+            ["native_language"] = nativeLanguage,
+            ["prompt_text"] = promptText ?? string.Empty,
+            ["entry_content"] = content
         }, cancellationToken);
         return await gateway.SendPromptAsync<DiaryFeedbackResponse>(
             owner, prompt, AiTier.Reasoning, cancellationToken);
@@ -52,7 +52,7 @@ public sealed class NativeDiaryAi(IServiceProvider services) : INativeDiaryAi
         services.GetService<IOwnerBoundNativeAiGateway>()
         ?? throw new InvalidOperationException("Diary AI is not available on this host.");
 
-    private static async Task<string> RenderAsync(string resource, object model,
+    private static async Task<string> RenderAsync(string resource, PromptModel model,
         CancellationToken cancellationToken)
     {
         using var stream = typeof(NativeDiaryAi).Assembly.GetManifestResourceStream(resource)
@@ -61,6 +61,6 @@ public sealed class NativeDiaryAi(IServiceProvider services) : INativeDiaryAi
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {resource} is invalid.");
-        return await template.RenderAsync(model);
+        return await template.RenderPromptAsync(model);
     }
 }

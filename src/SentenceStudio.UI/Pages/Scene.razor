@@ -226,12 +226,12 @@ else
     [SupplyParameterFromQuery(Name = "skillId")]
     public string? SkillIdParam { get; set; }
 
-    [Inject] private SceneImageService SceneSvc { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISceneImageStore SceneSvc { get; set; } = default!;
     [Inject] private TeacherService TeacherSvc { get; set; } = default!;
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
-    [Inject] private UserActivityRepository ActivityRepo { get; set; } = default!;
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private VocabularyProgressService ProgressService { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Scene> Logger { get; set; } = default!;

@@ -154,7 +154,7 @@ public class GeneratedResourceCompileItemTests
                      "-nologo",
                      "-m:1",
                      "-nodeReuse:false",
-                     "-p:TargetFramework=net10.0",
+                     "-p:TargetFramework=net11.0",
                      "-p:IncludeMobileTargets=false",
                      $"-p:Configuration={Configuration}",
                      "-p:BuildProjectReferences=false",

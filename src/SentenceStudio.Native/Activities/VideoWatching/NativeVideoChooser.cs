@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.Native;
@@ -22,8 +23,7 @@ public sealed record NativeVideoChoice(NativeActivityLaunch? Launch, ImmutableAr
 public sealed class NativeVideoChooser(
     NativeActivityOwner owner,
     NativePlanLeaseFactory plans,
-    LearningResourceRepository resources,
-    VideoWatchingService videos,
+    ILearningResourceStore resources,
     ILogger<NativeVideoChooser> logger)
 {
     /// <summary>How many recently added videos the picker offers.</summary>
@@ -67,7 +67,7 @@ public sealed class NativeVideoChooser(
 
     // The owner's playable videos, newest added first (StudyVideos, the rule every client reads).
     private Task<ImmutableArray<StudyVideoOption>> PlayableAsync(string userId, CancellationToken cancellationToken) =>
-        StudyVideos.PlayableAsync(resources, videos, userId, cancellationToken);
+        StudyVideos.PlayableAsync(resources, userId, cancellationToken);
 
     private NativeActivityLaunch Launch(string userId, string resourceId)
     {

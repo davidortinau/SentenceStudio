@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models.DailyPlanGeneration;
 using SentenceStudio.Services.Progress;
@@ -25,18 +25,43 @@ public class DeterministicPlanBuilder
     private const int StandardBlockMinutes = 10;
     private const int LowEnergyBlockMinutes = 8;
 
-    private readonly UserProfileRepository _userProfileRepo;
-    private readonly LearningResourceRepository _resourceRepo;
-    private readonly SkillProfileRepository _skillRepo;
-    private readonly VocabularyProgressRepository _vocabProgressRepo;
+    private readonly IUserProfileStore _userProfileRepo;
+    private readonly ILearningResourceStore _resourceRepo;
+    private readonly ISkillProfileStore _skillRepo;
+    private readonly IVocabularyProgressStore _vocabProgressRepo;
+    private readonly IPlanBuildQueries _queries;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DeterministicPlanBuilder> _logger;
 
+    /// <summary>
+    /// The stores come through the constructor so scope validation sees their lifetimes (a
+    /// singleton builder over a scoped store fails at build). Hosts on EF map them with
+    /// <see cref="EfStoreRegistration.AddEfStores"/>. <see cref="IPlanBuildQueries"/> falls back
+    /// to <see cref="EfPlanBuildQueries"/>, which opens its own scope per query.
+    /// </summary>
     public DeterministicPlanBuilder(
-        UserProfileRepository userProfileRepo,
-        LearningResourceRepository resourceRepo,
-        SkillProfileRepository skillRepo,
-        VocabularyProgressRepository vocabProgressRepo,
+        IUserProfileStore userProfileRepo,
+        ILearningResourceStore resourceRepo,
+        ISkillProfileStore skillRepo,
+        IVocabularyProgressStore vocabProgressRepo,
+        IServiceProvider serviceProvider,
+        ILogger<DeterministicPlanBuilder> logger)
+        : this(userProfileRepo, resourceRepo, skillRepo, vocabProgressRepo,
+            serviceProvider.GetService<IPlanBuildQueries>() ?? new EfPlanBuildQueries(serviceProvider),
+            serviceProvider, logger)
+    {
+    }
+
+    /// <summary>
+    /// With the queries given: the native device build constructs the builder this way, so the EF
+    /// queries above are not compiled into its NativeAOT app.
+    /// </summary>
+    public DeterministicPlanBuilder(
+        IUserProfileStore userProfileRepo,
+        ILearningResourceStore resourceRepo,
+        ISkillProfileStore skillRepo,
+        IVocabularyProgressStore vocabProgressRepo,
+        IPlanBuildQueries queries,
         IServiceProvider serviceProvider,
         ILogger<DeterministicPlanBuilder> logger)
     {
@@ -44,6 +69,7 @@ public class DeterministicPlanBuilder
         _resourceRepo = resourceRepo;
         _skillRepo = skillRepo;
         _vocabProgressRepo = vocabProgressRepo;
+        _queries = queries;
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
@@ -96,9 +122,11 @@ public class DeterministicPlanBuilder
             constraints is not null,
             request.AllowWrites);
 
+        // The unscoped form reads the active profile from preferences, which only the EF
+        // repository does (single-user MAUI); scoped callers never reach it.
         UserProfile? userProfile = !string.IsNullOrEmpty(userProfileId)
             ? await _userProfileRepo.GetByIdAsync(userProfileId!, ct)
-            : await _userProfileRepo.GetAsync();
+            : await _userProfileRepo.GetActiveProfileAsync(ct);
         if (userProfile == null)
         {
             _logger.LogWarning("No user profile found for the requested scope.");
@@ -117,7 +145,8 @@ public class DeterministicPlanBuilder
         // build becomes read-only.
         if (!string.IsNullOrEmpty(userProfileId) && request.AllowWrites)
         {
-            await _userProfileRepo.EnsureSmartResourcesAsync(userProfile);
+            // EF seeds them here; on the device data layer the server owns smart resources.
+            await _userProfileRepo.EnsureSmartResourcesAsync(userProfile, ct);
         }
 
         // Use the resolved profile id as the SOLE authority for user scoping
@@ -412,16 +441,9 @@ public class DeterministicPlanBuilder
         CancellationToken ct,
         string? pinnedResourceId = null)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
         // Get all activity for accurate last-used display, then keep the
         // 30-day window only for freshness/rotation scoring.
-        var resourceActivity = await db.DailyPlanCompletions
-            .Where(c => c.UserProfileId == userProfileId
-                && !string.IsNullOrEmpty(c.ResourceId))
-            .OrderByDescending(c => c.Date)
-            .ToListAsync(ct);
+        var resourceActivity = await _queries.GetResourceUsesAsync(userProfileId, ct);
         var recentActivity = resourceActivity
             .Where(c => c.Date >= today.AddDays(-ResourceFreshnessLookbackDays))
             .ToList();
@@ -430,14 +452,14 @@ public class DeterministicPlanBuilder
 
         // Build resource usage map
         var resourceLastUsed = resourceActivity
-            .GroupBy(a => a.ResourceId!)
+            .GroupBy(a => a.ResourceId)
             .ToDictionary(
                 g => g.Key,
                 g => g.Max(a => a.Date.Date)
             );
         var resourceRecentUsageDays = recentActivity
             .Where(a => a.Date >= today.AddDays(-7))
-            .GroupBy(a => a.ResourceId!)
+            .GroupBy(a => a.ResourceId)
             .ToDictionary(
                 g => g.Key,
                 g => g.Select(a => a.Date.Date).Distinct().Count());
@@ -446,13 +468,7 @@ public class DeterministicPlanBuilder
         var resources = await _resourceRepo.GetResourcesInTargetLanguageAsync(userProfileId, cancellationToken: ct);
 
         // Only the learner's own words in the target language count (the one ownership rule).
-        var words = db.VocabularyWords.InLanguage(language);
-        var vocabularyCounts = await db.ResourceVocabularyMappings
-            .Where(rvm => words.Any(word => word.Id == rvm.VocabularyWordId
-                && word.UserProfileId == userProfileId))
-            .GroupBy(rvm => rvm.ResourceId)
-            .Select(g => new { ResourceId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.ResourceId, x => x.Count, ct);
+        var vocabularyCounts = await _queries.GetResourceVocabularyCountsAsync(userProfileId, language, ct);
 
         // Filter and score resources
         var candidates = resources
@@ -587,17 +603,8 @@ public class DeterministicPlanBuilder
         string? language,
         CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
         // Try to find skill from recent activity with this resource
-        var recentSkill = await db.DailyPlanCompletions
-            .Where(c => c.UserProfileId == userProfileId
-                && c.ResourceId == resource.Id
-                && !string.IsNullOrEmpty(c.SkillId))
-            .OrderByDescending(c => c.Date)
-            .Select(c => c.SkillId!)
-            .FirstOrDefaultAsync(ct);
+        var recentSkill = await _queries.GetLatestSkillIdAsync(userProfileId, resource.Id, ct);
 
         if (!string.IsNullOrEmpty(recentSkill))
         {
@@ -614,12 +621,7 @@ public class DeterministicPlanBuilder
         }
 
         // Fallback: Use most recently practiced skill overall (still user-scoped)
-        var fallbackSkill = await db.DailyPlanCompletions
-            .Where(c => c.UserProfileId == userProfileId
-                && !string.IsNullOrEmpty(c.SkillId))
-            .OrderByDescending(c => c.Date)
-            .Select(c => c.SkillId!)
-            .FirstOrDefaultAsync(ct);
+        var fallbackSkill = await _queries.GetLatestSkillIdAsync(userProfileId, resourceId: null, ct);
 
         if (!string.IsNullOrEmpty(fallbackSkill))
         {
@@ -682,22 +684,12 @@ public class DeterministicPlanBuilder
         var lowEnergy = constraints?.EnergyLevel == PlanEnergyLevel.Low;
         var blockMinutes = lowEnergy ? LowEnergyBlockMinutes : StandardBlockMinutes;
 
-        // Get recent activity types to ensure variety
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
+        // Get recent activity types to ensure variety.
         // Exclude today's completions so that completing an activity doesn't change what gets selected on regeneration
-        var recentActivityTypes = await db.DailyPlanCompletions
-            .Where(c => c.UserProfileId == userProfileId
-                && c.Date >= today.AddDays(-3) && c.Date < today)
-            .Select(c => c.ActivityType)
-            .ToListAsync(ct);
+        var recentActivityTypes = await _queries.GetActivityTypesAsync(
+            userProfileId, today.AddDays(-3), today, ct);
 
-        var yesterdayActivityList = await db.DailyPlanCompletions
-            .Where(c => c.UserProfileId == userProfileId
-                && c.Date == today.AddDays(-1))
-            .Select(c => c.ActivityType)
-            .ToListAsync(ct);
+        var yesterdayActivityList = await _queries.GetActivityTypesOnAsync(userProfileId, today.AddDays(-1), ct);
         var yesterdayActivities = yesterdayActivityList.ToHashSet();
 
         // STEP 1: Vocab review (if needed)
@@ -821,14 +813,8 @@ public class DeterministicPlanBuilder
         int limit = MaxDueVocabularyWords)
     {
         var ids = wordIds.Distinct(StringComparer.Ordinal).ToList();
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         // A word kept from another language's plan is not studied in this one.
-        var owned = await db.VocabularyWords
-            .InLanguage(language)
-            .Where(w => w.UserProfileId == userProfileId && ids.Contains(w.Id))
-            .Select(w => w.Id)
-            .ToListAsync(ct);
+        var owned = await _queries.GetOwnedWordIdsAsync(userProfileId, language, ids, ct);
         var ownedSet = owned.ToHashSet(StringComparer.Ordinal);
         return ids.Where(ownedSet.Contains).Take(limit).ToList();
     }
@@ -938,15 +924,9 @@ public class DeterministicPlanBuilder
     {
         // Check if NumberDrill is due (any NumberMasteryProgress row with DueDate <= tomorrow).
         // Number Drill drills Korean numbers, so only a Korean plan offers it.
-        // Resolve scoped ApplicationDbContext from a service scope (this class is registered Singleton).
         var tomorrow = today.AddDays(1);
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var numbersDue = TargetLanguageScope.Matches(language, "Korean")
-            && await db.NumberMasteryProgresses
-            .AnyAsync(p =>
-                p.UserProfileId == userProfileId
-                && p.DueDate <= tomorrow, ct);
+            && await _queries.AnyNumbersDueAsync(userProfileId, tomorrow, ct);
         
         if (numbersDue)
         {

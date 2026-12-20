@@ -147,6 +147,8 @@ public sealed class NativeProfileBootstrapTests
                 options.UseSqlite($"Data Source={Path.Combine(_folder, "profile.sqlite")};Pooling=False"));
             services.AddSingleton<ISyncService, NoOpSyncService>();
             services.AddSingleton<UserProfileRepository>();
+            services.AddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp =>
+                sp.GetRequiredService<UserProfileRepository>());
             services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
             services.AddHttpClient("AuthClient", client =>
                 client.BaseAddress = new Uri("https://api.example.invalid/"))

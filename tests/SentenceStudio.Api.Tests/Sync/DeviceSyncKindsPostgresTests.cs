@@ -1,0 +1,566 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Api.Sync.V2;
+using SentenceStudio.Api.Tests.AppOperations;
+using SentenceStudio.Contracts.Sync;
+using SentenceStudio.Data;
+using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Models.Numbers;
+
+namespace SentenceStudio.Api.Tests.Sync;
+
+/// <summary>
+/// The device sync change kinds that touch words, resources, phrase parts, history and the
+/// profile (docs/sync-contract.md, "Change kinds"), on PostgreSQL with the sync migrations
+/// applied. Skips without a scratch server (<c>APP_OPERATION_PG_TEST_CONNECTION</c>).
+/// </summary>
+public sealed class DeviceSyncKindsPostgresTests
+{
+    private static readonly DateTime Monday = new(2026, 11, 9, 8, 0, 0, DateTimeKind.Utc);
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_new_word_and_its_link_arrive_together_and_never_on_another_learners_resource()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_wordcreate");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (resourceA, resourceB, smartA) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await using (var db = harness.NewContext())
+        {
+            db.LearningResources.AddRange(
+                new LearningResource { Id = resourceA, UserProfileId = a, Title = "A", CreatedAt = Monday, UpdatedAt = Monday },
+                new LearningResource { Id = resourceB, UserProfileId = b, Title = "B", CreatedAt = Monday, UpdatedAt = Monday },
+                new LearningResource { Id = smartA, UserProfileId = a, Title = "Daily", IsSmartResource = true, SmartResourceType = "DailyReview", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var (word, other, smart) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(word, Fields(new { TargetLanguageTerm = "사과", NativeLanguageTerm = "apple", LexicalUnitType = 1 }), [resourceA])),
+            Change("2", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(other, Fields(new { TargetLanguageTerm = "배" }), [resourceB])),
+            Change("3", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(smart, Fields(new { TargetLanguageTerm = "감" }), [smartA])),
+            Change("4", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(Guid.NewGuid().ToString(), Fields(new { UserProfileId = b }))));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        // The refused word never reached the server: the device is told to drop it and its link.
+        response.Results[1].Rows.Should().BeEquivalentTo(new[]
+        {
+            new SyncPulledRow("VocabularyWord", other, null),
+            new SyncPulledRow("ResourceVocabularyMapping", SyncIds.ResourceLink(resourceB, other), null),
+        });
+
+        await using var check = harness.NewContext();
+        var stored = await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == word);
+        stored.UserProfileId.Should().Be(a);
+        stored.TargetLanguageTerm.Should().Be("사과");
+        stored.CreatedAt.ToUniversalTime().Should().Be(Monday);
+        (await check.ResourceVocabularyMappings.SingleAsync(m => m.VocabularyWordId == word))
+            .Should().Match<ResourceVocabularyMapping>(m => m.ResourceId == resourceA && m.Id == SyncIds.ResourceLink(resourceA, word));
+        (await check.VocabularyWords.AnyAsync(w => w.Id == other || w.Id == smart)).Should().BeFalse();
+        (await check.ResourceVocabularyMappings.AnyAsync(m => m.ResourceId == resourceB || m.ResourceId == smartA)).Should().BeFalse();
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Two_devices_edits_of_different_fields_both_stand_and_the_later_edit_of_one_field_wins()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_wordmerge");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var word = await SeedWordAsync(harness, a, "사과", "apple");
+        var wordB = await SeedWordAsync(harness, b, "배", "pear");
+
+        // Device 1 changed the meaning at 10:00, device 2 the tags at 9:00 and the meaning at 9:30; 2 sends last.
+        var first = await PushAsync(harness, a, Change("1", SyncChangeKinds.VocabularyUpdate,
+            new SyncFieldsUpdate(word, Fields(new { NativeLanguageTerm = "an apple" }), Fields(new { NativeLanguageTerm = "apple" })),
+            Monday.AddHours(2)));
+        var second = await PushAsync(harness, a,
+            Change("2", SyncChangeKinds.VocabularyUpdate,
+                new SyncFieldsUpdate(word, Fields(new { Tags = "fruit" }), Fields(new { Tags = (string?)null })), Monday.AddHours(1)),
+            Change("3", SyncChangeKinds.VocabularyUpdate,
+                new SyncFieldsUpdate(word, Fields(new { NativeLanguageTerm = "apples" }), Fields(new { NativeLanguageTerm = "apple" })),
+                Monday.AddHours(1.5)),
+            Change("4", SyncChangeKinds.VocabularyUpdate, new SyncFieldsUpdate(wordB, Fields(new { Tags = "taken" }))),
+            Change("5", SyncChangeKinds.VocabularyUpdate, new SyncFieldsUpdate(word, Fields(new { UserProfileId = b }))));
+
+        first.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        second.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        // The older edit of the meaning lost: the device gets the server's word back.
+        second.Results[1].Rows!.Single().Row!.Value.GetProperty("NativeLanguageTerm").GetString().Should().Be("an apple");
+
+        await using var check = harness.NewContext();
+        var stored = await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == word);
+        stored.NativeLanguageTerm.Should().Be("an apple");
+        stored.Tags.Should().Be("fruit");
+        stored.UserProfileId.Should().Be(a);
+        stored.UpdatedAt.ToUniversalTime().Should().Be(Monday.AddHours(2));
+        (await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == wordB)).Tags.Should().BeNull();
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_deleted_word_is_hidden_with_its_pairs_and_keeps_its_answers()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_worddelete");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (word, partner, phrase) = (await SeedWordAsync(harness, a, "사과", "apple"),
+            await SeedWordAsync(harness, a, "사고", "accident"), await SeedWordAsync(harness, a, "사과를", "apple (object)"));
+        var wordB = await SeedWordAsync(harness, b, "배", "pear");
+        var resource = Guid.NewGuid().ToString();
+        var pair = SyncIds.MinimalPair(a, word, partner);
+        await using (var db = harness.NewContext())
+        {
+            db.LearningResources.Add(new LearningResource { Id = resource, UserProfileId = a, Title = "A", CreatedAt = Monday, UpdatedAt = Monday });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { Id = Guid.NewGuid().ToString(), ResourceId = resource, VocabularyWordId = word });
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = Guid.NewGuid().ToString(), PhraseWordId = phrase, ConstituentWordId = word, CreatedAt = Monday });
+            db.MinimalPairs.Add(new MinimalPair { Id = pair, UserId = a, VocabularyWordAId = word, VocabularyWordBId = partner, CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        (await PushAsync(harness, a, Attempt("0", word))).Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        var position = (await PullAllAsync(harness, a, 0)).Position;
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(word), Monday.AddHours(1)),
+            Change("2", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(wordB), Monday.AddHours(1)),
+            // A later edit of a deleted word does not bring it back.
+            Change("3", SyncChangeKinds.VocabularyUpdate, new SyncFieldsUpdate(word, Fields(new { Tags = "x" })), Monday.AddHours(2)),
+            Change("4", SyncChangeKinds.ResourceLink, new SyncResourceLinks(resource, [word]), Monday.AddHours(2)));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused);
+
+        await using (var check = harness.NewContext())
+        {
+            (await check.VocabularyWords.AnyAsync(w => w.Id == word)).Should().BeTrue("the word is hidden, not erased");
+            (await check.VocabularyWords.AnyAsync(w => w.Id == wordB)).Should().BeTrue();
+            (await check.VocabularyProgresses.CountAsync(p => p.VocabularyWordId == word)).Should().Be(1);
+            var progressId = await check.VocabularyProgresses.Where(p => p.VocabularyWordId == word).Select(p => p.Id).SingleAsync();
+            (await check.VocabularyLearningContexts.CountAsync(c => c.VocabularyProgressId == progressId)).Should().Be(1);
+            (await check.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == word)).Should().BeFalse();
+            (await check.PhraseConstituents.AnyAsync(p => p.ConstituentWordId == word)).Should().BeFalse();
+            (await check.MinimalPairs.AnyAsync(p => p.Id == pair)).Should().BeTrue();
+        }
+
+        // Devices hear of the word and its pair as removed, and a full copy leaves them out.
+        var next = await PullAllAsync(harness, a, position);
+        next.Rows.Should().ContainEquivalentOf(new SyncPulledRow("VocabularyWord", word, null));
+        next.Rows.Should().ContainEquivalentOf(new SyncPulledRow("MinimalPair", pair, null));
+        var full = await PullAllAsync(harness, a, 0);
+        full.Rows.Should().NotContain(row => row.Id == word || row.Id == pair);
+        full.Rows.Should().Contain(row => row.Table == "VocabularyProgress"
+            && row.Row!.Value.GetProperty("VocabularyWordId").GetString() == word);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_merge_runs_the_webs_merge_and_a_mark_sets_progress_as_the_web_does()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_wordmerge2");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (keeper, copy) = (await SeedWordAsync(harness, a, "사과", "apple"), await SeedWordAsync(harness, a, "사과", "apple"));
+        var wordB = await SeedWordAsync(harness, b, "배", "pear");
+        (await PushAsync(harness, a, Attempt("0", copy))).Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy])),
+            Change("2", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [wordB])),
+            Change("3", SyncChangeKinds.VocabularyMark, new SyncVocabularyMark([keeper], SyncVocabularyMarks.Known)),
+            Change("4", SyncChangeKinds.VocabularyMark, new SyncVocabularyMark([wordB], SyncVocabularyMarks.Known)),
+            Change("5", SyncChangeKinds.VocabularyMark, new SyncVocabularyMark([keeper], "forget")));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Applied, SyncPushStatus.Refused,
+            SyncPushStatus.Refused);
+        response.Results[1].Rows.Should().Contain(row => row.Id == keeper && row.Row != null);
+        response.Results[1].Rows.Should().ContainEquivalentOf(new SyncPulledRow("VocabularyWord", wordB, null));
+
+        await using var check = harness.NewContext();
+        (await check.VocabularyWords.AnyAsync(w => w.Id == copy)).Should().BeFalse();
+        var progress = await check.VocabularyProgresses.AsNoTracking().SingleAsync(p => p.VocabularyWordId == keeper);
+        progress.UserId.Should().Be(a);
+        progress.TotalAttempts.Should().Be(1, "the copy's answer moved to the keeper");
+        VocabularyKnownRule.IsKnown(progress, LearningMode.LearnerLed).Should().BeTrue();
+        (await check.VocabularyProgresses.AnyAsync(p => p.VocabularyWordId == wordB)).Should().BeFalse();
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_resource_arrives_with_its_words_smart_resources_stay_the_servers_and_a_delete_keeps_the_words()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_resource");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var existing = await SeedWordAsync(harness, a, "물", "water");
+        var smart = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.LearningResources.Add(new LearningResource { Id = smart, UserProfileId = a, Title = "Daily", IsSmartResource = true, SmartResourceType = "DailyReview", CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var (resource, newWord) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+
+        var created = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.ResourceCreate, new SyncResourceCreate(resource, Fields(new { Title = "Fruit", Language = "Korean" }),
+                [new SyncVocabularyCreate(newWord, Fields(new { TargetLanguageTerm = "사과", NativeLanguageTerm = "apple" }))], [existing])),
+            Change("2", SyncChangeKinds.ResourceCreate, new SyncResourceCreate(Guid.NewGuid().ToString(), Fields(new { Title = "Mine", IsSmartResource = true }))),
+            Change("3", SyncChangeKinds.ResourceLink, new SyncResourceLinks(smart, [existing])),
+            Change("4", SyncChangeKinds.RowUpsert, new SyncRowUpsert("LearningResource", smart, Fields(new { Title = "Renamed" }))),
+            Change("5", SyncChangeKinds.ResourceDelete, new SyncResourceDelete(smart)));
+
+        created.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused, SyncPushStatus.Refused,
+            SyncPushStatus.Refused);
+
+        await using (var check = harness.NewContext())
+        {
+            (await check.LearningResources.AsNoTracking().SingleAsync(r => r.Id == resource))
+                .Should().Match<LearningResource>(r => r.UserProfileId == a && r.Title == "Fruit" && !r.IsSmartResource);
+            (await check.ResourceVocabularyMappings.Where(m => m.ResourceId == resource).Select(m => m.VocabularyWordId).ToListAsync())
+                .Should().BeEquivalentTo(newWord, existing);
+            (await check.LearningResources.AsNoTracking().SingleAsync(r => r.Id == smart)).Title.Should().Be("Daily");
+            (await check.ResourceVocabularyMappings.AnyAsync(m => m.ResourceId == smart)).Should().BeFalse();
+        }
+
+        // Unlink, then delete: the words and the resource's history stay, the resource and links go.
+        var removed = await PushAsync(harness, a,
+            Change("6", SyncChangeKinds.ResourceUnlink, new SyncResourceLinks(resource, [existing]), Monday.AddHours(1)),
+            Change("7", SyncChangeKinds.ResourceDelete, new SyncResourceDelete(resource), DateTime.UtcNow.AddMinutes(1)));
+        removed.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied);
+        await using (var check = harness.NewContext())
+        {
+            (await check.LearningResources.AnyAsync(r => r.Id == resource)).Should().BeFalse();
+            (await check.ResourceVocabularyMappings.AnyAsync(m => m.ResourceId == resource)).Should().BeFalse();
+            (await check.VocabularyWords.CountAsync(w => w.Id == newWord || w.Id == existing)).Should().Be(2);
+        }
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_phrases_parts_are_replaced_with_the_learners_own_words_only()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_phrase");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (phrase, i, topic, wordB) = (await SeedWordAsync(harness, a, "나는", "I (topic)"), await SeedWordAsync(harness, a, "나", "I"),
+            await SeedWordAsync(harness, a, "는", "topic"), await SeedWordAsync(harness, b, "너", "you"));
+        await using (var db = harness.NewContext())
+        {
+            db.PhraseConstituents.Add(new PhraseConstituent { Id = Guid.NewGuid().ToString(), PhraseWordId = phrase, ConstituentWordId = topic, CreatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.PhraseSetParts, new SyncPhraseParts(phrase, [i])),
+            Change("2", SyncChangeKinds.PhraseSetParts, new SyncPhraseParts(phrase, [i, wordB])));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Refused);
+        response.Results[1].Rows!.Select(row => row.Id).Should().Contain(SyncIds.PhrasePart(phrase, i));
+        await using var check = harness.NewContext();
+        (await check.PhraseConstituents.Where(p => p.PhraseWordId == phrase).Select(p => p.Id + "|" + p.ConstituentWordId).ToListAsync())
+            .Should().Equal($"{SyncIds.PhrasePart(phrase, i)}|{i}");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task History_is_kept_once_a_number_answer_moves_mastery_and_a_pair_answer_needs_the_learners_pair()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_history");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (wordA, wordA2, wordB, wordB2) = (await SeedWordAsync(harness, a, "발", "foot"), await SeedWordAsync(harness, a, "팔", "arm"),
+            await SeedWordAsync(harness, b, "발", "foot"), await SeedWordAsync(harness, b, "팔", "arm"));
+        var (pairA, pairB) = (SyncIds.MinimalPair(a, wordA, wordA2), SyncIds.MinimalPair(b, wordB, wordB2));
+        var (sessionA, attempt) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await using (var db = harness.NewContext())
+        {
+            db.MinimalPairs.AddRange(
+                new MinimalPair { Id = pairA, UserId = a, VocabularyWordAId = wordA, VocabularyWordBId = wordA2, CreatedAt = Monday, UpdatedAt = Monday },
+                new MinimalPair { Id = pairB, UserId = b, VocabularyWordAId = wordB, VocabularyWordBId = wordB2, CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+        var number = new
+        {
+            LanguageCode = "ko", ContextCode = "age", SubModeCode = "Listen", System = nameof(NumberSystem.Native), Bucket = "1-10",
+            PromptValue = "3", ExpectedAnswer = "셋", UserAnswer = "셋", IsCorrect = true, LatencyMs = 2000, AttemptedAt = Monday,
+        };
+        PairAnswer pairAnswer(string session, string pair, string prompt) =>
+            new(session, pair, prompt, prompt, true, 1, Monday);
+
+        var request = new[]
+        {
+            Change("1", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("NumberAttempt", attempt, Fields(number))),
+            Change("2", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("NumberAttempt", attempt, Fields(number))),
+            Change("3", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPairSession", sessionA,
+                Fields(new { Mode = "Listen", StartedAt = Monday, CreatedAt = Monday, UpdatedAt = Monday }))),
+            Change("4", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("MinimalPairAttempt", Guid.NewGuid().ToString(),
+                Fields(pairAnswer(sessionA, pairA, wordA)))),
+            Change("5", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("MinimalPairAttempt", Guid.NewGuid().ToString(),
+                Fields(pairAnswer(sessionA, pairB, wordB)))),
+            Change("6", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("NumberMasteryProgress", Guid.NewGuid().ToString(), Fields(new { }))),
+        };
+        var response = await PushAsync(harness, a, request);
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Applied,
+            SyncPushStatus.Refused, SyncPushStatus.Refused);
+
+        await using var check = harness.NewContext();
+        (await check.NumberAttempts.CountAsync(row => row.Id == attempt && row.UserProfileId == a)).Should().Be(1);
+        var mastery = await check.NumberMasteryProgresses.AsNoTracking().SingleAsync(row => row.UserProfileId == a);
+        mastery.Should().Match<NumberMasteryProgress>(row => row.TotalCount == 1 && row.CorrectCount == 1
+            && row.LastReviewed == Monday && row.Interval == 6);
+        (await check.MinimalPairAttempts.CountAsync(row => row.UserId == a)).Should().Be(1);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_profile_edit_merges_field_by_field_and_never_touches_the_sign_in_email()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_profile");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.ProfileUpdate, new SyncFieldsUpdate(a, Fields(new { VocabQuizShowTextWithPhoto = true })), Monday.AddHours(2)),
+            Change("2", SyncChangeKinds.ProfileUpdate, new SyncFieldsUpdate(a, Fields(new { VocabQuizShowTextWithPhoto = false, Name = "Ann" })), Monday.AddHours(1)),
+            Change("3", SyncChangeKinds.ProfileUpdate, new SyncFieldsUpdate(a, Fields(new { Email = "x@example.invalid" }))),
+            Change("4", SyncChangeKinds.ProfileUpdate, new SyncFieldsUpdate(b, Fields(new { Name = "taken" }))));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        await using var check = harness.NewContext();
+        var profile = await check.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == a);
+        profile.VocabQuizShowTextWithPhoto.Should().BeTrue("the older edit of that field lost");
+        profile.Name.Should().Be("Ann");
+        profile.Email.Should().BeNull();
+        (await check.UserProfiles.AsNoTracking().SingleAsync(p => p.Id == b)).Name.Should().Be("B");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_deleted_minimal_pair_is_hidden_and_its_answers_stay()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_pairdelete");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (wordA, wordA2) = (await SeedWordAsync(harness, a, "발", "foot"), await SeedWordAsync(harness, a, "팔", "arm"));
+        var pair = SyncIds.MinimalPair(a, wordA, wordA2);
+
+        var made = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPair", pair,
+                Fields(new { VocabularyWordAId = wordA, VocabularyWordBId = wordA2, CreatedAt = Monday, UpdatedAt = Monday }))),
+            Change("2", SyncChangeKinds.RowDelete, new SyncRowDelete("MinimalPair", pair), Monday.AddHours(1)),
+            Change("3", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPair", pair,
+                Fields(new { ContrastLabel = "ㅂ/ㅍ", UpdatedAt = Monday.AddHours(2) }))));
+
+        made.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused);
+        made.Results[2].Current.Should().BeEquivalentTo(new SyncPulledRow("MinimalPair", pair, null));
+        await using var check = harness.NewContext();
+        (await check.MinimalPairs.AsNoTracking().SingleAsync(p => p.Id == pair)).ContrastLabel.Should().BeNull();
+        (await PullAllAsync(harness, a, 0)).Rows.Should().NotContain(row => row.Id == pair);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_deleted_minimal_pair_made_again_comes_back_with_its_answers()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_pairagain");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (wordA, wordA2) = (await SeedWordAsync(harness, a, "발", "foot"), await SeedWordAsync(harness, a, "팔", "arm"));
+        var pair = SyncIds.MinimalPair(a, wordA, wordA2);
+        object Made(DateTime at) => new { VocabularyWordAId = wordA, VocabularyWordBId = wordA2, CreatedAt = at, UpdatedAt = at };
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPair", pair, Fields(Made(Monday)))),
+            Change("2", SyncChangeKinds.RowDelete, new SyncRowDelete("MinimalPair", pair), Monday.AddHours(1)),
+            // A copy made before the delete, arriving late, does not bring it back.
+            Change("3", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPair", pair, Fields(Made(Monday.AddMinutes(30))))),
+            // The learner making the pair again afterwards does.
+            Change("4", SyncChangeKinds.RowUpsert, new SyncRowUpsert("MinimalPair", pair, Fields(Made(Monday.AddHours(2))))));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Applied);
+        (await PullAllAsync(harness, a, 0)).Rows.Should().Contain(row => row.Id == pair && row.Row != null);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_number_answer_corrected_after_it_was_sent_moves_the_servers_mastery_once()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_numbercorrect");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (first, second) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        object Number(bool correct, DateTime at) => new
+        {
+            LanguageCode = "ko", ContextCode = "age", SubModeCode = "Listen", System = nameof(NumberSystem.Native), Bucket = "1-10",
+            PromptValue = "3", ExpectedAnswer = "셋", UserAnswer = "섯", IsCorrect = correct, LatencyMs = 2000, AttemptedAt = at,
+        };
+        // Sent in the reverse of the order they were made: the mastery is the same.
+        (await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("NumberAttempt", second, Fields(Number(true, Monday.AddMinutes(1))))),
+            Change("2", SyncChangeKinds.HistoryAdd, new SyncHistoryAdd("NumberAttempt", first, Fields(Number(false, Monday))))))
+            .Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+
+        var correction = Change("3", SyncChangeKinds.HistoryCorrect, new SyncHistoryCorrect("NumberAttempt", first));
+        var response = await PushAsync(harness, a, correction,
+            Change("4", SyncChangeKinds.HistoryCorrect, new SyncHistoryCorrect("NumberAttempt", first)),
+            Change("5", SyncChangeKinds.HistoryCorrect, new SyncHistoryCorrect("NumberAttempt", Guid.NewGuid().ToString())));
+        var otherLearner = await PushAsync(harness, b,
+            Change("6", SyncChangeKinds.HistoryCorrect, new SyncHistoryCorrect("NumberAttempt", first)));
+
+        response.Results.Select(result => result.Status).Should().Equal(
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused);
+        otherLearner.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        await using var check = harness.NewContext();
+        (await check.NumberAttempts.AsNoTracking().SingleAsync(row => row.Id == first)).IsCorrect.Should().BeTrue();
+        var mastery = await check.NumberMasteryProgresses.AsNoTracking().SingleAsync(row => row.UserProfileId == a);
+        var expected = SentenceStudio.Services.Numbers.NumberMasteryFold.NewProgress(a, "ko", "age", null,
+            NumberSystem.Native, "1-10", Monday);
+        SentenceStudio.Services.Numbers.NumberMasteryFold.Apply(expected, true, 2000, Monday);
+        SentenceStudio.Services.Numbers.NumberMasteryFold.Apply(expected, true, 2000, Monday.AddMinutes(1));
+        mastery.Should().Match<NumberMasteryProgress>(row => row.TotalCount == 2 && row.CorrectCount == 2
+            && row.Interval == expected.Interval && row.Repetitions == expected.Repetitions);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task An_answer_made_offline_on_a_word_merged_away_counts_for_the_word_kept()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_mergedanswer");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (keeper, copy, later) = (await SeedWordAsync(harness, a, "사과", "apple"), await SeedWordAsync(harness, a, "사과", "apple"),
+            await SeedWordAsync(harness, a, "사과", "an apple"));
+        (await PushAsync(harness, a, Change("1", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(copy, [later]))))
+            .Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        // Then the word the first merge kept is merged too: answers on either copy reach the last keeper.
+        (await PushAsync(harness, a, Change("2", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy]))))
+            .Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        var response = await PushAsync(harness, a, Attempt("3", copy), Attempt("4", later));
+        var otherLearner = await PushAsync(harness, b, Attempt("5", copy));
+
+        response.Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+        otherLearner.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        await using var check = harness.NewContext();
+        (await check.VocabularyProgresses.AsNoTracking().SingleAsync(p => p.VocabularyWordId == keeper && p.UserId == a))
+            .TotalAttempts.Should().Be(2);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_refused_word_delete_gives_the_device_back_its_links_and_pairs()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_deleterefused");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (word, partner) = (await SeedWordAsync(harness, a, "발", "foot"), await SeedWordAsync(harness, a, "팔", "arm"));
+        var resource = Guid.NewGuid().ToString();
+        var pair = SyncIds.MinimalPair(a, word, partner);
+        await using (var db = harness.NewContext())
+        {
+            db.LearningResources.Add(new LearningResource { Id = resource, UserProfileId = a, Title = "A", CreatedAt = Monday, UpdatedAt = Monday });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { Id = SyncIds.ResourceLink(resource, word), ResourceId = resource, VocabularyWordId = word });
+            db.MinimalPairs.Add(new MinimalPair { Id = pair, UserId = a, VocabularyWordAId = word, VocabularyWordBId = partner, CreatedAt = Monday, UpdatedAt = Monday });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a,
+            Change("1", SyncChangeKinds.VocabularyUpdate, new SyncFieldsUpdate(word, Fields(new { Tags = "body" })), Monday.AddHours(2)),
+            Change("2", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(word), Monday.AddHours(1)));
+
+        response.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Refused);
+        var rows = response.Results[1].Rows!;
+        rows.Should().Contain(row => row.Table == "VocabularyWord" && row.Id == word && row.Row != null);
+        rows.Should().Contain(row => row.Table == "ResourceVocabularyMapping" && row.Id == SyncIds.ResourceLink(resource, word));
+        rows.Should().Contain(row => row.Table == "MinimalPair" && row.Id == pair && row.Row != null);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task An_older_lookup_is_refused_but_its_earlier_first_time_is_kept()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_lookupfirst");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var id = "lk:" + Guid.NewGuid().ToString("N");
+        await using (var db = harness.NewContext())
+        {
+            db.VocabularyLookups.Add(new VocabularyLookup
+            {
+                Id = id, UserProfileId = a, Text = "사과", Translation = "apple", Language = "Korean", Activity = "Reading",
+                FirstLookedUpAt = Monday.AddDays(1), LastLookedUpAt = Monday.AddDays(2),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PushAsync(harness, a, Change("1", SyncChangeKinds.RowUpsert, new SyncRowUpsert("VocabularyLookup", id,
+            Fields(new { Translation = "an apple", FirstLookedUpAt = Monday, LastLookedUpAt = Monday }))));
+
+        response.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
+        response.Results.Single().Current!.Row!.Value.GetProperty("FirstLookedUpAt").GetDateTime().ToUniversalTime()
+            .Should().Be(Monday);
+        await using var check = harness.NewContext();
+        var stored = await check.VocabularyLookups.AsNoTracking().SingleAsync(row => row.Id == id);
+        stored.FirstLookedUpAt.ToUniversalTime().Should().Be(Monday);
+        stored.LastLookedUpAt.ToUniversalTime().Should().Be(Monday.AddDays(2));
+        stored.Translation.Should().Be("apple");
+    }
+
+    private sealed record PairAnswer(string SessionId, string PairId, string PromptWordId, string SelectedWordId,
+        bool IsCorrect, int SequenceNumber, DateTime CreatedAt);
+
+    private static async Task SeedProfilesAsync(ApplicationOperationPostgresHarness harness, string a, string b)
+    {
+        await using var db = harness.NewContext();
+        db.UserProfiles.Add(new UserProfile { Id = a, Name = "A", TargetLanguage = "Korean", NativeLanguage = "English", CreatedAt = Monday });
+        db.UserProfiles.Add(new UserProfile { Id = b, Name = "B", TargetLanguage = "Korean", NativeLanguage = "English", CreatedAt = Monday });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<string> SeedWordAsync(ApplicationOperationPostgresHarness harness, string owner,
+        string target, string native)
+    {
+        await using var db = harness.NewContext();
+        var word = new VocabularyWord
+        {
+            Id = Guid.NewGuid().ToString(), UserProfileId = owner, TargetLanguageTerm = target,
+            NativeLanguageTerm = native, CreatedAt = Monday, UpdatedAt = Monday,
+        };
+        db.VocabularyWords.Add(word);
+        await db.SaveChangesAsync();
+        return word.Id;
+    }
+
+    private static async Task<SyncPushResponse> PushAsync(ApplicationOperationPostgresHarness harness, string owner,
+        params SyncPushedChange[] changes)
+    {
+        await using var db = harness.NewContext();
+        var resources = new LearningResourceRepository(null!, NullLogger<LearningResourceRepository>.Instance, null!);
+        return await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("device-a", changes),
+            NullLogger.Instance, CancellationToken.None, resources);
+    }
+
+    private static async Task<SyncPullResponse> PullAllAsync(ApplicationOperationPostgresHarness harness, string owner, long position)
+    {
+        var rows = new List<SyncPulledRow>();
+        string? cursor = null;
+        while (true)
+        {
+            await using var db = harness.NewContext();
+            var page = await DeviceSyncEndpoints.PullAsync(db, owner, new SyncPullRequest(position, cursor, 500),
+                CancellationToken.None);
+            rows.AddRange(page.Rows);
+            position = page.Position;
+            cursor = page.Cursor;
+            if (!page.More)
+                return page with { Rows = rows };
+        }
+    }
+
+    private static JsonElement Fields(object fields) => JsonSerializer.SerializeToElement(fields);
+
+    private static SyncPushedChange Change<T>(string id, string kind, T data, DateTime? at = null) =>
+        new($"change-{id}-{Guid.NewGuid():N}", kind, JsonSerializer.SerializeToElement(data, Web), at ?? Monday);
+
+    private static SyncPushedChange Attempt(string id, string word) =>
+        Change(id, SyncChangeKinds.VocabularyAttempt, new SyncVocabularyAttempt(Guid.NewGuid().ToString(), word,
+            "VocabularyQuiz", "Text", true, 1f, null, null, "t", "t", 1200, null, null, Monday));
+}

@@ -138,3 +138,16 @@ public sealed record NativeYouTubeImportRecord(
     string? LearningResourceId,
     DateTime? CreatedAt,
     DateTime? CompletedAt);
+
+/// <summary>
+/// The learner's target language and the video resource write behind YouTube import: EF on the
+/// EF build (<c>EfNativeYouTubeResources</c>), the device database on the device data layer.
+/// </summary>
+public interface INativeYouTubeResources
+{
+    Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken);
+
+    /// <summary>Saves the video resource for <paramref name="owner"/>; the new ID, or null when nothing was saved.</summary>
+    Task<string?> SaveVideoResourceAsync(
+        string owner, SentenceStudio.Shared.Models.LearningResource resource, CancellationToken cancellationToken);
+}

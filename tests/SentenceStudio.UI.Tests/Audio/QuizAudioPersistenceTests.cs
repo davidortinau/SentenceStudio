@@ -201,6 +201,7 @@ public class QuizAudioPersistenceTests
             services.AddSingleton<VocabularyProgressRepository>();
             services.AddSingleton<VocabularyLearningContextRepository>();
             services.AddSingleton<VocabularyProgressService>();
+            services.AddSingleton<IVocabularyProgressService>(sp => sp.GetRequiredService<VocabularyProgressService>());
             services.AddSingleton<ProgressCacheService>();
             services.AddSingleton<ActivitySessionService>();
             fixture._provider = services.BuildServiceProvider();

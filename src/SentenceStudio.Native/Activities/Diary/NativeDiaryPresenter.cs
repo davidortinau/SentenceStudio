@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -20,7 +21,7 @@ namespace SentenceStudio.Native;
 /// </summary>
 public sealed class NativeDiaryPresenter(
     NativeActivityOwner owner,
-    NativeDiaryStore store,
+    INativeDiaryStore store,
     INativeDiaryAi ai,
     IPreferencesService preferences,
     IServiceScopeFactory scopes,
@@ -639,7 +640,7 @@ public sealed class NativeDiaryPresenter(
     private async Task<(string Target, string Native)> LanguagesAsync(string userId)
     {
         using var scope = scopes.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+        var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileStore>()
             .GetByIdAsync(userId);
         return (string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage,
             string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage);

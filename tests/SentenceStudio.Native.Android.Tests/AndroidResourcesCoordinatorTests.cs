@@ -277,7 +277,7 @@ public sealed class AndroidResourcesCoordinatorTests
         }
         var (store, coordinator, _) = Create(study: (userScope, preferences) =>
             new NativeResourceStudyHistory(userScope, preferences,
-                services.GetRequiredService<ResourceStudySummaryService>(),
+                new EfNativeResourceStudySummaries(services.GetRequiredService<ResourceStudySummaryService>()),
                 NullLogger<NativeResourceStudyHistory>.Instance));
         store.Add("r1", "Mine");
         coordinator.OnBrowserAppeared();

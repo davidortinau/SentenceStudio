@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Plain .NET presentation assembly: no MAUI, Comet, platform UI, or platform runtime pack.
-       Its Shared reference resolves the existing net10.0 slice for a net11.0 build.
+       Its Shared reference resolves the plain net11.0 slice.
        That slice still carries ASP.NET Core Identity/PostgreSQL on non-platform TFMs;
        native-head runtime closure needs a separate platform-target proof before shipping. -->
   <PropertyGroup>
@@ -31,6 +31,10 @@
     <ProjectReference Include="../SentenceStudio.AppLib/SentenceStudio.AppLib.csproj" />
     <ProjectReference Include="../SentenceStudio.Shared/SentenceStudio.Shared.csproj" />
     <ProjectReference Include="../SentenceStudio.Contracts/SentenceStudio.Contracts.csproj" />
+    <!-- The device data layer without EF Core (docs/nativeaot-data-plan-2026-12.md); the heads
+         choose it or the EF stores at registration. -->
+    <ProjectReference Include="../SentenceStudio.DeviceData/SentenceStudio.DeviceData.csproj" />
+    <ProjectReference Include="../SentenceStudio.DeviceStores/SentenceStudio.DeviceStores.csproj" />
   </ItemGroup>
 
   <ItemGroup>

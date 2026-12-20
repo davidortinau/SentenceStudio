@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
@@ -19,19 +18,16 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
 {
     private const int CapPerWordPerResource = 2;
 
-    private readonly ApplicationDbContext _db;
-    private readonly ExampleSentenceRepository _exampleSentenceRepository;
+    private readonly SentenceStudio.Data.Stores.ITranscriptHarvestStore _store;
     private readonly IAiService _aiService;
     private readonly ILogger<TranscriptSentenceHarvestService> _logger;
 
     public TranscriptSentenceHarvestService(
-        ApplicationDbContext db,
-        ExampleSentenceRepository exampleSentenceRepository,
+        SentenceStudio.Data.Stores.ITranscriptHarvestStore store,
         IAiService aiService,
         ILogger<TranscriptSentenceHarvestService> logger)
     {
-        _db = db;
-        _exampleSentenceRepository = exampleSentenceRepository;
+        _store = store;
         _aiService = aiService;
         _logger = logger;
     }
@@ -48,8 +44,7 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
             return summary;
         }
 
-        var profile = await _db.UserProfiles.AsNoTracking()
-            .FirstOrDefaultAsync(profile => profile.Id == userId, ct);
+        var profile = await _store.GetProfileAsync(userId, ct);
         var nativeLanguage = string.IsNullOrWhiteSpace(profile?.NativeLanguage)
             ? "English"
             : profile.NativeLanguage;
@@ -57,14 +52,9 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
             ? "Korean"
             : profile.TargetLanguage;
 
-        var resources = await _db.LearningResources.AsNoTracking()
-            .Where(resource => resource.UserProfileId == userId && !string.IsNullOrEmpty(resource.Transcript))
-            .Select(resource => new HarvestResource(
-                resource.Id,
-                resource.Title,
-                resource.Language ?? defaultTargetLanguage,
-                resource.Transcript!))
-            .ToListAsync(ct);
+        var resources = (await _store.ListTranscriptResourcesAsync(userId, ct))
+            .Select(resource => resource with { Language = resource.Language ?? defaultTargetLanguage })
+            .ToList();
 
         for (var resourceIndex = 0; resourceIndex < resources.Count; resourceIndex++)
         {
@@ -76,15 +66,7 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
                 resource.Id,
                 resource.Title));
 
-            var words = await (
-                    from mapping in _db.ResourceVocabularyMappings.AsNoTracking()
-                    join word in _db.VocabularyWords.AsNoTracking() on mapping.VocabularyWordId equals word.Id
-                    where mapping.ResourceId == resource.Id
-                        // Only the learner's own words (the one ownership rule).
-                        && word.UserProfileId == userId
-                    select word)
-                .Distinct()
-                .ToListAsync(ct);
+            var words = await _store.ListResourceWordsAsync(userId, resource.Id, ct);
 
             if (words.Count == 0)
             {
@@ -102,9 +84,7 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
             }
 
             var wordIds = words.Select(word => word.Id).ToList();
-            var existingExamples = await _db.ExampleSentences
-                .Where(example => wordIds.Contains(example.VocabularyWordId))
-                .ToListAsync(ct);
+            var existingExamples = await _store.ListExamplesForWordsAsync(userId, wordIds, ct);
             var existingExamplesByWordId = existingExamples
                 .GroupBy(example => example.VocabularyWordId)
                 .ToDictionary(group => group.Key, group => (IReadOnlyCollection<ExampleSentence>)group.ToList());
@@ -117,7 +97,7 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
                 existingExamplesByWordId.TryGetValue(candidate.Word.Id, out var existingForWord);
                 translations.TryGetValue(candidate.Sentence, out var translation);
 
-                var created = await _exampleSentenceRepository.CreateFromReadingIfNewAsync(
+                var created = await _store.AddReadingSentenceIfNewAsync(
                     candidate.Word,
                     resource.Id,
                     candidate.Sentence,
@@ -329,7 +309,6 @@ public sealed class TranscriptSentenceHarvestService : ITranscriptSentenceHarves
         return translation.Trim();
     }
 
-    private sealed record HarvestResource(string Id, string? Title, string? Language, string Transcript);
     private sealed record HarvestCandidate(VocabularyWord Word, string Sentence);
 }
 

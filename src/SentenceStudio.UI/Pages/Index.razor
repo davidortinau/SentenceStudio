@@ -4,7 +4,6 @@
 @using SentenceStudio.Services.Progress
 @using SentenceStudio.Data
 @using SentenceStudio.Application.Vocabulary
-@using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.WebUtilities
 @implements IAsyncDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
@@ -152,15 +151,15 @@ else
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Index> Logger { get; set; } = default!;
-    [Inject] private LearningResourceRepository ResourceRepo { get; set; } = default!;
-    [Inject] private SkillProfileRepository SkillRepo { get; set; } = default!;
-    [Inject] private VocabularyProgressRepository VocabularyRepo { get; set; } = default!;
-    [Inject] private VideoWatchingService VideoService { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IVocabularyProgressStore VocabularyRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStudyDayStore StudyDay { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext DateContext { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.ISyncService? SyncService { get; set; }
-    [Inject] private UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private SentenceStudio.WebUI.Services.CoachPersona Persona { get; set; } = default!;
@@ -468,11 +467,9 @@ else
             var owner = ResolveActiveProfileId();
             try
             {
-                using var scope = Services.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                languageMenu = await StudyLanguageChoices.ForOwnerAsync(db, owner);
+                languageMenu = await StudyDay.GetLanguageMenuAsync(owner);
                 if (!isNewUser && languageMenu?.Current is { } studied
-                    && !await StudyLanguageChoices.HasStudyContentAsync(db, owner, studied))
+                    && !await StudyDay.HasStudyContentAsync(owner, studied))
                 {
                     isNewUser = true;
                     startLanguage = studied;
@@ -506,17 +503,14 @@ else
         StateHasChanged();
         try
         {
-            var owner = Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            var owner = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
             if (string.IsNullOrWhiteSpace(owner))
             {
                 Logger.LogWarning("The study language was not changed: no signed-in learner.");
                 languageError = Localize["Study_LanguageUnavailable"];
                 return;
             }
-            StudyLanguageMenu? menu;
-            using (var scope = Services.CreateScope())
-                menu = await StudyLanguageChoices.ForOwnerAsync(
-                    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner);
+            var menu = await StudyDay.GetLanguageMenuAsync(owner);
             var chosen = SentenceStudio.Contracts.Profiles.LearnerProfileOptions.NormalizeLanguage(language);
             if (menu is null || !menu.Offers(chosen))
             {
@@ -719,9 +713,7 @@ else
         // The new pack puts its language in the switch for good.
         try
         {
-            using var scope = Services.CreateScope();
-            languageMenu = await StudyLanguageChoices.ForOwnerAsync(
-                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), ResolveActiveProfileId());
+            languageMenu = await StudyDay.GetLanguageMenuAsync(ResolveActiveProfileId());
         }
         catch (Exception ex)
         {
@@ -884,12 +876,10 @@ else
         recentSelfStudy = [];
         if (string.IsNullOrWhiteSpace(owner))
             return;
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         try
         {
             var dayStart = DateTime.SpecifyKind(DateContext.ToUtcMidnight(Today()), DateTimeKind.Utc);
-            var today = await StudyDayData.ReadTodayAsync(db, owner, dayStart);
+            var today = await StudyDay.ReadTodayAsync(owner, dayStart);
             if (ResolveActiveProfileId() == owner)
                 studyToday = today;
         }
@@ -899,7 +889,7 @@ else
         }
         try
         {
-            var recent = await StudyDayData.ReadRecentInTargetLanguageAsync(db, owner, RecentRead);
+            var recent = await StudyDay.ReadRecentInTargetLanguageAsync(owner, RecentRead);
             if (ResolveActiveProfileId() == owner)
                 recentSelfStudy = recent;
         }
@@ -1200,7 +1190,7 @@ else
     // learner's playable videos, or else their recently added videos to pick from.
     private async Task OpenVideoAsync(string owner, IEnumerable<string> preferred)
     {
-        var playable = await StudyVideos.PlayableAsync(ResourceRepo, VideoService, owner);
+        var playable = await StudyVideos.PlayableAsync(ResourceRepo, owner);
         if (ResolveActiveProfileId() != owner)
             return;
         if (StudyVideos.Preferred(preferred, playable) is { } match)
@@ -1220,7 +1210,7 @@ else
         try
         {
             // The picker offered only the learner's own videos; it is checked again as it opens.
-            var playable = await StudyVideos.PlayableAsync(ResourceRepo, VideoService, owner);
+            var playable = await StudyVideos.PlayableAsync(ResourceRepo, owner);
             if (ResolveActiveProfileId() != owner || playable.All(video => video.ResourceId != resourceId))
             {
                 Logger.LogWarning("Video Watching refused a resource that is not the learner's playable video.");
@@ -1321,10 +1311,7 @@ else
     {
         try
         {
-            using var scope = Services.CreateScope();
-            await StudyDayData.RecordSelfStudyAsync(
-                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), owner,
-                selectedResourceIds, selectedSkillId, DateTime.UtcNow);
+            await StudyDay.RecordSelfStudyAsync(owner, selectedResourceIds, selectedSkillId, DateTime.UtcNow);
         }
         catch (Exception ex)
         {
@@ -1337,7 +1324,7 @@ else
         var appStateProfileId = AppState?.CurrentUserProfile?.Id;
         return !string.IsNullOrWhiteSpace(appStateProfileId)
             ? appStateProfileId
-            : Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            : Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
     }
 
     private bool ResetChooseOwnStateIfProfileChanged(string? activeProfileId)

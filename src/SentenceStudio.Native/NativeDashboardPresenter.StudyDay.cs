@@ -20,17 +20,20 @@ public sealed partial class NativeDashboardPresenter
     // Read with the rest of a load. A failure leaves the header's day counts and the Recent
     // list out; the rest of the screen still shows.
     private async Task LoadStudyDayAsync(
-        ApplicationDbContext db, string owner, DateTime dayStartUtc, CancellationToken cancellationToken)
+        NativePlanLease lease, string owner, CancellationToken cancellationToken)
     {
         if (!ShowsBothFocuses)
             return;
         try
         {
-            var today = await StudyDayData.ReadTodayAsync(db, owner, dayStartUtc, cancellationToken);
+            // The target language's words only, like every other count (TargetLanguageScope).
+            var changes = await queries.GetStageChangesSinceAsync(
+                new NativeStudyScope(lease), owner, lease.DayStartUtc, cancellationToken);
             // The owner may have changed while this read: another owner's counts are never kept.
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
-            _studyToday = new(today.Known, today.MovedUp);
+            _studyToday = Today(changes.Select(change =>
+                (change.WordId, change.From, change.To, change.At)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -43,12 +46,14 @@ public sealed partial class NativeDashboardPresenter
         }
         try
         {
+            var language = _targetLanguage ?? string.Empty;
             // More than are shown: the current choice is left out of the list.
-            var rows = await StudyDayData.ReadRecentAsync(db, owner, _targetLanguage, RecentShown + 1, cancellationToken);
+            var rows = await queries.GetRecentSelfStudyAsync(
+                new NativeStudyScope(lease), owner, language, RecentShown + 1, cancellationToken);
             if (!TryCurrentUser(out var current) || current != owner)
                 return;
             _recentSelfStudy = [.. rows.Select(row => new NativeSelfStudyRecent(
-                row.Id, row.ResourceIds, row.SkillId, row.LastStudiedAt))];
+                row.Id, [.. row.ResourceIdList], row.SkillId, row.LastStudiedAt))];
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -85,19 +90,22 @@ public sealed partial class NativeDashboardPresenter
         try
         {
             using var lease = plans.ForOwner(owner);
-            // The same write as every other client's (StudyDayData), so the combination reaches
-            // the owner's Recent list everywhere.
-            var recorded = await StudyDayData.RecordSelfStudyAsync(
-                lease.Database, owner, resources, selection.SkillId, DateTime.UtcNow, cancellationToken);
-            if (recorded is not { } stored)
+            var language = (await queries.GetStudyProfileAsync(new NativeStudyScope(lease), owner, cancellationToken))?.TargetLanguage;
+            if (string.IsNullOrWhiteSpace(language) || !TryCurrentUser(out var current) || current != owner)
                 return;
-            var (entry, language) = stored;
-            if (!TryCurrentUser(out var current) || current != owner || _stateOwner != owner
-                || !string.Equals(language, _targetLanguage?.Trim(), StringComparison.Ordinal))
+            var id = SyncIds.SelfStudyRecent(owner, language, resources, selection.SkillId);
+            var stored = SyncIds.SelfStudyResourceIds(resources);
+            var skill = string.IsNullOrWhiteSpace(selection.SkillId) ? null : selection.SkillId.Trim();
+            var now = DateTime.UtcNow;
+            await queries.RecordSelfStudyAsync(
+                new NativeStudyScope(lease), owner, id, language.Trim(), stored, skill, now, cancellationToken);
+            if (!TryCurrentUser(out current) || current != owner || _stateOwner != owner
+                || !string.Equals(language.Trim(), _targetLanguage?.Trim(), StringComparison.Ordinal))
                 return;
             // The list shows it at once; the next load reads the same from the table.
-            var studied = new NativeSelfStudyRecent(entry.Id, entry.ResourceIds, entry.SkillId, entry.LastStudiedAt);
-            _recentSelfStudy = [studied, .. _recentSelfStudy.Where(recent => recent.Id != entry.Id).Take(RecentShown)];
+            var studied = new NativeSelfStudyRecent(
+                id, [.. stored.Split(',', StringSplitOptions.RemoveEmptyEntries)], skill, now);
+            _recentSelfStudy = [studied, .. _recentSelfStudy.Where(recent => recent.Id != id).Take(RecentShown)];
             SetState(_state, owner);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

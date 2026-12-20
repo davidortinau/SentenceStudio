@@ -160,7 +160,7 @@ internal sealed partial class AndroidSliceShell
         try
         {
             var profile = await _scope.ServiceProvider
-                .GetRequiredService<UserProfileRepository>()
+                .GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>()
                 .GetByIdAsync(owner, cancellationToken);
             if (profile is null)
                 errorKey = "Dashboard_StarterCreateFailed";

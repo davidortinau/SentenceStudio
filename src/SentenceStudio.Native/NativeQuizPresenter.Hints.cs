@@ -37,14 +37,11 @@ public sealed partial class NativeQuizPresenter
             return;
         try
         {
-            using var hintScope = scopes.CreateScope();
-            var hints = await hintScope.ServiceProvider
-                .GetRequiredService<ExampleSentenceRepository>()
-                .GetQuizHintsForWordsAsync(
-                    _launch.UserId, _batch.Select(item => item.Word.Id),
-                    _currentCefr,
-                    VocabQuizSentenceHintPolicy.MaxHintsPerTurn,
-                    cancellationToken);
+            var hints = await quizQueries.GetQuizHintsForWordsAsync(
+                _launch.UserId, _batch.Select(item => item.Word.Id),
+                _currentCefr,
+                VocabQuizSentenceHintPolicy.MaxHintsPerTurn,
+                cancellationToken);
             if (!HasOwner(_launch.UserId))
                 return;
             _sentenceHints = hints.GroupBy(item => item.VocabularyWordId, StringComparer.Ordinal)
@@ -142,17 +139,18 @@ public sealed partial class NativeQuizPresenter
         IReadOnlyList<VocabQuizSentenceHint> hints = [];
         try
         {
-            using var writeScope = scopes.CreateScope();
             // Read again first: the batch load may have failed, or a sentence was added since,
             // and a new one is never written on top of sentences the word has.
-            hints = await writeScope.ServiceProvider.GetRequiredService<ExampleSentenceRepository>()
-                .GetQuizHintsForWordsAsync(
-                    launch.UserId, [word.Id], cefrLevel,
-                    VocabQuizSentenceHintPolicy.MaxHintsPerTurn, cancellationToken);
+            hints = await quizQueries.GetQuizHintsForWordsAsync(
+                launch.UserId, [word.Id], cefrLevel,
+                VocabQuizSentenceHintPolicy.MaxHintsPerTurn, cancellationToken);
             if (hints.Count == 0)
+            {
+                using var writeScope = scopes.CreateScope();
                 hints = [await writeScope.ServiceProvider.GetRequiredService<INativeResourceStore>()
                     .CreateOwnedQuizSentenceHintAsync(
                         launch.UserId, word.Id, language, cefrLevel, cancellationToken)];
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

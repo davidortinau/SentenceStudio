@@ -4,7 +4,7 @@
     Focused unit tests for the shared Blazor UI services and components (SentenceStudio.UI).
 
     Targets net11.0 because SentenceStudio.UI is a net11.0 Razor class library; the existing
-    SentenceStudio.UnitTests project is net10.0 and references only Shared/Sharing, so it cannot
+    SentenceStudio.UnitTests project is net11.0 and references only Shared/Sharing, so it cannot
     reference this assembly.
 
     Runs in CI as its own job in both .github/workflows/ci.yml and .github/workflows/test.yml —
@@ -63,6 +63,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SentenceStudio.UI\SentenceStudio.UI.csproj" />
+    <!-- The MAUI apps' device data composition (Platform/SharedUiDeviceHostTests). -->
+    <ProjectReference Include="..\..\src\SentenceStudio.Native\SentenceStudio.Native.csproj" />
     <!-- WebApp is referenced so the plan-date logging contract can be asserted against the real
          WebAppPlanDateContext rather than a copy of its log statements. -->
     <ProjectReference Include="..\..\src\SentenceStudio.WebApp\SentenceStudio.WebApp.csproj" />

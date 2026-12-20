@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Scriban;
 using SentenceStudio.Native.Adapters;
@@ -28,12 +29,12 @@ public sealed class NativeSceneAi(IServiceProvider services) : INativeSceneAi
         var template = Template.Parse(await reader.ReadToEndAsync(cancellationToken));
         if (template.HasErrors)
             throw new InvalidOperationException($"The source prompt {GradeTemplate} is invalid.");
-        var prompt = await template.RenderAsync(new
+        var prompt = await template.RenderPromptAsync(new PromptModel
         {
-            my_description = description,
-            ai_description = sceneDescription,
-            native_language = nativeLanguage,
-            target_language = targetLanguage
+            ["my_description"] = description,
+            ["ai_description"] = sceneDescription,
+            ["native_language"] = nativeLanguage,
+            ["target_language"] = targetLanguage
         });
         return await gateway.GradeAsync(owner, prompt, cancellationToken);
     }

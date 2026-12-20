@@ -37,7 +37,7 @@ internal sealed partial class AppController
         {
             var provider = _services.Provider;
             _languageSettings = new LanguageSettingsCoordinator(
-                provider.GetRequiredService<UserProfileRepository>(),
+                provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>(),
                 provider.GetRequiredService<DeviceUserScopeProvider>(),
                 provider.GetRequiredService<ILogger<LanguageSettingsCoordinator>>(),
                 provider.GetRequiredService<DeviceStudySettings>(),

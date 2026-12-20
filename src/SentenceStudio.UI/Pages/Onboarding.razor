@@ -1,9 +1,9 @@
 @page "/onboarding"
 @attribute [Authorize]
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
-@inject UserProfileRepository ProfileRepo
-@inject LearningResourceRepository ResourceRepo
-@inject SkillProfileRepository SkillRepo
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
+@inject SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo
+@inject SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo
 @inject NameGenerationService NameGen
 @inject AiService AiService
 @inject IAppState AppState

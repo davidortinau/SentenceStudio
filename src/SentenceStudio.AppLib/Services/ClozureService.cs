@@ -21,13 +21,12 @@ public class ClozureService
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ClozureService> _logger;
     private AiService _aiService;
-    private SkillProfileRepository _skillRepository;
-    private LearningResourceRepository _resourceRepository;
-    private ISyncService? _syncService;
+    private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
+    private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepository;
     private readonly IFileSystemService _fileSystem;
     private readonly IPreferencesService? _preferences;
 
-    private readonly VocabularyProgressService _progressService;
+    private readonly IVocabularyProgressService _progressService;
     private string ActiveUserId => _preferences?.Get("active_profile_id", string.Empty) ?? string.Empty;
 
     public ClozureService(IServiceProvider serviceProvider, ILogger<ClozureService> logger)
@@ -35,12 +34,11 @@ public class ClozureService
         _serviceProvider = serviceProvider;
         _logger = logger;
         _aiService = serviceProvider.GetRequiredService<AiService>();
-        _skillRepository = serviceProvider.GetRequiredService<SkillProfileRepository>();
-        _resourceRepository = serviceProvider.GetRequiredService<LearningResourceRepository>();
-        _syncService = serviceProvider.GetService<ISyncService>();
+        _skillRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
+        _resourceRepository = serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
         _fileSystem = serviceProvider.GetRequiredService<IFileSystemService>();
         _preferences = serviceProvider.GetService<IPreferencesService>();
-        _progressService = serviceProvider.GetRequiredService<VocabularyProgressService>();
+        _progressService = serviceProvider.GetRequiredService<IVocabularyProgressService>();
     }
 
     /// <summary>
@@ -258,7 +256,7 @@ public class ClozureService
         }
 
         // Get user profile for target language
-        var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+        var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         var userProfile = await userProfileRepo.GetAsync();
         string targetLanguage = userProfile?.TargetLanguage ?? "Korean";
 
@@ -294,7 +292,7 @@ public class ClozureService
         }
 
         // Get user's native language and use provided target language or fall back to user profile
-        var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+        var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
         var userProfile = await userProfileRepo.GetAsync();
         string nativeLanguage = userProfile?.NativeLanguage ?? "English";
         targetLanguage = targetLanguage ?? userProfile?.TargetLanguage ?? "Korean";
@@ -435,105 +433,12 @@ public class ClozureService
         return challenges;
     }
 
-    public async Task<string> SaveChallenges(Challenge item)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // Set timestamps
-        if (item.CreatedAt == default)
-            item.CreatedAt = DateTime.UtcNow;
 
-        item.UpdatedAt = DateTime.UtcNow;
 
-        try
-        {
-            if (!string.IsNullOrEmpty(item.Id))
-            {
-                db.Challenges.Update(item);
-            }
-            else
-            {
-                db.Challenges.Add(item);
-            }
 
-            await db.SaveChangesAsync();
 
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error occurred in SaveChallenges");
-        }
-        return item.Id;
-    }
 
-    public async Task<int> SaveGrade(GradeResponse item)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        // Set timestamps
-        if (item.CreatedAt == default)
-            item.CreatedAt = DateTime.UtcNow;
-
-        try
-        {
-            if (item.Id != 0)
-            {
-                db.GradeResponses.Update(item);
-            }
-            else
-            {
-                db.GradeResponses.Add(item);
-            }
-
-            await db.SaveChangesAsync();
-
-            _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error occurred in SaveGrade");
-        }
-
-        return item.Id;
-    }
-
-    public async Task<List<Challenge>> GetChallengesAsync()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Challenges.ToListAsync();
-    }
-
-    public async Task<Challenge?> GetChallengeAsync(string id)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Challenges.Where(c => c.Id == id).FirstOrDefaultAsync();
-    }
-
-    public async Task<List<GradeResponse>> GetGradeResponsesAsync()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.ToListAsync();
-    }
-
-    public async Task<GradeResponse?> GetGradeResponseAsync(int id)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.Where(gr => gr.Id == id).FirstOrDefaultAsync();
-    }
-
-    public async Task<List<GradeResponse>> GetGradeResponsesForChallengeAsync(string challengeId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.GradeResponses.Where(gr => gr.ChallengeID == challengeId).ToListAsync();
-    }
 
     public async Task<GradeResponse> GradeTranslation(string userInput, string originalSentence, string recommendedTranslation)
     {

@@ -30,8 +30,8 @@ namespace SentenceStudio.Services
         /// <c>ConversationChunk</c> directly, so there is no path here that can
         /// read or write another learner's conversation.
         /// </summary>
-        private ConversationRepository Repository =>
-            _serviceProvider.GetRequiredService<ConversationRepository>();
+        private SentenceStudio.Data.Stores.IConversationStore Repository =>
+            _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IConversationStore>();
 
 
         /// <summary>
@@ -53,7 +53,7 @@ namespace SentenceStudio.Services
             // Get target language if not provided
             if (string.IsNullOrEmpty(targetLanguage))
             {
-                var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                 var userProfile = await userProfileRepo.GetAsync();
                 targetLanguage = userProfile?.TargetLanguage ?? "Korean";
             }
@@ -99,7 +99,7 @@ namespace SentenceStudio.Services
                 // Get target language if not provided
                 if (string.IsNullOrEmpty(targetLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     targetLanguage = userProfile?.TargetLanguage ?? "Korean";
                 }
@@ -161,7 +161,7 @@ namespace SentenceStudio.Services
                 // Get target language if not provided
                 if (string.IsNullOrEmpty(targetLanguage))
                 {
-                    var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+                    var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
                     var userProfile = await userProfileRepo.GetAsync();
                     targetLanguage = userProfile?.TargetLanguage ?? "Korean";
                 }

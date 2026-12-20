@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,7 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeConversationPresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
+    ILearningResourceStore resources,
     INativeConversationAi ai,
     INativeConversationScenarios scenarioStore,
     INativeShadowingSpeech speech,
@@ -580,7 +581,7 @@ public sealed partial class NativeConversationPresenter(
     {
         using (var scope = scopes.CreateScope())
         {
-            var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+            var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileStore>()
                 .GetByIdAsync(userId);
             _language = string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage;
         }

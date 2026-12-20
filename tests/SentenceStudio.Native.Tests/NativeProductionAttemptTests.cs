@@ -1175,6 +1175,8 @@ public sealed class NativeProductionAttemptTests
             services.GetRequiredService<UserProfileRepository>(),
             services.GetRequiredService<LearningResourceRepository>(),
             services.GetRequiredService<VocabularyProgressRepository>(),
+            services.GetRequiredService<INativeQuizLearnerWrites>(),
+            services.GetRequiredService<INativeQuizQueries>(),
             services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<VocabQuizLaunchValidator>(),
             services.GetRequiredService<IProgressService>(),

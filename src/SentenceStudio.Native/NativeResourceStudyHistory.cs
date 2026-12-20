@@ -32,7 +32,7 @@ public sealed record NativeResourceStudyState(
 public sealed class NativeResourceStudyHistory(
     DeviceUserScopeProvider userScope,
     IPreferencesService preferences,
-    ResourceStudySummaryService summaries,
+    INativeResourceStudySummaries summaries,
     ILogger<NativeResourceStudyHistory> logger)
 {
     private static readonly NativeResourceStudyState Nothing = new(NativeResourceStudyPhase.Idle);

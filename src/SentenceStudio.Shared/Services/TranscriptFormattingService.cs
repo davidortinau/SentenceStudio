@@ -166,11 +166,11 @@ public class TranscriptFormattingService
             using (StreamReader reader = new StreamReader(templateStream))
             {
                 var template = Template.Parse(await reader.ReadToEndAsync());
-                prompt = await template.RenderAsync(new
+                prompt = await template.RenderPromptAsync(new PromptModel
                 {
-                    video_title = (string?)null,  // Optional context (not available here)
-                    channel_name = (string?)null, // Optional context (not available here)
-                    raw_transcript = transcript
+                    ["video_title"] = (string?)null,  // Optional context (not available here)
+                    ["channel_name"] = (string?)null, // Optional context (not available here)
+                    ["raw_transcript"] = transcript
                 });
             }
 

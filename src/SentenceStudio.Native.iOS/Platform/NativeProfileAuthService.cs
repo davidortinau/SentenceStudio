@@ -14,7 +14,7 @@ namespace SentenceStudio.Native.iOS.Platform;
 
 public sealed class NativeProfileAuthService(
     IdentityAuthService identity,
-    NativeProfileBootstrap profiles) : IAuthService
+    INativeProfileBootstrap profiles) : IAuthService
 {
     public bool IsSignedIn => identity.IsSignedIn;
     public string? UserName => identity.UserName;
@@ -77,11 +77,36 @@ public sealed class NativeProfileAuthService(
         identity.RequestPasswordRecoveryAsync(email, cancellationToken);
 }
 
+/// <summary>Prepares the signed-in owner's local store right after sign-in.</summary>
+public interface INativeProfileBootstrap
+{
+    Task EnsureLocalProfileAsync(string jwt);
+}
+
+/// <summary>
+/// The device data layer's sign-in step: the owner's own database is created and migrated now,
+/// before any read; the profile row arrives with the first pull, which readiness waits for.
+/// </summary>
+public sealed class DeviceProfileBootstrap(
+    SentenceStudio.DeviceData.DeviceDatabases databases,
+    ILogger<DeviceProfileBootstrap> logger) : INativeProfileBootstrap
+{
+    public async Task EnsureLocalProfileAsync(string jwt)
+    {
+        var owner = new JwtSecurityTokenHandler().ReadJwtToken(jwt).Claims
+            .FirstOrDefault(claim => claim.Type == AuthClaimTypes.UserProfileId)?.Value;
+        if (string.IsNullOrWhiteSpace(owner))
+            throw new UnauthorizedAccessException("The authenticated token has no profile owner.");
+        await databases.ForOwnerAsync(owner, CancellationToken.None);
+        logger.LogInformation("Device database ready for the signed-in owner.");
+    }
+}
+
 public sealed partial class NativeProfileBootstrap(
     IHttpClientFactory clients,
     IServiceScopeFactory scopes,
     ILogger<NativeProfileBootstrap> logger,
-    SentenceStudio.Native.Adapters.NativeOwnerStores? ownerStores = null)
+    SentenceStudio.Native.Adapters.NativeOwnerStores? ownerStores = null) : INativeProfileBootstrap
 {
     public async Task EnsureLocalProfileAsync(string jwt)
     {

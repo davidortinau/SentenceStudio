@@ -22,8 +22,8 @@ public sealed record DeviceSyncState(
 /// <summary>
 /// The sync status of a host whose device database syncs with the server (the MAUI apps; the
 /// web has no device sync and never registers it, which is how the shared pages know to offer
-/// Sync now). <see cref="SyncService"/> records each of its runs here, for the owner that was
-/// signed in when the run started. Kept for this run of the app only, per owner: another owner
+/// Sync now). The device sync (<c>ActiveProfileDeviceSync</c>, sync v2) records each of its runs
+/// here, for the owner that was signed in when the run started. Kept for this run of the app only, per owner: another owner
 /// on the same device never sees it. <see cref="Changed"/> is raised on the thread that recorded.
 /// </summary>
 public sealed class DeviceSyncStatus(TimeProvider? time = null)

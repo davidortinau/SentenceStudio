@@ -1,3 +1,4 @@
+using SentenceStudio.Data.Stores;
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ namespace SentenceStudio.Native;
 public sealed class NativeScenePresenter(
     NativeActivityOwner owner,
     NativeActivityTimer timer,
-    LearningResourceRepository resources,
+    ILearningResourceStore resources,
     INativeSceneImageStore images,
     INativeSceneAi ai,
     IServiceScopeFactory scopes,
@@ -567,7 +568,7 @@ public sealed class NativeScenePresenter(
         {
             try
             {
-                var activities = scope.ServiceProvider.GetRequiredService<UserActivityRepository>();
+                var activities = scope.ServiceProvider.GetRequiredService<INativeUserActivityWriter>();
                 var saved = await activities.SaveAsync(NativeUserActivity.Create(
                     userId, Activity.SceneDescription, input, grade.Accuracy, grade.Fluency));
                 if (saved < 0)
@@ -867,7 +868,7 @@ public sealed class NativeScenePresenter(
     private async Task<(string Target, string Native)> LanguagesAsync(string userId)
     {
         using var scope = scopes.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
+        var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileStore>()
             .GetByIdAsync(userId);
         return (string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage,
             string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage);

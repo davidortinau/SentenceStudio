@@ -100,7 +100,7 @@ internal sealed partial class AndroidSliceShell
         {
             case MoreScreen.Skills when owner is not null:
                 var skills = new SkillsCoordinator(
-                    provider.GetRequiredService<SkillProfileRepository>(), scope,
+                    provider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>(), scope,
                     provider.GetRequiredService<ILogger<SkillsCoordinator>>());
                 skills.Changed += OnMoreChanged;
                 _skills = skills;

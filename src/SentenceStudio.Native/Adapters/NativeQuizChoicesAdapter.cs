@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
@@ -10,7 +11,7 @@ namespace SentenceStudio.Native.Adapters;
 public sealed class NativeQuizChoicesAdapter(
     IUserScopeProvider scope,
     IPreferencesService preferences,
-    LearningResourceRepository resources) : INativeQuizChoices
+    ILearningResourceStore resources) : INativeQuizChoices
 {
     public async Task<ImmutableArray<NativeQuizChoice>> CreateAsync(
         string userId, VocabularyWord question, IReadOnlyList<VocabularyWord> reachableWords,

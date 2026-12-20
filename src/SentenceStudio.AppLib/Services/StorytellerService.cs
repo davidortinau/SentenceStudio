@@ -7,8 +7,8 @@ namespace SentenceStudio.Services
     public class StorytellerService
     {
         private AiService _aiService;
-        private LearningResourceRepository _resourceRepo;
-        private SkillProfileRepository _skillRepository;
+        private SentenceStudio.Data.Stores.ILearningResourceAppStore _resourceRepo;
+        private SentenceStudio.Data.Stores.ISkillProfileEditStore _skillRepository;
         private StoryRepository _storyRepository;
         private readonly IServiceProvider _serviceProvider;
         private readonly ISyncService? _syncService;
@@ -26,8 +26,8 @@ namespace SentenceStudio.Services
         public StorytellerService(IServiceProvider service, ILogger<StorytellerService> logger, ISyncService? syncService = null)
         {
             _aiService = service.GetRequiredService<AiService>();
-            _resourceRepo = service.GetRequiredService<LearningResourceRepository>();
-            _skillRepository = service.GetRequiredService<SkillProfileRepository>();
+            _resourceRepo = service.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
+            _skillRepository = service.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>();
             _storyRepository = service.GetRequiredService<StoryRepository>();
             _serviceProvider = service;
             _syncService = syncService;
@@ -40,7 +40,7 @@ namespace SentenceStudio.Services
             var watch = new Stopwatch();
             watch.Start();
 
-            var userProfileRepo = _serviceProvider.GetRequiredService<UserProfileRepository>();
+            var userProfileRepo = _serviceProvider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
             var userProfile = await userProfileRepo.GetAsync();
             var resource = await _resourceRepo.GetResourceAsync(resourceId, userProfile?.Id);
             if (resource is null || resource.Vocabulary is null)

@@ -861,6 +861,7 @@ public sealed class NativeSettingsOwnerTests
             services.AddSingleton<IPreferencesService>(Preferences);
             services.AddSingleton<INativeQuizSpeechSource>(Speech);
             services.AddSingleton<UserProfileRepository>();
+            SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
             services.AddSingleton<SpeechVoicePreferences>();
             services.AddSingleton<VocabularyQuizPreferences>();
             services.AddSingleton<DeviceStudySettings>();

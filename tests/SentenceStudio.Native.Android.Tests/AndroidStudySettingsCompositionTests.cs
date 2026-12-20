@@ -70,7 +70,7 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
         services.AddSingleton<DeviceStudySettings>();
         var exception = Assert.Throws<AggregateException>(() => services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }));
-        Assert.Contains("Cannot consume scoped service 'SentenceStudio.Data.UserProfileRepository' from singleton "
+        Assert.Contains("Cannot consume scoped service 'SentenceStudio.Data.Stores.IUserProfileStore' from singleton "
             + "'SentenceStudio.Services.DeviceStudySettings'", exception.ToString());
     }
 
@@ -81,7 +81,7 @@ public sealed class AndroidStudySettingsCompositionTests : IDisposable
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!);
         var host = File.ReadAllText(Path.Combine(root, "AndroidServiceHost.cs"));
-        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services);", host);
+        Assert.Contains("AndroidPlanServiceRegistrations.AddStudySettings(services, deviceData);", host);
         foreach (var service in new[] { "DeviceStudySettings", "VocabularyQuizPreferences", "SpeechVoicePreferences" })
             Assert.DoesNotContain($"services.AddSingleton<{service}>", host);
         // The host validates scopes in every configuration.

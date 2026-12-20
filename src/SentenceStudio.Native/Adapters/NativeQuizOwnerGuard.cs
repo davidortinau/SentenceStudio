@@ -1,5 +1,6 @@
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 
@@ -27,7 +28,7 @@ internal static class NativeQuizOwnerGuard
     internal static async Task RequireOwnerReachableWordsAsync(
         string userId, IReadOnlyList<VocabularyWord?> suppliedWords,
         IUserScopeProvider scope, IPreferencesService preferences,
-        LearningResourceRepository resources, CancellationToken cancellationToken)
+        ILearningResourceStore resources, CancellationToken cancellationToken)
     {
         RequireActiveOwner(userId, scope, preferences, cancellationToken);
         if (suppliedWords.Any(word => word is null || string.IsNullOrWhiteSpace(word.Id)))

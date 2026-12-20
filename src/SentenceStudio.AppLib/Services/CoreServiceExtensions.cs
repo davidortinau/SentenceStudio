@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Repositories;
 using SentenceStudio.Services.LanguageSegmentation;
@@ -43,6 +44,7 @@ public static class CoreServiceExtensions
         
         // YouTube channel monitoring services
         services.AddSingleton<ChannelMonitorService>();
+        services.TryAddSingleton<IChannelMonitor>(sp => sp.GetRequiredService<ChannelMonitorService>());
         services.AddSingleton<VideoImportPipelineService>();
         services.AddSingleton<IVideoImportPipeline>(sp => sp.GetRequiredService<VideoImportPipelineService>());
         services.AddSingleton<NameGenerationService>();
@@ -75,6 +77,7 @@ public static class CoreServiceExtensions
         // Repositories
         services.AddSingleton<StoryRepository>();
         services.AddSingleton<UserProfileRepository>();
+        services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp => sp.GetRequiredService<UserProfileRepository>());
         services.AddSingleton<UserActivityRepository>();
         services.AddSingleton<DiaryEntryRepository>();
         services.AddSingleton<ConversationRepository>();
@@ -88,6 +91,7 @@ public static class CoreServiceExtensions
         services.AddSingleton<StreamHistoryRepository>();
         services.AddSingleton<VocabularyLookupRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
+        SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         services.AddSingleton<VocabularyLearningContextRepository>();
         services.AddSingleton<VocabularyProgressService>();
         services.AddSingleton<IVocabularyProgressService>(provider =>
@@ -119,7 +123,9 @@ public static class CoreServiceExtensions
 
         // Content import
         services.AddScoped<IContentImportService, ContentImportService>();
+        services.TryAddSingleton<IContentImportCommitter, EfContentImportCommitter>();
         services.AddScoped<ITranscriptSentenceHarvestService, TranscriptSentenceHarvestService>();
+        services.TryAddScoped<SentenceStudio.Data.Stores.ITranscriptHarvestStore, SentenceStudio.Data.Stores.EfTranscriptHarvestStore>();
 
         // Shared ingest supporting services (cross-platform; queue is iOS-only, registered per head)
         services.AddSingleton<SharedIngestNotifier>();
@@ -179,6 +185,7 @@ public static class CoreServiceExtensions
         services.AddSingleton<INumberAnswerGrader, KoreanNumberAnswerGrader>();
         services.AddScoped<NumberContentSeeder>();
         services.AddScoped<NumberSessionService>();
+        services.TryAddScoped<INumberSessionService>(sp => sp.GetRequiredService<NumberSessionService>());
         services.AddSingleton<INumberTtsService>(sp =>
         {
             var elevenLabsService = sp.GetRequiredService<ElevenLabsSpeechService>();

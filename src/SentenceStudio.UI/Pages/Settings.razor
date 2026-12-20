@@ -201,7 +201,7 @@
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private CoachWorkspaceState CoachWorkspace { get; set; } = default!;
 
-    [Inject] private SentenceStudio.Data.UserProfileRepository ProfileRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService ProgressCache { get; set; } = default!;
     [Inject] private SentenceStudio.Services.IVocabularyProgressService ProgressService { get; set; } = default!;
     private IJSObjectReference? jsModule;

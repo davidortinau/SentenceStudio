@@ -734,7 +734,7 @@ podman cp $BACKUP/sentencestudio.dump ss-migration-rehearsal:/tmp/prod.dump
 podman exec ss-migration-rehearsal sh -c 'createdb -U postgres sentencestudio && \
   pg_restore -U postgres -d sentencestudio --no-owner --no-privileges /tmp/prod.dump'
 dotnet ef database update --project src/SentenceStudio.Shared/SentenceStudio.Shared.csproj \
-  --startup-project src/SentenceStudio.Shared/SentenceStudio.Shared.csproj --framework net10.0 \
+  --startup-project src/SentenceStudio.Shared/SentenceStudio.Shared.csproj --framework net11.0 \
   --connection "Host=127.0.0.1;Port=55433;Database=sentencestudio;Username=postgres;Password=rehearsal"
 podman exec ss-migration-rehearsal psql -U postgres -d sentencestudio -At -c \
   'select (select count(*) from "VocabularyWord"), (select count(*) from "VocabularyProgress"), (select count(*) from "UserProfile")'

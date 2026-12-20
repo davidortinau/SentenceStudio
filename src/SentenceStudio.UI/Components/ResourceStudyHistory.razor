@@ -3,7 +3,7 @@
    spread). The wording comes from the shared ResourceStudyText, as on the native heads. *@
 @using System.Globalization
 @implements IDisposable
-@inject ResourceStudySummaryService StudySummaries
+@inject SentenceStudio.Data.Stores.IResourceStudySummaryStore StudySummaries
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<ResourceStudyHistory> Logger
@@ -100,7 +100,7 @@ else
         _failed = false;
         try
         {
-            var owner = Preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+            var owner = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
             var summary = await StudySummaries.GetAsync(owner, resourceId, _lifetime.Token);
             if (generation != _generation)
                 return;

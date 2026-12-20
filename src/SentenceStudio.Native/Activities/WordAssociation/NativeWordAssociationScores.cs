@@ -1,20 +1,17 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
 
 /// <summary>
-/// Source WordAssociationService high scores: one local
-/// <see cref="WordAssociationScore"/> row per finished round (the table is
-/// device-local and not synchronized), an all-time high and a weekly high
+/// Source WordAssociationService high scores: one
+/// <see cref="WordAssociationScore"/> row per finished round (a history row, kept once by its
+/// ID and sent as <c>history.add</c> on the device data layer), an all-time high and a weekly high
 /// (Monday-anchored, local calendar). Unlike the source, every read and write
 /// requires an owner and never uses an empty profile id.
 /// </summary>
 public sealed class NativeWordAssociationScores(
-    IServiceScopeFactory scopes, ILogger<NativeWordAssociationScores> logger)
+    INativeWordAssociationScoreStore scores, ILogger<NativeWordAssociationScores> logger)
 {
     /// <summary>Source CheckHighScoreAsync, evaluated before the round is saved.</summary>
     public async Task<NativeWordAssociationHighScore> CheckHighScoreAsync(
@@ -22,15 +19,10 @@ public sealed class NativeWordAssociationScores(
     {
         if (string.IsNullOrWhiteSpace(owner))
             return NativeWordAssociationHighScore.None;
-        using var scope = scopes.CreateScope();
-        var rows = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
-            .WordAssociationScores.AsNoTracking().Where(row => row.UserProfileId == owner);
-        var allTime = await rows.Select(row => (int?)row.RoundScore).MaxAsync(cancellationToken) ?? 0;
+        var allTime = await scores.BestScoreAsync(owner, null, cancellationToken);
         if (score > allTime)
             return NativeWordAssociationHighScore.AllTime;
-        var weekStart = WeekStartUtc(localNow);
-        var weekly = await rows.Where(row => row.CreatedAt >= weekStart)
-            .Select(row => (int?)row.RoundScore).MaxAsync(cancellationToken) ?? 0;
+        var weekly = await scores.BestScoreAsync(owner, WeekStartUtc(localNow), cancellationToken);
         return score > weekly ? NativeWordAssociationHighScore.Weekly : NativeWordAssociationHighScore.None;
     }
 
@@ -42,10 +34,8 @@ public sealed class NativeWordAssociationScores(
             return false;
         try
         {
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var now = DateTime.UtcNow;
-            db.WordAssociationScores.Add(new WordAssociationScore
+            await scores.AddAsync(new WordAssociationScore
             {
                 UserProfileId = owner,
                 RoundScore = score,
@@ -54,8 +44,7 @@ public sealed class NativeWordAssociationScores(
                 WordIds = string.Join(",", wordIds),
                 CreatedAt = now,
                 UpdatedAt = now
-            });
-            await db.SaveChangesAsync(cancellationToken);
+            }, cancellationToken);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

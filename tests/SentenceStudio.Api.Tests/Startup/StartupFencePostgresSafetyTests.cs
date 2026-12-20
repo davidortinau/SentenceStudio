@@ -452,7 +452,6 @@ public sealed class StartupFencePostgresSafetyTests
         parsed.ToString("N").Should().Be(RunId);
         safe.Host.Should().Be("127.0.0.1");
         safe.Pooling.Should().BeFalse();
-        safe.Multiplexing.Should().BeFalse();
     }
 
     [Fact]

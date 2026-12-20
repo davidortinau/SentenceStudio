@@ -12,7 +12,7 @@ namespace SentenceStudio.Data;
 /// Every read and write is bound to the active profile: with no active profile
 /// nothing is read or written, and another owner's entry is never read or changed.
 /// </summary>
-public class DiaryEntryRepository
+public class DiaryEntryRepository : SentenceStudio.Data.Stores.IDiaryEntryStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ISyncService? _syncService;

@@ -56,10 +56,33 @@ public partial class VocabularyProgressRepository
 
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var result = await ApplyLearnerActionAsync(db, ids, action, owner, _logger, ct);
+        if (result.RefusalKey is not null)
+            return result;
+        await db.SaveChangesAsync(ct);
+        _syncService?.TriggerSyncAsync().ConfigureAwait(false);
+        _logger.LogInformation("Learner action {Action} applied to {Count} of {Asked} words.",
+            action, result.Changed, ids.Length);
+        return result;
+    }
+
+    /// <summary>
+    /// <see cref="ApplyLearnerActionAsync(IReadOnlyCollection{string}, VocabularyLearnerAction, string, CancellationToken)"/>
+    /// in the caller's context, without saving: the device sync endpoint applies a synced mark in
+    /// the transaction that records the change. Tracks the changed progress rows on
+    /// <paramref name="db"/>; a refusal tracks nothing.
+    /// </summary>
+    public static async Task<VocabularyMarkResult> ApplyLearnerActionAsync(ApplicationDbContext db,
+        IReadOnlyCollection<string> wordIds, VocabularyLearnerAction action, string owner, ILogger logger,
+        CancellationToken ct = default)
+    {
+        var ids = wordIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+        if (string.IsNullOrEmpty(owner) || ids.Length == 0)
+            return VocabularyMarkResult.Refused("Vocabulary_MarkRefusedNotYours");
         if (action == VocabularyLearnerAction.MarkKnown
             && await db.GetLearningModeAsync(owner, ct) != LearningMode.LearnerLed)
         {
-            _logger.LogWarning("Mark Known refused: the learner is in Practice-led, where marks are not read.");
+            logger.LogWarning("Mark Known refused: the learner is in Practice-led, where marks are not read.");
             return VocabularyMarkResult.Refused("Vocabulary_MarkKnownPracticeLed");
         }
 
@@ -69,7 +92,7 @@ public partial class VocabularyProgressRepository
             .ToListAsync(ct);
         if (owned.Count == 0)
         {
-            _logger.LogWarning("ApplyLearnerActionAsync: none of {Count} words is the learner's own; nothing written.", ids.Length);
+            logger.LogWarning("ApplyLearnerActionAsync: none of {Count} words is the learner's own; nothing written.", ids.Length);
             return VocabularyMarkResult.Refused("Vocabulary_MarkRefusedNotYours");
         }
 
@@ -119,13 +142,9 @@ public partial class VocabularyProgressRepository
         }
         if (changed == 0)
         {
-            _logger.LogInformation("Practice again asked for {Count} words, none of them Known; nothing written.", ids.Length);
+            logger.LogInformation("Practice again asked for {Count} words, none of them Known; nothing written.", ids.Length);
             return VocabularyMarkResult.Refused("Vocabulary_PracticeAgainNotKnown");
         }
-        await db.SaveChangesAsync(ct);
-        _syncService?.TriggerSyncAsync().ConfigureAwait(false);
-        _logger.LogInformation("Learner action {Action} applied to {Count} of {Asked} words.",
-            action, changed, ids.Length);
         return new VocabularyMarkResult(changed);
     }
 }
