@@ -25,6 +25,12 @@ public sealed record NativeSyncStatus(
 }
 
 /// <summary>
+/// One sync's outcome, with how many of the owner's changes it left waiting on the device when it
+/// failed (null when confirmed, or not counted), from the same attempt.
+/// </summary>
+public sealed record NativeSyncAttempt(NativeSyncOutcome Outcome, int? WaitingChanges = null);
+
+/// <summary>
 /// Confirms local writes with the server in the background ("Sync is
 /// pending" stayed on the Study page after ordinary use). A local write sets
 /// <see cref="NativePendingWrites"/>; the repository's own fire-and-forget trigger uploads it
@@ -78,7 +84,10 @@ public sealed class NativeSyncMonitor : IDisposable
     private bool _skipWait;
     private string? _announcedIdleOwner;
     private CancellationTokenSource? _wait;
-    private Task<NativeSyncOutcome>? _inflight;
+    private Task<NativeSyncAttempt>? _inflight;
+    // A write arrived during a run of failures: the retry wait it fell in gives way to the settle wait.
+    private bool _writeDuringRetry;
+    private bool _waitIsRetry;
     private string? _inflightOwner;
     private bool _disposed;
 
@@ -142,15 +151,16 @@ public sealed class NativeSyncMonitor : IDisposable
 
     /// <summary>
     /// The learner asked for a sync: runs one now (or joins the one running) and returns its
-    /// outcome. A write that landed while it ran gets one more pass, so Confirmed means the
-    /// server has everything that was on the device when this returned.
+    /// outcome, with what it left waiting when it failed. A write that landed while it ran gets
+    /// one more pass, so Confirmed means the server has everything that was on the device when
+    /// this returned.
     /// </summary>
-    public async Task<NativeSyncOutcome> SyncNowAsync(CancellationToken cancellationToken = default)
+    public async Task<NativeSyncAttempt> SyncNowAsync(CancellationToken cancellationToken = default)
     {
         if (!TryCurrentOwner(out var owner))
-            return NativeSyncOutcome.Unconfirmed;
+            return new NativeSyncAttempt(NativeSyncOutcome.Unconfirmed);
         var outcome = await RunOrJoin(owner).WaitAsync(cancellationToken);
-        if (outcome == NativeSyncOutcome.Confirmed && IsCurrentOwner(owner)
+        if (outcome.Outcome == NativeSyncOutcome.Confirmed && IsCurrentOwner(owner)
             && _pendingWrites.IsPending(owner))
             outcome = await RunOrJoin(owner).WaitAsync(cancellationToken);
         // Whatever is still unconfirmed keeps being retried in the background: a write that
@@ -184,18 +194,28 @@ public sealed class NativeSyncMonitor : IDisposable
             var before = CurrentStatus(owner);
             var pending = _pendingWrites.IsPending(owner);
             // Only a confirmed sync clears the flag, whoever ran it (this monitor or a
-            // screen's own refresh), so a cleared flag ends a run of failures.
+            // screen's own refresh), so a cleared flag ends a run of failures. A new write
+            // makes the last failure's count out of date: unknown until the next attempt counts.
             var after = pending
-                ? before with { HasPendingWrites = true }
+                ? before with { HasPendingWrites = true, WaitingChanges = null }
                 : before with
                 {
                     HasPendingWrites = false,
                     LastOutcome = NativeSyncOutcome.Confirmed,
                     LastConfirmedAt = _time.GetUtcNow(),
                     FailingSince = null,
-                    FailedAttempts = 0
+                    FailedAttempts = 0,
+                    WaitingChanges = null
                 };
             changed = Store(owner, after);
+            // A write during a run of failures is tried after the settle wait, as when nothing
+            // failed, not after the rest of a retry wait of up to a minute.
+            if (pending && after.FailingSince is not null && _pumpRunning)
+            {
+                _writeDuringRetry = true;
+                if (_waitIsRetry)
+                    _wait?.Cancel();
+            }
         }
         Raise(owner, changed);
         if (_pendingWrites.IsPending(owner))
@@ -274,12 +294,34 @@ public sealed class NativeSyncMonitor : IDisposable
         var wait = immediately ? TimeSpan.Zero : SettleDelay;
         var failures = 0;
         var confirmedInARow = 0;
+        var retry = false;
         try
         {
             while (!token.IsCancellationRequested)
             {
                 if (wait > TimeSpan.Zero)
-                    await WaitAsync(wait, token);
+                {
+                    bool settleFirst;
+                    lock (_gate)
+                    {
+                        // A write that arrived during the attempt shortens the retry wait.
+                        settleFirst = retry && _writeDuringRetry && wait > SettleDelay;
+                        _writeDuringRetry = false;
+                        _waitIsRetry = retry && !settleFirst;
+                    }
+                    if (!settleFirst)
+                        await WaitAsync(wait, token);
+                    lock (_gate)
+                    {
+                        // A write that cut the retry wait short; a nudge's skip still wins.
+                        settleFirst |= _waitIsRetry && _writeDuringRetry;
+                        _writeDuringRetry = false;
+                        _waitIsRetry = false;
+                    }
+                    if (settleFirst)
+                        await WaitAsync(SettleDelay, token);
+                }
+                retry = false;
                 lock (_gate)
                 {
                     _pumpSignalled = false;
@@ -287,7 +329,7 @@ public sealed class NativeSyncMonitor : IDisposable
                 }
                 if (TryCurrentOwner(out var owner) && NeedsAttempt(owner))
                 {
-                    var outcome = await RunOrJoin(owner).WaitAsync(token);
+                    var outcome = (await RunOrJoin(owner).WaitAsync(token)).Outcome;
                     if (outcome == NativeSyncOutcome.Confirmed)
                     {
                         failures = 0;
@@ -302,6 +344,7 @@ public sealed class NativeSyncMonitor : IDisposable
                         confirmedInARow = 0;
                         failures++;
                         wait = RetryDelays[Math.Min(failures, RetryDelays.Length) - 1];
+                        retry = true;
                     }
                     if (TryCurrentOwner(out var still) && NeedsAttempt(still))
                         continue;
@@ -373,6 +416,9 @@ public sealed class NativeSyncMonitor : IDisposable
                 _skipWait = false;
                 return;
             }
+            // A write that came as this retry wait was about to start: it gives way at once.
+            if (_waitIsRetry && _writeDuringRetry)
+                return;
             _wait = wait;
         }
         try
@@ -389,13 +435,13 @@ public sealed class NativeSyncMonitor : IDisposable
         }
     }
 
-    private Task<NativeSyncOutcome> RunOrJoin(string owner)
+    private Task<NativeSyncAttempt> RunOrJoin(string owner)
     {
-        TaskCompletionSource<NativeSyncOutcome> slot;
+        TaskCompletionSource<NativeSyncAttempt> slot;
         lock (_gate)
         {
             if (_disposed)
-                return Task.FromResult(NativeSyncOutcome.Unconfirmed);
+                return Task.FromResult(new NativeSyncAttempt(NativeSyncOutcome.Unconfirmed));
             if (_inflight is { } running
                 && string.Equals(_inflightOwner, owner, StringComparison.Ordinal))
                 return running;
@@ -405,7 +451,7 @@ public sealed class NativeSyncMonitor : IDisposable
         }
         StartDetached(async () =>
         {
-            var outcome = NativeSyncOutcome.Unconfirmed;
+            var outcome = new NativeSyncAttempt(NativeSyncOutcome.Unconfirmed);
             try
             {
                 outcome = await AttemptAsync(owner);
@@ -432,11 +478,12 @@ public sealed class NativeSyncMonitor : IDisposable
         return slot.Task;
     }
 
-    private async Task<NativeSyncOutcome> AttemptAsync(string owner)
+    private async Task<NativeSyncAttempt> AttemptAsync(string owner)
     {
         var token = _stopped;
+        var unconfirmed = new NativeSyncAttempt(NativeSyncOutcome.Unconfirmed);
         if (!IsCurrentOwner(owner))
-            return NativeSyncOutcome.Unconfirmed;
+            return unconfirmed;
         NativeSyncStatus? changed;
         lock (_gate)
             changed = Store(owner, CurrentStatus(owner) with { Syncing = true });
@@ -453,7 +500,7 @@ public sealed class NativeSyncMonitor : IDisposable
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                return NativeSyncOutcome.Unconfirmed;
+                return unconfirmed;
             }
             catch (Exception ex)
             {
@@ -463,7 +510,7 @@ public sealed class NativeSyncMonitor : IDisposable
 
             // A sign-out or owner switch during the run: nothing is recorded for either owner.
             if (!IsCurrentOwner(owner))
-                return NativeSyncOutcome.Unconfirmed;
+                return unconfirmed;
             if (outcome == NativeSyncOutcome.Confirmed)
                 _pendingWrites.MarkConfirmedIfUnchanged(owner, revision);
             // A failed attempt leaves the owner's outbox as it was: say how much of it waits.
@@ -476,11 +523,11 @@ public sealed class NativeSyncMonitor : IDisposable
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
-                    return NativeSyncOutcome.Unconfirmed;
+                    return unconfirmed;
                 }
             }
             if (!IsCurrentOwner(owner))
-                return NativeSyncOutcome.Unconfirmed;
+                return unconfirmed;
 
             var now = _time.GetUtcNow();
             lock (_gate)
@@ -510,7 +557,7 @@ public sealed class NativeSyncMonitor : IDisposable
                 recorded = true;
             }
             Raise(owner, changed);
-            return outcome;
+            return new NativeSyncAttempt(outcome, waiting);
         }
         finally
         {

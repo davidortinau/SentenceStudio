@@ -10021,7 +10021,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Could not sync: this device is offline..
+        ///   Looks up a localized string similar to Couldn&apos;t sync: you&apos;re offline..
         /// </summary>
         internal static string NativeNotice_SyncFailedOffline {
             get {
@@ -10030,7 +10030,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Could not sync: the server is not answering..
+        ///   Looks up a localized string similar to Couldn&apos;t sync: the server isn&apos;t answering..
         /// </summary>
         internal static string NativeNotice_SyncFailedServer {
             get {
@@ -10044,6 +10044,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeNotice_Syncing {
             get {
                 return ResourceManager.GetString("NativeNotice_Syncing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t get the latest changes from the server. Changes from your other devices may not be showing here yet..
+        /// </summary>
+        internal static string NativeNotice_SyncNotArriving {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncNotArriving", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t get the latest changes: you&apos;re offline. Changes from your other devices may not be showing here yet..
+        /// </summary>
+        internal static string NativeNotice_SyncNotArrivingOffline {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncNotArrivingOffline", resourceCulture);
             }
         }
 
@@ -10084,6 +10102,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your changes reached the server. The app keeps trying to finish syncing..
+        /// </summary>
+        internal static string NativeNotice_SyncSentBody {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncSentBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changes sent.
+        /// </summary>
+        internal static string NativeNotice_SyncSentTitle {
+            get {
+                return ResourceManager.GetString("NativeNotice_SyncSentTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Couldn&apos;t sync: the server isn&apos;t answering. {0} changes are waiting and will sync when the server answers..
         /// </summary>
         internal static string NativeNotice_SyncServerManyWaiting {
@@ -10111,7 +10147,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to This device is offline. What you did is saved here and will upload by itself when it can..
+        ///   Looks up a localized string similar to You&apos;re offline. What you did is saved on this device and will upload by itself when it can..
         /// </summary>
         internal static string NativeNotice_SyncWaitingOffline {
             get {
@@ -10120,7 +10156,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The server is not answering. What you did is saved on this device and will upload by itself when it can..
+        ///   Looks up a localized string similar to The server isn&apos;t answering. What you did is saved on this device and will upload by itself when it can..
         /// </summary>
         internal static string NativeNotice_SyncWaitingServer {
             get {

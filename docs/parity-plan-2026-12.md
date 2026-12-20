@@ -319,8 +319,8 @@ learner's is actually waiting to reach the server.
   stays.
 - The notice shows only while something is waiting (or the count is unknown). With nothing
   waiting no work is at risk, and the MAUI apps would otherwise warn an offline learner after
-  every sync attempt. On the native heads a notice already up is resolved ("Everything on this
-  device reached the server") when a failed attempt finds nothing waiting. Settings' Sync now
+  every sync attempt. On the native heads a notice already up is resolved ("Your changes
+  reached the server", see the review fixes below) when a failed attempt finds nothing waiting. Settings' Sync now
   line says the same sentence, "Nothing is waiting to sync" included, on MAUI, iOS and Android.
   Sync now stays on the notice.
 - Not changed: the line a native notice card shows after its own Sync now fails
@@ -330,6 +330,33 @@ learner's is actually waiting to reach the server.
   signed-in learner's only, with another learner's rows in both files), `NativeSyncNoticesTests`
   and `NativeSyncNowTextTests` (Native), `DeviceSyncNowTests` (UI: notice and Settings line,
   English and Korean, no notice with nothing waiting).
+
+### Review fixes (2026-12-20)
+
+- What waits is more than the outbox: the count adds the learner's Scene photos not uploaded
+  yet (`SceneImage.Url LIKE 'native-scene-image:%'`, their own rows). While schema script 003's
+  `_sync_backfill` still lists conversations to queue (queued only after the next good pull, and
+  listed by table, not by row) the count is unknown (null), so the notice shows with the
+  wording without a count.
+- Failures that go on: after `SyncNoticeText.PersistentFailureAttempts` (10) failed attempts in
+  a row the notice shows whatever the count, on MAUI, iOS and Android, saying "Couldn't get the
+  latest changes from the server. Changes from your other devices may not be showing here yet."
+  (offline: "Couldn't get the latest changes: you're offline. ..."). Ten is the reviewer's
+  number, for the Captain to confirm.
+- Push or pull: `DeviceSyncClient` marks a pull that fails after the server answered this sync's
+  upload (`DeviceSyncFailure`, on the exception's `Data`, so catches by type keep working). The
+  MAUI sync records `DeviceSyncOutcome.DownloadFailed`, the native readiness returns
+  `NativeSyncOutcome.DownloadFailed`, and Settings, the notice and the notice card say the
+  download wording instead of "the server isn't answering". A pull that fails with nothing
+  pushed in that sync stays "the server isn't answering" (it may not be answering at all).
+- A native notice ended by "nothing waits" while syncing still fails resolves as "Changes sent:
+  Your changes reached the server. The app keeps trying to finish syncing.", not "Synced".
+- The count stays current: a screen's confirmed sync and every new write clear it (unknown until
+  the next attempt counts), `NativeSyncMonitor.SyncNowAsync` returns the count with the outcome
+  (`NativeSyncAttempt`), and a write during a run of failures is tried after the settle wait
+  (4 s) instead of the rest of a retry wait of up to a minute.
+- Wording: one style ("Couldn't sync: you're offline.", "The server isn't answering."); Korean
+  says "이 기기가 오프라인 상태입니다" and "다시 연결되면".
 
 ## Open checks
 

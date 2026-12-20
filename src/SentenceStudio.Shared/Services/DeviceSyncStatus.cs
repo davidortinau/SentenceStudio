@@ -2,8 +2,11 @@ using System.Globalization;
 
 namespace SentenceStudio.Services;
 
-/// <summary>How a device sync ended.</summary>
-public enum DeviceSyncOutcome { Confirmed, Offline, Failed }
+/// <summary>
+/// How a device sync ended. <see cref="DownloadFailed"/>: the server answered this sync's upload,
+/// then bringing its changes down failed (DeviceSyncFailure).
+/// </summary>
+public enum DeviceSyncOutcome { Confirmed, Offline, Failed, DownloadFailed }
 
 /// <summary>
 /// What a device that syncs knows about the signed-in learner's last syncs. <see cref="FailingSince"/>
@@ -105,18 +108,25 @@ public static class SyncNowText
     public const string Syncing = "NativeNotice_Syncing";
     public const string LastSynced = "Settings_LastSynced";
 
-    /// <summary>The failure said for a sync that did not confirm, when nothing is known of what waits.</summary>
-    public static string FailureKey(bool offline) =>
-        offline ? "NativeNotice_SyncFailedOffline" : "NativeNotice_SyncFailedServer";
+    /// <summary>
+    /// The failure said for a sync that did not confirm, when nothing is known of what waits. A
+    /// failed download (<paramref name="download"/>: the server took the upload) is not "the
+    /// server isn't answering".
+    /// </summary>
+    public static string FailureKey(bool offline, bool download = false) =>
+        offline ? "NativeNotice_SyncFailedOffline"
+        : download ? SyncNoticeText.NotArrivingBody
+        : "NativeNotice_SyncFailedServer";
 
     /// <summary>
     /// The failure said for a sync that did not confirm, with how many changes are still waiting
-    /// (<see cref="SyncNoticeText.FailedBodyKey"/>); without a count, <see cref="FailureKey(bool)"/>.
+    /// (<see cref="SyncNoticeText.FailedBodyKey"/>); without a count, <see cref="FailureKey"/>.
+    /// A failed download says that the latest changes did not arrive.
     /// </summary>
-    public static SyncNowFailure Failure(bool offline, int? waitingChanges, DateTimeOffset at) =>
-        waitingChanges is { } waiting
+    public static SyncNowFailure Failure(bool offline, int? waitingChanges, DateTimeOffset at, bool download = false) =>
+        waitingChanges is { } waiting && (offline || !download)
             ? new SyncNowFailure(SyncNoticeText.FailedBodyKey(offline, waiting), at, waiting)
-            : new SyncNowFailure(FailureKey(offline), at);
+            : new SyncNowFailure(FailureKey(offline, download), at);
 
     /// <param name="busy">A Sync now from Settings is running.</param>
     /// <param name="failure">The last Settings Sync now's failure, if it failed.</param>
@@ -143,14 +153,28 @@ public static class SyncNowText
 
 /// <summary>
 /// The sync notice's words and when it shows, the same on every client that shows one: why the
-/// sync failed (offline, or the server) and whether anything of the learner's is still waiting
-/// on the device to reach the server.
+/// sync failed (offline, the server, or the download after the server took the upload) and
+/// whether anything of the learner's is still waiting on the device to reach the server.
 /// </summary>
 public static class SyncNoticeText
 {
     public const string WaitingTitle = "NativeNotice_SyncWaitingTitle";
     public const string SyncedTitle = "NativeNotice_SyncedTitle";
     public const string SyncedBody = "NativeNotice_SyncedBody";
+
+    /// <summary>A notice that ended because the changes went up while syncing still fails.</summary>
+    public const string SentTitle = "NativeNotice_SyncSentTitle";
+    public const string SentBody = "NativeNotice_SyncSentBody";
+
+    /// <summary>The learner's other devices' changes may not have arrived (the download fails).</summary>
+    public const string NotArrivingBody = "NativeNotice_SyncNotArriving";
+    public const string NotArrivingOfflineBody = "NativeNotice_SyncNotArrivingOffline";
+
+    /// <summary>
+    /// Failed attempts in a row after which the notice shows with nothing waiting: by then the
+    /// learner's other devices' changes may be missing here.
+    /// </summary>
+    public const int PersistentFailureAttempts = 10;
 
     /// <summary>The body when the waiting changes could not be counted.</summary>
     public static string WaitingBody(bool offline) =>
@@ -169,19 +193,28 @@ public static class SyncNoticeText
         (false, _) => "NativeNotice_SyncServerManyWaiting",
     };
 
-    /// <summary>The notice's body key: with a count, <see cref="FailedBodyKey"/>; without, <see cref="WaitingBody"/>.</summary>
-    public static string BodyKey(bool offline, int? waitingChanges) =>
-        waitingChanges is { } waiting ? FailedBodyKey(offline, waiting) : WaitingBody(offline);
+    /// <summary>
+    /// The notice's body key: a failed download, or nothing waiting (shown only after
+    /// <see cref="PersistentFailureAttempts"/>), says the latest changes did not arrive; else with
+    /// a count, <see cref="FailedBodyKey"/>; without, <see cref="WaitingBody"/>.
+    /// </summary>
+    public static string BodyKey(bool offline, int? waitingChanges, bool download = false) =>
+        download && !offline ? NotArrivingBody
+        : waitingChanges is 0 ? (offline ? NotArrivingOfflineBody : NotArrivingBody)
+        : waitingChanges is { } waiting ? FailedBodyKey(offline, waiting)
+        : WaitingBody(offline);
 
     /// <summary>The notice's body, its count filled in.</summary>
-    public static string Body(bool offline, int? waitingChanges, Func<string, string> text) =>
-        string.Format(CultureInfo.CurrentCulture, text(BodyKey(offline, waitingChanges)), waitingChanges ?? 0);
+    public static string Body(bool offline, int? waitingChanges, Func<string, string> text, bool download = false) =>
+        string.Format(CultureInfo.CurrentCulture, text(BodyKey(offline, waitingChanges, download)), waitingChanges ?? 0);
 
     /// <summary>
-    /// A failed sync is a notice only while something is waiting to reach the server (or the
-    /// count is unknown): with nothing waiting no work is at risk, and the device tries again
-    /// after every change, so an offline learner who only reads would otherwise be told again and
-    /// again. Settings' Sync now still says it ("Nothing is waiting to sync").
+    /// A failed sync is a notice while something is waiting to reach the server (or the count is
+    /// unknown): with nothing waiting no work is at risk, and the device tries again after every
+    /// change, so an offline learner who only reads would otherwise be told again and again.
+    /// After <see cref="PersistentFailureAttempts"/> failures in a row it shows whatever the
+    /// count, since the learner's other devices' changes may not be arriving.
     /// </summary>
-    public static bool Shows(int? waitingChanges) => waitingChanges is not 0;
+    public static bool Shows(int? waitingChanges, int failedAttempts) =>
+        waitingChanges is not 0 || failedAttempts >= PersistentFailureAttempts;
 }

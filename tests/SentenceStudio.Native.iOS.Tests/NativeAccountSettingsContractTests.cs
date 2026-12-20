@@ -297,8 +297,11 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("monitor.SyncNowAsync(_lifetime.Token)", controller);
         Assert.Contains("OnSamPlanChanged();", controller);
         Assert.Contains("ResetSettingsSyncForAccountBoundary();", Source("App/AppController.Sam.cs"));
-        // The failure keeps its time, so a sync confirmed after it replaces the line (SyncNowText).
-        Assert.Contains("_settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, monitor.Status.WaitingChanges);", controller);
+        // The failure keeps its time, so a sync confirmed after it replaces the line (SyncNowText),
+        // and the count of what waits from the same attempt, not the status read afterwards.
+        Assert.Contains("(outcome, waiting) = await monitor.SyncNowAsync(_lifetime.Token);", controller);
+        Assert.Contains("_settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, waiting);", controller);
+        Assert.DoesNotContain("monitor.Status.WaitingChanges", controller);
         Assert.DoesNotContain("NativeSyncNowText.FailureKey(", controller);
     }
 

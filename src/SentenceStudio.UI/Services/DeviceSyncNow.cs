@@ -88,7 +88,7 @@ public sealed class DeviceSyncNow(
             {
                 var state = Status!.For(owner);
                 return SyncNowText.Failure(state.LastOutcome == DeviceSyncOutcome.Offline, state.WaitingChanges,
-                    DateTimeOffset.UtcNow);
+                    DateTimeOffset.UtcNow, download: state.LastOutcome == DeviceSyncOutcome.DownloadFailed);
             }
             logger.LogInformation("Sync now confirmed.");
             await deviceSettings.ApplyAsync(cancellationToken);

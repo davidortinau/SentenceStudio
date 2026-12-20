@@ -98,7 +98,9 @@ public sealed class DeviceSyncStatusTests
     [InlineData(false, 12, "NativeNotice_SyncServerManyWaiting")]
     public void TheNotice_SaysWhetherAnythingWaits_NoneOneOrSeveral(bool offline, int waiting, string key)
     {
-        SyncNoticeText.BodyKey(offline, waiting).Should().Be(key);
+        // The notice with nothing waiting shows only once failures go on, and says something else.
+        if (waiting > 0)
+            SyncNoticeText.BodyKey(offline, waiting).Should().Be(key);
         SyncNowText.Failure(offline, waiting, DateTimeOffset.UnixEpoch)
             .Should().Be(new SyncNowFailure(key, DateTimeOffset.UnixEpoch, waiting));
     }
@@ -109,17 +111,63 @@ public sealed class DeviceSyncStatusTests
     public void WithoutACount_TheWordsStayAsTheyWere(bool offline, string body, string failure)
     {
         SyncNoticeText.BodyKey(offline, null).Should().Be(body);
-        SyncNoticeText.Shows(null).Should().BeTrue("what waits is unknown, so it may be the learner's work");
+        SyncNoticeText.Shows(null, 1).Should().BeTrue("what waits is unknown, so it may be the learner's work");
         SyncNowText.Failure(offline, null, DateTimeOffset.UnixEpoch)
             .Should().Be(new SyncNowFailure(failure, DateTimeOffset.UnixEpoch));
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(5, true)]
-    public void TheNotice_ShowsOnlyWhileSomethingWaits(int waiting, bool shows) =>
-        SyncNoticeText.Shows(waiting).Should().Be(shows);
+    [InlineData(0, 1, false)]
+    [InlineData(0, 9, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(5, 1, true)]
+    // Failures that go on with nothing waiting: other devices' changes may not be arriving.
+    [InlineData(0, 10, true)]
+    [InlineData(0, 25, true)]
+    public void TheNotice_ShowsWhileSomethingWaits_OrOnceFailuresGoOn(int waiting, int failedAttempts, bool shows) =>
+        SyncNoticeText.Shows(waiting, failedAttempts).Should().Be(shows);
+
+    [Fact]
+    public void AFailedDownload_IsNotTheServerNotAnswering()
+    {
+        // The server took the upload; bringing its changes down failed.
+        SyncNowText.FailureKey(offline: false, download: true).Should().Be(SyncNoticeText.NotArrivingBody);
+        SyncNowText.Failure(false, 0, DateTimeOffset.UnixEpoch, download: true)
+            .Should().Be(new SyncNowFailure(SyncNoticeText.NotArrivingBody, DateTimeOffset.UnixEpoch));
+        SyncNowText.Failure(false, null, DateTimeOffset.UnixEpoch, download: true).Key
+            .Should().Be(SyncNoticeText.NotArrivingBody);
+        SyncNoticeText.BodyKey(false, 0, download: true).Should().Be(SyncNoticeText.NotArrivingBody);
+        SyncNoticeText.BodyKey(false, 2, download: true).Should().Be(SyncNoticeText.NotArrivingBody);
+        // Offline says offline, whatever stage it stopped at.
+        SyncNowText.Failure(true, 0, DateTimeOffset.UnixEpoch, download: true).Key
+            .Should().Be("NativeNotice_SyncOfflineNothingWaiting");
+    }
+
+    [Theory]
+    [InlineData(true, "NativeNotice_SyncNotArrivingOffline")]
+    [InlineData(false, "NativeNotice_SyncNotArriving")]
+    public void TheNotice_WithNothingWaiting_SaysOtherDevicesChangesMayBeMissing(bool offline, string key) =>
+        SyncNoticeText.BodyKey(offline, 0).Should().Be(key);
+
+    [Theory]
+    [InlineData("en", true, "Couldn't get the latest changes: you're offline. Changes from your other devices may not be showing here yet.")]
+    [InlineData("en", false, "Couldn't get the latest changes from the server. Changes from your other devices may not be showing here yet.")]
+    [InlineData("ko", true, "최신 변경 사항을 받아오지 못했습니다. 이 기기가 오프라인 상태입니다. 다른 기기에서 한 변경 사항이 아직 여기에 표시되지 않을 수 있습니다.")]
+    [InlineData("ko", false, "서버에서 최신 변경 사항을 받아오지 못했습니다. 다른 기기에서 한 변경 사항이 아직 여기에 표시되지 않을 수 있습니다.")]
+    public void TheLongFailureNotice_ReadsInEnglishAndKorean(string language, bool offline, string expected)
+    {
+        var culture = CultureInfo.GetCultureInfo(language);
+        SyncNoticeText.Body(offline, 0, key => LocalizationManager.Instance.GetString(key, culture))
+            .Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("en", true, "Couldn't sync: you're offline.")]
+    [InlineData("en", false, "Couldn't sync: the server isn't answering.")]
+    [InlineData("ko", true, "동기화하지 못했습니다. 이 기기가 오프라인 상태입니다.")]
+    public void TheFailureWithoutACount_HasTheSameStyle(string language, bool offline, string expected) =>
+        LocalizationManager.Instance.GetString(SyncNowText.FailureKey(offline), CultureInfo.GetCultureInfo(language))
+            .Should().Be(expected);
 
     [Theory]
     [InlineData("en", true, 0, "Couldn't sync: you're offline. Nothing is waiting to sync.")]
@@ -128,9 +176,9 @@ public sealed class DeviceSyncStatusTests
     [InlineData("en", false, 0, "Couldn't sync: the server isn't answering. Nothing is waiting to sync.")]
     [InlineData("en", false, 1, "Couldn't sync: the server isn't answering. 1 change is waiting and will sync when the server answers.")]
     [InlineData("en", false, 4, "Couldn't sync: the server isn't answering. 4 changes are waiting and will sync when the server answers.")]
-    [InlineData("ko", true, 0, "동기화하지 못했습니다. 오프라인 상태입니다. 동기화를 기다리는 변경 사항이 없습니다.")]
-    [InlineData("ko", true, 1, "동기화하지 못했습니다. 오프라인 상태입니다. 변경 사항 1건이 대기 중이며, 다시 온라인이 되면 동기화됩니다.")]
-    [InlineData("ko", true, 3, "동기화하지 못했습니다. 오프라인 상태입니다. 변경 사항 3건이 대기 중이며, 다시 온라인이 되면 동기화됩니다.")]
+    [InlineData("ko", true, 0, "동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 동기화를 기다리는 변경 사항이 없습니다.")]
+    [InlineData("ko", true, 1, "동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 변경 사항 1건이 대기 중이며, 다시 연결되면 동기화됩니다.")]
+    [InlineData("ko", true, 3, "동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 변경 사항 3건이 대기 중이며, 다시 연결되면 동기화됩니다.")]
     [InlineData("ko", false, 0, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 동기화를 기다리는 변경 사항이 없습니다.")]
     [InlineData("ko", false, 1, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 1건이 대기 중이며, 서버가 응답하면 동기화됩니다.")]
     [InlineData("ko", false, 4, "동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 4건이 대기 중이며, 서버가 응답하면 동기화됩니다.")]
@@ -140,7 +188,9 @@ public sealed class DeviceSyncStatusTests
         var culture = CultureInfo.GetCultureInfo(language);
         string Text(string key) => LocalizationManager.Instance.GetString(key, culture);
 
-        SyncNoticeText.Body(offline, waiting, Text).Should().Be(expected);
+        // With nothing waiting the notice says something else (it shows only after failures go on).
+        if (waiting > 0)
+            SyncNoticeText.Body(offline, waiting, Text).Should().Be(expected);
         var failedAt = new DateTimeOffset(2026, 12, 20, 18, 0, 0, TimeSpan.Zero);
         SyncNowText.Caption(false, SyncNowText.Failure(offline, waiting, failedAt), null, failedAt,
             TimeZoneInfo.Utc, Text).Should().Be(expected);

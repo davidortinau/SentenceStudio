@@ -33,9 +33,10 @@ internal sealed partial class AppController
         _settingsSyncFailure = null;
         Publish();
         var outcome = NativeSyncOutcome.Unconfirmed;
+        int? waiting = null;
         try
         {
-            outcome = await monitor.SyncNowAsync(_lifetime.Token);
+            (outcome, waiting) = await monitor.SyncNowAsync(_lifetime.Token);
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -50,7 +51,7 @@ internal sealed partial class AppController
         if (_disposed || boundary != _settingsSyncBoundary)
             return;
         _settingsSyncBusy = false;
-        _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, monitor.Status.WaitingChanges);
+        _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, waiting);
         _logger?.LogInformation("Sync now from Settings ended {Outcome}.", outcome);
         Publish();
         if (outcome == NativeSyncOutcome.Confirmed)

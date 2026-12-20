@@ -270,7 +270,7 @@ internal sealed partial class AndroidSliceShell
         var outcome = NativeSyncOutcome.Unconfirmed;
         try
         {
-            outcome = await monitor.SyncNowAsync(_lifetime.Token);
+            outcome = (await monitor.SyncNowAsync(_lifetime.Token)).Outcome;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {

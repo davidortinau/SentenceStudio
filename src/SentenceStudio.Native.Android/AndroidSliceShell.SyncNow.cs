@@ -28,9 +28,10 @@ internal sealed partial class AndroidSliceShell
         Execute(async cancellationToken =>
         {
             var outcome = NativeSyncOutcome.Unconfirmed;
+            int? waiting = null;
             try
             {
-                outcome = await monitor.SyncNowAsync(cancellationToken);
+                (outcome, waiting) = await monitor.SyncNowAsync(cancellationToken);
             }
             // A timeout's cancellation too, or the row would say "Syncing" until restart.
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -45,8 +46,7 @@ internal sealed partial class AndroidSliceShell
                 if (boundary != _settingsSyncBoundary)
                     return;
                 _settingsSyncBusy = false;
-                _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now,
-                    monitor.Status.WaitingChanges);
+                _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, waiting);
                 // What came down may hold a setting changed on another device or by Sam.
                 if (outcome == NativeSyncOutcome.Confirmed && _tab == ShellTab.Settings)
                 {

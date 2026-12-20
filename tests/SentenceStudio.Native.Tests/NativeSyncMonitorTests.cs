@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Notices;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Tests;
@@ -182,7 +183,7 @@ public sealed class NativeSyncMonitorTests
 
         rig.Pending.MarkPending(OwnerA);
         rig.Monitor.Nudge();
-        Assert.Equal(NativeSyncOutcome.Unconfirmed, await rig.Monitor.SyncNowAsync());
+        Assert.Equal(NativeSyncOutcome.Unconfirmed, (await rig.Monitor.SyncNowAsync()).Outcome);
         await Task.Delay(100);
 
         Assert.Empty(rig.Sync.Owners);
@@ -301,8 +302,8 @@ public sealed class NativeSyncMonitorTests
         Assert.False(first.IsCompleted);
         gate.SetResult();
 
-        Assert.Equal(NativeSyncOutcome.Confirmed, await first);
-        Assert.Equal(NativeSyncOutcome.Confirmed, await second);
+        Assert.Equal(NativeSyncOutcome.Confirmed, (await first).Outcome);
+        Assert.Equal(NativeSyncOutcome.Confirmed, (await second).Outcome);
         Assert.Equal([OwnerA], rig.Sync.Owners);
         Assert.False(rig.Pending.IsPending(OwnerA));
     }
@@ -314,7 +315,7 @@ public sealed class NativeSyncMonitorTests
         await rig.ActivateAsync(OwnerA);
         rig.Sync.Outcome = NativeSyncOutcome.Offline;
 
-        Assert.Equal(NativeSyncOutcome.Offline, await rig.Monitor.SyncNowAsync());
+        Assert.Equal(NativeSyncOutcome.Offline, (await rig.Monitor.SyncNowAsync()).Outcome);
 
         Assert.Equal([OwnerA], rig.Sync.Owners);
         Assert.Equal(1, rig.Monitor.Status.FailedAttempts);
@@ -336,7 +337,7 @@ public sealed class NativeSyncMonitorTests
         using var rig = new Rig();
         await rig.ActivateAsync(OwnerA);
 
-        Assert.Equal(NativeSyncOutcome.Confirmed, await rig.Monitor.SyncNowAsync());
+        Assert.Equal(NativeSyncOutcome.Confirmed, (await rig.Monitor.SyncNowAsync()).Outcome);
 
         await Task.Delay(100);
         Assert.Equal(0, rig.Delays.Waiting);
@@ -375,6 +376,86 @@ public sealed class NativeSyncMonitorTests
         Assert.True(rig.Pending.IsPending(OwnerA));
     }
 
+    // The count of what waits must not go stale.
+
+    [Fact]
+    public async Task SyncNowReturnsWhatItsOwnAttemptLeftWaiting()
+    {
+        var counts = 0;
+        using var rig = new Rig(waiting: (_, _) => Task.FromResult<int?>(Interlocked.Increment(ref counts) * 10));
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+
+        var attempt = await rig.Monitor.SyncNowAsync();
+
+        Assert.Equal(new NativeSyncAttempt(NativeSyncOutcome.Offline, 10), attempt);
+        Assert.Equal(new NativeSyncAttempt(NativeSyncOutcome.Confirmed),
+            await ConfirmedAsync(rig));
+    }
+
+    private static async Task<NativeSyncAttempt> ConfirmedAsync(Rig rig)
+    {
+        rig.Sync.Outcome = NativeSyncOutcome.Confirmed;
+        return await rig.Monitor.SyncNowAsync();
+    }
+
+    [Fact]
+    public async Task AScreensOwnConfirmedSyncForgetsTheCount()
+    {
+        using var rig = new Rig(waiting: (_, _) => Task.FromResult<int?>(2));
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Unconfirmed;
+        rig.Pending.MarkPending(OwnerA);
+        await rig.Delays.ReleaseNextAsync();
+        await Eventually(() => rig.Monitor.Status.WaitingChanges == 2);
+
+        rig.Pending.MarkConfirmedIfUnchanged(OwnerA, rig.Pending.Revision(OwnerA));
+
+        Assert.Null(rig.Monitor.Status.WaitingChanges);
+    }
+
+    [Fact]
+    public async Task ANewWriteAfterAFailureCountedAtNothing_MakesTheCountUnknown_AndIsTriedAfterTheSettleWait()
+    {
+        using var rig = new Rig(waiting: (_, _) => Task.FromResult<int?>(0));
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 1 && rig.Delays.Waiting == 1);
+        Assert.Equal(0, rig.Monitor.Status.WaitingChanges);
+        Assert.False(SyncNoticeText.Shows(rig.Monitor.Status.WaitingChanges, NativeSyncNotices.AnnounceAfterFailedAttempts));
+
+        rig.Pending.MarkPending(OwnerA);
+
+        // Something waits again: the notice may say so at once, without the old count.
+        Assert.Null(rig.Monitor.Status.WaitingChanges);
+        Assert.True(SyncNoticeText.Shows(rig.Monitor.Status.WaitingChanges, NativeSyncNotices.AnnounceAfterFailedAttempts));
+        // The retry wait gives way to the settle wait a write gets when nothing fails.
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Sync.Owners.Count == 2);
+    }
+
+    [Fact]
+    public async Task AWriteDuringAFailingAttempt_ShortensTheRetryWaitThatFollows()
+    {
+        using var rig = new Rig();
+        await rig.ActivateAsync(OwnerA);
+        rig.Sync.Outcome = NativeSyncOutcome.Offline;
+        // The second attempt runs inside a run of failures; a write lands while it runs.
+        rig.Sync.During = owner =>
+        {
+            if (rig.Sync.Owners.Count == 2)
+                rig.Pending.MarkPending(owner);
+        };
+        rig.Pending.MarkPending(OwnerA);
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+        Assert.Equal(NativeSyncMonitor.RetryDelays[0], await rig.Delays.ReleaseNextAsync());
+        await Eventually(() => rig.Monitor.Status.FailedAttempts == 2);
+
+        Assert.Equal(NativeSyncMonitor.SettleDelay, await rig.Delays.ReleaseNextAsync());
+    }
+
     private static async Task Eventually(Func<bool> condition)
     {
         var watch = Stopwatch.StartNew();
@@ -391,11 +472,11 @@ public sealed class NativeSyncMonitorTests
         private readonly NativeSliceFixture.ScratchPreferences _preferences = new();
         private readonly DeviceUserScopeProvider _scope = new();
 
-        public Rig()
+        public Rig(Func<string, CancellationToken, Task<int?>>? waiting = null)
         {
             Pending = new NativePendingWrites().UsePersistentStore(_preferences);
             Monitor = new NativeSyncMonitor(Pending, Sync, _scope, _preferences,
-                NullLogger<NativeSyncMonitor>.Instance, delay: Delays.DelayAsync);
+                NullLogger<NativeSyncMonitor>.Instance, delay: Delays.DelayAsync, waitingChanges: waiting);
         }
 
         public NativePendingWrites Pending { get; }

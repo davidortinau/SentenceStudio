@@ -186,8 +186,88 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
 
         Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
         Assert.Equal(0, status.For(Owner).WaitingChanges);
-        Assert.False(SyncNoticeText.Shows(status.For(Owner).WaitingChanges));
+        Assert.False(SyncNoticeText.Shows(status.For(Owner).WaitingChanges, status.For(Owner).FailedAttempts));
     }
+
+    // What waits is more than the outbox.
+
+    [Fact]
+    public async Task A_failed_sync_counts_the_learners_scene_photos_not_uploaded_yet()
+    {
+        using var db = new DeviceTestDatabase();
+        await QueueAsync(db, Owner, Owner);
+        await PhotoAsync(db, Owner, Owner, "native-scene-image:a.jpg");
+        await PhotoAsync(db, Owner, Owner, "native-scene-image:b.jpg");
+        // Uploaded already, or another learner's: not this learner's waiting work.
+        await PhotoAsync(db, Owner, Owner, "https://example.invalid/scene/c.jpg");
+        await PhotoAsync(db, Owner, DeviceTestDatabase.OwnerB, "native-scene-image:d.jpg");
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner }, new PullServer { Fail = true },
+            status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(3, status.For(Owner).WaitingChanges);
+    }
+
+    [Fact]
+    public async Task A_failed_sync_while_kept_conversations_wait_to_be_queued_does_not_say_nothing_waits()
+    {
+        using var db = new DeviceTestDatabase();
+        // Schema script 003 lists them; they are queued only after the next pull.
+        await db.ExecAsync(Owner,
+            """INSERT INTO "_sync_backfill" ("TableName", "Ordinal", "Until") VALUES ('Conversation', 1, 5)""");
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner }, new PullServer { Fail = true },
+            status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
+        Assert.Null(status.For(Owner).WaitingChanges);
+        Assert.True(SyncNoticeText.Shows(status.For(Owner).WaitingChanges, 1));
+    }
+
+    [Fact]
+    public async Task A_pull_that_fails_after_the_server_took_the_upload_is_a_failed_download()
+    {
+        using var db = new DeviceTestDatabase();
+        await QueueAsync(db, Owner, Owner);
+        var server = new PullServer { Fail = true, AcceptPush = true };
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner }, server, status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        var state = status.For(Owner);
+        Assert.Equal(1, server.Pushes);
+        Assert.Equal(DeviceSyncOutcome.DownloadFailed, state.LastOutcome);
+        Assert.Equal(0, state.WaitingChanges);
+        // Settings does not say the server isn't answering: it took the upload.
+        Assert.Equal(SyncNoticeText.NotArrivingBody, SyncNowText.Failure(false, state.WaitingChanges,
+            DateTimeOffset.UnixEpoch, download: state.LastOutcome == DeviceSyncOutcome.DownloadFailed).Key);
+    }
+
+    [Fact]
+    public async Task A_pull_that_fails_with_nothing_to_upload_is_the_server_not_answering()
+    {
+        using var db = new DeviceTestDatabase();
+        var status = new DeviceSyncStatus();
+        using var sync = Create(db, new SwitchableAuth { SignedIn = true, Owner = Owner },
+            new PullServer { Fail = true, AcceptPush = true }, status, () => true);
+
+        await sync.TriggerSyncAsync();
+
+        Assert.Equal(DeviceSyncOutcome.Failed, status.For(Owner).LastOutcome);
+    }
+
+    private static Task PhotoAsync(DeviceTestDatabase db, string file, string owner, string url) =>
+        db.ExecAsync(file,
+            """
+            INSERT INTO "SceneImage" ("Id", "Url", "Description", "IsSelected", "UserProfileId")
+            VALUES (@id, @url, '', 0, @owner)
+            """,
+            ("@id", Guid.NewGuid().ToString()), ("@url", url), ("@owner", owner));
 
     private static Task QueueAsync(DeviceTestDatabase db, string file, string owner) =>
         db.ExecAsync(file,
@@ -327,12 +407,28 @@ public sealed class ActiveProfileDeviceSyncFirstSyncTests
     private sealed class PullServer : HttpMessageHandler
     {
         public int Pulls;
+        public int Pushes;
         public bool Fail { get; set; }
+        /// <summary>A push is answered (each change applied) even while pulls fail.</summary>
+        public bool AcceptPush { get; set; }
         public bool FailAfterSwitch { get; set; }
         public Action? DuringPull { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (AcceptPush && request.RequestUri!.AbsolutePath.EndsWith("/push", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref Pushes);
+                var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+                var pushed = JsonSerializer.Deserialize<SyncPushRequest>(
+                    request.Content!.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult(), web)!;
+                var answer = JsonSerializer.Serialize(new SyncPushResponse(pushed.Changes
+                    .Select(change => new SyncPushResult(change.ChangeId, SyncPushStatus.Applied)).ToList()), web);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(answer, Encoding.UTF8, "application/json"),
+                });
+            }
             // A failing server refuses a push as it does a pull (the tests that queue changes).
             if (Fail && !request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));

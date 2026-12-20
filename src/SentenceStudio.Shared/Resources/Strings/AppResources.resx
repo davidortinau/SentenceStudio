@@ -6906,10 +6906,10 @@ For example: {0} ...</value>
     <value>Changes waiting to sync</value>
   </data>
   <data name="NativeNotice_SyncWaitingOffline" xml:space="preserve">
-    <value>This device is offline. What you did is saved here and will upload by itself when it can.</value>
+    <value>You're offline. What you did is saved on this device and will upload by itself when it can.</value>
   </data>
   <data name="NativeNotice_SyncWaitingServer" xml:space="preserve">
-    <value>The server is not answering. What you did is saved on this device and will upload by itself when it can.</value>
+    <value>The server isn't answering. What you did is saved on this device and will upload by itself when it can.</value>
   </data>
   <data name="NativeNotice_SyncedTitle" xml:space="preserve">
     <value>Synced</value>
@@ -6939,10 +6939,10 @@ For example: {0} ...</value>
     <value>Syncing</value>
   </data>
   <data name="NativeNotice_SyncFailedOffline" xml:space="preserve">
-    <value>Could not sync: this device is offline.</value>
+    <value>Couldn't sync: you're offline.</value>
   </data>
   <data name="NativeNotice_SyncFailedServer" xml:space="preserve">
-    <value>Could not sync: the server is not answering.</value>
+    <value>Couldn't sync: the server isn't answering.</value>
   </data>
   <data name="NativeNotice_SyncOfflineNothingWaiting" xml:space="preserve">
     <value>Couldn't sync: you're offline. Nothing is waiting to sync.</value>
@@ -6965,6 +6965,18 @@ For example: {0} ...</value>
   <data name="NativeNotice_SyncServerManyWaiting" xml:space="preserve">
     <value>Couldn't sync: the server isn't answering. {0} changes are waiting and will sync when the server answers.</value>
     <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncNotArriving" xml:space="preserve">
+    <value>Couldn't get the latest changes from the server. Changes from your other devices may not be showing here yet.</value>
+  </data>
+  <data name="NativeNotice_SyncNotArrivingOffline" xml:space="preserve">
+    <value>Couldn't get the latest changes: you're offline. Changes from your other devices may not be showing here yet.</value>
+  </data>
+  <data name="NativeNotice_SyncSentTitle" xml:space="preserve">
+    <value>Changes sent</value>
+  </data>
+  <data name="NativeNotice_SyncSentBody" xml:space="preserve">
+    <value>Your changes reached the server. The app keeps trying to finish syncing.</value>
   </data>
   <data name="NativeCommon_ConnectionInterrupted" xml:space="preserve">
     <value>The connection was interrupted before this finished loading. Tap Retry to load it again.</value>

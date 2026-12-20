@@ -48,7 +48,17 @@ public sealed class DeviceSyncClient(
                 await scenePhotos.UploadPendingAsync(database, http, accessToken, ownerId, cancellationToken)
                     .ConfigureAwait(false);
             var (pushed, refused) = await PushCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
-            var (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            int pulled;
+            long position;
+            try
+            {
+                (pulled, position) = await PullCoreAsync(ownerId, cancellationToken).ConfigureAwait(false);
+            }
+            // The server answered this upload: its failure now is the download's (DeviceSyncFailure).
+            catch (Exception ex) when (pushed + refused > 0 && DeviceSyncFailure.MarkDownload(ex))
+            {
+                throw;
+            }
             // Rows kept before their table synced go once, after the pull brought the server's
             // copies of those it holds (DeviceSyncBackfill).
             if (await DeviceSyncBackfill.PendingAsync(database, cancellationToken).ConfigureAwait(false)

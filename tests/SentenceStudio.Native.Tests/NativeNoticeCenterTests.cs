@@ -291,10 +291,42 @@ public sealed class NativeSyncNoticesTests
         Assert.Equal(("NativeNotice_SyncServerManyWaiting", "3"), (several.BodyKey, several.Argument));
         Assert.Single(announced);
 
-        // A screen's own sync sent everything, and the next background attempt failed: nothing waits, so it is over.
+        // A screen's own sync sent everything, and the next background attempt failed: nothing
+        // waits, so it is over, said as what happened (the changes went up), not "Synced".
         notices.Apply(Owner, Failing(after + 3, NativeSyncOutcome.Offline) with { WaitingChanges = 0 });
         Assert.Empty(center.State.NeedsAttention);
-        Assert.Equal("NativeNotice_SyncedTitle", Assert.Single(center.State.Earlier).TitleKey);
+        var sent = Assert.Single(center.State.Earlier);
+        Assert.Equal(("NativeNotice_SyncSentTitle", "NativeNotice_SyncSentBody"), (sent.TitleKey, sent.BodyKey));
+    }
+
+    [Fact]
+    public void FailuresThatGoOn_WithNothingWaiting_SayOtherDevicesChangesMayBeMissing()
+    {
+        var (center, notices, _) = Rig();
+        var shows = SyncNoticeText.PersistentFailureAttempts;
+
+        notices.Apply(Owner, Failing(shows - 1, NativeSyncOutcome.Unconfirmed) with { WaitingChanges = 0 });
+        Assert.Empty(center.State.NeedsAttention);
+
+        notices.Apply(Owner, Failing(shows, NativeSyncOutcome.Unconfirmed) with { WaitingChanges = 0 });
+        Assert.Equal("NativeNotice_SyncNotArriving", Assert.Single(center.State.NeedsAttention).BodyKey);
+
+        notices.Apply(Owner, Failing(shows + 1, NativeSyncOutcome.Offline) with { WaitingChanges = 0 });
+        Assert.Equal("NativeNotice_SyncNotArrivingOffline", Assert.Single(center.State.NeedsAttention).BodyKey);
+    }
+
+    [Fact]
+    public void AFailedDownload_IsNotSaidAsTheServerNotAnswering()
+    {
+        var (center, notices, _) = Rig();
+
+        notices.Apply(Owner, Failing(SyncNoticeText.PersistentFailureAttempts, NativeSyncOutcome.DownloadFailed)
+            with { WaitingChanges = 0 });
+
+        Assert.Equal("NativeNotice_SyncNotArriving", Assert.Single(center.State.NeedsAttention).BodyKey);
+        Assert.Equal("NativeNotice_SyncNotArriving", NativeSyncNowText.FailureKey(NativeSyncOutcome.DownloadFailed));
+        Assert.Equal("NativeNotice_SyncNotArriving",
+            NativeSyncNowText.Failure(NativeSyncOutcome.DownloadFailed, Start, waitingChanges: 0)!.Key);
     }
 
     [Fact]

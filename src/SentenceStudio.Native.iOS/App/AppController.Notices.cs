@@ -269,7 +269,7 @@ internal sealed partial class AppController
         var outcome = NativeSyncOutcome.Unconfirmed;
         try
         {
-            outcome = await monitor.SyncNowAsync(_lifetime.Token);
+            outcome = (await monitor.SyncNowAsync(_lifetime.Token)).Outcome;
         }
         catch (OperationCanceledException) when (_disposed)
         {

@@ -16,7 +16,8 @@ public static class NativeSyncNowText
     public static string? FailureKey(NativeSyncOutcome outcome) =>
         outcome == NativeSyncOutcome.Confirmed
             ? null
-            : SyncNowText.FailureKey(offline: outcome == NativeSyncOutcome.Offline);
+            : SyncNowText.FailureKey(offline: outcome == NativeSyncOutcome.Offline,
+                download: outcome == NativeSyncOutcome.DownloadFailed);
 
     /// <summary>
     /// The failure kept under the row, stamped with when it ended, with how many changes still
@@ -25,7 +26,8 @@ public static class NativeSyncNowText
     public static SyncNowFailure? Failure(NativeSyncOutcome outcome, DateTimeOffset at, int? waitingChanges = null) =>
         outcome == NativeSyncOutcome.Confirmed
             ? null
-            : SyncNowText.Failure(offline: outcome == NativeSyncOutcome.Offline, waitingChanges, at);
+            : SyncNowText.Failure(offline: outcome == NativeSyncOutcome.Offline, waitingChanges, at,
+                download: outcome == NativeSyncOutcome.DownloadFailed);
 
     /// <inheritdoc cref="SyncNowText.Caption"/>
     public static string? Caption(bool busy, SyncNowFailure? failure, DateTimeOffset? lastConfirmedAt,

@@ -214,7 +214,7 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
             _status?.Finished(owner, DeviceSyncOutcome.Confirmed);
             return SyncPass.Synced;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // A sync stopped by a sign-out or account switch has no outcome for this owner. A token
             // that could not be refreshed (offline) with the session still stored is a failure.
@@ -228,7 +228,10 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IRemoteSyncCompletio
             // What is still on the device for the notice to say: a failed sync leaves the outbox as it was.
             var waiting = _status is null ? null
                 : await DeviceWaitingChanges.CountAsync(_databases, owner, _logger, CancellationToken.None).ConfigureAwait(false);
-            _status?.Finished(owner, _online() == false ? DeviceSyncOutcome.Offline : DeviceSyncOutcome.Failed, waiting);
+            _status?.Finished(owner,
+                _online() == false ? DeviceSyncOutcome.Offline
+                : DeviceSyncFailure.IsDownload(ex) ? DeviceSyncOutcome.DownloadFailed
+                : DeviceSyncOutcome.Failed, waiting);
             throw;
         }
         finally

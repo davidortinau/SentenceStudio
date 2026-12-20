@@ -28,6 +28,8 @@ public sealed class NativeNoticeRulesTests
     [InlineData(NativeSyncOutcome.Confirmed, null)]
     [InlineData(NativeSyncOutcome.Offline, "NativeNotice_SyncFailedOffline")]
     [InlineData(NativeSyncOutcome.Unconfirmed, "NativeNotice_SyncFailedServer")]
+    // The server took the upload; the download failed: not "the server isn't answering".
+    [InlineData(NativeSyncOutcome.DownloadFailed, "NativeNotice_SyncNotArriving")]
     public void OnlyAFailedSyncIsSaidOnTheCard(NativeSyncOutcome outcome, string? expected) =>
         Assert.Equal(expected, NoticeRules.SyncResultKey(outcome));
 

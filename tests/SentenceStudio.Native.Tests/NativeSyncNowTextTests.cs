@@ -25,6 +25,8 @@ public sealed class NativeSyncNowTextTests
     [InlineData(NativeSyncOutcome.Confirmed, null)]
     [InlineData(NativeSyncOutcome.Offline, "NativeNotice_SyncFailedOffline")]
     [InlineData(NativeSyncOutcome.Unconfirmed, "NativeNotice_SyncFailedServer")]
+    // The server took the upload; the download failed: not "the server isn't answering".
+    [InlineData(NativeSyncOutcome.DownloadFailed, "NativeNotice_SyncNotArriving")]
     public void FailureKey_NamesWhyTheSyncFailed(NativeSyncOutcome outcome, string? expected) =>
         Assert.Equal(expected, NativeSyncNowText.FailureKey(outcome));
 
