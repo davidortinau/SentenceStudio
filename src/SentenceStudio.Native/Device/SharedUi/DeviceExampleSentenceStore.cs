@@ -87,7 +87,13 @@ public sealed class DeviceExampleSentenceStore(
         ArgumentNullException.ThrowIfNull(suggestion);
         if (!IsSignedIn(userId) || string.IsNullOrWhiteSpace(suggestion.VocabularyWordId))
             return null;
-        var saved = await resources.CreateOwnedExampleAsync(userId, suggestion.VocabularyWordId, Draft(suggestion),
+        // A generated sentence longer than the column is cut, as the EF repository does.
+        var draft = Draft(suggestion) with
+        {
+            TargetSentence = Clip(suggestion.TargetSentence?.Trim() ?? string.Empty),
+            NativeSentence = suggestion.NativeSentence?.Trim() is { Length: > 0 } native ? Clip(native) : null,
+        };
+        var saved = await resources.CreateOwnedExampleAsync(userId, suggestion.VocabularyWordId, draft,
             ExampleSentenceSource.AiGenerated, ExampleSentenceStatus.Suggested, coreWhenFirst: false, ct)
             .ConfigureAwait(false);
         return saved is null ? null : new VocabQuizSentenceHint(saved.Id, saved.VocabularyWordId, saved.TargetSentence);
@@ -104,6 +110,9 @@ public sealed class DeviceExampleSentenceStore(
     private async Task<ExampleSentence> StoredAsync(string owner, string id) =>
         await resources.OwnedExampleAsync(owner, id, CancellationToken.None).ConfigureAwait(false)
         ?? throw new InvalidOperationException($"Example sentence {id} not found");
+
+    private static string Clip(string text) =>
+        text.Length <= NativeExampleSentenceDraft.MaxLength ? text : text[..NativeExampleSentenceDraft.MaxLength];
 
     private static NativeExampleSentenceDraft Draft(ExampleSentence sentence) =>
         new(sentence.TargetSentence ?? string.Empty, sentence.NativeSentence, sentence.Register, sentence.DifficultyLevel);

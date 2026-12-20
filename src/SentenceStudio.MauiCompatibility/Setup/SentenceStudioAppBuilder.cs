@@ -250,9 +250,8 @@ public static class SentenceStudioAppBuilder
         }
 #endif
 
-        // Pre-load auth token cache at startup (Fix G — stop spurious logouts)
-        // This ensures IsSignedIn is correct and reduces the window where concurrent
-        // refresh requests can race. Fire-and-forget — don't block startup.
+        // Restore the session, then sync: the sync needs the signed-in state the restore sets
+        // (the first pull, and the writes queued in the last session). Not awaited: startup goes on.
         Task.Run(async () =>
         {
             try
@@ -266,16 +265,10 @@ public static class SentenceStudioAppBuilder
             {
                 logger.LogWarning(ex, "Auth token cache pre-load failed — non-fatal");
             }
-        });
 
-        // The first sync once signed in; the device stores seed nothing (the reference content is
-        // read from the embedded seed, the built-in scenarios are added on first read).
-        Task.Run(async () =>
-        {
             try
             {
-                var backgroundSyncService = app.Services.GetRequiredService<SentenceStudio.Services.ISyncService>();
-                await backgroundSyncService.TriggerSyncAsync();
+                await syncService.TriggerSyncAsync();
                 logger.LogInformation("[DeviceSync] Startup sync finished");
             }
             catch (Exception ex)

@@ -32,7 +32,9 @@ public sealed class SharedUiDeviceHostTests : IDisposable
             Directory.Delete(_root, recursive: true);
     }
 
-    private ServiceProvider Build()
+    private ServiceProvider Build() => BuildServices().BuildServiceProvider();
+
+    private ServiceCollection BuildServices()
     {
         Directory.CreateDirectory(_root);
         var configuration = new ConfigurationBuilder()
@@ -64,7 +66,7 @@ public sealed class SharedUiDeviceHostTests : IDisposable
         services.AddApiClients(Api);
         services.AddBlazorUIServices();
         services.AddSharedUiDeviceData(Path.Combine(_root, "device"), Api);
-        return services.BuildServiceProvider();
+        return services;
     }
 
     /// <summary>
@@ -136,6 +138,37 @@ public sealed class SharedUiDeviceHostTests : IDisposable
         preferences.Set(ActiveProfile.PreferenceKey, "owner-a");
         Assert.Equal("owner-a", scope.UserProfileId);
         Assert.IsType<ActiveProfileDeviceSync>(provider.GetRequiredService<ISyncService>());
+    }
+
+    /// <summary>
+    /// Every service of ours the composition registers can be built: a dependency only a deeper
+    /// call resolves (a plan's copy provider, say) fails here, not on the device.
+    /// </summary>
+    [Fact]
+    public async Task Every_registered_service_of_ours_resolves()
+    {
+        var services = BuildServices();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var failures = new List<string>();
+        foreach (var serviceType in services
+                     .Where(d => !d.IsKeyedService && !d.ServiceType.ContainsGenericParameters
+                         && d.ServiceType.Assembly.GetName().Name?.StartsWith("SentenceStudio", StringComparison.Ordinal) == true
+                         // The native heads' own presenter contracts: their registrations complete them.
+                         && !(d.ServiceType.Name.StartsWith("INative", StringComparison.Ordinal)
+                             && d.ServiceType.Namespace?.StartsWith("SentenceStudio.Native", StringComparison.Ordinal) == true))
+                     .Select(d => d.ServiceType).Distinct())
+        {
+            try
+            {
+                scope.ServiceProvider.GetService(serviceType);
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{serviceType.Name}: {FirstLine(ex.Message)}");
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     private static IEnumerable<PropertyInfo> InjectedProperties(Type component)

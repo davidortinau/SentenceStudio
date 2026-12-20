@@ -75,7 +75,16 @@ public class ScenarioService : IScenarioService
             await SeedPredefinedScenariosAsync();
             defaultScenario = await _repository.GetDefaultAsync();
         }
-        return defaultScenario!;
+        return defaultScenario
+            ?? throw new InvalidOperationException("No conversation scenario is available for the signed-in learner.");
+    }
+
+    // A store that cannot keep the scenario (the device stores: scenarios are read only on devices)
+    // answers null; saying it was created would be untrue.
+    private async Task SaveOrThrowAsync(ConversationScenario scenario)
+    {
+        if (await _repository.SaveAsync(scenario) is null)
+            throw new InvalidOperationException("This device cannot save conversation scenarios.");
     }
 
     #endregion
@@ -88,7 +97,7 @@ public class ScenarioService : IScenarioService
         scenario.CreatedAt = DateTime.UtcNow;
         scenario.UpdatedAt = DateTime.UtcNow;
 
-        await _repository.SaveAsync(scenario);
+        await SaveOrThrowAsync(scenario);
         _logger.LogInformation("Created user scenario: {Name}", scenario.Name);
 
         return scenario;
@@ -237,7 +246,7 @@ public class ScenarioService : IScenarioService
             scenario.QuestionBank = state.QuestionBank;
             scenario.UpdatedAt = DateTime.UtcNow;
 
-            await _repository.SaveAsync(scenario);
+            await SaveOrThrowAsync(scenario);
             _logger.LogInformation("Updated scenario: {Name}", scenario.Name);
         }
         else
@@ -256,7 +265,7 @@ public class ScenarioService : IScenarioService
                 UpdatedAt = DateTime.UtcNow
             };
 
-            await _repository.SaveAsync(scenario);
+            await SaveOrThrowAsync(scenario);
             _logger.LogInformation("Created new scenario: {Name}", scenario.Name);
         }
 

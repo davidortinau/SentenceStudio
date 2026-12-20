@@ -38,11 +38,16 @@ public static class SharedUiDeviceRegistration
         services.Replace(ServiceDescriptor.Singleton<IDevicePendingWrites>(sp =>
             sp.GetRequiredService<ActiveProfileDeviceSync>()));
         // Channels and video imports live on the server (as on the native heads).
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers, as AddApiClients uses it
+        services.TryAddSingleton<SentenceStudio.Services.Plans.IPlanCopyProvider, SentenceStudio.Services.Plans.EnglishPlanCopyProvider>();
         services.AddHttpClient(ApiYouTubeLibrary.HttpClientName, client =>
         {
             client.BaseAddress = endpoint;
             client.Timeout = TimeSpan.FromSeconds(30);
-        }).AddHttpMessageHandler<SentenceStudio.Services.AuthenticatedHttpMessageHandler>();
+        }).AddHttpMessageHandler<SentenceStudio.Services.AuthenticatedHttpMessageHandler>()
+            // A retried POST would start a second import or add the channel twice.
+            .RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
         services.Replace(ServiceDescriptor.Singleton<ApiYouTubeLibrary, ApiYouTubeLibrary>());
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Services.IChannelMonitor>(sp => sp.GetRequiredService<ApiYouTubeLibrary>()));
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Services.IVideoImportPipeline>(sp => sp.GetRequiredService<ApiYouTubeLibrary>()));
@@ -89,6 +94,11 @@ public static class SharedUiDeviceRegistration
     [
         typeof(ApplicationDbContext),
         typeof(SentenceStudio.Services.ChannelMonitorService),
+        // EF-only services nothing on a device calls.
+        typeof(SentenceStudio.Services.StorytellerService),
+        typeof(SentenceStudio.Services.VocabularyFilterService),
+        typeof(SentenceStudio.Services.SmartResourceService),
+        typeof(SentenceStudio.Data.IConversationOwnerDataService),
         typeof(SentenceStudio.Services.VideoImportPipelineService),
         typeof(SentenceStudio.Services.EfContentImportCommitter),
         typeof(SentenceStudio.Data.Stores.EfTranscriptHarvestStore),

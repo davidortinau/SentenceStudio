@@ -68,8 +68,23 @@ public sealed class ActiveProfileDeviceSync : ISyncService, IDevicePendingWrites
         _logger.LogInformation("Device sync: first sync after sign-in started.");
     }
 
-    // A device database is made for its owner when first opened; there is nothing to prepare.
-    public Task InitializeDatabaseAsync() => Task.CompletedTask;
+    /// <summary>
+    /// Called before the UI shows. A learner still signed in from before whose device database has
+    /// never pulled (the first launch on the device layer) waits for the first sync, as after a sign
+    /// in: the routing would otherwise find no profile and send them to onboarding.
+    /// </summary>
+    public async Task InitializeDatabaseAsync()
+    {
+        if (!_scope.TryGetUserProfileId(out var owner) || string.IsNullOrWhiteSpace(owner))
+            return;
+        var database = await _databases.ForOwnerAsync(owner, CancellationToken.None).ConfigureAwait(false);
+        await using var connection = await database.OpenAsync(CancellationToken.None).ConfigureAwait(false);
+        var pulled = await connection.ExistsAsync(
+            "SELECT 1 FROM \"_sync_state\" WHERE \"OwnerId\" = @owner AND \"Position\" > 0", CancellationToken.None,
+            ("@owner", owner)).ConfigureAwait(false);
+        if (!pulled)
+            BeginInitialSync();
+    }
 
     /// <summary>
     /// One sync at a time: a call while one runs waits for that one, then runs again only if a write

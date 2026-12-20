@@ -538,9 +538,9 @@ public sealed class SharedIngestProcessor : ISharedIngestProcessor
 /// </summary>
 public sealed class LearningResourceSharedInboxFinder : ISharedInboxResourceFinder
 {
-    private readonly SentenceStudio.Data.LearningResourceRepository _repo;
+    private readonly SentenceStudio.Data.Stores.ILearningResourceAppStore _repo;
 
-    public LearningResourceSharedInboxFinder(SentenceStudio.Data.LearningResourceRepository repo)
+    public LearningResourceSharedInboxFinder(SentenceStudio.Data.Stores.ILearningResourceAppStore repo)
         => _repo = repo;
 
     /// <inheritdoc/>
@@ -564,9 +564,9 @@ public sealed class LearningResourceSharedInboxFinder : ISharedInboxResourceFind
 /// </summary>
 public sealed class UserProfileActiveProvider : IActiveUserProfileProvider
 {
-    private readonly SentenceStudio.Data.UserProfileRepository _repo;
+    private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _repo;
 
-    public UserProfileActiveProvider(SentenceStudio.Data.UserProfileRepository repo)
+    public UserProfileActiveProvider(SentenceStudio.Data.Stores.IUserProfileAppStore repo)
         => _repo = repo;
 
     /// <inheritdoc/>

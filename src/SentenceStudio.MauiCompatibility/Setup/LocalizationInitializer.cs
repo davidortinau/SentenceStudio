@@ -21,11 +21,11 @@ public sealed class LocalizationInitializer : IMauiInitializeService
         try
         {
             var preferences = services.GetService<IPreferencesService>();
-            var repo = services.GetService<UserProfileRepository>();
-            
+            var repo = services.GetService<SentenceStudio.Data.Stores.IUserProfileStore>();
+
             if (repo is null)
             {
-                logger?.LogDebug("LocalizationInitializer: UserProfileRepository not registered; skipping.");
+                logger?.LogDebug("LocalizationInitializer: IUserProfileStore not registered; skipping.");
                 return;
             }
 
@@ -46,7 +46,7 @@ public sealed class LocalizationInitializer : IMauiInitializeService
             }
 
             // GetAsync is async; block on startup — fast local DB read, acceptable for single-user MAUI boot.
-            var profile = Task.Run(async () => await repo.GetAsync()).GetAwaiter().GetResult();
+            var profile = Task.Run(async () => await repo.GetByIdAsync(activeId)).GetAwaiter().GetResult();
             
             if (profile is null)
             {
@@ -72,7 +72,7 @@ public sealed class LocalizationInitializer : IMauiInitializeService
     // per-language table the read fails, and the profile's value for all languages is shown
     // until sign-in restore applies the studied language's choice.
     private static SentenceStudio.Contracts.Profiles.LearnerSettingsOverview ReadLanguageSettings(
-        UserProfileRepository repo, string owner, ILogger logger)
+        SentenceStudio.Data.Stores.IUserProfileStore repo, string owner, ILogger logger)
     {
         try
         {
