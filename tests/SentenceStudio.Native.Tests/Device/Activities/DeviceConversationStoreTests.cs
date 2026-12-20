@@ -4,7 +4,7 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Tests.Device.Activities;
 
-/// <summary>Conversation history on a real device database: the learner's own, kept on this device.</summary>
+/// <summary>Conversation history on a real device database: the learner's own, each change queued for the server.</summary>
 public sealed class DeviceConversationStoreTests
 {
     private const string Owner = DeviceTestDatabase.OwnerA;
@@ -13,7 +13,7 @@ public sealed class DeviceConversationStoreTests
         new(db.Databases, db.Scope, NullLogger<DeviceConversationStore>.Instance);
 
     [Fact]
-    public async Task A_conversation_and_its_chunks_are_saved_read_in_order_and_deleted_without_queueing()
+    public async Task A_conversation_and_its_chunks_are_saved_read_in_order_queued_and_deleted()
     {
         using var db = new DeviceTestDatabase();
         await db.SeedLearnerAsync(Owner);
@@ -36,11 +36,17 @@ public sealed class DeviceConversationStoreTests
         Assert.Equal(ConversationRole.Assistant, recent.Chunks[0].Role);
         Assert.Single(await store.GetAllConversationsAsync());
         Assert.Equal(2, (await store.GetConversationChunksAsync(id!)).Count);
-        Assert.Empty(await db.OutboxAsync(Owner));
+        Assert.Equal(
+            [("row.upsert", "Conversation", id), ("row.upsert", "ConversationChunk", later.Id),
+                ("row.upsert", "ConversationChunk", first.Id)],
+            (await db.OutboxAsync(Owner)).Select(q => (q.Kind, q.Table, q.Row)));
 
         Assert.True(await store.DeleteConversationAsync(id!));
         Assert.Null(await store.GetConversationAsync(id!));
         Assert.Empty(await store.GetConversationChunksAsync(id!));
+        // The server's delete removes the messages with the conversation.
+        var removed = (await db.OutboxAsync(Owner))[^1];
+        Assert.Equal(("row.delete", "Conversation", id), (removed.Kind, removed.Table, removed.Row));
     }
 
     [Fact]
@@ -58,6 +64,7 @@ public sealed class DeviceConversationStoreTests
         Assert.False(await store.SaveConversationChunkAsync(new ConversationChunk { ConversationId = "theirs", Text = "x" }));
         Assert.False(await store.DeleteConversationAsync("theirs"));
         Assert.Empty(await store.GetAllConversationsAsync());
+        Assert.Empty(await db.OutboxAsync(Owner));
 
         using var signedOut = new DeviceTestDatabase(signedIn: null);
         Assert.Null(await Store(signedOut).SaveConversationAsync(new Conversation()));

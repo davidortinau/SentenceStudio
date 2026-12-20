@@ -378,6 +378,12 @@ public static partial class DeviceSyncEndpoints
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             var npgsqlTransaction = (NpgsqlTransaction)transaction.GetDbTransaction();
 
+            // The change-time triggers (AddSyncChangeTimeTriggers) record the server's time for the
+            // web's edits; a device's change records its own time where it is compared.
+            await using (var deviceSync = new NpgsqlCommand(
+                "SELECT set_config('sentencestudio.device_sync', 'on', true)", connection, npgsqlTransaction))
+                await deviceSync.ExecuteNonQueryAsync(cancellationToken);
+
             await using (var record = new NpgsqlCommand(
                 """
                 INSERT INTO "SyncAppliedChange" ("ChangeId", "OwnerId", "DeviceId", "Kind")
@@ -422,9 +428,9 @@ public static partial class DeviceSyncEndpoints
                     SyncChangeKinds.ResourceDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
                         new SyncRowDelete("LearningResource", Read<SyncResourceDelete>(change).Id), at, cancellationToken),
                     SyncChangeKinds.ResourceLink => await LinkAsync(connection, npgsqlTransaction, owner,
-                        Read<SyncResourceLinks>(change), cancellationToken),
+                        Read<SyncResourceLinks>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceUnlink => await UnlinkAsync(connection, npgsqlTransaction, owner,
-                        Read<SyncResourceLinks>(change), cancellationToken),
+                        Read<SyncResourceLinks>(change), at, cancellationToken),
                     SyncChangeKinds.PhraseSetParts => await SetPhrasePartsAsync(connection, npgsqlTransaction, owner,
                         Read<SyncPhraseParts>(change), at, cancellationToken),
                     SyncChangeKinds.HistoryAdd => await AddHistoryAsync(db, owner, Read<SyncHistoryAdd>(change), at,
