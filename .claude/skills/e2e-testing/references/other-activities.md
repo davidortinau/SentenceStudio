@@ -42,6 +42,26 @@ waveform only shows when the app has an API origin.
 microphone is the Mac's default input and can be silent, so steps 8-9 need a phone. iPhone Duo
 simulators cannot be screenshotted; use an iPhone 18 Pro (iOS 27.0).
 
+### Saved conversations and Earlier conversations (every client)
+
+Gate record: `docs/conversation-history-learning-value-gate.md`. Sign in as `e2e@test.local`.
+IDs: web `conversation-history-open`, `conversation-history`, rows `conversation-history-{id}`
+(`-open`, `-delete`, `-delete-confirm`); native `native.conversation.history`, rows
+`native.conversation.history.item.{id}`, `native.conversation.history.delete.{id}`, then
+`native.conversation.history.delete-confirm`.
+
+| Step | Action | Verify |
+|------|--------|--------|
+| 1 | Open Conversation, leave without typing | Earlier conversations (clock button) lists nothing new: a visit with nothing said is not saved |
+| 2 | Send a message, wait for the reply | `Conversation` and `ConversationChunk` rows for the learner (opening line, message, reply); the message's `Comprehension` is filled after the reply |
+| 3 | Quit the app (or reload the page), open Conversation, tap the clock | The sheet lists the conversation in the chat's language: scenario name, local time, "3 messages", the reply as preview |
+| 4 | Tap it | The chat shows the three messages; sending another adds to the same conversation (no second `Conversation` row) |
+| 5 | Switch the chat language, open the clock | Only that language's conversations |
+| 6 | Delete a conversation (web: trash then Delete; iOS: swipe, Delete, confirm; Android: trash, confirm) | It leaves the list and the database; deleting the open one starts a new chat |
+| 7 | Stop the API mid-reply (web) | The message returns to the input box and its saved row is removed |
+| 8 | Make the save fail (device: read-only database) | A banner/toast says the conversation could not be saved; the chat stays; the next message saves both |
+| 9 | Sync two devices | A conversation from one is listed and continued on the other; a delete on one removes it from both and the server |
+
 ## 2. Reading (`/reading`)
 
 **Prereqs:** Resource with sentences  

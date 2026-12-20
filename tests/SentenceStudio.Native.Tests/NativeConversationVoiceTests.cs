@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Services.Realtime;
@@ -134,6 +135,16 @@ public sealed class NativeConversationVoiceTests
         Assert.Equal(["opening 1", "커피 드릴까요?", "아이스 아메리카노 주세요", "감사합니다"],
             ai.Continues.Single().History.Select(turn => turn.Item2));
         Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+
+        // Spoken turns with words are saved with the typed ones; noise and "…" are not.
+        using var scope = fixture.Scope();
+        var saved = await scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.ApplicationDbContext>()
+            .ConversationChunks.AsNoTracking().OrderBy(chunk => chunk.SentTime).ToListAsync();
+        Assert.Equal(["opening 1", "커피 드릴까요?", "아이스 아메리카노 주세요", "감사합니다", "reply"],
+            saved.Select(chunk => chunk.Text));
+        Assert.Equal([ConversationRole.Assistant, ConversationRole.Assistant, ConversationRole.User,
+            ConversationRole.User, ConversationRole.Assistant], saved.Select(chunk => chunk.Role));
+        Assert.Single(saved.Select(chunk => chunk.ConversationId).Distinct());
     }
 
     [Fact]

@@ -50,6 +50,34 @@ public sealed class DeviceConversationStoreTests
     }
 
     [Fact]
+    public async Task A_message_is_deleted_alone_and_the_delete_is_queued_another_learners_is_refused()
+    {
+        using var db = new DeviceTestDatabase();
+        await db.SeedLearnerAsync(Owner);
+        await db.ExecAsync(Owner,
+            """
+            INSERT INTO "Conversation" ("Id", "CreatedAt", "Language", "UserProfileId") VALUES ('theirs', @now, 'Korean', @other);
+            INSERT INTO "ConversationChunk" ("Id", "SentTime", "ConversationId", "Role", "Comprehension", "UserProfileId")
+            VALUES ('their-chunk', @now, 'theirs', 0, 0, @other);
+            """, ("@now", DateTime.UtcNow), ("@other", DeviceTestDatabase.OwnerB));
+        var store = Store(db);
+        var id = await store.SaveConversationAsync(new Conversation { Language = "Korean" });
+        var kept = new ConversationChunk(id!, DateTime.UtcNow, "AI", "안녕하세요", ConversationRole.Assistant);
+        var unanswered = new ConversationChunk(id!, DateTime.UtcNow.AddSeconds(1), "Me", "커피", ConversationRole.User);
+        Assert.True(await store.SaveConversationChunkAsync(kept));
+        Assert.True(await store.SaveConversationChunkAsync(unanswered));
+
+        Assert.True(await store.DeleteConversationChunkAsync(unanswered.Id));
+
+        Assert.Equal(["안녕하세요"], (await store.GetConversationChunksAsync(id!)).Select(c => c.Text));
+        var removed = (await db.OutboxAsync(Owner))[^1];
+        Assert.Equal(("row.delete", "ConversationChunk", unanswered.Id), (removed.Kind, removed.Table, removed.Row));
+        Assert.False(await store.DeleteConversationChunkAsync("their-chunk"));
+        Assert.False(await store.DeleteConversationChunkAsync(unanswered.Id));
+        Assert.Single(await db.QueryAsync(Owner, "SELECT 1 FROM \"ConversationChunk\" WHERE \"Id\" = 'their-chunk'", r => 1));
+    }
+
+    [Fact]
     public async Task Another_learners_conversation_is_neither_read_nor_written_nor_joined()
     {
         using var db = new DeviceTestDatabase();
