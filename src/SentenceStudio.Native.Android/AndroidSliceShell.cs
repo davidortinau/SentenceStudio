@@ -105,7 +105,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         try
         {
             _host = AndroidServiceHost.Create(activity);
-            await _host.InitializeAsync(cancellationToken);
             _scope = _host.CreateScope();
             // As iOS (AppController.StartSyncMonitor): the monitor syncs the writes the device
             // queues. Before the session is restored, so its confirmation sees the owner arrive.
@@ -293,7 +292,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         _host?.Dispose();
         _auth = null;
         _host = AndroidServiceHost.CreatePreview(activity);
-        await _host.InitializeAsync(cancellationToken);
         _scope = _host.CreateScope();
         _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
         await DebugPreviewFixture.PrepareAsync(_host, _scope, cancellationToken);

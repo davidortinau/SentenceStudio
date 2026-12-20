@@ -9,6 +9,7 @@ using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
 using static SentenceStudio.Native.Adapters.NativeQuizReceiptRules;
+using static SentenceStudio.Native.Adapters.NativeQuizAttemptReceipts;
 
 namespace SentenceStudio.Native.Adapters;
 
@@ -854,33 +855,4 @@ public sealed class NativeQuizAttemptCommitterAdapter(
     private sealed record VerifiedReceipt(
         NativeQuizCommitReceipt Receipt, StoredAttemptReceipt State);
 
-    internal sealed record StoredAttemptReceipt
-    {
-        public StoredAttemptReceipt() { }
-
-        public int Version { get; init; } = 1;
-        public required string UserId { get; init; }
-        public required string LaunchContextKey { get; init; }
-        public required string TurnId { get; init; }
-        public required DateOnly PlanDate { get; init; }
-        public required string PlanId { get; init; }
-        public required string PlanItemRowId { get; init; }
-        public required string SourceSessionId { get; init; }
-        public required string SourceStateJson { get; init; }
-        public required VocabularyAttempt Attempt { get; init; }
-        public required VocabularyProgress ScoredProgress { get; init; }
-        public required string LearningContextId { get; init; }
-    }
-}
-
-internal interface INativeQuizCompletion
-{
-    Task<bool> CompleteQuizAsync(
-        NativeQuizLaunch launch, string launchContextKey, string planItemRowId,
-        int minutesSpent,
-        CancellationToken cancellationToken);
-
-    Task<bool> CompleteAllMasteredAsync(
-        NativeQuizLaunch launch, string planItemRowId, int minutesSpent,
-        CancellationToken cancellationToken);
 }

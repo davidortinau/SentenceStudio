@@ -13,7 +13,7 @@ using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
-using Journal = SentenceStudio.Native.Adapters.NativeQuizSentenceAttemptCommitter.SentenceReceiptJournal;
+using Journal = SentenceStudio.Native.Adapters.NativeQuizSentenceReceipts.SentenceReceiptJournal;
 
 namespace SentenceStudio.Native.Device.ActivityTables;
 

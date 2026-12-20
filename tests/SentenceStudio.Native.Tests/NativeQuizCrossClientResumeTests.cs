@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using CoreSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
@@ -216,49 +215,6 @@ public sealed class NativeQuizCrossClientResumeTests
     }
 
     [Fact]
-    public async Task SavesFromBeforeRunsSynced_AreClaimedByThisInstall_WebSavesAreNot()
-    {
-        using var fixture = new NativeSliceFixture();
-        using var scope = fixture.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        ActivitySession Run(string key, string json, string owner = NativeSliceFixture.UserA) => new()
-        {
-            Id = SentenceStudio.Services.SyncIds.ActivitySession(owner, "VocabularyReview", key),
-            UserId = owner, ActivityType = "VocabularyReview",
-            LaunchContextKey = key, StateJson = json, Status = ActivitySessionStatus.InProgress,
-            StartedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
-        };
-        db.ActivitySessions.AddRange(
-            Run("native-old", """{"version":1,"planItemRowId":"row-1","snapshot":{}}"""),
-            Run("web", """{"version":1,"snapshot":{}}"""),
-            Run("native-new", """{"version":1,"planItemRowId":"row-2","snapshot":{},"savedBy":"native:other"}"""),
-            Run("other-learner", """{"version":1,"planItemRowId":"row-3","snapshot":{}}""",
-                NativeSliceFixture.UserB));
-        await db.SaveChangesAsync();
-        var preferences = new NativeSliceFixture.ScratchPreferences();
-        var installId = NativeInstallId.Get(preferences);
-
-        await NativeOwnerStores.ClaimLegacyQuizSavesOnceAsync(
-            db, NativeSliceFixture.UserA, preferences, default);
-
-        string? SavedBy(string key) => System.Text.Json.Nodes.JsonNode.Parse(db.ActivitySessions
-            .AsNoTracking().Single(row => row.LaunchContextKey == key).StateJson)!["savedBy"]?.GetValue<string>();
-        Assert.Equal(installId, SavedBy("native-old"));
-        Assert.Null(SavedBy("web"));
-        Assert.Equal("native:other", SavedBy("native-new"));
-        // Only the activated owner's runs are written.
-        Assert.Null(SavedBy("other-learner"));
-
-        // Once claimed, a later run without savedBy (downloaded from another client after the
-        // first sync) is never claimed.
-        db.ActivitySessions.Add(Run("downloaded", """{"version":1,"planItemRowId":"row-4","snapshot":{}}"""));
-        await db.SaveChangesAsync();
-        await NativeOwnerStores.ClaimLegacyQuizSavesOnceAsync(
-            db, NativeSliceFixture.UserA, preferences, default);
-        Assert.Null(SavedBy("downloaded"));
-    }
-
-    [Fact]
     public async Task WebRunWithAWordMasteredMidRound_ResumesAndScoresTheNextAnswer()
     {
         // Seen on the local stack 2026-11-03: the web removes a word mastered mid-round from the
@@ -301,26 +257,6 @@ public sealed class NativeQuizCrossClientResumeTests
             (await resumed.AnswerAsync(await CorrectAnswerAsync(fixture, question))).Phase);
         Assert.NotEqual(NativePhase.Error, (await resumed.NextAsync()).Phase);
         Assert.Equal(1, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
-    }
-
-    [Fact]
-    public void UploadLeavesOutDeviceOnlyReceipts_ByTypeOrId()
-    {
-        static SyncItem Row(string id, string type) => new("ActivitySession", ChangeType.Insert,
-            new Dictionary<string, object?> { ["Id"] = id, ["ActivityType"] = type });
-
-        Assert.False(NativeLocalOnlyMappingExportProvider.IsDeviceOnlyRow(
-            Row("as:u:VocabularyReview:k", ActivitySessionTypes.VocabularyReview)));
-        Assert.True(NativeLocalOnlyMappingExportProvider.IsDeviceOnlyRow(
-            Row(Guid.NewGuid().ToString(), ActivitySessionTypes.NativeAttemptReceipt)));
-        Assert.True(NativeLocalOnlyMappingExportProvider.IsDeviceOnlyRow(
-            Row(Guid.NewGuid().ToString(), ActivitySessionTypes.NativeSentenceReceipt)));
-        Assert.True(NativeLocalOnlyMappingExportProvider.IsDeviceOnlyRow(
-            new SyncItem("ActivitySession", ChangeType.Delete,
-                new Dictionary<string, object?> { ["Id"] = ActivitySessionTypes.NewReceiptId() })));
-        Assert.False(NativeLocalOnlyMappingExportProvider.IsDeviceOnlyRow(
-            new SyncItem("VocabularyProgress", ChangeType.Insert,
-                new Dictionary<string, object?> { ["Id"] = ActivitySessionTypes.NewReceiptId() })));
     }
 
     private static async Task<string> CorrectAnswerAsync(NativeSliceFixture fixture, NativeQuizState state)

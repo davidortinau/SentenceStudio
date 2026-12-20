@@ -13,9 +13,9 @@ public static class DeviceSyncRegistration
 {
     /// <summary>
     /// The device databases (one per owner under <paramref name="root"/>) and the device sync
-    /// against <paramref name="endpoint"/>, behind the same owner-bound trigger and readiness
-    /// the CoreSync build uses. Call after <c>AddSentenceStudioNativeSlice</c>, in place of
-    /// <c>AddSyncServices</c> and <c>AddOwnerBoundNativeSyncReadiness</c>.
+    /// against <paramref name="endpoint"/>, behind the owner-bound trigger and readiness. Call
+    /// after <c>AddSentenceStudioNativeSliceCore</c>, which registers the offline defaults this
+    /// replaces.
     /// </summary>
     public static IServiceCollection AddDeviceSync(
         this IServiceCollection services, string root, Uri endpoint)

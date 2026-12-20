@@ -9,6 +9,7 @@ using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
+using static SentenceStudio.Native.Adapters.NativeQuizSentenceReceipts;
 
 namespace SentenceStudio.Native.Adapters;
 
@@ -389,12 +390,4 @@ public sealed class NativeQuizSentenceAttemptCommitter(
                 "Sentence receipts require the existing SQLite writer serialization.");
     }
 
-    internal sealed record SentenceReceiptJournal(
-        string UserId, string ContextKey, string TurnId,
-        string SubmissionId, string SourceSessionId, string SourceStateJson,
-        string WordId, VocabQuizSentenceGrade[] Results, string? ProgressId,
-        IReadOnlyList<string> ContextIds)
-    {
-        public int Version { get; init; } = 1;
-    }
 }

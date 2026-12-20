@@ -191,7 +191,8 @@ public sealed partial class NativeResourceStore
     private static async Task<string> RenderPromptAsync(
         string name, PromptModel context, CancellationToken cancellationToken)
     {
-        using var stream = typeof(NativeResourceStore).Assembly.GetManifestResourceStream(
+        // The prompts are embedded in the Native assembly, not in this fixture's.
+        using var stream = typeof(NativeImportPrompts).Assembly.GetManifestResourceStream(
             "SentenceStudio.Native.Prompts." + name)
             ?? throw new FileNotFoundException("Native resource prompt is missing.", name);
         using var reader = new StreamReader(stream);

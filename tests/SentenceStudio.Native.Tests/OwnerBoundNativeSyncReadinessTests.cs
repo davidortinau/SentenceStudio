@@ -391,20 +391,6 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
     }
 
-    [Fact]
-    public void LegacySuccessShapedISyncServiceDoesNotSatisfyExplicitReceipt()
-    {
-        var services = new ServiceCollection();
-        var legacy = new LegacySuccessShapedSync();
-        services.AddSingleton<ISyncService>(legacy);
-        services.AddOwnerBoundNativeSyncReadiness();
-        using var provider = services.BuildServiceProvider();
-
-        Assert.Throws<NotSupportedException>(() =>
-            provider.GetRequiredService<IRemoteSyncCompletion>());
-        Assert.Equal(0, legacy.Calls);
-    }
-
     private static HttpResponseMessage ProfileResponse(string owner) =>
         new(HttpStatusCode.OK)
         {
@@ -578,7 +564,10 @@ public sealed class OwnerBoundNativeSyncReadinessTests
             services.AddSingleton<ILogger<OwnerBoundNativeSyncReadiness>>(
                 NullLogger<OwnerBoundNativeSyncReadiness>.Instance);
             configure?.Invoke(services);
-            services.AddOwnerBoundNativeSyncReadiness();
+            // As the heads register it (DeviceSyncRegistration.AddDeviceSync).
+            services.TryAddSingleton<NativeSyncDownloads>();
+            services.TryAddSingleton<NativeServerReachability>();
+            services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
             _services = services.BuildServiceProvider(validateScopes: true);
             Assert.Same(Scope, _services.GetRequiredService<IUserScopeProvider>());
             Readiness = _services.GetRequiredService<INativeSyncReadiness>();
@@ -686,17 +675,4 @@ public sealed class OwnerBoundNativeSyncReadinessTests
         public bool IsInternetAvailable => Available;
     }
 
-    private sealed class LegacySuccessShapedSync : ISyncService
-    {
-        public int Calls { get; private set; }
-        public bool IsInitialSyncInProgress => false;
-        public event Action? InitialSyncCompleted { add { } remove { } }
-        public Task InitializeDatabaseAsync() => Task.CompletedTask;
-        public Task TriggerSyncAsync()
-        {
-            Calls++;
-            return Task.CompletedTask;
-        }
-        public void BeginInitialSync() { }
-    }
 }

@@ -28,8 +28,7 @@ public sealed class DevicePlanServiceTests : IDisposable
         using var lease = _host.Lease(A);
 
         Assert.IsType<DevicePlanService>(lease.Service);
-        Assert.Null(lease.Database);
-        Assert.Throws<NotSupportedException>(() => lease.RequireDatabase());
+        Assert.Null(lease.DataContext);
         Assert.Equal(TodayLocal, lease.LocalDate);
         Assert.Equal(DevicePlanHost.Today, lease.DayStartUtc);
     }

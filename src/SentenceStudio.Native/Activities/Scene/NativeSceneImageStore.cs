@@ -13,9 +13,7 @@ namespace SentenceStudio.Native;
 /// The source SceneImageService over the native owner's database, plus image
 /// bytes. Every call names the owner and refuses an absent or inactive one; rows
 /// carry their owner (phase 3 of docs/sync-all-tables-plan.md), and images saved
-/// before that with no owner stay visible here and never sync (D3). The native
-/// ApplicationDbContext also opens only the active owner's SQLite file
-/// (NativeOwnerStores).
+/// before that with no owner stay visible here and never sync (D3).
 /// <para>
 /// URL images (the source's only add path) are fetched without credentials
 /// through <see cref="NativeRemotePhotoLoader"/> (HTTPS only, bounded). Photos

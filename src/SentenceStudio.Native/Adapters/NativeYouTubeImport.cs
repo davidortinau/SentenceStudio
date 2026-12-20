@@ -364,27 +364,6 @@ public sealed class OwnerBoundNativeYouTubeApi(
     }
 }
 
-/// <summary>The EF build's profile read and resource write for YouTube import.</summary>
-public sealed class EfNativeYouTubeResources(IServiceProvider services) : INativeYouTubeResources
-{
-    public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
-    {
-        using var scope = services.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
-            .GetByIdAsync(owner, cancellationToken);
-        return profile?.TargetLanguage;
-    }
-
-    public async Task<string?> SaveVideoResourceAsync(
-        string owner, LearningResource resource, CancellationToken cancellationToken)
-    {
-        using var scope = services.CreateScope();
-        // The owner is passed explicitly: the repository writes only for it (empty refuses).
-        return await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
-            .SaveResourceAsync(resource, owner);
-    }
-}
-
 public static class NativeYouTubeImportRegistration
 {
     /// <summary>The API side of YouTube import (channels, history) for a head with an API origin.</summary>

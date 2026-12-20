@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
-using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
@@ -12,31 +11,23 @@ using SentenceStudio.Services.Progress;
 namespace SentenceStudio.Native.Android.Tests;
 
 /// <summary>
-/// The Android head's device data build (-p:NativeDataLayer=Device): the registrations
-/// AndroidServiceHost makes for a signed-in, non-preview app, with the Android platform services
-/// stood in for, resolve with no EF database. Any service that still reaches EF fails by name.
-/// Keep the list in the order of AndroidServiceHost.CreateCore.
+/// The Android head's registrations for a signed-in, non-preview app, with the Android platform
+/// services stood in for, resolve on the device data layer. Keep the list in the order of
+/// AndroidServiceHost.CreateCore.
 /// </summary>
 public sealed class AndroidDeviceDataCompositionTests
 {
     private static readonly Uri Api = new("http://10.0.2.2:5000/");
 
-    private static readonly Type[] EfRepositories =
-    [
-        typeof(UserProfileRepository), typeof(LearningResourceRepository), typeof(SkillProfileRepository),
-        typeof(UserActivityRepository), typeof(StreamHistoryRepository), typeof(VocabularyProgressRepository),
-        typeof(VocabularyLearningContextRepository), typeof(ApplicationDbContext),
-    ];
-
     [Fact]
-    public void Every_registered_service_resolves_without_an_application_db_context()
+    public void Every_registered_service_resolves()
     {
         var services = DeviceHost(Path.Combine(Path.GetTempPath(), "ss-android-device-" + Guid.NewGuid().ToString("N")));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var scope = provider.CreateScope();
         var failures = new List<string>();
         foreach (var type in services.Select(d => d.ServiceType)
-                     .Where(t => !t.IsGenericTypeDefinition && !EfRepositories.Contains(t)).Distinct())
+                     .Where(t => !t.IsGenericTypeDefinition).Distinct())
         {
             try
             {
@@ -51,7 +42,7 @@ public sealed class AndroidDeviceDataCompositionTests
     }
 
     [Fact]
-    public void The_device_build_registers_no_ef_stores_and_no_coresync()
+    public void The_head_registers_device_stores_and_the_device_sync()
     {
         var services = DeviceHost(Path.Combine(Path.GetTempPath(), "ss-android-device-stores"));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
@@ -64,7 +55,8 @@ public sealed class AndroidDeviceDataCompositionTests
             scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>().GetType().Namespace);
         Assert.Equal("OwnerBoundNativeSyncTrigger",
             scope.ServiceProvider.GetRequiredService<ISyncService>().GetType().Name);
-        Assert.DoesNotContain(services, d => d.ServiceType.FullName?.Contains("CoreSync", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(services, d => d.ServiceType.Assembly.GetName().Name?.StartsWith(
+            "Microsoft.EntityFrameworkCore", StringComparison.Ordinal) == true);
     }
 
     /// <summary>
@@ -113,7 +105,7 @@ public sealed class AndroidDeviceDataCompositionTests
         services.AddSingleton(Stand<IPreferencesService>());
         services.AddSingleton(Stand<ISecureStorageService>());
         services.AddSingleton(Stand<IConnectivityService>());
-        services.AddSingleton(Stand<IFileSystemService>());
+        services.AddSingleton<IFileSystemService>(new DataFolder(dataRoot));
         services.AddSingleton<DeviceUserScopeProvider>();
         services.AddSingleton<IUserScopeProvider>(sp => sp.GetRequiredService<DeviceUserScopeProvider>());
         services.AddHttpClient("AuthClient", client => client.BaseAddress = Api);
@@ -126,44 +118,35 @@ public sealed class AndroidDeviceDataCompositionTests
         services.AddOwnerBoundNativeYouTubeApi(Api);
         services.AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Local));
         AndroidPlanServiceRegistrations.AddProduction(services);
-        AndroidPlanServiceRegistrations.AddCommon(services, efStores: false);
-        services.AddScoped<UserActivityRepository>();
-        services.AddScoped<StreamHistoryRepository>();
+        AndroidPlanServiceRegistrations.AddCommon(services);
         services.AddTransient(_ => Stand<INativeVoiceAudio>());
         services.AddTransient(_ => Stand<INativeShadowingPlayer>());
-        services.AddScoped<VocabularyLearningContextRepository>();
         services.AddSingleton<ProgressCacheService>();
         services.AddScoped(_ => Stand<SentenceStudio.Services.PlanGeneration.ILlmPlanGenerationService>());
-        services.AddScoped<IProgressService, ProgressService>();
         services.AddScoped<VocabQuizLaunchValidator>();
-        services.AddScoped<ActivitySessionService>();
-        services.AddScoped<IActivitySessionService>(sp => sp.GetRequiredService<ActivitySessionService>());
-        AndroidPlanServiceRegistrations.AddStudySettings(services, deviceData: true);
+        AndroidPlanServiceRegistrations.AddStudySettings(services);
         services.AddScoped<IPostLoginRouter, PostLoginRouter>();
-        services.AddSingleton<INativePlanCreation, NativePlanCreationAdapter>();
-        services.AddSingleton<INativeQuizAttemptCommitter, NativeQuizAttemptCommitterAdapter>();
-        services.AddSingleton<INativeQuizSentenceCommitter, NativeQuizSentenceAttemptCommitter>();
         services.AddScoped<INativeQuizChoices, NativeQuizChoicesAdapter>();
         services.AddScoped<INativeQuizEligibility, NativeQuizEligibilityAdapter>();
         services.AddSingleton<INativeQuizGrader, NativeQuizGraderAdapter>();
         services.AddSingleton(Stand<IAudioPlayerFactory>());
-        services.AddSentenceStudioNativeSlice();
+        services.AddSentenceStudioNativeSliceCore();
         services.AddSentenceStudioNativeIdentityAuth();
         services.Replace(ServiceDescriptor.Singleton(Stand<INativeQuizMedia>()));
-        services.AddSentenceStudioNativeProductionAdapters();
+        services.AddSentenceStudioNativeQuizAdapters();
         services.Replace(ServiceDescriptor.Scoped<INativeQuizSentenceGrader, NativeQuizSentenceGrader>());
         AndroidDeviceDataRegistrations.AddDeviceData(services, Path.Combine(dataRoot, "device"), Api);
-        // The head still registers the EF repositories; on the device build any service that
-        // reaches one fails here by name.
-        foreach (var repository in EfRepositories)
-        {
-            services.RemoveAll(repository);
-            services.AddSingleton(repository, _ => throw new InvalidOperationException($"{repository.Name} reached on the device build."));
-        }
         return services;
     }
 
     private static T Stand<T>() where T : class => DispatchProxy.Create<T, Defaults>();
+
+    /// <summary>The app's data folder, which the device sync keeps scene photos under.</summary>
+    private sealed class DataFolder(string root) : IFileSystemService
+    {
+        public string AppDataDirectory => root;
+        public Task<Stream> OpenAppPackageFileAsync(string filename) => throw new NotSupportedException();
+    }
 
     /// <summary>A platform service that is resolved but not called: every member returns its default.</summary>
     public class Defaults : DispatchProxy

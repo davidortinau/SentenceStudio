@@ -22,7 +22,6 @@ public sealed partial class NativeAuthPresenter(
     SentenceStudio.Data.Stores.ISkillProfileEditStore skills,
     ILogger<NativeAuthPresenter> logger,
     INativeProfileRemoteStore? profileRemote = null,
-    Adapters.NativeOwnerStores? ownerStores = null,
     INativeOnboardingNames? onboardingNames = null,
     Adapters.NativeServerReachability? reachability = null,
     DeviceStudySettings? studySettings = null,
@@ -285,14 +284,6 @@ public sealed partial class NativeAuthPresenter(
                 || !scope.IsCurrent(current))
                 return RefuseChangedOwner();
 
-            // Each owner reads, writes and syncs only its own device database.
-            if (ownerStores is not null)
-            {
-                await ownerStores.ActivateAsync(owner, cancellationToken);
-                if (!HasAuthenticatedOwner(owner))
-                    return RefuseChangedOwner();
-            }
-
             return await ResolveReadinessAsync(owner, cancellationToken);
         }
         catch
@@ -490,8 +481,6 @@ public sealed partial class NativeAuthPresenter(
 
     private void ClearOwnedScope()
     {
-        // No owner remains signed in: no owner database stays selectable.
-        ownerStores?.Deactivate();
         if (_published is { } published)
             scope.TryClearIfCurrent(published);
         else if (_transition is { } transition)

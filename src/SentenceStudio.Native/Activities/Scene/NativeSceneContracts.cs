@@ -175,7 +175,7 @@ public sealed record NativeScenePickedPhoto(byte[] Data, string MimeType);
 
 /// <summary>
 /// The owner's scene image gallery (source SceneImageService) plus image
-/// bytes. SceneImage has no owner column and is not in the CoreSync set; on a
+/// bytes. SceneImage has no owner column and is not in the synced set; on a
 /// native device it lives in the owner's own SQLite file, so every call names
 /// the owner and refuses an absent or inactive one.
 /// </summary>
