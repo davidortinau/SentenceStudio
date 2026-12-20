@@ -1,13 +1,20 @@
 using System.Collections.Immutable;
 using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native;
 
-/// <summary>Where an activity sits in the Study screen's filter (the designer's grouping).</summary>
+/// <summary>
+/// Where an activity sits in the Study screen's filter (the designer's grouping). The members and
+/// their order are <see cref="StudyActivityGroup"/>'s: the two are cast into each other.
+/// </summary>
 public enum NativeActivityGroup { Recognize, Understand, Build, Express, OpenPractice }
 
-/// <summary>The Activities card's filter: everything, today's plan steps, or one group.</summary>
+/// <summary>
+/// The Activities card's filter: everything, today's plan steps, or one group. The members and
+/// their order are <see cref="StudyActivityFilter"/>'s: the two are cast into each other.
+/// </summary>
 public enum NativeStudyFilter { All, TodaysPlan, Recognize, Understand, Build, Express }
 
 /// <summary>One activity tile. Open practice tiles do not take the focus's content.</summary>
@@ -38,195 +45,112 @@ public sealed record NativeGuidedContent(
 }
 
 /// <summary>
-/// The rules of the Study screen that do not depend on a platform: which tiles there are and in
-/// what order, how today's plan marks them, what the filter keeps, and which tiles can start.
-/// The order never changes with use, state or focus (Study dashboard redesign).
+/// The rules of the Study screen that do not depend on a platform, as the native heads read them.
+/// The rules themselves are <see cref="StudyBoardRules"/> in Shared, which the web and MAUI
+/// apps read too; this class maps them onto the native presenter's types.
 /// </summary>
 public static class NativeStudyBoard
 {
-    public const string QuizRoute = "vocab-quiz";
+    public const string QuizRoute = StudyBoardRules.QuizRoute;
 
     public static ImmutableArray<NativeStudyTile> Tiles { get; } =
-    [
-        new(QuizRoute, "Activity_VocabQuiz", NativeActivityGroup.Recognize),
-        new(NativeActivityCatalog.VocabularyMatching, "Activity_VocabMatching", NativeActivityGroup.Recognize),
-        new(NativeActivityCatalog.MinimalPairs, "Activity_MinimalPairs", NativeActivityGroup.Recognize),
-        new(NativeActivityCatalog.Reading, "Activity_Reading", NativeActivityGroup.Understand),
-        new(NativeActivityCatalog.VideoWatching, "Activity_VideoWatching", NativeActivityGroup.Understand),
-        new(NativeActivityCatalog.Cloze, "Activity_Cloze", NativeActivityGroup.Build),
-        new(NativeActivityCatalog.Translation, "Activity_Translate", NativeActivityGroup.Build),
-        new(NativeActivityCatalog.HowDoYouSay, "Activity_HowDoYouSay", NativeActivityGroup.Build),
-        new(NativeActivityCatalog.WordAssociation, "Activity_WordAssociation", NativeActivityGroup.Build),
-        new(NativeActivityCatalog.Writing, "Activity_Writing", NativeActivityGroup.Express),
-        new(NativeActivityCatalog.Diary, "Activity_Diary", NativeActivityGroup.Express),
-        new(NativeActivityCatalog.Shadowing, "Activity_Shadowing", NativeActivityGroup.Express),
-        new(NativeActivityCatalog.Conversation, "Activity_Conversation", NativeActivityGroup.OpenPractice),
-        new(NativeActivityCatalog.Scene, "Activity_DescribeScene", NativeActivityGroup.OpenPractice),
-        new(NativeActivityCatalog.NumberDrill, "Activity_NumberDrill", NativeActivityGroup.OpenPractice),
-    ];
+        [.. StudyBoardRules.Tiles.Select(tile => new NativeStudyTile(tile.Route, tile.LabelKey, (NativeActivityGroup)tile.Group))];
 
-    /// <summary>
-    /// The tile a plan step marks. The plan's own names are not tiles: Vocabulary Review is the
-    /// quiz, and the catalogue routes the rest (Listening opens Shadowing, Vocabulary Game
-    /// opens Matching).
-    /// </summary>
-    public static string? TileRoute(PlanActivityType activity) =>
-        activity == PlanActivityType.VocabularyReview
-            ? QuizRoute
-            : NativeActivityCatalog.ForPlanType(activity)?.Route;
+    /// <summary>The tile a plan step marks (<see cref="StudyBoardRules.TileRoute"/>).</summary>
+    public static string? TileRoute(PlanActivityType activity) => StudyBoardRules.TileRoute(activity);
 
-    /// <summary>
-    /// Today's plan as marks on tiles, keyed by tile route. The first step not done is the next
-    /// one. Two plan steps can open the same tile (Listening and Shadowing both open Shadowing):
-    /// the tile then carries its first step not yet done, or its last step once all are, so every
-    /// step is reached from its tile in turn.
-    /// </summary>
+    /// <summary>Today's plan as marks on tiles, keyed by tile route (<see cref="StudyBoardRules.Marks"/>).</summary>
     public static ImmutableDictionary<string, NativePlanMark> Marks(ImmutableArray<NativePlanCard> cards)
     {
-        var marks = ImmutableDictionary.CreateBuilder<string, NativePlanMark>(StringComparer.Ordinal);
         if (cards.IsDefaultOrEmpty)
-            return marks.ToImmutable();
-        var next = cards.FirstOrDefault(card => !card.IsCompleted)?.Id;
-        for (var index = 0; index < cards.Length; index++)
-        {
-            var card = cards[index];
-            if (TileRoute(card.Activity) is not { } route)
-                continue;
-            // A step already on the tile stays unless it is done and this one is not, or both
-            // are done (the later one then shows).
-            if (marks.TryGetValue(route, out var held) && !held.IsDone)
-                continue;
-            marks[route] = new(card, index + 1, Fraction(card), card.Id == next, card.IsCompleted);
-        }
-        return marks.ToImmutable();
+            return ImmutableDictionary<string, NativePlanMark>.Empty.WithComparers(StringComparer.Ordinal);
+        return StudyBoardRules.Marks(Steps(cards)).ToImmutableDictionary(
+            pair => pair.Key,
+            pair => new NativePlanMark(cards[pair.Value.Index], pair.Value.Number, pair.Value.Fraction,
+                pair.Value.IsNext, pair.Value.IsDone),
+            StringComparer.Ordinal);
     }
 
-
-    /// <summary>
-    /// How far a step is: done is all of it; otherwise the minutes spent against the minutes
-    /// planned, short of the whole until the plan says the step is done.
-    /// </summary>
-    public static double Fraction(NativePlanCard card) =>
-        card.IsCompleted ? 1
-        : card.EstimatedMinutes <= 0 ? 0
-        : Math.Clamp((double)card.MinutesSpent / card.EstimatedMinutes, 0, 0.99);
+    /// <summary>How far a step is (<see cref="StudyBoardRules.Fraction"/>).</summary>
+    public static double Fraction(NativePlanCard card) => StudyBoardRules.Fraction(Step(card));
 
     /// <summary>The planned minutes of the steps not yet done.</summary>
     public static int RemainingMinutes(ImmutableArray<NativePlanCard> cards) =>
-        cards.IsDefaultOrEmpty ? 0
-        : cards.Where(card => !card.IsCompleted).Sum(card => Math.Max(0, card.EstimatedMinutes));
+        cards.IsDefaultOrEmpty ? 0 : StudyBoardRules.RemainingMinutes(Steps(cards));
 
     /// <summary>The steps done over all steps, as the collapsed Guided card shows them.</summary>
     public static (int Done, int Total) StepCount(ImmutableArray<NativePlanCard> cards) =>
-        cards.IsDefaultOrEmpty ? (0, 0) : (cards.Count(card => card.IsCompleted), cards.Length);
+        cards.IsDefaultOrEmpty ? (0, 0) : StudyBoardRules.StepCount(Steps(cards));
 
-    /// <summary>
-    /// The filters offered: Today's plan only while Guided is in use.
-    /// </summary>
+    /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<NativeStudyFilter> Filters(NativeDashboardMode focus) =>
-        focus == NativeDashboardMode.TodaysPlan
-            ? [NativeStudyFilter.All, NativeStudyFilter.TodaysPlan, NativeStudyFilter.Recognize,
-               NativeStudyFilter.Understand, NativeStudyFilter.Build, NativeStudyFilter.Express]
-            : [NativeStudyFilter.All, NativeStudyFilter.Recognize, NativeStudyFilter.Understand,
-               NativeStudyFilter.Build, NativeStudyFilter.Express];
+        [.. StudyBoardRules.Filters(Focus(focus)).Select(filter => (NativeStudyFilter)filter)];
 
-    /// <summary>
-    /// The filter in effect for a focus: Today's plan means nothing in Self study, so it reads as
-    /// All there.
-    /// </summary>
+    /// <summary>The filter in effect for a focus: Today's plan reads as All in Self study.</summary>
     public static NativeStudyFilter Effective(NativeStudyFilter filter, NativeDashboardMode focus) =>
-        filter == NativeStudyFilter.TodaysPlan && focus != NativeDashboardMode.TodaysPlan
-            ? NativeStudyFilter.All : filter;
+        (NativeStudyFilter)StudyBoardRules.Effective((StudyActivityFilter)filter, Focus(focus));
 
     /// <summary>The tiles a filter keeps, in their fixed order.</summary>
     public static ImmutableArray<NativeStudyTile> Visible(
-        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks) =>
-        Effective(filter, focus) switch
-        {
-            NativeStudyFilter.All => Tiles,
-            NativeStudyFilter.TodaysPlan => [.. Tiles.Where(tile => marks.ContainsKey(tile.Route))],
-            NativeStudyFilter.Recognize => [.. Tiles.Where(tile => tile.Group == NativeActivityGroup.Recognize)],
-            NativeStudyFilter.Understand => [.. Tiles.Where(tile => tile.Group == NativeActivityGroup.Understand)],
-            NativeStudyFilter.Build => [.. Tiles.Where(tile => tile.Group == NativeActivityGroup.Build)],
-            NativeStudyFilter.Express => [.. Tiles.Where(tile => tile.Group == NativeActivityGroup.Express)],
-            _ => Tiles,
-        };
+        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks)
+    {
+        var kept = StudyBoardRules.Visible((StudyActivityFilter)filter, Focus(focus), marks.Keys);
+        return [.. Tiles.Where(tile => kept.Any(shared => shared.Route == tile.Route))];
+    }
 
-    /// <summary>
-    /// Whether a tile can start with the focus in use. Open practice tiles take no content and
-    /// always start. Under Guided a content tile starts when it is a plan step, or when the plan
-    /// has content to lend it; under Self study a skill or a resource alone is enough, and
-    /// nothing chosen leaves the content tiles off.
-    /// </summary>
+    /// <summary>Whether a tile can start with the focus in use (<see cref="StudyBoardRules.IsAvailable"/>).</summary>
     public static bool IsAvailable(NativeStudyTile tile, NativeDashboardMode focus, NativeChooseOwnState? selfStudy,
         ImmutableDictionary<string, NativePlanMark>? marks = null, NativeGuidedContent? guided = null) =>
-        !tile.UsesFocusContent
-        || (focus == NativeDashboardMode.TodaysPlan
-            ? marks?.ContainsKey(tile.Route) == true || guided is { IsEmpty: false }
-            : selfStudy is { ErrorKey: null } chosen
-              && (!chosen.SelectedResourceIds.IsDefaultOrEmpty || chosen.SelectedSkillId is not null));
+        StudyBoardRules.IsAvailable(
+            new StudyTile(tile.Route, tile.LabelKey, (StudyActivityGroup)tile.Group), Focus(focus),
+            hasPlanMark: marks?.ContainsKey(tile.Route) == true,
+            planHasContent: guided is { IsEmpty: false },
+            selfStudyHasChoice: selfStudy is { ErrorKey: null } chosen
+                && (!chosen.SelectedResourceIds.IsDefaultOrEmpty || chosen.SelectedSkillId is not null));
 
-    /// <summary>
-    /// The plan's content: its resources in plan order (each once) with the titles the plan
-    /// read, and the first skill a step names.
-    /// </summary>
+    /// <summary>The plan's content (<see cref="StudyBoardRules.GuidedContent"/>).</summary>
     public static NativeGuidedContent GuidedContent(ImmutableArray<NativePlanCard> cards)
     {
         if (cards.IsDefaultOrEmpty)
             return NativeGuidedContent.None;
-        var ids = ImmutableArray.CreateBuilder<string>();
-        var titles = ImmutableArray.CreateBuilder<string>();
-        foreach (var card in cards)
-        {
-            if (string.IsNullOrWhiteSpace(card.ResourceId) || ids.Contains(card.ResourceId))
-                continue;
-            ids.Add(card.ResourceId);
-            titles.Add(card.ResourceTitle ?? string.Empty);
-        }
-        var skill = cards.Select(card => card.SkillId).FirstOrDefault(id => !string.IsNullOrWhiteSpace(id));
-        return new(ids.ToImmutable(), titles.ToImmutable(), skill);
+        var content = StudyBoardRules.GuidedContent(Steps(cards));
+        return new(content.ResourceIds, content.ResourceTitles, content.SkillId);
     }
 
     /// <summary>
-    /// The saved focus for an owner: Self study is kept only on the day it was chosen, so the
-    /// screen opens on Guided each new day. <paramref name="saved"/> is the stored value,
-    /// "ChooseOwn@yyyy-MM-dd" for Self study.
+    /// The saved focus for an owner: Self study is kept only on the day it was chosen
+    /// (<see cref="StudyBoardRules.FocusOnOpen"/>).
     /// </summary>
     public static NativeDashboardMode FocusOnOpen(string? saved, DateOnly today) =>
-        saved is { } value && value.StartsWith(SelfStudyPrefix, StringComparison.Ordinal)
-        && DateOnly.TryParseExact(value[SelfStudyPrefix.Length..], "yyyy-MM-dd", out var day)
-        && day == today
+        StudyBoardRules.FocusOnOpen(saved, today) == StudyFocus.SelfStudy
             ? NativeDashboardMode.ChooseOwn
             : NativeDashboardMode.TodaysPlan;
 
     /// <summary>The stored value for a focus chosen on <paramref name="today"/>.</summary>
     public static string FocusValue(NativeDashboardMode focus, DateOnly today) =>
-        focus == NativeDashboardMode.ChooseOwn
-            ? SelfStudyPrefix + today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-            : "TodaysPlan";
+        StudyBoardRules.FocusValue(Focus(focus), today);
 
-    /// <summary>
-    /// The languages the Study header offers, in the app's own order: the current target
-    /// language, the profile's other target languages (comma-separated) and the languages of
-    /// the owner's resources, each only when the app supports it.
-    /// </summary>
+    /// <summary>The shared focus for a presenter mode.</summary>
+    public static StudyFocus Focus(NativeDashboardMode mode) =>
+        mode == NativeDashboardMode.ChooseOwn ? StudyFocus.SelfStudy : StudyFocus.Guided;
+
+    private static StudyPlanStep Step(NativePlanCard card) => new(card.Id, card.Activity, card.EstimatedMinutes,
+        card.MinutesSpent, card.IsCompleted, card.ResourceId, card.ResourceTitle, card.SkillId);
+
+    private static StudyPlanStep[] Steps(ImmutableArray<NativePlanCard> cards) => [.. cards.Select(Step)];
+
+    /// <summary>The languages the Study header offers (<see cref="StudyLanguageChoices.Languages"/>).</summary>
     public static ImmutableArray<string> Languages(
         string? current, string? profileLanguages, IEnumerable<string> resourceLanguages)
-        => [.. LearnerProfileOptions.StudyLanguages(current, profileLanguages, resourceLanguages)];
+        => StudyLanguageChoices.Languages(current, profileLanguages, resourceLanguages);
 
     /// <summary>
-    /// The languages the Study header's switch offers under "Add a language", in the app's own
-    /// order: those the app teaches, without the ones already in the switch
-    /// (<paramref name="studyLanguages"/>) and the learner's native language.
+    /// The languages the Study header's switch offers under "Add a language"
+    /// (<see cref="StudyLanguageChoices.AddableLanguages"/>).
     /// </summary>
     public static ImmutableArray<string> AddableLanguages(
         IEnumerable<string> studyLanguages, string? nativeLanguage)
-    {
-        var native = LearnerProfileOptions.NormalizeLanguage(nativeLanguage);
-        return [.. LearnerProfileOptions.TargetLanguages.Where(language =>
-            !studyLanguages.Contains(language, StringComparer.OrdinalIgnoreCase)
-            && !string.Equals(language, native, StringComparison.OrdinalIgnoreCase))];
-    }
+        => StudyLanguageChoices.AddableLanguages(studyLanguages, nativeLanguage);
 
     /// <summary>
     /// The resource key of a study language's name in the display language ("한국어" in
@@ -235,7 +159,6 @@ public static class NativeStudyBoard
     public static string? LanguageNameKey(string? language) =>
         LearnerProfileOptions.LanguageNameKey(language);
 
-    private const string SelfStudyPrefix = "ChooseOwn@";
 }
 
 /// <summary>

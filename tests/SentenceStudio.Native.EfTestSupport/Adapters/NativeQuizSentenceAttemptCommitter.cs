@@ -178,7 +178,9 @@ public sealed class NativeQuizSentenceAttemptCommitter(
                 snapshot.PlanItemId, snapshot.FocusVocabularyIds,
                 snapshot.ResourceIds, snapshot.DueOnly, snapshot.SkillId)
                 != launchContextKey
-            || stored.PlanDate != localDate.UserLocalDate)
+            // The day the sentences were sent, not today: grading or a Retry can end after
+            // midnight. One sent after the plan day still never scores against an old plan.
+            || (stored.SentenceSubmittedOn ?? localDate.UserLocalDate) != stored.PlanDate)
             throw new InvalidOperationException(
                 "Sentence results do not match an approved durable quiz submission.");
 

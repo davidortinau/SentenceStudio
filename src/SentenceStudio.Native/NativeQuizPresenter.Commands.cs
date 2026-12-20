@@ -772,6 +772,7 @@ public sealed partial class NativeQuizPresenter
 
         var previousSubmission = _sentenceSubmissionId;
         var previousInput = _sentenceInput;
+        var previousSubmittedOn = _sentenceSubmittedOn;
         var previousResults = _sentenceResults;
         ResetSentenceSubmission();
         try
@@ -784,6 +785,7 @@ public sealed partial class NativeQuizPresenter
         {
             _sentenceSubmissionId = previousSubmission;
             _sentenceInput = previousInput;
+            _sentenceSubmittedOn = previousSubmittedOn;
             _sentenceResults = previousResults;
             _sentenceCreditApplied = true;
             _sentenceCancelFailed = true;

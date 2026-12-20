@@ -110,22 +110,11 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
     public async Task<int> UploadPendingAsync(DeviceDatabase database, HttpClient http,
         Func<CancellationToken, Task<string?>> token, string owner, CancellationToken cancellationToken)
     {
-        List<(string Id, string Url)> pending;
-        await using (var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false))
-        {
-            pending = await connection.QueryAsync(
-                """
-                SELECT "Id", "Url" FROM "SceneImage"
-                WHERE "UserProfileId" = @owner AND "Url" LIKE 'native-scene-image:%'
-                ORDER BY "Id"
-                """, reader => (reader.Str("Id"), reader.Str("Url")), cancellationToken, ("@owner", owner))
-                .ConfigureAwait(false);
-        }
-
+        var pending = await PendingRowsAsync(database, owner, cancellationToken).ConfigureAwait(false);
         var uploaded = 0;
         foreach (var (id, url) in pending)
         {
-            if (_refused.ContainsKey(id) || !Guid.TryParse(id, out _))
+            if (!WouldTry(id))
                 continue;
             if (FilePath(owner, url) is not { } path
                 || await ReadValidAsync(path, cancellationToken).ConfigureAwait(false) is not { } bytes)
@@ -158,6 +147,43 @@ public sealed partial class DeviceScenePhotos(string root, ILogger<DeviceScenePh
             uploaded++;
         }
         return uploaded;
+    }
+
+    /// <summary>
+    /// How many of the owner's photos the next sync would try to upload: the ones
+    /// <see cref="UploadPendingAsync"/> sends, so a photo that can never go (its file missing or
+    /// not an image, an ID that is no GUID, refused for good this run) is not counted as waiting.
+    /// </summary>
+    public async Task<int> CountUploadableAsync(DeviceDatabase database, string owner,
+        CancellationToken cancellationToken)
+    {
+        var pending = await PendingRowsAsync(database, owner, cancellationToken).ConfigureAwait(false);
+        var count = 0;
+        foreach (var (id, url) in pending)
+        {
+            if (WouldTry(id) && FilePath(owner, url) is { } path
+                && await ReadValidAsync(path, cancellationToken).ConfigureAwait(false) is not null)
+                count++;
+        }
+        if (count < pending.Count)
+            logger.LogInformation("{Skipped} scene photos not uploaded yet will not be tried, so are not counted as waiting.",
+                pending.Count - count);
+        return count;
+    }
+
+    private bool WouldTry(string id) => !_refused.ContainsKey(id) && Guid.TryParse(id, out _);
+
+    private static async Task<List<(string Id, string Url)>> PendingRowsAsync(DeviceDatabase database, string owner,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false);
+        return await connection.QueryAsync(
+            """
+            SELECT "Id", "Url" FROM "SceneImage"
+            WHERE "UserProfileId" = @owner AND "Url" LIKE 'native-scene-image:%'
+            ORDER BY "Id"
+            """, reader => (reader.Str("Id"), reader.Str("Url")), cancellationToken, ("@owner", owner))
+            .ConfigureAwait(false);
     }
 
     // The answer for a photo removed on another device after an earlier upload of it.

@@ -65,6 +65,12 @@ public sealed record VocabQuizSavedState
     public string? SentenceSubmissionId { get; init; }
 
     public string? SentenceSourceInput { get; init; }
+
+    /// <summary>
+    /// The learner's local day the sentences were sent for grading. Grading can end after
+    /// midnight; the sentence is scored when it was sent on <see cref="PlanDate"/>.
+    /// </summary>
+    public DateOnly? SentenceSubmittedOn { get; init; }
     public IReadOnlyList<VocabQuizSentenceGrade> SentenceResults { get; set; } = [];
 
     /// <summary>The sentence turn's credit is included in the snapshot's counters.</summary>

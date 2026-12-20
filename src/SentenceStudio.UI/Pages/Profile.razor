@@ -8,7 +8,6 @@
 @inject IJSRuntime JS
 @inject IAppState AppState
 @inject DisplayCultureApplier Culture
-@inject LearnerDeviceSettings DeviceSettings
 
 <PageHeader Title="@Localize["Profile_PageTitle"]" />
 
@@ -33,32 +32,17 @@ else
             <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_Email"]</label>
             <input type="email" class="form-control form-control-ss" @bind="email" placeholder="@Localize["Profile_EmailPlaceholder"]" />
         </div>
-    </div>
 
-    @* Language Settings *@
-    <div class="card card-ss p-4 mb-3">
-        <h5 class="ss-title3 mb-3">@Localize["Profile_LanguageSettings"]</h5>
-
+        @* The language being studied is changed, and a language added, on the Study page. *@
         <div class="mb-3">
-            <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_NativeLanguage"]</label>
-            <select class="form-select form-control-ss" @bind="nativeLanguage">
+            <label class="form-label ss-body2 text-secondary-ss" for="profile-native-language">@Localize["Profile_NativeLanguage"]</label>
+            <select id="profile-native-language" data-testid="profile-native-language" class="form-select form-control-ss" @bind="nativeLanguage">
                 @foreach (var lang in languages)
                 {
                     <option value="@lang">@Localize.LanguageName(lang)</option>
                 }
             </select>
         </div>
-
-        <div class="mb-3">
-            <label class="form-label ss-body2 text-secondary-ss">@Localize["Profile_TargetLanguage"]</label>
-            <select class="form-select form-control-ss" @bind="targetLanguage">
-                @foreach (var lang in languages)
-                {
-                    <option value="@lang">@Localize.LanguageName(lang)</option>
-                }
-            </select>
-        </div>
-
     </div>
 
     @* Actions *@
@@ -161,7 +145,6 @@ else
     private string name = "";
     private string email = "";
     private string nativeLanguage = "English";
-    private string targetLanguage = "Korean";
     private bool showDeleteConfirm;
     private bool isDeleting;
 
@@ -202,7 +185,6 @@ else
                 name = profile.Name ?? "";
                 email = profile.Email ?? "";
                 nativeLanguage = profile.NativeLanguage ?? "English";
-                targetLanguage = profile.TargetLanguage ?? "Korean";
             }
             else
             {
@@ -228,23 +210,16 @@ else
             profile.Name = name;
             profile.Email = email;
             profile.NativeLanguage = nativeLanguage;
-            profile.TargetLanguage = targetLanguage;
 
-            await ProfileRepo.SaveAsync(profile);
+            if (await ProfileRepo.SaveAsync(profile) < 0)
+            {
+                Toast.ShowError(Localize["NativeProfile_SaveFailed"]);
+                return;
+            }
             AppState.CurrentUserProfile = profile;
 
-            // The quiz and voice preferences hold the settings of the language being studied,
-            // which this save may have changed.
-            await DeviceSettings.ApplyAsync();
-
-            // The coach's name follows the language being studied, so changing the target
-            // language renames them. Applied from the profile in hand rather than re-read:
-            // on the webapp the branch below leaves the page before a read would return.
-            Persona.ApplyStudyLanguage(profile.TargetLanguagesList.FirstOrDefault()
-                ?? profile.TargetLanguage);
-
-            // The app language follows the language being studied (Settings), so a new target
-            // language can change it. On the web the page is left to write the culture cookie.
+            // The app language can follow the native language (Settings), so a save can change
+            // it. On the web the page is left to write the culture cookie.
             var culture = (await ProfileRepo.GetLanguageSettingsAsync(profile.Id))?.InterfaceCulture
                 ?? profile.DisplayCulture;
             if (Culture.Apply(culture, "/profile"))

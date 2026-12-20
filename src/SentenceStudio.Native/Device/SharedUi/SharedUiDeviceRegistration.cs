@@ -30,6 +30,8 @@ public static class SharedUiDeviceRegistration
         services.Replace(ServiceDescriptor.Singleton(sp =>
             new DeviceDatabases(root, sp.GetRequiredService<ILoggerFactory>())));
 
+        // The sync's status, which the shared pages' Sync now and sync notice read; the web has none.
+        services.Replace(ServiceDescriptor.Singleton<DeviceSyncStatus, DeviceSyncStatus>());
         services.Replace(ServiceDescriptor.Singleton(DeviceSyncRegistration.CreateScenePhotos));
         services.Replace(ServiceDescriptor.Singleton<ActiveProfileDeviceSync, ActiveProfileDeviceSync>());
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.DeviceData.Media.IDeviceScenePhotoLoader>(sp =>
@@ -73,6 +75,9 @@ public static class SharedUiDeviceRegistration
             new SentenceStudio.Native.Device.Library.DeviceLookupVocabularyWriter(
                 sp.GetRequiredService<SentenceStudio.Native.Device.Library.DeviceResourceStore>())));
         services.AddDeviceSharedPageStores();
+        // The shared Study page's own reads and its Recent write, on the native Study screen's SQL.
+        services.Replace(ServiceDescriptor.Transient<SentenceStudio.Data.Stores.IStudyDayStore,
+            SentenceStudio.Native.Device.Study.DeviceStudyDayStore>());
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.IVocabularyLearningContextStore,
             SentenceStudio.Native.Device.Progress.DeviceLearningContextStore>());
         services.Replace(ServiceDescriptor.Singleton<DeviceQuizQueries, DeviceQuizQueries>());

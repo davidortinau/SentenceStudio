@@ -121,7 +121,10 @@ public sealed class OwnerBoundNativeSyncReadiness(
             // never log a token, URL, response body, or exception message.
             logger.LogWarning("Native sync readiness remains unconfirmed ({FailureType}).",
                 ex.GetType().Name);
-            return NativeSyncOutcome.Unconfirmed;
+            // A download that failed because the connection dropped is offline, as on MAUI.
+            if (!SentenceStudio.DeviceData.Sync.DeviceSyncFailure.IsDownload(ex))
+                return NativeSyncOutcome.Unconfirmed;
+            return connectivity.IsInternetAvailable ? NativeSyncOutcome.DownloadFailed : NativeSyncOutcome.Offline;
         }
     }
 

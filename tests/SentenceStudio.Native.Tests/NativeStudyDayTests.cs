@@ -190,4 +190,28 @@ public sealed class NativeStudyDayTests
             SyncIds.SelfStudyRecent("owner-1", "Korean", [], "skill-1"));
         Assert.Throws<ArgumentException>(() => SyncIds.SelfStudyRecent("owner-1", "Korean", [], null));
     }
+
+    // The web and the MAUI apps record a Self study launch through the same shared write
+    // (StudyDayData); the row is in this device's Recent list once it syncs here.
+    [Fact]
+    public async Task ACombinationRecordedByTheSharedWriteIsInTheOwnersRecentList()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        await fixture.SeedAsync(B);
+        var resource = fixture.ResourceId(A);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await StudyDayQueries.RecordSelfStudyAsync(db, A, [resource], null, DateTime.UtcNow);
+            await StudyDayQueries.RecordSelfStudyAsync(db, B, [fixture.ResourceId(B)], null, DateTime.UtcNow);
+        }
+        fixture.Activate(A);
+
+        var state = await Board(fixture).LoadAsync();
+
+        var recent = Assert.Single(state.RecentSelfStudy);
+        Assert.Equal(SyncIds.SelfStudyRecent(A, "Korean", [resource], null), recent.Id);
+        Assert.Equal([resource], recent.ResourceIds.ToArray());
+    }
 }

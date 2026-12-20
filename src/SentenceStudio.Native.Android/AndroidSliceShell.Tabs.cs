@@ -48,16 +48,17 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// An editor is up: Save or Cancel decides how it closes, so the tab bar hides (iOS
-    /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it.
+    /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it, and
+    /// so does an editor beside the Library list (iOS departure 74).
     /// </summary>
-    private bool HasPageEditor => IsResourceFormOpen || MorePage switch
+    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || MorePage switch
     {
         MoreScreen.Skills => _skills?.IsFormOpen == true,
         MoreScreen.Vocabulary => _vocabulary?.IsFormOpen == true,
         MoreScreen.ImportContent => IsImportWordOpen,
         MoreScreen.YouTubeImport => IsYouTubeChannelOpen,
         _ => false,
-    };
+    });
 
     private bool ShowsBottomTabs =>
         IsTabDestination && !HasPageEditor && (_preview || HasDashboardOwner(Auth.UserId));
@@ -70,17 +71,20 @@ internal sealed partial class AndroidSliceShell
     /// A tab tap. The shown tab returns to its root (iOS pops the Library to its list);
     /// another tab shows its own root or kept page.
     /// </summary>
-    private void SelectTab(ShellTab tab) => Publish(() =>
+    private void SelectTab(ShellTab tab) => Publish(() => SelectTabNow(tab));
+
+    /// <summary>The tab switch itself, on the UI thread; false when it was refused.</summary>
+    private bool SelectTabNow(ShellTab tab)
     {
         if (!ShowsBottomTabs || IsTabNavigationBlocked || !Enum.IsDefined(tab))
-            return;
+            return false;
         _libraryErrorKey = null;
         _resourceMenu = ResourceMenu.None;
         _moreMenu = null;
         if (tab == _tab)
         {
             PopTabToRoot();
-            return;
+            return true;
         }
         // Leaving: remember where this tab was.
         switch (_tab)
@@ -111,6 +115,8 @@ internal sealed partial class AndroidSliceShell
                     _studyReloadPending = false;
                     ReloadDashboardAfterResources();
                 }
+                // A Study load the trip away from the app broke reloads once it is looked at.
+                ReloadStudyIfDue();
                 break;
             case ShellTab.Library:
                 EnterLibrary();
@@ -119,7 +125,8 @@ internal sealed partial class AndroidSliceShell
                 OpenSettingsTab();
                 break;
         }
-    });
+        return true;
+    }
 
     /// <summary>The Library shows its kept Resources page, or its list with the resource count read again.</summary>
     private void EnterLibrary()
@@ -438,6 +445,8 @@ internal sealed partial class AndroidSliceShell
             return;
         if (SamState.IsVisible)
         {
+            // His slot carries the unread count, so with something unread he opens on it.
+            WantNoticesWhenSamOpens(always: false);
             OpenSamPanel();
             return;
         }
@@ -510,13 +519,21 @@ internal sealed partial class AndroidSliceShell
                 if (SamState.IsVisible)
                 {
                     _samSlotPhase = SamSlotPhase.Idle;
+                    WantNoticesWhenSamOpens(always: false);
                     OpenSamPanel();
                 }
                 else
                 {
-                    _samSlotText = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
+                    var reason = SamSlotText(NativeSamAvailabilityText.NoticeKey(answer)
                         ?? NativeSamAvailabilityText.Unreachable);
-                    _samSlotPhase = SamSlotPhase.Answered;
+                    // With notifications to show they open alone and carry the reason; with
+                    // none, the answer is the dialog as before.
+                    _samSlotPhase = SamSlotPhase.Idle;
+                    if (!TryOpenNoticesAlone(reason))
+                    {
+                        _samSlotText = reason;
+                        _samSlotPhase = SamSlotPhase.Answered;
+                    }
                 }
                 _samSlotCheck = null;
                 check.Dispose();

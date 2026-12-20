@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using System.Text;
 
-namespace SentenceStudio.Native;
+namespace SentenceStudio.Shared.Reading;
 
-public enum NativeReadingBlockKind
+public enum ReadingBlockKind
 {
     /// <summary>A "##" line: a label over what follows, with no sentences of its own.</summary>
     Section,
@@ -18,25 +18,25 @@ public enum NativeReadingBlockKind
 /// name. <paramref name="Start"/> is where the block begins in the transcript, markers included
 /// (the audio speaks them), so playing a dialogue line starts at its spoken name.
 /// </summary>
-public sealed record NativeReadingLayoutBlock(
-    NativeReadingBlockKind Kind, string Label, int Start,
+public sealed record ReadingLayoutBlock(
+    ReadingBlockKind Kind, string Label, int Start,
     int FirstSentence, int SentenceCount, int FirstUnit, int UnitCount, bool IsQuote);
 
 /// <summary>One sentence as shown (no markers, line breaks joined) and its place in the transcript.</summary>
-public readonly record struct NativeReadingLayoutSentence(int Block, int Unit, int Start, int End, string Text);
+public readonly record struct ReadingLayoutSentence(int Block, int Unit, int Start, int End, string Text);
 
 /// <summary>What the player steps through: a speaker's line, or one prose sentence.</summary>
-public readonly record struct NativeReadingLayoutUnit(int Block, int Start, int FirstSentence, int SentenceCount);
+public readonly record struct ReadingLayoutUnit(int Block, int Start, int FirstSentence, int SentenceCount);
 
 /// <summary>
 /// A transcript read into blocks, once, in one pass over its characters. Every sentence keeps its
 /// offsets into the transcript as stored, because the audio's character timings are positions in
 /// that text.
 /// </summary>
-public sealed record NativeReadingLayout(
-    ImmutableArray<NativeReadingLayoutBlock> Blocks,
-    ImmutableArray<NativeReadingLayoutSentence> Sentences,
-    ImmutableArray<NativeReadingLayoutUnit> Units)
+public sealed record ReadingLayout(
+    ImmutableArray<ReadingLayoutBlock> Blocks,
+    ImmutableArray<ReadingLayoutSentence> Sentences,
+    ImmutableArray<ReadingLayoutUnit> Units)
 {
     /// <summary>Unmarked text is shown in paragraphs of this many sentences.</summary>
     public const int GroupedSentences = 4;
@@ -49,9 +49,9 @@ public sealed record NativeReadingLayout(
     private const string QuoteOpeners = "\"“‘'「『«";
     private const string QuoteClosers = "\"”’'」』»";
 
-    public static NativeReadingLayout Empty { get; } = new([], [], []);
+    public static ReadingLayout Empty { get; } = new([], [], []);
 
-    public static NativeReadingLayout Parse(string? transcript)
+    public static ReadingLayout Parse(string? transcript)
     {
         if (string.IsNullOrWhiteSpace(transcript))
             return Empty;
@@ -89,7 +89,7 @@ public sealed record NativeReadingLayout(
                 && speakers.Contains(transcript.AsSpan(start, nameLength).Trim().ToString()))
             {
                 builder.Close();
-                builder.Open(NativeReadingBlockKind.Dialogue,
+                builder.Open(ReadingBlockKind.Dialogue,
                     transcript.AsSpan(start, nameLength).Trim().ToString(), start);
                 if (start + textStart < end)
                     builder.AddPiece(start + textStart, end);
@@ -97,7 +97,7 @@ public sealed record NativeReadingLayout(
             }
             // A line break inside a block joins the two halves with a space.
             if (!builder.IsOpen)
-                builder.Open(NativeReadingBlockKind.Paragraph, string.Empty, start);
+                builder.Open(ReadingBlockKind.Paragraph, string.Empty, start);
             builder.AddPiece(start, end);
         }
         builder.Close();
@@ -137,7 +137,7 @@ public sealed record NativeReadingLayout(
     /// A short name of letters before a colon at the start of <paramref name="line"/>. Not a time
     /// ("3:30"), not an address ("http://").
     /// </summary>
-    internal static bool TrySpeaker(ReadOnlySpan<char> line, out int nameLength, out int textStart)
+    public static bool TrySpeaker(ReadOnlySpan<char> line, out int nameLength, out int textStart)
     {
         nameLength = 0;
         textStart = 0;
@@ -192,21 +192,21 @@ public sealed record NativeReadingLayout(
 
     private sealed class Builder(string transcript)
     {
-        private readonly ImmutableArray<NativeReadingLayoutBlock>.Builder _blocks =
-            ImmutableArray.CreateBuilder<NativeReadingLayoutBlock>();
-        private readonly ImmutableArray<NativeReadingLayoutSentence>.Builder _sentences =
-            ImmutableArray.CreateBuilder<NativeReadingLayoutSentence>();
-        private readonly ImmutableArray<NativeReadingLayoutUnit>.Builder _units =
-            ImmutableArray.CreateBuilder<NativeReadingLayoutUnit>();
+        private readonly ImmutableArray<ReadingLayoutBlock>.Builder _blocks =
+            ImmutableArray.CreateBuilder<ReadingLayoutBlock>();
+        private readonly ImmutableArray<ReadingLayoutSentence>.Builder _sentences =
+            ImmutableArray.CreateBuilder<ReadingLayoutSentence>();
+        private readonly ImmutableArray<ReadingLayoutUnit>.Builder _units =
+            ImmutableArray.CreateBuilder<ReadingLayoutUnit>();
         private readonly List<(int Start, int End)> _pieces = [];
         private readonly StringBuilder _text = new();
-        private NativeReadingBlockKind _kind;
+        private ReadingBlockKind _kind;
         private string _label = string.Empty;
         private int _start;
 
         public bool IsOpen { get; private set; }
 
-        public void Open(NativeReadingBlockKind kind, string label, int start)
+        public void Open(ReadingBlockKind kind, string label, int start)
         {
             _kind = kind;
             _label = label;
@@ -218,7 +218,7 @@ public sealed record NativeReadingLayout(
         public void AddPiece(int start, int end) => _pieces.Add((start, end));
 
         public void AddSection(int start, string label) =>
-            _blocks.Add(new(NativeReadingBlockKind.Section, label, start,
+            _blocks.Add(new(ReadingBlockKind.Section, label, start,
                 _sentences.Count, 0, _units.Count, 0, IsQuote: false));
 
         /// <summary>Ends the open block, at a blank line, a marker or the end of the text.</summary>
@@ -230,7 +230,7 @@ public sealed record NativeReadingLayout(
             var firstSentence = _sentences.Count;
             var firstUnit = _units.Count;
             var block = _blocks.Count;
-            var dialogue = _kind == NativeReadingBlockKind.Dialogue;
+            var dialogue = _kind == ReadingBlockKind.Dialogue;
             SplitSentences(block, dialogue ? firstUnit : -1);
             var count = _sentences.Count - firstSentence;
             if (count == 0 && !dialogue)
@@ -248,19 +248,19 @@ public sealed record NativeReadingLayout(
                 IsQuote: !dialogue && count > 0 && IsQuoted(firstSentence, count)));
         }
 
-        public NativeReadingLayout Build()
+        public ReadingLayout Build()
         {
             // Text the author gave no paragraphs (one block, no markers) is grouped, so it does
             // not read as one wall.
-            if (_blocks.Count == 1 && _blocks[0].Kind == NativeReadingBlockKind.Paragraph
+            if (_blocks.Count == 1 && _blocks[0].Kind == ReadingBlockKind.Paragraph
                 && _sentences.Count > GroupedSentences)
                 return Grouped();
             return new(_blocks.ToImmutable(), _sentences.ToImmutable(), _units.ToImmutable());
         }
 
-        private NativeReadingLayout Grouped()
+        private ReadingLayout Grouped()
         {
-            var blocks = ImmutableArray.CreateBuilder<NativeReadingLayoutBlock>();
+            var blocks = ImmutableArray.CreateBuilder<ReadingLayoutBlock>();
             var first = 0;
             var length = 0;
             for (var index = 0; index < _sentences.Count; index++)
@@ -273,7 +273,7 @@ public sealed record NativeReadingLayout(
                     _sentences[sentence] = _sentences[sentence] with { Block = blocks.Count };
                 for (var unit = first; unit <= index; unit++)
                     _units[unit] = _units[unit] with { Block = blocks.Count };
-                blocks.Add(new(NativeReadingBlockKind.Paragraph, string.Empty, _sentences[first].Start,
+                blocks.Add(new(ReadingBlockKind.Paragraph, string.Empty, _sentences[first].Start,
                     first, index - first + 1, first, index - first + 1, IsQuote: false));
                 first = index + 1;
                 length = 0;

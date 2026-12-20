@@ -18,7 +18,14 @@ internal sealed class AndroidServiceHost : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    private AndroidServiceHost(ServiceProvider provider) => _provider = provider;
+    private AndroidServiceHost(ServiceProvider provider)
+    {
+        _provider = provider;
+        ShellLogger = provider.GetRequiredService<ILogger<AndroidSliceShell>>();
+    }
+
+    /// <summary>The shell's own log: logcat and the on-phone file (<see cref="AndroidAppLog"/>).</summary>
+    public ILogger ShellLogger { get; }
 
     public IServiceScope CreateScope() => _provider.CreateScope();
 
@@ -64,6 +71,8 @@ internal sealed class AndroidServiceHost : IDisposable
         services.AddLogging(logging =>
         {
             logging.AddProvider(new AndroidLogProvider());
+            // The app's own file on the device, as on iOS (docs/native-app-log.md).
+            AndroidAppLog.AddTo(logging, context);
             // Beside logcat, never in place of it: Warning and above, from a production
             // Release build only, without the learner's data (issue 630).
             AndroidTelemetry.AddTo(logging, context);

@@ -69,6 +69,9 @@ public sealed class AndroidQuizSentenceCancelContractTests
         Assert.True(cleared > command, "The draft is cleared only for a returned question.");
         // Before grading, Cancel is still the unsaved one.
         Assert.Contains("quiz.CancelSentenceShortcut()", cancel);
+        // A refused Cancel (a failed save left the card in its error, seen on the emulator)
+        // keeps what was typed: only a returned question clears it.
+        Assert.Matches(@"var state = quiz\.CancelSentenceShortcut\(\);[^}]*if \(state\.Sentence is null\)\s*ClearSentenceDraft\(\);", cancel);
     }
 
     [Fact]

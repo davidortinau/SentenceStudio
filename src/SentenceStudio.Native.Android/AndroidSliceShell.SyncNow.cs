@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Android;
 
@@ -11,7 +12,7 @@ internal sealed partial class AndroidSliceShell
 {
     // Read and written on the UI thread only.
     private bool _settingsSyncBusy;
-    private string? _settingsSyncFailureKey;
+    private SyncNowFailure? _settingsSyncFailure;
     private long _settingsSyncBoundary;
 
     public void SyncNowFromSettings()
@@ -22,14 +23,15 @@ internal sealed partial class AndroidSliceShell
         var dashboard = _dashboard;
         var boundary = _settingsSyncBoundary;
         _settingsSyncBusy = true;
-        _settingsSyncFailureKey = null;
+        _settingsSyncFailure = null;
         Publish(() => { });
         Execute(async cancellationToken =>
         {
             var outcome = NativeSyncOutcome.Unconfirmed;
+            int? waiting = null;
             try
             {
-                outcome = await monitor.SyncNowAsync(cancellationToken);
+                (outcome, waiting) = await monitor.SyncNowAsync(cancellationToken);
             }
             // A timeout's cancellation too, or the row would say "Syncing" until restart.
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -44,7 +46,7 @@ internal sealed partial class AndroidSliceShell
                 if (boundary != _settingsSyncBoundary)
                     return;
                 _settingsSyncBusy = false;
-                _settingsSyncFailureKey = NativeSyncNowText.FailureKey(outcome);
+                _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, waiting);
                 // What came down may hold a setting changed on another device or by Sam.
                 if (outcome == NativeSyncOutcome.Confirmed && _tab == ShellTab.Settings)
                 {
@@ -59,14 +61,14 @@ internal sealed partial class AndroidSliceShell
     }
 
     private string? SettingsSyncCaption() => NativeSyncNowText.Caption(_settingsSyncBusy,
-        _settingsSyncFailureKey, _scope?.ServiceProvider.GetService<NativeSyncMonitor>()?.Status.LastConfirmedAt,
+        _settingsSyncFailure, _scope?.ServiceProvider.GetService<NativeSyncMonitor>()?.Status.LastConfirmedAt,
         DateTimeOffset.Now, TimeZoneInfo.Local, Localize);
 
     /// <summary>A sign-out or owner switch: the last owner's result is not shown.</summary>
     private void ResetSettingsSyncForAccountBoundary()
     {
         _settingsSyncBusy = false;
-        _settingsSyncFailureKey = null;
+        _settingsSyncFailure = null;
         _settingsSyncBoundary++;
     }
 }

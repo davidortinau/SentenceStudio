@@ -773,7 +773,51 @@ else
     private bool choicesRevealed;
     private bool ChoicesHidden => QuizPrefs.HideChoicesUntilRevealed && !choicesRevealed && !showAnswer;
 
-    private void RevealChoices() => choicesRevealed = true;
+    private void RevealChoices()
+    {
+        choicesRevealed = true;
+        CancelChoicesReveal();
+    }
+
+    // Issue 789: with a reveal delay chosen, a hidden question shows its options by itself. One
+    // timer per turn; Show answers, the next turn or leaving the quiz cancels it.
+    private CancellationTokenSource? choicesRevealCts;
+
+    private void ScheduleChoicesReveal()
+    {
+        CancelChoicesReveal();
+        var delayMs = QuizPrefs.HideChoicesRevealDelayMs;
+        if (_audioDisposed || delayMs <= 0 || userMode != "MultipleChoice" || !ChoicesHidden || currentItem is not { } turn)
+            return;
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_audioLifetime.Token);
+        choicesRevealCts = cts;
+        var token = cts.Token;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(delayMs, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            if (token.IsCancellationRequested || !ReferenceEquals(currentItem, turn) || !ChoicesHidden)
+                return;
+            choicesRevealed = true;
+            StateHasChanged();
+        });
+    }
+
+    private void CancelChoicesReveal()
+    {
+        var cts = choicesRevealCts;
+        choicesRevealCts = null;
+        if (cts is null)
+            return;
+        cts.Cancel();
+        cts.Dispose();
+    }
     private bool isCorrect;
     private bool showSessionSummary;
     private bool requireCorrectTyping;
@@ -2147,6 +2191,7 @@ else
     /// <summary>Shows the current turn, or the round summary when the round is complete (false).</summary>
     private async Task<bool> ShowCurrentItemAsync(bool preservePromptState)
     {
+        CancelChoicesReveal();
         // A clip the previous turn requested or started never plays on this one or the summary.
         await EndPromptAudioAsync();
         await CloseImageFullscreenAsync(restoreFocus: true);
@@ -2197,6 +2242,7 @@ else
         ApplyPromptPreferences();
 
         responseTimer.Restart();
+        ScheduleChoicesReveal();
         return true;
     }
 
@@ -3204,6 +3250,7 @@ else
                 finally
                 {
                     activityTimerLease = null;
+                    CancelChoicesReveal();
                     var autoAdvance = autoAdvanceCts;
                     autoAdvanceCts = null;
                     try

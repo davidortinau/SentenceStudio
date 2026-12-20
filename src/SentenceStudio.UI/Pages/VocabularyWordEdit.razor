@@ -82,6 +82,45 @@ else
             <input type="text" class="form-control form-control-ss" @bind="nativeLanguageTerm"
                    placeholder='@Localize["VocabWordEdit_NativePlaceholder"]' />
         </div>
+
+        @if (IsExistingWord)
+        {
+            @* Check Translation (issue 495), as the native word editor has it: the terms as shown,
+               nothing saved; a suggestion goes into the field and the word's Save stores it. *@
+            var checkMessage = TranslationCheckMessage();
+            <div data-testid="vocab-translation-check">
+                <button id="vocab-translation-check" class="btn btn-sm btn-outline-secondary" type="button"
+                        disabled="@(!CanCheckTranslation)" aria-busy="@(isCheckingTranslation ? "true" : "false")"
+                        @onclick="CheckTranslationAsync">
+                    @if (isCheckingTranslation)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-patch-check me-1" aria-hidden="true"></i>
+                    }
+                    @Localize[isCheckingTranslation ? "VocabWordEdit_CheckingTranslation" : "VocabWordEdit_CheckTranslation"]
+                </button>
+                <div role="status" aria-live="polite">
+                    @if (checkMessage is not null)
+                    {
+                        <p id="vocab-translation-result" class="ss-body1 mt-2 mb-1 @(translationCheck?.Outcome == TranslationCheckOutcome.Failed ? "text-danger" : "")">@checkMessage</p>
+                        @if (translationCheck?.Explanation is { } explanation)
+                        {
+                            <p id="vocab-translation-explanation" class="ss-body2 text-secondary-ss mb-1">@explanation</p>
+                        }
+                    }
+                </div>
+                @if (translationCheck?.Outcome == TranslationCheckOutcome.Suggestion)
+                {
+                    <button id="vocab-translation-use" class="btn btn-sm btn-ss-secondary mt-1" type="button"
+                            disabled="@(!SuggestionApplies)" @onclick="UseSuggestedTranslation">
+                        <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>@Localize["VocabWordEdit_UseSuggestedTranslation"]
+                    </button>
+                }
+            </div>
+        }
     </div>
 
     @* Encoding & Memory Aids *@
@@ -475,6 +514,7 @@ else
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IVocabularyLearningContextStore ContextRepo { get; set; } = default!;
+    [Inject] private AiService AiSvc { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -541,6 +581,101 @@ else
     private LearningMode learningMode;
     private bool isSettingStatus;
     private bool IsExistingWord => !string.IsNullOrEmpty(Id) && Id != "0";
+
+    private enum TranslationCheckOutcome { Accurate, Suggestion, Failed }
+
+    // The last check's result with the terms and language it was asked about: the learner may
+    // have typed since, so the message names them itself.
+    private sealed record TranslationCheckResult(TranslationCheckOutcome Outcome, string CheckedTarget,
+        string CheckedNative, string? Suggestion, string? Explanation, string CheckedLanguage);
+
+    private bool isCheckingTranslation;
+    private TranslationCheckResult? translationCheck;
+    private readonly CancellationTokenSource _checkLifetime = new();
+
+    private bool CanCheckTranslation => IsExistingWord && !isSaving && !isCheckingTranslation
+        && !string.IsNullOrWhiteSpace(targetLanguageTerm) && !string.IsNullOrWhiteSpace(nativeLanguageTerm);
+
+    // A suggestion is for the entry that was checked: after its target term or language changes
+    // the result stays to read but is not put on the other term.
+    private bool SuggestionApplies => !isSaving
+        && translationCheck is { Outcome: TranslationCheckOutcome.Suggestion, Suggestion: not null } result
+        && string.Equals(result.CheckedTarget, (targetLanguageTerm ?? string.Empty).Trim(), StringComparison.Ordinal)
+        && string.Equals(result.CheckedLanguage, VocabularyTranslationCheck.LanguageOf(wordLanguage), StringComparison.Ordinal);
+
+    private string? TranslationCheckMessage() => translationCheck switch
+    {
+        { Outcome: TranslationCheckOutcome.Accurate } r =>
+            Localize.Get("VocabWordEdit_TranslationLooksRight", r.CheckedNative, r.CheckedTarget),
+        { Outcome: TranslationCheckOutcome.Suggestion } r =>
+            Localize.Get("VocabWordEdit_TranslationSuggestion", r.CheckedNative, r.CheckedTarget, r.Suggestion),
+        { Outcome: TranslationCheckOutcome.Failed } => Localize["VocabWordEdit_CheckTranslationFailed"],
+        _ => null
+    };
+
+    /// <summary>
+    /// Asks whether the native term translates the target term as the editor shows them, in the
+    /// word's language (Korean when it has none) and the learner's own language from their
+    /// profile. Nothing is saved; no usable reply, or a failure, says so.
+    /// </summary>
+    private async Task CheckTranslationAsync()
+    {
+        if (!CanCheckTranslation)
+            return;
+        var owner = ActiveUserId;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Translation check refused: no active learner.");
+            translationCheck = new(TranslationCheckOutcome.Failed, "", "", null, null, "");
+            return;
+        }
+        var wordId = word.Id;
+        var target = targetLanguageTerm.Trim();
+        var native = nativeLanguageTerm.Trim();
+        var language = VocabularyTranslationCheck.LanguageOf(wordLanguage);
+        isCheckingTranslation = true;
+        translationCheck = null;
+        VocabularyTranslationCheckResult? result = null;
+        try
+        {
+            var profile = await ProfileRepo.GetByIdAsync(owner, _checkLifetime.Token);
+            var nativeLanguage = profile?.Id == owner && !string.IsNullOrWhiteSpace(profile.NativeLanguage)
+                ? profile.NativeLanguage.Trim() : "English";
+            var reply = await AiSvc.SendPrompt<SentenceStudio.Services.DTOs.TranslationCheckDto>(
+                VocabularyTranslationCheck.BuildPrompt(target, native, language, nativeLanguage), _checkLifetime.Token);
+            result = VocabularyTranslationCheck.ToResult(reply, native);
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Translation check failed.");
+        }
+        finally
+        {
+            isCheckingTranslation = false;
+        }
+        // The learner left, or another learner is signed in now: the result is not theirs.
+        if (_disposed || word.Id != wordId || ActiveUserId != owner)
+            return;
+        translationCheck = result switch
+        {
+            null => new(TranslationCheckOutcome.Failed, target, native, null, null, language),
+            { IsAccurate: true } => new(TranslationCheckOutcome.Accurate, target, native, null, result.Explanation, language),
+            _ => new(TranslationCheckOutcome.Suggestion, target, native, result.SuggestedTranslation, result.Explanation, language),
+        };
+    }
+
+    /// <summary>Puts the suggested translation in the native term field, as if typed.</summary>
+    private void UseSuggestedTranslation()
+    {
+        if (!SuggestionApplies || translationCheck?.Suggestion is not { } suggestion)
+            return;
+        nativeLanguageTerm = suggestion;
+        translationCheck = null;
+    }
 
     // Practice history + mastery-over-time chart
     private List<VocabularyLearningContext> learningContexts = new();
@@ -623,7 +758,7 @@ else
                 await Task.WhenAll(progressTask, associatedTask, resourcesTask, constituentsTask);
 
                 progress = await progressTask;
-                learningMode = await ProgressService.GetLearningModeAsync(Preferences.Get("active_profile_id", ""));
+                learningMode = await ProgressService.GetLearningModeAsync(Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty));
                 var associatedResources = await associatedTask ?? new();
                 availableResources = await resourcesTask ?? new();
                 var constituentWords = await constituentsTask ?? new();
@@ -1140,7 +1275,7 @@ else
         isSettingStatus = true;
         try
         {
-            var userId = Preferences.Get("active_profile_id", "");
+            var userId = Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty);
             var marked = await ProgressService.SetLearnerMarkAsync([Id], action, userId);
             if (marked.Changed == 0)
             {
@@ -1235,6 +1370,7 @@ else
         _coachScreen?.Dispose();
         if (_disposed) return;
         _disposed = true;
+        _checkLifetime.Cancel();
         try
         {
             _audioLifetime.Cancel();

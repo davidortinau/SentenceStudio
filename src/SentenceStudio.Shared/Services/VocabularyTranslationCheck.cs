@@ -17,6 +17,10 @@ public static class VocabularyTranslationCheck
     /// <summary>A reply longer than this is not a term's translation; it is not offered.</summary>
     public const int MaxSuggestionLength = 500;
 
+    /// <summary>The language a check names for an entry: its own, Korean when it has none.</summary>
+    public static string LanguageOf(string? language) =>
+        string.IsNullOrWhiteSpace(language) ? "Korean" : language.Trim();
+
     public static string BuildPrompt(
         string targetTerm, string nativeTerm, string targetLanguage, string nativeLanguage)
     {

@@ -1,14 +1,14 @@
 using System.Globalization;
 using SentenceStudio.Native;
 
-namespace SentenceStudio.Native.iOS.App;
+namespace SentenceStudio.Native.Notices;
 
 /// <summary>Whether Sam's next opening lands on the notifications (source NoticesOnSamOpen).</summary>
 internal enum NoticesOnSamOpen { No, IfUnread, Always }
 
 /// <summary>
-/// The decisions of source ApplicationController.Notices that do not need the app: kept apart so
-/// the host tests can check them.
+/// The decisions of source ApplicationController.Notices that do not need the app, shared by the
+/// iOS and Android heads and checked by the host tests.
 /// </summary>
 internal static class NoticeRules
 {

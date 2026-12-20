@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject DeviceSyncNow SyncNow
+@inject BlazorLocalizationService Localize
+
+@* Settings' Sync now, as on iOS: only where the device database syncs (the MAUI apps). The line
+   under it says it is syncing, why the last Sync now failed, or when the server last confirmed
+   this device's data. *@
+@if (SyncNow.IsOffered)
+{
+    <div class="card card-ss p-4 mb-3" data-testid="settings-sync">
+        <button type="button" id="settings-sync-now" class="btn btn-ss-secondary w-100" disabled="@SyncNow.IsRunning"
+                aria-describedby="@(Caption is null ? null : "settings-sync-caption")" @onclick="SyncNowAsync">
+            @if (SyncNow.IsRunning)
+            {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            }
+            else
+            {
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+            }
+            @Localize[SyncNowText.SyncNow]
+        </button>
+        @if (Caption is { } caption)
+        {
+            <div id="settings-sync-caption" class="ss-caption1 text-secondary-ss mt-2" role="status">@caption</div>
+        }
+    </div>
+}
+
+@code {
+    // The last Sync now from this row that failed (why and when), and the learner it was for.
+    private SyncNowFailure? failure;
+    private string? failureOwner;
+
+    private string? Caption => SyncNow.Status is not { } status ? null
+        : SyncNowText.Caption(SyncNow.IsRunning,
+            string.Equals(failureOwner, SyncNow.Owner, StringComparison.Ordinal) ? failure : null,
+            status.For(SyncNow.Owner).LastConfirmedAt, DateTimeOffset.Now, TimeZoneInfo.Local, key => Localize[key]);
+
+    protected override void OnInitialized()
+    {
+        SyncNow.Changed += OnChanged;
+        if (SyncNow.Status is { } status)
+            status.Changed += OnChanged;
+        Localize.CultureChanged += OnChanged;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SyncNowAsync()
+    {
+        if (SyncNow.IsRunning)
+            return;
+        failure = null;
+        var owner = SyncNow.Owner;
+        failure = await SyncNow.RunAsync();
+        failureOwner = owner;
+    }
+
+    public void Dispose()
+    {
+        SyncNow.Changed -= OnChanged;
+        if (SyncNow.Status is { } status)
+            status.Changed -= OnChanged;
+        Localize.CultureChanged -= OnChanged;
+    }
+}

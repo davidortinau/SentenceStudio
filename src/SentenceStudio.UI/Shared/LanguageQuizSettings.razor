@@ -67,6 +67,29 @@
                 @Switch("autoplay", LearnerSettings.QuizAutoplayWord, quiz.AutoplayWord, "Settings_AutoplayAudio", "quiz-autoplay")
                 @Switch("showMnemonic", LearnerSettings.QuizMnemonic, quiz.ShowMnemonic, "Settings_ShowMnemonics", "quiz-mnemonic")
                 @Switch("hideQuizChoices", LearnerSettings.QuizChoicesHidden, quiz.ChoicesHidden, "Settings_HideQuizChoices", "quiz-choices-hidden")
+                @if (quiz.ChoicesHidden)
+                {
+                    @* As on iOS, the delay is offered only while the choices are hidden. *@
+                    <div class="mb-3 ms-4" data-testid="language-settings-quiz-choices-reveal">
+                        <label class="form-label ss-body2 text-secondary-ss" id="quizRevealLabel">@Localize["Settings_HideQuizChoicesDelayLabel"]</label>
+                        <div class="btn-group w-100" role="radiogroup" aria-labelledby="quizRevealLabel">
+                            @foreach (var ms in VocabularyQuizPreferences.ApprovedRevealDelaysMs)
+                            {
+                                var value = ms.ToString(CultureInfo.InvariantCulture);
+                                var id = $"quizReveal{value}";
+                                <input type="radio" class="btn-check" name="quizReveal" id="@id" value="@value"
+                                       checked="@(quiz.ChoicesRevealMs == ms)"
+                                       @onchange="() => ChangeAsync(LearnerSettings.QuizChoicesRevealMs, value)" />
+                                <label class="btn btn-outline-secondary" for="@id">
+                                    @(ms == 0 ? Localize["Settings_HideQuizChoicesDelayTapOnly"] : Localize.Get("Settings_HideQuizChoicesDelaySeconds", ms / 1000))
+                                </label>
+                            }
+                        </div>
+                        <LanguageSettingOwnership Overview="overview" Scope="@scope" Name="@LearnerSettings.QuizChoicesRevealMs"
+                                                  Label="@Localize["Settings_HideQuizChoicesDelayLabel"]" TestId="quiz-choices-reveal"
+                                                  OnReset="() => ResetAsync(LearnerSettings.QuizChoicesRevealMs)" />
+                    </div>
+                }
                 @Switch("hideReferenceTranslations", LearnerSettings.ReferenceTranslationsHidden, quiz.ReferenceTranslationsHidden,
                     "Settings_HideReferenceTranslations", "reference-translations-hidden")
 

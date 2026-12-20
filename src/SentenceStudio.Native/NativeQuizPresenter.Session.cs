@@ -550,6 +550,7 @@ public sealed partial class NativeQuizPresenter
             ElapsedTicks = _clock.Elapsed.Ticks,
             SentenceSubmissionId = _sentenceSubmissionId,
             SentenceSourceInput = _sentenceInput,
+            SentenceSubmittedOn = _sentenceSubmittedOn,
             SentenceResults = _sentenceResults,
             SentenceCreditApplied = _sentenceCreditApplied
         };

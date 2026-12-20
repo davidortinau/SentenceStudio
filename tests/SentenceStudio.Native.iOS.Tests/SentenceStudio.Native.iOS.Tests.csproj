@@ -37,8 +37,6 @@
              Link="LayoutMetrics.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/App/SplitLayout.cs"
              Link="SplitLayout.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/App/NoticeRules.cs"
-             Link="NoticeRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/ThemeAppearance.cs"
              Link="ThemeAppearance.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/Typography.cs"

@@ -1,0 +1,71 @@
+@* The Study page's header: the language switch with a one-line progress summary, and today's
+   summary in a pill (known today and moved up after any study, else what the plan holds, and the
+   streak). The pill sits beside the language where the page is wide and under it where narrow. *@
+@inject BlazorLocalizationService Localize
+
+<div class="study-header" data-testid="study-header">
+    <div class="study-header-row">
+        <div class="study-header-left">
+            <StudyLanguageSwitch Menu="Menu" Busy="Busy" Error="@Error" Chosen="Chosen" Margin="mb-0" />
+            @if (Summary is { } vocab)
+            {
+                var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
+                <p class="small text-secondary-ss mb-0 mt-1" data-testid="study-summary">
+                    @string.Format(Localize.Culture, Localize["Study_KnownSummary"],
+                        vocab.Known.ToString("N0", Localize.Culture), total.ToString("N0", Localize.Culture),
+                        Math.Round(vocab.SuccessRate7d * 100).ToString("F0", Localize.Culture))
+                </p>
+            }
+        </div>
+        @if (HasPill)
+        {
+            <div class="study-today-pill" data-testid="study-today">
+                @if (Today is { HasStudied: true } today)
+                {
+                    <span class="small text-secondary-ss">@Localize["Study_Today"]</span>
+                    @if (today.Known > 0)
+                    {
+                        <span class="small fw-semibold text-success-ss" data-testid="study-today-known">@string.Format(Localize["Study_KnownToday"], today.Known)</span>
+                    }
+                    <span class="small fw-semibold" data-testid="study-today-moved">@string.Format(Localize["Study_MovedUp"], today.MovedUp)</span>
+                }
+                else if (PreviewNew > 0 || PreviewReview > 0)
+                {
+                    <span class="small text-secondary-ss" data-testid="study-today-preview">@string.Format(Localize["Study_PreviewCounts"], PreviewNew, PreviewReview)</span>
+                }
+                @if (Streak > 0)
+                {
+                    <span class="badge bg-warning text-dark" data-testid="study-streak">
+                        <i class="bi bi-fire me-1" aria-hidden="true"></i>@string.Format(Localize["Dashboard_DayStreak"], Streak)
+                    </span>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The learner's languages (<see cref="StudyLanguageSwitch"/>).</summary>
+    [Parameter] public StudyLanguageMenu? Menu { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public EventCallback<string> Chosen { get; set; }
+
+    /// <summary>The learner's word counts in the language; no summary line without them.</summary>
+    [Parameter] public VocabProgressSummary? Summary { get; set; }
+
+    /// <summary>What today's study changed; null when it could not be read.</summary>
+    [Parameter] public StudyDayCounts? Today { get; set; }
+
+    /// <summary>The plan's new and review words, shown before any study today.</summary>
+    [Parameter] public int PreviewNew { get; set; }
+
+    [Parameter] public int PreviewReview { get; set; }
+
+    [Parameter] public int Streak { get; set; }
+
+    private bool HasPill => Today is { HasStudied: true } || PreviewNew > 0 || PreviewReview > 0 || Streak > 0;
+}

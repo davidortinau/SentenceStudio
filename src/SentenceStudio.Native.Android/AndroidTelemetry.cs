@@ -84,7 +84,7 @@ internal static class AndroidTelemetry
     }
 
     /// <summary>The version and build the package was installed with, as Settings shows the first.</summary>
-    private static (string Version, string Build) PackageFacts(AndroidContext context)
+    internal static (string Version, string Build) PackageFacts(AndroidContext context)
     {
         try
         {

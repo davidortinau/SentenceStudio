@@ -1257,72 +1257,8 @@ h3:focus,
    HOVER STATES: Interactive & Clickable Elements
    ============================================ */
 
-/* ── Interactive text: reading page ── */
-.interactive-text {
-    line-height: 2;
-    word-spacing: 0.05em;
-}
 
-.interactive-text .word {
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
-    border-radius: 3px;
-    padding: 1px 2px;
-    margin: 0 1px;
-}
-
-.interactive-text .word:hover {
-    background-color: rgba(var(--bs-primary-rgb), 0.15);
-}
-
-.interactive-text .word--vocab {
-    color: var(--bs-primary);
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-color: rgba(var(--bs-primary-rgb), 0.4);
-    text-underline-offset: 3px;
-}
-
-.interactive-text .word--vocab:hover {
-    background-color: rgba(var(--bs-primary-rgb), 0.2);
-    text-decoration-color: var(--bs-primary);
-}
-
-.interactive-text .sentence {
-    transition: background-color 0.3s ease;
-    border-radius: 3px;
-    padding: 1px 0;
-    margin-right: 0.25em;
-}
-
-.interactive-text .sentence--selected {
-    background-color: rgba(var(--bs-primary-rgb), 0.1);
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-    border-radius: 3px;
-    padding: 1px 2px;
-}
-
-/* Legacy: inline cursor spans (fallback) */
-.interactive-text span[style*="cursor"] {
-    transition: background-color 0.15s ease, color 0.15s ease;
-    border-radius: 3px;
-    padding: 1px 2px;
-}
-
-.interactive-text span[style*="cursor"]:hover {
-    background-color: rgba(var(--bs-primary-rgb), 0.15);
-}
-
-/* ── Audio generation banner ── */
-.audio-gen-banner {
-    background-color: rgba(var(--bs-primary-rgb), 0.1);
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.3);
-    border-radius: var(--bs-border-radius);
-    padding: 0.75rem 1rem;
-}
-
-/* ── Reading page: fixed header/footer layout ── */
+/* ── Reading page: header, the text (with the word panel beside it on a wide screen), the player ── */
 .reading-page {
     display: flex;
     flex-direction: column;
@@ -1341,21 +1277,309 @@ h3:focus,
 .reading-page__header .page-header {
     margin-bottom: 0;
 }
+.reading-page__body {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+}
 .reading-page__content {
     flex: 1 1 0;
+    min-width: 0;
     overflow-y: auto;
-    padding: 1rem;
-    scroll-behavior: smooth;
+    padding: 0.5rem 1rem 1rem;
+}
+.reading-column {
+    max-width: 760px;
+    margin: 0 auto;
+}
+.reading-title {
+    padding: 0.5rem 0.5rem 0.75rem;
+}
+.reading-page__side {
+    flex: 0 0 300px;
+    overflow-y: auto;
+    padding: 0.5rem 1rem 1rem 0;
 }
 .reading-page__footer {
     flex-shrink: 0;
-    background-color: var(--bs-tertiary-bg);
-    border-top: 1px solid var(--bs-border-color);
-    padding: 0.5rem 1rem;
+    padding: 0.25rem 1rem 0.5rem;
     z-index: 10;
 }
-.interactive-text-wrapper {
-    line-height: 2;
+
+/* The passage */
+.reading-passage {
+    --reading-speaker-width: 4.5rem;
+}
+.reading-section {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+    margin: 1.25rem 0.5rem 0.25rem;
+}
+.reading-section:first-child {
+    margin-top: 0.5rem;
+}
+.reading-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 14px;
+}
+.reading-line--quote {
+    padding-left: calc(0.5rem + 20px);
+}
+.reading-line--current {
+    background-color: var(--bs-tertiary-bg);
+}
+.reading-line__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.25rem 0;
+}
+.reading-words {
+    font-size: var(--reading-font-size, 20px);
+    line-height: 1.75;
+    color: var(--bs-body-color);
+}
+.reading-sentence--current {
+    background-color: var(--bs-tertiary-bg);
+    border-radius: 6px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+.reading-word {
+    background: none;
+    border: 0;
+    margin: 0;
+    padding: 0 1px;
+    font: inherit;
+    color: inherit;
+    line-height: inherit;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.reading-word:hover {
+    background-color: rgba(var(--bs-primary-rgb), 0.08);
+}
+.reading-word:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+}
+.reading-word--vocab {
+    text-decoration: underline dotted var(--bs-success);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+}
+.reading-word--focus {
+    background-color: rgba(var(--bs-primary-rgb), 0.10);
+}
+.reading-word--selected {
+    background-color: rgba(var(--bs-primary-rgb), 0.3);
+}
+.reading-speaker,
+.reading-play-mark,
+.reading-translate {
+    flex: 0 0 auto;
+    background: none;
+    border: 0;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 8px;
+    color: var(--bs-secondary-color);
+}
+.reading-speaker {
+    width: var(--reading-speaker-width);
+    padding: 0 0.25rem;
+    text-align: left;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bs-body-color);
+    overflow-wrap: anywhere;
+}
+.reading-speaker--current,
+.reading-play-mark--current,
+.reading-translate--on {
+    color: var(--bs-primary);
+}
+.reading-play-mark {
+    font-size: 0.875rem;
+}
+.reading-translate {
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.reading-speaker:disabled,
+.reading-play-mark:disabled {
+    opacity: 0.5;
+}
+.reading-speaker:focus-visible,
+.reading-play-mark:focus-visible,
+.reading-translate:focus-visible,
+.reading-lookup:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+.reading-translation {
+    font-size: 0.9375rem;
+    color: var(--bs-secondary-color);
+    padding: 0.125rem 0 0.375rem 2px;
+}
+
+/* The header's translations control: the language code in a box, filled while all are shown */
+.reading-page__header .reading-code-button {
+    align-self: center;
+    min-width: 0;
+    padding: 0 0.25rem;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.4;
+    color: var(--bs-primary);
+}
+.reading-page__header .reading-code-button--on {
+    background-color: var(--bs-primary);
+    color: var(--bs-body-bg);
+}
+.reading-size-glyph {
+    font-weight: 600;
+    font-size: 1.125rem;
+    color: var(--bs-primary);
+}
+.reading-size-glyph--small {
+    font-size: 0.8125rem;
+}
+
+/* The word panel */
+.reading-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.reading-panel__word {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.75rem 0.75rem 1rem 1rem;
+    border-radius: 16px;
+    background-color: var(--bs-tertiary-bg);
+}
+.reading-panel__hint {
+    padding: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 16px;
+}
+.reading-panel__context {
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    border-left: 3px solid var(--bs-border-color);
+}
+.reading-panel__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.reading-panel__actions .btn {
+    min-height: 44px;
+}
+.reading-panel__stage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    color: var(--bs-success-text-emphasis);
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+.reading-caption {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+.reading-panel__lookups {
+    padding: 0.25rem 1rem;
+    border-radius: 16px;
+    background-color: var(--bs-tertiary-bg);
+}
+.reading-panel__lookups .reading-caption {
+    padding-top: 0.5rem;
+}
+.reading-panel__lookups li + li {
+    border-top: 1px solid var(--bs-border-color);
+}
+.reading-lookup {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    background: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    color: var(--bs-body-color);
+    overflow: hidden;
+}
+
+/* The player */
+.reading-player {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 6px 8px;
+    border-radius: 28px;
+    background-color: var(--bs-tertiary-bg);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+.reading-player--folded {
+    width: max-content;
+    margin: 0;
+    padding: 6px;
+}
+.reading-player__step {
+    min-width: 44px;
+    min-height: 44px;
+}
+.reading-player__play {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    padding: 0;
+    flex-shrink: 0;
+}
+.reading-player__count {
+    white-space: nowrap;
+    padding: 0 0.25rem;
+}
+.reading-player__track {
+    flex: 1 1 auto;
+    min-width: 16px;
+    height: 4px;
+}
+.reading-player__status {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 0.25rem;
+}
+.reading-player__time {
+    white-space: nowrap;
+}
+.reading-player__select {
+    width: auto;
+    flex-shrink: 0;
+    min-height: 44px;
+    border-radius: 22px;
 }
 
 @media (max-width: 767.98px) {
@@ -1370,8 +1594,53 @@ h3:focus,
         margin: 0;
         padding: 0 0.75rem;
     }
+    .reading-page__content {
+        padding: 0.25rem 0.25rem 1rem;
+    }
     .reading-page__footer {
-        padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        padding: 0.25rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .reading-player {
+        gap: 0;
+        padding: 6px;
+    }
+    .reading-player__select {
+        font-size: 0.8125rem;
+        padding-left: 0.5rem;
+        padding-right: 1.75rem;
+        background-position: right 0.5rem center;
+    }
+    /* A narrow screen shows the word as a sheet over the bottom of the text, only while a word
+       is chosen; the text behind it is not dimmed and still takes taps. */
+    .reading-page__side {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-height: 55vh;
+        padding: 1rem calc(0.75rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(0.75rem + env(safe-area-inset-left, 0px));
+        background-color: var(--bs-body-bg);
+        border-top-left-radius: var(--bs-border-radius-xl);
+        border-top-right-radius: var(--bs-border-radius-xl);
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.18);
+        z-index: 1045;
+    }
+    .reading-page:not(.reading-page--word) .reading-page__side,
+    .reading-page__side .reading-panel__hint,
+    .reading-page__side .reading-panel__lookups {
+        display: none;
+    }
+    .reading-page__side .reading-panel__word {
+        padding: 0;
+        background: none;
+    }
+    .reading-page__side .reading-panel__actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    /* The last lines can still be scrolled above the sheet. */
+    .reading-page--word .reading-page__content {
+        padding-bottom: 55vh;
     }
 }
 
@@ -4084,4 +4353,270 @@ body:has(.sam-fab) .shared-ingest-toast {
         animation: none;
         opacity: 0;
     }
+}
+
+
+/* ============ Study board (the web and MAUI Study page; components in Shared/Study*.razor) ============
+   Global, not component-scoped: neither host links the scoped-CSS bundle. */
+/* The Study board: the focus column beside the Activities card where the board is 700 px wide or
+   more (the iOS threshold), stacked above it where narrower. The board measures its own width, so
+   the web's sidebar and the MAUI apps' phone and tablet widths all follow the same rule. */
+.study-board {
+    container-type: inline-size;
+}
+
+.study-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.study-focus-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.study-activities-column {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+@container (min-width: 700px) {
+    .study-columns {
+        flex-direction: row;
+        align-items: flex-start;
+    }
+
+    .study-focus-column {
+        flex: 0 0 300px;
+        width: 300px;
+    }
+}
+
+/* Focus cards: the one in use is raised; a collapsed one is a single row on the card surface. */
+.study-board .study-focus-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    border-radius: 1rem;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    border: 1px solid var(--bs-border-color);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.study-board .study-focus-card[hidden] {
+    display: none;
+}
+
+.study-board .study-focus-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.study-board .study-focus-collapsed {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.75rem 1rem;
+    border: none;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+    color: inherit;
+    text-align: start;
+}
+
+.study-board .study-focus-collapsed:hover:not(:disabled) {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.study-board .study-focus-lines {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.study-board .study-focus-caption {
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 400;
+}
+
+.study-board .study-focus-line {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.study-board .study-caption {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+.study-board .study-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.study-board .study-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.study-board .study-picker[hidden] {
+    display: none;
+}
+
+/* Recent */
+.study-board .study-recent-card {
+    padding: 0.5rem 1rem;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+.study-board .study-recent-card li + li {
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.study-board .study-recent-row {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem 0;
+    border: none;
+    background: none;
+    color: inherit;
+    text-align: start;
+}
+
+/* Activities */
+.study-board .study-activities {
+    padding: 1rem;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+.study-board .study-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(104px, 40%), 1fr));
+    gap: 0.5rem;
+}
+
+.study-board .study-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+    width: 100%;
+    height: 100%;
+    min-height: 7.5rem;
+    padding: 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    color: inherit;
+    text-align: start;
+}
+
+.study-board .study-tile:hover:not(:disabled) {
+    border-color: var(--bs-border-color);
+}
+
+.study-board .study-tile:disabled {
+    opacity: 0.45;
+}
+
+.study-board .study-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 26px;
+}
+
+.study-board .study-tile-icon {
+    font-size: 1.35rem;
+}
+
+.study-board .study-tile-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.9rem;
+}
+
+/* Today's pill beside the language needs the side-by-side board's width (700 px, as on iOS);
+   narrower, it goes under the language, where its words keep a line. */
+.study-header {
+    container-type: inline-size;
+    margin-bottom: 1rem;
+}
+
+.study-header-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.study-header-left {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.study-today-pill {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+@container (min-width: 700px) {
+    .study-header-row {
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+}
+
+.study-ring {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
+.study-ring svg {
+    position: absolute;
+    inset: 0;
+}
+
+.study-ring-text {
+    position: relative;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
 }

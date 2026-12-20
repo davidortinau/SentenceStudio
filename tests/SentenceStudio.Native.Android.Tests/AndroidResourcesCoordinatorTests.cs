@@ -77,6 +77,131 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task ListRowDelete_AsksNamingTheResourceThenDeletesOnlyThatOwnedRow()
+    {
+        var (store, coordinator, _) = Create(text: key =>
+            key == "Library_DeleteResourceConfirm" ? "Delete \"{0}\"?" : key);
+        store.Add("r1", "Mine");
+        store.Add("r2", "Keep");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        // Nothing is deleted before the learner confirms, and Cancel deletes nothing.
+        coordinator.ConfirmListDelete();
+        await Task.Delay(50);
+        Assert.Empty(store.Deleted);
+        coordinator.RequestListDelete("r1");
+        Assert.Equal("r1", coordinator.PendingListDeleteId);
+        Assert.Equal("Delete \"Mine\"?", coordinator.ListDeleteMessage);
+        coordinator.CancelListDelete();
+        Assert.Null(coordinator.ListDeleteMessage);
+        await Task.Delay(50);
+        Assert.Empty(store.Deleted);
+
+        coordinator.RequestListDelete("r1");
+        coordinator.ConfirmListDelete();
+        await Until(() => coordinator.ListFeedback is not null);
+        Assert.Equal(("r1", Owner), Assert.Single(store.Deleted));
+        Assert.Null(coordinator.PendingListDeleteId);
+        Assert.Equal("ResourceEdit_DeletedSuccess", coordinator.ListFeedback);
+        Assert.Equal("r2", Assert.Single(coordinator.ListState.Items).Id);
+    }
+
+    [Fact]
+    public async Task ListRowDelete_RefusesSmartResourcesAndAnOpenForm()
+    {
+        var (store, coordinator, _) = Create();
+        store.Add("smart", "Due words");
+        store.Smart.Add("smart");
+        store.Add("r1", "Mine");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        coordinator.RequestListDelete("smart");
+        Assert.Null(coordinator.PendingListDeleteId);
+        coordinator.RequestListDelete("missing");
+        Assert.Null(coordinator.PendingListDeleteId);
+        coordinator.Open("r1");
+        await Until(() => coordinator.IsFormOpen);
+        coordinator.RequestListDelete("r1");
+        Assert.Null(coordinator.PendingListDeleteId);
+        Assert.Empty(store.Deleted);
+    }
+
+    [Fact]
+    public async Task ListRowDelete_BesideTheOpenForm_DeletesAndClosesTheFormItShowed()
+    {
+        // The Library split view: the list stays beside the open form, so its rows' Delete works.
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        store.Add("r3", "Third");
+        var closes = 0;
+        coordinator.FormOpenChanged += open => closes += open ? 0 : 1;
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+
+        // Another row: deleted, and the open form stays.
+        coordinator.RequestListDelete("r2", besideForm: true);
+        Assert.Equal("r2", coordinator.PendingListDeleteId);
+        Assert.False(coordinator.ListDeleteIsOpenForm);
+        coordinator.ConfirmListDelete();
+        await Until(() => coordinator.ListFeedback is not null);
+        Assert.Equal(("r2", Owner), Assert.Single(store.Deleted));
+        Assert.True(coordinator.IsFormOpen);
+        Assert.Equal("First", coordinator.FormState.Title);
+        Assert.Equal(0, closes);
+
+        // The open row: deleted, and its form closes.
+        coordinator.RequestListDelete("r1", besideForm: true);
+        Assert.True(coordinator.ListDeleteIsOpenForm);
+        coordinator.ConfirmListDelete();
+        await Until(() => !coordinator.IsFormOpen);
+        Assert.Equal(2, store.Deleted.Count);
+        Assert.Equal(("r1", Owner), store.Deleted[1]);
+        Assert.Equal(1, closes);
+        Assert.Equal("r3", Assert.Single(coordinator.ListState.Items).Id);
+    }
+
+    [Fact]
+    public async Task ListRowDelete_BesideAFormWithUnsavedEdits_IsRefusedAndTheFormSaysSo()
+    {
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+        coordinator.ChangeDraft(NativeResourceField.Title, "First, edited");
+
+        coordinator.RequestListDelete("r2", besideForm: true);
+        Assert.Null(coordinator.PendingListDeleteId);
+        Assert.Equal("ResourceEdit_SaveBeforeOpeningAnother", coordinator.FormState.ErrorKey);
+        Assert.Equal("First, edited", coordinator.FormState.Title);
+        Assert.Empty(store.Deleted);
+    }
+
+    [Fact]
+    public async Task ListRowDelete_WithNoActiveOwnerDeletesNothing()
+    {
+        var (store, coordinator, preferences) = Create();
+        store.Add("r1", "Mine");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+        coordinator.RequestListDelete("r1");
+        // The learner signed out (or another one signed in) while the dialog asked.
+        preferences.Clear();
+
+        coordinator.ConfirmListDelete();
+        await Until(() => coordinator.ListFeedback is not null);
+        Assert.Empty(store.Deleted);
+        Assert.Equal("NativeResources_DeleteFailed", coordinator.ListFeedback);
+    }
+
+    [Fact]
     public async Task StarterDuplicateGuardIsReportedWithoutCreatingAnother()
     {
         var (store, coordinator, _) = Create();
@@ -174,6 +299,33 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task BesideTheList_AnotherRowReplacesTheOpenForm_UnlessItHoldsEdits()
+    {
+        // The Library split view (iOS AppResourcesBrowser.OpenAsync): the list stays beside the
+        // form, so a second row opens in its place; unsaved edits stay and the form says so.
+        var (store, coordinator, _) = Create();
+        store.Add("r1", "First");
+        store.Add("r2", "Second");
+        var closes = 0;
+        coordinator.FormOpenChanged += open => closes += open ? 0 : 1;
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "First" });
+        coordinator.Open("r2");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "Second" });
+        Assert.True(coordinator.IsFormOpen);
+        // The replaced form did not report a close (the shell would leave the list).
+        Assert.Equal(0, closes);
+
+        coordinator.ChangeDraft(NativeResourceField.Title, "Second, edited");
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState.ErrorKey == "ResourceEdit_SaveBeforeOpeningAnother");
+        Assert.Equal("Second, edited", coordinator.FormState.Title);
+    }
+
+    [Fact]
     public void RouteAndShellSourcesExposeResourcesWithStableTags()
     {
         var browser = Source("AndroidSliceShell.Resources.Compose.cs");
@@ -202,14 +354,14 @@ public sealed class AndroidResourcesCoordinatorTests
         })
             Assert.Contains(tag, form);
         Assert.Contains("NativeDestination.Resources => RenderResources(palette)", compose);
-        Assert.Contains("OpenResourceFromDashboard(resourceId!)", compose);
         Assert.DoesNotContain("Android.Widget", browser + form);
         Assert.DoesNotContain("AppCompat", browser + form);
     }
 
     private static (FakeStore Store, AndroidResourcesCoordinator Coordinator,
         ScratchPreferences Preferences) Create(bool activate = true,
-        Func<DeviceUserScopeProvider, IPreferencesService, NativeResourceStudyHistory>? study = null)
+        Func<DeviceUserScopeProvider, IPreferencesService, NativeResourceStudyHistory>? study = null,
+        Func<string, string>? text = null)
     {
         var preferences = new ScratchPreferences();
         var scope = new DeviceUserScopeProvider();
@@ -227,7 +379,7 @@ public sealed class AndroidResourcesCoordinatorTests
                 .GetRequiredService<NativePendingWrites>(),
             NullLogger<NativeResourcePresenter>.Instance);
         return (store, new AndroidResourcesCoordinator(presenter,
-            NullLogger.Instance, key => key, study?.Invoke(scope, preferences)), preferences);
+            NullLogger.Instance, text ?? (key => key), study?.Invoke(scope, preferences)), preferences);
     }
 
     private static async Task Until(Func<bool> condition)
@@ -273,6 +425,7 @@ public sealed class AndroidResourcesCoordinatorTests
             NativeResourceMutationResult.Success;
         public int StarterCalls { get; private set; }
         public int ListCalls { get; private set; }
+        public HashSet<string> Smart { get; } = [];
 
         public void Add(string id, string title, string mediaType = "Video") =>
             _resources[id] = new NativeResourceDetail(id, title, null, null, mediaType,
@@ -287,7 +440,8 @@ public sealed class AndroidResourcesCoordinatorTests
             return Task.FromResult<IReadOnlyList<NativeResourceItem>>(_resources.Values
                 .Select(resource => new NativeResourceItem(resource.Id, resource.Title,
                     resource.Description, resource.Tags, resource.MediaType,
-                    resource.Language, false, resource.CreatedAt, resource.UpdatedAt))
+                    resource.Language, Smart.Contains(resource.Id), resource.CreatedAt,
+                    resource.UpdatedAt))
                 .ToArray());
         }
 

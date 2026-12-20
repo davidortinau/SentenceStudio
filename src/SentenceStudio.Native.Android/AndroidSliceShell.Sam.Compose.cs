@@ -139,6 +139,8 @@ internal sealed partial class AndroidSliceShell
             host.Add(RenderSamFab(floating, palette));
         if (IsSamPresented)
             host.Add(RenderSamSheet(palette));
+        else if (IsNoticesAlonePresented)
+            host.Add(RenderNoticesAlone(palette));
         return host;
     }
 
@@ -157,6 +159,7 @@ internal sealed partial class AndroidSliceShell
         if (_screenHeaderBar is not { } bar)
             return;
         var label = AndroidSamProjection.EntryLabel(SamPersona(SamState), Localize);
+        var unread = NoticeUnreadState(NoticeUnread);
         var sam = new IconButton(OpenSam, enabled: true)
         {
             Modifier = Modifier.TestTag("native.sam.topbar")
@@ -164,13 +167,15 @@ internal sealed partial class AndroidSliceShell
                 {
                     semantics.ContentDescription(label);
                     semantics.Role(SemanticsRole.Button);
+                    if (unread is { } count)
+                        semantics.StateDescription(count);
                 }),
         };
-        sam.Add(new Icon(Icons.Default.Face, null)
+        sam.Add(WithNoticeBadge(new Icon(Icons.Default.Face, null)
         {
             Modifier = Modifier.Size(24),
             Tint = palette.Primary,
-        });
+        }, NoticeUnread));
         if (bar.Actions is { } existing)
             bar.Actions = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
             {
@@ -236,6 +241,7 @@ internal sealed partial class AndroidSliceShell
         var state = SamState;
         var persona = SamPersona(state);
         var width = WindowWidthDp;
+        var notices = IsNoticesPushed;
         var height = AndroidSamProjection.UsesCompactHeight(state, width)
             ? Modifier.FillMaxWidth().Height((int)(WindowHeightDp * AndroidSamProjection.CompactHeightFraction))
             : Modifier.FillMaxWidth().FillMaxHeight(1f);
@@ -244,11 +250,16 @@ internal sealed partial class AndroidSliceShell
             // The sheet is its own window; publish test tags as resource ids there too.
             height.TestTag("native.sam.panel")
                 .Semantics(semantics => semantics.TestTagsAsResourceId(true)),
-            new BackHandler(ToggleSamConversations, enabled: state.ConversationsOpen),
-            SamHeader(state, persona, palette, AndroidSamProjection.IsResizable(width)),
+            new BackHandler(ToggleSamConversations, enabled: state.ConversationsOpen && !notices),
+            new BackHandler(CloseNotices, enabled: notices),
+            notices ? NoticesPanelHeader(palette)
+                : SamHeader(state, persona, palette, AndroidSamProjection.IsResizable(width)),
             new HorizontalDivider { Color = palette.Border },
         };
-        if (state.ConversationsOpen)
+        // The notifications take the chat's place, as a page pushed over it does on iOS.
+        if (notices)
+            panel.Add(NoticesPage(palette, Modifier.FillMaxWidth().Weight(1f)));
+        else if (state.ConversationsOpen)
             panel.Add(SamConversations(state, palette));
         else
         {
@@ -300,6 +311,8 @@ internal sealed partial class AndroidSliceShell
         row.Add(Heading(state.ConversationsOpen ? Localize("Coach_Conversations") : persona, palette, 20,
             Modifier.Weight(1f).Padding(horizontal: 8).Semantics(semantics => semantics.Heading())));
         var enabled = !state.Busy;
+        if (!state.ConversationsOpen)
+            row.Add(NoticesBell(palette));
         if (!state.ConversationsOpen)
             row.Add(SamIcon(Icons.AutoMirrored.Default.List, Localize("Coach_ConversationsToggle"),
                 "native.sam.conversations.toggle", ToggleSamConversations, enabled, palette));

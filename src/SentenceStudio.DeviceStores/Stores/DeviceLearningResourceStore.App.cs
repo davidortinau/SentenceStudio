@@ -358,6 +358,16 @@ public sealed partial class DeviceLearningResourceStore
             logger.LogWarning("Starter vocabulary was not created: {Status}.", created.Status);
     }
 
+    public Task<List<VocabularyWord>> GenerateStarterVocabularyAsync(
+        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default)
+    {
+        var ai = services?.GetService<AiService>();
+        var files = services?.GetService<IFileSystemService>();
+        if (ai is null || files is null)
+            throw new InvalidOperationException("Starter words need the AI and the app files, which this host does not register.");
+        return StarterVocabulary.GenerateAsync(ai, files, nativeLanguage, targetLanguage, cancellationToken);
+    }
+
     // Helpers.
 
     /// <summary>The owner's resource exists and is not a smart list (the server fills those).</summary>

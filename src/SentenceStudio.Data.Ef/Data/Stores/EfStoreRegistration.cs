@@ -59,6 +59,7 @@ public static class EfStoreRegistration
             sp => sp.GetRequiredService<ExampleSentenceRepository>(), ServiceLifetime.Scoped));
         services.TryAdd(ServiceDescriptor.Describe(typeof(INumberDrillReadStore), typeof(EfNumberDrillReadStore), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IDataHealthProbe), typeof(EfDataHealthProbe), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(IStudyDayStore), typeof(EfStudyDayStore), lifetime));
         // Opens its own scope per query, so any lifetime suits it.
         services.TryAdd(ServiceDescriptor.Describe(typeof(SentenceStudio.Services.PlanGeneration.IPlanBuildQueries),
             typeof(SentenceStudio.Services.PlanGeneration.EfPlanBuildQueries), lifetime));

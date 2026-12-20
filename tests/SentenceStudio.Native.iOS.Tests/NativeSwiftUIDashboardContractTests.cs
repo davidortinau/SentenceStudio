@@ -20,11 +20,6 @@ public sealed class NativeSwiftUIDashboardContractTests
         foreach (var key in new[]
         {
             "NativeDashboard_QuickStartDescription",
-            "NativeDashboard_NumbersMastery",
-            "NativeDashboard_NumbersEmptyTitle",
-            "NativeDashboard_NumbersEmptyDescription",
-            "NativeDashboard_NumbersDue",
-            "NativeDashboard_NumbersCorrect",
             "NativeResources_SetTargetLanguage",
             "NativeDashboard_VocabUnavailable",
             "Dashboard_PreviewPlanVocabulary"

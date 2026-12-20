@@ -57,24 +57,18 @@ internal sealed partial class AndroidSliceShell
         return surface;
     }
 
+    /// <summary>
+    /// A screen's status or failure line as the themed message block (iOS AppStyle.InlineMessage):
+    /// an error, a success, or otherwise information, with 12 below it.
+    /// </summary>
     private static ComposableNode StatusAlert(string message,
         AndroidVisualPalette palette, bool error = false,
-        string? automationId = null, bool success = false)
-    {
-        var modifier = Modifier.FillMaxWidth().Padding(bottom: 12);
-        if (automationId is not null)
-            modifier = modifier.TestTag(automationId);
-        var surface = new Surface
-        {
-            Modifier = modifier.Border(1,
-                error ? palette.Danger : success ? palette.Success : palette.Border,
-                AndroidVisualTheme.ControlRadius),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = error ? palette.DangerSurface : palette.Elevated,
-        };
-        surface.Add(Body(message, palette, modifier: Modifier.Padding(12)));
-        return surface;
-    }
+        string? automationId = null, bool success = false) =>
+        MessageBlock(message,
+            error ? SentenceStudio.Native.NativeMessageKind.Error
+                : success ? SentenceStudio.Native.NativeMessageKind.Success
+                : SentenceStudio.Native.NativeMessageKind.Info,
+            palette, automationId, modifier: Modifier.FillMaxWidth().Padding(bottom: 12));
 
     private static ComposableNode Action(string label, string automationId,
         Action command, bool enabled, bool primary = true, bool fillWidth = true)
@@ -149,8 +143,8 @@ internal sealed partial class AndroidSliceShell
         };
 
     /// <summary>
-    /// Study's header (iOS DashboardView.WithToolbar): the language being studied, which
-    /// switches it (in the start view the page's title; the switch is in the view), History
+    /// Study's header (iOS DashboardView.WithToolbar): the page's title (the language being
+    /// studied, which switches it, heads the board and the start view), History
     /// (the practice log calendar) and Regenerate while a plan is shown. A forced sync is
     /// Settings' Sync now (the Captain removed Refresh from Study). Sign out moved to the
     /// Settings tab and the other destinations to the Library.
@@ -169,10 +163,9 @@ internal sealed partial class AndroidSliceShell
         return new TopAppBar
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.dashboard.appbar"),
-            Title = Dashboard.IsNewUser && !_preview
-                ? Heading(Localize(NativeStudyStart.PageTitleKey(Dashboard)), palette, 20,
-                    Modifier.Semantics(semantics => semantics.Heading()))
-                : StudyLanguageHeading(palette, 20),
+            // The language switch heads the board itself (StudyHeader), as on iOS.
+            Title = Heading(Localize(NativeStudyStart.PageTitleKey(Dashboard)), palette, 20,
+                Modifier.Semantics(semantics => semantics.Heading())),
             Actions = actions,
         };
     }

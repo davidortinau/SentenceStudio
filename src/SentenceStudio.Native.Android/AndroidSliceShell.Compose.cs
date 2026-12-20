@@ -24,6 +24,7 @@ internal sealed partial class AndroidSliceShell
         _quizScroll = composer.Remember(() => new ComposeScrollState());
         _detailsScroll = composer.Remember(() => new ComposeScrollState());
         RememberSam(composer);
+        CollectWindowFold(composer);
         var onboardingKey = Destination == NativeDestination.Onboarding
             ? _onboardingStep + 1 : 0;
         composer.Effect(onboardingKey, async cancellationToken =>
@@ -103,8 +104,10 @@ internal sealed partial class AndroidSliceShell
                 palette, automationId: "native.debug.preview.banner"));
 #endif
         _screenHeaderBar = null;
+        ReconcileNotices();
         var screen = Destination switch
         {
+            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
                 when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
             // A word Sam listed, opened above a running quiz or activity (IsRunOpen).
@@ -114,7 +117,7 @@ internal sealed partial class AndroidSliceShell
             {
                 ShellTab.Library => RenderLibrary(palette),
                 ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette)),
-                _ => RenderDashboard(palette),
+                _ => WithDashboardToast(composer, RenderDashboard(palette)),
             },
             NativeDestination.Resources => RenderResources(palette),
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary => RenderQuiz(composer, palette),
@@ -122,9 +125,9 @@ internal sealed partial class AndroidSliceShell
             NativeDestination.Onboarding => RenderOnboarding(palette),
             _ => RenderAuthentication(palette),
         };
-        // Sam on every signed-in screen (source MainLayout), hosted once here.
+        // Sam and his notice snackbar on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
-            screen = WithSam(screen, palette);
+            screen = WithNoticeToast(composer, WithSam(screen, palette));
         if (ShowsBottomTabs)
         {
             content.Add(new Box { Modifier.FillMaxWidth().Weight(1f), screen });
@@ -171,6 +174,9 @@ internal sealed partial class AndroidSliceShell
             Modifier.FillMaxWidth());
         signInHeading.Align = TextAlign.Center;
         var fields = new List<ComposableNode> { signInHeading };
+        if (_accountDeletedNotice)
+            fields.Add(StatusAlert(Localize("Profile_AccountDeleted"), palette, success: true,
+                automationId: "native.auth.account.deleted"));
         if (state.Phase is NativePhase.PendingSync or NativePhase.Error or NativePhase.Blocked)
             fields.Add(StatusAlert(Localize(state.ErrorKey ?? NativeText.UnexpectedError),
                 palette, error: true, automationId: NativeAccess.AuthError));
@@ -292,7 +298,6 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode RenderDashboard(AndroidVisualPalette palette)
     {
         var state = Dashboard;
-        var cards = state.Cards.IsDefault ? [] : state.Cards;
         var viewport = new Column(Arrangement.SpacedBy(8))
         {
             // The last card scrolls clear of a floating Sam button (docs/sam-entry.md); the tab shell has none.
@@ -320,100 +325,34 @@ internal sealed partial class AndroidSliceShell
                 viewport,
             };
         }
-        viewport.Add(SelectedPlanMode());
-        var chooseMode = !_preview
-            && state.Mode == NativeDashboardMode.ChooseOwn
-            && NativeDashboardPresenter.ShowsChooseOwn(state)
-            && HasDashboardOwner(Auth.UserId);
         // Same honest text as the iOS Dashboard and its PendingSync phase.
         if (state.HasPendingSync
             && state.Phase is NativePhase.Ready or NativePhase.Empty)
             viewport.Add(StatusAlert(Localize("Native_SyncPending"), palette,
                 automationId: "native.dashboard.sync.caption"));
-        if (chooseMode)
-            viewport.Add(RenderChooseOwn(palette));
-        else
-        {
-            if (state.CurrentStreak > 0)
-            {
-                var streak = string.Format(CultureInfo.CurrentCulture,
-                    Localize("Dashboard_DayStreak"), state.CurrentStreak);
-                if (state.LongestStreak > state.CurrentStreak)
-                    streak += "  " + string.Format(CultureInfo.CurrentCulture,
-                        Localize("Dashboard_BestStreak"), state.LongestStreak);
-                viewport.Add(Card(palette, null, Body(streak, palette)));
-            }
-
-            if (state.Phase == NativePhase.Ready)
-            {
-                var counts = Body(string.Format(CultureInfo.CurrentCulture,
-                    Localize("Dashboard_ProgressCounts"),
-                    state.CompletedCount, state.TotalCount,
-                    state.MinutesSpent, state.EstimatedTotalMinutes), palette, secondary: true);
-                counts.FontSize = new Sp(14);
-                viewport.Add(Card(palette, "native.plan.progress",
-                    Heading(Localize("Dashboard_TodaysProgress"), palette, 17),
-                    counts,
-                    ProgressBar((float)(state.CompletionPercentage / 100),
-                        palette, completed: true)));
-                if (state.Narrative is not null)
-                    viewport.Add(StudyInsight(state, palette));
-                else if (!string.IsNullOrWhiteSpace(state.Rationale))
-                {
-                    var rationale = new List<ComposableNode>();
-                    var resourceNames = cards.Select(card => card.ResourceTitle)
-                        .Where(name => !string.IsNullOrWhiteSpace(name))
-                        .Distinct(StringComparer.Ordinal).ToArray();
-                    if (resourceNames.Length > 0)
-                        rationale.Add(Body(string.Join(", ", resourceNames),
-                            palette, secondary: true));
-                    rationale.Add(Body(state.Rationale, palette, secondary: true));
-                    viewport.Add(Card(palette, "native.plan.rationale",
-                        rationale.ToArray()));
-                }
-                foreach (var card in cards)
-                    viewport.Add(RenderPlanCard(card, palette));
-            }
-            else if (state.Phase == NativePhase.Empty)
-            {
-                viewport.Add(Card(palette, "native.dashboard.status",
-                    Body(Localize(state.ErrorKey ?? NativeText.NoPlan), palette),
-                    Action(Localize("Dashboard_GeneratePlan"),
-                        "native.dashboard.generate", GeneratePlan, !Busy.Value)));
-            }
-            else if (state.Phase == NativePhase.PendingSync)
-            {
-                viewport.Add(Card(palette, "native.dashboard.status",
-                    StatusAlert(Localize(NativeText.ConnectionError),
-                        palette, error: true),
-                    Action(Localize(NativeText.Retry),
-                        "native.dashboard.sync.retry",
-                        RefreshPlan, !Busy.Value)));
-            }
-            else if (state.Phase is NativePhase.Error or NativePhase.Blocked)
-                viewport.Add(StatusAlert(DashboardErrorText(state.ErrorKey),
-                    palette, error: true, automationId: "native.dashboard.status"));
-            else
-            {
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag("native.dashboard.loading.progress")
-                });
-                viewport.Add(Body(Localize("Common_Loading"), palette, secondary: true,
-                    modifier: Modifier.TestTag("native.dashboard.status")));
-            }
-        }
-
-        AddLearningProgress(viewport, state, palette);
+        // The Study board (iOS StudyBoardComponent): header, focus column and the Activities
+        // card. A plan that is loading, empty or failed shows in the Guided card.
+        // A foldable partly folded draws the board in two halves, the app bar in the first (StudyHalves).
+        var appBar = DashboardAppBar(palette);
+        var halves = StudyHalves(appBar, viewport, palette);
+        if (halves is null)
+            AddStudyBoard(viewport, palette);
 
         var page = new Column
         {
             Modifier.FillMaxSize().TestTag("native.dashboard.screen"),
-            DashboardAppBar(palette),
-            viewport,
         };
-        if (_chooseSelector.Value != (int)ChooseSelector.None && chooseMode)
+        if (halves is null)
+        {
+            page.Add(appBar);
+            page.Add(viewport);
+        }
+        else
+            page.Add(halves);
+        if (_chooseSelector.Value != (int)ChooseSelector.None && CanChooseSelfStudy)
             page.Add(RenderChooseSelector(palette));
+        if (_videoPicker is { } videos && !_preview && HasDashboardOwner(Auth.UserId))
+            page.Add(RenderStudyVideoPicker(videos, palette));
         return page;
     }
 
@@ -461,321 +400,25 @@ internal sealed partial class AndroidSliceShell
         return column;
     }
 
-    private ComposableNode SelectedPlanMode()
-    {
-        var hasOwner = !_preview && HasDashboardOwner(Auth.UserId);
-        var choose = hasOwner
-            && Dashboard.Mode == NativeDashboardMode.ChooseOwn;
-        var row = new Row(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth().Padding(bottom: 12),
-        };
-        row.Add(PlanModeOption(Localize(NativeText.Today),
-            "native.dashboard.mode.today", !choose,
-            () => SelectDashboardMode(false), hasOwner));
-        row.Add(PlanModeOption(Localize("Dashboard_ChooseMyOwn"),
-            "native.dashboard.mode.choose", choose,
-            () => SelectDashboardMode(true), hasOwner));
-        return row;
-    }
-
-    private ComposableNode PlanModeOption(
-        string label, string tag, bool selected,
-        Action change, bool enabled)
-    {
-        var modifier = Modifier.Weight(1f)
-            .HeightIn(min: AndroidVisualTheme.ControlHeight)
-            .TestTag(tag)
-            .Semantics(semantics =>
-            {
-                semantics.ContentDescription(label);
-                semantics.Selected(selected);
-            });
-        if (selected)
-        {
-            var button = new AndroidX.Compose.Button(
-                change, enabled: enabled && !Busy.Value)
-            {
-                Modifier = modifier,
-            };
-            button.Add(new Text(label));
-            return button;
-        }
-        var outlined = new OutlinedButton(change,
-            enabled: enabled && !Busy.Value)
-        {
-            Modifier = modifier
-        };
-        outlined.Add(new Text(label));
-        return outlined;
-    }
-
-    private ComposableNode StudyInsight(
-        NativeDashboardState state, AndroidVisualPalette palette)
-    {
-        var narrative = state.Narrative
-            ?? throw new InvalidOperationException("Study insight requires a loaded narrative.");
-        var expanded = _insightExpanded;
-        var label = Localize("Dashboard_TodaysInsight");
-        var header = new Row(Arrangement.SpaceBetween,
-            Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag("native.plan.insight.toggle")
-                .Clickable(() => Publish(() => _insightExpanded = !_insightExpanded))
-                .Padding(horizontal: AndroidVisualTheme.CardPadding,
-                    vertical: AndroidVisualTheme.CardPadding / 2)
-                .Semantics(semantics =>
-                {
-                    semantics.ContentDescription(label);
-                    semantics.StateDescription(Localize(expanded
-                        ? "Dashboard_InsightExpanded" : "Dashboard_InsightCollapsed"));
-                    semantics.Role(SemanticsRole.Button);
-                }),
-            new Row(Arrangement.SpacedBy(10),
-                Alignment.Vertical.CenterVertically)
-            {
-                new Icon(Icons.Default.Info, label)
-                {
-                    Modifier = Modifier.Size(20),
-                    Tint = palette.Primary,
-                },
-                Body(label, palette),
-            },
-            new Icon(expanded
-                    ? Icons.Default.KeyboardArrowUp : Icons.Default.KeyboardArrowDown,
-                Localize(expanded
-                    ? "Dashboard_InsightExpanded" : "Dashboard_InsightCollapsed"))
-            {
-                Modifier = Modifier.Size(20).TestTag("native.plan.insight.chevron"),
-                Tint = palette.Text,
-            },
-        };
-        var content = new List<ComposableNode> { header };
-        if (expanded)
-        {
-            if (!string.IsNullOrWhiteSpace(narrative.Story))
-                content.Add(Body(narrative.Story, palette,
-                    modifier: Modifier.TestTag("native.plan.insight.story")));
-            foreach (var resource in narrative.Resources)
-            {
-                if (string.IsNullOrWhiteSpace(resource.Title))
-                    continue;
-                var resourceHeading = new Row(Arrangement.SpacedBy(8),
-                    Alignment.Vertical.CenterVertically)
-                {
-                    Modifier.FillMaxWidth(),
-                    new Icon(ResourceMediaIcon(resource.MediaType),
-                        resource.MediaType)
-                    {
-                        Modifier = Modifier.Size(20),
-                        Tint = palette.Primary,
-                    },
-                    Heading(resource.Title, palette, 16),
-                };
-                var resourceId = resource.Id;
-                var linkLabel = resource.Title;
-                var canOpenResource = !_preview && !Busy.Value
-                    && !string.IsNullOrWhiteSpace(resourceId)
-                    && HasDashboardOwner(Auth.UserId);
-                var linkModifier = Modifier.FillMaxWidth()
-                    .HeightIn(min: AndroidVisualTheme.ControlHeight)
-                    .TestTag($"native.plan.insight.resource.{Uri.EscapeDataString(resourceId ?? string.Empty)}");
-                linkModifier = canOpenResource
-                    ? linkModifier.Clickable(() => OpenResourceFromDashboard(resourceId!))
-                        .Semantics(semantics =>
-                        {
-                            semantics.ContentDescription(linkLabel);
-                            semantics.Role(SemanticsRole.Button);
-                        })
-                    : linkModifier.Semantics(semantics =>
-                        semantics.ContentDescription(linkLabel));
-                content.Add(new Box { linkModifier, resourceHeading });
-                if (!string.IsNullOrWhiteSpace(resource.SelectionReason))
-                    content.Add(Body(resource.SelectionReason, palette, secondary: true));
-            }
-            if (narrative.VocabInsight is { } vocab)
-            {
-                content.Add(Body(string.Join("    ",
-                [
-                    $"{vocab.NewCount} {Localize("Dashboard_InsightNew")}",
-                    $"{vocab.ReviewCount} {Localize("Dashboard_InsightReview")}",
-                    $"{vocab.TotalDue} {Localize("Dashboard_InsightTotalDue")}",
-                ]), palette, modifier: Modifier.TestTag("native.plan.insight.vocab")));
-                if (vocab.AverageMastery > 0)
-                    content.Add(Body(string.Format(CultureInfo.CurrentCulture,
-                        Localize("Dashboard_InsightMastery"),
-                        (vocab.AverageMastery * 100).ToString("F0",
-                            CultureInfo.CurrentCulture)), palette));
-                // Source OpenFlashcardActivity: Flashcard Preview for the plan date.
-                if (vocab.PreviewWords.Count > 0)
-                    content.Add(Action(Localize("Dashboard_PreviewPlanVocabulary"),
-                        "native.plan.insight.preview", OpenFlashcardPreview,
-                        !_preview && !Busy.Value && HasDashboardOwner(Auth.UserId),
-                        primary: false));
-                if (!state.StrugglingCategories.IsDefaultOrEmpty)
-                    content.Add(CategoryTier(
-                        Localize("Dashboard_StrugglingWith"), Icons.Default.Warning,
-                        state.StrugglingCategories.Select(tag =>
-                            $"{tag.Tag} ({tag.AverageAccuracy:P0})"),
-                        palette.WarningText, palette, "struggling"));
-                if (!state.NewCategories.IsDefaultOrEmpty)
-                    content.Add(CategoryTier(Localize("Dashboard_NewToYou"),
-                        Icons.Default.Star, state.NewCategories.Select(tag => tag.Tag),
-                        palette.SecondaryText, palette, "new"));
-                if (!state.DoingWellCategories.IsDefaultOrEmpty)
-                    content.Add(CategoryTier(
-                        Localize("Dashboard_DoingWellWith"), Icons.Default.CheckCircle,
-                        state.DoingWellCategories.Select(tag =>
-                            $"{tag.Tag} ({tag.AverageAccuracy:P0})"),
-                        palette.KnownText, palette, "doing-well"));
-                if (!string.IsNullOrWhiteSpace(vocab.PatternInsight))
-                    content.Add(StatusAlert(vocab.PatternInsight, palette));
-                // Each is a stored term: shown without the white space it was stored with,
-                // which Compose would draw in the middle of the list (issue 481).
-                var sampleTerms = NativeShownTerm.Listed(vocab.SampleStrugglingWords);
-                if (sampleTerms.Count > 0)
-                    content.Add(Body(string.Format(CultureInfo.CurrentCulture,
-                        Localize(!state.StrugglingCategories.IsDefaultOrEmpty
-                            ? "Dashboard_WordsToReview" : "Dashboard_WordsToDiscover"),
-                        string.Join(", ", sampleTerms)),
-                        palette, secondary: true));
-            }
-            if (narrative.FocusAreas.Count > 0)
-            {
-                content.Add(Heading(Localize("Dashboard_FocusAreas"), palette, 16));
-                foreach (var focus in narrative.FocusAreas)
-                    content.Add(Body($"\u2022 {focus}", palette));
-            }
-        }
-        var surface = new Surface
-        {
-            Modifier = Modifier.FillMaxWidth().Padding(bottom: 12)
-                .TestTag("native.plan.insight"),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
-            Color = palette.Card
-        };
-        var cardContents = new Column(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth()
-        };
-        cardContents.Add(header);
-        if (expanded)
-        {
-            var detail = new Column(Arrangement.SpacedBy(8))
-            {
-                Modifier.FillMaxWidth()
-                    .Padding(horizontal: AndroidVisualTheme.CardPadding,
-                        vertical: AndroidVisualTheme.CardPadding / 2)
-            };
-            foreach (var child in content.Skip(1))
-                detail.Add(child);
-            cardContents.Add(detail);
-        }
-        surface.Add(cardContents);
-        return surface;
-    }
-
-    private ComposableNode RenderPlanCard(
-        NativePlanCard card, AndroidVisualPalette palette)
-    {
-        var title = card.TitleKey is null ? card.Title : Localize(card.TitleKey);
-        var minutes = card.MinutesSpent > 0
-            ? string.Format(CultureInfo.CurrentCulture, Localize("Dashboard_SpentOfEstimate"),
-                card.MinutesSpent, card.EstimatedMinutes)
-            : string.Format(CultureInfo.CurrentCulture, Localize("Dashboard_EstimateMinutes"),
-                card.EstimatedMinutes);
-        var metadata = card.ResourceTitle is { Length: > 0 }
-            ? $"{card.ResourceTitle} \u00b7 {minutes}" : minutes;
-        if (card.VocabDueCount > 0)
-            metadata += " \u00b7 " + string.Format(CultureInfo.CurrentCulture,
-                Localize("Dashboard_VocabDueCount"), card.VocabDueCount.Value);
-        var label = card.IsCompleted
-            ? $"{title}. {Localize("PlanSummary_Completed")}. {metadata}"
-            : $"{title}. {metadata}";
-        // A completed card opens too (source LaunchPlanItem); a completed
-        // Vocabulary Review opens as re-practice (SelectAssignedQuizAsync).
-        var canOpen = card.Activity == PlanActivityType.VocabularyReview
-            || NativeActivityCatalog.IsImplemented(card.Activity);
-        if (!canOpen)
-            label += $". {Localize("NativeResources_Unavailable")}";
-        var modifier = Modifier.FillMaxWidth().Padding(bottom: 8)
-            .TestTag($"{card.AccessibilityId}.{card.Id}");
-        if (canOpen && !Busy.Value)
-            modifier = modifier.Clickable(() => OpenPlanCard(card.Id))
-                .Semantics(semantics =>
-                {
-                    semantics.ContentDescription(label);
-                    semantics.Role(SemanticsRole.Button);
-                });
-        else
-            modifier = modifier.Semantics(semantics => semantics.ContentDescription(label));
-
-        var icon = card.IsCompleted ? Icons.Default.CheckCircle
-            : card.Activity switch
-            {
-                PlanActivityType.VocabularyReview => Icons.Default.Check,
-                PlanActivityType.Listening or PlanActivityType.Shadowing
-                    or PlanActivityType.VideoWatching => Icons.Default.PlayArrow,
-                PlanActivityType.Writing or PlanActivityType.Translation => Icons.Default.Edit,
-                PlanActivityType.Reading => Icons.Default.Info,
-                _ => Icons.Default.DateRange,
-            };
-        var details = new Column(Arrangement.SpacedBy(3))
-        {
-            Modifier.Weight(1f),
-            Heading(title, palette, 17),
-            Body(metadata, palette, secondary: true),
-        };
-        if (card.IsCompleted)
-            details.Add(Body(Localize("PlanSummary_Completed"), palette));
-        else if (card.MinutesSpent > 0 && card.EstimatedMinutes > 0)
-            details.Add(ProgressBar(
-                (float)card.MinutesSpent / card.EstimatedMinutes, palette));
-        if (!canOpen)
-            details.Add(Body(Localize("NativeResources_Unavailable"), palette,
-                secondary: true,
-                modifier: Modifier.TestTag(
-                    $"{card.AccessibilityId}.{card.Id}.unavailable")));
-        var content = new Row(Arrangement.SpacedBy(12),
-            Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().HeightIn(min: 76)
-                .Padding(AndroidVisualTheme.CardPadding)
-                .Alpha(card.IsCompleted ? 0.75f : 1f),
-            new Icon(icon, title)
-            {
-                Modifier = Modifier.Size(24),
-                Tint = card.IsCompleted ? palette.Success : palette.Primary,
-            },
-            details,
-        };
-        if (canOpen)
-            content.Add(new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, title)
-            {
-                Modifier = Modifier.Size(20),
-                Tint = palette.SecondaryText,
-            });
-        var surface = new Surface
-        {
-            Modifier = modifier,
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
-            Color = palette.Card,
-        };
-        surface.Add(content);
-        return surface;
-    }
-
     private ComposableNode RenderQuiz(IComposer composer, AndroidVisualPalette palette)
     {
         var state = Quiz;
+        // Issue 810 (iOS a045ed7a): the quiz is a centered column, 500 dp at a phone width and
+        // 640 dp from 768 effective dp, so a tablet does not stretch it edge to edge.
         var viewport = new Column(Arrangement.SpacedBy(14))
+        {
+            Modifier = Modifier.WidthIn(max: (int)NativeAdaptiveLayout.QuizColumnWidth(
+                    WindowWidthDp, WindowFontScale))
+                .FillMaxWidth().TestTag("native.quiz.column"),
+        };
+        var scroller = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
         {
             Modifier = Modifier.FillMaxWidth().Weight(1f)
                 .VerticalScroll(_quizScroll)
                 .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 16)
                 .TestTag("native.quiz.screen"),
         };
+        scroller.Add(viewport);
         if (state.Phase == NativePhase.ResumeChoice)
         {
             var resume = new List<ComposableNode>
@@ -891,7 +534,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxSize().TestTag("native.quiz.page"),
             QuizHeader(state, palette),
-            viewport,
+            scroller,
         };
         if (state.Prompt is not null && state.Sentence is null
             && state.Destination != NativeDestination.QuizSummary)

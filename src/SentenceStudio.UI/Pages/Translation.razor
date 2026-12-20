@@ -178,9 +178,9 @@ else
 
     @* Input + actions row *@
     <form @onsubmit="SubmitInput" @onsubmit:preventDefault class="d-flex gap-2 mb-2">
-        <input type="text" class="form-control form-control-ss form-control-lg flex-grow-1"
+        <input type="text" id="translation-input" class="form-control form-control-ss form-control-lg flex-grow-1"
                @bind="userInput"
-               placeholder='@string.Format(Localize["Translation_TranslateTo"], targetLanguage)' />
+               placeholder='@Localize.Get("Translation_TranslateTo", Localize.LanguageName(targetLanguage))' />
         <button type="button" class="btn btn-ss-secondary" @onclick="ToggleInputMode">
             @(inputMode == "Text" ? Localize["Translation_Blocks"] : Localize["Translation_Type"])
         </button>
@@ -235,6 +235,7 @@ else
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Translation> Logger { get; set; } = default!;
@@ -266,7 +267,9 @@ else
     private string lastSubmittedInput = "";
     private string currentSentence = "";
     private string recommendedTranslation = "";
-    private string targetLanguage = "Korean";
+    // The language the learner writes in: the resource's, else the learner's studied language,
+    // as the native Translation presenter decides it.
+    private string targetLanguage = "";
     private string inputMode = "Text";
     private int currentIndex;
     private int sessionGradedCount;
@@ -325,6 +328,7 @@ else
                 Logger.LogWarning("Activity {ActivityName} launched without FocusVocabularyIds (planItemId={PlanItemId}); falling back to legacy selection", nameof(Translation), PlanItemId);
             }
 
+            targetLanguage = await ResolveTargetLanguageAsync(resourceId);
             var result = await TranslationSvc.GetTranslationSentences(resourceId, 5, skillId, focusVocabularyIds);
             if (result?.Any() == true)
             {
@@ -349,6 +353,19 @@ else
         {
             isBusy = false;
         }
+    }
+
+    private async Task<string> ResolveTargetLanguageAsync(string resourceId)
+    {
+        var profile = await ProfileRepo.GetByIdAsync(_owner);
+        var language = profile?.Id == _owner && !string.IsNullOrWhiteSpace(profile.TargetLanguage)
+            ? profile.TargetLanguage : "Korean";
+        if (string.IsNullOrEmpty(resourceId))
+            return language;
+        var resource = await ResourceRepo.GetResourceAsync(resourceId, _owner);
+        // A resource saved with no language, or with "Unknown", takes the learner's.
+        return resource?.UserProfileId == _owner && !VocabularyDuplicatePolicy.IsUnknownLanguage(resource.Language)
+            ? resource.Language! : language;
     }
 
     private async Task BuildIntroAsync(string resourceId, string skillId, List<VocabularyWord> ownerVocabulary)

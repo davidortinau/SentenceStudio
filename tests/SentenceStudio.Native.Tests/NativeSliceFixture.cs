@@ -95,6 +95,8 @@ internal sealed class NativeSliceFixture : IDisposable
     public ScratchRemoteSyncCompletion RemoteSync { get; } = new();
     public ScratchQuizMedia Media { get; } = new();
     public ScratchSentenceGateway SentenceGateway { get; } = new();
+    /// <summary>The learner's clock (UTC is their zone); a test moves it across midnight.</summary>
+    public DateTime PlanClockUtc { get; set; } = new(2026, 9, 28, 10, 0, 0, DateTimeKind.Utc);
     public ScratchResourceAiGateway ResourceAi { get; } = new();
     public IServiceProvider Provider => _provider;
     public ScratchActivitySessions FaultSessions => _provider
@@ -410,8 +412,7 @@ internal sealed class NativeSliceFixture : IDisposable
         services.AddSingleton<IUserScopeProvider>(sp =>
             sp.GetRequiredService<DeviceUserScopeProvider>());
         services.AddTransient<IPlanDateContext>(_ =>
-            new PlanDateContext(TimeZoneInfo.Utc,
-                () => new DateTime(2026, 9, 28, 10, 0, 0, DateTimeKind.Utc)));
+            new PlanDateContext(TimeZoneInfo.Utc, () => PlanClockUtc));
         if (_realPlanGenerator)
         {
             services.AddSingleton<DeterministicPlanBuilder>();

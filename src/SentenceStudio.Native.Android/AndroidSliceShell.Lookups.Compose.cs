@@ -76,14 +76,18 @@ internal sealed partial class AndroidSliceShell
 
     private ComposableNode RecentLookupsHeaderAction(AndroidVisualPalette palette, bool enabled)
     {
+        // An icon, as iOS's clock symbol, so the page title keeps its room in a narrow column.
         var label = Localize("Lookups_Title");
-        var button = new TextButton(OpenRecentLookups, enabled: enabled)
+        var button = new IconButton(OpenRecentLookups, enabled: enabled)
         {
-            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(RecentLookupsAccess.Open)
+            Modifier = Modifier.TestTag(RecentLookupsAccess.Open)
                 .Semantics(semantics => semantics.ContentDescription(label)),
         };
-        button.Add(new Text(label) { Color = palette.Primary });
+        button.Add(new Icon(Resource.Drawable.ic_history, null)
+        {
+            Modifier = Modifier.Size(24),
+            Tint = palette.Text,
+        });
         return button;
     }
 

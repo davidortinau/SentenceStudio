@@ -20,25 +20,11 @@ internal sealed partial class AndroidSliceShell
                 .Get(ActiveProfile.PreferenceKey, string.Empty) == owner;
     }
 
-    public void SelectDashboardMode(bool chooseOwn) => Execute(async cancellationToken =>
-    {
-        if (!HasDashboardOwner(Auth.UserId) || _dashboard is null)
-            return;
-        var mode = chooseOwn
-            ? NativeDashboardMode.ChooseOwn : NativeDashboardMode.TodaysPlan;
-        if (_dashboard.SetMode(mode).Phase == NativePhase.Blocked)
-            return;
-        if (chooseOwn)
-            await _dashboard.LoadChooseOwnAsync(cancellationToken);
-        else
-            await _dashboard.LoadAsync(cancellationToken);
-    });
-
-    public void ToggleChooseResource(string resourceId) => Execute(_ =>
+    public void ToggleChooseResource(string resourceId) => Execute(async cancellationToken =>
     {
         if (!HasDashboardOwner(Auth.UserId) || _dashboard is null
             || Dashboard.ChooseOwn is not { ErrorKey: null } selection)
-            return Task.CompletedTask;
+            return;
         var ids = selection.SelectedResourceIds.IsDefault
             ? new List<string>() : selection.SelectedResourceIds.ToList();
         if (!ids.Remove(resourceId))
@@ -46,28 +32,28 @@ internal sealed partial class AndroidSliceShell
         var state = _dashboard.SelectChooseOwn(
             ids, selection.SelectedSkillId);
         if (state.ChooseOwn?.ErrorKey is { } error)
+        {
             ShowError(Localize(error));
-        return Task.CompletedTask;
+            return;
+        }
+        // The Self study card's word counts follow the choice.
+        await _dashboard.RefreshResourceStatsAsync(cancellationToken);
     });
 
-    public void SelectChooseSkill(string? skillId) => Execute(_ =>
+    public void SelectChooseSkill(string? skillId) => Execute(async cancellationToken =>
     {
         if (!HasDashboardOwner(Auth.UserId) || _dashboard is null
             || Dashboard.ChooseOwn is not { ErrorKey: null } selection)
-            return Task.CompletedTask;
+            return;
         var state = _dashboard.SelectChooseOwn(
             selection.SelectedResourceIds.IsDefault
                 ? [] : selection.SelectedResourceIds, skillId);
         if (state.ChooseOwn?.ErrorKey is { } error)
+        {
             ShowError(Localize(error));
-        return Task.CompletedTask;
-    });
-
-    public void ToggleActivityCatalog() => Execute(_ =>
-    {
-        if (HasDashboardOwner(Auth.UserId)
-            && _dashboard is not null && Dashboard.ChooseOwn is { } selection)
-            _dashboard.SetChooseOwnExpanded(!selection.ShowAllActivities);
-        return Task.CompletedTask;
+            return;
+        }
+        // The Self study card's word counts follow the choice.
+        await _dashboard.RefreshResourceStatsAsync(cancellationToken);
     });
 }

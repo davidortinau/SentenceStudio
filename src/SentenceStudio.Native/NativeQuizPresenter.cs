@@ -540,6 +540,7 @@ public sealed partial class NativeQuizPresenter(
             _requiresCorrection = _stored.RequiresCorrection;
             _sentenceSubmissionId = _stored.SentenceSubmissionId;
             _sentenceInput = _stored.SentenceSourceInput;
+            _sentenceSubmittedOn = _stored.SentenceSubmittedOn;
             _sentenceResults = _stored.SentenceResults.ToImmutableArray();
             _sentenceCreditApplied = _stored.SentenceCreditApplied;
             if (savedHere)

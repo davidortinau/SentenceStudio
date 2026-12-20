@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Collections.Immutable;
 using SentenceStudio.Models;
 using SentenceStudio.Shared.Models;
@@ -161,7 +162,7 @@ public sealed record NativeReadingTranslation(NativeReadingTranslationStatus Sta
 /// its units are what the player steps through.
 /// </summary>
 public sealed record NativeReadingBlock(
-    int Index, NativeReadingBlockKind Kind, string Label,
+    int Index, ReadingBlockKind Kind, string Label,
     int FirstSentence, int SentenceCount, int FirstUnit, int UnitCount, bool IsQuote,
     NativeReadingTranslation? Translation = null)
 {
@@ -262,10 +263,10 @@ public sealed record NativeReadingState(
     int PositionUnitIndex = -1)
 {
     public int SectionCount => Blocks.IsDefault ? 0
-        : Blocks.Count(block => block.Kind == NativeReadingBlockKind.Section);
+        : Blocks.Count(block => block.Kind == ReadingBlockKind.Section);
 
     public bool HasDialogue => !Blocks.IsDefault
-        && Blocks.Any(block => block.Kind == NativeReadingBlockKind.Dialogue);
+        && Blocks.Any(block => block.Kind == ReadingBlockKind.Dialogue);
 
     /// <summary>
     /// "4 / 13" by reading unit (a speaker's line, a prose sentence); an em dash before the first.

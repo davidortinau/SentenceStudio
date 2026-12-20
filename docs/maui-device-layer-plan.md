@@ -132,6 +132,19 @@ Order: a1, a2, then b and c together (both are needed before a MAUI build on the
   simulator. Then MAUI Android and MacCatalyst.
 - **WebApp:** its tests and a Playwright pass over the pages batch c touches.
 
+## Sync with an expired access token (fixed on parity-2026-12)
+
+On main, `ActiveProfileDeviceSync` skipped every sync while `IAuthService.IsSignedIn` was false,
+and that is false once the cached access token expires (`IdentityAuthService.IsSignedIn`), so
+background syncs stopped silently until something else refreshed the token. Branch
+`parity-2026-12` treats a stored session (`HasStoredSessionAsync`) as signed in and lets the
+first request refresh the token. With no session at all, Sync now (`SyncNowAsync`,
+`SynchronizeForReadinessAsync`) throws `UnauthorizedAccessException` instead of reporting
+success; background syncs still skip and record nothing. A failed run is recorded as abandoned
+only when the owner changed or the session is gone, so offline with an expired token is an
+Offline failure, and a pass stopped by an account switch runs again for the new owner. Tests:
+`tests/SentenceStudio.Native.Tests/Device/Sync/ActiveProfileDeviceSyncFirstSyncTests.cs`.
+
 ## Decisions for the Captain
 
 - **Installing a device-layer MAUI build on Duotopia,** with his go.

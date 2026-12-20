@@ -55,6 +55,22 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode WithMoreToast(IComposer composer, ComposableNode screen) =>
         WithToast(composer, screen, MoreToasts, ImportToastCandidate());
 
+    private NativeToastScheduler? _dashboardToasts;
+
+    /// <summary>
+    /// Regenerate Plan says whether the plan stayed the same or changed (iOS DashboardPlanToast,
+    /// NativeDashboardState.PlanNotice); a notice already shown never comes back.
+    /// </summary>
+    private ComposableNode WithDashboardToast(IComposer composer, ComposableNode screen)
+    {
+        if (_dashboardToasts is null)
+        {
+            _dashboardToasts = new NativeToastScheduler();
+            _dashboardToasts.Changed += () => Publish(() => { });
+        }
+        return WithToast(composer, screen, _dashboardToasts, NativeMessages.LatestToast(Dashboard.PlanNotice));
+    }
+
     private NativeToastScheduler? _settingsToasts;
 
     /// <summary>
@@ -127,34 +143,56 @@ internal sealed partial class AndroidSliceShell
         _ => "Common_Error"
     });
 
-    /// <summary>One banner: kind icon (named for TalkBack) and text; danger border for an error.</summary>
-    private static ComposableNode MessageBanner(NativeMessage message, AndroidVisualPalette palette,
-        string automationId)
+    /// <summary>
+    /// The themed message block (iOS AppStyle.InlineMessage): the kind's icon and the text on the
+    /// theme's alert fill, in its alert text colour, with its alert border. Full: 16 padding and
+    /// 12 between icon and text; compact (banners, notices): 8 for both, and smaller text.
+    /// TalkBack reads it as one line, "{kind}: {text}".
+    /// </summary>
+    private static ComposableNode MessageBlock(string text, NativeMessageKind kind,
+        AndroidVisualPalette palette, string? automationId, bool compact = false,
+        Modifier? modifier = null)
     {
-        var kind = MessageKindLabel(message.Kind);
-        var text = message.Format(Localize);
+        var colors = palette.Alert(kind);
+        var label = MessageKindLabel(kind);
+        var outer = modifier ?? Modifier.FillMaxWidth();
+        if (automationId is not null)
+            outer = outer.TestTag(automationId);
         var surface = new Surface
         {
-            Modifier = Modifier.FillMaxWidth().TestTag(automationId)
-                .Border(1, message.IsError ? palette.Danger : palette.Border,
-                    AndroidVisualTheme.ControlRadius)
-                .Semantics(semantics => semantics.ContentDescription($"{kind}: {text}")),
+            Modifier = outer.Border(1, colors.Border, AndroidVisualTheme.ControlRadius)
+                .ClearAndSetSemantics(semantics => semantics.ContentDescription($"{label}: {text}")),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = message.IsError ? palette.DangerSurface : palette.Elevated,
+            Color = colors.Fill,
+            ContentColor = colors.Text,
         };
-        surface.Add(new Row(Arrangement.SpacedBy(8))
+        var icon = kind switch
         {
-            Modifier.FillMaxWidth().Padding(12),
-            new Icon(message.IsError || message.Kind == NativeMessageKind.Warning
-                ? Icons.Default.Warning : Icons.Default.Info, kind)
+            NativeMessageKind.Success => new Icon(Icons.Default.CheckCircle, null),
+            NativeMessageKind.Info => new Icon(Icons.Default.Info, null),
+            NativeMessageKind.Warning => new Icon(Icons.Default.Warning, null),
+            _ => new Icon(Resource.Drawable.ic_error, null),
+        };
+        icon.Modifier = Modifier.Size(20);
+        icon.Tint = colors.Text;
+        surface.Add(new Row(Arrangement.SpacedBy(compact ? 8 : 12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().Padding(horizontal: 16, vertical: compact ? 8 : 16),
+            icon,
+            new Text(text)
             {
-                Modifier = Modifier.Size(20),
-                Tint = message.IsError ? palette.Danger : palette.Text,
+                Modifier = Modifier.Weight(1f),
+                Color = colors.Text,
+                FontSize = new Sp(compact ? 14 : 15),
             },
-            Body(text, palette, modifier: Modifier.Weight(1f)),
         });
         return surface;
     }
+
+    /// <summary>One banner: the compact themed message block of its kind (iOS banners).</summary>
+    private static ComposableNode MessageBanner(NativeMessage message, AndroidVisualPalette palette,
+        string automationId) =>
+        MessageBlock(message.Format(Localize), message.Kind, palette, automationId, compact: true);
 
     /// <summary>
     /// The banners among the messages in a "native.message.banner" group, each

@@ -30,6 +30,7 @@ public class ViewportBoundSurfaceSafeAreaContractTests
         new Dictionary<string, FixedSurfaceDisposition>(StringComparer.Ordinal)
         {
             [".toast-container-ss"] = FixedSurfaceDisposition.OwnsInsets,
+            [".reading-page__side"] = FixedSurfaceDisposition.OwnsInsets,
             [".scene-gallery-backdrop"] = FixedSurfaceDisposition.EdgeToEdgeBackdrop,
             [".scene-gallery-overlay"] = FixedSurfaceDisposition.OwnsInsets,
             [".sync-overlay"] = FixedSurfaceDisposition.OwnsInsets,
@@ -49,6 +50,8 @@ public class ViewportBoundSurfaceSafeAreaContractTests
         new Dictionary<string, SafeAreaEdge[]>(StringComparer.Ordinal)
         {
             [".toast-container-ss"] = [SafeAreaEdge.Bottom, SafeAreaEdge.Right],
+            // Reading's word sheet on a narrow screen, across the bottom edge.
+            [".reading-page__side"] = [SafeAreaEdge.Left, SafeAreaEdge.Right, SafeAreaEdge.Bottom],
             [".scene-gallery-overlay"] =
                 [SafeAreaEdge.Top, SafeAreaEdge.Right, SafeAreaEdge.Bottom, SafeAreaEdge.Left],
             [".sync-overlay"] =

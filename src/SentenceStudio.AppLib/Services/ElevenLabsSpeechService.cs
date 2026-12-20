@@ -95,13 +95,29 @@ public class ElevenLabsSpeechService
     /// <param name="speed">Speech speed (the API accepts 0.7 to 1.2).</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     [Obsolete("Use GenerateTimestampedAudioAsync for better performance and synchronization")]
-    public async Task<Stream> TextToSpeechAsync(
+    public Task<Stream> TextToSpeechAsync(
         string text,
         string voiceId = "echo",
         float stability = 0.75f,
         float similarityBoost = 0.75f,
         float speed = 1.0f,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        SynthesizeAsync(text, voiceId, stability, similarityBoost, speed, cancellationToken);
+
+    /// <summary>
+    /// One word or short phrase in a voice, as the vocabulary audio plays it (a clip with no
+    /// timings: the timestamped audio is for a whole transcript).
+    /// </summary>
+    public Task<Stream> SpeakWordAsync(string text, string voiceId, CancellationToken cancellationToken = default) =>
+        SynthesizeAsync(text, voiceId, 0.5f, 0.75f, 0.85f, cancellationToken);
+
+    private async Task<Stream> SynthesizeAsync(
+        string text,
+        string voiceId,
+        float stability,
+        float similarityBoost,
+        float speed,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(text);

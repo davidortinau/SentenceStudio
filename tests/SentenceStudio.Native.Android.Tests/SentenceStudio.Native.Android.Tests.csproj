@@ -46,6 +46,8 @@
              Link="AndroidResourcesCoordinator.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidResourcesCoordinator.StudyHistory.cs"
              Link="AndroidResourcesCoordinator.StudyHistory.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidResourcesCoordinator.ListDelete.cs"
+             Link="AndroidResourcesCoordinator.ListDelete.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidSamCards.cs"
              Link="AndroidSamCards.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidSamProjection.cs"
@@ -54,6 +56,16 @@
              Link="AndroidThemeTokens.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidEffectKey.cs"
              Link="AndroidEffectKey.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStudyReloadPolicy.cs"
+             Link="AndroidStudyReloadPolicy.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidProfileAccountRules.cs"
+             Link="AndroidProfileAccountRules.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidShellLog.cs"
+             Link="AndroidShellLog.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
+             Link="AndroidReadingLayout.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWindowPosture.cs"
+             Link="AndroidWindowPosture.cs" />
     <!-- The one helper the source contract tests cut their pieces with (issues 346, 415).
          Linked, not copied, so both native test projects fail a moved marker the same way. -->
     <Compile Include="../SentenceStudio.Native.iOS.Tests/SourceSlice.cs"

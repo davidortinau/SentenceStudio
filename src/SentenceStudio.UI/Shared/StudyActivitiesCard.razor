@@ -1,0 +1,130 @@
+@* The Activities card: the fifteen tiles in their fixed order, today's plan steps marked with a
+   numbered ring (its fill says how far the step is), the plan's time left, and the group filter.
+   A tile starts its activity with the content of the focus in use. *@
+@inject BlazorLocalizationService Localize
+
+<section class="study-activities" data-testid="study-activities" aria-labelledby="study-activities-title">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <h2 class="ss-title3 mb-0 me-auto" id="study-activities-title">@Localize["Dashboard_Activities"]</h2>
+        @if (Guided && Steps.Count > 0)
+        {
+            var remaining = StudyBoardRules.RemainingMinutes(Steps);
+            <span class="small text-secondary-ss" data-testid="study-activities-remaining">
+                @(remaining == 0 ? Localize["Study_PlanComplete"] : string.Format(Localize["Study_MinutesToGo"], remaining))
+            </span>
+        }
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm @(FilterOn ? "btn-outline-primary" : "btn-link text-reset") d-inline-flex align-items-center gap-1"
+                    id="study-filter" data-testid="study-filter" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu"
+                    aria-label="@($"{Localize["Study_Filter"]}, {StudyBoardText.FilterTitle(Localize, Current)}")"
+                    title="@Localize["Study_Filter"]">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                @if (FilterOn)
+                {
+                    <span>@StudyBoardText.FilterTitle(Localize, Current)</span>
+                }
+            </button>
+            <div class="dropdown-menu dropdown-menu-end" role="menu" aria-labelledby="study-filter">
+                @foreach (var filter in StudyBoardRules.Filters(Focus))
+                {
+                    var isCurrent = filter == Current;
+                    var chosen = filter;
+                    <button type="button" role="menuitemradio" aria-checked="@(isCurrent ? "true" : "false")"
+                            class="dropdown-item d-flex align-items-center gap-2 @(isCurrent ? "active" : "")"
+                            data-testid="@($"study-filter-option-{filter.ToString().ToLowerInvariant()}")"
+                            @onclick="() => OnFilter.InvokeAsync(chosen)">
+                        <i class="bi bi-check2 @(isCurrent ? "" : "invisible")" aria-hidden="true"></i>
+                        <span>@StudyBoardText.FilterTitle(Localize, filter)</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(LaunchError))
+    {
+        <div class="alert alert-warning py-2 px-3 small" role="alert" data-testid="study-launch-error">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@LaunchError
+        </div>
+    }
+    @{ var marks = Marks; }
+    <ul class="study-tiles list-unstyled mb-0">
+        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys))
+        {
+            marks.TryGetValue(tile.Route, out var mark);
+            var available = StudyBoardRules.IsAvailable(tile, Focus, mark is not null, PlanHasContent, SelfStudyHasChoice);
+            var name = Localize[tile.LabelKey];
+            var route = tile.Route;
+            <li>
+                <button type="button" class="study-tile @(mark is null ? "" : "study-tile-planned")"
+                        data-testid="@($"study-tile-{tile.Route}")" disabled="@(!available || Busy)"
+                        aria-label="@Spoken(tile, name, mark, available)"
+                        @onclick="() => OnLaunch.InvokeAsync(route)">
+                    <span class="study-tile-top">
+                        <i class="bi @StudyBoardText.Icon(tile.Route) study-tile-icon" aria-hidden="true"></i>
+                        @if (mark is not null)
+                        {
+                            <StudyRing Fraction="mark.Fraction" Text="@mark.Number.ToString(Localize.Culture)" TestId="@($"study-tile-{tile.Route}-ring")" />
+                        }
+                    </span>
+                    <span class="study-tile-title @(mark is null ? "" : "fw-semibold")">@name</span>
+                    @if (mark is { IsDone: false })
+                    {
+                        <span class="small text-secondary-ss" data-testid="@($"study-tile-{tile.Route}-minutes")">@string.Format(Localize["Study_Minutes"], mark.Step.EstimatedMinutes)</span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter] public StudyFocus Focus { get; set; }
+
+    /// <summary>Today's plan steps; empty without a plan.</summary>
+    [Parameter] public IReadOnlyList<StudyPlanStep> Steps { get; set; } = [];
+
+    [Parameter] public StudyActivityFilter Filter { get; set; }
+
+    /// <summary>The plan has resources or a skill to lend a tile outside its steps.</summary>
+    [Parameter] public bool PlanHasContent { get; set; }
+
+    /// <summary>Self study has a resource or a skill chosen.</summary>
+    [Parameter] public bool SelfStudyHasChoice { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Why the last tile did not start, until the next tap.</summary>
+    [Parameter] public string? LaunchError { get; set; }
+
+    [Parameter] public EventCallback<StudyActivityFilter> OnFilter { get; set; }
+
+    [Parameter] public EventCallback<string> OnLaunch { get; set; }
+
+    private bool Guided => Focus == StudyFocus.Guided;
+
+    // Plan steps are marked only while Guided is in use.
+    private IReadOnlyDictionary<string, StudyPlanMark> Marks =>
+        Guided ? StudyBoardRules.Marks(Steps) : System.Collections.Immutable.ImmutableDictionary<string, StudyPlanMark>.Empty;
+
+    private StudyActivityFilter Current => StudyBoardRules.Effective(Filter, Focus);
+
+    private bool FilterOn => Current != StudyActivityFilter.All;
+
+    // The name, then the step ("Step 2 of 4, 50% done") with Next, Resume or Done, then
+    // "unavailable" for a Self study tile with nothing chosen.
+    private string Spoken(StudyTile tile, string name, StudyPlanMark? mark, bool available)
+    {
+        var spoken = new List<string> { name };
+        if (mark is not null)
+        {
+            spoken.Add(string.Format(Localize["Study_StepState"], mark.Number, Steps.Count, (int)Math.Round(mark.Fraction * 100)));
+            if (mark.IsNext)
+                spoken.Add(Localize[mark.IsResume ? "Study_Resume" : "Study_Next"]);
+            if (mark.IsDone)
+                spoken.Add(Localize["Study_Done"]);
+        }
+        if (!available && Focus == StudyFocus.SelfStudy && tile.UsesFocusContent)
+            spoken.Add(Localize["Study_Unavailable"]);
+        return string.Join(", ", spoken);
+    }
+}

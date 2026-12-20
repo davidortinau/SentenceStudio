@@ -40,6 +40,59 @@ public sealed class AndroidHiddenChoicesContractTests
     }
 
     [Fact]
+    public void QuizSettingsDrawTheRevealDelayUnderTheSwitchOnlyWhileChoicesAreHidden()
+    {
+        // Issue 789, as iOS QuizSettingsComponent: the four approved delays, stored through the
+        // shared draft like the other quiz settings, with the Only-for/reset marks.
+        var settings = Source("AndroidSliceShell.Settings.Compose.cs");
+        var hidden = settings.IndexOf("Switch(LearnerSettings.QuizChoicesHidden", StringComparison.Ordinal);
+        var gate = settings.IndexOf("if (quiz.HideChoices)", StringComparison.Ordinal);
+        var translations = settings.IndexOf("Switch(LearnerSettings.ReferenceTranslationsHidden", StringComparison.Ordinal);
+        Assert.True(hidden >= 0 && gate > hidden && translations > gate);
+        var block = settings[gate..translations];
+        Assert.Contains("MoreSegments(NativeQuizSettingsAccess.Control(LearnerSettings.QuizChoicesRevealMs)", block);
+        Assert.Contains("LearnerSettings.QuizChoicesRevealDelaysMs", block);
+        Assert.Equal([0, 3000, 5000, 10000], LearnerSettings.QuizChoicesRevealDelaysMs);
+        Assert.Contains("\"Settings_HideQuizChoicesDelayTapOnly\"", block);
+        Assert.Contains("\"Settings_HideQuizChoicesDelaySeconds\"", block);
+        Assert.Contains("quiz.HideChoicesRevealDelayMs.ToString(CultureInfo.InvariantCulture)", block);
+        Assert.Contains("EditQuizSettings(draft => draft with", block);
+        Assert.Contains("HideChoicesRevealDelayMs = int.Parse(value, CultureInfo.InvariantCulture)", block);
+        Assert.Contains("Marks(LearnerSettings.QuizChoicesRevealMs);", block);
+        Assert.Equal("native.settings.quiz.hide-choices-delay",
+            NativeQuizSettingsAccess.Control(LearnerSettings.QuizChoicesRevealMs));
+        Assert.Equal("Settings_HideQuizChoicesDelayLabel",
+            QuizSettingsView.TitleKey(LearnerSettings.QuizChoicesRevealMs));
+    }
+
+    [Fact]
+    public void HiddenChoicesRevealThemselvesAfterTheDelayOncePerTurn()
+    {
+        var shell = Source("AndroidSliceShell.cs");
+        // Every state the head draws schedules (or cancels) the turn's timer.
+        Assert.Matches(@"Quiz = state;\s*ScheduleChoicesReveal\(state\);", shell);
+
+        var quiz = Source("AndroidSliceShell.Quiz.cs");
+        var schedule = SourceSlice.Between(quiz, "private void ScheduleChoicesReveal(", "private async Task RunChoicesRevealAsync(");
+        Assert.Contains("state.ChoicesRevealDelayMs <= 0", schedule);
+        Assert.Contains("if (!state.ChoicesHidden)", schedule);
+        Assert.Contains("CancelChoicesReveal();", schedule);
+        Assert.Contains("string.Equals(_choicesRevealTurnId, turn, StringComparison.Ordinal)", schedule);
+        Assert.Contains("CreateLinkedTokenSource(_lifetime.Token)", schedule);
+
+        var run = SourceSlice.Between(quiz, "private async Task RunChoicesRevealAsync(", "private void CancelChoicesReveal()");
+        Assert.Contains("await Task.Delay(delayMs, cancellation.Token);", run);
+        // A late timer never reveals another turn's options or shows the presenter's refusal.
+        Assert.Contains("quiz.State is not { ChoicesHidden: true, Phase: NativePhase.Ready } current", run);
+        Assert.Contains("current.TurnId != turn", run);
+        Assert.Contains("ApplyQuizState(quiz.RevealChoices(turn));", run);
+
+        // Leaving the quiz, another account or another quiz stops it.
+        var reset = SourceSlice.Between(quiz, "private void ResetQuizHeadState()", "private void NoteQuizResult(");
+        Assert.Contains("CancelChoicesReveal();", reset);
+    }
+
+    [Fact]
     public void AHiddenTileDrawsNoReadableText()
     {
         var visual = Source("AndroidSliceShell.Visual.cs");

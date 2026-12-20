@@ -273,6 +273,93 @@ public sealed class NativeSyncNoticesTests
     }
 
     [Fact]
+    public void TheNotice_SaysHowManyChangesWait_AndIsNotRaisedWhenNothingWaits()
+    {
+        var (center, notices, announced) = Rig();
+        var after = NativeSyncNotices.AnnounceAfterFailedAttempts;
+
+        // Nothing of the learner's is waiting: a failed sync puts no work at risk.
+        notices.Apply(Owner, Failing(after, NativeSyncOutcome.Offline) with { WaitingChanges = 0 });
+        Assert.Equal(NativeNoticeState.Empty, center.State);
+
+        notices.Apply(Owner, Failing(after + 1, NativeSyncOutcome.Offline) with { WaitingChanges = 1 });
+        var one = Assert.Single(center.State.NeedsAttention);
+        Assert.Equal(("NativeNotice_SyncOfflineOneWaiting", "1"), (one.BodyKey, one.Argument));
+
+        notices.Apply(Owner, Failing(after + 2, NativeSyncOutcome.Unconfirmed) with { WaitingChanges = 3 });
+        var several = Assert.Single(center.State.NeedsAttention);
+        Assert.Equal(("NativeNotice_SyncServerManyWaiting", "3"), (several.BodyKey, several.Argument));
+        Assert.Single(announced);
+
+        // A screen's own sync sent everything, and the next background attempt failed: nothing
+        // waits, so it is over, said as what happened (the changes went up), not "Synced".
+        notices.Apply(Owner, Failing(after + 3, NativeSyncOutcome.Offline) with { WaitingChanges = 0 });
+        Assert.Empty(center.State.NeedsAttention);
+        var sent = Assert.Single(center.State.Earlier);
+        Assert.Equal(("NativeNotice_SyncSentTitle", "NativeNotice_SyncSentBody"), (sent.TitleKey, sent.BodyKey));
+    }
+
+    [Fact]
+    public void FailuresThatGoOn_WithNothingWaiting_SayOtherDevicesChangesMayBeMissing()
+    {
+        var (center, notices, _) = Rig();
+        var shows = SyncNoticeText.PersistentFailureAttempts;
+
+        notices.Apply(Owner, Failing(shows - 1, NativeSyncOutcome.Unconfirmed) with { WaitingChanges = 0 });
+        Assert.Empty(center.State.NeedsAttention);
+
+        notices.Apply(Owner, Failing(shows, NativeSyncOutcome.Unconfirmed) with { WaitingChanges = 0 });
+        Assert.Equal("NativeNotice_SyncNotArriving", Assert.Single(center.State.NeedsAttention).BodyKey);
+
+        notices.Apply(Owner, Failing(shows + 1, NativeSyncOutcome.Offline) with { WaitingChanges = 0 });
+        Assert.Equal("NativeNotice_SyncNotArrivingOffline", Assert.Single(center.State.NeedsAttention).BodyKey);
+    }
+
+    [Fact]
+    public void AFailedDownload_IsNotSaidAsTheServerNotAnswering()
+    {
+        var (center, notices, _) = Rig();
+
+        notices.Apply(Owner, Failing(SyncNoticeText.PersistentFailureAttempts, NativeSyncOutcome.DownloadFailed)
+            with { WaitingChanges = 0 });
+
+        Assert.Equal("NativeNotice_SyncNotArriving", Assert.Single(center.State.NeedsAttention).BodyKey);
+        Assert.Equal("NativeNotice_SyncNotArriving", NativeSyncNowText.FailureKey(NativeSyncOutcome.DownloadFailed));
+        Assert.Equal("NativeNotice_SyncNotArriving",
+            NativeSyncNowText.Failure(NativeSyncOutcome.DownloadFailed, Start, waitingChanges: 0)!.Key);
+    }
+
+    [Fact]
+    public void TheMonitor_CountsWhatWaitsForTheSignedInOwner_AfterAFailedAttempt()
+    {
+        var preferences = new NativeSliceFixture.ScratchPreferences();
+        var scope = new DeviceUserScopeProvider();
+        var pending = new NativePendingWrites().UsePersistentStore(preferences);
+        var center = new NativeNoticeCenter(scope, preferences, NullLogger<NativeNoticeCenter>.Instance);
+        var counted = new List<string>();
+        using var monitor = new NativeSyncMonitor(pending, new AlwaysOffline(), scope, preferences,
+            NullLogger<NativeSyncMonitor>.Instance, delay: (_, _) => Task.CompletedTask,
+            waitingChanges: (owner, _) =>
+            {
+                lock (counted)
+                    counted.Add(owner);
+                return Task.FromResult<int?>(owner == Owner ? 2 : 9);
+            });
+        using var notices = new NativeSyncNotices(monitor, center);
+        preferences.Set(ActiveProfile.PreferenceKey, Owner);
+        scope.SetActiveUser(Owner);
+
+        pending.MarkPending(Owner);
+
+        SpinWait.SpinUntil(() => center.State.NeedsAttention.Length == 1, TimeSpan.FromSeconds(10));
+        var notice = Assert.Single(center.State.NeedsAttention);
+        Assert.Equal(("NativeNotice_SyncOfflineManyWaiting", "2"), (notice.BodyKey, notice.Argument));
+        Assert.Equal(2, monitor.Status.WaitingChanges);
+        lock (counted)
+            Assert.All(counted, owner => Assert.Equal(Owner, owner));
+    }
+
+    [Fact]
     public void AnOrdinaryConfirmedSync_LeavesNoNotice()
     {
         var (center, notices, announced) = Rig();

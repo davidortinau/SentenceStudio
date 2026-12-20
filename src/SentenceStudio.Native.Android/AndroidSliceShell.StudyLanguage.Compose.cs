@@ -49,6 +49,8 @@ internal sealed partial class AndroidSliceShell
                     semantics.StateDescription(name);
                     semantics.Heading();
                 }),
+            // The heading lines up with the text under it.
+            ContentPadding = new PaddingValues(0, 4),
         };
         anchor.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
         {
