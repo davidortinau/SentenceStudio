@@ -213,7 +213,10 @@ public sealed class ProfileMePostgresFixture : IAsyncLifetime
         try
         {
             await using (var db = _database.NewContext())
+            {
                 await db.Database.EnsureCreatedAsync();
+                await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(db);
+            }
             // The API host provisions nothing at startup here, so match the shared
             // sync fixture and provision CoreSync before any request runs.
             var coreSync = new PostgreSQLSyncProvider(

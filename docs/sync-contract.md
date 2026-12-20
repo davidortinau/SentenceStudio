@@ -125,7 +125,9 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink` |
 | `vocabulary.update` | `{ "id", "fields", "base" }` | merges field by field (below) |
 | `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
-| `vocabulary.merge` | `{ "keeperId", "mergedIds" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers |
+| `vocabulary.merge` | `{ "keeperId", "mergedIds", "decision" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). With `decision` (`{ "termKey", "decidedBy", "reason", "meaning", "language" }`, the AI's call) it runs `MergeAndRecordInCallerTransactionAsync` instead: every copy must be of `termKey`, the keeper takes `meaning` and `language` (null keeps its own), and the merge is recorded as a duplicate decision (ID `SyncIds.VocabularyDuplicateDecision`, kind `Merged`, with its undo record). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers, and the decision it would have made |
+| `vocabulary.keepApart` | `{ "copies": [{ "id", "meaning", "language" }], "decidedBy", "reason", "termKey" }` | the web's Keep Apart (`KeepApartInCallerTransactionAsync`), serializable: two or more of the learner's words of one term (`termKey`), each given its `meaning` and `language` when named; records the `KeptApart` decision under its shared ID, so the duplicate scan leaves them out. `decidedBy` is `Learner` or `Ai`. A refused one sends back its copies and, as removed, the decision |
+| `vocabulary.undoDecision` | `{ "decisionId", "wordIds" }` | the web's Undo (`UndoDuplicateDecisionInCallerTransactionAsync`), serializable: the fields the decision changed go back unless edited since; an undone merge brings each removed copy back under `SyncIds.RestoredDuplicateCopy` (decision, copy), the ID the device gave it, with the learner's resources it was in; its answers stay with the kept word. Refused for another learner's decision or one undone already; a refused one sends back the decision and the words in `wordIds` (what the device's undo changed or brought back) with their links |
 | `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`); Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
@@ -144,7 +146,14 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 - **Hidden, not erased.** A deleted word or minimal pair stays on the server with its answers and
   progress (Captain, 2026-12-19), listed in `SyncHiddenRow`; a pull sends it as `row: null` and a full
   copy leaves it out. Deleting a word also removes its links to the learner's resources and its
-  phrase parts, and hides its minimal pairs. An edit, link or merge of a hidden row is refused;
+  phrase parts, and hides its minimal pairs; its progress and example sentences stay on the server
+  but are no longer sent to devices (pulled as `row: null`), and a device removes them when it
+  deletes the word. The web deletes the same way on PostgreSQL (`HiddenRows.HideWordAsync`), so
+  every client hides. On the server a hidden row is out of every read through one named EF Core
+  query filter (`HiddenRows.Filter`, PostgreSQL only) on words, progress, example sentences and
+  minimal pairs, for the learner who hid it; answer history is not filtered, and the few writes
+  that must still reach a hidden word's progress (a late answer) ask for it with
+  `IgnoreQueryFilters([HiddenRows.Filter])`. An edit, link or merge of a hidden row is refused;
   a refused delete (the word was changed after it) sends back the word with its links and minimal
   pairs. A minimal pair made again after its delete (a `CreatedAt` later than when it was hidden)
   comes back with its answers.
@@ -288,8 +297,7 @@ row the mark made there (and its stage change), unless an answer to the word is 
 that removes a word removes the progress and stage changes the device calculated for it offline
 (the server sends the rows its answers now count in).
 
-Not covered yet: the web, MAUI and the server's own services (plans, Sam) still show a word a device
-hid; a link one device removes comes back if another device that has not heard of it links the pair
+Not covered yet: the legacy CoreSync download (MAUI) still sends a hidden word's rows; a link one device removes comes back if another device that has not heard of it links the pair
 again; the server does not yet refill smart
 resources when words change. A row the web or the API deletes is compared by the server's time of the
 delete, so an offline device's edit made before it is refused even if the device's clock is behind; a device's own minutes on an item can be undercounted when a pull

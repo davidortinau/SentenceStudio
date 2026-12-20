@@ -83,12 +83,36 @@ public static class DeviceOutbox
             JsonSerializer.Serialize(new SyncVocabularyDelete(wordId), SyncJson.Default.SyncVocabularyDelete), at,
             cancellationToken);
 
-    /// <summary>Queues a duplicate merge (<see cref="SyncChangeKinds.VocabularyMerge"/>), run on the server.</summary>
+    /// <summary>
+    /// Queues a duplicate merge (<see cref="SyncChangeKinds.VocabularyMerge"/>), run on the server;
+    /// with <paramref name="decision"/> the server also records it as a duplicate decision.
+    /// </summary>
     public static Task<string> EnqueueVocabularyMergeAsync(SqliteConnection connection, SqliteTransaction transaction,
-        string ownerId, string keeperId, IReadOnlyList<string> mergedIds, DateTime at, CancellationToken cancellationToken) =>
+        string ownerId, string keeperId, IReadOnlyList<string> mergedIds, DateTime at, CancellationToken cancellationToken,
+        SyncDuplicateRecord? decision = null) =>
         EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyMerge, "VocabularyWord", keeperId,
-            JsonSerializer.Serialize(new SyncVocabularyMerge(keeperId, mergedIds), SyncJson.Default.SyncVocabularyMerge),
+            JsonSerializer.Serialize(new SyncVocabularyMerge(keeperId, mergedIds, decision),
+                SyncJson.Default.SyncVocabularyMerge),
             at, cancellationToken);
+
+    /// <summary>
+    /// Queues copies kept apart (<see cref="SyncChangeKinds.VocabularyKeepApart"/>), under the
+    /// decision's ID so a pull does not replace the device's decision before it is sent.
+    /// </summary>
+    public static Task<string> EnqueueVocabularyKeepApartAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string ownerId, string decisionId, SyncVocabularyKeepApart keepApart, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyKeepApart, "VocabularyDuplicateDecision",
+            decisionId, JsonSerializer.Serialize(keepApart, SyncJson.Default.SyncVocabularyKeepApart), at,
+            cancellationToken);
+
+    /// <summary>Queues a duplicate decision undone (<see cref="SyncChangeKinds.VocabularyUndoDecision"/>).</summary>
+    public static Task<string> EnqueueVocabularyUndoDecisionAsync(SqliteConnection connection,
+        SqliteTransaction transaction, string ownerId, SyncVocabularyUndoDecision undo, DateTime at,
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.VocabularyUndoDecision,
+            "VocabularyDuplicateDecision", undo.DecisionId,
+            JsonSerializer.Serialize(undo, SyncJson.Default.SyncVocabularyUndoDecision), at, cancellationToken);
 
     /// <summary>
     /// Queues the learner's mark on one word (<see cref="SyncChangeKinds.VocabularyMark"/>,

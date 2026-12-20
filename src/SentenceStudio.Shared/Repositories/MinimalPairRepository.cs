@@ -69,9 +69,15 @@ public class MinimalPairRepository : SentenceStudio.Data.Stores.IMinimalPairStor
             return null; // Duplicate pair
         }
 
+        var id = SentenceStudio.Services.SyncIds.MinimalPair(userId, normalizedA, normalizedB);
+        // A pair the owner deleted keeps its ID and answers while hidden: making it again shows it again.
+        if (await HiddenRows.IsHiddenAsync(_context, userId, HiddenRows.PairTable, id, CancellationToken.None))
+            return await InTransactionAsync(() =>
+                HiddenRows.MakePairAgainAsync(_context, userId, id, contrastLabel, CancellationToken.None));
+
         var pair = new MinimalPair
         {
-            Id = SentenceStudio.Services.SyncIds.MinimalPair(userId, normalizedA, normalizedB),
+            Id = id,
             UserId = userId,
             VocabularyWordAId = normalizedA,
             VocabularyWordBId = normalizedB,
@@ -139,8 +145,9 @@ public class MinimalPairRepository : SentenceStudio.Data.Stores.IMinimalPairStor
     }
 
     /// <summary>
-    /// Deletes the owner's minimal pair by ID.
-    /// Also deletes all related attempts via cascade delete.
+    /// Deletes the owner's minimal pair by ID. On the server's PostgreSQL the pair is hidden, not
+    /// erased (<see cref="HiddenRows.HidePairAsync"/>): its answers stay, as a device's delete
+    /// keeps them. Where hidden rows are not kept (SQLite) its answers go with it by cascade.
     /// False for an absent owner or a pair owned by anyone else.
     /// </summary>
     public async Task<bool> DeletePairAsync(string userId, string pairId)
@@ -156,6 +163,15 @@ public class MinimalPairRepository : SentenceStudio.Data.Stores.IMinimalPairStor
         if (pair == null)
         {
             return false;
+        }
+
+        if (HiddenRows.Supported(_context))
+        {
+            return await InTransactionAsync(async () =>
+            {
+                await HiddenRows.HidePairAsync(_context, userId, pair.Id, DateTime.UtcNow, CancellationToken.None);
+                return true;
+            });
         }
 
         _context.MinimalPairs.Remove(pair);
@@ -220,4 +236,17 @@ public class MinimalPairRepository : SentenceStudio.Data.Stores.IMinimalPairStor
     private System.Linq.Expressions.Expression<Func<MinimalPair, bool>> BothWordsOwned(string userId) =>
         pair => _context.VocabularyWords.Any(word => word.Id == pair.VocabularyWordAId && word.UserProfileId == userId)
             && _context.VocabularyWords.Any(word => word.Id == pair.VocabularyWordBId && word.UserProfileId == userId);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> in one transaction, under the execution strategy (the web's
+    /// PostgreSQL retries a transient failure by running the whole transaction again).
+    /// </summary>
+    private Task<T> InTransactionAsync<T>(Func<Task<T>> work) =>
+        _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            var result = await work();
+            await transaction.CommitAsync();
+            return result;
+        });
 }

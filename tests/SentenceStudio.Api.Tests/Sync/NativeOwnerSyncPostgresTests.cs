@@ -1281,6 +1281,8 @@ public sealed class NativeOwnerSyncPostgresTests : IClassFixture<NativeOwnerSync
             "native_utc", migrate: false);
         await using (var schema = new UtcTimestampFixtureDbContext(database.ConnectionString))
             await schema.Database.EnsureCreatedAsync();
+        await using (var application = database.NewContext())
+            await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(application);
         var provider = new PostgreSQLSyncProvider(
             new PostgreSQLSyncConfigurationBuilder(database.ConnectionString)
                 .ConfigureSyncTables().Build(), ProviderMode.Remote);
@@ -2464,6 +2466,7 @@ public sealed class NativeOwnerSyncPostgresFixture : IAsyncLifetime
                 await db.Database.EnsureCreatedAsync();
                 // EnsureCreated runs no migrations; the deletion log exists only as one.
                 await SyncDeletionLogSchema.ApplyAsync(db);
+                await SentenceStudio.Tests.Shared.SyncServerTablesSchema.ApplyAsync(db);
             }
             var coreSync = new PostgreSQLSyncProvider(
                 new PostgreSQLSyncConfigurationBuilder(_database.ConnectionString)

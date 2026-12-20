@@ -147,7 +147,9 @@ public sealed class StudyDashboardSyncPostgresTests : IClassFixture<NativeOwnerS
             command.CommandText =
                 "SELECT to_regclass('\"SelfStudyRecent\"') IS NULL AND to_regclass('\"VocabularyStageChange\"') IS NULL";
             Assert.Equal(true, await command.ExecuteScalarAsync());
-            Assert.Equal(1, await check.VocabularyProgresses.CountAsync());
+            // The older schema has no hidden rows table for the hidden-rows filter to read.
+            Assert.Equal(1, await check.VocabularyProgresses
+                .IgnoreQueryFilters([SentenceStudio.Data.HiddenRows.Filter]).CountAsync());
         }
 
         await using (var up = database.NewContext())

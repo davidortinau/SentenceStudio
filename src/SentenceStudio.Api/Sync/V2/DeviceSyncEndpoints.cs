@@ -254,7 +254,7 @@ public static partial class DeviceSyncEndpoints
             {
                 if (TryReadTarget(change) is { } target)
                     result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
-                else if (TryReadRowsTargets(change) is { Count: > 0 } targets)
+                else if (TryReadRowsTargets(change, owner) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
             else if (result.Status == SyncPushStatus.Applied)
@@ -367,8 +367,10 @@ public static partial class DeviceSyncEndpoints
     {
         var strategy = db.Database.CreateExecutionStrategy();
         // A merge reads which rows other learners use before it moves or removes any: it runs
-        // serializable, as the web's merge does, so a row added meanwhile fails it instead.
-        var isolation = change.Kind == SyncChangeKinds.VocabularyMerge
+        // serializable, as the web's merge does, so a row added meanwhile fails it instead. Keep
+        // Apart and Undo run serializable as the web's do.
+        var isolation = change.Kind is SyncChangeKinds.VocabularyMerge or SyncChangeKinds.VocabularyKeepApart
+            or SyncChangeKinds.VocabularyUndoDecision
             ? System.Data.IsolationLevel.Serializable
             : System.Data.IsolationLevel.ReadCommitted;
         return await strategy.ExecuteAsync(async () =>
@@ -411,10 +413,14 @@ public static partial class DeviceSyncEndpoints
                         Read<SyncVocabularyCreate>(change), null, at, cancellationToken),
                     SyncChangeKinds.VocabularyUpdate => await UpdateWordAsync(connection, npgsqlTransaction, owner,
                         Read<SyncFieldsUpdate>(change), at, cancellationToken),
-                    SyncChangeKinds.VocabularyDelete => await DeleteWordAsync(connection, npgsqlTransaction, owner,
+                    SyncChangeKinds.VocabularyDelete => await DeleteWordAsync(db, owner,
                         Read<SyncVocabularyDelete>(change), at, cancellationToken),
                     SyncChangeKinds.VocabularyMerge => await MergeWordsAsync(db, resources, owner,
                         Read<SyncVocabularyMerge>(change), cancellationToken),
+                    SyncChangeKinds.VocabularyKeepApart => await KeepApartAsync(db, resources, owner,
+                        Read<SyncVocabularyKeepApart>(change), cancellationToken),
+                    SyncChangeKinds.VocabularyUndoDecision => await UndoDecisionAsync(db, resources, owner,
+                        Read<SyncVocabularyUndoDecision>(change), cancellationToken),
                     SyncChangeKinds.VocabularyMark => await MarkWordsAsync(db, owner,
                         Read<SyncVocabularyMark>(change), logger, cancellationToken),
                     SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
@@ -496,7 +502,9 @@ public static partial class DeviceSyncEndpoints
             return "An answer needs its history ID and its word.";
         if (await db.VocabularyLearningContexts.AnyAsync(row => row.Id == answer.ContextId, cancellationToken))
             return null;
-        var wordOwner = await db.VocabularyWords.Where(word => word.Id == answer.VocabularyWordId)
+        // An answer to a word the learner hid since still counts as history (hidden, not erased).
+        var wordOwner = await db.VocabularyWords.IgnoreQueryFilters([HiddenRows.Filter])
+            .Where(word => word.Id == answer.VocabularyWordId)
             .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
         // An answer made offline on a word merged away since counts for the word it went into.
         if (wordOwner is null
@@ -505,7 +513,7 @@ public static partial class DeviceSyncEndpoints
                 cancellationToken) is { } keeper)
         {
             answer = answer with { VocabularyWordId = keeper };
-            wordOwner = await db.VocabularyWords.Where(word => word.Id == keeper)
+            wordOwner = await db.VocabularyWords.IgnoreQueryFilters([HiddenRows.Filter]).Where(word => word.Id == keeper)
                 .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
         }
         if (!string.Equals(wordOwner, owner, StringComparison.Ordinal))
@@ -529,7 +537,7 @@ public static partial class DeviceSyncEndpoints
         };
         var learnedAt = DateTime.SpecifyKind(answer.LearnedAt.ToUniversalTime(), DateTimeKind.Utc);
         var now = DateTime.UtcNow;
-        var progress = await db.VocabularyProgresses.SingleOrDefaultAsync(row => row.UserId == owner
+        var progress = await db.VocabularyProgresses.IgnoreQueryFilters([HiddenRows.Filter]).SingleOrDefaultAsync(row => row.UserId == owner
             && row.VocabularyWordId == answer.VocabularyWordId, cancellationToken);
         if (progress is null)
         {
