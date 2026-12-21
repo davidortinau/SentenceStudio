@@ -101,7 +101,13 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
             new SentenceStudio.Services.Api.TimestampedSpeechApiClient(RefusingHandler.Client()));
         services.AddSingleton<ElevenLabsSpeechService>();
         services.AddSingleton(toast);
-        services.AddSingleton(new BlazorLocalizationService());
+        // A test picks its language by setting the current UI culture first. Without one (CI's
+        // Linux runner has no locale) it is English, as for a learner whose profile says "en";
+        // otherwise the Study page's language switch leaves for the culture reload.
+        var localize = new BlazorLocalizationService();
+        if (System.Globalization.CultureInfo.CurrentUICulture.Equals(System.Globalization.CultureInfo.InvariantCulture))
+            localize.SetCulture(new System.Globalization.CultureInfo("en"));
+        services.AddSingleton(localize);
         services.AddScoped<SentenceStudio.WebUI.Services.CoachScreenSubject>();
         services.AddScoped<SentenceStudio.WebUI.Services.DisplayCultureApplier>();
         services.AddSingleton<NavigationManager>(Navigation);
