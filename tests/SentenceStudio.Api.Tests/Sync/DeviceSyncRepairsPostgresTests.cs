@@ -117,7 +117,7 @@ public sealed class DeviceSyncRepairsPostgresTests
     {
         await using var db = harness.NewContext();
         var resources = new LearningResourceRepository(null!, NullLogger<LearningResourceRepository>.Instance, null!);
-        return await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("device-a", changes),
+        return await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A, changes),
             NullLogger.Instance, CancellationToken.None, resources, app.GetRequiredService<DeviceSyncRepairs>());
     }
 

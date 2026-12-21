@@ -91,7 +91,7 @@ public sealed class DeviceSyncPostgresTests
             await db.SaveChangesAsync();
         }
 
-        var request = new SyncPushRequest("device-a",
+        var request = new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Upsert("1", "LearnerSetting", settingB, new { Value = "taken" }),
             Upsert("2", "LearnerSetting", Guid.NewGuid().ToString(),
@@ -155,7 +155,7 @@ public sealed class DeviceSyncPostgresTests
         }
         var second = Guid.NewGuid().ToString();
 
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             // A second plan for a day that has one: the server has no row with this ID.
             Upsert("c1", "DailyPlan", second, new { Date = "2026-12-19 00:00:00.0000000", CreatedAt = Monday, UpdatedAt = Monday }),
@@ -189,14 +189,14 @@ public sealed class DeviceSyncPostgresTests
             });
             await db.SaveChangesAsync();
         }
-        var removed = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        var removed = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
             [Delete("d", "Conversation", deleted, Monday.AddHours(1))]));
         removed.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
 
         object Message(string conversation) =>
             new { SentTime = Monday.AddHours(2), ConversationId = conversation, Role = 0, Text = "안녕", Comprehension = 0.0 };
         var (early, late, stranger) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             // Its conversation is queued behind it on the device: the device keeps the message.
             Upsert("c1", "ConversationChunk", early, Message(Guid.NewGuid().ToString())),
@@ -222,7 +222,7 @@ public sealed class DeviceSyncPostgresTests
 
         // Once its conversation arrives, the same message is kept.
         var conversation = Guid.NewGuid().ToString();
-        var arrived = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var arrived = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Upsert("c5", "Conversation", conversation, new { CreatedAt = Monday, Language = "Korean" }),
             Upsert("c6", "ConversationChunk", early, Message(conversation)),
@@ -238,7 +238,7 @@ public sealed class DeviceSyncPostgresTests
         await SeedAsync(harness, a, b);
         var session = "as:" + Guid.NewGuid().ToString("N");
 
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Upsert("c1", "ActivitySession", session, new
             {
@@ -273,7 +273,7 @@ public sealed class DeviceSyncPostgresTests
             await db.SaveChangesAsync();
         }
 
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             // Made offline before the web's edit: the web's stays.
             Upsert("old", "LearnerSetting", setting, new { Value = "offline", UpdatedAt = Monday.AddMinutes(5) }),
@@ -306,7 +306,7 @@ public sealed class DeviceSyncPostgresTests
             await db.SaveChangesAsync();
         }
 
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Upsert("1", "VocabularyLookup", id, new { FirstLookedUpAt = Monday.AddDays(1), LastLookedUpAt = Monday.AddDays(1), Activity = "Quiz" }),
         ]));
@@ -336,7 +336,7 @@ public sealed class DeviceSyncPostgresTests
         }
         var position = (await PullAllAsync(harness, a, 0)).Position;
 
-        var deletes = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var deletes = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Delete("1", "StreamHistory", mine, Monday.AddHours(1)),
             // Edited elsewhere after this device deleted it: the edit is kept.
@@ -352,7 +352,7 @@ public sealed class DeviceSyncPostgresTests
         (await PullAllAsync(harness, a, position)).Rows.Should().ContainSingle(row => row.Id == mine && row.Row == null);
 
         var full = new { UserProfileId = a, Phrase = "p", CreatedAt = Monday };
-        var revive = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        var revive = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
         [
             // An edit made before the delete, sent after it: the row stays deleted.
             Upsert("4", "StreamHistory", mine, new { full.UserProfileId, full.Phrase, full.CreatedAt, Duration = 0, UpdatedAt = Monday.AddMinutes(30) }),
@@ -387,7 +387,7 @@ public sealed class DeviceSyncPostgresTests
 
         var later = DateTime.UtcNow.AddMinutes(5);
         var fields = new { UserProfileId = a, Phrase = "p", CreatedAt = Monday, Duration = 0 };
-        var pushed = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var pushed = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             // Edited offline before the web delete: the row stays deleted.
             Upsert("1", "StreamHistory", row, new { fields.UserProfileId, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = Monday.AddHours(1) }),
@@ -396,21 +396,21 @@ public sealed class DeviceSyncPostgresTests
         pushed.Results.Single().Current.Should().BeEquivalentTo(new SyncPulledRow("StreamHistory", row, null));
 
         // Another learner's device cannot claim the deleted row's ID.
-        var other = await PushAsync(harness, b, new SyncPushRequest("device-b",
+        var other = await PushAsync(harness, b, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
         [
             Upsert("2", "StreamHistory", row, new { UserProfileId = b, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = later }),
         ]));
         other.Results.Single().Status.Should().Be(SyncPushStatus.Refused);
 
         // An edit made after the delete brings it back.
-        var revived = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var revived = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Upsert("3", "StreamHistory", row, new { fields.UserProfileId, fields.Phrase, fields.CreatedAt, fields.Duration, UpdatedAt = later }),
         ]));
         revived.Results.Single().Status.Should().Be(SyncPushStatus.Applied, revived.Results.Single().Reason);
 
         // A device delete records the device's time on the log row its own delete wrote.
-        var deleted = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var deleted = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             Delete("4", "StreamHistory", row, later.AddMinutes(1)),
         ]));
@@ -447,12 +447,12 @@ public sealed class DeviceSyncPostgresTests
             Strategy = strategy, CreatedAt = made, UpdatedAt = made,
         };
 
-        var first = await PushAsync(harness, a, new SyncPushRequest("device-a", [Upsert("a", "DailyPlan", planId, Plan(Monday, "first"))]));
+        var first = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A, [Upsert("a", "DailyPlan", planId, Plan(Monday, "first"))]));
         // The second device planned the same day offline, later: same ID, its own creation.
-        var second = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        var second = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
             [Upsert("b", "DailyPlan", planId, Plan(Monday.AddMinutes(5), "second"))]));
         // The first device sends its own plan again (its answer was lost): the same creation.
-        var resent = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var resent = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
             [Upsert("a2", "DailyPlan", planId, Plan(Monday, "first"))]));
 
         first.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
@@ -468,7 +468,7 @@ public sealed class DeviceSyncPostgresTests
             db.DailyPlans.Add(new DailyPlan { Id = webPlan, UserProfileId = a, Date = day, Language = "german", Strategy = "web", CreatedAt = Monday, UpdatedAt = Monday });
             await db.SaveChangesAsync();
         }
-        var german = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        var german = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
         [
             Upsert("g", "DailyPlan", SentenceStudio.Services.SyncIds.DailyPlan(a, day, "german"), new
             {
@@ -498,7 +498,7 @@ public sealed class DeviceSyncPostgresTests
             await db.SaveChangesAsync();
         }
 
-        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var response = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
         [
             // The devices' rows have their own IDs; the item is found by day and plan item.
             Progress("1", "dc:device-a", day, "item", 4, completed: false, Monday.AddMinutes(10)),
@@ -533,13 +533,13 @@ public sealed class DeviceSyncPostgresTests
             Status = "InProgress", StartedAt = started, UpdatedAt = saved, CompletedAt = (DateTime?)null,
         };
 
-        var stored = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        var stored = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A,
             [Upsert("1", "ActivitySession", run, Run(Monday, Monday.AddMinutes(10), "{\"device\":\"a\"}"))]));
         // Device B started its own run of the launch earlier and saved it before A's last save: A's stays.
-        var older = await PushAsync(harness, a, new SyncPushRequest("device-b",
+        var older = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.B,
             [Upsert("2", "ActivitySession", run, Run(Monday.AddMinutes(1), Monday.AddMinutes(5), "{\"device\":\"b\"}"))]));
         // Device C's run was saved last: it takes the row, and A's run is kept as a record.
-        var newer = await PushAsync(harness, a, new SyncPushRequest("device-c",
+        var newer = await PushAsync(harness, a, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.C,
             [Upsert("3", "ActivitySession", run, Run(Monday.AddMinutes(2), Monday.AddMinutes(20), "{\"device\":\"c\"}"))]));
 
         stored.Results.Single().Status.Should().Be(SyncPushStatus.Applied);

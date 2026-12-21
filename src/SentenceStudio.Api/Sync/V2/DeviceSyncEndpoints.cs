@@ -244,8 +244,10 @@ public static partial class DeviceSyncEndpoints
         Media.IScenePhotoStore? photos = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
-        if (string.IsNullOrWhiteSpace(request.DeviceId))
-            throw new BadHttpRequestException("A push names the device it comes from.");
+        // Every client names its install with a GUID; anything else is text a client chose, which
+        // the admin and diagnostics reads would otherwise hand on (AdminDiagnosticsPatterns).
+        if (!Admin.AdminDiagnosticsPatterns.IsGuid(request.DeviceId))
+            throw new BadHttpRequestException("A push names the device it comes from by its install's GUID.");
         var results = new List<SyncPushResult>(request.Changes.Count);
         var touched = new DeviceSyncRepairs.Touched();
         var removedScenes = new List<string>();

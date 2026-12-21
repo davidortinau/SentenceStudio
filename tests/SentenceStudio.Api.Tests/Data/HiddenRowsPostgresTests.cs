@@ -243,7 +243,7 @@ public sealed class HiddenRowsPostgresTests
         params SyncPushedChange[] changes)
     {
         await using var db = harness.NewContext();
-        return await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("device-a", changes),
+        return await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A, changes),
             NullLogger.Instance, CancellationToken.None);
     }
 

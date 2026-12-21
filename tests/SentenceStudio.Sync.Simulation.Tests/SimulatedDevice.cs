@@ -35,6 +35,10 @@ internal sealed class SimulatedDevice : IDisposable
     }
 
     public string Name { get; }
+
+    /// <summary>The install's id, as an app keeps it across restarts: a GUID, which the push requires.</summary>
+    public string DeviceId { get; } = Guid.NewGuid().ToString();
+
     public string Owner { get; }
     public bool Online { get; set; } = true;
     public DeviceDatabases Databases { get; private set; } = null!;
@@ -79,7 +83,7 @@ internal sealed class SimulatedDevice : IDisposable
 
     private async Task<DeviceSyncClient> ClientAsync() =>
         _client ??= new DeviceSyncClient(await Databases.ForOwnerAsync(Owner, default), _http,
-            _ => Task.FromResult<string?>(Owner), Name, NullLogger<DeviceSyncClient>.Instance, ScenePhotos);
+            _ => Task.FromResult<string?>(Owner), DeviceId, NullLogger<DeviceSyncClient>.Instance, ScenePhotos);
 
     public async Task<long> PendingAsync()
     {
