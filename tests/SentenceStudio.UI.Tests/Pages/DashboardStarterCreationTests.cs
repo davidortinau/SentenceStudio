@@ -13,8 +13,8 @@ namespace SentenceStudio.UI.Tests.Pages;
 
 /// <summary>
 /// The dashboard's Quick Start on the real page, repositories and scratch SQLite (issue 809):
-/// a learner whose target language has no vetted starter set is told so and nothing is saved,
-/// instead of being handed Korean words tagged with their own language.
+/// Korean gets the vetted pack; a learner whose target language has no vetted set gets the AI's
+/// words in that language, never Korean words tagged with their own language.
 /// </summary>
 public sealed class DashboardStarterCreationTests
 {
@@ -29,37 +29,53 @@ public sealed class DashboardStarterCreationTests
     [Theory]
     [InlineData("Spanish")]
     [InlineData("French")]
-    public async Task CreateStarter_ForALanguageWithoutAVettedSet_SavesNothingAndSaysSo(string language)
+    public async Task CreateStarter_ForALanguageWithoutAVettedSet_WhenTheAiAnswersNothing_SavesNothingAndSaysSo(string language)
     {
         await using var fixture = await CreateFixtureAsync(language);
-        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
 
         await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
 
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("no word of another language is saved as the learner's");
         (await fixture.RowsAsync<SkillProfile>()).Should().BeEmpty();
         (await fixture.RowsAsync<LearningResource>()).Should().BeEmpty();
-        Members.Get<string?>(page, "starterError").Should().Be(string.Format(Text["Dashboard_StarterUnavailable"], language));
+        Members.Get<string?>(page, "starterError").Should().Be(Text["Dashboard_StarterCreateFailed"]);
         Members.Get<bool>(page, "isNewUser").Should().BeTrue("the learner stays on Welcome");
-        fixture.Renderer.RenderedText(id).Should().Contain(language);
+    }
+
+    [Theory]
+    [InlineData("Spanish", "hola")]
+    [InlineData("French", "bonjour")]
+    public async Task CreateStarter_ForALanguageWithoutAVettedSet_SavesTheAiWordsInThatLanguage(string language, string word)
+    {
+        await using var fixture = await CreateFixtureAsync(language);
+        fixture.Ai.Respond = type => type == typeof(string) ? $"{word}, hello\nagua, water" : null;
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
 
         await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
-        (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("trying again still writes nothing");
+
+        var words = await fixture.RowsAsync<VocabularyWord>();
+        words.Select(w => w.TargetLanguageTerm).Should().BeEquivalentTo([word, "agua"]);
+        words.Should().OnlyContain(w => w.Language == language && w.UserProfileId == ActivityPageFixture.OwnerA);
+        words.Select(w => w.TargetLanguageTerm).Should().NotIntersectWith(OriginalKoreanWords);
+        (await fixture.RowsAsync<LearningResource>()).Should().ContainSingle(r => r.Language == language && r.Tags!.Contains("starter"));
+        (await fixture.RowsAsync<SkillProfile>()).Should().ContainSingle(s => s.Title == $"{language} Basics");
+        Members.Get<string?>(page, "starterError").Should().BeNull();
     }
 
     [Theory]
     [InlineData("Spanish")]
     [InlineData("French")]
-    public async Task Welcome_ForALanguageWithoutAVettedSet_DoesNotOfferQuickStartInKorean(string language)
+    public async Task Welcome_ForALanguageWithoutAVettedSet_OffersQuickStartWithTheNeutralText(string language)
     {
         await using var fixture = await CreateFixtureAsync(language);
         var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
 
         var text = fixture.Renderer.RenderedText(id);
 
-        text.Should().NotContain("Korean", "the learner studies " + language);
-        text.Should().NotContain(Text["Dashboard_QuickStart"], "a card whose button creates nothing is not offered");
-        text.Should().NotContain(Text["Dashboard_CreateStarterResource"]);
+        text.Should().NotContain(Text["Dashboard_QuickStartDescription"], "that text names the Korean pack");
+        text.Should().Contain(Text["Dashboard_QuickStart"]);
+        text.Should().Contain(Text["NativeDashboard_QuickStartDescription"]);
         text.Should().Contain(Text["Dashboard_CreateYourOwn"], "adding their own resource stays on offer");
     }
 
@@ -127,7 +143,8 @@ public sealed class DashboardStarterCreationTests
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty("a failed save leaves none of the twenty words behind");
         (await fixture.RowsAsync<LearningResource>()).Should().BeEmpty();
         Members.Get<string?>(page, "starterError").Should().Be(Text["Dashboard_StarterGenericError"]);
-        // The skill saved before the pack asks for its own sync; no request follows a pack.
+        (await fixture.RowsAsync<SkillProfile>()).Should().BeEmpty("the skill follows the pack, so a failed pack leaves the start view");
+        // The page's own sync on Welcome sees nothing; no request follows a pack.
         sync.Requests.Should().OnlyContain(counts => counts.Resources == 0 && counts.Words == 0 && counts.Links == 0, "a rolled-back creation has nothing to sync");
 
         var (_, reloaded) = await fixture.Renderer.RenderAsync<IndexPage>();
@@ -149,8 +166,9 @@ public sealed class DashboardStarterCreationTests
 
         await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
 
-        // The skill saved before the pack asks for its own sync, with no pack rows yet.
-        sync.Requests.Last().Should().Be((1, 20, 20), "the pack reaches the other clients without waiting for an unrelated sync");
+        // The page's own sync on Welcome sees nothing; the pack asks for its sync once saved, and
+        // the skill saved after it for its own.
+        sync.Requests.Should().Contain((1, 20, 20), "the pack reaches the other clients without waiting for an unrelated sync");
         sync.Requests.Should().OnlyContain(counts => counts.Words == 0 && counts.Resources == 0 || counts.Words == 20 && counts.Resources == 1 && counts.Links == 20,
             "no sync sees a partly saved pack");
     }
@@ -174,18 +192,19 @@ public sealed class DashboardStarterCreationTests
     public async Task CreateStarter_WhenAnotherTabMadeThePackMeanwhile_ShowsTheInitializedDashboard()
     {
         var progress = DispatchProxy.Create<IProgressService, RecordingProgress>();
-        await using var fixture = await CreateFixtureAsync("Korean", progress: progress);
+        await using var fixture = await CreateFixtureAsync("German", progress: progress);
         var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
-        // The page's first starter check has passed; the skill is saved between it and the pack's
+        // The page's first starter check has passed; the AI is asked between it and the pack's
         // save, which is where another tab's starter pack lands.
-        await using (var scope = fixture.Services.CreateAsyncScope())
+        fixture.Ai.Respond = type =>
         {
-            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync(
-                "CREATE TRIGGER other_tab AFTER INSERT ON SkillProfile BEGIN " +
+            using var scope = fixture.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRaw(
                 "INSERT INTO LearningResource (Id, Title, MediaType, Language, Tags, UserProfileId, CreatedAt, UpdatedAt, IsSmartResource) " +
-                "VALUES ('other-tab-starter', 'Korean Starter Pack', 'Vocabulary List', 'Korean', 'starter,beginner,korean', '" +
-                ActivityPageFixture.OwnerA + "', '2026-12-14 00:00:00', '2026-12-14 00:00:00', 0); END;");
-        }
+                "VALUES ('other-tab-starter', 'German Starter Pack', 'Vocabulary List', 'German', 'starter,beginner,german', '" +
+                ActivityPageFixture.OwnerA + "', '2026-12-14 00:00:00', '2026-12-14 00:00:00', 0);");
+            return type == typeof(string) ? "Hallo, Hello" : null;
+        };
 
         await fixture.Renderer.InvokeAsync(page, "CreateStarterResourceAsync");
 

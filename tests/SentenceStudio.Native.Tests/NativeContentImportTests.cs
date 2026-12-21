@@ -685,7 +685,7 @@ public sealed class NativeContentImportTests
         // The shared service triggers sync after its transaction: the device owner (or only the
         // active-profile pointer) changes there.
         fixture.AmbientSync.OnTrigger = pointerOnly
-            ? () => fixture.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, B)
+            ? () => fixture.Preferences.Set(ActiveProfile.PreferenceKey, B)
             : () => fixture.Activate(B);
         var committed = await adapter.CommitAsync(A, new ContentImportCommit
         {

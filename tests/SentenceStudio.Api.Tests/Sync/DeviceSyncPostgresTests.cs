@@ -170,6 +170,67 @@ public sealed class DeviceSyncPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_message_whose_conversation_has_not_arrived_is_refused_without_removing_the_devices_copy()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_parent");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedAsync(harness, a, b);
+        var (deleted, theirs, stored) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var storedMessage = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext())
+        {
+            db.Conversations.AddRange(
+                new Conversation { Id = deleted, UserProfileId = a, Language = "Korean", CreatedAt = Monday },
+                new Conversation { Id = theirs, UserProfileId = b, Language = "Korean", CreatedAt = Monday },
+                new Conversation { Id = stored, UserProfileId = a, Language = "Korean", CreatedAt = Monday });
+            db.ConversationChunks.Add(new ConversationChunk
+            {
+                Id = storedMessage, ConversationId = stored, UserProfileId = a, Text = "서버", SentTime = Monday,
+            });
+            await db.SaveChangesAsync();
+        }
+        var removed = await PushAsync(harness, a, new SyncPushRequest("device-b",
+            [Delete("d", "Conversation", deleted, Monday.AddHours(1))]));
+        removed.Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        object Message(string conversation) =>
+            new { SentTime = Monday.AddHours(2), ConversationId = conversation, Role = 0, Text = "안녕", Comprehension = 0.0 };
+        var (early, late, stranger) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var response = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            // Its conversation is queued behind it on the device: the device keeps the message.
+            Upsert("c1", "ConversationChunk", early, Message(Guid.NewGuid().ToString())),
+            // The learner deleted the conversation: the message goes too.
+            Upsert("c2", "ConversationChunk", late, Message(deleted)),
+            // Another learner's conversation: refused, and whether it exists is not told.
+            Upsert("c3", "ConversationChunk", stranger, Message(theirs)),
+            // A stored message moved to an unknown conversation: the server's copy comes back.
+            Upsert("c4", "ConversationChunk", storedMessage, Message(Guid.NewGuid().ToString())),
+        ]));
+
+        response.Results.Select(result => result.Status).Should().AllBe(SyncPushStatus.Refused);
+        response.Results[0].Current.Should().BeNull();
+        response.Results[1].Current.Should().BeEquivalentTo(new SyncPulledRow("ConversationChunk", late, null));
+        response.Results[2].Current.Should().BeNull();
+        response.Results[3].Current!.Row!.Value.GetProperty("ConversationId").GetString().Should().Be(stored);
+        await using (var db = harness.NewContext())
+        {
+            (await db.ConversationChunks.CountAsync(c => c.Id == early || c.Id == late || c.Id == stranger))
+                .Should().Be(0);
+            (await db.ConversationChunks.SingleAsync(c => c.Id == storedMessage)).ConversationId.Should().Be(stored);
+        }
+
+        // Once its conversation arrives, the same message is kept.
+        var conversation = Guid.NewGuid().ToString();
+        var arrived = await PushAsync(harness, a, new SyncPushRequest("device-a",
+        [
+            Upsert("c5", "Conversation", conversation, new { CreatedAt = Monday, Language = "Korean" }),
+            Upsert("c6", "ConversationChunk", early, Message(conversation)),
+        ]));
+        arrived.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied);
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task A_change_naming_some_fields_of_a_stored_row_sets_only_those()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_partial");

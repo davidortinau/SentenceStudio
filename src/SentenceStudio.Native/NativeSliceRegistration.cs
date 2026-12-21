@@ -11,59 +11,12 @@ using SentenceStudio.Services.Timer;
 namespace SentenceStudio.Native;
 
 /// <summary>
-/// Platform heads first register SQLite ApplicationDbContext, secure storage,
-/// preferences, connectivity, API HttpClient, CoreSync and existing SentenceStudio
-/// repositories/services. This adds only presentation orchestration and safe
-/// default ports; it does not initialize or replace device data.
+/// Platform heads first register secure storage, preferences, connectivity and the API
+/// HttpClient; the device data layer's registrations follow this. This adds only presentation
+/// orchestration and safe default ports; it does not initialize or replace device data.
 /// </summary>
 public static class NativeSliceRegistration
 {
-    /// <summary>The presentation slice and the EF data defaults: the heads' EF build and the tests.</summary>
-    public static IServiceCollection AddSentenceStudioNativeSlice(this IServiceCollection services) =>
-        services.AddSentenceStudioNativeSliceCore().AddEfNativeSliceData();
-
-    /// <summary>
-    /// The EF Core implementations of the slice's data ports. The device data layer
-    /// (<c>-p:NativeDataLayer=Device</c>) leaves these out, so NativeAOT never compiles EF.
-    /// </summary>
-    public static IServiceCollection AddEfNativeSliceData(this IServiceCollection services)
-    {
-        services.TryAddScoped<ExampleSentenceRepository>();
-        services.TryAddSingleton<INativeQuizQueries, EfNativeQuizQueries>();
-        services.TryAddSingleton<VocabularyLookupRepository>();
-        services.TryAddSingleton<INativeLookupStore, EfNativeLookupStore>();
-        // The activities' answer record, owned-word, lookup, round and gallery storage (EF here; the
-        // device data layer replaces them in AddDeviceActivityStores).
-        services.AddEfNativeActivityStores();
-        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberContentSeeder>();
-        services.TryAddScoped<SentenceStudio.Services.Numbers.NumberSessionService>();
-        services.AddTransient<NativeDiaryStore>();
-        // Video Watching: the shared YouTube id extraction the source page uses
-        // (transient: it resolves the scoped repositories of the activity scope).
-        services.TryAddTransient<VideoWatchingService>();
-        services.AddTransient<NativeMinimalPairStore>();
-        services.AddNativeActivityTableDefaults();
-        services.AddEfNativeStudyQueries();
-        services.TryAddTransient<INativeConversationScenarios, NativeConversationScenarios>();
-        services.TryAddTransient<SentenceStudio.Native.Features.ActivityLog.IActivityLogSource>(sp =>
-            new SentenceStudio.Native.Features.ActivityLog.EfActivityLogSource(sp));
-        services.TryAddTransient<ILibraryCountSource>(sp => new EfLibraryCountSource(sp));
-        services.TryAddSingleton<EfPlanLeaseSource>();
-        services.TryAddTransient<INativeQuizLearnerWrites, EfNativeQuizLearnerWrites>();
-        services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
-        // A Learning Resource's study history (issue #219): the shared owner-scoped read.
-        services.TryAddSingleton<SentenceStudio.Services.Progress.ResourceStudySummaryService>();
-        services.TryAddSingleton<INativeResourceStudySummaries, EfNativeResourceStudySummaries>();
-        // Import Content: the shared ContentImportService for the verified owner.
-        services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeContentImport,
-            NativeContentImport>();
-        services.TryAddSingleton<SentenceStudio.Services.IContentImportCommitter,
-            SentenceStudio.Services.EfContentImportCommitter>();
-        services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeYouTubeResources,
-            EfNativeYouTubeResources>();
-        return services;
-    }
-
     /// <summary>The presentation slice without any data implementation.</summary>
     public static IServiceCollection AddSentenceStudioNativeSliceCore(this IServiceCollection services)
     {
@@ -82,7 +35,8 @@ public static class NativeSliceRegistration
             sp.GetRequiredService<INativeSyncReadiness>(),
             sp.GetRequiredService<DeviceUserScopeProvider>(),
             sp.GetRequiredService<IPreferencesService>(),
-            sp.GetRequiredService<ILogger<NativeSyncMonitor>>()));
+            sp.GetRequiredService<ILogger<NativeSyncMonitor>>(),
+            waitingChanges: WaitingChanges(sp)));
         // System notices (shown in Sam): the owner's store, and the rule that makes a sync
         // that keeps failing into a notice.
         services.TryAddSingleton<SentenceStudio.Native.Notices.NativeNoticeCenter>(sp =>
@@ -245,5 +199,21 @@ public static class NativeSliceRegistration
         }
 
         public void Dispose() => _timer.Dispose();
+    }
+
+    /// <summary>
+    /// The owner's queued changes in their device database, for the sync notice; null (unknown)
+    /// on a host without the device data layer.
+    /// </summary>
+    private static Func<string, CancellationToken, Task<int?>>? WaitingChanges(IServiceProvider services)
+    {
+        if (services.GetService<SentenceStudio.DeviceData.DeviceDatabases>() is not { } databases)
+            return null;
+        var logger = services.GetRequiredService<ILogger<NativeSyncMonitor>>();
+        // The same photo uploads the sync uses, so a photo it refused this run is not counted.
+        var photos = services.GetService<SentenceStudio.DeviceData.Media.DeviceScenePhotos>();
+        return (owner, cancellationToken) =>
+            SentenceStudio.Native.Device.Sync.DeviceWaitingChanges.CountAsync(databases, owner, logger, cancellationToken,
+                photos);
     }
 }

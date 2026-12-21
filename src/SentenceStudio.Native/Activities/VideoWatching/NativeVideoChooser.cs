@@ -27,7 +27,7 @@ public sealed class NativeVideoChooser(
     ILogger<NativeVideoChooser> logger)
 {
     /// <summary>How many recently added videos the picker offers.</summary>
-    public const int RecentLimit = 10;
+    public const int RecentLimit = StudyVideos.RecentLimit;
 
     /// <summary>
     /// The launch for the first of <paramref name="preferredResourceIds"/> that is a playable
@@ -44,12 +44,10 @@ public sealed class NativeVideoChooser(
         var playable = await PlayableAsync(userId, cancellationToken);
         if (!owner.IsActive(userId))
             return null;
-        foreach (var id in preferredResourceIds)
-        {
-            if (playable.FirstOrDefault(video => video.ResourceId == id) is { } match)
-                return new(Launch(userId, match.ResourceId), []);
-        }
-        return new(null, [.. playable.Take(RecentLimit)]);
+        if (StudyVideos.Preferred(preferredResourceIds, playable) is { } match)
+            return new(Launch(userId, match.ResourceId), []);
+        return new(null, [.. playable.Take(RecentLimit)
+            .Select(video => new NativeVideoOption(video.ResourceId, video.Title, video.AddedAt))]);
     }
 
     /// <summary>The launch for one of the owner's playable videos, or null when it is not one.</summary>
@@ -67,20 +65,9 @@ public sealed class NativeVideoChooser(
         return Launch(userId, resourceId);
     }
 
-    // The owner's video resources in their target language (TargetLanguageScope) with a URL the
-    // player can open, newest added first.
-    private async Task<ImmutableArray<NativeVideoOption>> PlayableAsync(string userId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var owned = await resources.GetResourcesInTargetLanguageAsync(userId, "Video", cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        return [.. owned
-            .Where(resource => resource.UserProfileId == userId
-                && !string.IsNullOrWhiteSpace(resource.MediaUrl)
-                && VideoWatchingService.TryExtractVideoId(resource.MediaUrl) is not null)
-            .OrderByDescending(resource => resource.CreatedAt)
-            .Select(resource => new NativeVideoOption(resource.Id, resource.Title ?? string.Empty, resource.CreatedAt))];
-    }
+    // The owner's playable videos, newest added first (StudyVideos, the rule every client reads).
+    private Task<ImmutableArray<StudyVideoOption>> PlayableAsync(string userId, CancellationToken cancellationToken) =>
+        StudyVideos.PlayableAsync(resources, userId, cancellationToken);
 
     private NativeActivityLaunch Launch(string userId, string resourceId)
     {

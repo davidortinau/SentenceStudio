@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio;
 using SentenceStudio.Shared.Services;
@@ -12,6 +11,7 @@ public sealed partial class NativeQuizPresenter
 {
     private string? _sentenceSubmissionId;
     private string? _sentenceInput;
+    private DateOnly? _sentenceSubmittedOn;
     private ImmutableArray<VocabQuizSentenceGrade> _sentenceResults = [];
     private bool _sentenceCreditApplied;
     // Issue 359: the write that failed was the way back from an ungraded card. Retry repeats
@@ -85,7 +85,7 @@ public sealed partial class NativeQuizPresenter
                         ErrorKey = null, HasPendingSync = _pendingSync
                     });
                 }
-                catch (DbUpdateException)
+                catch (System.Data.Common.DbException)
                 {
                     return State;
                 }
@@ -97,13 +97,15 @@ public sealed partial class NativeQuizPresenter
         {
             _sentenceSubmissionId = Guid.NewGuid().ToString("N");
             _sentenceInput = input;
+            using (var lease = plans.ForOwner(_launch.UserId))
+                _sentenceSubmittedOn = lease.LocalDate;
             _sentenceResults = [];
             _sentenceCreditApplied = false;
             try
             {
                 await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 logger.LogWarning(ex, "Sentence submission could not be saved before grading.");
                 return SetState(State with {
@@ -148,17 +150,19 @@ public sealed partial class NativeQuizPresenter
             if (!HasOwner(_launch.UserId))
                 return RefuseLaunch();
             _sentenceResults = results.MoveToImmutable();
-            try
-            {
-                await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
-            }
-            catch (DbUpdateException ex)
-            {
-                logger.LogWarning(ex, "Sentence results could not be saved before scoring.");
-                return SetState(State with {
-                    Phase = NativePhase.Error, IsSentenceSubmitting = false,
-                    ErrorKey = NativeText.SaveFailed });
-            }
+        }
+        // Also on Retry: the writer scores only the grades the saved state holds, and the
+        // save that failed may have been this one.
+        try
+        {
+            await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
+        }
+        catch (System.Data.Common.DbException ex)
+        {
+            logger.LogWarning(ex, "Sentence results could not be saved before scoring.");
+            return SetState(State with {
+                Phase = NativePhase.Error, IsSentenceSubmitting = false,
+                ErrorKey = NativeText.SaveFailed });
         }
 
         try
@@ -187,7 +191,7 @@ public sealed partial class NativeQuizPresenter
                 ErrorKey = null
             });
         }
-        catch (DbUpdateException ex)
+        catch (System.Data.Common.DbException ex)
         {
             logger.LogWarning(ex, "Sentence attempt was not durably acknowledged.");
             return SetState(State with {
@@ -253,6 +257,7 @@ public sealed partial class NativeQuizPresenter
             var previousRounds = _roundsCompleted;
             var previousSubmission = _sentenceSubmissionId;
             var previousInput = _sentenceInput;
+            var previousSubmittedOn = _sentenceSubmittedOn;
             var previousResults = _sentenceResults;
             var previousCredited = _sentenceCreditApplied;
             var previousDirection = _promptUsesNative;
@@ -299,7 +304,7 @@ public sealed partial class NativeQuizPresenter
                 await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
                 return SetState(next with { HasPendingSync = _pendingSync });
             }
-            catch (DbUpdateException ex)
+            catch (System.Data.Common.DbException ex)
             {
                 _round = previousRound;
                 _turnIndex = previousTurn;
@@ -309,6 +314,7 @@ public sealed partial class NativeQuizPresenter
                 _roundsCompleted = previousRounds;
                 _sentenceSubmissionId = previousSubmission;
                 _sentenceInput = previousInput;
+                _sentenceSubmittedOn = previousSubmittedOn;
                 _sentenceResults = previousResults;
                 _sentenceCreditApplied = previousCredited;
                 _promptUsesNative = previousDirection;
@@ -335,6 +341,7 @@ public sealed partial class NativeQuizPresenter
     {
         _sentenceSubmissionId = null;
         _sentenceInput = null;
+        _sentenceSubmittedOn = null;
         _sentenceResults = [];
         _sentenceCreditApplied = false;
         _sentenceCancelFailed = false;

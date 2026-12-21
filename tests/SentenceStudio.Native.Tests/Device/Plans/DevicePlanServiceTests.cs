@@ -28,8 +28,7 @@ public sealed class DevicePlanServiceTests : IDisposable
         using var lease = _host.Lease(A);
 
         Assert.IsType<DevicePlanService>(lease.Service);
-        Assert.Null(lease.Database);
-        Assert.Throws<NotSupportedException>(() => lease.RequireDatabase());
+        Assert.Null(lease.DataContext);
         Assert.Equal(TodayLocal, lease.LocalDate);
         Assert.Equal(DevicePlanHost.Today, lease.DayStartUtc);
     }
@@ -172,7 +171,7 @@ public sealed class DevicePlanServiceTests : IDisposable
         var dateKey = PlanDayRules.ToDateKey(TodayLocal);
         Assert.Equal(SyncIds.DailyPlanCompletion(A, dateKey, review.Id), queued.Row);
         Assert.Contains(outbox, change => change.Table == "DailyPlan"
-            && change.Row == SyncIds.DailyPlan(A, dateKey, PlanLanguage.Normalize("Korean")));
+            && change.Row == SyncIds.DailyPlan(A, dateKey, PlanLanguageRules.Normalize("Korean")));
         // The plan row update carries the refreshed facts, not its identity.
         var planUpdate = outbox.Last(change => change.Table == "DailyPlan");
         Assert.False(planUpdate.Fields.TryGetProperty("UserProfileId", out _));

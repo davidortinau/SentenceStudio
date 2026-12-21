@@ -605,17 +605,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Email address</value>
     <comment>Profile: Email placeholder</comment>
   </data>
-  <data name="Profile_LanguageSettings" xml:space="preserve">
-    <value>Language Settings</value>
-    <comment>Profile: Language settings section</comment>
-  </data>
   <data name="Profile_NativeLanguage" xml:space="preserve">
     <value>Native Language</value>
     <comment>Profile: Native language label</comment>
-  </data>
-  <data name="Profile_TargetLanguage" xml:space="preserve">
-    <value>Target Language</value>
-    <comment>Profile: Target language label</comment>
   </data>
   <data name="Profile_SaveProfile" xml:space="preserve">
     <value>Save Profile</value>
@@ -757,10 +749,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Your email address can be changed in the web app.</value>
     <comment>Native Profile: email is shown read-only; Save does not change it</comment>
   </data>
-  <data name="NativeProfile_AccountActionUnavailable" xml:space="preserve">
-    <value>Password changes and account deletion are unavailable here. Your account will not be changed.</value>
-    <comment>Native Profile: disabled account operations</comment>
-  </data>
   <data name="Common_Refresh" xml:space="preserve">
     <value>Refresh</value>
     <comment>Common: refresh action</comment>
@@ -869,21 +857,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Welcome</value>
     <comment>Dashboard: welcome header</comment>
   </data>
-  <data name="Dashboard_WelcomeGreeting" xml:space="preserve">
-    <value>Welcome, {0}!</value>
-    <comment>Dashboard: personalized welcome. {0}=name</comment>
-  </data>
-  <data name="Dashboard_Mode" xml:space="preserve">
-    <value>Dashboard mode</value>
-    <comment>Dashboard: aria label for mode toggle</comment>
-  </data>
   <data name="Dashboard_TodaysPlan" xml:space="preserve">
     <value>Today's Plan</value>
     <comment>Dashboard: today's plan mode</comment>
-  </data>
-  <data name="Dashboard_ChooseMyOwn" xml:space="preserve">
-    <value>Choose My Own</value>
-    <comment>Dashboard: choose own mode</comment>
   </data>
   <data name="Dashboard_RegeneratePlan" xml:space="preserve">
     <value>Regenerate Plan</value>
@@ -945,77 +921,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Something went wrong creating the starter resource. Please try again.</value>
     <comment>Dashboard: starter generic error</comment>
   </data>
-  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
-    <value>There is no starter pack for {0} yet. Choose “Add a Resource” to create your own.</value>
-    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
-  </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0} day streak</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>
-  </data>
-  <data name="Dashboard_DoingWellWith" xml:space="preserve">
-    <value>Doing well with:</value>
-    <comment>Dashboard insight: heading for tags answered at 60% accuracy or better, beside "Struggling with:" and "New to you:".</comment>
-  </data>
-  <data name="Dashboard_BestStreak" xml:space="preserve">
-    <value>Best: {0} days</value>
-    <comment>Dashboard: longest streak. {0}=days</comment>
-  </data>
-  <data name="Dashboard_TodaysProgress" xml:space="preserve">
-    <value>Today's Progress</value>
-    <comment>Dashboard: progress section header</comment>
-  </data>
-  <data name="Dashboard_ProgressCounts" xml:space="preserve">
-    <value>{0} / {1} activities · {2} / {3} min</value>
-    <comment>Dashboard: activities and minutes progress</comment>
-  </data>
-  <data name="Dashboard_TodaysInsight" xml:space="preserve">
-    <value>Today's Study Insight</value>
-    <comment>Dashboard: insight panel header</comment>
-  </data>
-  <data name="Dashboard_InsightCollapsed" xml:space="preserve">
-    <value>Collapsed</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightExpanded" xml:space="preserve">
-    <value>Expanded</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightNew" xml:space="preserve">
-    <value>new</value>
-    <comment>Dashboard: insight new count label</comment>
-  </data>
-  <data name="Dashboard_InsightReview" xml:space="preserve">
-    <value>review</value>
-    <comment>Dashboard: insight review count label</comment>
-  </data>
-  <data name="Dashboard_InsightTotalDue" xml:space="preserve">
-    <value>total due</value>
-    <comment>Dashboard: insight total due label</comment>
-  </data>
-  <data name="Dashboard_InsightMastery" xml:space="preserve">
-    <value>{0}% mastery</value>
-    <comment>Dashboard: mastery percent. {0}=percent</comment>
-  </data>
-  <data name="Dashboard_StrugglingWith" xml:space="preserve">
-    <value>Struggling with:</value>
-    <comment>Dashboard: struggling tags label</comment>
-  </data>
-  <data name="Dashboard_NewToYou" xml:space="preserve">
-    <value>New to you:</value>
-    <comment>Dashboard: new tags label</comment>
-  </data>
-  <data name="Dashboard_WordsToReview" xml:space="preserve">
-    <value>Words to review: {0}</value>
-    <comment>Dashboard: words to review. {0}=list</comment>
-  </data>
-  <data name="Dashboard_WordsToDiscover" xml:space="preserve">
-    <value>Words to discover: {0}</value>
-    <comment>Dashboard: words to discover. {0}=list</comment>
-  </data>
-  <data name="Dashboard_FocusAreas" xml:space="preserve">
-    <value>Focus Areas</value>
-    <comment>Dashboard: focus areas header</comment>
   </data>
   <data name="Dashboard_NoPlanYet" xml:space="preserve">
     <value>No plan for today yet.</value>
@@ -1057,50 +965,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Activities</value>
     <comment>Dashboard: activities section header</comment>
   </data>
-  <data name="Dashboard_ShowLess" xml:space="preserve">
-    <value>Show Less</value>
-    <comment>Dashboard: collapse activities</comment>
-  </data>
-  <data name="Dashboard_SeeAll" xml:space="preserve">
-    <value>See All</value>
-    <comment>Dashboard: expand activities</comment>
-  </data>
-  <data name="Dashboard_VocabularyHeader" xml:space="preserve">
-    <value>Vocabulary</value>
-    <comment>Dashboard: vocabulary section header</comment>
-  </data>
-  <data name="Dashboard_VocabNew" xml:space="preserve">
-    <value>New</value>
-    <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabNewTooltip" xml:space="preserve">
-    <value>Words you haven't started practicing yet</value>
-    <comment>Dashboard: tooltip clarifying the New vocab count</comment>
-  </data>
-  <data name="Dashboard_VocabLearning" xml:space="preserve">
-    <value>Learning</value>
-    <comment>Dashboard: vocab status Learning</comment>
-  </data>
-  <data name="Dashboard_VocabReview" xml:space="preserve">
-    <value>Review</value>
-    <comment>Dashboard: vocab status Review</comment>
-  </data>
-  <data name="Dashboard_VocabKnown" xml:space="preserve">
-    <value>Known</value>
-    <comment>Dashboard: vocab status Known</comment>
-  </data>
-  <data name="Dashboard_TotalWordsLabel" xml:space="preserve">
-    <value>Total words:</value>
-    <comment>Dashboard: total words label</comment>
-  </data>
-  <data name="Dashboard_WeeklyAccuracyLabel" xml:space="preserve">
-    <value>7-day accuracy:</value>
-    <comment>Dashboard: weekly accuracy label</comment>
-  </data>
-  <data name="Dashboard_NoVocabData" xml:space="preserve">
-    <value>No vocabulary data yet. Start practicing!</value>
-    <comment>Dashboard: empty vocab state</comment>
-  </data>
   <data name="NativeDashboard_NumbersUnavailable" xml:space="preserve">
     <value>Number mastery could not be loaded. Use Sync now in Settings to load it again.</value>
   </data>
@@ -1115,18 +979,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>Some selected resources or skills are unavailable. Please select them again.</value>
-  </data>
-  <data name="Dashboard_EstimateMinutes" xml:space="preserve">
-    <value>~{0} min</value>
-    <comment>Dashboard: estimated minutes for item</comment>
-  </data>
-  <data name="Dashboard_SpentOfEstimate" xml:space="preserve">
-    <value>{0} / {1} min</value>
-    <comment>Dashboard: spent of estimate minutes</comment>
-  </data>
-  <data name="Dashboard_VocabDueCount" xml:space="preserve">
-    <value>{0} words</value>
-    <comment>Dashboard: vocab due count for plan item</comment>
   </data>
   <data name="Activity_Conversation" xml:space="preserve">
     <value>Conversation</value>
@@ -2336,9 +2188,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeResources_LanguageFilter" xml:space="preserve">
     <value>Language</value>
-  </data>
-  <data name="NativeResources_Unavailable" xml:space="preserve">
-    <value>Not available</value>
   </data>
   <data name="NativeResources_Untitled" xml:space="preserve">
     <value>Untitled resource</value>
@@ -4440,9 +4289,9 @@ For example: {0} ...</value>
     <value>API base URL</value>
     <comment>API base URL label</comment>
   </data>
-  <data name="DebugHealth_CoreSync" xml:space="preserve">
-    <value>CoreSync</value>
-    <comment>CoreSync section title</comment>
+  <data name="DebugHealth_Sync" xml:space="preserve">
+    <value>Sync</value>
+    <comment>Sync section title</comment>
   </data>
   <data name="DebugHealth_SyncServiceRegistered" xml:space="preserve">
     <value>Sync service registered</value>
@@ -7057,10 +6906,10 @@ For example: {0} ...</value>
     <value>Changes waiting to sync</value>
   </data>
   <data name="NativeNotice_SyncWaitingOffline" xml:space="preserve">
-    <value>This device is offline. What you did is saved here and will upload by itself when it can.</value>
+    <value>You're offline. What you did is saved on this device and will upload by itself when it can.</value>
   </data>
   <data name="NativeNotice_SyncWaitingServer" xml:space="preserve">
-    <value>The server is not answering. What you did is saved on this device and will upload by itself when it can.</value>
+    <value>The server isn't answering. What you did is saved on this device and will upload by itself when it can.</value>
   </data>
   <data name="NativeNotice_SyncedTitle" xml:space="preserve">
     <value>Synced</value>
@@ -7090,10 +6939,44 @@ For example: {0} ...</value>
     <value>Syncing</value>
   </data>
   <data name="NativeNotice_SyncFailedOffline" xml:space="preserve">
-    <value>Could not sync: this device is offline.</value>
+    <value>Couldn't sync: you're offline.</value>
   </data>
   <data name="NativeNotice_SyncFailedServer" xml:space="preserve">
-    <value>Could not sync: the server is not answering.</value>
+    <value>Couldn't sync: the server isn't answering.</value>
+  </data>
+  <data name="NativeNotice_SyncOfflineNothingWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. Nothing is waiting to sync.</value>
+  </data>
+  <data name="NativeNotice_SyncOfflineOneWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. {0} change is waiting and will sync when you're back online.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncOfflineManyWaiting" xml:space="preserve">
+    <value>Couldn't sync: you're offline. {0} changes are waiting and will sync when you're back online.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncServerNothingWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. Nothing is waiting to sync.</value>
+  </data>
+  <data name="NativeNotice_SyncServerOneWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. {0} change is waiting and will sync when the server answers.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncServerManyWaiting" xml:space="preserve">
+    <value>Couldn't sync: the server isn't answering. {0} changes are waiting and will sync when the server answers.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncNotArriving" xml:space="preserve">
+    <value>Couldn't get the latest changes from the server. Changes from your other devices may not be showing here yet.</value>
+  </data>
+  <data name="NativeNotice_SyncNotArrivingOffline" xml:space="preserve">
+    <value>Couldn't get the latest changes: you're offline. Changes from your other devices may not be showing here yet.</value>
+  </data>
+  <data name="NativeNotice_SyncSentTitle" xml:space="preserve">
+    <value>Changes sent</value>
+  </data>
+  <data name="NativeNotice_SyncSentBody" xml:space="preserve">
+    <value>Your changes reached the server. The app keeps trying to finish syncing.</value>
   </data>
   <data name="NativeCommon_ConnectionInterrupted" xml:space="preserve">
     <value>The connection was interrupted before this finished loading. Tap Retry to load it again.</value>
@@ -7103,21 +6986,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
-  </data>
-  <data name="NativeDashboard_NumbersMastery" xml:space="preserve">
-    <value>Numbers — Mastery</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyTitle" xml:space="preserve">
-    <value>Start mastering Korean numbers</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyDescription" xml:space="preserve">
-    <value>Your first session unlocks Time, Age, and Counting practice.</value>
-  </data>
-  <data name="NativeDashboard_NumbersDue" xml:space="preserve">
-    <value>{0} due</value>
-  </data>
-  <data name="NativeDashboard_NumbersCorrect" xml:space="preserve">
-    <value>{0}/{1} correct</value>
   </data>
   <data name="Dashboard_PreviewPlanVocabulary" xml:space="preserve">
     <value>Preview plan vocabulary</value>
@@ -8698,6 +8566,9 @@ For example: {0} ...</value>
   <data name="Study_LaunchUnavailable" xml:space="preserve">
     <value>This activity could not be started. Try again.</value>
   </data>
+  <data name="Study_StudyThisNotOffered" xml:space="preserve">
+    <value>That is in a language you are not studying now, so your Self study choice was kept.</value>
+  </data>
   <data name="Study_CountsUnavailable" xml:space="preserve">
     <value>Word counts could not be loaded.</value>
   </data>
@@ -8897,5 +8768,50 @@ For example: {0} ...</value>
   <data name="Dashboard_StartLanguageDescription" xml:space="preserve">
     <value>There is nothing to study in {0} yet. Have a starter set made for you, or add your own.</value>
     <comment>{0} is a language name</comment>
+  </data>
+  <data name="Import_RetrySignIn" xml:space="preserve">
+    <value>Please sign in before retrying an import.</value>
+  </data>
+  <data name="Onboarding_StarterContentFailed" xml:space="preserve">
+    <value>Your starter content couldn't be made. You can set it up later.</value>
+  </data>
+  <data name="NativeNotice_View" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="NativeCommon_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Conversation_History" xml:space="preserve">
+    <value>Earlier conversations</value>
+  </data>
+  <data name="Conversation_HistoryEmpty" xml:space="preserve">
+    <value>No earlier conversations in this language yet. A conversation is saved once you send a message.</value>
+  </data>
+  <data name="Conversation_HistoryLoadFailed" xml:space="preserve">
+    <value>Earlier conversations could not be loaded. Try again.</value>
+  </data>
+  <data name="Conversation_HistoryCurrent" xml:space="preserve">
+    <value>Open now</value>
+  </data>
+  <data name="Conversation_MessageCount" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="Conversation_SaveFailed" xml:space="preserve">
+    <value>This conversation could not be saved. Your messages are still here and are saved again with your next message.</value>
+  </data>
+  <data name="Conversation_ResumeFailed" xml:space="preserve">
+    <value>That conversation could not be opened. It may have been deleted on another device.</value>
+  </data>
+  <data name="Conversation_DeleteConfirm" xml:space="preserve">
+    <value>Delete this conversation? It is removed from all your devices.</value>
+  </data>
+  <data name="Conversation_DeleteFailed" xml:space="preserve">
+    <value>The conversation could not be deleted. Try again.</value>
+  </data>
+  <data name="Conversation_DeleteNamed" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="Conversation_ResumeNamed" xml:space="preserve">
+    <value>Continue {0}</value>
   </data>
 </root>

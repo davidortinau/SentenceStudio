@@ -66,7 +66,7 @@ internal sealed class OnboardingComponent(AppController controller) : Component
         var notices = new List<Element>();
         if (controller.Auth.HasPendingSync)
             notices.Add(style.Text("native.onboarding.sync.pending",
-                $"{text("DebugHealth_CoreSync")}: {text("DebugHealth_Pending")}", TextRole.Body2,
+                $"{text("DebugHealth_Sync")}: {text("DebugHealth_Pending")}", TextRole.Body2,
                 AppTextTone.Secondary));
         if (controller.OnboardingErrorKey is { } error)
             notices.Add(style.Text("native.onboarding.error", text(error), TextRole.Body2,

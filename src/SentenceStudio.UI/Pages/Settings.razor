@@ -8,6 +8,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<Settings> Logger
 @inject ToastService Toast
+@inject DeviceSyncNow SyncNow
 @implements IDisposable
 
 <PageHeader Title='@Localize["Settings_Title"]' />
@@ -64,9 +65,12 @@
 </div>
 
 @* Languages, then Quiz, which follows the Languages card's Language control. *@
-<LanguageStudySettings ScopeChanged="OnSettingsScopeChanged" />
+@* Read again after a confirmed Sync now: what came down may change them. *@
+<div @key="syncGeneration">
+    <LanguageStudySettings ScopeChanged="OnSettingsScopeChanged" />
 
-<LanguageQuizSettings Scope="@settingsScope" />
+    <LanguageQuizSettings Scope="@settingsScope" />
+</div>
 
 @* Learning mode (docs/known-words-plan.md): who decides that a word is Known. Changing it
    saves the setting only; no word or mark is rewritten. *@
@@ -174,6 +178,8 @@
     </div>
 </CoachDialog>
 
+<DeviceSyncSettings />
+
 @* About *@
 <div class="card card-ss p-4 mb-3">
     <h5 class="ss-title3 mb-2">@Localize["Settings_AboutSection"]</h5>
@@ -221,6 +227,7 @@
     protected override async Task OnInitializedAsync()
     {
         Localize.CultureChanged += OnCultureChanged;
+        SyncNow.Synced += OnSynced;
         fontScale = ThemeService.FontScale;
         var asm = typeof(Settings).Assembly;
         var infoVersion = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -230,6 +237,23 @@
     }
 
     private void OnSettingsScopeChanged(string? language) => settingsScope = language;
+
+    // Bumped after a confirmed Sync now (MAUI) so the per-language cards read the learner's rows again.
+    private int syncGeneration;
+
+    private void OnSynced() => _ = InvokeAsync(async () =>
+    {
+        syncGeneration++;
+        try
+        {
+            learningMode = await ProgressService.GetLearningModeAsync(ActiveUserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Learning mode could not be read again after Sync now.");
+        }
+        StateHasChanged();
+    });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -442,6 +466,7 @@
     public void Dispose()
     {
         Localize.CultureChanged -= OnCultureChanged;
+        SyncNow.Synced -= OnSynced;
     }
 
     private string ConvertMarkdownToHtml(string markdown)

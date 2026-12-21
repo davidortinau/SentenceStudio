@@ -27,8 +27,6 @@
 		<PackageReference Include="OpenTelemetry.Exporter.Console" />
 		<PackageReference Include="OpenTelemetry.Extensions.Hosting" />
 		<PackageReference Include="OpenTelemetry.Instrumentation.Http" />
-		<PackageReference Include="CoreSync.Http.Client" />
-		<PackageReference Include="CoreSync.Sqlite" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -15,13 +15,6 @@
 		<CodesignEntitlements>Platforms/iOS/Entitlements.plist</CodesignEntitlements>
 	</PropertyGroup>
 
-	<!-- Enable Mono interpreter for Release builds so EF Core can build its model dynamically.
-	     Without this, Mono Full AOT sets RuntimeFeature.IsDynamicCodeSupported=false and
-	     EF Core 10 throws "Model building is not supported when publishing with NativeAOT." -->
-	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
-		<UseInterpreter>true</UseInterpreter>
-	</PropertyGroup>
-
 	<!-- Work around _xamarin_r2r_module_count / _xamarin_r2r_modules undefined-symbol linker
 	     failure on iossimulator-arm64 Debug with Microsoft.iOS.Sdk.net11.0_26.5 26.5.11546-net11-p5.
 	     The static registrar emits r2r_modules.o referencing those symbols but the simulator

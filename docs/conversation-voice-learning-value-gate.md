@@ -63,8 +63,9 @@ today), the waveform is not shown. Every default path lands in a ship row.
 
 ## 5. Answer-leakage checklist
 
-- [x] No graded answer exists in voice mode: voice turns are not graded or scored, and nothing is
-  saved (as in the demo), so nothing can leak an answer or inflate mastery.
+- [x] No graded answer exists in voice mode: voice turns are not graded or scored, so nothing can
+  leak an answer or inflate mastery. The spoken turns are saved with the conversation as text, as
+  typed ones are (docs/conversation-history-learning-value-gate.md), ungraded.
 - [x] The vocabulary note shows a meaning only after the partner looked the word up, which happens
   when the learner asks or uses the word; it is a gloss, not a quiz answer.
 - [x] Accessibility labels name the controls (Talk with voice, End voice, the status), not content.

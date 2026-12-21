@@ -27,6 +27,7 @@ public class PlanDateContextBannedSymbolsTests
     private static readonly string[] _gatedRelativePaths =
     {
         Path.Combine("src", "SentenceStudio.Shared", "Services", "PlanGeneration"),
+        Path.Combine("src", "SentenceStudio.Data.Ef", "Services", "PlanGeneration"),
         Path.Combine("src", "SentenceStudio.Api", "Plans"),
     };
 

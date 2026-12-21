@@ -1,0 +1,71 @@
+@implements IDisposable
+@inject DeviceSyncNow SyncNow
+@inject BlazorLocalizationService Localize
+
+@* The sync notice of the MAUI apps (iOS keeps its notices in Sam): after a sync that did not
+   reach the server, until one does, while any of the learner's changes wait on the device, or
+   once failures have gone on long enough that other devices' changes may be missing
+   (SyncNoticeText.Shows). Nothing on the web, which has no device sync. The MAUI apps have no
+   background retry as the native heads do, so the first failure is said, not the fourth; they
+   sync again a few seconds after each change, when the network returns, and at the next start. *@
+@if (Shown is { } state)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2 m-2 mb-0 py-2 px-3" role="status"
+         style="font-size: 0.85rem;" data-testid="sync-notice">
+        <i class="bi bi-cloud-slash flex-shrink-0" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+            <strong class="d-block">@Localize[SyncNoticeText.WaitingTitle]</strong>
+            <span data-testid="sync-notice-body">@SyncNoticeText.Body(state.LastOutcome == DeviceSyncOutcome.Offline, state.WaitingChanges, key => Localize[key], download: state.LastOutcome == DeviceSyncOutcome.DownloadFailed)</span>
+        </div>
+        <button type="button" id="sync-notice-sync-now" class="btn btn-sm btn-outline-secondary flex-shrink-0"
+                disabled="@SyncNow.IsRunning" @onclick="SyncNowAsync">
+            @if (SyncNow.IsRunning)
+            {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            @Localize[SyncNowText.SyncNow]
+        </button>
+        <button type="button" id="sync-notice-dismiss" class="btn-close btn-close-sm flex-shrink-0" style="font-size: 0.65rem;"
+                aria-label='@Localize["Common_Close"]' @onclick="Dismiss"></button>
+    </div>
+}
+
+@code {
+    // The run of failures the learner closed the notice for; a later run shows it again.
+    private DateTimeOffset? dismissedRun;
+
+    private DeviceSyncState? Shown
+    {
+        get
+        {
+            if (!SyncNow.IsOffered || SyncNow.Status is not { } status)
+                return null;
+            var state = status.For(SyncNow.Owner);
+            return state.FailedAttempts > 0 && SyncNoticeText.Shows(state.WaitingChanges, state.FailedAttempts)
+                && state.FailingSince != dismissedRun ? state : null;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        SyncNow.Changed += OnChanged;
+        if (SyncNow.Status is { } status)
+            status.Changed += OnChanged;
+        Localize.CultureChanged += OnChanged;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Its outcome shows here by itself: a confirmed sync ends the run, a failed one keeps it.
+    private Task SyncNowAsync() => SyncNow.IsRunning ? Task.CompletedTask : SyncNow.RunAsync();
+
+    private void Dismiss() => dismissedRun = SyncNow.Status?.For(SyncNow.Owner).FailingSince;
+
+    public void Dispose()
+    {
+        SyncNow.Changed -= OnChanged;
+        if (SyncNow.Status is { } status)
+            status.Changed -= OnChanged;
+        Localize.CultureChanged -= OnChanged;
+    }
+}

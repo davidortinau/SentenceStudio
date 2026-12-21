@@ -34,4 +34,12 @@ public sealed class AndroidShadowingSeekTests
         // The action is the same shared seek the touch uses.
         Assert.Contains("presenter.SeekAsync(Math.Clamp(value, 0f, 1f), token)", screen);
     }
+
+    // Seen on the emulator: a wrapped 30 sp Korean sentence drew its lines over each other.
+    [Fact]
+    public void TheSentenceHasALineHeightForItsSize()
+    {
+        var screen = Screen();
+        Assert.Matches(@"TestTag\(NativeShadowingAccess\.Target\),[^}]*FontSize = new Sp\(30\),\s*//[^\n]*\n\s*LineHeight = new Sp\(40\),", screen);
+    }
 }

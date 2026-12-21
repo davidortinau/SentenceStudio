@@ -125,7 +125,7 @@ internal sealed partial class AndroidSliceShell
             var selected = state.Tab == tab;
             var label = Localize(key);
             var modifier = Modifier.Weight(1f).HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag($"native.import.youtube.tab.{id}")
+                .TestTag($"native.import.youtube.tabs.{id}")
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription(label);

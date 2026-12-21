@@ -20,9 +20,10 @@ public partial class SceneImage : ObservableObject
     public string? UserProfileId { get; set; }
     
     /// <summary>
-    /// The URL prefix of a photo stored as a file on the device that took it. Such a row never
-    /// leaves that device: the server has no image storage, so no other client could show it
-    /// (phase 3).
+    /// The URL prefix of a photo stored as a file on the device that took it and not uploaded yet.
+    /// Such a row stays on that device until the device sync uploads the photo
+    /// (<c>PUT /api/media/scene-images/{id}</c>); the server then makes the row with a
+    /// <see cref="SentenceStudio.Contracts.Media.ScenePhotos.Scheme"/> URL that every client can show.
     /// </summary>
     public const string DevicePhotoScheme = "native-scene-image:";
 

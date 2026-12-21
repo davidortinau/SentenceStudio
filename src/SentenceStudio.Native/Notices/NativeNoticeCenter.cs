@@ -293,7 +293,7 @@ public sealed class NativeNoticeCenter(
         if (userScope.TryGetUserProfileId(out owner)
             && !string.IsNullOrWhiteSpace(owner)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal))
             return true;
         owner = string.Empty;

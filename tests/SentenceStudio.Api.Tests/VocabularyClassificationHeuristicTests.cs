@@ -4,7 +4,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Api.Tests;
 
 /// <summary>
-/// Unit tests for VocabularyClassificationBackfillService.ClassifyHeuristic.
+/// Unit tests for VocabularyClassificationRules.ClassifyHeuristic.
 /// Tests all classification scenarios from the agent plan:
 /// tags priority, terminal punctuation, whitespace, length threshold, CJK guards, and edge cases.
 /// </summary>
@@ -20,7 +20,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainPhrase_ReturnsPhrase(
         string term, string tags, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         result.Should().Be(expected, $"term '{term}' with tags '{tags}' should be classified as Phrase");
     }
 
@@ -31,7 +31,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainSentence_ReturnsSentence(
         string term, string tags, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         result.Should().Be(expected, $"term '{term}' with tags '{tags}' should be classified as Sentence");
     }
 
@@ -39,7 +39,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainBothPhraseAndSentence_ReturnsSentence()
     {
         // Tags are checked in order: sentence first, then phrase
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("hello", "word,sentence,phrase");
+        var result = VocabularyClassificationRules.ClassifyHeuristic("hello", "word,sentence,phrase");
         result.Should().Be(LexicalUnitType.Sentence, "sentence tag takes priority over phrase tag");
     }
 
@@ -50,7 +50,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsCommaListContainsPhrase_ReturnsPhrase(
         string term, string tags, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         result.Should().Be(expected, $"comma-separated tags containing 'phrase' should classify as Phrase");
     }
 
@@ -62,7 +62,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainIdiom_ReturnsIdiom(
         string term, string tags, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         result.Should().Be(expected, $"term '{term}' with tags '{tags}' should be classified as Idiom");
     }
 
@@ -70,7 +70,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainIdiomAndPhrase_ReturnsIdiom()
     {
         // Idiom tag takes priority over phrase tag
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("마음에 들다", "idiom,phrase");
+        var result = VocabularyClassificationRules.ClassifyHeuristic("마음에 들다", "idiom,phrase");
         result.Should().Be(LexicalUnitType.Idiom, "idiom tag takes priority over phrase tag");
     }
 
@@ -78,7 +78,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TagsContainSentenceAndIdiom_ReturnsSentence()
     {
         // Sentence tag still takes top priority
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("hello", "sentence,idiom");
+        var result = VocabularyClassificationRules.ClassifyHeuristic("hello", "sentence,idiom");
         result.Should().Be(LexicalUnitType.Sentence, "sentence tag takes priority over idiom tag");
     }
 
@@ -95,7 +95,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TerminalAsciiPunctuation_ReturnsSentence(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with terminal ASCII punctuation should be Sentence");
     }
 
@@ -108,7 +108,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_TerminalCjkPunctuation_ReturnsSentence(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with terminal CJK punctuation should be Sentence");
     }
 
@@ -124,7 +124,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_ContainsWhitespace_ReturnsPhrase(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with whitespace should be Phrase");
     }
 
@@ -134,7 +134,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_ContainsCjkIdeographicSpace_ReturnsPhrase(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with CJK ideographic space should be Phrase");
     }
 
@@ -144,7 +144,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_LengthExceedsThreshold_ReturnsPhrase(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with length > 12 should be Phrase");
     }
 
@@ -152,7 +152,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_LengthExactlyThreshold_ReturnsWord()
     {
         // Implementation uses > operator, so exactly 12 chars is still Word
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("verylongterm", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("verylongterm", null);
         result.Should().Be(LexicalUnitType.Word, "term with length == 12 should be Word (threshold is strictly >12)");
     }
 
@@ -165,7 +165,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_ShortTermWithoutWhitespaceOrPunctuation_ReturnsWord(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' (short, no whitespace, no punctuation) should be Word");
     }
 
@@ -180,7 +180,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_SingleCjkCharacter_ReturnsUnknown(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"single CJK character '{term}' should remain Unknown (conservative guard)");
     }
 
@@ -190,7 +190,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_SingleAsciiCharacter_ReturnsWord(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"single ASCII character '{term}' should be Word");
     }
 
@@ -206,14 +206,14 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_EmptyOrWhitespace_ReturnsUnknown(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, "empty or whitespace-only term should return Unknown");
     }
 
     [Fact]
     public void ClassifyHeuristic_NullTags_DoesNotCrash()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("hello", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("hello", null);
         result.Should().Be(LexicalUnitType.Word, "null tags should be treated as no tags");
     }
 
@@ -224,7 +224,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_CorruptedTags_StillDetectsSubstring(
         string term, string tags, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         result.Should().Be(expected, $"malformed tags '{tags}' should still detect tag substring");
     }
 
@@ -234,7 +234,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_JapaneseCjkVariantPunctuation_ReturnsSentence(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags: null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, tags: null);
         result.Should().Be(expected, $"term '{term}' with terminal CJK punctuation should be Sentence");
     }
 
@@ -243,7 +243,7 @@ public class VocabularyClassificationHeuristicTests
     {
         // CJK full-width space U+3000 is treated as whitespace, but "안녕 " only has trailing space which gets trimmed
         // After trim, "안녕" has no whitespace and no terminal punctuation, so it's Word
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("안녕 ", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("안녕 ", null);
         result.Should().Be(LexicalUnitType.Word, "term with only trailing CJK space gets trimmed first");
     }
 
@@ -254,7 +254,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_MultipleTrailingSpacesWithPunctuation_ReturnsSentence(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"term '{term}' with trailing spaces should be trimmed and classified as Sentence");
     }
 
@@ -265,7 +265,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_PurePunctuation_ReturnsSentence(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"pure punctuation '{term}' should not crash and returns Sentence");
     }
 
@@ -276,7 +276,7 @@ public class VocabularyClassificationHeuristicTests
     public void ClassifyHeuristic_AsciiWordWithHyphen_ReturnsWord(
         string term, LexicalUnitType expected)
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic(term, null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic(term, null);
         result.Should().Be(expected, $"hyphenated word '{term}' with no whitespace should be Word");
     }
 
@@ -287,35 +287,35 @@ public class VocabularyClassificationHeuristicTests
     [Fact]
     public void ClassifyHeuristic_KoreanCompoundVerbNoPunctuation_ReturnsWord()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("공부하다", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("공부하다", null);
         result.Should().Be(LexicalUnitType.Word, "공부하다 (4 chars, no punctuation, no whitespace) should be Word");
     }
 
     [Fact]
     public void ClassifyHeuristic_KoreanCompoundVerbWithSpace_ReturnsPhrase()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("공부 하다", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("공부 하다", null);
         result.Should().Be(LexicalUnitType.Phrase, "공부 하다 (with space) should be Phrase");
     }
 
     [Fact]
     public void ClassifyHeuristic_KoreanVerbWithPeriod_ReturnsSentence()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("공부하다.", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("공부하다.", null);
         result.Should().Be(LexicalUnitType.Sentence, "공부하다. (with period) should be Sentence");
     }
 
     [Fact]
     public void ClassifyHeuristic_KoreanSubjectVerbWithParticle_ReturnsPhrase()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("밥을 먹었어요", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("밥을 먹었어요", null);
         result.Should().Be(LexicalUnitType.Phrase, "밥을 먹었어요 (subject + verb with particle) should be Phrase");
     }
 
     [Fact]
     public void ClassifyHeuristic_KoreanGreetingWithTerminal_ReturnsSentence()
     {
-        var result = VocabularyClassificationBackfillService.ClassifyHeuristic("안녕하세요.", null);
+        var result = VocabularyClassificationRules.ClassifyHeuristic("안녕하세요.", null);
         result.Should().Be(LexicalUnitType.Sentence, "안녕하세요. (greeting with terminal) should be Sentence");
     }
 
@@ -330,8 +330,8 @@ public class VocabularyClassificationHeuristicTests
     [InlineData("밥을 먹었어요", null)]
     public void ClassifyHeuristic_CalledTwiceOnSameInput_ReturnsSameResult(string term, string? tags)
     {
-        var result1 = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
-        var result2 = VocabularyClassificationBackfillService.ClassifyHeuristic(term, tags);
+        var result1 = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
+        var result2 = VocabularyClassificationRules.ClassifyHeuristic(term, tags);
         
         result1.Should().Be(result2, "ClassifyHeuristic should be deterministic and idempotent");
     }

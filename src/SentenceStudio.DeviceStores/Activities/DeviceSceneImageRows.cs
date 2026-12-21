@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Media;
 using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -10,13 +11,16 @@ namespace SentenceStudio.Native.Device.Activities;
 
 /// <summary>
 /// <see cref="INativeSceneImageRows"/> in plain SQL on the owner's device database: the owner's
-/// images and those with no owner, by ID. Adding and removing an image is local to this device:
-/// protocol v2 has no write rule for <c>SceneImage</c> yet (docs/sync-table-inventory.md, "per
-/// field; tombstone; needs a timestamp"), so nothing is queued, exactly as a photo never leaves its
-/// device. Images other devices or the web saved arrive by pull.
+/// images and those with no owner, by ID. A photo taken here waits as a <c>native-scene-image:</c>
+/// row until the device sync uploads it; the server then makes the row that reaches the learner's
+/// other devices (docs/sync-contract.md, "Scene photos"). Removing an image the server may hold
+/// queues <c>sceneImage.delete</c> in the same transaction. A link image added here stays on this
+/// device: protocol v2 has no write rule for <c>SceneImage</c> rows. Images other devices or the
+/// web saved arrive by pull.
 /// </summary>
 public sealed class DeviceSceneImageRows(
-    DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceSceneImageRows> logger)
+    DeviceDatabases databases, IUserScopeProvider scope, ILogger<DeviceSceneImageRows> logger,
+    IDevicePendingWrites? pendingWrites = null, DeviceScenePhotos? photos = null)
     : INativeSceneImageRows, ISceneImageStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
@@ -47,6 +51,9 @@ public sealed class DeviceSceneImageRows(
             """, cancellationToken,
             ("@id", image.Id), ("@url", image.Url), ("@description", image.Description), ("@owner", owner)),
             cancellationToken).ConfigureAwait(false);
+        // A photo to upload is no outbox change: the sync is asked for here instead.
+        if (image.Url?.StartsWith(DeviceScenePhotos.LocalScheme, StringComparison.Ordinal) == true)
+            pendingWrites?.MarkPending(owner);
         return new SceneImage
         {
             Id = image.Id, Url = image.Url, Description = image.Description, UserProfileId = owner
@@ -72,12 +79,16 @@ public sealed class DeviceSceneImageRows(
             await connection.ExecuteAsync(transaction,
                 $"DELETE FROM \"SceneImage\" WHERE (\"UserProfileId\" = @owner OR \"UserProfileId\" IS NULL) AND \"Id\" IN ({placeholders})",
                 cancellationToken, [("@owner", owner), .. args]).ConfigureAwait(false);
+            // A photo not uploaded yet and an unowned row are on no server.
+            foreach (var row in rows.Where(row => row.UserProfileId == owner
+                && row.Url?.StartsWith(DeviceScenePhotos.LocalScheme, StringComparison.Ordinal) != true))
+                await DeviceScenePhotos.EnqueueDeleteAsync(connection, transaction, owner, row.Id, cancellationToken)
+                    .ConfigureAwait(false);
             return rows;
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    // The shared Scene page's calls (ISceneImageStore), for the signed-in learner. Local to this
-    // device, as above.
+    // The shared Scene page's calls (ISceneImageStore), for the signed-in learner, as above.
     async Task<List<SceneImage>> ISceneImageStore.ListAsync() =>
         [.. await ListAsync(_access.ActiveOwner, CancellationToken.None).ConfigureAwait(false)];
 
@@ -138,8 +149,11 @@ public sealed class DeviceSceneImageRows(
         var owner = _access.ActiveOwner;
         try
         {
-            return (await DeleteAsync(owner, [item.Id], () => owner == _access.ActiveOwner, CancellationToken.None)
-                .ConfigureAwait(false)).Count;
+            var removed = await DeleteAsync(owner, [item.Id], () => owner == _access.ActiveOwner, CancellationToken.None)
+                .ConfigureAwait(false);
+            foreach (var row in removed)
+                photos?.DeleteFile(owner, row.Url);
+            return removed.Count;
         }
         catch (SqliteException ex)
         {

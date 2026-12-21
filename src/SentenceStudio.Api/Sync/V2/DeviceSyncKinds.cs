@@ -6,6 +6,7 @@ using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Numbers;
+using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Sync.V2;
 
@@ -53,7 +54,7 @@ public static partial class DeviceSyncEndpoints
 
         foreach (var resource in (word.ResourceIds ?? []).Append(alsoLinkTo).OfType<string>().Distinct(StringComparer.Ordinal))
         {
-            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], cancellationToken) is { } notLinked)
+            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], at, cancellationToken) is { } notLinked)
                 return notLinked;
         }
         return null;
@@ -69,14 +70,16 @@ public static partial class DeviceSyncEndpoints
 
     /// <summary>
     /// A word deleted on a device: hidden, not erased, so its answers and progress stay on the
-    /// server. Its links to the learner's resources and its phrase parts go;
-    /// its minimal pairs are hidden with it. Refused when the word was changed after the delete.
+    /// server (<see cref="HiddenRows.HideWordAsync"/>, as the web's delete hides). Refused when the
+    /// word was changed after the delete.
     /// </summary>
-    private static async Task<Refusal?> DeleteWordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, SyncVocabularyDelete delete, DateTime at, CancellationToken cancellationToken)
+    private static async Task<Refusal?> DeleteWordAsync(ApplicationDbContext db, string owner,
+        SyncVocabularyDelete delete, DateTime at, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(delete.Id))
             return new Refusal("A deleted word needs its ID.");
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
         var (exists, wordOwner, hidden) = await LockRowAsync(connection, transaction, "VocabularyWord", "UserProfileId",
             delete.Id, cancellationToken);
         // Already gone or hidden: the delete is done.
@@ -94,36 +97,7 @@ public static partial class DeviceSyncEndpoints
                 return new Refusal("The word was changed after it was deleted; the later edit is kept.");
         }
 
-        await ExecuteAsync(connection, transaction,
-            """
-            DELETE FROM "ResourceVocabularyMapping" m
-            WHERE m."VocabularyWordId" = @id
-              AND EXISTS (SELECT 1 FROM "LearningResource" r WHERE r."Id" = m."ResourceId" AND r."UserProfileId" = @owner);
-            DELETE FROM "PhraseConstituent" p
-            WHERE p."PhraseWordId" = @id
-               OR (p."ConstituentWordId" = @id AND EXISTS (SELECT 1 FROM "VocabularyWord" w
-                   WHERE w."Id" = p."PhraseWordId" AND w."UserProfileId" = @owner));
-            """, cancellationToken, ("id", delete.Id), ("owner", owner));
-
-        var pairs = new List<string>();
-        await using (var select = new NpgsqlCommand(
-            """
-            SELECT "Id" FROM "MinimalPair"
-            WHERE "UserId" = @owner AND (@id IN ("VocabularyWordAId", "VocabularyWordBId"))
-            FOR UPDATE
-            """, connection, transaction))
-        {
-            select.Parameters.AddWithValue("owner", owner);
-            select.Parameters.AddWithValue("id", delete.Id);
-            await using var reader = await select.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                pairs.Add(reader.GetString(0));
-        }
-        if (pairs.Count > 0)
-            await HideAsync(connection, transaction, owner, DeviceSyncTables.Find("MinimalPair")!, pairs, at,
-                cancellationToken);
-        await HideAsync(connection, transaction, owner, DeviceSyncTables.Find("VocabularyWord")!, [delete.Id], at,
-            cancellationToken);
+        await HiddenRows.HideWordAsync(db, owner, delete.Id, at, cancellationToken);
         return null;
     }
 
@@ -143,14 +117,70 @@ public static partial class DeviceSyncEndpoints
         if ((await HiddenAsync(connection, transaction, "VocabularyWord", [merge.KeeperId, .. merge.MergedIds],
                 cancellationToken)).Count > 0)
             return new Refusal("A deleted word cannot be merged.");
-        var result = await resources.MergeInCallerTransactionAsync(db, merge.KeeperId, merge.MergedIds, owner,
-            cancellationToken);
+        VocabularyMergeResult result;
+        if (merge.Decision is { } decision)
+        {
+            if (Decider(decision.DecidedBy) is not { } decidedBy)
+                return new Refusal("A duplicate decision is the learner's or the AI's.");
+            result = await resources.MergeAndRecordInCallerTransactionAsync(db, merge.KeeperId, merge.MergedIds, owner,
+                decision.TermKey, decision.Meaning, decision.Language, decidedBy, decision.Reason, cancellationToken);
+        }
+        else
+            result = await resources.MergeInCallerTransactionAsync(db, merge.KeeperId, merge.MergedIds, owner,
+                cancellationToken);
         return result.Changed ? null : new Refusal(result.RefusalKey ?? "Vocabulary_MergeRefusedNothingToMove");
     }
 
-    /// <summary>The learner's mark on words, set as the web sets it.</summary>
+    /// <summary>
+    /// Copies of one term kept apart: the web's Keep Apart (<see cref="LearningResourceRepository"/>),
+    /// in this change's serializable transaction. A hidden copy is not the learner's word any more,
+    /// so a set naming one is refused.
+    /// </summary>
+    private static async Task<Refusal?> KeepApartAsync(ApplicationDbContext db, LearningResourceRepository? resources,
+        string owner, SyncVocabularyKeepApart keepApart, CancellationToken cancellationToken)
+    {
+        if (resources is null)
+            return new Refusal("This server cannot keep words apart.");
+        if (Decider(keepApart.DecidedBy) is not { } decidedBy)
+            return new Refusal("A duplicate decision is the learner's or the AI's.");
+        if (keepApart.Copies is not { Count: > 1 } copies || copies.Any(copy => string.IsNullOrWhiteSpace(copy.Id)))
+            return new Refusal("Keeping copies apart needs two or more of them.");
+        if (keepApart.TermKey is { } termKey && (await db.VocabularyWords.AsNoTracking().OwnedBy(owner)
+                .Where(word => copies.Select(copy => copy.Id).Contains(word.Id))
+                .Select(word => word.TargetLanguageTerm).ToListAsync(cancellationToken))
+            .Any(term => VocabularyDuplicatePolicy.NormalizeTargetTerm(term) != termKey))
+            return new Refusal("The copies are not all of the term the device named.");
+        var sets = copies.Select(copy => new VocabularyDuplicateAiSet([copy.Id], copy.Meaning ?? string.Empty,
+            copy.Language)).ToArray();
+        return await resources.KeepApartInCallerTransactionAsync(db, owner, sets, decidedBy, keepApart.Reason,
+                cancellationToken)
+            ? null
+            : new Refusal("The copies are not all the learner's words of one term.");
+    }
+
+    /// <summary>A duplicate decision undone, as the web undoes it, in this change's serializable transaction.</summary>
+    private static async Task<Refusal?> UndoDecisionAsync(ApplicationDbContext db, LearningResourceRepository? resources,
+        string owner, SyncVocabularyUndoDecision undo, CancellationToken cancellationToken)
+    {
+        if (resources is null)
+            return new Refusal("This server cannot undo duplicate decisions.");
+        return await resources.UndoDuplicateDecisionInCallerTransactionAsync(db, undo.DecisionId, owner,
+                cancellationToken)
+            ? null
+            : new Refusal("The decision is not the learner's, is undone already, or its kept word is gone.");
+    }
+
+    private static VocabularyDuplicateDecider? Decider(string? name) =>
+        Enum.TryParse<VocabularyDuplicateDecider>(name, ignoreCase: false, out var decider)
+        && Enum.IsDefined(decider) ? decider : null;
+
+    /// <summary>
+    /// The learner's mark on words, set as the web sets it, at the time the learner made it: a mark
+    /// made after it, elsewhere, stands, and a mark that changes nothing for that reason is refused,
+    /// so the device takes the server's rows.
+    /// </summary>
     private static async Task<Refusal?> MarkWordsAsync(ApplicationDbContext db, string owner, SyncVocabularyMark mark,
-        ILogger logger, CancellationToken cancellationToken)
+        DateTime at, ILogger logger, CancellationToken cancellationToken)
     {
         VocabularyLearnerAction? action = mark.Mark switch
         {
@@ -162,11 +192,17 @@ public static partial class DeviceSyncEndpoints
         if (action is null)
             return new Refusal($"'{mark.Mark}' is not a mark.");
         var result = await VocabularyProgressRepository.ApplyLearnerActionAsync(db, mark.WordIds ?? [], action.Value,
-            owner, logger, cancellationToken);
+            owner, logger, cancellationToken, madeAt: at);
         if (result.RefusalKey is { } key)
             return new Refusal(key);
         await db.SaveChangesAsync(cancellationToken);
-        return null;
+        // Words with a later mark keep it. The refusal brings the server's rows for every word
+        // the mark named back to the device, which would otherwise keep its stale mark on them;
+        // the words it did change stay changed.
+        return result.Superseded > 0
+            ? new Refusal($"{result.Superseded} of these words were marked again after this change; the later mark stands.",
+                KeepWrites: true)
+            : null;
     }
 
     // Resources
@@ -192,17 +228,19 @@ public static partial class DeviceSyncEndpoints
                 return wordRefused;
         }
         return create.LinkWordIds is { Count: > 0 } links
-            ? await LinkAsync(connection, transaction, owner, create.Id, links, cancellationToken)
+            ? await LinkAsync(connection, transaction, owner, create.Id, links, at, cancellationToken)
             : null;
     }
 
     /// <summary>
     /// Links the learner's words to one of their resources, once per pair, under
     /// <see cref="SyncIds.ResourceLink"/> IDs. Never a smart resource (the server fills those) and
-    /// never a deleted word.
+    /// never a deleted word. A pair unlinked later than <paramref name="at"/> stays unlinked
+    /// (<see cref="LaterLinkChangesAsync"/>).
     /// </summary>
     private static async Task<Refusal?> LinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, string resourceId, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken)
+        string owner, string resourceId, IReadOnlyCollection<string> wordIds, DateTime at,
+        CancellationToken cancellationToken)
     {
         if (await LockResourceForLinksAsync(connection, transaction, owner, resourceId, cancellationToken) is { } refused)
             return refused;
@@ -213,6 +251,8 @@ public static partial class DeviceSyncEndpoints
             return new Refusal("A word to link is not this learner's.");
         if ((await HiddenAsync(connection, transaction, "VocabularyWord", words, cancellationToken)).Count > 0)
             return new Refusal("A deleted word cannot be linked.");
+        var later = await LaterLinkChangesAsync(connection, transaction, resourceId, words, at, cancellationToken);
+        var linking = words.Where(word => !later.Contains(word)).ToArray();
         await ExecuteAsync(connection, transaction,
             """
             INSERT INTO "ResourceVocabularyMapping" ("Id", "ResourceId", "VocabularyWordId")
@@ -220,29 +260,90 @@ public static partial class DeviceSyncEndpoints
             WHERE NOT EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" m
                 WHERE m."ResourceId" = @resource AND m."VocabularyWordId" = x.word)
             """, cancellationToken, ("resource", resourceId),
-            ("ids", words.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", words));
-        return null;
+            ("ids", linking.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", linking));
+        await RecordLinkChangesAsync(connection, transaction, resourceId, linking, at, cancellationToken);
+        return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: false);
     }
 
     private static Task<Refusal?> LinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner,
-        SyncResourceLinks links, CancellationToken cancellationToken) =>
-        LinkAsync(connection, transaction, owner, links.ResourceId, links.WordIds ?? [], cancellationToken);
+        SyncResourceLinks links, DateTime at, CancellationToken cancellationToken) =>
+        LinkAsync(connection, transaction, owner, links.ResourceId, links.WordIds ?? [], at, cancellationToken);
 
-    /// <summary>Unlinks words from one of the learner's resources (never a smart resource).</summary>
+    /// <summary>
+    /// Unlinks words from one of the learner's resources (never a smart resource). A pair linked
+    /// again later than <paramref name="at"/> stays linked.
+    /// </summary>
     private static async Task<Refusal?> UnlinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, SyncResourceLinks links, CancellationToken cancellationToken)
+        string owner, SyncResourceLinks links, DateTime at, CancellationToken cancellationToken)
     {
         if (await LockResourceForLinksAsync(connection, transaction, owner, links.ResourceId, cancellationToken)
             is { } refused)
             return refused;
+        var words = (links.WordIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var later = await LaterLinkChangesAsync(connection, transaction, links.ResourceId, words, at, cancellationToken);
+        var unlinking = words.Where(word => !later.Contains(word)).ToArray();
         await ExecuteAsync(connection, transaction,
             """
             DELETE FROM "ResourceVocabularyMapping"
             WHERE "ResourceId" = @resource AND "VocabularyWordId" = ANY(@words)
-            """, cancellationToken, ("resource", links.ResourceId),
-            ("words", (links.WordIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).ToArray()));
-        return null;
+            """, cancellationToken, ("resource", links.ResourceId), ("words", unlinking));
+        await RecordLinkChangesAsync(connection, transaction, links.ResourceId, unlinking, at, cancellationToken);
+        return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: true);
     }
+
+    /// <summary>
+    /// The words whose link to the resource was made or removed after <paramref name="at"/>: by a
+    /// device (its time, recorded below) or by the web, the API or Sam (the server's time, recorded
+    /// by the AddSyncChangeTimeTriggers trigger). The resource is locked, so the times cannot move
+    /// meanwhile.
+    /// </summary>
+    private static async Task<HashSet<string>> LaterLinkChangesAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string resourceId, IReadOnlyCollection<string> words, DateTime at,
+        CancellationToken cancellationToken)
+    {
+        var later = new HashSet<string>(StringComparer.Ordinal);
+        if (words.Count == 0)
+            return later;
+        await using var select = new NpgsqlCommand(
+            """
+            SELECT "RowId" FROM "SyncFieldTime"
+            WHERE "TableName" = 'ResourceVocabularyMapping' AND "ColumnName" = 'Linked'
+              AND "RowId" = ANY(@keys) AND "ChangedAt" > @at
+            """, connection, transaction);
+        select.Parameters.AddWithValue("keys", words.Select(word => LinkKey(resourceId, word)).ToArray());
+        select.Parameters.Add(TimeParameter("at", "timestamp with time zone", at));
+        await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+        var prefix = resourceId + "/";
+        while (await reader.ReadAsync(cancellationToken))
+            later.Add(reader.GetString(0)[prefix.Length..]);
+        return later;
+    }
+
+    /// <summary>When each pair was last linked or unlinked by a device: the later of the two times kept.</summary>
+    private static Task RecordLinkChangesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string resourceId, IReadOnlyCollection<string> words, DateTime at, CancellationToken cancellationToken) =>
+        words.Count == 0
+            ? Task.CompletedTask
+            : ExecuteAsync(connection, transaction,
+                """
+                INSERT INTO "SyncFieldTime" AS f ("TableName", "RowId", "ColumnName", "ChangedAt")
+                SELECT 'ResourceVocabularyMapping', k, 'Linked', @at FROM unnest(@keys) AS k
+                ON CONFLICT ("TableName", "RowId", "ColumnName")
+                DO UPDATE SET "ChangedAt" = GREATEST(f."ChangedAt", excluded."ChangedAt")
+                """, cancellationToken, ("keys", words.Select(word => LinkKey(resourceId, word)).ToArray()),
+                ("at", TimeParameter("at", "timestamp with time zone", at)));
+
+    /// <summary>The key a link's time is kept under; the trigger of AddSyncChangeTimeTriggers builds the same.</summary>
+    private static string LinkKey(string resourceId, string wordId) => resourceId + "/" + wordId;
+
+    /// <summary>
+    /// Some pairs were changed later than this change: they keep the later state, the rest of the
+    /// change stays applied, and the device takes the server's links for every pair it named.
+    /// </summary>
+    private static Refusal LaterLinkChangeRefusal(int count, bool linked) => new(
+        $"{count} of these words were {(linked ? "linked again" : "unlinked")} after this change; the later change is kept.",
+        KeepWrites: true);
 
     /// <summary>
     /// Locks the resource whose links change, so two changes to one resource's links take turns
@@ -624,7 +725,9 @@ public static partial class DeviceSyncEndpoints
 
     /// <summary>
     /// The row's reference columns point at the learner's own rows: a reference to another
-    /// learner's row, or to none, refuses the change.
+    /// learner's row, or to none, refuses the change. Unless the learner deleted the row it points
+    /// at, the refusal keeps the device's row (<see cref="Refusal.KeepDeviceRow"/>): the parent may
+    /// not have reached the server yet, and whether another learner holds that ID is not told.
     /// </summary>
     private static async Task<Refusal?> ReferenceRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string owner, IReadOnlyList<DeviceSyncTables.Reference>? references, JsonElement fields,
@@ -637,9 +740,27 @@ public static partial class DeviceSyncEndpoints
             if (value.ValueKind != JsonValueKind.String
                 || !await OwnsAllAsync(connection, transaction, owner, reference.Table, [value.GetString()!],
                     cancellationToken))
-                return new Refusal($"{reference.Column} does not name one of this learner's {reference.Table} rows.");
+                return new Refusal($"{reference.Column} does not name one of this learner's {reference.Table} rows.",
+                    KeepDeviceRow: value.ValueKind == JsonValueKind.String
+                        && !await DeletedByAsync(connection, transaction, owner, reference.Table, value.GetString()!,
+                            cancellationToken));
         }
         return null;
+    }
+
+    /// <summary>Whether the newest deletion of the row (the deletion log, AddSyncDeletionLog) was this learner's.</summary>
+    private static async Task<bool> DeletedByAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, string tableName, string id, CancellationToken cancellationToken)
+    {
+        await using var select = new NpgsqlCommand(
+            """
+            SELECT "OwnerId" FROM "SyncDeletion"
+            WHERE "TableName" = @table AND "RowId" = @id ORDER BY "Id" DESC LIMIT 1
+            """, connection, transaction);
+        select.Parameters.AddWithValue("table", tableName);
+        select.Parameters.AddWithValue("id", id);
+        return await select.ExecuteScalarAsync(cancellationToken) is string deletedFor
+            && string.Equals(deletedFor, owner, StringComparison.Ordinal);
     }
 
     private static async Task<bool> OwnsAllAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
@@ -709,13 +830,15 @@ public static partial class DeviceSyncEndpoints
         IReadOnlyList<(string Column, string Value)>? Where = null,
         (string Column, string Table, string Of, string Value)? Within = null);
 
-    private static List<RowsTarget>? TryReadRowsTargets(SyncPushedChange change)
+    private static List<RowsTarget>? TryReadRowsTargets(SyncPushedChange change, string owner)
     {
         static DeviceSyncTables.Table T(string name) => DeviceSyncTables.Find(name)!;
         static RowsTarget Word(string id) => new(T("VocabularyWord"), id);
         static RowsTarget Link(string resource, string word) =>
             new(T("ResourceVocabularyMapping"), SyncIds.ResourceLink(resource, word));
         static bool Ok(string? id) => !string.IsNullOrWhiteSpace(id);
+        RowsTarget Decision(VocabularyDuplicateDecisionKind kind, string termKey, IEnumerable<string> copies) =>
+            new(T("VocabularyDuplicateDecision"), SyncIds.VocabularyDuplicateDecision(owner, kind, termKey, copies));
         static IEnumerable<RowsTarget> MergedRows(string word) =>
         [
             Word(word),
@@ -747,7 +870,7 @@ public static partial class DeviceSyncEndpoints
                         ? [Word(updated)] : null;
                 case SyncChangeKinds.VocabularyDelete:
                     // A refused delete gives the device back the word and what its delete removed or hid
-                    // there: its resource links and its minimal pairs.
+                    // there: its resource links, minimal pairs, phrase parts, progress and sentences.
                     return change.Data.Deserialize<SyncVocabularyDelete>(Json) is { Id: { Length: > 0 } deleted }
                         ?
                         [
@@ -755,15 +878,57 @@ public static partial class DeviceSyncEndpoints
                             new RowsTarget(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", deleted)]),
                             new RowsTarget(T("MinimalPair"), null, [("VocabularyWordAId", deleted)]),
                             new RowsTarget(T("MinimalPair"), null, [("VocabularyWordBId", deleted)]),
+                            new RowsTarget(T("PhraseConstituent"), null, [("PhraseWordId", deleted)]),
+                            new RowsTarget(T("PhraseConstituent"), null, [("ConstituentWordId", deleted)]),
+                            new RowsTarget(T("VocabularyProgress"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("ExampleSentence"), null, [("VocabularyWordId", deleted)]),
                         ]
                         : null;
                 case SyncChangeKinds.VocabularyMerge:
+                {
                     // A refused merge gives the device back every word it names and what the device's
                     // merge moved or removed for them: links, sentences, pairs and their answers,
-                    // phrase parts, progress and its answers.
-                    return change.Data.Deserialize<SyncVocabularyMerge>(Json) is { } merge
-                        ? [.. new[] { merge.KeeperId }.Concat(merge.MergedIds ?? []).Where(Ok).Distinct(StringComparer.Ordinal)
-                            .SelectMany(MergedRows)]
+                    // phrase parts, progress and its answers; and, for a recorded merge, its decision.
+                    if (change.Data.Deserialize<SyncVocabularyMerge>(Json) is not { } merge)
+                        return null;
+                    var named = new[] { merge.KeeperId }.Concat(merge.MergedIds ?? []).Where(Ok)
+                        .Distinct(StringComparer.Ordinal).ToList();
+                    return
+                    [
+                        .. named.SelectMany(MergedRows),
+                        .. merge.Decision is { TermKey: { Length: > 0 } mergedTerm } && named.Count > 1
+                            ? [Decision(VocabularyDuplicateDecisionKind.Merged, mergedTerm, named)]
+                            : Array.Empty<RowsTarget>(),
+                    ];
+                }
+                case SyncChangeKinds.VocabularyKeepApart:
+                {
+                    // A refused Keep Apart gives the device back its copies (their meanings) and its decision.
+                    if (change.Data.Deserialize<SyncVocabularyKeepApart>(Json) is not { } keepApart)
+                        return null;
+                    var copies = (keepApart.Copies ?? []).Select(copy => copy.Id).Where(Ok)
+                        .Distinct(StringComparer.Ordinal).ToList();
+                    return
+                    [
+                        .. copies.Select(Word),
+                        .. keepApart.TermKey is { Length: > 0 } keptTerm && copies.Count > 1
+                            ? [Decision(VocabularyDuplicateDecisionKind.KeptApart, keptTerm, copies)]
+                            : Array.Empty<RowsTarget>(),
+                    ];
+                }
+                case SyncChangeKinds.VocabularyUndoDecision:
+                    // A refused Undo gives the device back the decision, and the words its undo changed or
+                    // brought back with their links.
+                    return change.Data.Deserialize<SyncVocabularyUndoDecision>(Json) is { DecisionId: { Length: > 0 } undone } undo
+                        ?
+                        [
+                            new RowsTarget(T("VocabularyDuplicateDecision"), undone),
+                            .. (undo.WordIds ?? []).Where(Ok).Distinct(StringComparer.Ordinal).SelectMany(word => new[]
+                            {
+                                Word(word),
+                                new RowsTarget(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", word)]),
+                            }),
+                        ]
                         : null;
                 case SyncChangeKinds.VocabularyMark:
                     return change.Data.Deserialize<SyncVocabularyMark>(Json) is { } mark

@@ -32,6 +32,9 @@
     <!-- The scratch PostgreSQL harness of the API tests, shared rather than copied. -->
     <Compile Include="..\SentenceStudio.Api.Tests\AppOperations\ApplicationOperationPostgresHarness.cs"
              Link="ApplicationOperationPostgresHarness.cs" />
+    <!-- The API tests' scene photo store, as the server's photo storage. -->
+    <Compile Include="..\SentenceStudio.Api.Tests\Media\InMemoryScenePhotoStore.cs"
+             Link="InMemoryScenePhotoStore.cs" />
   </ItemGroup>
 
 </Project>

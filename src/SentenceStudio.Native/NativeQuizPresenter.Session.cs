@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Net.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Contracts.Plans;
@@ -551,6 +550,7 @@ public sealed partial class NativeQuizPresenter
             ElapsedTicks = _clock.Elapsed.Ticks,
             SentenceSubmissionId = _sentenceSubmissionId,
             SentenceSourceInput = _sentenceInput,
+            SentenceSubmittedOn = _sentenceSubmittedOn,
             SentenceResults = _sentenceResults,
             SentenceCreditApplied = _sentenceCreditApplied
         };

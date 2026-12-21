@@ -5,7 +5,11 @@ using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
 
-public enum NativeSyncOutcome { Confirmed, Offline, Unconfirmed }
+/// <summary>
+/// How a sync ended. <see cref="DownloadFailed"/> is a failure too: the server answered this
+/// sync's upload, then bringing its changes down failed (DeviceSyncFailure).
+/// </summary>
+public enum NativeSyncOutcome { Confirmed, Offline, Unconfirmed, DownloadFailed }
 
 /// <summary>
 /// A completed TriggerSyncAsync task is not a success receipt: the current SyncService

@@ -146,14 +146,27 @@ public sealed partial class IdentityAuthService : IAuthService
                 .TryGetAsync(ExpiresKey, SecureStorageAccess.NoInteraction).ConfigureAwait(false);
             var storedExpiresStr = storedExpiresResult.IsFound ? storedExpiresResult.Value : null;
 
-            if (!string.IsNullOrEmpty(storedJwt) && !string.IsNullOrEmpty(storedExpiresStr)
-                && DateTimeOffset.TryParse(storedExpiresStr, out var storedExpires)
-                && storedExpires > DateTimeOffset.UtcNow.AddMinutes(2))
+            var storedExpires = DateTimeOffset.MinValue;
+            var storedJwtValid = !string.IsNullOrEmpty(storedJwt) && !string.IsNullOrEmpty(storedExpiresStr)
+                && DateTimeOffset.TryParse(storedExpiresStr, out storedExpires)
+                && storedExpires > DateTimeOffset.UtcNow.AddMinutes(2);
+            if (storedJwtValid && ActiveLearner() is null)
+            {
+                // A reinstall keeps the keychain but not the preferences, so the token outlives the
+                // active learner. Restoring it alone would leave the app signed in for nobody: no
+                // sync, onboarding. The refresh below resolves the learner from the server's answer,
+                // as a sign-in does, and starts the first sync.
+                _logger.LogInformation(
+                    "Stored session has no active learner on this device; resolving it from the server.");
+                storedJwtValid = false;
+            }
+
+            if (storedJwtValid && storedJwt is { } jwt)
             {
                 // Stored JWT is still valid with comfortable margin — restore without network
-                _cachedToken = storedJwt;
+                _cachedToken = jwt;
                 _cachedExpires = storedExpires;
-                _cachedUserName = ExtractUserNameFromJwt(storedJwt);
+                _cachedUserName = ExtractUserNameFromJwt(jwt);
 
                 // Apply saved locale if active_profile_id is set
                 await ApplyLocaleFromActiveProfileAsync();
@@ -182,6 +195,12 @@ public sealed partial class IdentityAuthService : IAuthService
             {
                 await _refreshLock.WaitAsync();
                 lockAcquired = true;
+
+                // Another caller may have refreshed while this one waited: the refresh token read
+                // above was rotated by it, so sending it again would be refused.
+                if (IsSignedIn && _cachedToken is { } refreshed
+                    && ActiveLearner() is { } learner && TokenMatchesOwner(refreshed, learner))
+                    return new AuthResult(refreshed, _cachedUserName, _cachedExpires);
 
                 if (_inflightRefresh is not null)
                 {
@@ -388,6 +407,17 @@ public sealed partial class IdentityAuthService : IAuthService
                 ex.GetType().Name);
             return new(AuthPasswordRecoveryOutcome.TransportFailure);
         }
+    }
+
+    /// <summary>
+    /// This device's active learner (<see cref="ActiveProfile.PreferenceKey"/>, set from the server's
+    /// sign-in or refresh answer), or null when there is none. A pointer at another account than the
+    /// token's is not mended here: the heads refuse that mix (NativeAuthPresenter).
+    /// </summary>
+    private string? ActiveLearner()
+    {
+        var active = _preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
+        return string.IsNullOrWhiteSpace(active) ? null : active;
     }
 
     private static bool TokenMatchesOwner(string token, string owner)
@@ -793,17 +823,17 @@ public sealed partial class IdentityAuthService : IAuthService
                     try
                     {
                         await _syncService.TriggerSyncAsync();
-                        _logger.LogInformation("[CoreSync] Post-login sync completed");
+                        _logger.LogInformation("[Sync] Post-login sync completed");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogWarning(ex, "[CoreSync] Post-login sync failed");
+                        _logger.LogWarning(ex, "[Sync] Post-login sync failed");
                     }
                 });
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "[CoreSync] Failed to start post-login sync");
+                _logger.LogWarning(ex, "[Sync] Failed to start post-login sync");
             }
         }
     }

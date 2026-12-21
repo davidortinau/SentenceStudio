@@ -581,17 +581,9 @@
     <value>이메일 주소</value>
     <comment>Profile: Email placeholder</comment>
   </data>
-  <data name="Profile_LanguageSettings" xml:space="preserve">
-    <value>언어 설정</value>
-    <comment>Profile: Language settings section</comment>
-  </data>
   <data name="Profile_NativeLanguage" xml:space="preserve">
     <value>모국어</value>
     <comment>Profile: Native language label</comment>
-  </data>
-  <data name="Profile_TargetLanguage" xml:space="preserve">
-    <value>학습 언어</value>
-    <comment>Profile: Target language label</comment>
   </data>
   <data name="Profile_SaveProfile" xml:space="preserve">
     <value>프로필 저장</value>
@@ -733,10 +725,6 @@
     <value>이메일 주소는 웹 앱에서 변경할 수 있습니다.</value>
     <comment>Native Profile: email is shown read-only; Save does not change it</comment>
   </data>
-  <data name="NativeProfile_AccountActionUnavailable" xml:space="preserve">
-    <value>여기에서는 비밀번호 변경과 계정 삭제를 사용할 수 없습니다. 계정은 변경되지 않습니다.</value>
-    <comment>Native Profile: disabled account operations</comment>
-  </data>
   <data name="Common_Refresh" xml:space="preserve">
     <value>새로고침</value>
     <comment>Common: refresh action</comment>
@@ -845,21 +833,9 @@
     <value>환영합니다</value>
     <comment>Dashboard: welcome header</comment>
   </data>
-  <data name="Dashboard_WelcomeGreeting" xml:space="preserve">
-    <value>환영합니다, {0}님!</value>
-    <comment>Dashboard: personalized welcome. {0}=name</comment>
-  </data>
-  <data name="Dashboard_Mode" xml:space="preserve">
-    <value>대시보드 모드</value>
-    <comment>Dashboard: aria label for mode toggle</comment>
-  </data>
   <data name="Dashboard_TodaysPlan" xml:space="preserve">
     <value>오늘의 계획</value>
     <comment>Dashboard: today's plan mode</comment>
-  </data>
-  <data name="Dashboard_ChooseMyOwn" xml:space="preserve">
-    <value>직접 선택</value>
-    <comment>Dashboard: choose own mode</comment>
   </data>
   <data name="Dashboard_RegeneratePlan" xml:space="preserve">
     <value>계획 다시 생성</value>
@@ -921,77 +897,9 @@
     <value>스타터 자료를 만드는 중 문제가 발생했습니다. 다시 시도해 주세요.</value>
     <comment>Dashboard: starter generic error</comment>
   </data>
-  <data name="Dashboard_StarterUnavailable" xml:space="preserve">
-    <value>아직 {0} 스타터 팩이 없습니다. “자료 추가”를 눌러 직접 만들어 보세요.</value>
-    <comment>Dashboard: no starter pack for the learner's target language. {0}=language</comment>
-  </data>
   <data name="Dashboard_DayStreak" xml:space="preserve">
     <value>{0}일 연속</value>
     <comment>Dashboard: current streak badge. {0}=days</comment>
-  </data>
-  <data name="Dashboard_DoingWellWith" xml:space="preserve">
-    <value>잘하고 있는 항목:</value>
-    <comment>Dashboard insight: heading for tags answered at 60% accuracy or better, beside "Struggling with:" and "New to you:".</comment>
-  </data>
-  <data name="Dashboard_BestStreak" xml:space="preserve">
-    <value>최고: {0}일</value>
-    <comment>Dashboard: longest streak. {0}=days</comment>
-  </data>
-  <data name="Dashboard_TodaysProgress" xml:space="preserve">
-    <value>오늘의 진행 상황</value>
-    <comment>Dashboard: progress section header</comment>
-  </data>
-  <data name="Dashboard_ProgressCounts" xml:space="preserve">
-    <value>활동 {0} / {1} · {2} / {3}분</value>
-    <comment>Dashboard: activities and minutes progress</comment>
-  </data>
-  <data name="Dashboard_TodaysInsight" xml:space="preserve">
-    <value>오늘의 학습 인사이트</value>
-    <comment>Dashboard: insight panel header</comment>
-  </data>
-  <data name="Dashboard_InsightCollapsed" xml:space="preserve">
-    <value>접힘</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightExpanded" xml:space="preserve">
-    <value>펼침</value>
-    <comment>Dashboard: study insight accessibility state</comment>
-  </data>
-  <data name="Dashboard_InsightNew" xml:space="preserve">
-    <value>신규</value>
-    <comment>Dashboard: insight new count label</comment>
-  </data>
-  <data name="Dashboard_InsightReview" xml:space="preserve">
-    <value>복습</value>
-    <comment>Dashboard: insight review count label</comment>
-  </data>
-  <data name="Dashboard_InsightTotalDue" xml:space="preserve">
-    <value>전체 예정</value>
-    <comment>Dashboard: insight total due label</comment>
-  </data>
-  <data name="Dashboard_InsightMastery" xml:space="preserve">
-    <value>숙련도 {0}%</value>
-    <comment>Dashboard: mastery percent. {0}=percent</comment>
-  </data>
-  <data name="Dashboard_StrugglingWith" xml:space="preserve">
-    <value>어려워하는 항목:</value>
-    <comment>Dashboard: struggling tags label</comment>
-  </data>
-  <data name="Dashboard_NewToYou" xml:space="preserve">
-    <value>새로운 항목:</value>
-    <comment>Dashboard: new tags label</comment>
-  </data>
-  <data name="Dashboard_WordsToReview" xml:space="preserve">
-    <value>복습할 단어: {0}</value>
-    <comment>Dashboard: words to review. {0}=list</comment>
-  </data>
-  <data name="Dashboard_WordsToDiscover" xml:space="preserve">
-    <value>새로 배울 단어: {0}</value>
-    <comment>Dashboard: words to discover. {0}=list</comment>
-  </data>
-  <data name="Dashboard_FocusAreas" xml:space="preserve">
-    <value>집중 영역</value>
-    <comment>Dashboard: focus areas header</comment>
   </data>
   <data name="Dashboard_NoPlanYet" xml:space="preserve">
     <value>아직 오늘의 계획이 없습니다.</value>
@@ -1033,50 +941,6 @@
     <value>활동</value>
     <comment>Dashboard: activities section header</comment>
   </data>
-  <data name="Dashboard_ShowLess" xml:space="preserve">
-    <value>접기</value>
-    <comment>Dashboard: collapse activities</comment>
-  </data>
-  <data name="Dashboard_SeeAll" xml:space="preserve">
-    <value>모두 보기</value>
-    <comment>Dashboard: expand activities</comment>
-  </data>
-  <data name="Dashboard_VocabularyHeader" xml:space="preserve">
-    <value>어휘</value>
-    <comment>Dashboard: vocabulary section header</comment>
-  </data>
-  <data name="Dashboard_VocabNew" xml:space="preserve">
-    <value>신규</value>
-    <comment>Dashboard: vocab status New</comment>
-  </data>
-  <data name="Dashboard_VocabNewTooltip" xml:space="preserve">
-    <value>아직 연습을 시작하지 않은 단어</value>
-    <comment>Dashboard: tooltip clarifying the New vocab count</comment>
-  </data>
-  <data name="Dashboard_VocabLearning" xml:space="preserve">
-    <value>학습 중</value>
-    <comment>Dashboard: vocab status Learning</comment>
-  </data>
-  <data name="Dashboard_VocabReview" xml:space="preserve">
-    <value>복습</value>
-    <comment>Dashboard: vocab status Review</comment>
-  </data>
-  <data name="Dashboard_VocabKnown" xml:space="preserve">
-    <value>습득</value>
-    <comment>Dashboard: vocab status Known</comment>
-  </data>
-  <data name="Dashboard_TotalWordsLabel" xml:space="preserve">
-    <value>전체 단어:</value>
-    <comment>Dashboard: total words label</comment>
-  </data>
-  <data name="Dashboard_WeeklyAccuracyLabel" xml:space="preserve">
-    <value>7일 정확도:</value>
-    <comment>Dashboard: weekly accuracy label</comment>
-  </data>
-  <data name="Dashboard_NoVocabData" xml:space="preserve">
-    <value>아직 어휘 데이터가 없습니다. 연습을 시작하세요!</value>
-    <comment>Dashboard: empty vocab state</comment>
-  </data>
   <data name="NativeDashboard_NumbersUnavailable" xml:space="preserve">
     <value>숫자 숙련도를 불러오지 못했습니다. 설정에서 지금 동기화를 눌러 다시 불러오세요.</value>
   </data>
@@ -1091,18 +955,6 @@
   </data>
   <data name="NativeDashboard_SelectionUnavailable" xml:space="preserve">
     <value>선택한 학습 자료나 기술을 사용할 수 없습니다. 다시 선택해 주세요.</value>
-  </data>
-  <data name="Dashboard_EstimateMinutes" xml:space="preserve">
-    <value>약 {0}분</value>
-    <comment>Dashboard: estimated minutes for item</comment>
-  </data>
-  <data name="Dashboard_SpentOfEstimate" xml:space="preserve">
-    <value>{0} / {1}분</value>
-    <comment>Dashboard: spent of estimate minutes</comment>
-  </data>
-  <data name="Dashboard_VocabDueCount" xml:space="preserve">
-    <value>단어 {0}개</value>
-    <comment>Dashboard: vocab due count for plan item</comment>
   </data>
   <data name="Activity_Conversation" xml:space="preserve">
     <value>회화</value>
@@ -2309,9 +2161,6 @@
   </data>
   <data name="NativeResources_LanguageFilter" xml:space="preserve">
     <value>언어</value>
-  </data>
-  <data name="NativeResources_Unavailable" xml:space="preserve">
-    <value>없음</value>
   </data>
   <data name="NativeResources_Untitled" xml:space="preserve">
     <value>제목 없는 리소스</value>
@@ -4413,9 +4262,9 @@
     <value>API 기본 URL</value>
     <comment>API base URL label</comment>
   </data>
-  <data name="DebugHealth_CoreSync" xml:space="preserve">
-    <value>CoreSync</value>
-    <comment>CoreSync section title</comment>
+  <data name="DebugHealth_Sync" xml:space="preserve">
+    <value>동기화</value>
+    <comment>Sync section title</comment>
   </data>
   <data name="DebugHealth_SyncServiceRegistered" xml:space="preserve">
     <value>동기화 서비스 등록됨</value>
@@ -6673,6 +6522,40 @@
   <data name="NativeNotice_SyncFailedServer" xml:space="preserve">
     <value>동기화하지 못했습니다. 서버가 응답하지 않습니다.</value>
   </data>
+  <data name="NativeNotice_SyncOfflineNothingWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 동기화를 기다리는 변경 사항이 없습니다.</value>
+  </data>
+  <data name="NativeNotice_SyncOfflineOneWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 변경 사항 {0}건이 대기 중이며, 다시 연결되면 동기화됩니다.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncOfflineManyWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 이 기기가 오프라인 상태입니다. 변경 사항 {0}건이 대기 중이며, 다시 연결되면 동기화됩니다.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncServerNothingWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 서버가 응답하지 않습니다. 동기화를 기다리는 변경 사항이 없습니다.</value>
+  </data>
+  <data name="NativeNotice_SyncServerOneWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 {0}건이 대기 중이며, 서버가 응답하면 동기화됩니다.</value>
+    <comment>{0} is 1, the number of changes waiting</comment>
+  </data>
+  <data name="NativeNotice_SyncServerManyWaiting" xml:space="preserve">
+    <value>동기화하지 못했습니다. 서버가 응답하지 않습니다. 변경 사항 {0}건이 대기 중이며, 서버가 응답하면 동기화됩니다.</value>
+    <comment>{0} is the number of changes waiting (2 or more)</comment>
+  </data>
+  <data name="NativeNotice_SyncNotArriving" xml:space="preserve">
+    <value>서버에서 최신 변경 사항을 받아오지 못했습니다. 다른 기기에서 한 변경 사항이 아직 여기에 표시되지 않을 수 있습니다.</value>
+  </data>
+  <data name="NativeNotice_SyncNotArrivingOffline" xml:space="preserve">
+    <value>최신 변경 사항을 받아오지 못했습니다. 이 기기가 오프라인 상태입니다. 다른 기기에서 한 변경 사항이 아직 여기에 표시되지 않을 수 있습니다.</value>
+  </data>
+  <data name="NativeNotice_SyncSentTitle" xml:space="preserve">
+    <value>변경 사항 전송됨</value>
+  </data>
+  <data name="NativeNotice_SyncSentBody" xml:space="preserve">
+    <value>변경 사항이 서버에 전달되었습니다. 앱이 계속 동기화를 마치려고 시도합니다.</value>
+  </data>
   <data name="NativeCommon_ConnectionInterrupted" xml:space="preserve">
     <value>불러오는 중에 연결이 끊겼습니다. 다시 시도를 눌러 다시 불러오세요.</value>
   </data>
@@ -6681,21 +6564,6 @@
   </data>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>바로 연습을 시작할 수 있도록 학습 언어의 자주 쓰는 어휘로 시작용 학습 자료를 만듭니다.</value>
-  </data>
-  <data name="NativeDashboard_NumbersMastery" xml:space="preserve">
-    <value>숫자 숙달도</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyTitle" xml:space="preserve">
-    <value>한국어 숫자 학습 시작하기</value>
-  </data>
-  <data name="NativeDashboard_NumbersEmptyDescription" xml:space="preserve">
-    <value>첫 학습을 완료하면 시간, 나이, 세기 연습을 시작할 수 있습니다.</value>
-  </data>
-  <data name="NativeDashboard_NumbersDue" xml:space="preserve">
-    <value>{0}개 복습 예정</value>
-  </data>
-  <data name="NativeDashboard_NumbersCorrect" xml:space="preserve">
-    <value>{0}/{1}개 정답</value>
   </data>
   <data name="Dashboard_PreviewPlanVocabulary" xml:space="preserve">
     <value>계획 어휘 미리 보기</value>
@@ -8270,6 +8138,9 @@
   <data name="Study_LaunchUnavailable" xml:space="preserve">
     <value>이 활동을 시작할 수 없습니다. 다시 시도하세요.</value>
   </data>
+  <data name="Study_StudyThisNotOffered" xml:space="preserve">
+    <value>지금 공부하는 언어가 아니어서 자율 학습 선택을 그대로 두었습니다.</value>
+  </data>
   <data name="Study_CountsUnavailable" xml:space="preserve">
     <value>단어 수를 불러올 수 없습니다.</value>
   </data>
@@ -8469,5 +8340,50 @@
   <data name="Dashboard_StartLanguageDescription" xml:space="preserve">
     <value>아직 {0} 학습 자료가 없습니다. 시작 세트를 만들어 드리거나 직접 추가할 수 있습니다.</value>
     <comment>{0} is a language name</comment>
+  </data>
+  <data name="Import_RetrySignIn" xml:space="preserve">
+    <value>가져오기를 다시 시도하려면 먼저 로그인하세요.</value>
+  </data>
+  <data name="Onboarding_StarterContentFailed" xml:space="preserve">
+    <value>시작 콘텐츠를 만들지 못했습니다. 나중에 설정할 수 있어요.</value>
+  </data>
+  <data name="NativeNotice_View" xml:space="preserve">
+    <value>보기</value>
+  </data>
+  <data name="NativeCommon_Unavailable" xml:space="preserve">
+    <value>사용할 수 없음</value>
+  </data>
+  <data name="Conversation_History" xml:space="preserve">
+    <value>지난 대화</value>
+  </data>
+  <data name="Conversation_HistoryEmpty" xml:space="preserve">
+    <value>이 언어로 나눈 지난 대화가 아직 없어요. 메시지를 보내면 대화가 저장돼요.</value>
+  </data>
+  <data name="Conversation_HistoryLoadFailed" xml:space="preserve">
+    <value>지난 대화를 불러오지 못했어요. 다시 시도해 주세요.</value>
+  </data>
+  <data name="Conversation_HistoryCurrent" xml:space="preserve">
+    <value>지금 보는 대화</value>
+  </data>
+  <data name="Conversation_MessageCount" xml:space="preserve">
+    <value>메시지 {0}개</value>
+  </data>
+  <data name="Conversation_SaveFailed" xml:space="preserve">
+    <value>이 대화를 저장하지 못했어요. 메시지는 그대로 있고 다음 메시지를 보낼 때 다시 저장돼요.</value>
+  </data>
+  <data name="Conversation_ResumeFailed" xml:space="preserve">
+    <value>그 대화를 열지 못했어요. 다른 기기에서 삭제되었을 수 있어요.</value>
+  </data>
+  <data name="Conversation_DeleteConfirm" xml:space="preserve">
+    <value>이 대화를 삭제할까요? 모든 기기에서 삭제돼요.</value>
+  </data>
+  <data name="Conversation_DeleteFailed" xml:space="preserve">
+    <value>대화를 삭제하지 못했어요. 다시 시도해 주세요.</value>
+  </data>
+  <data name="Conversation_DeleteNamed" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="Conversation_ResumeNamed" xml:space="preserve">
+    <value>{0} 이어서 하기</value>
   </data>
 </root>

@@ -1,7 +1,5 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using CoreSync;
-using CoreSync.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -1088,42 +1086,6 @@ public sealed class VocabularyWordCleanupTests
         Assert.Equal(NativeVocabularyMergeResult.None, await store.MergeOwnedVocabularyDuplicatesAsync(
             UserA, "dup-a-2", ["dup-a-1"], default));
         Assert.Equal(1, (await RowsAsync(fixture, "dup-a-1")).Words);
-    }
-
-    [Fact]
-    public async Task Delete_IsTrackedForSyncWithItsCascadedRows()
-    {
-        using var fixture = new NativeSliceFixture();
-        await fixture.SeedAsync(UserA, known: true);
-        await fixture.SeedAsync(UserB, known: true);
-        await AddHistoryAndExampleAsync(fixture, UserA, 0);
-        var sync = new SqliteSyncProvider(new SqliteSyncConfigurationBuilder(
-                $"Data Source={fixture.DatabasePath}").ConfigureSyncTables().Build(),
-            ProviderMode.Local);
-        await sync.ApplyProvisionAsync();
-        // A server that has already received everything (its anchor is the current version).
-        var server = Guid.NewGuid();
-        var initial = await sync.GetChangesAsync(server);
-        await sync.SaveVersionForStoreAsync(server, initial.SourceAnchor.Version);
-        fixture.Activate(UserA);
-        var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
-        var wordA = fixture.WordId(UserA, 0);
-
-        Assert.Equal(NativeVocabularyDeleteStatus.Deleted,
-            await store.DeleteOwnedVocabularyAsync(UserA, wordA, default));
-
-        var changes = await sync.GetChangesAsync(server);
-        var deletes = changes.Items.Where(item => item.ChangeType == ChangeType.Delete)
-            .Select(item => (item.TableName, Id: item.Values["Id"].Value?.ToString()))
-            .ToHashSet();
-        Assert.Contains(("VocabularyWord", wordA), deletes);
-        Assert.Contains(("ResourceVocabularyMapping", $"mapping-{UserA}-0"), deletes);
-        Assert.Contains(("VocabularyProgress", $"progress-{UserA}-0"), deletes);
-        Assert.Contains(("VocabularyLearningContext", $"context-{UserA}-0"), deletes);
-        Assert.Contains(("ExampleSentence", $"example-{UserA}-0"), deletes);
-        // Nothing of the other owner's changed.
-        Assert.DoesNotContain(changes.Items, item =>
-            item.Values.Values.Any(value => value.Value?.ToString()?.Contains(UserB) == true));
     }
 
     // Review 2026-11-05: AI example sentences carry the owner's UserProfileId and no resource.

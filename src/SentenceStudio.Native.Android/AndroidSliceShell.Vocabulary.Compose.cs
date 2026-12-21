@@ -25,16 +25,29 @@ internal sealed partial class AndroidSliceShell
 
     private (byte[] Source, Bitmap? Bitmap) _vocabularyPhoto;
 
-    private ComposableNode RenderVocabulary(AndroidVisualPalette palette)
+    private ComposableNode RenderVocabulary(AndroidVisualPalette palette) =>
+        VocabularyDetail(palette) ?? VocabularyList(palette);
+
+    /// <summary>
+    /// What opens above the list: Recent lookups, the word editor, or the duplicate page (as on
+    /// iOS; Back returns to the list). Beside the list in the Library split view; null when none is open.
+    /// </summary>
+    private ComposableNode? VocabularyDetail(AndroidVisualPalette palette)
     {
         var vocabulary = _vocabulary;
         if (IsRecentLookupsShown)
             return RecentLookupsPage(palette);
         if (vocabulary is { IsFormOpen: true })
             return VocabularyWordPage(vocabulary, palette);
-        // The duplicate page over the list (as on iOS); Back returns to the list.
         if (vocabulary?.DuplicatePanel is { } duplicates)
             return VocabularyDuplicatesPage(vocabulary, duplicates, palette);
+        return null;
+    }
+
+    /// <summary>The word list with its filter sheet and the dialogs it asks with.</summary>
+    private ComposableNode VocabularyList(AndroidVisualPalette palette)
+    {
+        var vocabulary = _vocabulary;
         var page = VocabularyListPage(vocabulary, palette);
         if (vocabulary is { IsPhoneFilterPresented: true })
             return new Box { Modifier.FillMaxSize(), page, VocabularyFilterSheet(vocabulary, palette) };
@@ -60,6 +73,33 @@ internal sealed partial class AndroidSliceShell
                     Modifier = Modifier.TestTag("native.vocabulary.select.delete.dialog"),
                     Title = new Text(Localize("Vocabulary_BulkConfirmDeleteTitle")),
                     Text = new Text(bulkDelete),
+                    ConfirmButton = confirm,
+                    DismissButton = cancel,
+                },
+            };
+        }
+        // A row's Delete asks first, naming the word (iOS swipe Delete's dialog).
+        if (vocabulary?.ListDeleteMessage is { } listDelete)
+        {
+            var confirm = new TextButton(() => RunMoreOnUi(vocabulary.ConfirmListDeleteAsync), enabled: true)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.delete.confirm"),
+            };
+            confirm.Add(new Text(Localize("Common_Delete")) { Color = palette.Danger });
+            var cancel = new TextButton(vocabulary.CancelListDelete, enabled: true)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.delete.cancel"),
+            };
+            cancel.Add(new Text(Localize("Common_Cancel")));
+            return new Box
+            {
+                Modifier.FillMaxSize(),
+                page,
+                new AndroidX.Compose.AlertDialog(vocabulary.CancelListDelete)
+                {
+                    Modifier = PopupWindowSemantics(Modifier.TestTag("native.vocabulary.delete")),
+                    Title = new Text(Localize("VocabWordEdit_ConfirmDelete")),
+                    Text = new Text(listDelete),
                     ConfirmButton = confirm,
                     DismissButton = cancel,
                 },
@@ -138,7 +178,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode VocabularyListPage(VocabularyBrowser? vocabulary, AndroidVisualPalette palette)
     {
         var state = vocabulary?.ListState;
-        var wide = WindowWidthDp >= 768;
+        var wide = NativeAdaptiveLayout.VocabularyWide(LibraryPageWidthDp);
         var selecting = state is { Selecting: true };
         // Select mode (docs/known-words-plan.md, source bulk edit): the bar counts the chosen
         // words and holds only the status menu, Select All and Done.
@@ -156,23 +196,13 @@ internal sealed partial class AndroidSliceShell
                 // Recent lookups (decision 4 B): words looked up in Writing and Reading.
                 RecentLookupsHeaderAction(palette, enabled: state is { Blocked: false }),
             };
-            actions.Add(VocabularyListMenu(vocabulary, palette,
-                enabled: state is { Blocked: false, Loading: false }));
-            if (!wide)
-            {
-                var label = Localize("Vocabulary_Filters");
-                var active = state?.Filters.HasActiveFilters == true;
-                var shown = active ? $"{label} ({state!.Filters.ActiveFilterCount})" : label;
-                var filters = new TextButton(vocabulary.OpenPhoneFilters,
-                    enabled: state is { Blocked: false, Loading: false })
-                {
-                    Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                        .TestTag("native.vocabulary.filters.open")
-                        .Semantics(semantics => semantics.ContentDescription(shown)),
-                };
-                filters.Add(new Text(shown) { Color = active ? palette.Primary : palette.Text });
-                actions.Add(filters);
-            }
+            var ready = state is { Blocked: false, Loading: false };
+            // Filters is an icon at every width, so the title keeps its room (iOS departure 61):
+            // on a phone it opens the sheet; on a wide page it shows or hides the filter column.
+            actions.Add(VocabularyFiltersButton(vocabulary, state, wide, ready, palette));
+            if (wide && state is not null)
+                actions.Add(VocabularyViewToggle(vocabulary, state, ready, palette));
+            actions.Add(VocabularyListMenu(vocabulary, palette, enabled: ready));
             bar.Actions = actions;
         }
         var page = new Column
@@ -188,6 +218,32 @@ internal sealed partial class AndroidSliceShell
             page.Add(VocabularyLazyList(rows, wide, listMode: true));
             return page;
         }
+        // A wide page: the filter column beside the results, whose search stays above their own
+        // scroll (iOS departure 65); a phone: the search, then the results.
+        var results = page;
+        var columnShown = false;
+        if (wide && vocabulary is not null)
+        {
+            results = new Column
+            {
+                Modifier.Weight(1f).FillMaxHeight().TestTag("native.vocabulary.results"),
+            };
+            var body = new Row
+            {
+                Modifier.FillMaxWidth().Weight(1f),
+            };
+            if (!state.FilterPanelHidden && !state.Blocked)
+            {
+                columnShown = true;
+                body.Add(VocabularyFilterColumn(vocabulary, state, palette,
+                    NativeAdaptiveLayout.VocabularyFilterColumnWidth(LibraryPageWidthDp, WindowFontScale)));
+                body.Add(new VerticalDivider { Color = palette.Border });
+            }
+            body.Add(results);
+            page.Add(body);
+        }
+        var resultsWidth = LibraryPageWidthDp - (columnShown
+            ? NativeAdaptiveLayout.VocabularyFilterColumnWidth(LibraryPageWidthDp, WindowFontScale) : 0);
 
         var search = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
         {
@@ -224,7 +280,7 @@ internal sealed partial class AndroidSliceShell
             });
             search.Add(clear);
         }
-        page.Add(new Column(Arrangement.SpacedBy(10))
+        results.Add(new Column(Arrangement.SpacedBy(10))
         {
             Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8),
             search,
@@ -249,7 +305,7 @@ internal sealed partial class AndroidSliceShell
         else
         {
             if (wide)
-                rows.Add(new("wide", () => VocabularyWideControls(vocabulary!, state, palette)));
+                rows.Add(new("counts", () => VocabularyCounts(state, palette)));
             if (!string.IsNullOrWhiteSpace(state.Feedback))
                 rows.Add(new("feedback", () => state.FeedbackWarning
                     ? StatusAlert(state.Feedback!, palette, error: true,
@@ -279,7 +335,7 @@ internal sealed partial class AndroidSliceShell
                     var item = word;
                     rows.Add(new($"word.{item.Id}", () => VocabularyCard(item, vocabulary!, state, palette)));
                 }
-                page.Add(VocabularyLazyList(rows, wide, listMode: true));
+                results.Add(VocabularyLazyList(rows, wide, listMode: true));
             }
             else
             {
@@ -291,10 +347,10 @@ internal sealed partial class AndroidSliceShell
                     };
                     foreach (var row in statusRows)
                         top.Add(row.Content());
-                    page.Add(top);
+                    results.Add(top);
                 }
-                var columns = WindowWidthDp < 992 ? 2 : 3;
-                page.Add(new LazyVerticalGrid<NativeVocabularyEntry>(GridCells.Fixed(columns),
+                var columns = NativeAdaptiveLayout.VocabularyCardColumns(resultsWidth, WindowFontScale, listMode: false);
+                results.Add(new LazyVerticalGrid<NativeVocabularyEntry>(GridCells.Fixed(columns),
                     state.FilteredWords.ToArray(), word => VocabularyCard(word, vocabulary!, state, palette))
                 {
                     Key = word => word.Id,
@@ -307,7 +363,7 @@ internal sealed partial class AndroidSliceShell
             }
             return page;
         }
-        page.Add(VocabularyLazyList(rows, wide, listMode: true));
+        results.Add(VocabularyLazyList(rows, wide, listMode: true));
         return page;
     }
 
@@ -321,67 +377,125 @@ internal sealed partial class AndroidSliceShell
             VerticalArrangement = Arrangement.SpacedBy(12),
         };
 
-    private ComposableNode VocabularyWideControls(VocabularyBrowser vocabulary,
-        VocabularyBrowserList state, AndroidVisualPalette palette)
+    /// <summary>The total and status counts above the results, one row that scrolls sideways when it does not fit.</summary>
+    private ComposableNode VocabularyCounts(VocabularyBrowserList state, AndroidVisualPalette palette) =>
+        new Composed(composer =>
+        {
+            var words = state.FilteredWords;
+            var stats = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().HorizontalScroll(composer.Remember(() => new AndroidX.Compose.ScrollState()))
+                    .TestTag("native.vocabulary.stats"),
+            };
+            stats.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize("Vocabulary_StatsTotal"),
+                words.Count, state.Catalog.Words.Count), palette));
+            foreach (var (key, count) in new (string, int)[]
+            {
+                ("Vocabulary_StatsUnknown", words.Count(word => word.Status == LearningStatus.Unknown)),
+                ("Vocabulary_StatsLearning", words.Count(word => word.Status == LearningStatus.Learning)),
+                ("Vocabulary_StatsKnown", words.Count(word => word.Status == LearningStatus.Known)),
+            })
+                stats.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize(key), count), palette));
+            return stats;
+        });
+
+    /// <summary>
+    /// The wide page's filter column (iOS departures 64-65): Sort first, then every filter, applied
+    /// at once, and Clear All Filters while one is on. It scrolls on its own.
+    /// </summary>
+    private ComposableNode VocabularyFilterColumn(VocabularyBrowser vocabulary, VocabularyBrowserList state,
+        AndroidVisualPalette palette, double width) =>
+        new Composed(composer =>
+        {
+            var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState());
+            var column = new Column(Arrangement.SpacedBy(12))
+            {
+                Modifier.Width((int)Math.Round(width)).FillMaxHeight().VerticalScroll(scroll)
+                    .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8)
+                    .TestTag("native.vocabulary.filters.panel"),
+                VocabularySort("native.vocabulary.sort", state.SortField, state.SortDescending,
+                    vocabulary.SetSort, palette),
+            };
+            foreach (var field in VocabularyFilterFields(vocabulary, state, palette, live: true))
+                column.Add(field);
+            if (state.Filters.HasActiveFilters)
+                column.Add(Action(Localize("Vocabulary_ClearAllFilters"), "native.vocabulary.filters.clear",
+                    vocabulary.ClearFilters, true, primary: false));
+            return column;
+        });
+
+    /// <summary>Added or Updated, the chosen one with its direction; choosing it again turns the direction (source).</summary>
+    private ComposableNode VocabularySort(string tag, string field, bool descending, Action<string> choose,
+        AndroidVisualPalette palette)
     {
-        var words = state.FilteredWords;
-        var stats = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().TestTag("native.vocabulary.stats"),
-        };
-        foreach (var (key, count) in new (string, int)[]
-        {
-            ("Vocabulary_StatsUnknown", words.Count(word => word.Status == LearningStatus.Unknown)),
-            ("Vocabulary_StatsLearning", words.Count(word => word.Status == LearningStatus.Learning)),
-            ("Vocabulary_StatsKnown", words.Count(word => word.Status == LearningStatus.Known)),
-        })
-            stats.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize(key), count), palette));
-        stats.Add(Caption(string.Format(CultureInfo.CurrentCulture, Localize("Vocabulary_StatsTotal"),
-            words.Count, state.Catalog.Words.Count), palette));
-        var sortLabel = (string key, string field) => state.SortField == field
-            ? $"{Localize(key)} {(state.SortDescending ? "↓" : "↑")}" : Localize(key);
-        var controls = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        string Label(string key, string value) => field == value
+            ? $"{Localize(key)} {(descending ? "↓" : "↑")}" : Localize(key);
+        return new Column(Arrangement.SpacedBy(6))
         {
             Modifier.FillMaxWidth(),
-            new Box
-            {
-                Modifier.Weight(1f),
-                MoreSegments("native.vocabulary.sort",
-                    [
-                        ("added", sortLabel("Vocabulary_SortAdded", "added")),
-                        ("updated", sortLabel("Vocabulary_SortUpdated", "updated")),
-                    ], state.SortField, field => vocabulary.SetSort(field), true,
-                    // Source: tapping the active sort flips its direction.
-                    allowReselect: true),
-            },
-            new Box
-            {
-                Modifier.Weight(1f),
-                MoreSegments("native.vocabulary.view",
-                    [
-                        ("grid", Localize("Vocabulary_GridView")),
-                        ("list", Localize("Vocabulary_ListView")),
-                    ], state.ListMode ? "list" : "grid",
-                    mode => vocabulary.SetListMode(mode == "list"), true),
-            },
+            Caption(Localize("Vocabulary_SortLabel"), palette),
+            MoreSegments(tag,
+                [
+                    ("added", Label("Vocabulary_SortAdded", "added")),
+                    ("updated", Label("Vocabulary_SortUpdated", "updated")),
+                ], field, choose, true, allowReselect: true),
         };
-        var column = new Column(Arrangement.SpacedBy(10))
+    }
+
+    /// <summary>
+    /// The toolbar's Filters: the sheet on a phone, the filter column's show or hide on a wide
+    /// page (selected while shown; remembered per learner). Tinted while a search or filter is on.
+    /// </summary>
+    private ComposableNode VocabularyFiltersButton(VocabularyBrowser vocabulary, VocabularyBrowserList? state,
+        bool wide, bool enabled, AndroidVisualPalette palette)
+    {
+        var label = Localize("Vocabulary_Filters");
+        var active = state?.Filters.HasActiveFilters == true;
+        var description = active
+            ? $"{label} ({state!.Filters.ActiveFilterCount})" : label;
+        var icon = new Icon(Resource.Drawable.ic_filter_list, null)
         {
-            Modifier.FillMaxWidth().TestTag("native.vocabulary.wide.controls"),
-            stats,
-            controls,
+            Modifier = Modifier.Size(24),
+            Tint = active ? palette.Primary : palette.Text,
         };
-        var fields = VocabularyFilterFields(vocabulary, state, palette, live: true);
-        for (var index = 0; index < fields.Count; index += 2)
+        if (!wide)
         {
-            var row = new Row(Arrangement.SpacedBy(10)) { Modifier.FillMaxWidth() };
-            row.Add(new Box { Modifier.Weight(1f), fields[index] });
-            row.Add(index + 1 < fields.Count
-                ? new Box { Modifier.Weight(1f), fields[index + 1] }
-                : new Box { Modifier.Weight(1f) });
-            column.Add(row);
+            var open = new IconButton(vocabulary.OpenPhoneFilters, enabled: enabled)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.filters.open")
+                    .Semantics(semantics => semantics.ContentDescription(description)),
+            };
+            open.Add(icon);
+            return open;
         }
-        return column;
+        var shown = state is { FilterPanelHidden: false };
+        var toggle = new IconToggleButton(shown, _ => vocabulary.ToggleFilterPanel(), enabled: enabled)
+        {
+            Modifier = Modifier.TestTag("native.vocabulary.filters.open")
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(description);
+                    semantics.Selected(shown);
+                }),
+        };
+        toggle.Add(icon);
+        return toggle;
+    }
+
+    /// <summary>Grid or list as one button showing the layout a tap switches to (iOS departure 62).</summary>
+    private ComposableNode VocabularyViewToggle(VocabularyBrowser vocabulary, VocabularyBrowserList state,
+        bool enabled, AndroidVisualPalette palette)
+    {
+        var label = Localize(state.ListMode ? "Vocabulary_GridView" : "Vocabulary_ListView");
+        var button = new IconButton(() => vocabulary.SetListMode(!state.ListMode), enabled: enabled)
+        {
+            Modifier = Modifier.TestTag("native.vocabulary.view.toggle")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        button.Add(state.ListMode
+            ? new Icon(Resource.Drawable.ic_grid_view, null) { Modifier = Modifier.Size(24), Tint = palette.Text }
+            : new Icon(Icons.AutoMirrored.Default.List, null) { Modifier = Modifier.Size(24), Tint = palette.Text });
+        return button;
     }
 
     private ComposableNode VocabularyCard(NativeVocabularyEntry word, VocabularyBrowser vocabulary,
@@ -457,6 +571,8 @@ internal sealed partial class AndroidSliceShell
                 modifier: Modifier.TestTag($"native.vocabulary.card.{word.Id}.native")),
         });
         heading.Add(badge);
+        if (!selecting)
+            heading.Add(VocabularyRowActions(word, vocabulary, palette));
         card.Add(new Column(Arrangement.SpacedBy(6))
         {
             Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
@@ -465,6 +581,50 @@ internal sealed partial class AndroidSliceShell
             Caption(details, palette, $"native.vocabulary.card.{word.Id}.details"),
         });
         return card;
+    }
+
+    /// <summary>
+    /// A row's actions (iOS swipe Study This and Delete) in its overflow menu: Study This, for
+    /// a word in a resource, opens Study's Choose My Own with the word's resources; Delete
+    /// asks first.
+    /// </summary>
+    private ComposableNode VocabularyRowActions(NativeVocabularyEntry word,
+        VocabularyBrowser vocabulary, AndroidVisualPalette palette)
+    {
+        var id = word.Id;
+        var tag = $"native.vocabulary.card.{id}";
+        var key = $"vocabulary.row.{id}";
+        var label = $"{word.TargetTerm}, {Localize("More")}";
+        var more = new IconButton(() => ToggleMoreMenu(key), enabled: true)
+        {
+            Modifier = Modifier.TestTag(tag + ".more")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        more.Add(new Icon(Icons.Default.MoreVert, label)
+        {
+            Modifier = Modifier.Size(22),
+            Tint = palette.SecondaryText,
+        });
+        var menu = PopupMenu(expanded: _moreMenu == key, onDismissRequest: CloseMoreMenu);
+        if (word.AssociatedResources.Count > 0)
+            menu.Add(new DropdownMenuItem(text: new Text(Localize("Library_StudyThis")), onClick: () =>
+            {
+                CloseMoreMenu();
+                StudyResources(vocabulary.StudyResourceIds(id));
+            })
+            {
+                Modifier = Modifier.TestTag(tag + ".study"),
+            });
+        menu.Add(new DropdownMenuItem(
+            text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
+        {
+            CloseMoreMenu();
+            vocabulary.RequestListDelete(id);
+        })
+        {
+            Modifier = Modifier.TestTag(tag + ".delete"),
+        });
+        return new Box { more, menu };
     }
 
     private static string VocabularyStatusKey(NativeVocabularyEntry word) =>
@@ -519,6 +679,8 @@ internal sealed partial class AndroidSliceShell
                 close,
             },
         };
+        content.Add(VocabularySort("native.vocabulary.sort", state.SheetSortField, state.SheetSortDescending,
+            vocabulary.SetSheetSort, palette));
         foreach (var field in VocabularyFilterFields(vocabulary, state, palette, live: false))
             content.Add(field);
         content.Add(Action(Localize("Vocabulary_ClearAllFilters"), "native.vocabulary.filters.clear",

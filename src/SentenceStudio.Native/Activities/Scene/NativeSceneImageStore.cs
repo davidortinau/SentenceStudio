@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Contracts.Media;
+using SentenceStudio.DeviceData.Media;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Shared.Models;
@@ -11,49 +13,50 @@ namespace SentenceStudio.Native;
 /// The source SceneImageService over the native owner's database, plus image
 /// bytes. Every call names the owner and refuses an absent or inactive one; rows
 /// carry their owner (phase 3 of docs/sync-all-tables-plan.md), and images saved
-/// before that with no owner stay visible here and never sync (D3). The native
-/// ApplicationDbContext also opens only the active owner's SQLite file
-/// (NativeOwnerStores).
+/// before that with no owner stay visible here and never sync (D3).
 /// <para>
 /// URL images (the source's only add path) are fetched without credentials
 /// through <see cref="NativeRemotePhotoLoader"/> (HTTPS only, bounded). Photos
 /// chosen in the system picker are stored as files under
-/// <c>{AppData}/SceneImages/{owner}/</c> and referenced by a relative
-/// <c>native-scene-image:</c> URL, so they survive the app container moving
-/// and resolve only inside the owner's own folder. URL images sync to the
-/// owner's other clients; a photo row stays on this device,
-/// because the API has no image storage and another client could not show it
-/// (<see cref="SceneImage.IsDevicePhoto"/>).
+/// <c>{AppData}/SceneImages/{owner}/</c>, named by their row's ID, and referenced by a
+/// relative <c>native-scene-image:</c> URL until the device sync uploads them to the
+/// API's media storage (docs/sync-contract.md, "Scene photos"); the row then holds a
+/// <c>scene-photo:</c> URL and the file stays as the offline copy. A stored photo
+/// taken on another device or uploaded elsewhere is downloaded on first view into the
+/// same folder through <see cref="IDeviceScenePhotoLoader"/>.
 /// </para>
 /// </summary>
 public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDisposable
 {
     public const string LocalScheme = SceneImage.DevicePhotoScheme;
-    public const int MaxImageBytes = 8 * 1024 * 1024;
-    internal const string Folder = "SceneImages";
+    public const int MaxImageBytes = ScenePhotos.MaxBytes;
+    internal const string Folder = DeviceScenePhotos.FolderName;
 
     private readonly INativeSceneImageRows _rows;
     private readonly NativeActivityOwner _owner;
     private readonly IFileSystemService _files;
     private readonly ILogger<NativeSceneImageStore> _logger;
     private readonly NativeRemotePhotoLoader _remote;
+    private readonly IDeviceScenePhotoLoader? _stored;
 
     public NativeSceneImageStore(INativeSceneImageRows rows, NativeActivityOwner owner,
-        IFileSystemService files, ILogger<NativeSceneImageStore> logger)
+        IFileSystemService files, ILogger<NativeSceneImageStore> logger,
+        IDeviceScenePhotoLoader? stored = null)
         : this(rows, owner, files, logger,
-            new NativeRemotePhotoLoader(MaxImageBytes, apiRoot: null, TimeSpan.FromSeconds(20)))
+            new NativeRemotePhotoLoader(MaxImageBytes, apiRoot: null, TimeSpan.FromSeconds(20)), stored)
     {
     }
 
     internal NativeSceneImageStore(INativeSceneImageRows rows, NativeActivityOwner owner,
         IFileSystemService files, ILogger<NativeSceneImageStore> logger,
-        NativeRemotePhotoLoader remote)
+        NativeRemotePhotoLoader remote, IDeviceScenePhotoLoader? stored = null)
     {
         _rows = rows;
         _owner = owner;
         _files = files;
         _logger = logger;
         _remote = remote;
+        _stored = stored;
     }
 
     public async Task<IReadOnlyList<SceneImage>> ListAsync(string owner,
@@ -90,12 +93,14 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
             || OwnerDirectory(owner) is not { } directory)
             return null;
         Directory.CreateDirectory(directory);
-        var name = $"{Guid.NewGuid():N}.{extension}";
+        // The file is named by the row's ID: the name its stored copy keeps after the upload.
+        var id = Guid.NewGuid();
+        var name = ScenePhotos.FileName(id, extension);
         var path = Path.Combine(directory, name);
         await File.WriteAllBytesAsync(path, data, cancellationToken);
         try
         {
-            var saved = await SaveAsync(owner, new SceneImage { Url = LocalScheme + name },
+            var saved = await SaveAsync(owner, new SceneImage { Id = id.ToString(), Url = LocalScheme + name },
                 cancellationToken);
             if (saved is null)
                 TryDeleteFile(path);
@@ -137,6 +142,17 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
                 return null;
             bytes = await File.ReadAllBytesAsync(path, cancellationToken);
         }
+        else if (ScenePhotos.IsStored(image.Url))
+        {
+            // The device's copy first (offline, fast); else the sync downloads and keeps it.
+            if (LocalPath(owner, image.Url) is { } cached && File.Exists(cached)
+                && new FileInfo(cached).Length <= MaxImageBytes)
+                bytes = await File.ReadAllBytesAsync(cached, cancellationToken);
+            else if (_stored is not null)
+                bytes = await _stored.LoadAsync(owner, image.Id, image.Url, cancellationToken);
+            else
+                return null;
+        }
         else
         {
             if (!Uri.TryCreate(image.Url, UriKind.Absolute, out var uri))
@@ -151,21 +167,8 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
         && NativeRemotePhotoLoader.CanRequest(uri, apiRoot: null);
 
-    /// <summary>Image signatures the SwiftUI and Compose image views decode.</summary>
-    internal static string? DetectExtension(ReadOnlySpan<byte> data)
-    {
-        ReadOnlySpan<byte> png = [137, 80, 78, 71, 13, 10, 26, 10];
-        if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
-            return "png";
-        if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
-            return "jpg";
-        if (data.Length >= 6 && data[..3].SequenceEqual("GIF"u8) && data[3] == '8')
-            return "gif";
-        if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8)
-            && data[8..12].SequenceEqual("WEBP"u8))
-            return "webp";
-        return null;
-    }
+    /// <summary>Image signatures the SwiftUI and Compose image views decode (the API keeps the same).</summary>
+    internal static string? DetectExtension(ReadOnlySpan<byte> data) => ScenePhotos.DetectExtension(data);
 
     private async Task<SceneImage?> SaveAsync(string owner, SceneImage image,
         CancellationToken cancellationToken)
@@ -181,11 +184,17 @@ public sealed partial class NativeSceneImageStore : INativeSceneImageStore, IDis
             ? Path.Combine(_files.AppDataDirectory, Folder, id.ToString("N"))
             : null;
 
-    /// <summary>A local URL resolves only to a well-formed file name inside the owner's folder.</summary>
+    /// <summary>
+    /// A photo's file: a local URL, or a stored photo's copy, resolves only to a well-formed file
+    /// name inside the owner's folder.
+    /// </summary>
     internal string? LocalPath(string owner, string? url)
     {
-        if (url is null || !url.StartsWith(LocalScheme, StringComparison.Ordinal)
-            || OwnerDirectory(owner) is not { } directory)
+        if (url is null || OwnerDirectory(owner) is not { } directory)
+            return null;
+        if (ScenePhotos.FileNameOf(url) is { } stored)
+            return Path.Combine(directory, stored);
+        if (!url.StartsWith(LocalScheme, StringComparison.Ordinal))
             return null;
         var name = url[LocalScheme.Length..];
         return LocalName().IsMatch(name) ? Path.Combine(directory, name) : null;

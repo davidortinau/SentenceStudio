@@ -1,10 +1,8 @@
 #if DEBUG
 using System.Reflection;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using SentenceStudio.Data;
+using SentenceStudio.DeviceData;
 using SentenceStudio.Native;
-using SentenceStudio.Native.Tests;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
@@ -13,29 +11,31 @@ namespace SentenceStudio.Native.iOS.Tests;
 
 public sealed class NativePreviewRestartTests
 {
+    // A device database is per owner, named by the owner's GUID.
+    private const string Owner = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    private const string OtherOwner = "0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
+
     [Fact]
     public async Task PreviewDueDatesUseThePlanClockRatherThanWallClock()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         await SelectFixture("mc").SeedAsync(fixture.Provider);
 
-        using var scope = fixture.Scope();
-        var planNow = scope.ServiceProvider.GetRequiredService<IPlanDateContext>().UtcNow;
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var due = await db.VocabularyProgresses.AsNoTracking()
-            .Where(row => row.UserId == NativeSliceFixture.UserA)
-            .Select(row => row.NextReviewDate)
-            .FirstAsync();
-        Assert.Equal(planNow.AddDays(-3), due);
+        var planNow = fixture.Provider.GetRequiredService<IPlanDateContext>().UtcNow;
+        await using (var connection = await fixture.OpenAsync(Owner))
+        {
+            var due = (await connection.QueryAsync(
+                "SELECT \"NextReviewDate\" FROM \"VocabularyProgress\" WHERE \"UserId\" = @owner",
+                reader => reader.Time("NextReviewDate"), default, ("@owner", Owner))).First();
+            Assert.Equal(planNow.AddDays(-3), due);
+        }
         Assert.Equal(NativePhase.Ready, (await fixture.Dashboard.LoadAsync()).Phase);
     }
 
     [Fact]
     public async Task McFixture_RestoresPersistedSummaryAndCompletedCardAcrossColdStarts()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         var preview = SelectFixture("mc");
         await preview.SeedAsync(fixture.Provider);
 
@@ -61,9 +61,9 @@ public sealed class NativePreviewRestartTests
         Assert.Equal(10, state.Results.Length);
         var summary = state.Results.ToArray();
         Assert.All(summary, result => Assert.StartsWith(
-            $"ios-native-preview-word-{NativeSliceFixture.UserA}-", result.WordId));
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
-        Assert.False((await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id))
+            $"ios-native-preview-word-{Owner}-", result.WordId));
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
+        Assert.False((await fixture.RowsAsync(Owner, card.Id))
             .Item.IsCompleted);
 
         fixture.Restart();
@@ -80,11 +80,11 @@ public sealed class NativePreviewRestartTests
         Assert.True(preview.ShouldShowRestoredSummary(restoredSummary));
         Assert.Equal(NativeDestination.QuizSummary, restoredSummary.Destination);
         Assert.Equal(summary, restoredSummary.Results.ToArray());
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
 
         Assert.Equal(NativeDestination.TodaysPlan,
             (await resumed.DoneAsync()).Destination);
-        var completed = await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id);
+        var completed = await fixture.RowsAsync(Owner, card.Id);
         Assert.True(completed.Item.IsCompleted);
         Assert.Equal(ActivitySessionStatus.Completed, completed.Session?.Status);
         var completedAt = completed.Item.CompletedAt;
@@ -96,15 +96,14 @@ public sealed class NativePreviewRestartTests
         Assert.True(Assert.Single(dashboard.Cards, item =>
             item.Id == card.Id).IsCompleted);
         Assert.Equal(completedAt,
-            (await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id)).Item.CompletedAt);
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+            (await fixture.RowsAsync(Owner, card.Id)).Item.CompletedAt);
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
     }
 
     [Fact]
     public async Task NativeBackDuringFeedback_SuspendsTheAssignedQuizForColdResume()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         var preview = SelectFixture("mc");
         await preview.SeedAsync(fixture.Provider);
         var card = preview.SelectAssignedQuizCard(await fixture.Dashboard.LoadAsync())!;
@@ -123,8 +122,8 @@ public sealed class NativePreviewRestartTests
             var back = await quiz.BackAsync();
             Assert.Equal(NativeDestination.TodaysPlan, back.Destination);
             Assert.Equal(NativePhase.Ready, back.Phase);
-            Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
-            var rows = await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id);
+            Assert.Equal(0, await fixture.AttemptCountAsync(Owner));
+            var rows = await fixture.RowsAsync(Owner, card.Id);
             Assert.False(rows.Item.IsCompleted);
             Assert.Equal(ActivitySessionStatus.InProgress, rows.Session?.Status);
         }
@@ -140,14 +139,13 @@ public sealed class NativePreviewRestartTests
         var feedback = await resumed.ResumeAsync();
         Assert.Equal(NativePhase.Feedback, feedback.Phase);
         Assert.Equal(wordId, feedback.Prompt?.WordId);
-        Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+        Assert.Equal(0, await fixture.AttemptCountAsync(Owner));
     }
 
     [Fact]
     public async Task ReadyBackThenResumedSummaryBack_PreservesOneCompletionAcrossColdStarts()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         var preview = SelectFixture("mc");
         await preview.SeedAsync(fixture.Provider);
         var card = preview.SelectAssignedQuizCard(await fixture.Dashboard.LoadAsync())!;
@@ -160,8 +158,8 @@ public sealed class NativePreviewRestartTests
             Assert.Equal(NativeDestination.TodaysPlan, back.Destination);
             Assert.Equal(NativePhase.Ready, back.Phase);
             Assert.True(back.HasPendingSync);
-            Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
-            var rows = await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id);
+            Assert.Equal(0, await fixture.AttemptCountAsync(Owner));
+            var rows = await fixture.RowsAsync(Owner, card.Id);
             Assert.False(rows.Item.IsCompleted);
             Assert.Equal(ActivitySessionStatus.InProgress, rows.Session?.Status);
         }
@@ -169,7 +167,7 @@ public sealed class NativePreviewRestartTests
         fixture.Restart();
         await preview.SeedAsync(fixture.Provider);
         var savedSnapshot = Assert.IsType<string>(
-            (await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id)).Session?.StateJson);
+            (await fixture.RowsAsync(Owner, card.Id)).Session?.StateJson);
         using (var unanswered = fixture.Quiz)
         {
             var restoredLaunch = (await fixture.Dashboard.SelectAssignedQuizAsync(card.Id))!;
@@ -177,7 +175,7 @@ public sealed class NativePreviewRestartTests
                 (await unanswered.OpenAsync(restoredLaunch)).Phase);
         }
         Assert.Equal(savedSnapshot,
-            (await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id)).Session?.StateJson);
+            (await fixture.RowsAsync(Owner, card.Id)).Session?.StateJson);
         using (var resumed = fixture.Quiz)
         {
             var restoredLaunch = (await fixture.Dashboard.SelectAssignedQuizAsync(card.Id))!;
@@ -201,24 +199,23 @@ public sealed class NativePreviewRestartTests
             Assert.True(back.HasPendingSync);
         }
 
-        var completed = await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id);
+        var completed = await fixture.RowsAsync(Owner, card.Id);
         Assert.True(completed.Item.IsCompleted);
         Assert.Equal(ActivitySessionStatus.Completed, completed.Session?.Status);
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
         fixture.Restart();
         await preview.SeedAsync(fixture.Provider);
         Assert.True(Assert.Single((await fixture.Dashboard.LoadAsync()).Cards,
             item => item.Id == card.Id).IsCompleted);
         Assert.Equal(completed.Item.CompletedAt,
-            (await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id)).Item.CompletedAt);
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+            (await fixture.RowsAsync(Owner, card.Id)).Item.CompletedAt);
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
     }
 
     [Fact]
     public async Task TextFeedback_ColdResumeRetainsSubmittedAnswerForReview()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         var preview = SelectFixture("question");
         await preview.SeedAsync(fixture.Provider);
         var card = preview.SelectAssignedQuizCard(await fixture.Dashboard.LoadAsync())!;
@@ -249,7 +246,7 @@ public sealed class NativePreviewRestartTests
         Assert.Equal(NativePhase.Feedback, restoredFeedback.Phase);
         Assert.Equal(submitted, restoredFeedback.SelectedAnswer);
         Assert.True(restoredFeedback.RequiresCorrection);
-        Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+        Assert.Equal(0, await fixture.AttemptCountAsync(Owner));
     }
 
     [Theory]
@@ -259,8 +256,7 @@ public sealed class NativePreviewRestartTests
     public async Task PreviewAutoSelector_SkipsCompletedCardWhileSelectionDoesNotWrite(
         string surface)
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
+        using var fixture = new DevicePreviewHost();
         var preview = SelectFixture(surface);
         await preview.SeedAsync(fixture.Provider);
         var dashboard = await fixture.Dashboard.LoadAsync();
@@ -276,7 +272,7 @@ public sealed class NativePreviewRestartTests
         }
         Assert.Equal(NativePhase.Summary, state.Phase);
         await quiz.DoneAsync();
-        var before = await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id);
+        var before = await fixture.RowsAsync(Owner, card.Id);
 
         fixture.Restart();
         await preview.SeedAsync(fixture.Provider);
@@ -284,26 +280,30 @@ public sealed class NativePreviewRestartTests
         Assert.Null(preview.SelectAssignedQuizCard(dashboard));
         Assert.NotNull(await fixture.Dashboard.SelectAssignedQuizAsync(card.Id));
         Assert.Equal(before.Item.CompletedAt,
-            (await fixture.RowsAsync(NativeSliceFixture.UserA, card.Id)).Item.CompletedAt);
-        Assert.Equal(10, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+            (await fixture.RowsAsync(Owner, card.Id)).Item.CompletedAt);
+        Assert.Equal(10, await fixture.AttemptCountAsync(Owner));
     }
 
     [Fact]
     public async Task FixtureRefusesForeignOwnerInsteadOfAdoptingOrClearingDatabase()
     {
-        using var fixture = new NativeSliceFixture(
-            productionAdapters: true, realPlanGenerator: true);
-        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        using var fixture = new DevicePreviewHost();
+        // A profile of another owner in this owner's device file (a copied or mixed-up file).
+        await using (var connection = await fixture.OpenAsync(Owner))
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO "UserProfile" ("Id", "Name", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "CreatedAt")
+                VALUES (@owner, 'Other', 'English', 'Korean', 20, @now)
+                """, default, ("@owner", OtherOwner), ("@now", DateTime.UtcNow));
         var preview = SelectFixture("mc");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => preview.SeedAsync(fixture.Provider));
 
-        using var scope = fixture.Scope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(NativeSliceFixture.UserB,
-            (await db.UserProfiles.AsNoTracking().SingleAsync()).Id);
-        Assert.Empty(await db.DailyPlanCompletions.AsNoTracking().ToListAsync());
+        await using var check = await fixture.OpenAsync(Owner);
+        Assert.Equal([OtherOwner], await check.QueryAsync(
+            "SELECT \"Id\" FROM \"UserProfile\"", reader => reader.GetString(0), default));
+        Assert.Equal(0L, await check.CountAsync("SELECT COUNT(*) FROM \"DailyPlanCompletion\"", default));
     }
 
     [Fact]
@@ -366,19 +366,18 @@ public sealed class NativePreviewRestartTests
     [
         new("SentenceStudio.Native.PreviewSurface", surface),
         new("SentenceStudio.Native.PreviewSchema", "true"),
-        new("SentenceStudio.Native.PreviewOwnerId", NativeSliceFixture.UserA),
-        new("SentenceStudio.Native.PreviewEmail", NativeSliceFixture.EmailA)
+        new("SentenceStudio.Native.PreviewOwnerId", Owner),
+        new("SentenceStudio.Native.PreviewEmail", "preview@example.invalid")
     ];
 
     private static string CurrentFile([System.Runtime.CompilerServices.CallerFilePath]
         string path = "") => path;
 
     private static async Task<SentenceStudio.Shared.Models.VocabularyWord> WordAsync(
-        NativeSliceFixture fixture, string wordId)
+        DevicePreviewHost fixture, string wordId)
     {
-        using var scope = fixture.Scope();
-        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
-            .VocabularyWords.AsNoTracking().SingleAsync(word => word.Id == wordId);
+        var (native, target) = await fixture.WordAsync(Owner, wordId);
+        return new() { Id = wordId, NativeLanguageTerm = native, TargetLanguageTerm = target };
     }
 }
 #endif

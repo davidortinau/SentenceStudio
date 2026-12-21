@@ -20,22 +20,20 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | `scripts/validate-pr-evidence.py` | the feedback check's automatic merge | a pull request that changes what a learner sees (Razor, native screens and presenters, styles, `AppResources`) without a "## Evidence" section holding a screenshot from the `evidence` branch (`scripts/pr-evidence.sh`) or `Evidence: none - <reason>` |
 | `scripts/feature-map.py --check` | CI job `code-rules` | a page, destination, activity or automation ID added without regenerating `docs/feature-map.md` |
 | `scripts/warning-ratchet.py` | CI build matrix | a build with more compiler warnings, per project and code, than `scripts/warning-baseline.json` |
-| `scripts/validate-migration-attributes.sh` | CI job `migration-guard` | a migration EF would not find |
-| `tests/SentenceStudio.SqliteMigrations.Tests` | CI job `test-sqlite-migrations`, against the Android build of the shared project; `scripts/validate-mobile-migrations.sh` runs it for iOS and Android | a change to a device data class with no SQLite migration (`SqliteSnapshotParityTests`; the MAUI and native apps do not check this on the device); a SQLite migration file the mobile build does not find; an upgrade that loses rows or migration history |
-| Property tests (`tests/SentenceStudio.UnitTests/Properties`, CsCheck) | CI unit tests | a sync merge that loses attempts or depends on their order, a fold that loses counts or dates, a review schedule outside its bounds, for any of hundreds of generated cases; a failure prints the seed that reproduces it (`CsCheck_Seed=<seed>`) |
+| `scripts/validate-migration-attributes.sh` | CI job `migration-guard` | a migration EF would not find, checking `src/SentenceStudio.Data.Ef/Migrations` only (it fails if the folder is missing) |
+| Property tests (`tests/SentenceStudio.UnitTests/Properties`, CsCheck) | CI unit tests | a fold that loses counts or dates, a review schedule outside its bounds, for any of hundreds of generated cases; a failure prints the seed that reproduces it (`CsCheck_Seed=<seed>`) |
 | The fuzz pass after a release (`docs/admin-feedback-fuzz.md`) | the feedback check, after a `/release` that deployed | a broken screen in the released commit going unseen: a session uses every destination and activity in the feature map on its own stack and the runner files what it found, with screenshots |
-| `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build |
+| `scripts/validate-platform-neutral-dependencies.py` | CI job | a MAUI or Comet package reaching a platform-neutral project's actual restore or build; an EF Core package in a client project (Shared, AppLib, UI, Contracts, DeviceData, DeviceStores, Native); any CoreSync package in any project |
 | `tests/SentenceStudio.Sync.Simulation.Tests` | CI job `test-api`, on PostgreSQL (fails if it skips for lack of a database) | a sync change that leaves devices disagreeing with the server: seeded runs of several devices going offline and online, restarting and losing replies, then checking every device matches the server, each answer is stored once, calculated rows match their history, outboxes are empty and another learner's rows never arrive (`docs/nativeaot-phase2-plan.md`) |
-| No-EF device registration tests (`DeviceActivityPresenterTests` in `tests/SentenceStudio.Native.Tests`) | CI native test matrix | a service registered for the device build (`-p:NativeDataLayer=Device`) that asks for an EF repository or `ApplicationDbContext`, at registration or at run time |
+| No-EF device registration tests (`DeviceActivityPresenterTests` in `tests/SentenceStudio.Native.Tests`) | CI native test matrix | a device service that asks for an EF repository or `ApplicationDbContext`, at registration or at run time |
+| `scripts/ios-build.sh` | every native iOS build | an app bundle holding `Microsoft.EntityFrameworkCore*` or `CoreSync*` files |
 | `tests/SentenceStudio.ReflectionFreeJson.Tests` | CI job | JSON on device and shared paths that needs reflection, which NativeAOT cannot do |
 
 Not a gate yet: the NativeAOT device build's trimming and NativeAOT warnings
 (`docs/nativeaot-phase5.md`). No CI job builds it, so they are counted by hand on each phone
-build: zero on Android, two on iOS from EF's `ApplicationDbContext` constructors in the shared
-project, which go when EF moves out of it. Fix a new one; never suppress it.
+build: zero on Android and iOS since EF moved out of the shared project. Fix a new one; never suppress it.
 
-The SQLite migration rows above apply to the EF device schema, which only the MAUI apps use
-now. The native apps' schema is `src/SentenceStudio.DeviceData/Schema/*.sql`, held by
+There are no SQLite EF migrations: no client runs EF. The device schema is `src/SentenceStudio.DeviceData/Schema/*.sql`, held by
 `tests/SentenceStudio.Native.Tests` and the simulation.
 
 The analyzers come from `Directory.Packages.props` (`GlobalPackageReference`, every project) and
@@ -56,9 +54,7 @@ ones:
 
 - `scripts/code-rules-baseline.json`: the findings the code-rules met when they arrived were
   fixed, or marked in place where they are deliberate: telemetry sinks and subscriber isolation
-  that must swallow, the drift-warning ignores (held instead by `ApplicationModelDriftTests` and
-  `SqliteMigrationApplicationTests`), the legacy device schema repairs in `SyncService` and
-  the MAUI builder (issue 703), and a comment naming a document whose file name holds a date
+  that must swallow, the drift-warning ignores (held instead by `ApplicationModelDriftTests`), the legacy device schema repairs (issue 703), and a comment naming a document whose file name holds a date
   (issue 711). It lists nothing now; every finding fails the check.
 - `scripts/warning-baseline.json`: compiler warnings per CI build. After fixing warnings, record the
   lower counts with `scripts/warning-ratchet.py record <build> <build log>` (the CI build matrix's

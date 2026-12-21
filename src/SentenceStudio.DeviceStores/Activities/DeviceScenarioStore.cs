@@ -39,7 +39,7 @@ public sealed class DeviceScenarioStore(
 
     public async Task<ConversationScenario?> GetDefaultAsync()
     {
-        var id = SyncIds.BuiltInScenario(ScenarioRepository.DefaultScenarioName);
+        var id = SyncIds.BuiltInScenario(ScenarioRules.DefaultScenarioName);
         return (await VisibleAsync(nameof(GetDefaultAsync)).ConfigureAwait(false))
             .FirstOrDefault(s => s.IsPredefined && s.Id == id);
     }

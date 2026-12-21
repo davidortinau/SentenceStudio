@@ -171,7 +171,7 @@ public sealed class DiaryEntryRepositoryOwnerScopeTests : IDisposable
         {
             Id = Guid.NewGuid().ToString(),
             UserProfileId = owner,
-            EntryDate = DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow),
+            EntryDate = DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow),
             Language = "Korean",
             Content = content,
             CreatedAt = DateTime.UtcNow,

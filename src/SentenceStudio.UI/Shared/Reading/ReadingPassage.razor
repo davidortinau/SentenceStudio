@@ -1,0 +1,139 @@
+@using SentenceStudio.Shared.Reading
+@inject BlazorLocalizationService Localize
+
+@* The passage as the transcript is written: a section is a small label, a speaker's line has
+   the name in a narrow column (it plays from the line), a paragraph has a play mark in its
+   margin. Every word is a button; the line or sentence being spoken is marked. *@
+<div class="reading-passage" data-testid="reading-passage" lang="@PassageLanguage"
+     style="--reading-font-size: @(FontSize)px; --reading-speaker-width: @SpeakerWidth;">
+    @for (var index = 0; index < Layout.Blocks.Length; index++)
+    {
+        var blockIndex = index;
+        var block = Layout.Blocks[blockIndex];
+        if (block.Kind == ReadingBlockKind.Section)
+        {
+            <h3 class="reading-section" id="reading-block-@blockIndex"
+                data-testid="reading-block-@blockIndex">@block.Label</h3>
+            continue;
+        }
+        var dialogue = block.Kind == ReadingBlockKind.Dialogue;
+        var current = CurrentUnit >= block.FirstUnit && CurrentUnit < block.FirstUnit + block.UnitCount;
+        var translation = TranslationOf(blockIndex);
+        <div class="reading-line @(dialogue ? "reading-line--dialogue" : "reading-line--prose") @(dialogue && current ? "reading-line--current" : "") @(block.IsQuote ? "reading-line--quote" : "")"
+             id="reading-block-@blockIndex" data-testid="reading-block-@blockIndex">
+            @if (dialogue)
+            {
+                <button type="button" class="reading-speaker @(current ? "reading-speaker--current" : "")"
+                        data-testid="reading-block-@(blockIndex)-label"
+                        disabled="@(!CanNavigate)" aria-pressed="@(current ? "true" : "false")"
+                        aria-label="@($"{block.Label}, {Localize["Reading_PlayFromHere"]}")"
+                        title="@Localize["Reading_PlayFromHere"]"
+                        @onclick="() => OnPlayBlock.InvokeAsync(blockIndex)">@block.Label</button>
+            }
+            else
+            {
+                <button type="button" class="reading-play-mark @(current ? "reading-play-mark--current" : "")"
+                        data-testid="reading-block-@(blockIndex)-play"
+                        disabled="@(!CanNavigate)" aria-label="@Localize["Reading_PlayFromHere"]"
+                        title="@Localize["Reading_PlayFromHere"]"
+                        @onclick="() => OnPlayBlock.InvokeAsync(blockIndex)">
+                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                </button>
+            }
+            <div class="reading-line__text">
+                <p class="reading-words mb-0">
+                    @for (var s = block.FirstSentence; s < block.FirstSentence + block.SentenceCount; s++)
+                    {
+                        var sentence = s;
+                        var marked = !dialogue && sentence == CurrentSentence;
+                        <span class="reading-sentence @(marked ? "reading-sentence--current" : "")"
+                              data-sentence="@sentence" id="reading-sentence-@sentence"
+                              @ondblclick="() => OnJump.InvokeAsync(sentence)">
+                            @foreach (var token in Tokens[sentence])
+                            {
+                                if (token.IsWord)
+                                {
+                                    var chosen = token;
+                                    var vocabulary = token.Vocabulary is not null;
+                                    <button type="button"
+                                            class="reading-word @(vocabulary ? "reading-word--vocab" : "") @(token.IsFocus ? "reading-word--focus" : "") @(token.Id == SelectedToken ? "reading-word--selected" : "")"
+                                            data-testid="@token.TestId" id="@token.TestId"
+                                            aria-current="@(token.Id == SelectedToken ? "true" : null)"
+                                            aria-label="@(vocabulary ? $"{token.Text}, {Localize["Reading_InYourVocab"]}" : null)"
+                                            @onclick="() => OnWord.InvokeAsync(chosen)">@token.Text</button>
+                                }
+                                else
+                                {
+                                    @token.Text
+                                }
+                            }
+                        </span>
+                        @(" ")
+                    }
+                </p>
+                @if (translation is not null)
+                {
+                    <div class="reading-translation" lang="" data-testid="reading-block-@(blockIndex)-translation"
+                         aria-live="polite">
+                        @switch (translation.Status)
+                        {
+                            case ReadingTranslationStatus.Shown:
+                                @translation.Text
+                                break;
+                            case ReadingTranslationStatus.Failed:
+                                @Localize["Reading_LineTranslationUnavailable"]
+                                break;
+                            default:
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                @Localize["Reading_Translating"]
+                                break;
+                        }
+                    </div>
+                }
+            </div>
+            @if (block.SentenceCount > 0)
+            {
+                var shown = translation is not null;
+                <button type="button" class="reading-translate @(shown ? "reading-translate--on" : "")"
+                        data-testid="reading-block-@(blockIndex)-translate"
+                        aria-pressed="@(shown ? "true" : "false")"
+                        aria-label="@($"{Localize[shown ? "Reading_HideTranslation" : "Reading_ShowTranslation"]}, {LanguageCode}")"
+                        title="@Localize[shown ? "Reading_HideTranslation" : "Reading_ShowTranslation"]"
+                        @onclick="() => OnToggleTranslation.InvokeAsync(blockIndex)">@LanguageCode</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ReadingLayout Layout { get; set; } = ReadingLayout.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<IReadOnlyList<ReadingToken>> Tokens { get; set; } = [];
+    [Parameter] public IReadOnlyDictionary<int, ReadingBlockTranslation>? Translations { get; set; }
+    [Parameter] public int CurrentUnit { get; set; } = -1;
+    [Parameter] public int CurrentSentence { get; set; } = -1;
+    [Parameter] public int SelectedToken { get; set; } = -1;
+    [Parameter] public bool CanNavigate { get; set; }
+    [Parameter] public int FontSize { get; set; } = 20;
+    [Parameter] public string LanguageCode { get; set; } = "EN";
+    [Parameter] public string? PassageLanguage { get; set; }
+    [Parameter] public EventCallback<ReadingToken> OnWord { get; set; }
+    [Parameter] public EventCallback<int> OnPlayBlock { get; set; }
+    [Parameter] public EventCallback<int> OnToggleTranslation { get; set; }
+    [Parameter] public EventCallback<int> OnJump { get; set; }
+
+    // The names' column fits the longest name: Hangul and other wide letters take a full em,
+    // Latin letters about half.
+    private string SpeakerWidth
+    {
+        get
+        {
+            var longest = Layout.Blocks.Where(block => block.Kind == ReadingBlockKind.Dialogue)
+                .Select(block => block.Label.Sum(character => character > '\u2E7F' ? 1.0 : 0.6) + 0.75)
+                .DefaultIfEmpty(0).Max();
+            return Math.Clamp(longest, 3.5, 8).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "em";
+        }
+    }
+
+    private ReadingBlockTranslation? TranslationOf(int block) =>
+        Translations is not null && Translations.TryGetValue(block, out var shown) ? shown : null;
+}

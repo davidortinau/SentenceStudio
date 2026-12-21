@@ -88,6 +88,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
         private readonly Dictionary<string, ActivityTableSteps> _tableSteps = [];
         private readonly Dictionary<string, LibrarySteps.Model> _library = [];
         private readonly Dictionary<string, HashSet<string>> _pool = [];
+        private readonly Dictionary<string, ConversationSteps> _conversations = [];
 
         public List<string> Log { get; } = [];
 
@@ -103,6 +104,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 _activitySteps[learner] = new ActivitySteps(_random, learner);
                 _tableSteps[learner] = new ActivityTableSteps(learner, _words[learner]);
                 _library[learner] = new LibrarySteps.Model();
+                _conversations[learner] = new ConversationSteps(learner);
             }
             for (var i = 1; i <= 3; i++)
                 _devices.Add(server.Device($"learner1-device{i}", _learner1, _folder));
@@ -233,8 +235,11 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 case < 87:
                     what = await _tableSteps[device.Owner].StepAsync(device, _random, step);
                     break;
-                case < 96:
+                case < 93:
                     what = await LibrarySteps.StepAsync(device, _library[device.Owner], _random, _pool[device.Owner]);
+                    break;
+                case < 96:
+                    what = await _conversations[device.Owner].StepAsync(device, _random, step, server);
                     break;
                 default:
                 {
@@ -323,6 +328,8 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 // 6. Remembered words, lookups (the earliest first time kept), diary and minimal pairs.
                 await _activitySteps[owner].CheckAsync(db);
                 await _tableSteps[owner].CheckAsync(server);
+                // Conversations from the devices and the web: every one not deleted, with its messages.
+                await _conversations[owner].CheckAsync(server);
                 // Every skill a device saved is on the server, as the learner's.
                 var skills = await db.SkillProfiles.AsNoTracking().Where(k => k.UserProfileId == owner)
                     .Select(k => k.Id).ToListAsync();
@@ -405,6 +412,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
             services.AddSingleton<SmartResourceService>();
             services.AddSingleton<VocabularyClassificationBackfillService>();
             services.AddSingleton<DeviceSyncRepairs>();
+            services.AddSingleton<SentenceStudio.Api.Media.IScenePhotoStore, SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore>();
             services.AddScoped<SentenceStudio.Services.Plans.IPlanDateContext>(
                 _ => new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
             _app = services.BuildServiceProvider();
@@ -419,6 +427,10 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
 
         internal SimulatedDevice Device(string name, string owner, string folder) =>
             new(name, owner, folder, Harness, _app!);
+
+        /// <summary>The scene photos the server keeps, by blob name.</summary>
+        internal SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore Photos =>
+            (SentenceStudio.Api.Tests.Media.InMemoryScenePhotoStore)_app!.GetRequiredService<SentenceStudio.Api.Media.IScenePhotoStore>();
 
         /// <summary>A learner with a profile, a skill, three resources and their words, on the server.</summary>
         internal async Task<List<string>> SeedLearnerAsync(string owner, int words)

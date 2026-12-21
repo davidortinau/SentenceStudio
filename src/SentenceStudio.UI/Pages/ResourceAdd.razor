@@ -314,7 +314,7 @@ else
                 word.CreatedAt = DateTime.UtcNow;
                 word.UpdatedAt = DateTime.UtcNow;
                 // Apply heuristic classification
-                word.LexicalUnitType = SentenceStudio.Services.VocabularyClassificationBackfillService.ClassifyHeuristic(
+                word.LexicalUnitType = SentenceStudio.Services.VocabularyClassificationRules.ClassifyHeuristic(
                     word.TargetLanguageTerm ?? string.Empty,
                     word.Tags);
                 resource.Vocabulary.Add(word);
@@ -366,7 +366,7 @@ else
                     word.CreatedAt = DateTime.UtcNow;
                     word.UpdatedAt = DateTime.UtcNow;
                     // Apply heuristic classification
-                    word.LexicalUnitType = SentenceStudio.Services.VocabularyClassificationBackfillService.ClassifyHeuristic(
+                    word.LexicalUnitType = SentenceStudio.Services.VocabularyClassificationRules.ClassifyHeuristic(
                         word.TargetLanguageTerm ?? string.Empty,
                         word.Tags);
                     resource.Vocabulary.Add(word);

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -11,7 +12,7 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeDashboardPresenter
 {
     /// <summary>How many Recent rows the Study screen shows.</summary>
-    public const int RecentShown = 3;
+    public const int RecentShown = StudyBoardRules.RecentShown;
 
     private NativeStudyToday? _studyToday;
     private ImmutableArray<NativeSelfStudyRecent> _recentSelfStudy = [];
@@ -65,25 +66,12 @@ public sealed partial class NativeDashboardPresenter
         }
     }
 
-    /// <summary>
-    /// Today's counts from the day's stage changes: a word counts by where the day took it, from
-    /// its stage before its first change today to its stage after its last.
-    /// </summary>
+    /// <summary>Today's counts from the day's stage changes (<see cref="StudyDayData.Today"/>).</summary>
     public static NativeStudyToday Today(
         IEnumerable<(string WordId, VocabularyStage From, VocabularyStage To, DateTime At)> changes)
     {
-        int known = 0, movedUp = 0;
-        foreach (var word in changes.GroupBy(change => change.WordId, StringComparer.Ordinal))
-        {
-            var ordered = word.OrderBy(change => change.At).ToArray();
-            var start = ordered[0].From;
-            var end = ordered[^1].To;
-            if (end > start)
-                movedUp++;
-            if (end == VocabularyStage.Known && start != VocabularyStage.Known)
-                known++;
-        }
-        return new(known, movedUp);
+        var today = StudyDayData.Today(changes);
+        return new(today.Known, today.MovedUp);
     }
 
     /// <summary>

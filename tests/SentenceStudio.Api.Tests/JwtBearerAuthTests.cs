@@ -14,7 +14,6 @@ namespace SentenceStudio.Api.Tests;
 /// </summary>
 public class JwtBearerAuthTests : IClassFixture<JwtBearerApiFactory>
 {
-    private const string CoreSyncStoreIdPath = "/api/sync-agent/store-id";
     private readonly HttpClient _client;
 
     public JwtBearerAuthTests(JwtBearerApiFactory factory)
@@ -81,46 +80,15 @@ public class JwtBearerAuthTests : IClassFixture<JwtBearerApiFactory>
             "a malformed token should be rejected");
     }
 
-    [Fact]
-    public async Task CoreSync_RejectsUnauthenticatedGetRequest()
+    [Theory]
+    [InlineData("/api/sync/v2/pull")]
+    [InlineData("/api/sync/v2/push")]
+    public async Task DeviceSync_RejectsUnauthenticatedRequests(string path)
     {
-        var response = await _client.GetAsync(CoreSyncStoreIdPath);
+        using var response = await _client.PostAsJsonAsync(path, new { });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-            "CoreSync should validate the same JWT auth as the rest of the API");
-    }
-
-    [Fact]
-    public async Task CoreSync_RefusesValidJwtTokenWithoutOwnerHeader()
-    {
-        var token = TestJwtGenerator.GenerateToken(userProfileId: Guid.NewGuid().ToString());
-        using var request = new HttpRequestMessage(HttpMethod.Get, CoreSyncStoreIdPath);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        using var response = await _client.SendAsync(request);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
-            "Sync:AllowHeaderlessClients is closed by default: a sync request without the "
-            + "owner header would get no owner checks (decision 1, GitHub #204)");
-    }
-
-    [Fact]
-    public async Task CoreSync_NativeOwnerHeaderMustMatchTheBearerClaim()
-    {
-        var owner = Guid.NewGuid().ToString();
-        var token = TestJwtGenerator.GenerateToken(userProfileId: owner);
-
-        using var wrongOwner = new HttpRequestMessage(HttpMethod.Get, CoreSyncStoreIdPath);
-        wrongOwner.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        wrongOwner.Headers.Add(SharedSyncRegistration.NativeOwnerHeader, Guid.NewGuid().ToString());
-        using var refused = await _client.SendAsync(wrongOwner);
-        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        using var rightOwner = new HttpRequestMessage(HttpMethod.Get, CoreSyncStoreIdPath);
-        rightOwner.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        rightOwner.Headers.Add(SharedSyncRegistration.NativeOwnerHeader, owner);
-        using var accepted = await _client.SendAsync(rightOwner);
-        accepted.StatusCode.Should().Be(HttpStatusCode.OK);
+            "device sync should validate the same JWT auth as the rest of the API");
     }
 
     [Fact]

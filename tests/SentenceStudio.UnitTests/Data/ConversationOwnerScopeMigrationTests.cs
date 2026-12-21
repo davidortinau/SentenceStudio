@@ -1,5 +1,3 @@
-using CoreSync;
-using CoreSync.Sqlite;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +21,7 @@ public sealed class ConversationOwnerScopeMigrationTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Shared")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src", "SentenceStudio.Data.Ef")))
         {
             dir = dir.Parent;
         }
@@ -35,13 +33,12 @@ public sealed class ConversationOwnerScopeMigrationTests
     private static string MigrationPath(string relativeDir) => Path.Combine(
         RepoRoot(),
         "src",
-        "SentenceStudio.Shared",
+        "SentenceStudio.Data.Ef",
         relativeDir.Replace('/', Path.DirectorySeparatorChar),
         $"{MigrationId}.cs");
 
     [Theory]
     [InlineData("Migrations", "text")]
-    [InlineData("Migrations/Sqlite", "TEXT")]
     public void BothProviderMigrationsExistWithDiscoveryAttributes(string relativeDir, string columnType)
     {
         var path = MigrationPath(relativeDir);
@@ -60,7 +57,6 @@ public sealed class ConversationOwnerScopeMigrationTests
 
     [Theory]
     [InlineData("Migrations")]
-    [InlineData("Migrations/Sqlite")]
     public void MigrationIsAddColumnOnlyAndReversible(string relativeDir)
     {
         var source = File.ReadAllText(MigrationPath(relativeDir));
@@ -81,13 +77,12 @@ public sealed class ConversationOwnerScopeMigrationTests
 
     [Theory]
     [InlineData("Migrations")]
-    [InlineData("Migrations/Sqlite")]
     public void ModelSnapshotCarriesOwnerColumnForBothProviders(string relativeDir)
     {
         var path = Path.Combine(
             RepoRoot(),
             "src",
-            "SentenceStudio.Shared",
+            "SentenceStudio.Data.Ef",
             relativeDir.Replace('/', Path.DirectorySeparatorChar),
             "ApplicationDbContextModelSnapshot.cs");
 
@@ -108,153 +103,5 @@ public sealed class ConversationOwnerScopeMigrationTests
 
         var end = source.IndexOf("modelBuilder.Entity(", start + entityMarker.Length, StringComparison.Ordinal);
         return end < 0 ? source[start..] : source[start..end];
-    }
-}
-
-/// <summary>
-/// CoreSync ships Conversation and ConversationChunk between the device store
-/// and the server. These tests pin that the new owner column travels with the
-/// row (so a synced conversation stays attributable) and that a null legacy
-/// owner is preserved as null rather than being materialized as somebody.
-///
-/// Note the deliberate limitation documented in
-/// <c>docs/conversation-owner-scoping.md</c>: this repository applies no
-/// CoreSync table filters to ANY of its 18 synced tables, so sync fidelity —
-/// not sync filtering — is what these tests can assert. The repository is the
-/// enforcement boundary for reads.
-/// </summary>
-public sealed class ConversationSyncOwnerFidelityTests
-{
-    [Fact]
-    public async Task SyncedConversationTables_ExposeOwnerColumn()
-    {
-        const string connectionString = "Data Source=CoreSyncConversationOwner;Mode=Memory;Cache=Shared";
-
-        await using var keepAlive = new SqliteConnection(connectionString);
-        await keepAlive.OpenAsync();
-
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(keepAlive)
-            .Options;
-
-        await using (var db = new ApplicationDbContext(options))
-        {
-            await db.Database.EnsureCreatedAsync();
-        }
-
-        var configuration = new SqliteSyncConfigurationBuilder(connectionString)
-            .ConfigureSyncTables()
-            .Build();
-        var provider = new SqliteSyncProvider(configuration, ProviderMode.Remote);
-        await provider.ApplyProvisionAsync();
-
-        (await GetColumnNamesAsync(keepAlive, "Conversation"))
-            .Should().Contain(nameof(Conversation.UserProfileId));
-        (await GetColumnNamesAsync(keepAlive, "ConversationChunk"))
-            .Should().Contain(nameof(ConversationChunk.UserProfileId));
-    }
-
-    [Fact]
-    public async Task SyncRoundTrip_PreservesOwnerAndLeavesLegacyRowsUnowned()
-    {
-        var local = await CreateProvisionedStoreAsync($"ConvSyncLocal{Guid.NewGuid():N}", ProviderMode.Local);
-        var remote = await CreateProvisionedStoreAsync($"ConvSyncRemote{Guid.NewGuid():N}", ProviderMode.Remote);
-        await using var localKeepAlive = local.KeepAlive;
-        await using var remoteKeepAlive = remote.KeepAlive;
-
-        var now = new DateTime(2026, 8, 16, 12, 0, 0, DateTimeKind.Utc);
-
-        await using (var db = new ApplicationDbContext(local.Options))
-        {
-            db.Conversations.Add(new Conversation
-            {
-                Id = "owned",
-                Language = "ko",
-                CreatedAt = now,
-                UserProfileId = "user-a"
-            });
-            db.Conversations.Add(new Conversation
-            {
-                Id = "legacy",
-                Language = "ko",
-                CreatedAt = now,
-                UserProfileId = null
-            });
-            db.ConversationChunks.Add(new ConversationChunk
-            {
-                Id = "owned-chunk",
-                ConversationId = "owned",
-                Text = "안녕하세요",
-                SentTime = now,
-                UserProfileId = "user-a"
-            });
-            db.ConversationChunks.Add(new ConversationChunk
-            {
-                Id = "legacy-chunk",
-                ConversationId = "legacy",
-                Text = "legacy",
-                SentTime = now,
-                UserProfileId = null
-            });
-            await db.SaveChangesAsync();
-        }
-
-        await new SyncAgent(local.Provider, remote.Provider).SynchronizeAsync();
-
-        await using (var db = new ApplicationDbContext(remote.Options))
-        {
-            (await db.Conversations.SingleAsync(c => c.Id == "owned")).UserProfileId
-                .Should().Be("user-a", "the owner must survive the trip or the row becomes unattributable");
-            (await db.Conversations.SingleAsync(c => c.Id == "legacy")).UserProfileId
-                .Should().BeNull("sync must not invent an owner for a legacy row");
-            (await db.ConversationChunks.SingleAsync(cc => cc.Id == "owned-chunk")).UserProfileId
-                .Should().Be("user-a");
-            (await db.ConversationChunks.SingleAsync(cc => cc.Id == "legacy-chunk")).UserProfileId
-                .Should().BeNull();
-        }
-    }
-
-    private static async Task<ProvisionedStore> CreateProvisionedStoreAsync(string storeName, ProviderMode mode)
-    {
-        var connectionString = $"Data Source={storeName};Mode=Memory;Cache=Shared";
-        var keepAlive = new SqliteConnection(connectionString);
-        await keepAlive.OpenAsync();
-
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(keepAlive)
-            .Options;
-
-        await using (var db = new ApplicationDbContext(options))
-        {
-            await db.Database.EnsureCreatedAsync();
-        }
-
-        var configuration = new SqliteSyncConfigurationBuilder(connectionString)
-            .ConfigureSyncTables()
-            .Build();
-        var provider = new SqliteSyncProvider(configuration, mode);
-        await provider.ApplyProvisionAsync();
-
-        return new ProvisionedStore(keepAlive, options, provider);
-    }
-
-    private sealed record ProvisionedStore(
-        SqliteConnection KeepAlive,
-        DbContextOptions<ApplicationDbContext> Options,
-        ISyncProvider Provider);
-
-    private static async Task<HashSet<string>> GetColumnNamesAsync(SqliteConnection connection, string tableName)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA table_info({tableName});";
-
-        var columns = new HashSet<string>(StringComparer.Ordinal);
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            columns.Add(reader.GetString(1));
-        }
-
-        return columns;
     }
 }

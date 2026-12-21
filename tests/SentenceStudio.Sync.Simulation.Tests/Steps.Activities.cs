@@ -58,7 +58,7 @@ internal sealed class ActivitySteps(Random random, string owner)
         var translation = $"{text} by {device.Name} #{_counter++}";
         var recorded = await new DeviceVocabularyLookupRepository(device.Databases, scope,
             new DeviceLookupVocabularyWriter(new DeviceResourceStore(device.Databases, scope, NullLogger<DeviceResourceStore>.Instance)),
-            NullLogger<VocabularyLookupRepository>.Instance, new FixedClock(at)).RecordAsync(device.Owner, new VocabularyLookupEntry(
+            NullLogger<SentenceStudio.Native.Device.Library.DeviceVocabularyLookupRepository>.Instance, new FixedClock(at)).RecordAsync(device.Owner, new VocabularyLookupEntry(
             text, translation, VocabularyLookupOrigin.OwnedTargetTerm,
             random.Next(2) == 0 ? VocabularyLookupActivity.Reading : VocabularyLookupActivity.Writing));
         if (recorded != VocabularyLookupRecordStatus.Recorded)

@@ -2,6 +2,7 @@ using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using AndroidX.Compose.UI.Text.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native;
@@ -25,7 +26,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private ComposeScrollState _dashboardScroll = null!;
     private ComposeScrollState _quizScroll = null!;
     private ComposeScrollState _detailsScroll = null!;
-    private bool _insightExpanded;
     private AccountEntry _accountEntry;
     private bool _registrationComplete;
     private bool _resetSent;
@@ -35,6 +35,15 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private string[] _suggestedNames = [];
     private bool _loadingSuggestedNames;
     private AndroidServiceHost? _host;
+
+    /// <summary>
+    /// The shell's log, to logcat and the on-phone file; logcat alone before the service host
+    /// exists. Failures name the exception type only: a provider's message can carry request details.
+    /// </summary>
+    private ILogger ShellLog => _host?.ShellLogger ?? LogcatOnly;
+
+    private static readonly ILogger LogcatOnly =
+        new AndroidLogProvider().CreateLogger(typeof(AndroidSliceShell).FullName!);
     private IServiceScope? _scope;
     private NativeAuthPresenter? _auth;
     private NativeDashboardPresenter? _dashboard;
@@ -105,8 +114,9 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         try
         {
             _host = AndroidServiceHost.Create(activity);
-            await _host.InitializeAsync(cancellationToken);
             _scope = _host.CreateScope();
+            // Before the session is restored, so the sync notice sees the owner arrive.
+            StartNotices(_scope.ServiceProvider);
             // As iOS (AppController.StartSyncMonitor): the monitor syncs the writes the device
             // queues. Before the session is restored, so its confirmation sees the owner arrive.
             _syncMonitor = _scope.ServiceProvider.GetRequiredService<NativeSyncMonitor>();
@@ -114,6 +124,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
             _auth = _scope.ServiceProvider.GetRequiredService<NativeAuthPresenter>();
             _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
+            // The Study page shows Guided and Self study together, as on iOS.
+            _dashboard.ShowsBothFocuses = true;
             _auth.StateChanged += OnAuthChanged;
             _dashboard.StateChanged += OnDashboardChanged;
             await HandleAuthAsync(await _auth.RestoreAsync(cancellationToken), cancellationToken);
@@ -180,6 +192,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     {
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
+        Post(() => _accountDeletedNotice = false);
         var result = await _auth.SignInAsync(
             Email.Value.Trim(), Password.Value, rememberMe: Remember.Value,
             cancellationToken: cancellationToken);
@@ -235,7 +248,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ShowConfirmPassword.Value = false;
             Password.Value = string.Empty;
             ConfirmPassword.Value = string.Empty;
-            _insightExpanded = false;
+            ResetStudyBoard();
             ResetMoreScreens();
             _chooseSelector.Value = (int)ChooseSelector.None;
             ResetResources();
@@ -288,20 +301,21 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(ResetResources);
         Post(ResetMoreScreens);
         Post(DetachSam);
+        StopNotices();
         DetachSyncMonitor();
         _scope?.Dispose();
         _host?.Dispose();
         _auth = null;
         _host = AndroidServiceHost.CreatePreview(activity);
-        await _host.InitializeAsync(cancellationToken);
         _scope = _host.CreateScope();
         _media = _scope.ServiceProvider.GetRequiredService<AndroidQuizMedia>();
         await DebugPreviewFixture.PrepareAsync(_host, _scope, cancellationToken);
         _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
+        _dashboard.ShowsBothFocuses = true;
         _dashboard.StateChanged += OnDashboardChanged;
         _preview = true;
         UseAppearanceStore(preview: true);
-        _insightExpanded = false;
+        ResetStudyBoard();
         Publish(() => Destination = NativeDestination.Dashboard);
         await _dashboard.LoadAsync(cancellationToken);
     });
@@ -335,17 +349,26 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await _dashboard.RegenerateAsync(cancellationToken);
     });
 
-    public void OpenQuiz(string planItemId) => Execute(async cancellationToken =>
+    /// <summary>
+    /// A Vocabulary Review plan card. A refused selection, or a quiz that opens as unavailable
+    /// (the card's skill was archived, its row changed), goes back to the reloaded plan with the
+    /// card named, as iOS OpenPlanCard does through the shared OpenQuizCardAsync.
+    /// </summary>
+    private void OpenQuizCard(NativePlanCard card) => Execute(async cancellationToken =>
     {
         if (_dashboard is null || _scope is null)
             throw new InvalidOperationException("The assigned plan is not available.");
-        var launch = await _dashboard.SelectAssignedQuizAsync(planItemId, cancellationToken);
-        if (launch is null)
-        {
-            ShowError(Localize(NativeText.QuizUnavailable));
-            return;
-        }
-        await StartQuizAsync(launch, cancellationToken);
+        var result = await _dashboard.OpenQuizCardAsync(card,
+            launch => OpenQuizPageAsync(launch, cancellationToken),
+            () => Publish(() =>
+            {
+                Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
+                _displayedQuizTurnId = null;
+                ResetQuizHeadState();
+                Destination = NativeDestination.Dashboard;
+            }), cancellationToken);
+        if (result.Opened is { } opened)
+            await ApplyQuizStateAsync(opened, cancellationToken);
     });
 
     public void OpenChooseOwnQuiz() => Execute(async cancellationToken =>
@@ -366,10 +389,16 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ShowError(Localize("NativeDashboard_SelectionUnavailable"));
             return;
         }
+        // The combination enters Recent on every client (StudyDayData).
+        await _dashboard.RecordSelfStudyAsync(selection, cancellationToken);
         await StartQuizAsync(launch, cancellationToken);
     });
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
+    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken) =>
+        await ApplyQuizStateAsync(await OpenQuizPageAsync(launch, cancellationToken), cancellationToken);
+
+    /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
+    private Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
     {
         if (_scope is null)
             throw new InvalidOperationException("The quiz services are not available.");
@@ -388,7 +417,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
             Destination = NativeDestination.VocabularyQuiz;
         });
-        await ApplyQuizStateAsync(await _quiz.OpenAsync(launch, cancellationToken), cancellationToken);
+        return _quiz.OpenAsync(launch, cancellationToken);
     }
 
     public void ResumeQuiz() => Execute(async cancellationToken =>
@@ -638,12 +667,14 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
                 _displayedQuizTurnId = null;
                 ResetQuizHeadState();
-                _insightExpanded = false;
+                ResetStudyBoard();
                 ResetMoreScreens();
                 _chooseSelector.Value = (int)ChooseSelector.None;
                 ResetResources();
                 ClearSamForAccountBoundary();
                 ReleaseActivity();
+                // A reload armed on the return to the app was for the last account's Study.
+                _studyReload.Disarm();
             }
             Auth = state;
             Destination = AndroidRoutePolicy.AfterAuth(state);
@@ -701,15 +732,17 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ClosePhotoDialogWithoutRestore();
             _media?.ClearForSignedOut();
             Dashboard = new(NativePhase.Loading);
+            _dashboardToasts?.Reset();
             Quiz = new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
             _displayedQuizTurnId = null;
             ResetQuizHeadState();
-            _insightExpanded = false;
+            ResetStudyBoard();
             ResetMoreScreens();
             _chooseSelector.Value = (int)ChooseSelector.None;
             ResetResources();
             ClearSamForAccountBoundary();
             ReleaseActivity();
+            _studyReload.Disarm();
         }
         Auth = state;
     });
@@ -743,6 +776,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _displayedQuizTurnId = null;
         }
         Quiz = state;
+        ScheduleChoicesReveal(state);
     }
 
     private void Execute(Func<CancellationToken, Task> action) => _ = ExecuteAsync(action);
@@ -772,7 +806,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         {
             if (entered)
             {
-                Post(() => Busy.Value = false);
+                Post(() =>
+                {
+                    Busy.Value = false;
+                    ReloadStudyIfDue();
+                });
                 _actions.Release();
             }
         }
@@ -851,6 +889,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         ResetResources();
         ResetMoreScreens();
         DetachSam();
+        StopNotices();
+        _noticeToasts?.Dispose();
         DetachSyncMonitor();
         _scope?.Dispose();
         _host?.Dispose();

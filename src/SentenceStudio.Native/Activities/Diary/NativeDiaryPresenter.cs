@@ -646,8 +646,8 @@ public sealed class NativeDiaryPresenter(
             string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage);
     }
 
-    /// <summary>Source today: the UTC calendar day (DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow)).</summary>
-    private DateTime Today() => DiaryEntryRepository.NormalizeEntryDate(_clock.GetUtcNow().UtcDateTime);
+    /// <summary>Source today: the UTC calendar day (DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow)).</summary>
+    private DateTime Today() => DiaryEntryRules.NormalizeEntryDate(_clock.GetUtcNow().UtcDateTime);
 
     private void BeginPage(NativeDiaryPage page)
     {
@@ -681,7 +681,7 @@ public sealed class NativeDiaryPresenter(
 
     private NativeDiaryEditorState EditorSnapshot() => new(
         _editorLoading, _entry.PromptText, _entry.PromptHint, _promptCollapsed, _loadingPrompt,
-        _content, DiaryEntryRepository.CountWords(_content, _entry.Language), _fontSize, _saveStatus);
+        _content, DiaryEntryRules.CountWords(_content, _entry.Language), _fontSize, _saveStatus);
 
     private NativeDiaryState PublishReady() => Publish(new(
         NativePhase.Ready,

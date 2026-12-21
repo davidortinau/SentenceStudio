@@ -48,6 +48,50 @@ public sealed partial class NativeDashboardPresenter
         return SetState(_state with { ChooseOwn = _chooseOwn }, owner);
     }
 
+    /// <summary>
+    /// A Library row's Study this: Self study in use with those of the resources it offers
+    /// chosen and the skill kept. With none of them offered (another language's, or gone) the
+    /// choice and focus stay as they are.
+    /// </summary>
+    public async Task<NativeStudyThisOutcome> StudyThisAsync(
+        IReadOnlyList<string> resourceIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resourceIds);
+        if (!TryCurrentUser(out var owner))
+        {
+            SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+            return NativeStudyThisOutcome.Unavailable;
+        }
+        EnsureMode(owner);
+        await LoadChooseOwnDataAsync(owner, cancellationToken);
+        if (!TryCurrentUser(out var current) || current != owner
+            || _chooseOwn is not { } chooseOwn || chooseOwn.Resources.IsDefault)
+            return NativeStudyThisOutcome.Unavailable;
+        if (chooseOwn.ErrorKey == "NativeDashboard_ChooseOwnUnavailable")
+        {
+            // Self study shows why it could not load.
+            SetMode(NativeDashboardMode.ChooseOwn);
+            SetState(_state with { ChooseOwn = _chooseOwn }, owner);
+            return NativeStudyThisOutcome.Unavailable;
+        }
+        var offered = ChooseOwnSelectionPreferences.StudyThisResources(
+            resourceIds, chooseOwn.Resources.Select(option => option.Id));
+        if (offered.Count < resourceIds.Count)
+            logger.LogInformation("Study this: {Left} of {Requested} resources are not offered in Self study.",
+                resourceIds.Count - offered.Count, resourceIds.Count);
+        if (offered.Count == 0)
+        {
+            if (ShowsBothFocuses || _mode == NativeDashboardMode.ChooseOwn)
+                SetState(_state with { ChooseOwn = _chooseOwn }, owner);
+            return NativeStudyThisOutcome.NotOffered;
+        }
+        SetMode(NativeDashboardMode.ChooseOwn);
+        SetState(_state with { ChooseOwn = _chooseOwn }, owner);
+        var selected = SelectChooseOwn(offered, chooseOwn.SelectedSkillId);
+        return selected.ChooseOwn?.ErrorKey is null
+            ? NativeStudyThisOutcome.Chosen : NativeStudyThisOutcome.Unavailable;
+    }
+
     public NativeDashboardState SelectChooseOwn(
         IEnumerable<string>? resourceIds, string? skillId)
     {

@@ -311,8 +311,7 @@ public sealed class NativeProfileTests
         {
             "Nav_Profile", "Profile_PageTitle",
             "Profile_PersonalInformation", "Profile_Name", "Profile_Email",
-            "Profile_LanguageSettings", "Profile_NativeLanguage",
-            "Profile_TargetLanguage", "Profile_SaveProfile",
+            "Profile_NativeLanguage", "Profile_SaveProfile",
             "Profile_ChangePassword", "Profile_CurrentPassword",
             "Profile_NewPassword", "Profile_ConfirmNewPassword",
             "Profile_DangerZone", "Profile_DeleteMyAccount",
@@ -320,7 +319,6 @@ public sealed class NativeProfileTests
             "Profile_Cancel", "Profile_Delete",
             "NativeProfile_OwnerUnavailable", "NativeProfile_NotFound",
             "NativeProfile_SaveUnavailable",
-            "NativeProfile_AccountActionUnavailable",
             "Profile_Saved", "NativeProfile_Saving", "NativeProfile_SaveInvalid",
             "NativeProfile_SaveRejected", "NativeProfile_SaveFailed",
             "NativeProfile_SaveLocalFailed", "NativeProfile_EmailReadOnly",

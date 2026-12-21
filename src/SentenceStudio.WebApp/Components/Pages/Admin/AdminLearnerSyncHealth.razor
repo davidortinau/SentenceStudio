@@ -10,7 +10,8 @@
 
 @*
     One learner's sync health, read-only: row counts for each synced table, the newest change, the
-    device stores bound to the learner, and what the server does not record. Numbers and ids only.
+    devices that pushed for the learner, the device sync's latest pushed changes and change log
+    entries, and what the server does not record. Numbers, ids, change kinds and times only.
     Reading it is recorded in the audit log against the learner.
 *@
 
@@ -47,7 +48,7 @@
                     <dd class="col-sm-8 col-lg-9"><code id="admin-sync-learner-id">@health.Learner.ProfileId</code></dd>
                     <dt class="col-sm-4 col-lg-3">Newest change (UTC)</dt>
                     <dd class="col-sm-8 col-lg-9" id="admin-sync-learner-newest">@When(health.NewestChangeUtc)</dd>
-                    <dt class="col-sm-4 col-lg-3">Server change number</dt>
+                    <dt class="col-sm-4 col-lg-3">Learner's change number</dt>
                     <dd class="col-sm-8 col-lg-9" id="admin-sync-learner-server-version">@Number(health.ServerChangeVersion)</dd>
                 </dl>
             </section>
@@ -98,40 +99,112 @@
                 @if (health.Devices.Count == 0)
                 {
                     <p class="text-secondary" id="admin-sync-devices-empty">
-                        No device store is bound to this learner on the server.
+                        No device has pushed a change for this learner that the server still records.
                     </p>
                 }
                 else
                 {
                     <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle" id="admin-sync-devices">
-                            <caption class="visually-hidden">Device stores bound to this learner</caption>
+                            <caption class="visually-hidden">Devices that pushed changes for this learner, latest push first</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col">Store id</th>
-                                    <th scope="col" class="text-end">Downloaded through change</th>
-                                    <th scope="col" class="text-end">Uploaded through change</th>
-                                    <th scope="col" class="text-end">Changes behind</th>
+                                    <th scope="col">Device id</th>
+                                    <th scope="col">First push (UTC)</th>
+                                    <th scope="col">Last push (UTC)</th>
+                                    <th scope="col">Last pull</th>
+                                    <th scope="col" class="text-end">Changes applied</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var device in health.Devices)
                                 {
-                                    <tr @key="device.StoreId" data-store-id="@device.StoreId">
-                                        <th scope="row"><code class="small">@device.StoreId</code></th>
-                                        <td class="text-end">@Number(device.DownloadedThroughVersion)</td>
-                                        <td class="text-end">@Number(device.UploadedThroughVersion)</td>
-                                        <td class="text-end">@Number(device.ChangesBehind)</td>
+                                    <tr @key="device.DeviceId" data-device-id="@device.DeviceId">
+                                        <th scope="row"><code class="small">@device.DeviceId</code></th>
+                                        <td>@When(device.FirstPushUtc)</td>
+                                        <td>@When(device.LastPushUtc)</td>
+                                        <td>Not recorded</td>
+                                        <td class="text-end">@Number(device.ChangesApplied)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
                     <p class="text-secondary small">
-                        Change numbers are positions in the server's sync change log, not times. "Downloaded
-                        through" is the newest server change the device has been sent; "uploaded through" is the
-                        newest of the device's own changes the server has applied. Changes behind counts changes for every
-                        learner, not only this one.
+                        A device is known by the changes it pushed: one that only pulls is not listed. Refused
+                        changes are not kept, so they are not counted.
+                    </p>
+                }
+            </section>
+
+            <section class="mb-4" aria-labelledby="admin-sync-pushes-heading">
+                <h2 class="h5" id="admin-sync-pushes-heading">Latest pushed changes</h2>
+                @if (health.RecentPushes.Count == 0)
+                {
+                    <p class="text-secondary" id="admin-sync-pushes-empty">None recorded.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle" id="admin-sync-pushes">
+                            <caption class="visually-hidden">Changes devices pushed and the server applied, newest first</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Applied (UTC)</th>
+                                    <th scope="col">Kind</th>
+                                    <th scope="col">Device id</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var push in health.RecentPushes)
+                                {
+                                    <tr>
+                                        <td>@When(push.AppliedAtUtc)</td>
+                                        <td><code>@push.Kind</code></td>
+                                        <td><code class="small">@push.DeviceId</code></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="mb-4" aria-labelledby="admin-sync-changes-heading">
+                <h2 class="h5" id="admin-sync-changes-heading">Latest change log entries</h2>
+                @if (health.RecentChanges.Count == 0)
+                {
+                    <p class="text-secondary" id="admin-sync-changes-empty">None recorded.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle" id="admin-sync-changes">
+                            <caption class="visually-hidden">The learner's change log, newest first: what devices pull</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="text-end">Change number</th>
+                                    <th scope="col">Table</th>
+                                    <th scope="col">Row id</th>
+                                    <th scope="col">Change</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var change in health.RecentChanges)
+                                {
+                                    <tr @key="change.Version">
+                                        <td class="text-end">@Number(change.Version)</td>
+                                        <td><code>@change.Table</code></td>
+                                        <td><code class="small">@change.RowId</code></td>
+                                        <td>@(change.Deleted ? "Removed" : "Written")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-secondary small">
+                        Each row is listed once, at its latest change. Devices pull the entries after the change
+                        number they last saw.
                     </p>
                 }
             </section>
@@ -175,8 +248,8 @@
     // Every code is said in words; one this page does not know is shown as that.
     private static string NotRecordedText(string code) => code switch
     {
-        AdminSyncCodes.NotRecordedLastSyncTime => "Last sync time per device: not recorded. The server keeps change numbers, not times.",
-        AdminSyncCodes.NotRecordedRefusedRows => "Rows the server refused: not recorded. A refusal is written to the API log only.",
+        AdminSyncCodes.NotRecordedLastPullTime => "Last pull per device: not recorded. A pull names no device and leaves no record.",
+        AdminSyncCodes.NotRecordedRefusedRows => "Changes the server refused: not recorded. A refusal is answered to the device and written to the API log only.",
         _ => $"Not recorded: {code}"
     };
 

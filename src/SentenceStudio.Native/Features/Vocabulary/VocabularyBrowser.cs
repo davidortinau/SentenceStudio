@@ -1145,7 +1145,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         && _userScope.TryGetUserProfileId(out var active)
         && string.Equals(active, owner, StringComparison.Ordinal)
         && string.Equals(
-            _preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            _preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             owner, StringComparison.Ordinal);
 
     private bool TryOwner(out string owner)

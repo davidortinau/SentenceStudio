@@ -36,10 +36,11 @@ public static partial class DeviceSyncEndpoints
             .RequireAuthorization();
         app.MapPost("/api/sync/v2/push", async (SyncPushRequest request, ClaimsPrincipal user,
                 ApplicationDbContext db, ILoggerFactory loggers, LearningResourceRepository resources,
-                DeviceSyncRepairs repairs, CancellationToken cancellationToken) =>
+                DeviceSyncRepairs repairs, [Microsoft.AspNetCore.Mvc.FromServices] Media.IScenePhotoStore? photos,
+                CancellationToken cancellationToken) =>
                 Owner(user) is { } owner
                     ? Results.Ok(await PushAsync(db, owner, request,
-                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs))
+                        loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs, photos))
                     : Results.Unauthorized())
             .RequireAuthorization();
         return app;
@@ -222,23 +223,32 @@ public static partial class DeviceSyncEndpoints
     /// Why a change was refused. <see cref="KeepWrites"/>: what the change wrote before it was
     /// refused stays (a losing run kept as its own record), but the change is not recorded as
     /// applied, so a resend is refused again and brings the server's row back again.
+    /// <see cref="KeepDeviceRow"/>: the change points at a row the server does not hold for this
+    /// learner and the learner did not delete (it has not arrived yet), so when the server holds no
+    /// copy of the changed row either, the answer carries none and the device keeps its own.
     /// </summary>
-    private sealed record Refusal(string Reason, bool KeepWrites = false);
+    private sealed record Refusal(string Reason, bool KeepWrites = false, bool KeepDeviceRow = false);
 
     /// <param name="resources">Runs <c>vocabulary.merge</c> (the web's merge); without it a merge is refused.</param>
     /// <param name="repairs">
     /// The server's repairs after the push's changes are applied (<see cref="DeviceSyncRepairs"/>);
     /// without it none run.
     /// </param>
+    /// <param name="photos">
+    /// Where scene photos are kept: a removed scene image's photo goes once the push's changes are
+    /// committed. Without it the rows go and their photos stay.
+    /// </param>
     internal static async Task<SyncPushResponse> PushAsync(ApplicationDbContext db, string owner,
         SyncPushRequest request, ILogger logger, CancellationToken cancellationToken,
-        LearningResourceRepository? resources = null, DeviceSyncRepairs? repairs = null)
+        LearningResourceRepository? resources = null, DeviceSyncRepairs? repairs = null,
+        Media.IScenePhotoStore? photos = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         if (string.IsNullOrWhiteSpace(request.DeviceId))
             throw new BadHttpRequestException("A push names the device it comes from.");
         var results = new List<SyncPushResult>(request.Changes.Count);
         var touched = new DeviceSyncRepairs.Touched();
+        var removedScenes = new List<string>();
         foreach (var change in request.Changes)
         {
             if (string.IsNullOrWhiteSpace(change.ChangeId) || change.ChangeId.Length > 100)
@@ -247,22 +257,33 @@ public static partial class DeviceSyncEndpoints
                     "A change needs an ID of at most 100 characters."));
                 continue;
             }
-            var result = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
+            var (result, keepDeviceRow) = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
                 cancellationToken);
             db.ChangeTracker.Clear();
             if (result.Status == SyncPushStatus.Refused)
             {
                 if (TryReadTarget(change) is { } target)
-                    result = result with { Current = await CurrentRowAsync(db, owner, target, cancellationToken) };
-                else if (TryReadRowsTargets(change) is { Count: > 0 } targets)
+                {
+                    var current = await CurrentRowAsync(db, owner, target, cancellationToken);
+                    // A null row would remove the device's copy: not for a row whose parent is
+                    // still on its way (a conversation queued after its message).
+                    if (!keepDeviceRow || current.Row is not null)
+                        result = result with { Current = current };
+                }
+                else if (TryReadRowsTargets(change, owner) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
             else if (result.Status == SyncPushStatus.Applied)
             {
                 touched.Add(change);
             }
+            // A resent removal tries the photo again, in case it stayed the first time.
+            if (result.Status != SyncPushStatus.Refused && change.Kind == SyncChangeKinds.SceneImageDelete)
+                removedScenes.Add(Read<SyncSceneImageDelete>(change).Id);
             results.Add(result);
         }
+        foreach (var id in removedScenes)
+            await Media.ScenePhotoEndpoints.RemovePhotoAsync(photos, owner, id, logger, cancellationToken);
         if (repairs is not null)
             await repairs.RunAsync(db, owner, touched, cancellationToken);
         return new SyncPushResponse(results);
@@ -361,14 +382,16 @@ public static partial class DeviceSyncEndpoints
         return new SyncPulledRow(table.Name, target.Id, null);
     }
 
-    private static async Task<SyncPushResult> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
+    private static async Task<(SyncPushResult Result, bool KeepDeviceRow)> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
         SyncPushedChange change, ILogger logger, LearningResourceRepository? resources,
         CancellationToken cancellationToken)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         // A merge reads which rows other learners use before it moves or removes any: it runs
-        // serializable, as the web's merge does, so a row added meanwhile fails it instead.
-        var isolation = change.Kind == SyncChangeKinds.VocabularyMerge
+        // serializable, as the web's merge does, so a row added meanwhile fails it instead. Keep
+        // Apart and Undo run serializable as the web's do.
+        var isolation = change.Kind is SyncChangeKinds.VocabularyMerge or SyncChangeKinds.VocabularyKeepApart
+            or SyncChangeKinds.VocabularyUndoDecision
             ? System.Data.IsolationLevel.Serializable
             : System.Data.IsolationLevel.ReadCommitted;
         return await strategy.ExecuteAsync(async () =>
@@ -377,6 +400,12 @@ public static partial class DeviceSyncEndpoints
             await using var transaction = await db.Database.BeginTransactionAsync(isolation, cancellationToken);
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             var npgsqlTransaction = (NpgsqlTransaction)transaction.GetDbTransaction();
+
+            // The change-time triggers (AddSyncChangeTimeTriggers) record the server's time for the
+            // web's edits; a device's change records its own time where it is compared.
+            await using (var deviceSync = new NpgsqlCommand(
+                "SELECT set_config('sentencestudio.device_sync', 'on', true)", connection, npgsqlTransaction))
+                await deviceSync.ExecuteNonQueryAsync(cancellationToken);
 
             await using (var record = new NpgsqlCommand(
                 """
@@ -389,7 +418,7 @@ public static partial class DeviceSyncEndpoints
                 record.Parameters.AddWithValue("device", deviceId);
                 record.Parameters.AddWithValue("kind", change.Kind);
                 if (await record.ExecuteNonQueryAsync(cancellationToken) == 0)
-                    return new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate);
+                    return (new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate), false);
             }
 
             var at = Utc(change.At);
@@ -411,20 +440,24 @@ public static partial class DeviceSyncEndpoints
                         Read<SyncVocabularyCreate>(change), null, at, cancellationToken),
                     SyncChangeKinds.VocabularyUpdate => await UpdateWordAsync(connection, npgsqlTransaction, owner,
                         Read<SyncFieldsUpdate>(change), at, cancellationToken),
-                    SyncChangeKinds.VocabularyDelete => await DeleteWordAsync(connection, npgsqlTransaction, owner,
+                    SyncChangeKinds.VocabularyDelete => await DeleteWordAsync(db, owner,
                         Read<SyncVocabularyDelete>(change), at, cancellationToken),
                     SyncChangeKinds.VocabularyMerge => await MergeWordsAsync(db, resources, owner,
                         Read<SyncVocabularyMerge>(change), cancellationToken),
+                    SyncChangeKinds.VocabularyKeepApart => await KeepApartAsync(db, resources, owner,
+                        Read<SyncVocabularyKeepApart>(change), cancellationToken),
+                    SyncChangeKinds.VocabularyUndoDecision => await UndoDecisionAsync(db, resources, owner,
+                        Read<SyncVocabularyUndoDecision>(change), cancellationToken),
                     SyncChangeKinds.VocabularyMark => await MarkWordsAsync(db, owner,
-                        Read<SyncVocabularyMark>(change), logger, cancellationToken),
+                        Read<SyncVocabularyMark>(change), at, logger, cancellationToken),
                     SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
                         Read<SyncResourceCreate>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
                         new SyncRowDelete("LearningResource", Read<SyncResourceDelete>(change).Id), at, cancellationToken),
                     SyncChangeKinds.ResourceLink => await LinkAsync(connection, npgsqlTransaction, owner,
-                        Read<SyncResourceLinks>(change), cancellationToken),
+                        Read<SyncResourceLinks>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceUnlink => await UnlinkAsync(connection, npgsqlTransaction, owner,
-                        Read<SyncResourceLinks>(change), cancellationToken),
+                        Read<SyncResourceLinks>(change), at, cancellationToken),
                     SyncChangeKinds.PhraseSetParts => await SetPhrasePartsAsync(connection, npgsqlTransaction, owner,
                         Read<SyncPhraseParts>(change), at, cancellationToken),
                     SyncChangeKinds.HistoryAdd => await AddHistoryAsync(db, owner, Read<SyncHistoryAdd>(change), at,
@@ -433,6 +466,8 @@ public static partial class DeviceSyncEndpoints
                         cancellationToken),
                     SyncChangeKinds.ProfileUpdate => await UpdateProfileAsync(connection, npgsqlTransaction, owner,
                         Read<SyncFieldsUpdate>(change), at, cancellationToken),
+                    SyncChangeKinds.SceneImageDelete => await DeleteSceneImageAsync(connection, npgsqlTransaction, owner,
+                        Read<SyncSceneImageDelete>(change), cancellationToken),
                     _ => new Refusal($"This server does not know changes of kind '{change.Kind}'."),
                 };
             }
@@ -463,11 +498,35 @@ public static partial class DeviceSyncEndpoints
             if (refusal is not null)
             {
                 logger.LogWarning("Device sync: refused a {Kind} change: {Reason}", change.Kind, refusal.Reason);
-                return new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason);
+                return (new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason),
+                    refusal.KeepDeviceRow);
             }
             await transaction.CommitAsync(cancellationToken);
-            return new SyncPushResult(change.ChangeId, SyncPushStatus.Applied);
+            return (new SyncPushResult(change.ChangeId, SyncPushStatus.Applied), false);
         });
+    }
+
+    /// <summary>
+    /// A scene image the learner removed: the row goes (other devices pull it as removed); its
+    /// photo goes after the push commits. A row already gone is done; another learner's is refused.
+    /// </summary>
+    private static async Task<Refusal?> DeleteSceneImageAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, SyncSceneImageDelete delete, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(delete.Id))
+            return new Refusal("A scene image removal names the image.");
+        await using var remove = new NpgsqlCommand(
+            "DELETE FROM \"SceneImage\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner", connection, transaction);
+        remove.Parameters.AddWithValue("id", delete.Id);
+        remove.Parameters.AddWithValue("owner", owner);
+        if (await remove.ExecuteNonQueryAsync(cancellationToken) > 0)
+            return null;
+        await using var other = new NpgsqlCommand(
+            "SELECT 1 FROM \"SceneImage\" WHERE \"Id\" = @id", connection, transaction);
+        other.Parameters.AddWithValue("id", delete.Id);
+        return await other.ExecuteScalarAsync(cancellationToken) is null
+            ? null
+            : new Refusal("The scene image is not this learner's.");
     }
 
     private static PostgresException? DataRefusal(Exception ex) =>
@@ -496,7 +555,9 @@ public static partial class DeviceSyncEndpoints
             return "An answer needs its history ID and its word.";
         if (await db.VocabularyLearningContexts.AnyAsync(row => row.Id == answer.ContextId, cancellationToken))
             return null;
-        var wordOwner = await db.VocabularyWords.Where(word => word.Id == answer.VocabularyWordId)
+        // An answer to a word the learner hid since still counts as history (hidden, not erased).
+        var wordOwner = await db.VocabularyWords.IgnoreQueryFilters([HiddenRows.Filter])
+            .Where(word => word.Id == answer.VocabularyWordId)
             .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
         // An answer made offline on a word merged away since counts for the word it went into.
         if (wordOwner is null
@@ -505,7 +566,7 @@ public static partial class DeviceSyncEndpoints
                 cancellationToken) is { } keeper)
         {
             answer = answer with { VocabularyWordId = keeper };
-            wordOwner = await db.VocabularyWords.Where(word => word.Id == keeper)
+            wordOwner = await db.VocabularyWords.IgnoreQueryFilters([HiddenRows.Filter]).Where(word => word.Id == keeper)
                 .Select(word => word.UserProfileId).SingleOrDefaultAsync(cancellationToken);
         }
         if (!string.Equals(wordOwner, owner, StringComparison.Ordinal))
@@ -529,17 +590,36 @@ public static partial class DeviceSyncEndpoints
         };
         var learnedAt = DateTime.SpecifyKind(answer.LearnedAt.ToUniversalTime(), DateTimeKind.Utc);
         var now = DateTime.UtcNow;
-        var progress = await db.VocabularyProgresses.SingleOrDefaultAsync(row => row.UserId == owner
+        var progress = await db.VocabularyProgresses.IgnoreQueryFilters([HiddenRows.Filter]).SingleOrDefaultAsync(row => row.UserId == owner
             && row.VocabularyWordId == answer.VocabularyWordId, cancellationToken);
         if (progress is null)
         {
-            progress = VocabularyProgressService.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
+            progress = VocabularyProgressRules.CreateNewProgress(owner, answer.VocabularyWordId, learnedAt);
             db.VocabularyProgresses.Add(progress);
         }
-        VocabularyProgressService.ApplyAttemptScoring(progress, attempt, learnedAt,
-            await db.GetLearningModeAsync(owner, cancellationToken));
+        if (VocabularyKnownMarks.ScoreSetFromScratchAt(progress) is { } setAt && Utc(setAt) > learnedAt)
+        {
+            // Answered before a Practice again or Start over made elsewhere (or before the practice
+            // that grew the word back from one): it counts, but the score, streak and schedule stay
+            // as the reset and the answers after it set them.
+            var kept = (progress.MasteryScore, progress.CurrentStreak, progress.ProductionInStreak,
+                progress.ReviewInterval, progress.EaseFactor, progress.NextReviewDate, progress.MasteredAt,
+                progress.LastPracticedAt);
+            VocabularyProgressRules.ReplayAttemptScoring(progress, attempt, learnedAt);
+            (progress.MasteryScore, progress.CurrentStreak, progress.ProductionInStreak, progress.ReviewInterval,
+                progress.EaseFactor, progress.NextReviewDate, progress.MasteredAt) =
+                (kept.MasteryScore, kept.CurrentStreak, kept.ProductionInStreak, kept.ReviewInterval,
+                    kept.EaseFactor, kept.NextReviewDate, kept.MasteredAt);
+            if (Utc(kept.LastPracticedAt) > learnedAt)
+                progress.LastPracticedAt = kept.LastPracticedAt;
+        }
+        else
+        {
+            VocabularyProgressRules.ApplyAttemptScoring(progress, attempt, learnedAt,
+                await db.GetLearningModeAsync(owner, cancellationToken));
+        }
         progress.UpdatedAt = now;
-        var context = VocabularyProgressService.CreateLearningContext(progress.Id, attempt, learnedAt);
+        var context = VocabularyProgressRules.CreateLearningContext(progress.Id, attempt, learnedAt);
         context.Id = answer.ContextId;
         context.CreatedAt = now;
         context.UpdatedAt = now;
@@ -690,7 +770,7 @@ public static partial class DeviceSyncEndpoints
             return null;
         }
 
-        // An absent row that was deleted (by a device, the web, a cascade or CoreSync: the deletion
+        // An absent row that was deleted (by a device, the web or a cascade: the deletion
         // log has them all) stays deleted unless this edit is later than the last delete. A
         // device's delete is timed by the device, any other by the server.
         await using (var deleted = new NpgsqlCommand(

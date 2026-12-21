@@ -1,10 +1,11 @@
 #if DEBUG
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Contracts.Profiles;
-using SentenceStudio.Data;
+using SentenceStudio.DeviceData;
+using SentenceStudio.Native.Device.Plans;
+using SentenceStudio.Native.Device.Quiz;
 using SentenceStudio.Services;
 using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
@@ -84,79 +85,83 @@ internal static class DebugPreviewFixture
         ("물", "water"),
     ];
 
+    /// <summary>
+    /// Seeds the fixture into the preview owner's device database with plain SQL (one database per
+    /// owner, so no other learner is in it), then makes today's plan through the device plan service.
+    /// The rows are the fixture's own, not calculated copies, so none is provisional.
+    /// </summary>
     public static async Task PrepareAsync(
         AndroidServiceHost host, IServiceScope scope, CancellationToken cancellationToken)
     {
         var services = scope.ServiceProvider;
-        var database = services.GetRequiredService<ApplicationDbContext>();
         var wordIds = Enumerable.Range(0, Words.Length)
             .Select(index => $"native-dashboard-preview-word-{index}")
             .ToList();
-        var seeded = await database.UserProfiles.AsNoTracking()
-            .AnyAsync(profile => profile.Id == OwnerId, cancellationToken);
-        if (!seeded)
+        var now = DateTime.UtcNow;
+        var database = await services.GetRequiredService<DeviceDatabases>()
+            .ForOwnerAsync(OwnerId, cancellationToken);
+        await database.WriteAsync(async (connection, transaction) =>
         {
-            database.UserProfiles.Add(new UserProfile
+            if (!await connection.ExistsAsync(transaction,
+                    "SELECT 1 FROM \"UserProfile\" WHERE \"Id\" = @owner", cancellationToken, ("@owner", OwnerId)))
             {
-                Id = OwnerId,
-                Name = "Isolated Android Debug Preview",
-                Email = "native-preview@example.invalid",
-                NativeLanguage = "English",
-                TargetLanguage = "Korean",
-                CreatedAt = DateTime.UtcNow,
-            });
-            database.LearningResources.Add(new LearningResource
-            {
-                Id = ResourceId,
-                UserProfileId = OwnerId,
-                Language = "Korean",
-                MediaType = "Vocabulary List",
-                Title = ResourceTitle,
-                CreatedAt = DateTime.UtcNow,
-            });
-            for (var index = 0; index < Words.Length; index++)
-            {
-                var wordId = wordIds[index];
-                database.VocabularyWords.Add(new VocabularyWord
+                await connection.ExecuteAsync(transaction,
+                    """
+                    INSERT INTO "UserProfile" ("Id", "Email", "Name", "NativeLanguage", "TargetLanguage", "DisplayLanguage",
+                        "PreferredSessionMinutes", "CreatedAt")
+                    VALUES (@owner, 'native-preview@example.invalid', 'Isolated Android Debug Preview', 'English', 'Korean',
+                        'English', 20, @now)
+                    """, cancellationToken, ("@owner", OwnerId), ("@now", now));
+                await connection.ExecuteAsync(transaction,
+                    """
+                    INSERT INTO "LearningResource" ("Id", "UserProfileId", "Title", "MediaType", "Language", "IsSmartResource",
+                        "CreatedAt", "UpdatedAt")
+                    VALUES (@id, @owner, @title, 'Vocabulary List', 'Korean', 0, @now, @now)
+                    """, cancellationToken, ("@id", ResourceId), ("@owner", OwnerId), ("@title", ResourceTitle), ("@now", now));
+                for (var index = 0; index < Words.Length; index++)
                 {
-                    Id = wordId,
                     // The fixture learner creates these words (a word is recorded to its creator).
-                    UserProfileId = OwnerId,
-                    TargetLanguageTerm = Words[index].Target,
-                    NativeLanguageTerm = Words[index].Native,
-                    Language = "Korean",
-                });
-                database.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping
-                {
-                    Id = $"native-dashboard-preview-mapping-{index}",
-                    ResourceId = ResourceId,
-                    VocabularyWordId = wordId,
-                });
-                database.VocabularyProgresses.Add(new VocabularyProgress
-                {
-                    Id = $"native-dashboard-preview-progress-{index}",
-                    UserId = OwnerId,
-                    VocabularyWordId = wordId,
-                    MasteryScore = 0.9f,
-                    ProductionInStreak = 3,
-                    TotalAttempts = 8,
-                    CurrentStreak = 6,
-                });
+                    await connection.ExecuteAsync(transaction,
+                        """
+                        INSERT INTO "VocabularyWord" ("Id", "CreatedAt", "UpdatedAt", "NativeLanguageTerm", "TargetLanguageTerm",
+                            "Language", "UserProfileId")
+                        VALUES (@id, @now, @now, @meaning, @target, 'Korean', @owner)
+                        """, cancellationToken, ("@id", wordIds[index]), ("@now", now), ("@meaning", Words[index].Native),
+                        ("@target", Words[index].Target), ("@owner", OwnerId));
+                    await connection.ExecuteAsync(transaction,
+                        "INSERT INTO \"ResourceVocabularyMapping\" (\"Id\", \"ResourceId\", \"VocabularyWordId\") VALUES (@id, @resource, @word)",
+                        cancellationToken, ("@id", $"native-dashboard-preview-mapping-{index}"), ("@resource", ResourceId),
+                        ("@word", wordIds[index]));
+                    await DeviceQuizRows.SaveProgressAsync(connection, transaction, new VocabularyProgress
+                    {
+                        Id = $"native-dashboard-preview-progress-{index}",
+                        UserId = OwnerId,
+                        VocabularyWordId = wordIds[index],
+                        MasteryScore = 0.9f,
+                        ProductionInStreak = 3,
+                        TotalAttempts = 8,
+                        CurrentStreak = 6,
+                        CreatedAt = now,
+                        UpdatedAt = now,
+                        FirstSeenAt = now,
+                        LastPracticedAt = now,
+                    }, exists: false, cancellationToken);
+                }
+                // SaveProgressAsync marks a row as the device's calculated copy; the fixture's are its own.
+                await connection.ExecuteAsync(transaction,
+                    "DELETE FROM \"_sync_provisional\" WHERE \"TableName\" = 'VocabularyProgress'", cancellationToken);
             }
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        else if (await database.VocabularyWords.AsNoTracking()
-            .CountAsync(word => word.Id.StartsWith("native-dashboard-preview-word-"),
-                cancellationToken)
-            != Words.Length)
-        {
-            throw new InvalidOperationException(
-                "Existing preview data is incomplete; it was not replaced or reset.");
-        }
+            else if (await connection.CountAsync(transaction,
+                    "SELECT COUNT(*) FROM \"VocabularyWord\" WHERE \"Id\" LIKE 'native-dashboard-preview-word-%'",
+                    cancellationToken) != Words.Length)
+            {
+                throw new InvalidOperationException(
+                    "Existing preview data is incomplete; it was not replaced or reset.");
+            }
+        }, cancellationToken);
 
         services.GetRequiredService<DebugPreviewPlanGenerator>().FocusWordIds = wordIds;
-        services.GetRequiredService<IPreferencesService>().Set(
-            UserProfileRepository.ActiveProfileIdKey, OwnerId);
+        services.GetRequiredService<IPreferencesService>().Set(ActiveProfile.PreferenceKey, OwnerId);
         services.GetRequiredService<DeviceUserScopeProvider>().SetActiveUser(OwnerId);
         // The preview's quiz asks in writing, target language first. The quiz reads the device's
         // preferences, which only DeviceStudySettings writes: they are its owner's rows.
@@ -174,7 +179,9 @@ internal static class DebugPreviewFixture
         }
 
         using var planScope = host.CreateScope();
-        var plan = planScope.ServiceProvider.GetRequiredService<IPlanService>();
+        var plan = planScope.ServiceProvider.GetRequiredService<DevicePlanServiceFactory>().Create(
+            planScope.ServiceProvider.GetRequiredService<IUserScopeProvider>(),
+            planScope.ServiceProvider.GetRequiredService<IPlanDateContext>());
         if (await plan.GetTodayAsync(cancellationToken) is null)
             await plan.GenerateTodayAsync(
                 new GenerateTodaysPlanRequest { Strategy = "deterministic" },

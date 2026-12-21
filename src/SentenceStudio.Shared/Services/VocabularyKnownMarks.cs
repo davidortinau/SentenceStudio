@@ -60,6 +60,17 @@ public static class VocabularyKnownMarks
             : null;
 
     /// <summary>
+    /// When the row's score was last set from scratch: its Practice again or Start over, or, once
+    /// practice grew the word back from one (<see cref="AfterLiveAttempt"/> stamps that time), the
+    /// growing back. Null when neither applies. An answer made before it arrives too late to move
+    /// the score: the reset and the answers after it have already set it.
+    /// </summary>
+    public static DateTime? ScoreSetFromScratchAt(VocabularyProgress progress) =>
+        ResetOf(progress) is { } reset ? reset.At
+        : progress.VerificationState == VerificationStatus.KnownByPractice ? progress.UserDeclaredAt
+        : null;
+
+    /// <summary>
     /// The numbers of a reset, the same live and in a replay: streaks to zero, the schedule back to
     /// its start, and the score to zero (Start over) or typing level (Practice again), due at once
     /// either way. A null date would leave a practised word neither new (it has attempts) nor due.

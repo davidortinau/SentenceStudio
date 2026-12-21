@@ -2,9 +2,6 @@ using System.Security.Claims;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using CoreSync;
-using CoreSync.Http.Server;
-using CoreSync.PostgreSQL;
 using SentenceStudio.Api.Sync;
 using ElevenLabs;
 using Microsoft.EntityFrameworkCore;
@@ -290,7 +287,7 @@ builder.AddNpgsqlDbContext<ApplicationDbContext>("sentencestudio", configureDbCo
 // ApplicationDbContext but keeps its own migrations history table, so the two migration
 // sets never see each other's rows and either can be applied independently. Coach state
 // never syncs to a device, which is why it is a separate context rather than new tables
-// on ApplicationDbContext (CoreSync provisions everything it owns).
+// on ApplicationDbContext.
 builder.Services.AddDbContext<SentenceStudio.Api.Coach.Persistence.CoachDbContext>(options =>
 {
     var coachConnectionString =
@@ -365,22 +362,6 @@ builder.Services.AddHealthChecks()
         name: "aspnet-users-populated",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded,
         tags: new[] { "db", "users", "diagnostics" });
-
-// CoreSync server — allows mobile clients to sync through the API endpoint
-// (mobile devices can't reach the separate 'web' service directly)
-builder.Services.AddCoreSyncHttpServer();
-builder.Services.AddSingleton<NativeSyncDownloadSessions>();
-builder.Services.AddSingleton<NativeSyncUploadSessions>();
-builder.Services.AddSingleton<PostgreSQLSyncProvider>(sp =>
-{
-    var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("sentencestudio")!;
-    var configurationBuilder = new PostgreSQLSyncConfigurationBuilder(connectionString)
-        .ConfigureSyncTables();
-    return new PostgreSQLSyncProvider(configurationBuilder.Build(), ProviderMode.Remote);
-});
-builder.Services.AddSingleton<NativeSyncStoreBindings>();
-builder.Services.AddSingleton(sp => SyncAccessOptions.From(sp.GetRequiredService<IConfiguration>()));
-builder.Services.AddSingleton<ISyncProvider, NativeOwnerSyncProvider>();
 
 // User profile repository (lives in SentenceStudio.Shared; not pulled in via the
 // AppLib core-services extension because the API project does not reference AppLib).
@@ -545,6 +526,9 @@ if (!string.IsNullOrWhiteSpace(elevenLabsKey))
 // Generated speech clips are kept in the media blob container and reused across clients and
 // learners, so each distinct clip is paid for once. Off when no container is configured.
 builder.Services.AddSpeechClipCache(builder.Configuration, builder.Environment);
+// Describe a Scene photos live in the same container, under scene-images/, one prefix per learner.
+SentenceStudio.Api.Media.ScenePhotoStorageServiceCollectionExtensions.AddScenePhotoStorage(
+    builder.Services, builder.Configuration, builder.Environment);
 // Voice slugs and the IDs this API offers (built-in, configured, or listed by /speech/voices).
 builder.Services.AddSingleton<SpeechVoiceResolver>();
 
@@ -560,8 +544,8 @@ if (skipDatabaseInitialization &&
 
 if (!skipDatabaseInitialization)
 {
-    // The API alone owns pre-listen writes. Each startup-only EF context and CoreSync
-    // provisions on this one open backend; runtime DI remains independently pooled.
+    // The API alone owns pre-listen writes. Each startup-only EF context runs on this one
+    // open backend; runtime DI remains independently pooled.
     StartupDbContextFactory.RequireSingleDatabase(app.Configuration);
     var startupToken = app.Lifetime.ApplicationStopping;
     var connectionString = app.Configuration.GetConnectionString("sentencestudio")!;
@@ -609,8 +593,7 @@ if (!skipDatabaseInitialization)
             wordOwnership.SentencesStamped, sentenceOwners);
 
         // The profile's one level becomes the studied language's current level, once per learner
-        // (docs/settings-by-language.md). Before provisioning: the first run's rows are touched
-        // below with the rest of the new table.
+        // (docs/settings-by-language.md).
         var firstLevels = await LearnerLevelBackfill.AddFirstLevelsAsync(db, owner: null, startupToken);
         assertSession();
         if (firstLevels > 0)
@@ -623,19 +606,6 @@ if (!skipDatabaseInitialization)
             db, scope.ServiceProvider.GetRequiredService<
                 ILogger<SentenceStudio.Services.Numbers.NumberContentSeeder>>());
         await numberSeeder.SeedAsync("ko", assertSession, startupToken);
-        assertSession();
-
-        // Tables that join sync now get their existing rows touched once, after
-        // tracking exists, so every device of each owner downloads them
-        // (docs/sync-all-tables-plan.md). Read before provisioning.
-        var lateTables = await SyncLateTables.UntrackedAsync(db, startupToken);
-        assertSession();
-
-        // The concrete overload is required: ISyncProvider would open other connections.
-        var syncProvider = app.Services.GetRequiredService<PostgreSQLSyncProvider>();
-        await startupLock.ProvisionAsync(syncProvider, startupToken);
-        assertSession();
-        await SyncLateTables.TouchAsync(db, lateTables, owner: null, app.Logger, startupToken);
         assertSession();
 
         // Coach and feedback keep independent migration histories but never use
@@ -747,7 +717,7 @@ if (skipDatabaseInitialization && !app.Environment.IsEnvironment("Testing"))
 }
 
 // Global unhandled-exception handler — MUST be the first middleware in the pipeline so it
-// catches exceptions from auth, CORS, CoreSync, and endpoint code alike. ASP.NET Core OTel
+// catches exceptions from auth, CORS and endpoint code alike. ASP.NET Core OTel
 // instrumentation tags exceptions on the request span but does NOT emit them as `exceptions`
 // telemetry rows. Logging via ILogger.LogError pushes them through the OTel log exporter,
 // which DOES land them in App Insights' `exceptions` table for KQL.
@@ -812,51 +782,6 @@ if (app.Environment.IsDevelopment())
         Predicate = static r => r.Tags.Contains("live")
     });
 }
-app.UseCoreSyncHttpServer(optionsConfigure: options =>
-{
-    options.AllEndpoints = endpoint =>
-    {
-        endpoint.RequireAuthorization();
-        endpoint.AddEndpointFilter(async (context, next) =>
-        {
-            try
-            {
-                // Runs before every route-specific filter, on every CoreSync route.
-                var services = context.HttpContext.RequestServices;
-                if (NativeOwnerSyncProvider.GetNativeOwner(context.HttpContext) is null
-                    && !services.GetRequiredService<SyncAccessOptions>().AllowHeaderlessClients)
-                {
-                    services.GetRequiredService<ILogger<SyncAccessOptions>>().LogWarning(
-                        "CoreSync refused a request without the {Header} header.",
-                        SharedSyncRegistration.NativeOwnerHeader);
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
-                }
-                return await next(context);
-            }
-            catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status403Forbidden)
-            {
-                return Results.StatusCode(StatusCodes.Status403Forbidden);
-            }
-        });
-    };
-    options.GetBulkChangeSetAsyncEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncDownloadSessions.BindDownloadAsync);
-    options.GetBulkChangeSetItemEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncDownloadSessions.GuardChunkAsync);
-    options.GetBulkChangeSetItemBinaryEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncDownloadSessions.GuardChunkAsync);
-    options.PostBeginApplyBulkChangesEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncUploadSessions.GuardBeginAsync);
-    options.PostApplyBulkChangesItemEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncUploadSessions.GuardJsonChunkAsync);
-    options.PostApplyBulkChangesItemBinaryEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncUploadSessions.GuardBinaryChunkAsync);
-    options.PostCompleteApplyBulkChangesAsyncEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncUploadSessions.GuardCompleteAsync);
-    options.PostCompleteApplyBulkChangesBinaryAsyncEndPoint = endpoint =>
-        endpoint.AddEndpointFilter(NativeSyncUploadSessions.GuardCompleteAsync);
-});
-
 // Auth endpoints (anonymous — they handle login/register)
 app.MapAuthEndpoints();
 
@@ -1075,10 +1000,9 @@ app.MapPost("/api/v1/ai/analyze-image", async (AnalyzeImageRequest request, [Fro
     })
     .RequireAuthorization();
 
-// Devices re-request their own rows of newly synced tables (docs/sync-all-tables-plan.md).
-SentenceStudio.Api.Sync.SyncResendEndpoint.MapSyncResend(app);
-// The device sync protocol that replaces CoreSync for the native apps (docs/sync-contract.md).
+// The device sync protocol (docs/sync-contract.md).
 SentenceStudio.Api.Sync.V2.DeviceSyncEndpoints.MapDeviceSync(app);
+SentenceStudio.Api.Media.ScenePhotoEndpoints.MapScenePhotos(app);
 
 app.MapPost("/api/v1/speech/synthesize", async (
         SynthesizeRequest request,

@@ -106,7 +106,7 @@
         try
         {
             var all = await DiaryRepo.ListAsync();
-            var today = DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow);
+            var today = DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow);
             todayEntry = all.FirstOrDefault(e => e.EntryDate == today);
             pastEntries = all.Where(e => e.EntryDate != today).ToList();
         }
@@ -127,7 +127,7 @@
 
     private string FormatDate(DateTime date)
     {
-        var today = DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow);
+        var today = DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow);
         var yesterday = today.AddDays(-1);
         if (date == today) return $"{Localize["Diary_Today"]}";
         if (date == yesterday) return $"{Localize["Diary_Yesterday"]}";

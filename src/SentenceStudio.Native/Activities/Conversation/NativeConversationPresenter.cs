@@ -17,7 +17,9 @@ namespace SentenceStudio.Native;
 /// learner's bubble), Listen TTS on persona bubbles with Stop, eight Korean
 /// quick phrases, and Back. Each reply scores the owner's vocabulary through
 /// ExtractAndScoreVocabularyAsync (weight 1.2, PenaltyOverride 0.8). As in
-/// the source, no UserActivity is written and the transcript is not saved.
+/// the source, no UserActivity is written. The transcript is saved as it
+/// happens and earlier conversations can be continued or deleted
+/// (NativeConversationPresenter.History.cs).
 ///
 /// Unlike the source, every read and write is bound to the launch owner, AI
 /// failures surface as the source error toasts instead of a silent empty
@@ -212,6 +214,7 @@ public sealed partial class NativeConversationPresenter(
         List<ConversationChunk> history;
         ConversationScenario? scenario;
         string language;
+        ConversationTranscript transcript;
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -238,7 +241,14 @@ public sealed partial class NativeConversationPresenter(
             history = [.. _chunks];
             scenario = _active;
             language = _language;
+            transcript = CurrentTranscript();
             PublishReady();
+            // Saved as it is sent; a failure keeps it on screen and queued for the next save.
+            if (!await SaveMessagesAsync(transcript, userChunk))
+            {
+                AddNotice(NativeConversationText.SaveFailed);
+                PublishReady();
+            }
         }
         finally
         {
@@ -284,16 +294,20 @@ public sealed partial class NativeConversationPresenter(
             if (reply!.GrammarCorrections?.Count > 0)
                 userChunk.GrammarCorrections = reply.GrammarCorrections;
             userChunk.Comprehension = Reply.NormalizeComprehension(reply.Comprehension);
-            _chunks.Add(new ConversationChunk
+            var replyChunk = new ConversationChunk
             {
                 Text = reply.Message,
                 Author = Persona(scenario),
                 Role = ConversationRole.Assistant,
                 SentTime = DateTime.UtcNow
-            });
+            };
+            _chunks.Add(replyChunk);
+            // The learner's message again with its grade, then the reply.
+            if (!await SaveMessagesAsync(transcript, userChunk, replyChunk))
+                AddNotice(NativeConversationText.SaveFailed);
             // Still current and owned (checked above): score before publishing.
             if (await ScoreAsync(userId, reply.VocabularyAnalysis) is false)
-                _notices = [new(NativeMessageKind.Error, NativeText.SaveFailed)];
+                AddNotice(NativeText.SaveFailed);
             if (!Active())
                 return Refuse();
             return PublishReady();
@@ -481,6 +495,11 @@ public sealed partial class NativeConversationPresenter(
                 StopVoiceCore();
                 StopAudioCore();
                 string? errorKey = null;
+                // Spoken turns voice left unsaved, and any message a failed save left queued, get
+                // one more try; the device store is local, so Back still never waits on the network.
+                if (!await SaveSpokenTurnsAsync(all: true)
+                    || (_transcript is { HasUnsaved: true } unsaved && !await SaveMessagesAsync(unsaved)))
+                    errorKey = NativeConversationText.SaveFailed;
                 try
                 {
                     if (await timer.StopAsync(cancellationToken) == NativeActivityStop.Failed)
@@ -516,6 +535,8 @@ public sealed partial class NativeConversationPresenter(
         StopVoiceCore();
         _chunks.Clear();
         ForgetVoiceTurns();
+        _transcript = null;
+        _history = null;
         _waiting = false;
         _starting = true;
         _showPhrases = false;
@@ -562,13 +583,17 @@ public sealed partial class NativeConversationPresenter(
                 _notices = [new(NativeMessageKind.Error, NativeConversationText.StartFailed)];
                 return PublishReady();
             }
-            _chunks.Add(new ConversationChunk
+            var openingChunk = new ConversationChunk
             {
                 Text = opening,
                 Author = Persona(request.Scenario),
                 Role = ConversationRole.Assistant,
                 SentTime = DateTime.UtcNow
-            });
+            };
+            _chunks.Add(openingChunk);
+            // Saved with the learner's first message, so a visit with nothing said leaves no history.
+            _transcript = new ConversationTranscript(request.Language, request.Scenario?.Id);
+            _transcript.Hold(openingChunk);
             return PublishReady();
         }
         finally
@@ -710,7 +735,8 @@ public sealed partial class NativeConversationPresenter(
         MicLevel: _micLevel,
         PartnerName: PartnerName,
         VoiceSpeedPercent: _voiceSpeed,
-        VoicePauseMilliseconds: _voicePause);
+        VoicePauseMilliseconds: _voicePause,
+        History: _history);
 
     /// <summary>Source: the spinner page shows while starting with no messages; otherwise the chat.</summary>
     private NativeConversationState PublishCurrent() =>

@@ -362,7 +362,7 @@
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to create starter content");
-            Toast.ShowError("Failed to create content. You can set it up later.");
+            Toast.ShowError(Localize["Onboarding_StarterContentFailed"]);
             await FinishOnboarding();
         }
         finally

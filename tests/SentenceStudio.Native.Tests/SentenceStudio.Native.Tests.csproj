@@ -21,11 +21,7 @@
     <Using Include="Xunit" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
+    <ProjectReference Include="../SentenceStudio.Native.EfTestSupport/SentenceStudio.Native.EfTestSupport.csproj" />
     <Compile Include="../Shared/JsonWireSample.cs" Link="Shared/JsonWireSample.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="../../src/SentenceStudio.Shared/Migrations/Sqlite/20260928050905_ArchiveDisplacedPlanItems.cs"
-             Link="Migrations/20260928050905_ArchiveDisplacedPlanItems.Sqlite.cs" />
   </ItemGroup>
 </Project>

@@ -169,6 +169,7 @@ internal sealed partial class AndroidSliceShell
         _samMemoryEdit.Seed(null, string.Empty);
         _samConversationMenu = null;
         ResetSamSlot();
+        ResetNoticesForAccountBoundary();
         _sam?.ClearForAccountBoundary();
     }
 

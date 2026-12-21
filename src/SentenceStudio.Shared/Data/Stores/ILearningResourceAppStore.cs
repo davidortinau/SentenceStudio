@@ -44,6 +44,14 @@ public interface ILearningResourceAppStore : ILearningResourceStore
 
     Task GetStarterVocabulary(string nativeLanguage, string targetLanguage);
 
+    /// <summary>
+    /// Starter words in <paramref name="targetLanguage"/> written by the AI, not saved
+    /// (<see cref="SentenceStudio.Services.StarterVocabulary"/>). Empty when the AI answered nothing
+    /// it could read; a failed request throws.
+    /// </summary>
+    Task<List<VocabularyWord>> GenerateStarterVocabularyAsync(
+        string nativeLanguage, string targetLanguage, CancellationToken cancellationToken = default);
+
     // Words.
 
     Task<VocabularyWord?> GetWordByTargetTermAsync(string targetTerm, string? userProfileId = null);

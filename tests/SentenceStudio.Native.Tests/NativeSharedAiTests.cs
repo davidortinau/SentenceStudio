@@ -59,7 +59,7 @@ public sealed class NativeSharedAiTests
         Assert.Single(gateway.Prompts);
         // A profile pointer that names another owner is refused too.
         Activate(scope, preferences, A);
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, B);
+        preferences.Set(ActiveProfile.PreferenceKey, B);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ai.SendPrompt<string>("x"));
         Assert.Single(gateway.Prompts);
     }
@@ -67,7 +67,7 @@ public sealed class NativeSharedAiTests
     private static void Activate(DeviceUserScopeProvider scope,
         NativeSliceFixture.ScratchPreferences preferences, string owner)
     {
-        preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+        preferences.Set(ActiveProfile.PreferenceKey, owner);
         scope.SetActiveUser(owner);
     }
 

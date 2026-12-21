@@ -12,7 +12,8 @@ internal sealed partial class AndroidSliceShell
 {
     private enum ResourceMenu
     {
-        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormLanguage, WordKind
+        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormLanguage, WordKind,
+        RowActions
     }
 
     private ResourceMenu _resourceMenu;
@@ -31,7 +32,65 @@ internal sealed partial class AndroidSliceShell
         _resourceMenuWordId = null;
     });
 
-    private ComposableNode RenderResources(AndroidVisualPalette palette)
+    private ComposableNode RenderResources(AndroidVisualPalette palette) =>
+        ResourcesList(palette, formBeside: false);
+
+    /// <summary>
+    /// The resource list (or, above it, the open form). With <paramref name="formBeside"/> the
+    /// form is drawn beside the list (the Library split view), so this is always the list.
+    /// </summary>
+    private ComposableNode ResourcesList(AndroidVisualPalette palette, bool formBeside)
+    {
+        var page = RenderResourcesPage(palette, formBeside);
+        if (_resources is not { } resources || resources.IsFormOpen && !formBeside
+            || resources.ListDeleteMessage is not { } message)
+            return page;
+        return new Box { Modifier.FillMaxSize(), page, ResourceListDeleteDialog(resources, message, palette) };
+    }
+
+    /// <summary>The open resource form beside the list (the Library split view); null while closed.</summary>
+    private ComposableNode? ResourcesDetail(AndroidVisualPalette palette) =>
+        _resources is { IsFormOpen: true } resources ? RenderResourceForm(resources, palette) : null;
+
+    /// <summary>
+    /// Deleting the resource open beside the list closes its form; the list stays, rather than
+    /// returning to where the form was first opened from (as <see cref="OpenResourceRow"/>).
+    /// </summary>
+    private void ConfirmResourceListDelete(AndroidResourcesCoordinator resources)
+    {
+        if (IsLibrarySplitShown && resources.ListDeleteIsOpenForm)
+        {
+            _resourceFormFromDashboard = false;
+            _resourceFormReturn = NativeDestination.Dashboard;
+        }
+        resources.ConfirmListDelete();
+    }
+
+    /// <summary>A row's Delete asks first, naming the resource (iOS swipe Delete's dialog).</summary>
+    private ComposableNode ResourceListDeleteDialog(AndroidResourcesCoordinator resources,
+        string message, AndroidVisualPalette palette)
+    {
+        var confirm = new TextButton(() => ConfirmResourceListDelete(resources), enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.resources.delete.confirm"),
+        };
+        confirm.Add(new Text(Localize("Common_Delete")) { Color = palette.Danger });
+        var cancel = new TextButton(resources.CancelListDelete, enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.resources.delete.cancel"),
+        };
+        cancel.Add(new Text(Localize("Common_Cancel")));
+        return new AndroidX.Compose.AlertDialog(resources.CancelListDelete)
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag("native.resources.delete")),
+            Title = new Text(Localize("ResourceEdit_ConfirmDelete")),
+            Text = new Text(message),
+            ConfirmButton = confirm,
+            DismissButton = cancel,
+        };
+    }
+
+    private ComposableNode RenderResourcesPage(AndroidVisualPalette palette, bool formBeside = false)
     {
         // Set again while the list or grid composes; a screen without one cannot scroll.
         _resourcesListScroll = null;
@@ -43,7 +102,7 @@ internal sealed partial class AndroidSliceShell
                 StatusAlert(Localize("NativeResources_LoadError"), palette, error: true,
                     automationId: "native.resources.status"),
             };
-        if (resources.IsFormOpen)
+        if (resources.IsFormOpen && !formBeside)
             return RenderResourceForm(resources, palette);
 
         var state = resources.ListState;
@@ -60,16 +119,33 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.Size(24),
             Tint = palette.Text,
         });
+        var appBar = new TopAppBar
+        {
+            Modifier = Modifier.FillMaxWidth().TestTag("native.resources.appbar"),
+            Title = Heading(Localize("Resources_Title"), palette, 20,
+                Modifier.Semantics(semantics => semantics.Heading())),
+            Actions = add,
+        };
+        // In the split view this page replaces the Library list, so it needs a way back to it
+        // (Vocabulary and Skills have theirs).
+        if (formBeside)
+        {
+            var back = new IconButton(onClick: HandleBackAction, enabled: !Busy.Value)
+            {
+                Modifier = Modifier.TestTag("native.resources.back")
+                    .Semantics(semantics => semantics.ContentDescription(Localize("Common_Back"))),
+            };
+            back.Add(new Icon(Icons.AutoMirrored.Default.ArrowBack, Localize("Common_Back"))
+            {
+                Modifier = Modifier.Size(24),
+                Tint = palette.Text,
+            });
+            appBar.NavigationIcon = back;
+        }
         var page = new Column
         {
             Modifier.FillMaxSize().TestTag("native.resources.screen"),
-            new TopAppBar
-            {
-                Modifier = Modifier.FillMaxWidth().TestTag("native.resources.appbar"),
-                Title = Heading(Localize("Resources_Title"), palette, 20,
-                    Modifier.Semantics(semantics => semantics.Heading())),
-                Actions = add,
-            },
+            appBar,
         };
 
         var header = new Column(Arrangement.SpacedBy(10))
@@ -338,7 +414,9 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth()
                 .HeightIn(min: list ? AndroidVisualTheme.ControlHeight : 76)
-                .Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: list ? 8 : 12),
+                .Padding(start: AndroidVisualTheme.CardPadding,
+                    end: enabled ? 4 : AndroidVisualTheme.CardPadding,
+                    top: list ? 8 : 12, bottom: list ? 8 : 12),
             new Icon(icon, resource.MediaType ?? title)
             {
                 Modifier = Modifier.Size(24),
@@ -347,10 +425,12 @@ internal sealed partial class AndroidSliceShell
             new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText },
             time,
         };
+        if (enabled)
+            row.Add(ResourceRowActions(resource, title, resources, palette));
         var modifier = Modifier.FillMaxWidth()
             .TestTag($"{NativeAccess.ResourceRow}.{resource.Id}");
         modifier = enabled
-            ? modifier.Clickable(() => resources.Open(resource.Id)).Semantics(semantics =>
+            ? modifier.Clickable(() => OpenResourceRow(resources, resource.Id)).Semantics(semantics =>
             {
                 semantics.ContentDescription($"{title}, {metadata}");
                 semantics.Role(SemanticsRole.Button);
@@ -372,6 +452,54 @@ internal sealed partial class AndroidSliceShell
         };
         card.Add(row);
         return card;
+    }
+}
+
+internal sealed partial class AndroidSliceShell
+{
+    /// <summary>
+    /// A row's actions (iOS swipe Study This and Delete) in the row's overflow menu: Study This
+    /// opens Study's Choose My Own with this resource; Delete asks first. Smart resources have
+    /// no Delete.
+    /// </summary>
+    private ComposableNode ResourceRowActions(NativeResourceItem resource, string title,
+        AndroidResourcesCoordinator resources, AndroidVisualPalette palette)
+    {
+        var tag = $"{NativeAccess.ResourceRow}.{resource.Id}";
+        var label = $"{title}, {Localize("More")}";
+        var more = new IconButton(() => ToggleResourceMenu(ResourceMenu.RowActions, resource.Id),
+            enabled: true)
+        {
+            Modifier = Modifier.TestTag(tag + ".more")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        more.Add(new Icon(Icons.Default.MoreVert, label)
+        {
+            Modifier = Modifier.Size(24),
+            Tint = palette.SecondaryText,
+        });
+        var menu = PopupMenu(
+            expanded: _resourceMenu == ResourceMenu.RowActions && _resourceMenuWordId == resource.Id,
+            onDismissRequest: CloseResourceMenu);
+        menu.Add(new DropdownMenuItem(text: new Text(Localize("Library_StudyThis")), onClick: () =>
+        {
+            CloseResourceMenu();
+            StudyResources([resource.Id]);
+        })
+        {
+            Modifier = Modifier.TestTag(tag + ".study"),
+        });
+        if (!resource.IsSmartResource)
+            menu.Add(new DropdownMenuItem(
+                text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
+            {
+                CloseResourceMenu();
+                resources.RequestListDelete(resource.Id, besideForm: IsLibrarySplitShown);
+            })
+            {
+                Modifier = Modifier.TestTag(tag + ".delete"),
+            });
+        return new Box { more, menu };
     }
 }
 

@@ -16,8 +16,9 @@
 		     to the unit-test project so we can write regression tests without widening
 		     the public API surface. -->
 		<InternalsVisibleTo Include="SentenceStudio.UnitTests" />
-		<!-- The PostgreSQL regression tests drive the video import's resource creation (B76). -->
 		<InternalsVisibleTo Include="SentenceStudio.Api.Tests" />
+		<!-- The server's EF Core data layer builds on internals that stay platform-neutral here. -->
+		<InternalsVisibleTo Include="SentenceStudio.Data.Ef" />
 	</ItemGroup>
 
 	<!-- IPlanService lives in this project so both the API head (HTTP) and the
@@ -29,23 +30,13 @@
 		<ProjectReference Include="..\SentenceStudio.Sharing\SentenceStudio.Sharing.csproj" />
 	</ItemGroup>
 
-	<!-- ASP.NET Core Identity: server-only (no iOS/Android runtime pack) -->
+	<!-- No EF Core here: this project ships in every client. The server's EF data
+	     layer is SentenceStudio.Data.Ef. -->
+
+	<!-- ASP.NET Core Identity types and data protection for the server build only (no iOS/Android
+	     runtime pack); the files that use them compile out of the platform builds. -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == ''">
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
-		<PackageReference Include="CoreSync.PostgreSQL" />
-		<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-	</ItemGroup>
-
-	<!-- EF Core migrations: server uses PostgreSQL, mobile uses SQLite -->
-	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != ''">
-		<!-- Mobile: exclude PostgreSQL migrations and design-time factory -->
-		<Compile Remove="Migrations\*.cs" />
-		<Compile Remove="Data\DesignTimeDbContextFactory.cs" />
-	</ItemGroup>
-	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == ''">
-		<!-- Server: exclude SQLite migrations -->
-		<Compile Remove="Migrations\Sqlite\**" />
 	</ItemGroup>
 
 	<!-- Release notes embedded for all platforms -->
@@ -60,17 +51,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" />
-		<PackageReference Include="CoreSync.Http.Client" />
-		<PackageReference Include="CoreSync.Sqlite" />
-		<!-- Lifts the MessagePack that CoreSync.Http brings to a build without its known
-		     advisories; see Directory.Packages.props. -->
-		<PackageReference Include="MessagePack" />
 		<PackageReference Include="ElevenLabs-DotNet" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Design">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
 		<!-- Lifts SQLitePCLRaw to one consistent build for every client; see Directory.Packages.props. -->
 		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
 		<PackageReference Include="SQLitePCLRaw.core" />
@@ -84,6 +65,7 @@
 		<PackageReference Include="Microsoft.Extensions.AI" />
 		<PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+		<PackageReference Include="Microsoft.Extensions.Http" />
 		<PackageReference Include="Microsoft.Extensions.Logging" />
 		<PackageReference Include="NAudio" />
 		<PackageReference Include="NLayer.NAudioSupport" />

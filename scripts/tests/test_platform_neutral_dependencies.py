@@ -902,39 +902,7 @@ class ObservedDependencyGuardTests(unittest.TestCase):
         self.assertTrue(any("project reference escapes the repository" in error
                             and "Hidden.proj" in error for error in errors), errors)
 
-    def test_local3_provider_and_stable_coresync_resolve_together(self):
-        self.package("CoreSync", version="0.1.129")
-        provider = self.package(
-            "CoreSync.PostgreSQL", version=closure.LOCAL3_VERSION,
-            dependencies=(("CoreSync", "[0.1.129-local3,)"),),
-        )
-        self.package(
-            "CoreSync.Sqlite", version="0.1.129",
-            dependencies=(("CoreSync", "[0.1.129,)"),),
-        )
-        root = self.project(
-            "Api", '<ItemGroup><PackageReference Include="CoreSync.PostgreSQL" '
-            f'Version="[{closure.LOCAL3_VERSION}]"/>'
-            '<PackageReference Include="CoreSync.Sqlite" Version="[0.1.129]"/>'
-            "</ItemGroup>",
-        )
-        entry = self.entry(root)
-        _, built, _ = self.normal_build(root, entry)
-        self.assertEqual(0, built.returncode, built.stdout + built.stderr)
-        assets = json.loads((root.parent / "obj/project.assets.json").read_text())
-        self.assertIn("CoreSync/0.1.129", assets["libraries"])
-        self.assertIn(
-            f"CoreSync.PostgreSQL/{closure.LOCAL3_VERSION}", assets["libraries"],
-        )
-
-        reviewed = hashlib.sha256(provider.read_bytes()).hexdigest()
-        with patch.object(closure, "PROVIDER_SHA256", reviewed):
-            self.assertEqual([], self.guard(entry)[0])
-        with patch.object(closure, "PROVIDER_SHA256", "0" * 64):
-            errors, _, _, _ = self.guard(entry)
-        self.assertTrue(any("SHA-256 differs" in error for error in errors), errors)
-
-    def test_public_provider_version_is_rejected_after_real_build(self):
+    def test_any_project_resolving_coresync_is_rejected_after_real_build(self):
         self.package("CoreSync.PostgreSQL", version="0.1.129")
         root = self.project(
             "Api", '<ItemGroup><PackageReference Include="CoreSync.PostgreSQL" '
@@ -946,7 +914,24 @@ class ObservedDependencyGuardTests(unittest.TestCase):
 
         errors, _, _, _ = self.guard(entry)
 
-        self.assertTrue(any("requires exact 0.1.129-local3" in error for error in errors), errors)
+        self.assertTrue(any("forbidden resolved package" in error
+                            and "CoreSync.PostgreSQL" in error for error in errors), errors)
+
+    def test_a_client_project_may_not_resolve_ef_core(self):
+        self.package("Microsoft.EntityFrameworkCore.Sqlite", version="1.0.0")
+        root = self.project(
+            "SentenceStudio.AppLib", '<ItemGroup><PackageReference '
+            'Include="Microsoft.EntityFrameworkCore.Sqlite" Version="[1.0.0]"/></ItemGroup>',
+        )
+        entry = self.entry(root)
+        _, built, _ = self.normal_build(root, entry)
+        self.assertEqual(0, built.returncode, built.stdout + built.stderr)
+
+        errors, _, _, _ = self.guard(entry)
+
+        self.assertTrue(any("client project resolves server-only packages" in error
+                            and "microsoft.entityframeworkcore.sqlite" in error
+                            for error in errors), errors)
 
     def test_real_package_download_is_checked_even_without_a_target_library(self):
         self.package("Comet")
@@ -1186,50 +1171,20 @@ class ObservedDependencyGuardTests(unittest.TestCase):
         self.assertTrue(any("outside requested range" in error
                             and "Plain.Package" in error for error in errors), errors)
 
-    def test_exact_provider_feed_and_source_mapping_preflight(self):
-        self.project("SentenceStudio.Shared")
-        (self.root / "Directory.Packages.props").write_text(
-            '<Project><ItemGroup><PackageVersion Include="CoreSync.PostgreSQL" '
-            f'Version="[{closure.LOCAL3_VERSION}]"/></ItemGroup></Project>',
-        )
-        feed = self.root / "lib/coresync-postgresql-local3"
-        feed.mkdir(parents=True)
-        package = feed / closure.PROVIDER_ARCHIVE
-        shutil.copyfile(
-            closure.ROOT / "lib/coresync-postgresql-local3" / closure.PROVIDER_ARCHIVE,
-            package,
-        )
+    def test_source_preflight_drops_the_developer_feed(self):
         self.config.write_text(
             '<configuration><packageSources><clear/>'
-            '<add key="coresync-postgresql-local3" value="../lib/coresync-postgresql-local3"/>'
             '<add key="nuget.org" value="https://api.nuget.org/v3/index.json"/>'
             '<add key="localnugets" value="/outside/developer-feed"/>'
             '</packageSources><packageSourceMapping>'
-            '<packageSource key="coresync-postgresql-local3">'
-            '<package pattern="CoreSync.PostgreSQL"/></packageSource>'
-            '<packageSource key="nuget.org">'
-            '<package pattern="CoreSync"/><package pattern="*"/></packageSource>'
+            '<packageSource key="nuget.org"><package pattern="*"/></packageSource>'
             '<packageSource key="localnugets"><package pattern="*"/></packageSource>'
             '</packageSourceMapping></configuration>',
         )
         with tempfile.TemporaryDirectory(dir=self.scratch) as temporary:
             generated, sources = closure.prepare_restore_sources(self.root, Path(temporary))
-            text = generated.read_text()
-            self.assertNotIn("localnugets", text.casefold())
-            self.assertIn(str(feed), sources)
-            original = package.read_bytes()
-            package.write_bytes(b"unreviewed")
-            with self.assertRaisesRegex(ValueError, "unexpected SHA-256"):
-                closure.prepare_restore_sources(self.root, Path(temporary))
-            package.write_bytes(original)
-            self.config.write_text(
-                self.config.read_text().replace(
-                    '<package pattern="CoreSync"/>',
-                    '<package pattern="CoreSync.PostgreSQL"/><package pattern="CoreSync"/>',
-                ),
-            )
-            with self.assertRaisesRegex(ValueError, "nonlocal exact source mapping"):
-                closure.prepare_restore_sources(self.root, Path(temporary))
+            self.assertNotIn("localnugets", generated.read_text().casefold())
+            self.assertEqual({"https://api.nuget.org/v3/index.json"}, sources)
 
     def test_scratch_and_cli_do_not_clean_preexisting_files(self):
         root = self.project("Api")

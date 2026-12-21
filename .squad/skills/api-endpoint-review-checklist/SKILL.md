@@ -1,6 +1,6 @@
 ---
 name: "api-endpoint-review-checklist"
-description: "10-point checklist for reviewing new API endpoints in multi-user, dual-provider (PostgreSQL/SQLite) contexts"
+description: "10-point checklist for reviewing new API endpoints in multi-user contexts with a PostgreSQL server and sync v2 devices"
 domain: "api-design, security, validation"
 confidence: "low"
 source: "observed"
@@ -12,7 +12,7 @@ When reviewing new API endpoints in this project, check for:
 - Multi-user data isolation (IDOR vulnerabilities)
 - Input validation + error handling
 - Performance anti-patterns (fetch-all-then-filter)
-- Dual-provider concerns (PostgreSQL API, SQLite mobile sync)
+- Server and device concerns (PostgreSQL API, sync v2 to device SQLite)
 - Consistency with existing endpoint patterns
 
 This checklist emerged from reviewing commit 398a7690 (Profile, Speech, Maintenance endpoints).
@@ -201,16 +201,16 @@ For endpoints supporting mobile clients (Flutter, MAUI), response shapes MUST be
 
 ---
 
-### 9. **Dual-Provider Concerns**
+### 9. **Server and Device Concerns**
 
-All data modifications (POST/PUT/DELETE) MUST work correctly in BOTH PostgreSQL (API) and SQLite (mobile sync).
+All data modifications (POST/PUT/DELETE) MUST work on PostgreSQL (API) and reach devices correctly through sync v2. Devices run no EF.
 
 **Check:**
-- Does the endpoint use raw SQL? (If so, check quoting: PostgreSQL requires `"PascalCase"`, SQLite is case-insensitive)
+- Does the endpoint use raw SQL? (If so, check PostgreSQL quoting: `"PascalCase"`)
 - Does it depend on PostgreSQL-specific features (JSONB, arrays, CTEs)?
 - Will the same operation work when synced to devices: through sync v2 for the native and MAUI apps (a new table or change kind updates `DeviceSyncTables.cs`, `docs/sync-contract.md` and a simulation step)?
 
-**Existing pattern:** See `.squad/skills/ef-dual-provider-migrations/SKILL.md`.
+**Existing pattern:** See `.squad/skills/ef-dual-provider-migrations/SKILL.md` (server migrations and device schema files).
 
 ---
 
@@ -303,7 +303,7 @@ grep -l "private static async Task<IResult>" src/SentenceStudio.Api/*.cs | \
 
 ## Related Skills
 
-- `.squad/skills/ef-dual-provider-migrations/SKILL.md` — PostgreSQL/SQLite migration patterns
+- `.squad/skills/ef-dual-provider-migrations/SKILL.md` — server migration (PostgreSQL) and device schema patterns
 - `.squad/decisions/inbox/wash-fetch-all-antipattern.md` — Decision record for this pattern
 
 ---

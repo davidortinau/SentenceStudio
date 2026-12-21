@@ -1,5 +1,4 @@
 #nullable enable
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Shared.Models;

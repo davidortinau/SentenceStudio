@@ -40,7 +40,7 @@ public sealed class AuthLoggingApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices((context, services) =>
         {
-            TestApiHostConfigurator.ConfigureSqliteDatabaseAndSync(services, _dbPath);
+            TestApiHostConfigurator.ConfigureSqliteDatabase(services, _dbPath);
             TestApiHostConfigurator.AddStubChatClientWhenAiUnconfigured(services, context.Configuration);
 
             services.RemoveAll<IAppEmailSender>();
@@ -57,7 +57,7 @@ public sealed class AuthLoggingApiFactory : WebApplicationFactory<Program>
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var host = base.CreateHost(builder);
-        TestApiHostConfigurator.InitializeSqliteDatabaseAndSync(host.Services);
+        TestApiHostConfigurator.InitializeSqliteDatabase(host.Services);
         return host;
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.App;
 
@@ -10,13 +11,13 @@ namespace SentenceStudio.Native.iOS.App;
 internal sealed partial class AppController
 {
     private bool _settingsSyncBusy;
-    private string? _settingsSyncFailureKey;
+    private SyncNowFailure? _settingsSyncFailure;
     private long _settingsSyncBoundary;
 
     internal bool IsSettingsSyncBusy => _settingsSyncBusy;
 
     internal string? SettingsSyncCaption => NativeSyncNowText.Caption(_settingsSyncBusy,
-        _settingsSyncFailureKey, _syncMonitor?.Status.LastConfirmedAt, DateTimeOffset.Now,
+        _settingsSyncFailure, _syncMonitor?.Status.LastConfirmedAt, DateTimeOffset.Now,
         TimeZoneInfo.Local, Text);
 
     internal void SyncNowFromSettings() =>
@@ -29,12 +30,13 @@ internal sealed partial class AppController
             return;
         var boundary = _settingsSyncBoundary;
         _settingsSyncBusy = true;
-        _settingsSyncFailureKey = null;
+        _settingsSyncFailure = null;
         Publish();
         var outcome = NativeSyncOutcome.Unconfirmed;
+        int? waiting = null;
         try
         {
-            outcome = await monitor.SyncNowAsync(_lifetime.Token);
+            (outcome, waiting) = await monitor.SyncNowAsync(_lifetime.Token);
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -49,7 +51,7 @@ internal sealed partial class AppController
         if (_disposed || boundary != _settingsSyncBoundary)
             return;
         _settingsSyncBusy = false;
-        _settingsSyncFailureKey = NativeSyncNowText.FailureKey(outcome);
+        _settingsSyncFailure = NativeSyncNowText.Failure(outcome, DateTimeOffset.Now, waiting);
         _logger?.LogInformation("Sync now from Settings ended {Outcome}.", outcome);
         Publish();
         if (outcome == NativeSyncOutcome.Confirmed)
@@ -60,7 +62,7 @@ internal sealed partial class AppController
     private void ResetSettingsSyncForAccountBoundary()
     {
         _settingsSyncBusy = false;
-        _settingsSyncFailureKey = null;
+        _settingsSyncFailure = null;
         _settingsSyncBoundary++;
     }
 }

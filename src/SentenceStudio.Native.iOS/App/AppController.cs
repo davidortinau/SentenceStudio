@@ -66,8 +66,6 @@ internal sealed partial class AppController : IDisposable
             RememberMe = preferences.Get("remember_me", false);
             if (RememberMe)
                 Email = preferences.Get("remember_email", string.Empty);
-            await _services.InitializeDatabaseAsync(_lifetime.Token);
-            StartupClock.Mark(_logger, "database ready");
             if (NativeApiEndpoint.FromAssembly() is null)
             {
                 Auth = new(NativePhase.Blocked, NativeDestination.SignIn,

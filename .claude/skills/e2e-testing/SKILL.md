@@ -340,19 +340,19 @@ Don't just check "app is up." Verify what you deployed:
 
 ## Data Integrity Patterns
 
-### Native apps on the device data layer
+### Device apps on the device data layer
 
-A native build with `-p:NativeDataLayer=Device` (what Duotopia runs) keeps one `device.sqlite` per
-learner under `Documents/SentenceStudio.Native.iOS/device/<owner>/` (iOS) and syncs through sync v2,
-not CoreSync. Check a write there: the row in `device.sqlite`, the outbox empty after a sync, and the
-app log's `Device sync: pushed N (0 refused)` line; then the row on the server (PostgreSQL above) and
-on a second device after its pull. On a phone, copy the folder off with `xcrun devicectl device copy
-from --domain-type appDataContainer` and query the copy, never the original. The EF and
-`__EFMigrationsHistory` checks below apply to the MAUI apps and the native apps' default EF build.
+The native iOS and Android apps (what Duotopia runs) and the MAUI apps keep one `device.sqlite` per
+learner (iOS: `Documents/SentenceStudio.Native.iOS/device/<owner>/`) and sync through sync v2. No
+client runs EF or CoreSync. Check a write there: the row in `device.sqlite`, the outbox empty after a
+sync, and the app log's `Device sync: pushed N (0 refused)` line; then the row on the server
+(PostgreSQL above) and on a second device after its pull. On a phone, copy the folder off with
+`xcrun devicectl device copy from --domain-type appDataContainer` and query the copy, never the
+original. `__EFMigrationsHistory` exists on the server's PostgreSQL only.
 
-### EF Core + SQLite Gotchas
+### Device SQLite gotchas
 
-**NULL in non-nullable columns:** Phone-side SQLite databases may have NULL values in columns marked as `[Required]` or non-nullable when EF migrations weren't applied (e.g., offline-first apps where the schema drifted). Always check for this after data recovery:
+**NULL in non-nullable columns:** Phone-side SQLite databases may have NULL values in columns that should be non-null when the device schema drifted. Check for this after data recovery:
 
 ```sql
 -- Find rows with NULL in columns that should be non-null
@@ -381,33 +381,15 @@ var words = await context.VocabularyWords
 
 ## Migration validation gate (REQUIRED before mobile deploy)
 
-**Any PR that adds or modifies an EF Core migration MUST pass `scripts/validate-mobile-migrations.sh` before the author can claim the work item complete.**
+**Any PR that adds or modifies an EF Core migration MUST pass `scripts/validate-migration-attributes.sh` and be applied on scratch PostgreSQL, with the migration id and schema present in `__EFMigrationsHistory`, before the author can claim the work item complete.** The migrations are PostgreSQL only, in `src/SentenceStudio.Data.Ef/Migrations`.
 
 A device schema change (`src/SentenceStudio.DeviceData/Schema/NNN_*.sql`) is proven instead by
-`tests/SentenceStudio.Native.Tests` on real SQLite, `tests/SentenceStudio.Sync.Simulation.Tests` and a
-device-layer build that pulls the new table on a simulator.
+`tests/SentenceStudio.Native.Tests` on real SQLite (a fresh database and an upgraded one),
+`tests/SentenceStudio.Sync.Simulation.Tests` and a device-layer build that pulls the new table on a
+simulator.
 
-This script:
-- Builds the macOS Debug head (`net11.0-macos`)
-- Launches it on a disposable scratch database, never the live one, and confirms through
-  `maui devflow` that the attached agent is the build it launched
-- Checks the native logs for migration failures or schema sanity check errors, and
-  `__EFMigrationsHistory` for the latest migration going from pending to applied
-- Fails with exit code 1 if any migration errors are detected
+If a check fails, FIX THE MIGRATION — do not deploy. Schema integrity is non-negotiable.
 
-**If the script reports failures, FIX THE MIGRATION — do not deploy.** Schema integrity is non-negotiable.
-
-Run it from the repo root:
 ```bash
-bash scripts/validate-mobile-migrations.sh
+bash scripts/validate-migration-attributes.sh
 ```
-
-On success it prints `Migration validation passed on <target framework>.` and exits 0.
-
-On failure, the script will print the full native log showing the error context. Common failure modes:
-- `SQLite Error X: 'near "ALTER": syntax error'` — migration uses unsupported SQLite operation
-- `no such column: TableName.ColumnName` — migration failed silently, `PatchMissingColumnsAsync` didn't run, or column name mismatch
-- `sanity check failed` — critical schema piece missing after migration (DEBUG builds throw, Release logs Critical)
-- `MigrateAsync failed` — migration threw an exception (now FATAL with hardened SyncService catch)
-
-The validation runs in DEBUG mode, so the in-app `MigrationSanityCheckService` will throw immediately if schema is incomplete — this is by design to surface issues during development.

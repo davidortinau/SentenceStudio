@@ -109,6 +109,8 @@ class DeployLogTests(unittest.TestCase):
     def deploy(self):
         """deploy, with a stand-in for azd that ships nothing."""
         self.executable(self.stub / "bin" / "azd", "#!/bin/bash\necho \"$*\" >> \"$STUB/azd.log\"\n")
+        # The one build of Shared before the parallel publish; this tree has no project to build.
+        self.executable(self.stub / "bin" / "dotnet", "#!/bin/bash\necho \"$*\" >> \"$STUB/dotnet.log\"\n")
         return self.script("deploy")
 
     def added(self):
@@ -179,6 +181,8 @@ class DeployLogTests(unittest.TestCase):
         done = self.deploy()
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual((self.stub / "azd.log").read_text(), "deploy -e sstudio-prod-biz --no-prompt\n")
+        self.assertTrue((self.stub / "dotnet.log").read_text().startswith(
+            "build src/SentenceStudio.Shared/SentenceStudio.Shared.csproj -c Release"))
         self.assertEqual(self.added(), [
             "- 2026-11-26 01:40 UTC (7:40 PM CST Nov 25) `%s` %s (API revision `api--0000041`)" % (head, SUBJECT)])
         self.assertNotIn("note: deploy did not make", done.stdout)

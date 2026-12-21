@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -14,7 +15,7 @@ namespace SentenceStudio.Native;
 public sealed partial class NativeReadingPresenter
 {
     /// <summary>How many sentences one translation request carries.</summary>
-    public const int TranslationBatch = 30;
+    public const int TranslationBatch = ReadingText.TranslationBatch;
 
     private readonly List<NativeReadingWordPanel> _recentLookups = [];
     private readonly HashSet<int> _visibleTranslations = [];
@@ -133,19 +134,9 @@ public sealed partial class NativeReadingPresenter
 
     private async Task TranslateAsync(string userId, List<int> blocks, CancellationToken cancellationToken)
     {
-        var next = 0;
-        while (next < blocks.Count)
+        // Whole blocks, up to the batch size, so a long text arrives part by part.
+        foreach (var (batch, indexes) in ReadingText.TranslationBatches(_layout, blocks))
         {
-            // Whole blocks, up to the batch size, so a long text arrives part by part.
-            var batch = new List<int>();
-            var indexes = new List<int>();
-            while (next < blocks.Count && (batch.Count == 0 || indexes.Count < TranslationBatch))
-            {
-                var entry = _layout.Blocks[blocks[next]];
-                batch.Add(blocks[next++]);
-                for (var index = entry.FirstSentence; index < entry.FirstSentence + entry.SentenceCount; index++)
-                    indexes.Add(index);
-            }
             Dictionary<int, string>? translated = null;
             try
             {
@@ -193,51 +184,13 @@ public sealed partial class NativeReadingPresenter
         }
     }
 
-    /// <summary>
-    /// The reply's translations by sentence: by the sentence's own text, or by position when the
-    /// reply has one answer per sentence but did not return the text exactly.
-    /// </summary>
     internal static Dictionary<int, string> Match(
-        IReadOnlyList<int> indexes, IReadOnlyList<string> sentences, BulkTranslationResponse? reply)
-    {
-        var result = new Dictionary<int, string>();
-        var pairs = reply?.Translations;
-        if (pairs is null || pairs.Count == 0)
-            return result;
-        var byText = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var pair in pairs)
-            if (Usable(pair.NativeLanguageTerm) && !string.IsNullOrWhiteSpace(pair.TargetLanguageTerm))
-                byText.TryAdd(pair.TargetLanguageTerm.Trim(), pair.NativeLanguageTerm.Trim());
-        for (var position = 0; position < indexes.Count; position++)
-        {
-            if (byText.TryGetValue(sentences[position], out var text))
-                result[indexes[position]] = text;
-            else if (pairs.Count == indexes.Count && Usable(pairs[position].NativeLanguageTerm))
-                result[indexes[position]] = pairs[position].NativeLanguageTerm.Trim();
-        }
-        return result;
-
-        static bool Usable(string? translation) =>
-            !string.IsNullOrWhiteSpace(translation)
-            && !translation.Contains("[unknown]", StringComparison.OrdinalIgnoreCase);
-    }
+        IReadOnlyList<int> indexes, IReadOnlyList<string> sentences, BulkTranslationResponse? reply) =>
+        ReadingText.MatchTranslations(indexes, sentences, reply);
 
     internal static string TranslationPrompt(
-        IReadOnlyList<string> sentences, string? sourceLanguage, string nativeLanguage)
-    {
-        var from = string.IsNullOrWhiteSpace(sourceLanguage) ? "target-language" : sourceLanguage.Trim();
-        var prompt = new StringBuilder();
-        prompt.Append("Translate each of these ").Append(from).Append(" sentences into ")
-            .Append(nativeLanguage).AppendLine(" for a language learner who is reading the text.");
-        prompt.AppendLine("They are consecutive sentences of one text: translate each in that context, "
-            + "naturally and faithfully, one translation per sentence.");
-        prompt.AppendLine("Give every sentence back exactly as it is written here, with its translation, in the same order.");
-        prompt.AppendLine();
-        prompt.AppendLine("Sentences:");
-        foreach (var sentence in sentences)
-            prompt.Append("- ").AppendLine(sentence);
-        return prompt.ToString();
-    }
+        IReadOnlyList<string> sentences, string? sourceLanguage, string nativeLanguage) =>
+        ReadingText.TranslationPrompt(sentences, sourceLanguage, nativeLanguage);
 
     /// <summary>"Hear it": the panel's word in the learner's voice, from the cache the vocabulary audio uses.</summary>
     public async Task<NativeReadingState> HearWordAsync(CancellationToken cancellationToken = default)
@@ -305,9 +258,7 @@ public sealed partial class NativeReadingPresenter
     }
 
     /// <summary>The voice language for a word of the passage: Korean for Hangul, as the passage audio.</summary>
-    private string SpokenLanguage() =>
-        PassageLanguageTag(_resource?.Language, _resource?.Transcript) == "ko-KR" ? "Korean"
-        : string.IsNullOrWhiteSpace(_resource?.Language) ? "Korean" : _resource.Language.Trim();
+    private string SpokenLanguage() => ReadingText.SpokenLanguage(_resource?.Language, _resource?.Transcript);
 
     /// <summary>"Looked up this session": shows that word again, without looking it up again.</summary>
     public Task<NativeReadingState> SelectLookupAsync(int position, CancellationToken cancellationToken = default) =>
@@ -378,16 +329,7 @@ public sealed partial class NativeReadingPresenter
     }
 
     /// <summary>The short label of the translations control ("EN"), from the learner's own language.</summary>
-    public static string LanguageCode(string? language) => language?.Trim() switch
-    {
-        "Korean" => "KO",
-        "French" => "FR",
-        "German" => "DE",
-        "Spanish" => "ES",
-        "Japanese" => "JA",
-        "Chinese" => "ZH",
-        _ => "EN",
-    };
+    public static string LanguageCode(string? language) => ReadingText.LanguageCode(language);
 
     /// <summary>The blocks as drawn, rebuilt only when the layout or a translation changed. Called under the lock.</summary>
     private ImmutableArray<NativeReadingBlock> Blocks()

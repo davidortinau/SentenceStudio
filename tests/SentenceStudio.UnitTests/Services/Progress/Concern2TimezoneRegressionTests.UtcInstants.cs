@@ -86,7 +86,7 @@ public partial class Concern2TimezoneRegressionTests
         store.Db.ChangeTracker.Clear();
 
         // The text format is unchanged (zone-less EF SQLite text) and holds the UTC wall clock,
-        // which is what CoreSync uploads and PostgreSQL timestamptz reads as UTC.
+        // which is what sync uploaded and PostgreSQL timestamptz reads as UTC.
         (await store.ScalarAsync("SELECT NextReviewDate FROM VocabularyProgress WHERE Id = 'round-trip'"))
             .Should().Be("2026-10-31 16:00:00");
         (await store.ScalarAsync("SELECT LastPracticedAt FROM VocabularyProgress WHERE Id = 'round-trip'"))

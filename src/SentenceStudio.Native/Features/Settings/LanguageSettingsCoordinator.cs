@@ -591,7 +591,7 @@ internal sealed class LanguageSettingsCoordinator : IDisposable
                 ? await _repository.SavePreferredSessionMinutesAsync(owner, length, cancellationToken)
                 : await _repository.SaveDisplayLanguageAsync(owner, display!, cancellationToken);
         }
-        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        catch (Exception ex) when (ex is System.Data.Common.DbException)
         {
             _logger.LogError(ex, "A setting for all languages was saved on the server but the device's row could not be written.");
             return AllLanguagesSave.AtServerOnly;

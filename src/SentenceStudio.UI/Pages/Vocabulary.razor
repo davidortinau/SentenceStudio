@@ -677,55 +677,64 @@ else
         <div class="row g-3">
             <Virtualize Items="filteredWords" Context="item">
                 <div class="col-12 col-md-6 col-lg-4 mb-3">
-                    <div class="card card-ss p-3" role="button" @onclick="() => OnCardClick(item)">
+                    @* The card opens the word; Study and Delete are buttons of their own beside it. *@
+                    <div class="card card-ss p-3">
                         @if (isBulkEditMode)
                         {
                             <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" checked="@(selectedWordIds.Contains(item.Word.Id))" @onclick:stopPropagation="true" @onchange="() => ToggleWordSelection(item.Word.Id)" />
+                                <input class="form-check-input" type="checkbox" checked="@(selectedWordIds.Contains(item.Word.Id))" @onchange="() => ToggleWordSelection(item.Word.Id)"
+                                       aria-label="@(item.Word.TargetLanguageTerm ?? "")" />
                             </div>
                         }
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div class="flex-grow-1 overflow-hidden">
-                                <h6 class="ss-title3 mb-1">@(item.Word.TargetLanguageTerm ?? "")</h6>
-                                <span class="ss-body2 text-secondary-ss">@(item.Word.NativeLanguageTerm ?? "")</span>
-                            </div>
-                            <div class="d-flex gap-1 flex-shrink-0 align-items-center">
-                                <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
-                                @if (item.IsKnown)
+                        <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 w-100"
+                                id="@($"vocabulary-open-{item.Word.Id}")" @onclick="() => OnCardClick(item)">
+                            <span class="d-flex justify-content-between align-items-start">
+                                <span class="flex-grow-1 overflow-hidden">
+                                    <span class="d-block ss-title3 mb-1">@(item.Word.TargetLanguageTerm ?? "")</span>
+                                    <span class="ss-body2 text-secondary-ss">@(item.Word.NativeLanguageTerm ?? "")</span>
+                                </span>
+                                <span class="d-flex gap-1 flex-shrink-0 align-items-center">
+                                    <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
+                                    @if (item.IsKnown)
+                                    {
+                                        <span class="badge bg-success" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @GetStatusBadgeClass(item)" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
+                                    }
+                                </span>
+                            </span>
+                            <span class="mt-2 d-flex gap-2 flex-wrap">
+                                @if (!string.IsNullOrWhiteSpace(item.Word.Language))
                                 {
-                                    <span class="badge bg-success" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
+                                    <small class="text-secondary-ss"><i class="bi bi-translate me-1" aria-hidden="true"></i>@item.Word.Language</small>
+                                }
+                                @if (item.IsOrphaned)
+                                {
+                                    <small class="text-warning"><i class="bi bi-exclamation-triangle"></i> @Localize["Vocabulary_OrphanedBadge"]</small>
                                 }
                                 else
                                 {
-                                    <span class="badge @GetStatusBadgeClass(item)" title="@GetStatusTooltip(item)">@GetStatusLabel(item)</span>
+                                    <small class="text-secondary-ss"><i class="bi bi-book me-1"></i>@string.Format(Localize["Vocabulary_ResourcesCount"], item.AssociatedResources.Count)</small>
                                 }
-                            </div>
-                        </div>
-                        <div class="mt-2 d-flex gap-2 flex-wrap">
-                            @if (!string.IsNullOrWhiteSpace(item.Word.Language))
-                            {
-                                <small class="text-secondary-ss"><i class="bi bi-translate me-1" aria-hidden="true"></i>@item.Word.Language</small>
-                            }
-                            @if (item.IsOrphaned)
-                            {
-                                <small class="text-warning"><i class="bi bi-exclamation-triangle"></i> @Localize["Vocabulary_OrphanedBadge"]</small>
-                            }
-                            else
-                            {
-                                <small class="text-secondary-ss"><i class="bi bi-book me-1"></i>@string.Format(Localize["Vocabulary_ResourcesCount"], item.AssociatedResources.Count)</small>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(item.Word.Lemma))
-                            {
-                                <small class="text-secondary-ss"><i class="bi bi-braces me-1"></i>@item.Word.Lemma</small>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(item.Word.Tags))
-                            {
-                                @foreach (var tag in item.Word.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(3))
+                                @if (!string.IsNullOrWhiteSpace(item.Word.Lemma))
                                 {
-                                    <span class="badge bg-secondary bg-opacity-50 fw-normal">@tag</span>
+                                    <small class="text-secondary-ss"><i class="bi bi-braces me-1"></i>@item.Word.Lemma</small>
                                 }
-                            }
-                        </div>
+                                @if (!string.IsNullOrWhiteSpace(item.Word.Tags))
+                                {
+                                    @foreach (var tag in item.Word.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(3))
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-50 fw-normal">@tag</span>
+                                    }
+                                }
+                            </span>
+                        </button>
+                        @if (!isBulkEditMode)
+                        {
+                            <div class="d-flex justify-content-end gap-2 mt-2">@RowActions(item)</div>
+                        }
                     </div>
                 </div>
             </Virtualize>
@@ -735,11 +744,14 @@ else
         {
         <div class="list-group">
             <Virtualize Items="filteredWords" Context="item">
-                <button class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2" @onclick="() => OnCardClick(item)">
-                        @if (isBulkEditMode)
-                        {
-                            <input class="form-check-input me-1 flex-shrink-0" type="checkbox" checked="@(selectedWordIds.Contains(item.Word.Id))" @onclick:stopPropagation="true" @onchange="() => ToggleWordSelection(item.Word.Id)" />
-                        }
+                <div class="list-group-item d-flex align-items-center gap-2 py-2">
+                    @if (isBulkEditMode)
+                    {
+                        <input class="form-check-input me-1 flex-shrink-0" type="checkbox" checked="@(selectedWordIds.Contains(item.Word.Id))" @onchange="() => ToggleWordSelection(item.Word.Id)"
+                               aria-label="@(item.Word.TargetLanguageTerm ?? "")" />
+                    }
+                    <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 flex-grow-1 overflow-hidden d-flex align-items-center gap-3"
+                            id="@($"vocabulary-open-{item.Word.Id}")" @onclick="() => OnCardClick(item)">
                         <span class="fw-semibold" style="min-width:140px;">@(item.Word.TargetLanguageTerm ?? "")</span>
                         <span class="text-secondary-ss flex-grow-1">@(item.Word.NativeLanguageTerm ?? "")</span>
                         @if (!string.IsNullOrWhiteSpace(item.Word.Language))
@@ -756,12 +768,47 @@ else
                             <span class="badge @GetStatusBadgeClass(item)">@GetStatusLabel(item)</span>
                         }
                     </button>
+                    @if (!isBulkEditMode)
+                    {
+                        @RowActions(item)
+                    }
+                </div>
             </Virtualize>
         </div>
         }
     }
 }
 </div>
+
+@if (askingRowDelete is not null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="vocabulary-delete-title">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content bg-surface">
+                <div class="modal-header border-0">
+                    <h5 id="vocabulary-delete-title" class="modal-title text-error-ss">
+                        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@Localize["VocabWordEdit_ConfirmDelete"]
+                    </h5>
+                    <button type="button" class="btn-close" aria-label='@Localize["Common_Cancel"]' @onclick="CancelRowDelete" disabled="@isRowDeleting"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="ss-body2">@string.Format(Localize["VocabWordEdit_DeleteMessage"], askingRowDelete.TargetLanguageTerm)</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button id="vocabulary-delete-cancel" type="button" class="btn btn-ss-secondary" @onclick="CancelRowDelete" disabled="@isRowDeleting">@Localize["Common_Cancel"]</button>
+                    <button id="vocabulary-delete-confirm" type="button" class="btn btn-ss-danger" @onclick="ConfirmRowDeleteAsync" disabled="@isRowDeleting">
+                        @if (isRowDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        }
+                        @Localize["Common_Delete"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @if (showBulkDeleteConfirm)
 {
@@ -1287,6 +1334,108 @@ else
 
         var term = string.Join(" ", parsedQuery.FreeTextTerms).Trim();
         return string.IsNullOrWhiteSpace(term) ? null : term;
+    }
+
+    // ---- Row actions (as the iOS list row's swipe Study and Delete) ----
+
+    private VocabularyWord? askingRowDelete;
+    private bool isRowDeleting;
+
+    // Study when the word is in one of the learner's resources; Delete always, asking first.
+    private RenderFragment RowActions(VocabularyCardItem item) => __builder =>
+    {
+        var term = item.Word.TargetLanguageTerm ?? string.Empty;
+        if (item.AssociatedResources.Count > 0)
+        {
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" id="@($"vocabulary-study-{item.Word.Id}")"
+                    disabled="@isRowDeleting" aria-label="@($"{Localize["Library_StudyThis"]}, {term}")"
+                    title='@Localize["Library_StudyThis"]' @onclick="() => StudyWord(item)">
+                <i class="bi bi-mortarboard" aria-hidden="true"></i>
+            </button>
+        }
+        <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0" id="@($"vocabulary-delete-{item.Word.Id}")"
+                disabled="@(isRowDeleting || isBulkSaving)" aria-label="@($"{Localize["Common_Delete"]}, {term}")"
+                title='@Localize["Common_Delete"]' @onclick="() => RequestRowDelete(item)">
+            <i class="bi bi-trash" aria-hidden="true"></i>
+        </button>
+    };
+
+    /// <summary>Study opens in Self study with the resources this word belongs to chosen.</summary>
+    private void StudyWord(VocabularyCardItem item)
+    {
+        if (!isRowDeleting && StudyThisLink.For(item.AssociatedResources.Select(resource => resource.Id)) is { } url)
+            NavManager.NavigateTo(url);
+    }
+
+    private void RequestRowDelete(VocabularyCardItem item)
+    {
+        if (isRowDeleting || isBulkSaving || isBulkEditMode)
+            return;
+        askingRowDelete = item.Word;
+    }
+
+    private void CancelRowDelete()
+    {
+        if (!isRowDeleting)
+            askingRowDelete = null;
+    }
+
+    /// <summary>
+    /// Deletes the word the confirmation named through the editor's owner-scoped delete, which
+    /// keeps a word another learner's data or a Minimal Pairs answer still uses. The row goes
+    /// at once; the list is read again so the counts follow.
+    /// </summary>
+    private async Task ConfirmRowDeleteAsync()
+    {
+        if (isRowDeleting || askingRowDelete is not { } word)
+            return;
+        var owner = ActiveUserId;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Vocabulary row delete refused: no active learner.");
+            askingRowDelete = null;
+            return;
+        }
+        isRowDeleting = true;
+        var deleted = false;
+        try
+        {
+            var result = await ResourceRepo.DeleteVocabularyWordAsync(word.Id, owner);
+            switch (result)
+            {
+                case VocabularyWordDeleteResult.Deleted:
+                    deleted = true;
+                    allWords.RemoveAll(listed => listed.Word.Id == word.Id);
+                    filteredWords.RemoveAll(listed => listed.Word.Id == word.Id);
+                    selectedWordIds.Remove(word.Id);
+                    Toast.ShowSuccess(Localize["VocabWordEdit_DeletedSuccess"]);
+                    break;
+                case VocabularyWordDeleteResult.RefusedShared:
+                    Toast.ShowError(Localize["VocabWordEdit_DeleteRefusedShared"]);
+                    break;
+                case VocabularyWordDeleteResult.RefusedAnswers:
+                    Toast.ShowError(Localize["NativeVocabulary_DeleteUsedByAnswers"]);
+                    break;
+                case VocabularyWordDeleteResult.NotFound:
+                    Toast.ShowError(Localize["VocabWordEdit_NotFound"]);
+                    break;
+                default:
+                    Toast.ShowError(string.Format(Localize["Common_DeleteFailed"], word.TargetLanguageTerm));
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "A listed vocabulary word could not be deleted.");
+            Toast.ShowError(string.Format(Localize["Common_DeleteFailed"], word.TargetLanguageTerm));
+        }
+        finally
+        {
+            isRowDeleting = false;
+            askingRowDelete = null;
+        }
+        if (deleted)
+            await LoadData();
     }
 
     private void OnCardClick(VocabularyCardItem item)

@@ -1,4 +1,6 @@
+using System.Globalization;
 using SentenceStudio.Native;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Notices;
 
@@ -32,12 +34,21 @@ public sealed class NativeSyncNotices : IDisposable
             return;
         if (status.FailingSince is not null)
         {
-            if (status.FailedAttempts >= AnnounceAfterFailedAttempts)
+            if (status.FailedAttempts < AnnounceAfterFailedAttempts)
+                return;
+            // Said while something waits, or once failures have gone on long enough that other
+            // devices' changes may be missing (SyncNoticeText.Shows). With nothing left on the
+            // device before that, the learner's changes reached the server though syncing still
+            // fails: the notice ends saying so, not "Synced".
+            if (SyncNoticeText.Shows(status.WaitingChanges, status.FailedAttempts))
                 _center.Raise(owner, WaitingKey, NativeNoticeKind.Sync, NativeNoticeSeverity.Warning,
-                    "NativeNotice_SyncWaitingTitle",
-                    status.LastOutcome == NativeSyncOutcome.Offline
-                        ? "NativeNotice_SyncWaitingOffline" : "NativeNotice_SyncWaitingServer",
+                    SyncNoticeText.WaitingTitle,
+                    SyncNoticeText.BodyKey(offline: status.LastOutcome == NativeSyncOutcome.Offline,
+                        status.WaitingChanges, download: status.LastOutcome == NativeSyncOutcome.DownloadFailed),
+                    status.WaitingChanges?.ToString(CultureInfo.InvariantCulture),
                     actions: [NativeNoticeAction.SyncNow]);
+            else
+                _center.Resolve(owner, WaitingKey, SyncNoticeText.SentTitle, SyncNoticeText.SentBody);
             return;
         }
         // Nothing is failing: a sync just confirmed, or nothing is pending at all. The second
@@ -46,6 +57,6 @@ public sealed class NativeSyncNotices : IDisposable
         // so the stored notice is over even though this run saw no outcome.
         if (!status.Syncing
             && (status.LastOutcome == NativeSyncOutcome.Confirmed || !status.HasPendingWrites))
-            _center.Resolve(owner, WaitingKey, "NativeNotice_SyncedTitle", "NativeNotice_SyncedBody");
+            _center.Resolve(owner, WaitingKey, SyncNoticeText.SyncedTitle, SyncNoticeText.SyncedBody);
     }
 }

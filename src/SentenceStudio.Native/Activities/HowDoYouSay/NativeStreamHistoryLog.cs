@@ -18,14 +18,3 @@ public interface INativeStreamHistoryLog
     /// <summary>1 when the active owner's row was deleted; 0 when refused; -1 on a database failure.</summary>
     Task<int> DeleteAsync(StreamHistory row);
 }
-
-/// <summary>The EF build's history log, over <see cref="StreamHistoryRepository"/>.</summary>
-public sealed class EfNativeStreamHistoryLog(StreamHistoryRepository repository) : INativeStreamHistoryLog
-{
-    public Task<StreamHistory?> GetByPhraseAndVoiceAsync(string phrase, string voiceId) =>
-        repository.GetStreamHistoryByPhraseAndVoiceAsync(phrase, voiceId);
-
-    public Task<List<StreamHistory>> GetAllAsync() => repository.GetAllStreamHistoryAsync();
-
-    public Task<int> DeleteAsync(StreamHistory row) => repository.DeleteStreamHistoryAsync(row);
-}

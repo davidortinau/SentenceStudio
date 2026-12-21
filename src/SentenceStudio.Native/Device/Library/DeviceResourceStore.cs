@@ -24,7 +24,8 @@ public sealed partial class DeviceResourceStore(
     DeviceDatabases databases,
     IUserScopeProvider scope,
     ILogger<DeviceResourceStore> logger,
-    IOwnerBoundNativeAiGateway? gateway = null) : INativeResourceStore
+    IOwnerBoundNativeAiGateway? gateway = null,
+    ILoggerFactory? loggerFactory = null) : INativeResourceStore
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 
@@ -68,7 +69,7 @@ public sealed partial class DeviceResourceStore(
             var rows = await connection.QueryAsync(
                 "SELECT * FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner",
                 DeviceRows.ReadLearningResource, cancellationToken, ("@owner", owner)).ConfigureAwait(false);
-            return LearningResourceRepository.OrderResourcesSmartFirst(rows)
+            return LearningResourceRules.OrderResourcesSmartFirst(rows)
                 .Select(resource => new NativeResourceItem(
                     resource.Id, resource.Title ?? string.Empty, resource.Description, resource.Tags,
                     resource.MediaType, resource.Language, resource.IsSmartResource,
@@ -235,7 +236,7 @@ public sealed partial class DeviceResourceStore(
             NativeLanguageTerm = row.NativeTerm.Trim(), Language = row.Language ?? resource.Language,
             Tags = row.Tags, Lemma = row.Lemma, PartOfSpeech = row.PartOfSpeech,
             LexicalUnitType = row.LexicalUnitType == LexicalUnitType.Unknown
-                ? VocabularyClassificationBackfillService.ClassifyHeuristic(row.TargetTerm, row.Tags)
+                ? VocabularyClassificationRules.ClassifyHeuristic(row.TargetTerm, row.Tags)
                 : row.LexicalUnitType,
             CreatedAt = now, UpdatedAt = now,
         }).ToArray();

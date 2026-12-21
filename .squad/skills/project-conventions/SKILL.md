@@ -55,14 +55,14 @@ dotnet test
 
 ## Database Patterns
 
-- **DbContext:** `ApplicationDbContext` — PostgreSQL on the server, SQLite in the MAUI apps; the native apps use no EF (plain SQL in `src/SentenceStudio.DeviceData`, schema in `Schema/NNN_*.sql`)
+- **DbContext:** `ApplicationDbContext` — PostgreSQL on the server only, in `src/SentenceStudio.Data.Ef`; no client runs EF (the native and MAUI apps use plain SQL in `src/SentenceStudio.DeviceData`, schema in `Schema/NNN_*.sql`)
 - **Table names:** SINGULAR (configured in OnModelCreating)
 - **Synced entities:** String GUID PKs with `ValueGeneratedNever()`
 - **Non-synced:** Int auto-increment PKs
-- **Migrations:** Always via `dotnet ef migrations add` — NEVER hand-write, NEVER raw SQL ALTER TABLE
+- **Migrations:** PostgreSQL only, via `dotnet ef migrations add` — NEVER raw SQL ALTER TABLE; device schema is a new `DeviceData/Schema/NNN_*.sql` file
 - **Data isolation:** Filter by `UserProfileId`
 - **CRITICAL:** Never call `EnsureCreatedAsync` before `MigrateAsync`
-- **Migration location:** `Migrations/` (PostgreSQL), `Migrations/Sqlite/` (the native heads' default EF build, until CoreSync retires), `src/SentenceStudio.DeviceData/Schema/` (native device layer)
+- **Migration location:** `src/SentenceStudio.Data.Ef/Migrations` (PostgreSQL), `src/SentenceStudio.DeviceData/Schema/` (device layer, native and MAUI)
 
 ## AI/Prompt Patterns
 
@@ -112,7 +112,7 @@ Default iteration limit is 1000. Dynamic learning resources ("New Words") can re
 - ❌ NEVER delete database files without permission + backup
 - ❌ NEVER use `dotnet run` for MAUI apps
 - ❌ NEVER use emoji in UI/code/logs
-- ❌ NEVER use raw SQL ALTER TABLE — always EF migrations
+- ❌ NEVER use raw SQL ALTER TABLE — server changes are EF migrations, device changes are schema files
 - ❌ NEVER suppress PendingModelChangesWarning
 - ❌ NEVER put CollectionView inside VStack/scrollable containers
 - ❌ NEVER use inline FontImageSource — define in ApplicationTheme.Icons.cs

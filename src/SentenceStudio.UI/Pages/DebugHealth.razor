@@ -89,9 +89,9 @@ else
             </div>
         </div>
 
-        @* CoreSync *@
+        @* Sync *@
         <div class="card card-ss p-3 mb-3">
-            <h5 class="ss-title3 mb-2"><i class="bi bi-arrow-left-right me-2"></i>@Localize["DebugHealth_CoreSync"]</h5>
+            <h5 class="ss-title3 mb-2"><i class="bi bi-arrow-left-right me-2"></i>@Localize["DebugHealth_Sync"]</h5>
             <div class="d-flex flex-column gap-1">
                 @Row(Localize["DebugHealth_SyncServiceRegistered"], syncServiceRegistered, syncServiceRegistered)
             </div>
@@ -224,7 +224,7 @@ else
                 apiReachable = false;
             }
 
-            // CoreSync
+            // Sync
             try
             {
                 var syncSvc = ServiceProvider.GetService<ISyncService>();

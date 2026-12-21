@@ -201,7 +201,7 @@ public sealed class DeviceLearningResourceAppStoreTests
     }
 
     [Fact]
-    public async Task A_deleted_word_is_hidden_and_its_progress_and_answers_stay()
+    public async Task A_deleted_word_leaves_this_device_with_its_progress_and_its_answers_stay()
     {
         using var db = new DeviceTestDatabase();
         await db.SeedLearnerAsync(A, "LearnerLed", "학교", "교회");
@@ -211,13 +211,21 @@ public sealed class DeviceLearningResourceAppStoreTests
             INSERT INTO "VocabularyProgress" ("Id", "UserId", "VocabularyWordId", "CreatedAt", "UpdatedAt", "FirstSeenAt", "LastPracticedAt", "ApplicationAttempts", "ApplicationCorrect", "CorrectAttempts", "CurrentPhase", "CurrentStreak", "EaseFactor", "ExposureCount", "IsCompleted", "IsPromoted", "IsUserDeclared", "MasteryScore", "MultipleChoiceCorrect", "ProductionAttempts", "ProductionCorrect", "ProductionInStreak", "RecognitionAttempts", "RecognitionCorrect", "ReviewInterval", "TextEntryCorrect", "TotalAttempts", "VerificationState")
             VALUES ('p1', @owner, '학교', @now, @now, @now, @now, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             """, ("@owner", A), ("@now", now));
+        await db.ExecAsync(A,
+            """
+            INSERT INTO "VocabularyLearningContext" ("Id", "VocabularyProgressId", "Activity", "InputMode", "WasCorrect",
+                "DifficultyScore", "ResponseTimeMs", "LearnedAt", "CorrectAnswersInContext", "CreatedAt", "UpdatedAt")
+            VALUES ('answer-1', 'p1', 'VocabularyQuiz', 'Text', 1, 0, 0, @now, 0, @now, @now)
+            """, ("@now", now));
         var store = Store(db);
 
         Assert.Equal(VocabularyWordDeleteResult.Deleted, await store.DeleteVocabularyWordAsync("학교"));
         Assert.Equal(new VocabularyBulkDeleteResult(1, 0, 0, 1, 0),
             await store.BulkDeleteVocabularyWordsAsync(["교회", "학교"]));
         Assert.Empty(await store.GetAllVocabularyWordsAsync());
-        Assert.Single(await db.QueryAsync(A, "SELECT \"Id\" FROM \"VocabularyProgress\" WHERE \"Id\" = 'p1'", r => r.Str("Id")));
+        // The server keeps the progress, hidden, and never sends it again; the answer is history.
+        Assert.Empty(await db.QueryAsync(A, "SELECT \"Id\" FROM \"VocabularyProgress\" WHERE \"Id\" = 'p1'", r => r.Str("Id")));
+        Assert.Single(await db.QueryAsync(A, "SELECT \"Id\" FROM \"VocabularyLearningContext\"", r => r.Str("Id")));
         Assert.Equal([SyncChangeKinds.VocabularyDelete, SyncChangeKinds.VocabularyDelete], await KindsAsync(db));
     }
 
@@ -255,7 +263,7 @@ public sealed class DeviceLearningResourceAppStoreTests
     }
 
     [Fact]
-    public async Task Duplicates_scan_and_merge_queue_one_vocabulary_merge_and_ai_and_decisions_say_unavailable()
+    public async Task Duplicates_scan_and_merge_queue_one_vocabulary_merge()
     {
         using var db = new DeviceTestDatabase();
         await db.SeedLearnerAsync(A, "LearnerLed", "w1", "w2");
@@ -269,11 +277,8 @@ public sealed class DeviceLearningResourceAppStoreTests
         Assert.Single(await store.GetAllVocabularyWordsAsync());
         Assert.Contains(SyncChangeKinds.VocabularyMerge, await KindsAsync(db));
         Assert.Equal(0, (await store.FindDuplicateVocabularyGroupsAsync()).TotalGroupCount);
-
-        Assert.False(await store.KeepDuplicatesApartAsync(["w1", "w2"], VocabularyDuplicateDecider.Learner, null));
         Assert.False(await store.UndoDuplicateDecisionAsync("any"));
         Assert.Empty(await store.GetStandingDuplicateDecisionsAsync());
-        await Assert.ThrowsAsync<NotSupportedException>(() => store.GetDuplicateGroupsForAiAsync());
     }
 
     [Fact]

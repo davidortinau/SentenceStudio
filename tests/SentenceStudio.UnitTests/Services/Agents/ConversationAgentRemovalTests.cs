@@ -45,7 +45,8 @@ namespace SentenceStudio.UnitTests.Services.Agents;
 /// </summary>
 public class ConversationAgentRemovalTests
 {
-    private static readonly Assembly SharedAssembly = typeof(ApplicationDbContext).Assembly;
+    private static readonly Assembly SharedAssembly = typeof(ConversationMemoryState).Assembly;
+    private static readonly Assembly EfAssembly = typeof(ApplicationDbContext).Assembly;
 
     /// <summary>
     /// Symbols whose reappearance in production source means the Phase 0
@@ -80,6 +81,8 @@ public class ConversationAgentRemovalTests
     {
         SharedAssembly.GetType(fullTypeName)
             .Should().BeNull($"'{fullTypeName}' is dead preview-era code and must stay deleted");
+        EfAssembly.GetType(fullTypeName)
+            .Should().BeNull($"'{fullTypeName}' is dead preview-era code and must stay deleted");
     }
 
     [Fact]
@@ -87,6 +90,7 @@ public class ConversationAgentRemovalTests
     {
         var leftovers = SharedAssembly
             .GetTypes()
+            .Concat(EfAssembly.GetTypes())
             .Where(t => t.Namespace == "SentenceStudio.Services.Agents")
             .Select(t => t.FullName)
             .ToList();

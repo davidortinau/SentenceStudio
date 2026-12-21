@@ -110,9 +110,13 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
+        services.AddScoped<DeviceSyncNow>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
+        // The Study page: the learner's day and the Video Watching tile's videos.
+        services.AddTransient<SentenceStudio.Services.Plans.IPlanDateContext>(_ =>
+            new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
         // The store interfaces the pages inject, answered by the repositories above (as the web host does).
         SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
         configure?.Invoke(services);
@@ -340,11 +344,15 @@ internal sealed class ActivityTestRenderer : Renderer
 
             var end = i + frame.ElementSubtreeLength;
             var matched = false;
+            // An element's own attributes come straight after it; a nested element's are not its.
+            var ownAttributes = true;
             var text = new StringBuilder();
             for (var j = i + 1; j < end; j++)
             {
                 ref readonly var inner = ref frames.Array[j];
-                if (inner.FrameType == RenderTreeFrameType.Attribute && inner.AttributeName == attribute
+                if (inner.FrameType != RenderTreeFrameType.Attribute)
+                    ownAttributes = false;
+                if (ownAttributes && inner.AttributeName == attribute
                     && matches(Convert.ToString(inner.AttributeValue) ?? string.Empty))
                     matched = true;
                 else if (inner.FrameType == RenderTreeFrameType.Text)

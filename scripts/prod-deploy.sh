@@ -109,6 +109,13 @@ deploy() {
   check
   # What ships: check has just found the checkout clean, so this commit is the whole of it.
   DEPLOYED_COMMIT=$(git rev-parse HEAD)
+  # azd publishes the services in parallel, and each build of SentenceStudio.Shared regenerates
+  # the tracked AppResources.Designer.cs in the source tree when the .resx is newer; two writers
+  # at once corrupted it and failed the deploy. One build first leaves nothing to regenerate.
+  dotnet build src/SentenceStudio.Shared/SentenceStudio.Shared.csproj -c Release -v quiet -nologo \
+    || { echo "STOP: SentenceStudio.Shared does not build; do not deploy"; exit 1; }
+  [ -z "$(git status --porcelain)" ] \
+    || { echo "STOP: building SentenceStudio.Shared changed tracked files; commit or restore them"; exit 1; }
   # The runbook's Option A block. The subshell keeps the Coach__* values and the
   # feedback key out of this shell, and azd runs only if both checks pass.
   (

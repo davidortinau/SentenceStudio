@@ -19,7 +19,7 @@ namespace SentenceStudio.Native.Device.Library;
 public sealed class DeviceResourceStudySummaryService(
     DeviceDatabases databases,
     IUserScopeProvider scope,
-    ILogger<ResourceStudySummaryService> logger) : INativeResourceStudySummaries
+    ILogger<DeviceResourceStudySummaryService> logger) : INativeResourceStudySummaries
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 
@@ -50,7 +50,7 @@ public sealed class DeviceResourceStudySummaryService(
             """, r => (Id: r.Str("Id"), Activity: r.StrOrNull("ActivityType"), Minutes: r.Int("MinutesSpent"),
                 Date: r.Date("Date"), CompletedAt: r.TimeOrNull("CompletedAt"), UpdatedAt: r.Time("UpdatedAt")),
             cancellationToken, ("@owner", userProfileId), ("@id", resourceId)).ConfigureAwait(false);
-        var activities = sessions.GroupBy(row => ResourceStudySummaryService.ParseActivity(row.Activity))
+        var activities = sessions.GroupBy(row => ResourceStudyRules.ParseActivity(row.Activity))
             .Select(group => new ResourceActivityStudy(group.Key, group.Count(), group.Sum(row => Math.Max(0, row.Minutes))))
             .OrderByDescending(activity => activity.Minutes).ThenByDescending(activity => activity.Sessions)
             .ThenBy(activity => activity.ActivityType.HasValue ? (int)activity.ActivityType.Value : int.MaxValue).ToArray();
@@ -84,6 +84,6 @@ public sealed class DeviceResourceStudySummaryService(
             : perWord.Sum(row => Math.Clamp((double)row.MasteryScore, 0, 1)) / wordCount;
         return new ResourceStudySummary(resourceId, sessions.Count, activities.Sum(activity => activity.Minutes),
             activities, last?.Date.ToDateTime(TimeOnly.MinValue),
-            last is null ? null : ResourceStudySummaryService.ParseActivity(last.Value.Activity), wordCount, unknown, learning, known, average);
+            last is null ? null : ResourceStudyRules.ParseActivity(last.Value.Activity), wordCount, unknown, learning, known, average);
     }
 }

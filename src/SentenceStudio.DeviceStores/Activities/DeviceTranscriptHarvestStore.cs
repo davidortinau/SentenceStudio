@@ -69,9 +69,9 @@ public sealed class DeviceTranscriptHarvestStore(
         string targetSentence, string? nativeSentence, IReadOnlyCollection<ExampleSentence> existingForWord,
         ExampleSentenceStatus status, int capPerWordPerResource, CancellationToken ct)
     {
-        if (ExampleSentenceRepository.ReadingSentence(word, targetSentence, requireTermInSentence: true) is not { } prepared)
+        if (ExampleSentenceRules.ReadingSentence(word, targetSentence, requireTermInSentence: true) is not { } prepared)
             return null;
-        if (ExampleSentenceRepository.HasOrIsCapped(existingForWord, prepared.Normalized, learningResourceId, capPerWordPerResource))
+        if (ExampleSentenceRules.HasOrIsCapped(existingForWord, prepared.Normalized, learningResourceId, capPerWordPerResource))
             return null;
         var owner = _access.ActiveOwner;
         if (string.IsNullOrEmpty(owner) || word.UserProfileId != owner)
@@ -82,7 +82,7 @@ public sealed class DeviceTranscriptHarvestStore(
         var database = await _access.DatabaseAsync(owner, nameof(AddReadingSentenceIfNewAsync), ct).ConfigureAwait(false);
         if (database is null)
             return null;
-        var sentence = ExampleSentenceRepository.NewReadingSentence(owner, word.Id, learningResourceId, prepared.Trimmed,
+        var sentence = ExampleSentenceRules.NewReadingSentence(owner, word.Id, learningResourceId, prepared.Trimmed,
             nativeSentence, status, SpeechRegister.Unspecified);
         await database.WriteAsync(async (connection, transaction) =>
         {

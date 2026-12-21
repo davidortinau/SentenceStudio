@@ -25,7 +25,7 @@ public sealed class NativeQuizLaunchService(
             !string.IsNullOrWhiteSpace(owner)
             && scope.TryGetUserProfileId(out var active)
             && active == owner
-            && preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty)
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty)
                 == owner;
         if (!HasOwner())
             return null;

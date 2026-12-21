@@ -8,7 +8,7 @@ the app's or the package's folders, namespaces or types.
 
 | Folder | Namespace | What is in it |
 | --- | --- | --- |
-| `App/` | `SentenceStudio.Native.iOS.App` | `AppController` (the app's state and actions, one partial file per area), `AppRootComponent` (tabs, navigation stacks, sheets), the page state the Library keeps (`AppResourcesBrowser`, `AppVocabularyBrowser`), and the rules they share: `SplitLayout`, `ActivityPages`, `NoticeRules`, `DismissReason`, `Announcer` |
+| `App/` | `SentenceStudio.Native.iOS.App` | `AppController` (the app's state and actions, one partial file per area), `AppRootComponent` (tabs, navigation stacks, sheets), the page state the Library keeps (`AppResourcesBrowser`, `AppVocabularyBrowser`), and the rules they share: `SplitLayout`, `ActivityPages`, `DismissReason`, `Announcer` (`NoticeRules` moved to `src/SentenceStudio.Native/Notices/` when Android took the notices) |
 | `Views/Account/` | `…Views.Account` | Sign in, register, password recovery, onboarding, the sync wait |
 | `Views/Dashboard/` | `…Views.Dashboard` | The Study tab's dashboard, statistics, Choose My Own, the activity log |
 | `Views/Activities/` | `…Views.Activities` | One component per learning activity, and `ActivityParts`, the pieces they share |

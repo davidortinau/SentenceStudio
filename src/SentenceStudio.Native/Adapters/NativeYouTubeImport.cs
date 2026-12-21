@@ -297,7 +297,7 @@ public sealed class NativeYouTubeImport(
         && userScope.TryGetUserProfileId(out var active)
         && string.Equals(active, owner, StringComparison.Ordinal)
         && string.Equals(
-            preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+            preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
             owner, StringComparison.Ordinal);
 }
 
@@ -338,7 +338,7 @@ public sealed class OwnerBoundNativeYouTubeApi(
             && scope.TryGetUserProfileId(out var active)
             && string.Equals(active, owner, StringComparison.Ordinal)
             && string.Equals(
-                preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty),
+                preferences.Get(ActiveProfile.PreferenceKey, string.Empty),
                 owner, StringComparison.Ordinal)
             && auth.IsSignedIn;
 
@@ -361,27 +361,6 @@ public sealed class OwnerBoundNativeYouTubeApi(
             throw new UnauthorizedAccessException(
                 "YouTube import owner changed before the result could be applied.");
         return result;
-    }
-}
-
-/// <summary>The EF build's profile read and resource write for YouTube import.</summary>
-public sealed class EfNativeYouTubeResources(IServiceProvider services) : INativeYouTubeResources
-{
-    public async Task<string?> GetTargetLanguageAsync(string owner, CancellationToken cancellationToken)
-    {
-        using var scope = services.CreateScope();
-        var profile = await scope.ServiceProvider.GetRequiredService<UserProfileRepository>()
-            .GetByIdAsync(owner, cancellationToken);
-        return profile?.TargetLanguage;
-    }
-
-    public async Task<string?> SaveVideoResourceAsync(
-        string owner, LearningResource resource, CancellationToken cancellationToken)
-    {
-        using var scope = services.CreateScope();
-        // The owner is passed explicitly: the repository writes only for it (empty refuses).
-        return await scope.ServiceProvider.GetRequiredService<LearningResourceRepository>()
-            .SaveResourceAsync(resource, owner);
     }
 }
 

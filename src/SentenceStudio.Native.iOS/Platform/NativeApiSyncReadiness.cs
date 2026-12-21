@@ -43,7 +43,7 @@ public sealed class NativeApiSyncReadiness(
         {
             response.EnsureSuccessStatusCode();
             logger.LogInformation(
-                "The authenticated owner profile is reachable; CoreSync writes remain unconfirmed.");
+                "The authenticated owner profile is reachable; sync writes remain unconfirmed.");
             return NativeSyncOutcome.Unconfirmed;
         }
     }

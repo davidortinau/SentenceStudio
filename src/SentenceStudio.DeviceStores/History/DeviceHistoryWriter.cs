@@ -122,7 +122,7 @@ public sealed class DeviceHistoryWriter(
     private static async Task FoldNumberMasteryAsync(SqliteConnection connection, SqliteTransaction transaction,
         NumberAttempt attempt, CancellationToken cancellationToken)
     {
-        var id = NumberSyncIdentity.MasteryId(attempt.UserProfileId, attempt.LanguageCode, attempt.ContextCode,
+        var id = NumberSyncIds.MasteryId(attempt.UserProfileId, attempt.LanguageCode, attempt.ContextCode,
             attempt.CounterId, attempt.System, attempt.Bucket);
         var progress = await connection.FirstOrDefaultAsync(transaction,
             "SELECT * FROM \"NumberMasteryProgress\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",

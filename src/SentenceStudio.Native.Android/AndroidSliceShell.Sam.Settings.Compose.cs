@@ -19,7 +19,7 @@ internal sealed partial class AndroidSliceShell
         var state = SamState;
         var column = new Column(Arrangement.SpacedBy(12))
         {
-            Modifier.FillMaxWidth().TestTag("native.sam.settings"),
+            Modifier.FillMaxWidth(),
             SamCoachSettings(state.SafeSettings, palette),
         };
         if (SamMemoryPanel(state.SafeMemory, palette) is { } memory)
@@ -32,7 +32,7 @@ internal sealed partial class AndroidSliceShell
         var rows = new List<ComposableNode>
         {
             // No heading: the page's title bar names it.
-            Caption(Localize("Coach_SettingsDescription"), palette),
+            Caption(Localize("Coach_SettingsDescription"), palette, "native.sam.settings.description"),
         };
         if (!settings.IsAvailable)
             rows.Add(Caption(Localize("Coach_SettingsUnavailable"), palette, "native.sam.settings.unavailable"));
@@ -41,7 +41,7 @@ internal sealed partial class AndroidSliceShell
             rows.Add(Action(Localize(settings.Deleting ? "Common_Loading" : "Coach_SettingsDelete"),
                 "native.sam.settings.delete", AskDeleteSamHistory,
                 !settings.Deleting && !settings.ConfirmingDelete, primary: false));
-            rows.Add(Caption(Localize("Coach_DeleteConfirm"), palette));
+            rows.Add(Caption(Localize("Coach_DeleteConfirm"), palette, "native.sam.settings.delete.caption"));
             if (settings.ConfirmingDelete)
                 rows.Add(SamCard(palette, "native.sam.settings.delete.dialog", SamCardStyle.Learner,
                 [
@@ -75,8 +75,9 @@ internal sealed partial class AndroidSliceShell
         {
             Heading(Localize("Coach_MemoryTitle"), palette, 20,
                 Modifier.Semantics(semantics => semantics.Heading())),
-            Body(Localize("Coach_MemoryExplainer"), palette, secondary: true),
-            Caption(Localize("Coach_MemoryVsSettings"), palette),
+            Body(Localize("Coach_MemoryExplainer"), palette, secondary: true,
+                modifier: Modifier.TestTag("native.sam.memory.explainer.body")),
+            Caption(Localize("Coach_MemoryVsSettings"), palette, "native.sam.memory.explainer.settings"),
         };
         Tab MemoryTab(NativeSamMemoryTab tab, string key, int count, string id)
         {
@@ -88,13 +89,14 @@ internal sealed partial class AndroidSliceShell
                 Text = new Text(title),
             };
         }
+        // iOS: one segmented picker, "native.sam.memory.tabs"; each tab is named under it.
         rows.Add(new TabRow(memory.Tab == NativeSamMemoryTab.Active ? 0 : 1)
         {
-            Modifier.FillMaxWidth(),
+            Modifier.FillMaxWidth().TestTag("native.sam.memory.tabs"),
             MemoryTab(NativeSamMemoryTab.Active, "Coach_MemoryTabActive", memory.SafeActive.Length,
-                "native.sam.memory.tab.active"),
+                "native.sam.memory.tabs.active"),
             MemoryTab(NativeSamMemoryTab.Candidates, "Coach_MemoryTabCandidates", memory.SafeCandidates.Length,
-                "native.sam.memory.tab.candidates"),
+                "native.sam.memory.tabs.candidates"),
         });
         if (memory.NoticeKey is { } notice)
             rows.Add(Caption(Localize(notice), palette, "native.sam.memory.panel.notice"));
@@ -109,7 +111,8 @@ internal sealed partial class AndroidSliceShell
                     rows.Add(SamMemoryFact(memory, memory.SafeActive[index], index, isCandidate: false, palette));
                 rows.Add(Action(Localize("Coach_MemoryForgetAll"), "native.sam.memory.forgetall",
                     AskForgetAllSamMemories, !memory.Busy, primary: false));
-                rows.Add(Caption(Localize("Coach_MemoryForgetAllImpact"), palette));
+                rows.Add(Caption(Localize("Coach_MemoryForgetAllImpact"), palette,
+                    "native.sam.memory.forgetall.caption"));
                 if (memory.ConfirmingForgetAll)
                     rows.Add(SamCard(palette, "native.sam.memory.forgetall.dialog", SamCardStyle.Learner,
                     [
@@ -133,7 +136,7 @@ internal sealed partial class AndroidSliceShell
                 rows.Add(SamMemoryFact(memory, memory.SafeCandidates[index], index, isCandidate: true, palette));
         if (memory.Busy)
             rows.Add(SamProgress(Localize("Common_Loading"), palette, "native.sam.memory.busy"));
-        return Card(palette, "native.sam.memory.panel", rows.ToArray());
+        return Card(palette, "native.sam.memory", rows.ToArray());
     }
 
     private ComposableNode SamMemoryFact(NativeSamMemoryState memory, CoachMemoryFactDto fact, int index,

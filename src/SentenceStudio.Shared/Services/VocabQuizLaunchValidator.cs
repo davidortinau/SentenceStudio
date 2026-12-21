@@ -226,7 +226,7 @@ public sealed class VocabQuizLaunchValidator
 
     private bool IsCurrentUser(string userId)
     {
-        var activeUserId = _preferences.Get(UserProfileRepository.ActiveProfileIdKey, string.Empty);
+        var activeUserId = _preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
         return string.Equals(activeUserId, userId, StringComparison.Ordinal);
     }
 }

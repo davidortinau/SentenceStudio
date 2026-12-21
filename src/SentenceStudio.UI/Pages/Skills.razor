@@ -3,6 +3,9 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
+@* The Skills list as on iOS (SkillsComponents.cs): a search over titles and descriptions, Show
+   for the learner's skills or the archive, and on each skill Archive (Restore in the archive)
+   and Delete, which asks first. Nothing is deleted by Archive. *@
 <PageHeader Title='@Localize["Skills_Title"]'>
     <PrimaryActions>
         <button class="btn btn-ss-primary" @onclick="AddProfile">
@@ -11,8 +14,42 @@
     </PrimaryActions>
     <SecondaryActions>
         <li><button class="dropdown-item" @onclick="AddProfile"><i class="bi bi-plus-lg me-2"></i>@Localize["Skills_AddSkillProfile"]</button></li>
+        <li><hr class="dropdown-divider" /></li>
+        <li><h6 class="dropdown-header">@Localize["Skills_Show"]</h6></li>
+        <li>
+            <button id="skills-show-active" class="dropdown-item" role="menuitemradio" aria-checked="@(!showArchived ? "true" : "false")"
+                    disabled="@busy" @onclick="() => ShowArchivedAsync(false)">
+                <i class="bi bi-check-lg me-2 @(showArchived ? "invisible" : "")" aria-hidden="true"></i>@Localize["Skills_ShowActive"]
+            </button>
+        </li>
+        <li>
+            <button id="skills-show-archived" class="dropdown-item" role="menuitemradio" aria-checked="@(showArchived ? "true" : "false")"
+                    disabled="@busy" @onclick="() => ShowArchivedAsync(true)">
+                <i class="bi bi-check-lg me-2 @(showArchived ? "" : "invisible")" aria-hidden="true"></i>@Localize["Skills_ShowArchived"]
+            </button>
+        </li>
     </SecondaryActions>
 </PageHeader>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="flex-grow-1" role="search">
+        <input id="skills-search" type="search" class="form-control form-control-ss" @bind="search" @bind:event="oninput"
+               placeholder='@Localize["Common_Search"]' aria-label='@Localize["Common_Search"]' />
+    </div>
+    @if (!isLoading && !loadFailed)
+    {
+        <span id="skills-count" class="ss-caption1 text-secondary-ss">
+            @Localize.Get(showArchived ? "Skills_ArchivedCount" : "Skills_ProfileCount", profiles.Count)
+        </span>
+    }
+</div>
+
+<div role="status" aria-live="polite">
+    @if (feedbackKey is not null)
+    {
+        <div id="skills-feedback" class="alert @(feedbackIsError ? "alert-danger" : "alert-success") py-2 mb-3">@Feedback()</div>
+    }
+</div>
 
 @if (isLoading)
 {
@@ -20,26 +57,58 @@
         <div class="spinner-border text-primary" role="status"></div>
     </div>
 }
+else if (loadFailed)
+{
+    <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+        <span>@Localize.Get("SkillEdit_LoadFailed", Localize["Login_UnexpectedError"])</span>
+        <button id="skills-reload" type="button" class="btn btn-ss-secondary btn-sm" @onclick="LoadProfiles">@Localize["Common_Refresh"]</button>
+    </div>
+}
 else if (profiles.Count == 0)
 {
     <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss mb-4">@Localize["Skills_NoProfilesYet"]</p>
-        <button class="btn btn-ss-primary" @onclick="AddProfile">@Localize["Skills_AddFirstProfile"]</button>
+        @if (showArchived)
+        {
+            <p class="ss-body1 text-secondary-ss mb-0">@Localize["Skills_NoArchived"]</p>
+        }
+        else
+        {
+            <p class="ss-body1 text-secondary-ss mb-4">@Localize["Skills_NoProfilesYet"]</p>
+            <button class="btn btn-ss-primary" @onclick="AddProfile">@Localize["Skills_AddFirstProfile"]</button>
+        }
     </div>
+}
+else if (Matching.Count == 0)
+{
+    <p id="skills-no-results" class="ss-body1 text-secondary-ss text-center p-5">@Localize["Common_NoResults"]</p>
 }
 else
 {
     <div class="row g-3">
-        @foreach (var profile in profiles)
+        @foreach (var profile in Matching)
         {
-            <div class="col-12 col-md-6 col-lg-4">
-                <div class="card card-ss p-3" role="button" @onclick="() => EditProfile(profile.Id)" style="min-height: 120px;">
-                    <div class="d-flex flex-column justify-content-center h-100">
-                        <h6 class="ss-title3 mb-1">@profile.Title</h6>
+            var title = profile.Title ?? string.Empty;
+            <div class="col-12 col-md-6 col-lg-4" @key="profile.Id">
+                <div class="card card-ss p-3 h-100 d-flex flex-column" style="min-height: 120px;">
+                    <button type="button" class="btn btn-link text-start text-decoration-none p-0 flex-grow-1"
+                            id="@($"skills-open-{profile.Id}")" @onclick="() => EditProfile(profile.Id)">
+                        <h6 class="ss-title3 mb-1 text-body">@title</h6>
                         @if (!string.IsNullOrEmpty(profile.Description))
                         {
-                            <small class="text-secondary-ss text-truncate">@profile.Description</small>
+                            <small class="d-block text-secondary-ss text-truncate">@profile.Description</small>
                         }
+                    </button>
+                    <div class="d-flex gap-2 mt-2 justify-content-end">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="@($"skills-archive-{profile.Id}")"
+                                disabled="@busy" aria-label="@($"{Localize[showArchived ? "Skills_Restore" : "Skills_Archive"]}, {title}")"
+                                @onclick="() => ToggleArchivedAsync(profile.Id)">
+                            <i class="bi @(showArchived ? "bi-box-arrow-up" : "bi-archive") me-1" aria-hidden="true"></i>@Localize[showArchived ? "Skills_Restore" : "Skills_Archive"]
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="@($"skills-delete-{profile.Id}")"
+                                disabled="@busy" aria-label="@($"{Localize["Common_Delete"]}, {title}")"
+                                @onclick="() => RequestDelete(profile)">
+                            <i class="bi bi-trash me-1" aria-hidden="true"></i>@Localize["Common_Delete"]
+                        </button>
                     </div>
                 </div>
             </div>
@@ -47,13 +116,70 @@ else
     </div>
 }
 
+@if (askingDelete is not null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="skills-delete-title">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content bg-surface">
+                <div class="modal-header border-0">
+                    <h5 id="skills-delete-title" class="modal-title text-error-ss">
+                        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@Localize["SkillEdit_ConfirmDelete"]
+                    </h5>
+                    <button type="button" class="btn-close" aria-label='@Localize["Common_Cancel"]' @onclick="CancelDelete"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="ss-body2">@Localize.Get("Skills_DeleteConfirm", askingDelete.Title ?? string.Empty)</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button id="skills-delete-cancel" type="button" class="btn btn-ss-secondary" @onclick="CancelDelete">@Localize["Common_Cancel"]</button>
+                    <button id="skills-delete-confirm" type="button" class="btn btn-ss-danger" @onclick="ConfirmDeleteAsync" disabled="@busy">
+                        @if (busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        }
+                        @Localize["Common_Delete"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
-    [Inject] private ToastService Toast { get; set; } = default!;
+    [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
+    [Inject] private ILogger<Skills> Logger { get; set; } = default!;
 
     private List<SkillProfile> profiles = new();
     private bool isLoading = true;
+    private bool loadFailed;
+    private bool showArchived;
+    private string search = string.Empty;
+    // One change at a time: Archive, Restore, Delete and Show wait for the one that runs.
+    private bool busy;
+    private SkillProfile? askingDelete;
+    private string? feedbackKey;
+    private bool feedbackIsError;
+    // Counts list reads, so a read the learner has since replaced (Show changed) is not shown.
+    private int listGeneration;
+
+    private string Owner => Preferences.Get("active_profile_id", string.Empty);
+
+    // As the native list: the search matches titles and descriptions.
+    private List<SkillProfile> Matching
+    {
+        get
+        {
+            var query = search.Trim();
+            return query.Length == 0 ? profiles
+                : profiles.Where(profile =>
+                        (profile.Title ?? string.Empty).Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                        || (profile.Description ?? string.Empty).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                    .ToList();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -70,18 +196,169 @@ else
 
     private async Task LoadProfiles()
     {
+        var generation = ++listGeneration;
+        var archived = showArchived;
         isLoading = true;
+        loadFailed = false;
         try
         {
-            profiles = await SkillRepo.ListAsync();
+            var owner = Owner;
+            if (string.IsNullOrWhiteSpace(owner))
+            {
+                Logger.LogWarning("Skills opened without an active learner; nothing is listed.");
+                profiles = new();
+                return;
+            }
+            var listed = await SkillRepo.ListAsync(owner, includeArchived: archived);
+            if (generation != listGeneration)
+                return;
+            // The archive asks for every skill and keeps the archived ones.
+            profiles = archived ? listed.Where(profile => profile.IsArchived).ToList() : listed;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
         {
-            Toast.ShowError($"Failed to load skill profiles: {ex.Message}");
+            Logger.LogError(ex, "The skills could not be listed.");
+            if (generation == listGeneration)
+                loadFailed = true;
         }
         finally
         {
-            isLoading = false;
+            if (generation == listGeneration)
+                isLoading = false;
+        }
+    }
+
+    private async Task ShowArchivedAsync(bool archived)
+    {
+        if (busy || showArchived == archived)
+            return;
+        showArchived = archived;
+        feedbackKey = null;
+        askingDelete = null;
+        profiles = new();
+        await LoadProfiles();
+    }
+
+    private string Feedback() => feedbackKey switch
+    {
+        "SkillEdit_DeleteFailed" => Localize.Get(feedbackKey, Localize["Login_UnexpectedError"]),
+        null => string.Empty,
+        _ => Localize[feedbackKey],
+    };
+
+    /// <summary>
+    /// Archive in the learner's skills, Restore in the archive, through the same owner-scoped
+    /// repository call Sam uses. The skill leaves the list shown and the page says what happened.
+    /// </summary>
+    private async Task ToggleArchivedAsync(string id)
+    {
+        if (busy || profiles.All(profile => profile.Id != id))
+            return;
+        var owner = Owner;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Skill archive change refused: no active learner.");
+            return;
+        }
+        var archive = !showArchived;
+        busy = true;
+        try
+        {
+            var result = await SkillRepo.SetArchivedAsync(id, archive, owner);
+            if (result > 0)
+            {
+                profiles.RemoveAll(profile => profile.Id == id);
+                feedbackKey = archive ? "Skills_ArchivedSuccess" : "Skills_RestoredSuccess";
+                feedbackIsError = false;
+            }
+            else if (result == 0)
+            {
+                // Already moved (another device or Sam), deleted, or not this learner's: the
+                // reload shows where it is now; nothing failed.
+                feedbackKey = null;
+            }
+            else
+            {
+                feedbackKey = archive ? "Skills_ArchiveFailed" : "Skills_RestoreFailed";
+                feedbackIsError = true;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+        await ReloadQuietlyAsync();
+    }
+
+    private void RequestDelete(SkillProfile profile)
+    {
+        if (busy)
+            return;
+        askingDelete = profile;
+    }
+
+    private void CancelDelete()
+    {
+        if (!busy)
+            askingDelete = null;
+    }
+
+    /// <summary>Deletes the skill the confirmation named, through the editor's owner-scoped call.</summary>
+    private async Task ConfirmDeleteAsync()
+    {
+        if (busy || askingDelete is not { } profile)
+            return;
+        var owner = Owner;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Skill delete refused: no active learner.");
+            askingDelete = null;
+            return;
+        }
+        busy = true;
+        try
+        {
+            // The repository logs a failure and returns -1; it does not throw.
+            var count = await SkillRepo.DeleteAsync(profile, owner);
+            if (count > 0)
+            {
+                profiles.RemoveAll(listed => listed.Id == profile.Id);
+                feedbackKey = "SkillEdit_DeletedSuccess";
+                feedbackIsError = false;
+            }
+            else
+            {
+                feedbackKey = count == 0 ? "SkillEdit_NotFound" : "SkillEdit_DeleteFailed";
+                feedbackIsError = true;
+            }
+        }
+        finally
+        {
+            busy = false;
+            askingDelete = null;
+        }
+        await ReloadQuietlyAsync();
+    }
+
+    // After a change the rows stay on screen while the list is read again.
+    private async Task ReloadQuietlyAsync()
+    {
+        var generation = ++listGeneration;
+        var archived = showArchived;
+        var owner = Owner;
+        if (string.IsNullOrWhiteSpace(owner))
+            return;
+        try
+        {
+            var listed = await SkillRepo.ListAsync(owner, includeArchived: archived);
+            if (generation == listGeneration)
+                profiles = archived ? listed.Where(profile => profile.IsArchived).ToList() : listed;
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "The skills could not be listed again after a change.");
+            if (generation == listGeneration)
+                loadFailed = true;
         }
     }
 

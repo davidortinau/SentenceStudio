@@ -49,8 +49,8 @@ public sealed class QuizRoundScoringTests : IDisposable
     [Fact]
     public async Task AnswerWithinTheClockDriftBeforeTheStart_Counts_OlderOnesDoNot()
     {
-        Score("p-own-1", RunStartedAt - QuizRoundScoring.ClientClockDrift + TimeSpan.FromSeconds(1));
-        Score("p-own-2", RunStartedAt - QuizRoundScoring.ClientClockDrift - TimeSpan.FromSeconds(1));
+        Score("p-own-1", RunStartedAt - QuizRoundRules.ClientClockDrift + TimeSpan.FromSeconds(1));
+        Score("p-own-2", RunStartedAt - QuizRoundRules.ClientClockDrift - TimeSpan.FromSeconds(1));
 
         (await WasScoredAsync(Owner, "word-1")).Should().BeTrue();
         (await WasScoredAsync(Owner, "word-2")).Should().BeFalse();
@@ -79,7 +79,7 @@ public sealed class QuizRoundScoringTests : IDisposable
     private Task<bool> WasScoredAsync(string userId, params string[] words) =>
         QuizRoundScoring.WasScoredSinceAsync(_db, userId, words, RunStartedAt);
 
-    private void Score(string progressId, DateTime learnedAt, string activity = QuizRoundScoring.Activity)
+    private void Score(string progressId, DateTime learnedAt, string activity = QuizRoundRules.Activity)
     {
         _db.VocabularyLearningContexts.Add(new VocabularyLearningContext
         {

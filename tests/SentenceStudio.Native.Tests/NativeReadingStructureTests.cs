@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Reading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Abstractions;
@@ -47,8 +48,8 @@ public sealed class NativeReadingStructureTests
 
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Equal(
-            [NativeReadingBlockKind.Section, NativeReadingBlockKind.Dialogue, NativeReadingBlockKind.Dialogue,
-                NativeReadingBlockKind.Dialogue, NativeReadingBlockKind.Section, NativeReadingBlockKind.Dialogue],
+            [ReadingBlockKind.Section, ReadingBlockKind.Dialogue, ReadingBlockKind.Dialogue,
+                ReadingBlockKind.Dialogue, ReadingBlockKind.Section, ReadingBlockKind.Dialogue],
             state.Blocks.Select(block => block.Kind));
         Assert.Equal(["Scene 1", "민지", "준호", "민지", "Scene 2", "준호"], state.Blocks.Select(block => block.Label));
         Assert.True(state.HasDialogue);
@@ -519,14 +520,14 @@ public sealed class NativeReadingStructureTests
     public void Timing_FindsTheUnitByTime_AndAbsorbsACharacterTheAudioLacks()
     {
         const string transcript = "민지: 안녕하세요.\r\n\r\n##끝\r\n준호: 네,  안녕하세요! 반가워요.\r\n민지: 네.";
-        var layout = NativeReadingLayout.Parse(transcript);
+        var layout = ReadingLayout.Parse(transcript);
         // The speech service returned no carriage returns and one space for two.
         var spoken = transcript.Replace("\r", string.Empty).Replace("  ", " ");
         var characters = NativeReadingAudioSource.ToCharacters(
             spoken.Select((character, index) => (character.ToString(), index * 0.01, index * 0.01 + 0.01)));
         double Spoken(string text) => spoken.IndexOf(text, StringComparison.Ordinal) * 0.01;
 
-        var timing = NativeReadingTiming.Build(layout, transcript, characters);
+        var timing = ReadingTiming.Build(layout, transcript, characters);
 
         Assert.Equal(3, timing.UnitCount);
         Assert.Equal(0, timing.StartOf(0), 3);
@@ -545,11 +546,11 @@ public sealed class NativeReadingStructureTests
     public void Timing_ALineThatIsOnlyAName_LastsUntilTheNextLine()
     {
         const string transcript = "민지: 안녕하세요.\n준호:\n민지: 네.\n준호: 좋아요.";
-        var layout = NativeReadingLayout.Parse(transcript);
+        var layout = ReadingLayout.Parse(transcript);
         var characters = NativeReadingAudioSource.ToCharacters(
             transcript.Select((character, index) => (character.ToString(), index * 0.01, index * 0.01 + 0.01)));
 
-        var timing = NativeReadingTiming.Build(layout, transcript, characters);
+        var timing = ReadingTiming.Build(layout, transcript, characters);
 
         Assert.Equal(4, timing.UnitCount);
         Assert.Equal(transcript.IndexOf("준호:", StringComparison.Ordinal) * 0.01, timing.StartOf(1), 3);
@@ -560,7 +561,7 @@ public sealed class NativeReadingStructureTests
     public void Timing_FindsItsPlaceAgainAfterSpeechTheTranscriptLacks()
     {
         const string transcript = "민지: 안녕하세요.\n준호: 네, 반가워요.\n민지: 저도요.";
-        var layout = NativeReadingLayout.Parse(transcript);
+        var layout = ReadingLayout.Parse(transcript);
         // The audio says a sentence between the first two lines that this transcript does not have.
         const string extra = " 오늘 날씨 참 좋다 그치 ";
         var cut = transcript.IndexOf("준호:", StringComparison.Ordinal);
@@ -568,7 +569,7 @@ public sealed class NativeReadingStructureTests
         var characters = NativeReadingAudioSource.ToCharacters(
             spoken.Select((character, index) => (character.ToString(), index * 0.01, index * 0.01 + 0.01)));
 
-        var timing = NativeReadingTiming.Build(layout, transcript, characters);
+        var timing = ReadingTiming.Build(layout, transcript, characters);
 
         Assert.Equal(spoken.IndexOf("준호:", StringComparison.Ordinal) * 0.01, timing.StartOf(1), 3);
         Assert.Equal(spoken.LastIndexOf("민지:", StringComparison.Ordinal) * 0.01, timing.StartOf(2), 3);
@@ -578,9 +579,9 @@ public sealed class NativeReadingStructureTests
     [Fact]
     public void Timing_AudioWithoutCharacterTimes_FollowsNothing()
     {
-        var layout = NativeReadingLayout.Parse(Dialogue);
+        var layout = ReadingLayout.Parse(Dialogue);
 
-        var timing = NativeReadingTiming.Build(layout, Dialogue, []);
+        var timing = ReadingTiming.Build(layout, Dialogue, []);
 
         Assert.False(timing.HasTimes);
         Assert.Equal(4, timing.UnitCount);

@@ -60,16 +60,16 @@ server derives it; a device copy is provisional), **S** server-only (devices rea
 | 21 | MinimalPair | `UserId` | read only | E | deterministic ID per word pair; create or tombstone | no |
 | 22 | MinimalPairSession | `UserId` | read only | E | insert, then `EndedAt` set once | no |
 | 23 | MinimalPairAttempt | `UserId` | read only | H | append once | `history.add` |
-| 24 | Conversation | `UserProfileId` | read only | E | per field; tombstone (cascades to chunks) | no |
-| 25 | ConversationChunk | `UserProfileId` | read only | H (with in-place edits today) | append once; edit is a question | `history.add` |
+| 24 | Conversation | `UserProfileId` | writable (`CreatedAt`) | E | set at the start; edit ordered by `CreatedAt` (no row time); delete cascades to chunks | no (`row.upsert` + `row.delete`) |
+| 25 | ConversationChunk | `UserProfileId` | writable (`SentTime`) | E (a message written once, graded after) | `row.upsert`; its conversation must be the learner's | no (`row.upsert`) |
 | 26 | ConversationMemoryState | `UserProfileId` | read only | S | no writer found | none |
 | 27 | ConversationScenario | `UserProfileId` | read only | E | per field; tombstone; built-ins never sync | no |
 | 28 | DiaryEntry | `UserProfileId` | read only | E | one per (owner, date, language): deterministic ID; per field | no |
 | 29 | MonitoredChannel | `UserProfileId` | read only | S (native already uses the API) | server only | none |
 | 30 | VideoImport | `UserProfileId` | read only | S | server only | none |
-| 31 | SceneImage | `UserProfileId` | read only | E | per field; tombstone; image file is media | no |
+| 31 | SceneImage | `UserProfileId` | photos by upload; `sceneImage.delete` | E | per field; tombstone; image file is media (uploaded) | photos and removals only |
 | 32 | VocabularyLookup | `UserProfileId` | read only | E (counter-like) | last lookup wins, earliest first lookup kept (port `VocabularyLookupUploadMerge`) | `lookup.record` |
-| 33 | VocabularyDuplicateDecision | `UserProfileId` | read only | S (written only inside merge) | written by `vocabulary.merge` / keep-apart / undo on the server | via `vocabulary.merge` |
+| 33 | VocabularyDuplicateDecision | `UserProfileId` | read only | S (written only inside merge) | written by `vocabulary.merge` / keep-apart / undo on the server | via `vocabulary.merge`, `vocabulary.keepApart`, `vocabulary.undoDecision` |
 
 A generic `row.delete` (a tombstone: the server marks the row deleted and the change log carries
 `row: null`) is needed for every Editable table, and does not exist yet.
@@ -86,6 +86,14 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Merge rule:** none. CoreSync is download-only for native (`NativeOwnerStores.cs:516`); the upload checks a profile row is the owner's (`NativeOwnerSyncProvider.cs:398-399`).
 - **Proposal:** Editable, per field, last writer by the change's `at` (no column to compare; the server keeps the time it applied each field, or adds `UpdatedAt`). A device never deletes it. A `profile.update` kind restricted to the learner-editable fields (name, languages, level, session minutes, mode, time zone) rather than generic `row.upsert`, so a device cannot set server fields.
 - **Open:** must profile edits work offline, or stay online-only through `ProfileEndpoints`? The native heads are online-only for it today.
+- **Done (branch gap-sync), no new column:** `profile.update` merges field by field
+  (`DeviceSyncKinds.cs`, `MergeFieldsAsync`); a field applies when its value is still the one the
+  device saw, or when the edit is not older than the field's last change. That last change was known
+  only for a device's own edits (`SyncFieldTime`), so an offline device's edit always overwrote a
+  later change from the web, the API or Sam. The trigger of migration `AddSyncChangeTimeTriggers`
+  (PostgreSQL only, no model change) now records the server's time for every changed profile (and
+  word) field outside the device sync, which is what the merge compares; an `UpdatedAt` column is not
+  needed. Tested in `tests/SentenceStudio.Sync.Simulation.Tests/WebEditOrderTests.cs`.
 
 ## 2. LearnerSetting
 
@@ -141,6 +149,12 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **References:** `ResourceId` → LearningResource, `VocabularyWordId` → VocabularyWord. CoreSync refuses a mapping whose word the owner does not own (`NativeOwnerSyncProvider.cs:572-574`).
 - **Merge rule:** none on the server. On the device, `NativeLocalOnlyMappingExportProvider` drops an insert-then-delete pair before upload.
 - **Proposal:** Editable as set membership: deterministic ID per (resource, word) pair for every link, so two devices adding the same link make one row; add and remove are idempotent; remove is a tombstone. **New kinds** `resource.link` / `resource.unlink` (or carried inside `vocabulary.create`, `resource.create`, `vocabulary.merge`). Smart links: Calculated on the server.
+- **Done (branch gap-sync):** the later of a link and an unlink wins by time. Each pair's last
+  change is kept in `SyncFieldTime` (row `ResourceId/VocabularyWordId`, column `Linked`): a device's
+  at its time (`DeviceSyncKinds.cs`, `LinkAsync`, `UnlinkAsync`), the web's at the server's (trigger
+  of migration `AddSyncChangeTimeTriggers`, smart resources left out). An older change leaves the
+  pair as it is and is answered `refused` with the server's rows, so its device takes the later
+  state. Reproduced first in `tests/SentenceStudio.Sync.Simulation.Tests/ResourceLinkRaceTests.cs`.
 - **Open:** smart resource membership: server-calculated only, or device-local and never synced?
 
 ## 7. PhraseConstituent
@@ -303,6 +317,15 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Delete:** `ConversationRepository.cs:347` (with chunks `:346`), `:428` (DeleteOwnedAsync).
 - **References:** `ScenarioId` → ConversationScenario (built-in IDs are fixed and never sync, `SyncIds.cs:27-41`).
 - **Proposal:** Editable, per field, tombstone that also hides its chunks. Needs `UpdatedAt` for last-writer.
+- **Done (branch gap-sync):** Editable through `row.upsert` and `row.delete`
+  (`DeviceSyncTables.cs`), ordered by `CreatedAt`: there is no row time and no change of
+  `Language` or `ScenarioId` after a conversation starts was found, so an edit is ordered only
+  against a delete (a delete made later keeps it deleted). The server's delete removes its messages
+  through the cascading foreign key, and the deletion and change logs carry them to the devices. The
+  device store (`SentenceStudio.DeviceStores/Activities/DeviceConversationStore.cs`) queues each
+  save and delete. No screen saves a conversation today: the web Conversation page
+  (`SentenceStudio.UI/Pages/Conversation.razor`, also MAUI's) and the native Conversation activity
+  keep the transcript in memory only, so the protocol is ready before any history appears.
 
 ## 25. ConversationChunk
 
@@ -311,6 +334,12 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **References:** `ConversationId` → Conversation (checked at `NativeOwnerSyncProvider.cs:640-649`).
 - **Proposal:** History (one message per row), append once.
 - **Open:** what does the update at `ConversationRepository.cs:300` change (grading added after the message)? If so, that part is Editable per field.
+- **Done (branch gap-sync):** Editable, not History: the web page sets a message's grammar
+  corrections and comprehension after the reply arrives (`Conversation.razor`, `SendMessage`), so a
+  store that saves the message first saves it again graded, and an append-once row would lose the
+  grade. `row.upsert` ordered by `SentTime` (unchanged by the grading, so the later save applies),
+  with `ConversationId` a reference to the learner's own conversation; a message sent to a
+  conversation deleted meanwhile is refused and leaves the device.
 
 ## 26. ConversationMemoryState
 
@@ -351,7 +380,10 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Owner:** `UserProfileId`. No timestamps.
 - **Writers:** `SentenceStudio.Shared/Services/SceneImageService.cs:64,71` (SaveAsync), `:104` (DeleteAsync); native `Activities/Scene/NativeSceneImageStore.cs:193` (SaveAsync), `:131` (DeleteAsync); web `Scene.razor`.
 - **Proposal:** Editable, per field, tombstone. Needs a timestamp for last-writer.
-- **Open:** where does the image itself live (URL or device file)? Device photos "stay where they are" (`SharedSyncRegistration.cs:53-54`).
+- **Photos (done):** a device's photo is uploaded to the API's media storage and the server makes the
+  row (`scene-photo:` URL); removals go as `sceneImage.delete`; every client keeps an offline copy
+  (docs/sync-contract.md, "Scene photos"). Still open: a link image added on a device stays on it
+  (no write rule; no time column).
 
 ## 32. VocabularyLookup
 
@@ -368,6 +400,7 @@ A generic `row.delete` (a tombstone: the server marks the row deleted and the ch
 - **Writers:** only inside the duplicate commands: `LearningResourceRepository.DuplicateDecisions.cs:400` (RecordAsync), undo sets `UndoneAt` (`:169-198`); native duplicates screens (`Features/Vocabulary/VocabularyDuplicates.cs`, `NativeResourceStore.VocabularyCleanup.cs`).
 - **References:** `CopyIds`, `KeeperId` → VocabularyWord.
 - **Proposal:** written only by the server as part of `vocabulary.merge`, `vocabulary.keepApart` and `vocabulary.undoDecision`; devices read it.
+- **Built:** those three kinds (docs/sync-contract.md). A device makes the same decision row at once under the shared ID (`DeviceStores/Library/DeviceDuplicateDecisions.cs`) and the server's row replaces it on the next pull; an undone merge's copies come back under `SyncIds.RestoredDuplicateCopy` on both.
 
 ---
 
@@ -388,7 +421,8 @@ head, these user actions would be lost or bounced back by the next pull:
   (no `vocabulary.mark`; other activities do not send `vocabulary.attempt`).
 - **Activities:** Number Drill (`NumberAttempt`, `NumberMasteryProgress`), Minimal Pairs (all three
   tables), Word Association rounds (`WordAssociationScore`), graded activity records
-  (`UserActivity`), Diary (`DiaryEntry`), Scene images (`SceneImage`), lookups (`VocabularyLookup`).
+  (`UserActivity`), Diary (`DiaryEntry`), Scene link images added on a device (`SceneImage`; photos
+  and removals are covered), lookups (`VocabularyLookup`).
 - **Deletes in the six writable tables:** removing a saved phrase (`StreamHistory`), plan Reset
   (`DailyPlan`), discarding an ad hoc session (`DailyPlanCompletion`).
 - **Silently wrong rather than refused:** the six writable tables are applied without the
@@ -455,7 +489,8 @@ progress is Calculated.
 5. **Media lives in Azure storage, cached on the device** for offline use and quick playback.
    Speech clips already work this way (`Api/Speech/SpeechClipStore.cs` blob container; the device
    keeps them in `AudioCache` and regenerates a missing one,
-   `Native/Activities/Shadowing/NativeShadowingAudio.cs:112`). Scene photos taken on a device
-   stay on that device today (`SharedSyncRegistration.cs:53-54`); they need an upload to storage.
+   `Native/Activities/Shadowing/NativeShadowingAudio.cs:112`). Scene photos now work the same way:
+   uploaded to the same container under `scene-images/`, recorded in the synced `SceneImage` rows,
+   and kept on each device (docs/sync-contract.md, "Scene photos").
 6. **MAUI is not retired.** It moves onto the new layer when cheapest: after iOS and Android are
    proven, before CoreSync is retired (phase 6).

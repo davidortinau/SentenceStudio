@@ -129,27 +129,23 @@ internal sealed partial class AppController
     /// <summary>
     /// Source StudyResources, a Library row's "Study This": Study opens on Choose My Own with these
     /// resources selected (a resource row's, or the resources a word row's word belongs to), for
-    /// the learner to pick the activity.
+    /// the learner to pick the activity. With none of them offered (another language's) Study
+    /// keeps its focus and choice and says why.
     /// </summary>
     internal void StudyResources(IReadOnlyList<string> resourceIds)
     {
         if (_dashboard is not { } dashboard || resourceIds.Count == 0 || IsBusy
             || _resources?.IsNavigationBlocked == true || _vocabulary?.IsNavigationBlocked == true)
             return;
+        GuidedLaunchErrorKey = null;
         // One step: the tab switch inside it cannot start a competing load first.
         Run(async () =>
         {
             SelectTab(StudyTab);
-            Dashboard = dashboard.SetMode(NativeDashboardMode.ChooseOwn);
-            Dashboard = await dashboard.LoadChooseOwnAsync(_lifetime.Token);
-            // Only resources Choose My Own offers are selected; with none offered the selection
-            // is cleared rather than left on unrelated resources.
-            if (Dashboard.ChooseOwn is { } chooseOwn && !chooseOwn.Resources.IsDefault)
-            {
-                var offered = resourceIds.Where(id => chooseOwn.Resources.Any(option => option.Id == id))
-                    .Distinct(StringComparer.Ordinal).ToArray();
-                Dashboard = dashboard.SelectChooseOwn(offered, chooseOwn.SelectedSkillId);
-            }
+            var outcome = await dashboard.StudyThisAsync(resourceIds, _lifetime.Token);
+            Dashboard = dashboard.State;
+            if (outcome == NativeStudyThisOutcome.NotOffered)
+                GuidedLaunchErrorKey = "Study_StudyThisNotOffered";
         });
     }
 

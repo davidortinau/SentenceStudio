@@ -214,6 +214,9 @@ public sealed record NativePlanCard(
 
 public enum NativeDashboardMode { TodaysPlan, ChooseOwn }
 
+/// <summary>A Library row's Study this: chosen, none of its resources offered, or Self study could not load.</summary>
+public enum NativeStudyThisOutcome { Chosen, NotOffered, Unavailable }
+
 public sealed record NativeNumberContextStat(
     string ContextCode, int CorrectCount, int TotalCount,
     int DueCount, int MasteryPercentage);

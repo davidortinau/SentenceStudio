@@ -259,7 +259,7 @@ public sealed class NativeWritingPresenter(
     /// Source TranslationService.TranslateAsync: the owner's own vocabulary
     /// first (target then native term), else the AI Translate prompt. The
     /// source also saved the AI result as a new resource-less VocabularyWord;
-    /// native does not (owner-scoped CoreSync refuses such a word). Instead a
+    /// native does not (owner-scoped sync refuses such a word). Instead a
     /// successful translation joins the lookup history,
     /// after it is shown and outside the gate.
     /// </summary>

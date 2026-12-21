@@ -90,6 +90,7 @@ public sealed class ActivityPageHarness : IAsyncDisposable
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
+        services.AddScoped<DeviceSyncNow>();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         // Speech goes through the API (/api/v1/speech/*); the fake below answers as the API does.
         services.AddSingleton<ISpeechApiClient>(new SpeechApiClient(harness.Speech.CreateClient()));
@@ -107,7 +108,7 @@ public sealed class ActivityPageHarness : IAsyncDisposable
             new UserProfile { Id = OwnerA, TargetLanguage = targetLanguage, CreatedAt = DateTime.UtcNow.AddDays(-3) },
             new UserProfile { Id = OwnerB, TargetLanguage = "Korean", CreatedAt = DateTime.UtcNow.AddDays(-3) });
         await db.SaveChangesAsync();
-        harness.Preferences.Set(UserProfileRepository.ActiveProfileIdKey, OwnerA);
+        harness.Preferences.Set(ActiveProfile.PreferenceKey, OwnerA);
         harness._renderer = new HtmlRenderer(harness._services,
             harness._services.GetRequiredService<ILoggerFactory>());
         return harness;

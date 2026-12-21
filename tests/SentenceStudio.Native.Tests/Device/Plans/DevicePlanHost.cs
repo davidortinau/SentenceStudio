@@ -66,7 +66,7 @@ internal sealed class DevicePlanHost : IDisposable
     public void Activate(string owner)
     {
         ActiveOwner.Owner = owner;
-        Preferences.Set(UserProfileRepository.ActiveProfileIdKey, owner);
+        Preferences.Set(SentenceStudio.Services.ActiveProfile.PreferenceKey, owner);
     }
 
     /// <summary>

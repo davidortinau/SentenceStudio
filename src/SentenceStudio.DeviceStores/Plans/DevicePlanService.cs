@@ -343,7 +343,7 @@ public sealed class DevicePlanService(
     /// <summary>The owner's target language as plans are keyed (<see cref="PlanLanguage.CurrentAsync"/>).</summary>
     private static async Task<string?> LanguageInAsync(SqliteConnection connection, SqliteTransaction? transaction,
         string owner, CancellationToken ct) =>
-        PlanLanguage.Normalize(await connection.FirstOrDefaultAsync(transaction,
+        PlanLanguageRules.Normalize(await connection.FirstOrDefaultAsync(transaction,
             "SELECT \"TargetLanguage\" FROM \"UserProfile\" WHERE \"Id\" = @owner",
             reader => reader.StrOrNull("TargetLanguage"), ct, ("@owner", owner)).ConfigureAwait(false));
 

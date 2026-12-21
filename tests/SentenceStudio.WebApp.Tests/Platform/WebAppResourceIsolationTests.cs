@@ -48,6 +48,7 @@ public sealed class WebAppResourceIsolationTests : IDisposable
             _circuit,
             NullLogger<WebPreferencesService>.Instance));
         services.AddSentenceStudioCoreServices();
+        services.AddSentenceStudioEfData();
         _services = services.BuildServiceProvider();
 
         using var scope = _services.CreateScope();

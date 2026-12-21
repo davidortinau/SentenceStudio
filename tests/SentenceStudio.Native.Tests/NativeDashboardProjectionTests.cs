@@ -133,6 +133,50 @@ public sealed class NativeDashboardProjectionTests
     }
 
     [Fact]
+    public async Task StudyThis_WithNothingOffered_KeepsTheChoiceAndFocus_AndOtherwiseChoosesTheOffered()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        await fixture.SeedAsync(NativeSliceFixture.UserB);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "second-owned-resource",
+                UserProfileId = NativeSliceFixture.UserA,
+                Title = "Second owned resource",
+                Language = "Korean",
+                MediaType = "Text"
+            });
+            await db.SaveChangesAsync();
+        }
+        fixture.Activate(NativeSliceFixture.UserA);
+        var dashboard = fixture.Dashboard;
+        dashboard.SetMode(NativeDashboardMode.ChooseOwn);
+        await dashboard.LoadChooseOwnAsync();
+        dashboard.SelectChooseOwn(["second-owned-resource"], null);
+        dashboard.SetMode(NativeDashboardMode.TodaysPlan);
+
+        // Another learner's resource (as another language's would be) and one gone: none offered.
+        var refused = await dashboard.StudyThisAsync(
+            [fixture.ResourceId(NativeSliceFixture.UserB), "missing"]);
+
+        Assert.Equal(NativeStudyThisOutcome.NotOffered, refused);
+        Assert.Equal(NativeDashboardMode.TodaysPlan, dashboard.State.Mode);
+        Assert.Equal(["second-owned-resource"],
+            ChooseOwnSelectionPreferences.Load(fixture.Preferences, NativeSliceFixture.UserA).ResourceIds);
+
+        var chosen = await dashboard.StudyThisAsync(
+            [fixture.ResourceId(NativeSliceFixture.UserB), fixture.ResourceId(NativeSliceFixture.UserA)]);
+
+        Assert.Equal(NativeStudyThisOutcome.Chosen, chosen);
+        Assert.Equal(NativeDashboardMode.ChooseOwn, dashboard.State.Mode);
+        Assert.Equal(fixture.ResourceId(NativeSliceFixture.UserA),
+            Assert.Single(dashboard.State.ChooseOwn!.SelectedResourceIds));
+    }
+
+    [Fact]
     public async Task ChooseOwnQuizLaunchRevalidatesOwnerAndNeverGeneratesPlan()
     {
         using var fixture = new NativeSliceFixture();

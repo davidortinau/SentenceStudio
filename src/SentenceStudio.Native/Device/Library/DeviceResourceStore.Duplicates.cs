@@ -143,33 +143,64 @@ public sealed partial class DeviceResourceStore
             }).ToArray();
         }, cancellationToken);
 
-    // The server records, undoes and applies duplicate decisions; the sync contract has no change for a
-    // device to ask for them yet (docs/native-review-backlog.md), so these say so rather than pretend.
+    // Keep Apart, Undo and the AI's calls are made here at once and queued (vocabulary.keepApart,
+    // vocabulary.undoDecision, vocabulary.merge with its decision; DeviceDuplicateDecisions): the
+    // server applies the same rules and its rows replace these on the next pull.
 
     public Task<NativeVocabularyMergeResult> UndoOwnedVocabularyDuplicateDecisionAsync(
-        string owner, string decisionId, CancellationToken cancellationToken)
-    {
-        logger.LogWarning("Undoing a duplicate decision is not available on the device data layer yet.");
-        return Task.FromResult(NativeVocabularyMergeResult.None with { RefusalKey = "Vocabulary_DuplicatesKeepApartFailed" });
-    }
+        string owner, string decisionId, CancellationToken cancellationToken) =>
+        WriteAsync(owner, NativeVocabularyMergeResult.None, async (connection, transaction) =>
+            !string.IsNullOrWhiteSpace(decisionId)
+            && await DeviceDuplicateDecisions.UndoAsync(connection, transaction, logger, owner, decisionId,
+                cancellationToken).ConfigureAwait(false)
+                ? new NativeVocabularyMergeResult(0, true, false)
+                : NativeVocabularyMergeResult.None, cancellationToken);
 
     public Task<NativeVocabularyMergeResult> KeepOwnedVocabularyDuplicatesApartAsync(
-        string owner, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken)
-    {
-        logger.LogWarning("Keeping duplicates apart is not available on the device data layer yet.");
-        return Task.FromResult(NativeVocabularyMergeResult.None with { RefusalKey = "Vocabulary_DuplicatesKeepApartFailed" });
-    }
+        string owner, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken) =>
+        WriteAsync(owner, NativeVocabularyMergeResult.None with { RefusalKey = "Vocabulary_DuplicatesKeepApartFailed" },
+            async (connection, transaction) =>
+                await DeviceDuplicateDecisions.KeepApartAsync(connection, transaction, logger, owner,
+                    (wordIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)
+                        .Select(id => new SentenceStudio.Contracts.Sync.SyncDuplicateCopy(id)).ToArray(),
+                    VocabularyDuplicateDecider.Learner, null, cancellationToken).ConfigureAwait(false)
+                    ? new NativeVocabularyMergeResult(0, true, false)
+                    : NativeVocabularyMergeResult.None with { RefusalKey = "Vocabulary_DuplicatesKeepApartFailed" },
+            cancellationToken);
 
-    public Task<NativeVocabularyDuplicateAiResult> ResolveOwnedVocabularyDuplicatesWithAiAsync(
+    /// <summary>
+    /// Resolve with AI (shared <see cref="VocabularyDuplicateAiCleanup"/>) on the device database:
+    /// the prompt goes through the owner-bound gateway in the owner's native and target languages,
+    /// and the rules' merges and the AI's sure calls are made here and queued, like the merges.
+    /// </summary>
+    public async Task<NativeVocabularyDuplicateAiResult> ResolveOwnedVocabularyDuplicatesWithAiAsync(
         string owner, IReadOnlyCollection<string> leaveOut, IReadOnlyCollection<string> keepers,
         CancellationToken cancellationToken)
     {
-        logger.LogWarning("Resolving duplicates with AI is not available on the device data layer yet.");
-        return Task.FromResult(NativeVocabularyDuplicateAiResult.None with { AiUnavailable = true });
+        if (!IsActiveOwner(owner))
+            return NativeVocabularyDuplicateAiResult.None;
+        var ai = gateway ?? throw new InvalidOperationException(
+            "Duplicate resolution with AI requires an owner-bound AI gateway.");
+        var languages = await ReadAsync(owner, ((string?)null, (string?)null), connection =>
+            connection.FirstOrDefaultAsync(
+                "SELECT \"NativeLanguage\", \"TargetLanguage\" FROM \"UserProfile\" WHERE \"Id\" = @owner",
+                r => (r.StrOrNull("NativeLanguage"), r.StrOrNull("TargetLanguage")), cancellationToken,
+                ("@owner", owner)), cancellationToken).ConfigureAwait(false);
+        var loggers = loggerFactory ?? Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+        var store = new DeviceLearningResourceStore(databases, scope, loggers.CreateLogger<DeviceLearningResourceStore>());
+        var result = await new VocabularyDuplicateAiCleanup(store, loggers.CreateLogger<VocabularyDuplicateAiCleanup>())
+            .RunAsync(owner, string.IsNullOrWhiteSpace(languages.Item1) ? "English" : languages.Item1,
+                string.IsNullOrWhiteSpace(languages.Item2) ? "Korean" : languages.Item2,
+                (prompt, tier, ct) => ai.SendPromptAsync<SentenceStudio.Services.DTOs.DuplicateResolutionResponse>(
+                    owner, prompt, tier, ct),
+                leaveOut, keepers, cancellationToken).ConfigureAwait(false);
+        return new NativeVocabularyDuplicateAiResult(
+            result.Rules.RemovedCopies, result.Ai.MergedGroups, result.Ai.KeptApartGroups, result.Ai.RemovedCopies,
+            result.Ai.NeedsYou.Select(open => new NativeVocabularyDuplicateAiSuggestion(open.Call.GroupId,
+                open.Call.Usable, open.Call.Verdict, open.Call.Sets.Select(set => set.Meaning).ToArray(),
+                open.Call.Reason, open.Call.Unanswered)).ToArray(),
+            result.Rules.Refused.Concat(result.Ai.Refused)
+                .Select(refusal => new NativeVocabularyMergeRefusal(refusal.DisplayTerm, refusal.RefusalKey)).ToArray(),
+            false, result.AiUnavailable);
     }
-
-
-
-
-
 }

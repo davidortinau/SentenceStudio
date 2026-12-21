@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
@@ -56,7 +55,7 @@ public sealed class LearnerDeviceSettings(
             logger.LogWarning("The quiz and voice settings were not {What}.", what);
         }
         // The database, or the web's preferences file, could not be reached.
-        catch (Exception ex) when (ex is DbException or DbUpdateException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException)
         {
             logger.LogError(ex, "The quiz and voice settings could not be {What}.", what);
         }

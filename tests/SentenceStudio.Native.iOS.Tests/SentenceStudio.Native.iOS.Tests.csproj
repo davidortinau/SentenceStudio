@@ -8,9 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="LiveApiSmoke.cs" />
-    <!-- Nested project: its own bin/obj output must not join this compile. -->
-    <Compile Remove="LiveApiSmoke/**" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -20,6 +17,7 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <ProjectReference Include="../../src/SentenceStudio.Native/SentenceStudio.Native.csproj" />
+    <ProjectReference Include="../SentenceStudio.Native.EfTestSupport/SentenceStudio.Native.EfTestSupport.csproj" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeApiEndpoint.cs"
              Link="NativeApiEndpoint.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Platform/NativeResourceDateFormatter.cs"
@@ -39,8 +37,6 @@
              Link="LayoutMetrics.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/App/SplitLayout.cs"
              Link="SplitLayout.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.iOS/App/NoticeRules.cs"
-             Link="NoticeRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/ThemeAppearance.cs"
              Link="ThemeAppearance.cs" />
     <Compile Include="../../src/SentenceStudio.Native.iOS/Styling/Typography.cs"

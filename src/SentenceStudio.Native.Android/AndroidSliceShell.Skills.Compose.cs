@@ -12,24 +12,29 @@ namespace SentenceStudio.Native.Android;
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
-    private ComposableNode RenderSkills(AndroidVisualPalette palette)
+    private ComposableNode RenderSkills(AndroidVisualPalette palette) =>
+        SkillsDetail(palette) ?? SkillsListPage(_skills, palette);
+
+    /// <summary>The skill form, above the list or beside it (the Library split view); null while closed.</summary>
+    private ComposableNode? SkillsDetail(AndroidVisualPalette palette)
     {
-        if (_skills is { IsFormOpen: true } form)
-            return new Composed(composer =>
-            {
-                var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState(),
-                    form.FormState.Creating);
-                return SkillFormPage(form, palette, scroll);
-            });
-        return SkillsListPage(_skills, palette);
+        if (_skills is not { IsFormOpen: true } form)
+            return null;
+        return new Composed(composer =>
+        {
+            var scroll = composer.Remember(() => new AndroidX.Compose.ScrollState(),
+                form.FormState.Creating);
+            return SkillFormPage(form, palette, scroll);
+        });
     }
 
     private ComposableNode SkillsListPage(SkillsCoordinator? skills, AndroidVisualPalette palette)
     {
         var state = skills?.ListState
             ?? new SkillsListState(SkillsListPhase.Blocked, [], NativeText.InvalidCredentials);
-        var canAdd = skills is not null && !skills.IsPending
-            && state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
+        var ready = state.Phase is SkillsListPhase.Empty or SkillsListPhase.Populated;
+        // New skills are active: Add belongs to the learner's skills, not the archive.
+        var canAdd = skills is not null && !skills.IsPending && ready && !state.Archived;
         var add = new IconButton(() => SkillsCommand(s => s.OpenCreate()), enabled: canAdd)
         {
             Modifier = Modifier.TestTag("native.skills.add")
@@ -54,9 +59,48 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8),
         };
+        if (skills is not null && (ready || state.Archived))
+        {
+            top.Add(new OutlinedTextField(state.Search, value =>
+            {
+                skills.SetSearch(value);
+                RenderMoreNow();
+                // Stays enabled while a list action runs: disabling it would drop the keyboard mid-word.
+            }, enabled: true, singleLine: true)
+            {
+                Modifier = Modifier.FillMaxWidth().TestTag("native.skills.search")
+                    .Semantics(semantics => semantics.ContentDescription(Localize("Common_Search"))),
+                Placeholder = new Text(Localize("Common_Search")),
+                LeadingIcon = new Icon(Icons.Default.Search, Localize("Common_Search"))
+                {
+                    Modifier = Modifier.Size(20),
+                    Tint = palette.SecondaryText,
+                },
+            });
+            // iOS's Show menu (the learner's skills or the archive) as Material segments.
+            var show = new SingleChoiceSegmentedButtonRow
+            {
+                Modifier = Modifier.FillMaxWidth().TestTag("native.skills.show"),
+            };
+            show.Add(SkillsShowButton(false, "Skills_ShowActive", state));
+            show.Add(SkillsShowButton(true, "Skills_ShowArchived", state));
+            top.Add(show);
+            if (ready)
+            {
+                var count = Body(string.Format(CultureInfo.CurrentCulture,
+                    Localize(state.Archived ? "Skills_ArchivedCount" : "Skills_ProfileCount"),
+                    state.Profiles.Count), palette, secondary: true,
+                    modifier: Modifier.TestTag("native.skills.count"));
+                count.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+                top.Add(count);
+            }
+        }
         if (state.FeedbackKey is { } feedback)
-            top.Add(StatusAlert(Localize(feedback), palette, success: true,
-                automationId: "native.skills.feedback"));
+            top.Add(state.FeedbackIsError
+                ? StatusAlert(SkillError(feedback), palette, error: true,
+                    automationId: "native.skills.feedback")
+                : StatusAlert(Localize(feedback), palette, success: true,
+                    automationId: "native.skills.feedback"));
         switch (state.Phase)
         {
             case SkillsListPhase.Loading:
@@ -75,6 +119,12 @@ internal sealed partial class AndroidSliceShell
                     top.Add(Action(Localize(NativeText.Retry), "native.skills.retry",
                         () => SkillsCommand(s => _ = s.ReloadAsync()), true, primary: false));
                 break;
+            case SkillsListPhase.Empty when state.Archived:
+                top.Add(SkillsEmptyText(Localize("Skills_NoArchived"), palette));
+                break;
+            case SkillsListPhase.Populated when state.Profiles.Count == 0:
+                top.Add(SkillsEmptyText(Localize("Common_NoResults"), palette));
+                break;
             case SkillsListPhase.Empty:
                 var message = Body(Localize("Skills_NoProfilesYet"), palette, secondary: true,
                     modifier: Modifier.FillMaxWidth());
@@ -89,11 +139,11 @@ internal sealed partial class AndroidSliceShell
                 break;
         }
         page.Add(top);
-        if (state.Phase == SkillsListPhase.Populated)
+        if (state.Phase == SkillsListPhase.Populated && state.Profiles.Count > 0)
         {
-            var columns = WindowWidthDp < 768 ? 1 : WindowWidthDp < 992 ? 2 : 3;
+            var columns = LibraryPageWidthDp < 768 ? 1 : LibraryPageWidthDp < 992 ? 2 : 3;
             page.Add(new LazyVerticalGrid<SkillProfile>(GridCells.Fixed(columns),
-                state.Profiles.ToArray(), profile => SkillCard(profile, palette))
+                state.Profiles.ToArray(), profile => SkillCard(profile, state, palette))
             {
                 Key = profile => profile.Id,
                 Modifier = Modifier.FillMaxWidth().Weight(1f)
@@ -103,17 +153,133 @@ internal sealed partial class AndroidSliceShell
                 HorizontalArrangement = Arrangement.SpacedBy(12),
             });
         }
+        // A row's Delete asks first, naming the skill (iOS swipe Delete's dialog).
+        if (skills?.PendingListDeleteTitle is { } pending)
+            return new Box { Modifier.FillMaxSize(), page, SkillListDeleteDialog(pending, palette) };
         return page;
     }
 
-    private ComposableNode SkillCard(SkillProfile profile, AndroidVisualPalette palette)
+    private ComposableNode SkillsShowButton(bool archived, string labelKey, SkillsListState state)
+    {
+        var label = Localize(labelKey);
+        var selected = state.Archived == archived;
+        var button = new SegmentedButton(selected: selected, onClick: () =>
+        {
+            if (!state.Busy)
+                SkillsCommand(s => RunSkills(() => s.ShowArchivedAsync(archived)));
+        })
+        {
+            Modifier = Modifier.TestTag(archived ? "native.skills.show.archived" : "native.skills.show.active")
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(label);
+                    semantics.Selected(selected);
+                }),
+        };
+        button.Add(new Text(label));
+        return button;
+    }
+
+    private static ComposableNode SkillsEmptyText(string text, AndroidVisualPalette palette)
+    {
+        var message = Body(text, palette, secondary: true,
+            modifier: Modifier.FillMaxWidth().Padding(32).TestTag("native.skills.empty"));
+        message.Align = TextAlign.Center;
+        return message;
+    }
+
+    private ComposableNode SkillListDeleteDialog(string title, AndroidVisualPalette palette)
+    {
+        var confirm = new TextButton(() => SkillsCommand(s => RunSkills(s.ConfirmListDeleteAsync)),
+            enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.skills.delete.confirm"),
+        };
+        confirm.Add(new Text(Localize("Common_Delete")) { Color = palette.Danger });
+        var cancel = new TextButton(() => SkillsCommand(s => s.CancelListDelete()), enabled: true)
+        {
+            Modifier = Modifier.TestTag("native.skills.delete.cancel"),
+        };
+        cancel.Add(new Text(Localize("Common_Cancel")));
+        return new AndroidX.Compose.AlertDialog(() => SkillsCommand(s => s.CancelListDelete()))
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag("native.skills.delete")),
+            Title = new Text(Localize("SkillEdit_ConfirmDelete")),
+            Text = new Text(string.Format(CultureInfo.CurrentCulture,
+                Localize("Skills_DeleteConfirm"), title)),
+            ConfirmButton = confirm,
+            DismissButton = cancel,
+        };
+    }
+
+    /// <summary>
+    /// A row's actions (iOS swipe Delete and Archive, or Restore in the archive) in its
+    /// overflow menu. Delete asks first; Archive and Restore delete nothing.
+    /// </summary>
+    private ComposableNode SkillRowActions(SkillProfile profile, SkillsListState state,
+        AndroidVisualPalette palette)
+    {
+        var id = profile.Id;
+        var tag = $"native.skills.item.{id}";
+        var key = $"skills.row.{id}";
+        var label = $"{profile.Title}, {Localize("More")}";
+        var more = new IconButton(() => ToggleMoreMenu(key), enabled: !state.Busy)
+        {
+            Modifier = Modifier.TestTag(tag + ".more")
+                .Semantics(semantics => semantics.ContentDescription(label)),
+        };
+        more.Add(new Icon(Icons.Default.MoreVert, label)
+        {
+            Modifier = Modifier.Size(24),
+            Tint = palette.SecondaryText,
+        });
+        var menu = PopupMenu(expanded: _moreMenu == key, onDismissRequest: CloseMoreMenu);
+        menu.Add(new DropdownMenuItem(
+            text: new Text(Localize(state.Archived ? "Skills_Restore" : "Skills_Archive")), onClick: () =>
+        {
+            CloseMoreMenu();
+            SkillsCommand(s =>
+            {
+                if (!s.ListState.Busy)
+                    RunSkills(() => s.ToggleArchivedAsync(id));
+            });
+        })
+        {
+            Modifier = Modifier.TestTag(tag + (state.Archived ? ".restore" : ".archive")),
+        });
+        menu.Add(new DropdownMenuItem(
+            text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
+        {
+            CloseMoreMenu();
+            SkillsCommand(s =>
+            {
+                if (!s.ListState.Busy)
+                    s.RequestListDelete(id);
+            });
+        })
+        {
+            Modifier = Modifier.TestTag(tag + ".delete"),
+        });
+        return new Box { more, menu };
+    }
+
+    private ComposableNode SkillCard(SkillProfile profile, SkillsListState state,
+        AndroidVisualPalette palette)
     {
         var title = profile.Title ?? string.Empty;
         var id = profile.Id;
+        var heading = Heading(title, palette, 20, Modifier.Weight(1f)
+            .TestTag($"native.skills.item.{id}.title"));
         var content = new Column(Arrangement.SpacedBy(4))
         {
-            Modifier.FillMaxWidth().HeightIn(min: 120).Padding(AndroidVisualTheme.CardPadding),
-            Heading(title, palette, 20, Modifier.TestTag($"native.skills.item.{id}.title")),
+            Modifier.FillMaxWidth().HeightIn(min: 120).Padding(start: AndroidVisualTheme.CardPadding,
+                top: 4, end: 4, bottom: AndroidVisualTheme.CardPadding),
+            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth(),
+                heading,
+                SkillRowActions(profile, state, palette),
+            },
         };
         if (!string.IsNullOrEmpty(profile.Description))
             content.Add(new Text(profile.Description)
@@ -152,8 +318,9 @@ internal sealed partial class AndroidSliceShell
             or SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var header = ScreenHeader(Localize(state.Creating ? "SkillAdd_Title" : "SkillEdit_Title"),
             palette, back: true, backAutomationId: "native.skills.form.back");
-        // As on iOS: one Save, a plain text action at every width; the
-        // overflow menu keeps Delete; no Save or Cancel under the form (Back leaves).
+        // As on iOS: one Save, a plain text action at every width; Archive (or Restore) and
+        // Delete, icons on iOS, are the overflow menu's (the core icon set has no archive
+        // icon); no Save or Cancel under the form (Back leaves).
         if (editable && header is TopAppBar bar)
         {
             var save = new TextButton(() => SkillsCommand(s => _ = s.SaveAsync()), enabled: !busy)
@@ -178,12 +345,26 @@ internal sealed partial class AndroidSliceShell
                 });
                 var menu = PopupMenu(expanded: _moreMenu == "skills.form.more",
                     onDismissRequest: CloseMoreMenu);
-                menu.Add(new DropdownMenuItem(text: new Text(Localize("Common_Delete")), onClick: () =>
+                menu.Add(new DropdownMenuItem(
+                    text: new Text(Localize(state.Archived ? "Skills_Restore" : "Skills_Archive")),
+                    onClick: () =>
+                    {
+                        CloseMoreMenu();
+                        SkillsCommand(s => RunSkills(s.ToggleFormArchivedAsync));
+                    })
+                {
+                    Enabled = !state.Busy,
+                    Modifier = Modifier.TestTag(state.Archived
+                        ? "native.skills.form.restore" : "native.skills.form.archive"),
+                });
+                menu.Add(new DropdownMenuItem(
+                    text: new Text(Localize("Common_Delete")) { Color = palette.Danger }, onClick: () =>
                 {
                     CloseMoreMenu();
                     SkillsCommand(s => s.RequestDelete());
                 })
                 {
+                    Enabled = !state.Busy,
                     Modifier = Modifier.TestTag("native.skills.edit.delete.request"),
                 });
                 actions.Add(new Box { more, menu });
@@ -215,6 +396,9 @@ internal sealed partial class AndroidSliceShell
                     _ => "Common_Save",
                 }), palette, secondary: true),
             });
+        if (state.StatusKey is { } status && state.ErrorKey is null)
+            fields.Add(StatusAlert(Localize(status), palette, success: true,
+                automationId: "native.skills.form.status"));
         if (state.ErrorKey is { } error)
             fields.Add(StatusAlert(SkillError(error), palette, error: true,
                 automationId: "native.skills.form.error"));
@@ -306,6 +490,9 @@ internal sealed partial class AndroidSliceShell
             DismissButton = cancel,
         };
     }
+
+    /// <summary>Runs a Skills action on the UI thread; a failure it did not report itself is shown.</summary>
+    private void RunSkills(Func<Task> action) => _ = GuardMoreAsync(action);
 
     /// <summary>The Skills coordinator is not thread-safe (iOS main thread): commands run on the UI thread.</summary>
     private void SkillsCommand(Action<SkillsCoordinator> command)

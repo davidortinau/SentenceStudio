@@ -29,7 +29,7 @@ public class PlatformNeutralUiBoundaryTests
 
         source.Should().Contain("_useJsAudio = !AudioPlayerFactory.CanPlayLocally");
         source.Should().Contain("else if (!_audioManager.HasNativePlayer)");
-        source.Should().Contain("new TimestampedAudioManager(_timingCalculator, AudioPlayerFactory, AudioManagerLogger)");
+        source.Should().Contain("new SentenceTimingCalculator(TimingCalcLogger), AudioPlayerFactory, AudioManagerLogger)");
         source.Should().Contain("audioInterop.loadFromBase64");
         source.Should().Contain("audioInterop.seekTo");
         source.Should().Contain("audioInterop.pause");

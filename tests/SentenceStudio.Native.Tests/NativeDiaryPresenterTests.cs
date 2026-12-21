@@ -71,7 +71,7 @@ public sealed class NativeDiaryPresenterTests
                 .DiaryEntries.AsNoTracking().SingleAsync();
             Assert.Equal(NativeSliceFixture.UserA, row.UserProfileId);
             Assert.Equal("Korean", row.Language);
-            Assert.Equal(DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow), row.EntryDate);
+            Assert.Equal(DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow), row.EntryDate);
             Assert.Equal("저는 오늘 김치찌개를 먹었어요", row.Content);
             Assert.Equal(4, row.WordCount);
             Assert.Equal(200, row.WordGoal);
@@ -165,7 +165,7 @@ public sealed class NativeDiaryPresenterTests
     public async Task Viewer_ShowsOwnedPastEntriesAndSavesFeedback()
     {
         using var fixture = await SignedInAsync();
-        var today = DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow);
+        var today = DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow);
         var yesterday = await SeedEntryAsync(fixture, NativeSliceFixture.UserA, today.AddDays(-1),
             "어제는 비가 왔어요");
         var older = await SeedEntryAsync(fixture, NativeSliceFixture.UserA, today.AddDays(-5),
@@ -238,7 +238,7 @@ public sealed class NativeDiaryPresenterTests
         Assert.Equal(NativeDiarySaveStatus.Saved, state.Editor!.SaveStatus);
 
         var past = await SeedEntryAsync(fixture, NativeSliceFixture.UserA,
-            DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow).AddDays(-2), "옛날 일기");
+            DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow).AddDays(-2), "옛날 일기");
         await diary.BackToListAsync();
         await diary.OpenEntryAsync(past);
         state = await diary.RequestFeedbackAsync();
@@ -311,7 +311,7 @@ public sealed class NativeDiaryPresenterTests
     {
         using var fixture = await SignedInAsync();
         var past = await SeedEntryAsync(fixture, NativeSliceFixture.UserA,
-            DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow).AddDays(-1), "어제");
+            DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow).AddDays(-1), "어제");
         var ai = new FakeDiaryAi { Hang = true };
         using var diary = Presenter(fixture, ai);
         await diary.OpenAsync(Launch(NativeSliceFixture.UserA));
@@ -363,7 +363,7 @@ public sealed class NativeDiaryPresenterTests
         using var fixture = await SignedInAsync();
         var store = fixture.Provider.GetRequiredService<NativeDiaryStore>();
         var foreign = await SeedEntryAsync(fixture, NativeSliceFixture.UserB,
-            DiaryEntryRepository.NormalizeEntryDate(DateTime.UtcNow), "B");
+            DiaryEntryRules.NormalizeEntryDate(DateTime.UtcNow), "B");
 
         Assert.Empty(await store.ListAsync(string.Empty, default));
         Assert.Null(await store.GetByIdAsync(NativeSliceFixture.UserA, foreign, default));
@@ -432,7 +432,7 @@ public sealed class NativeDiaryPresenterTests
             Language = "Korean",
             PromptText = "Prompt?",
             Content = content,
-            WordCount = DiaryEntryRepository.CountWords(content),
+            WordCount = DiaryEntryRules.CountWords(content),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

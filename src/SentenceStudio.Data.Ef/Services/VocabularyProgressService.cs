@@ -1,0 +1,451 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SentenceStudio.Data;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.Abstractions;
+using static SentenceStudio.Services.VocabularyProgressRules;
+
+namespace SentenceStudio.Services;
+
+public class VocabularyProgressService : IVocabularyProgressService
+{
+    private readonly VocabularyProgressRepository _progressRepo;
+    private readonly VocabularyLearningContextRepository _contextRepo;
+    private readonly ILogger<VocabularyProgressService> _logger;
+    private readonly IPreferencesService? _preferences;
+    private readonly IServiceProvider _serviceProvider;
+
+    // Streak-based scoring math now lives in VocabularyMasteryCalculator — the single source of truth
+    // shared by the live attempt path, duplicate-merge recalculation, and the word-page mastery chart.
+
+    // LEGACY: Old constants kept for reference during migration
+    [Obsolete("Use EFFECTIVE_STREAK_DIVISOR instead")]
+    private const float RECEPTIVE_MASTERY_THRESHOLD = 0.70f;
+    [Obsolete("No longer used")]
+    private const float PHASE_ADVANCE_THRESHOLD = 0.75f;
+    [Obsolete("No longer used - streak-based now")]
+    private const int ROLLING_AVERAGE_COUNT = 8;
+    [Obsolete("No longer used")]
+    private const int MIN_ATTEMPTS_PER_PHASE = 4;
+    [Obsolete("Use MIN_PRODUCTION_FOR_KNOWN instead")]
+    private const int MIN_CORRECT_RECOGNITION = 3;
+    [Obsolete("Use MIN_PRODUCTION_FOR_KNOWN instead")]
+    private const int MIN_CORRECT_PRODUCTION = 2;
+    [Obsolete("Use WRONG_ANSWER_FLOOR instead")]
+    private const float INCORRECT_PENALTY = 0.15f;
+
+    public VocabularyProgressService(
+        VocabularyProgressRepository progressRepo,
+        VocabularyLearningContextRepository contextRepo,
+        ILogger<VocabularyProgressService> logger,
+        IServiceProvider serviceProvider,
+        IPreferencesService? preferences = null)
+    {
+        _progressRepo = progressRepo;
+        _contextRepo = contextRepo;
+        _logger = logger;
+        _serviceProvider = serviceProvider;
+        _preferences = preferences;
+    }
+
+    // CRITICAL: Resolves the active user ID. Throws if no user is available.
+    // This exists because userId="" silently returns empty results, which caused
+    // known words to appear as new in quizzes. Never allow empty userId to pass through.
+    private string ResolveUserId(string userId)
+    {
+        if (!string.IsNullOrEmpty(userId))
+            return userId;
+        
+        var resolved = _preferences?.Get("active_profile_id", string.Empty) ?? string.Empty;
+        if (string.IsNullOrEmpty(resolved))
+        {
+            _logger.LogWarning("VocabularyProgressService: No userId provided and no active_profile_id in preferences. Progress queries will return empty results.");
+        }
+        return resolved;
+    }
+
+    /// <summary>
+    /// Records a vocabulary learning attempt using NEW streak-based scoring
+    /// </summary>
+    public async Task<VocabularyProgress> RecordAttemptAsync(VocabularyAttempt attempt)
+    {
+        var progress = await GetOrCreateProgressAsync(attempt.VocabularyWordId, attempt.UserId);
+
+        // Capture mastered state so the mastery transition can be logged without the pure calculator
+        // needing a logger dependency.
+        bool wasMasteredBefore = progress.MasteredAt.HasValue;
+
+        // The native transactional writer uses this same operation, including the
+        // legacy fields and quiz demonstration counters, rather than copying policy.
+        var mode = await _progressRepo.GetLearningModeAsync(attempt.UserId);
+        ApplyAttemptScoring(progress, attempt, DateTime.UtcNow, mode);
+
+        if (!wasMasteredBefore && progress.MasteredAt.HasValue)
+        {
+            _logger.LogInformation(
+                "Word {WordId} mastered. Mastery={Mastery:F2}, ProdInStreak={ProdStreak}. Next review in {Interval} days.",
+                progress.VocabularyWordId, progress.MasteryScore, progress.ProductionInStreak, progress.ReviewInterval);
+        }
+
+        // Save progress
+        progress = await _progressRepo.SaveAsync(progress);
+
+        // CASCADE: Passive exposure for phrase/sentence constituents
+        // Runs AFTER phrase's own mastery commits — best-effort per constituent
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var word = await db.VocabularyWords
+                .AsNoTracking()
+                .FirstOrDefaultAsync(w => w.Id == attempt.VocabularyWordId);
+
+            var cascadeActivity = word is null
+                ? null
+                : CreateConstituentCascadeActivity(word.LexicalUnitType, attempt);
+            if (cascadeActivity is not null)
+            {
+                // Only constituents recorded to the learner (the one ownership rule): practice
+                // never creates progress on another learner's or no one's word.
+                var constituents = await db.PhraseConstituents
+                    .AsNoTracking()
+                    .Where(pc => pc.PhraseWordId == word.Id && pc.ConstituentWordId != null
+                        && db.VocabularyWords.Any(constituent => constituent.Id == pc.ConstituentWordId
+                            && constituent.UserProfileId == attempt.UserId))
+                    .Select(pc => pc.ConstituentWordId!)
+                    .ToListAsync();
+
+                _logger.LogInformation(
+                    "PhraseCascade start: PhraseId={PhraseId} UserId={UserId} ConstituentCount={Count}",
+                    word.Id, attempt.UserId, constituents.Count);
+
+                foreach (var constituentId in constituents)
+                {
+                    try
+                    {
+                        // Defense in depth: ensure progress row exists before passive exposure
+                        await GetOrCreateProgressAsync(constituentId, attempt.UserId);
+                        await RecordPassiveExposureAsync(constituentId, attempt.UserId, cascadeActivity);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex,
+                            "PhraseCascade constituent exposure failed. PhraseId={PhraseId} ConstituentId={ConstituentId} UserId={UserId}",
+                            word.Id, constituentId, attempt.UserId);
+                        // swallow — best effort
+                    }
+                }
+            }
+        }
+
+        // Record detailed context
+        await RecordLearningContextAsync(progress.Id, attempt);
+
+        return progress;
+    }
+
+    /// <summary>
+    /// Gets progress for a specific vocabulary word and user
+    /// </summary>
+    public Task<VocabularyProgress> GetProgressAsync(string vocabularyWordId, string userId = "")
+    {
+        return GetOrCreateProgressAsync(vocabularyWordId, ResolveUserId(userId));
+    }
+
+    /// <summary>
+    /// Gets words due for review based on spaced repetition.
+    /// Excludes: Known words, Familiar words in grace period.
+    /// Includes at low frequency: Familiar words past grace period (verification probes).
+    /// </summary>
+    public async Task<List<VocabularyProgress>> GetReviewCandidatesAsync(string userId = "")
+    {
+        var resolvedUserId = ResolveUserId(userId);
+        var allProgress = await _progressRepo.ListAsync();
+        var mode = await _progressRepo.GetLearningModeAsync(resolvedUserId);
+        return allProgress.Where(p =>
+            p.UserId == resolvedUserId &&
+            p.IsDueForReview &&
+            !VocabularyKnownRule.IsKnown(p, mode)).ToList();
+    }
+
+    /// <summary>
+    /// Gets all progress records for a user
+    /// </summary>
+    public async Task<List<VocabularyProgress>> GetAllProgressAsync(string userId = "")
+    {
+        var resolvedUserId = ResolveUserId(userId);
+        var allProgress = await _progressRepo.ListAsync();
+        return allProgress.Where(p => p.UserId == resolvedUserId).ToList();
+    }
+
+    /// <summary>
+    /// Gets progress for multiple vocabulary words and returns as dictionary.
+    /// OPTIMIZED: Uses batch query and only returns EXISTING progress (no auto-creation).
+    /// Use this for list views where you just want to display status.
+    /// NOTE: userId is auto-resolved from preferences if not provided.
+    /// </summary>
+    public async Task<Dictionary<string, VocabularyProgress>> GetProgressForWordsAsync(List<string> vocabularyWordIds, string userId = "")
+    {
+        if (!vocabularyWordIds.Any())
+            return new Dictionary<string, VocabularyProgress>();
+
+        var resolvedUserId = ResolveUserId(userId);
+
+        // OPTIMIZATION: Use batch query instead of loading entire table
+        var existingProgress = await _progressRepo.GetByWordIdsAsync(vocabularyWordIds);
+
+        // Filter by user and build dictionary - no auto-creation for list views
+        return existingProgress
+            .Where(p => p.UserId == resolvedUserId)
+            .ToDictionary(p => p.VocabularyWordId, p => p);
+    }
+
+    /// <summary>
+    /// Gets ALL progress records for a user and returns as dictionary keyed by VocabularyWordId
+    /// OPTIMIZATION: Use this instead of GetProgressForWordsAsync when loading all vocabulary
+    /// Avoids massive WHERE IN clauses by loading everything in one efficient query
+    /// </summary>
+    public async Task<Dictionary<string, VocabularyProgress>> GetAllProgressDictionaryAsync(string userId = "")
+    {
+        var resolvedUserId = ResolveUserId(userId);
+        var allProgress = await _progressRepo.GetAllForUserAsync(resolvedUserId);
+        
+        return allProgress.ToDictionary(p => p.VocabularyWordId, p => p);
+    }
+
+    // LEGACY METHODS - Kept for backward compatibility but marked obsolete
+    // These complex calculation methods are no longer used by the new streak-based system
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private async Task<float> CalculateRigorousMasteryScoreAsync(VocabularyProgress progress, VocabularyAttempt attempt)
+    {
+        // Simple pass-through - actual calculation now happens in RecordAttemptAsync
+        return progress.MasteryScore;
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private float CalculatePhaseSpecificScore(VocabularyProgress progress)
+    {
+        return progress.MasteryScore;
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private float CalculateRecognitionScore(VocabularyProgress progress)
+    {
+        return 0f;
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private float CalculateProductionScore(VocabularyProgress progress)
+    {
+        return 0f;
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private float CalculateWeightedRollingAverage(List<VocabularyLearningContext> recentAttempts, VocabularyAttempt currentAttempt)
+    {
+        return 0f;
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces this")]
+    private float ApplyIncorrectAnswerPenalties(float baseScore, List<VocabularyLearningContext> recentAttempts)
+    {
+        return baseScore;
+    }
+
+    [Obsolete("No longer used - use progress.IsKnown instead")]
+    private bool HasMixedModeCompetency(VocabularyProgress progress)
+    {
+        return VocabularyKnownRule.IsKnownByScore(progress);
+    }
+
+    [Obsolete("No longer used - streak-based scoring replaces phase advancement")]
+    private void UpdateLearningPhaseRigorous(VocabularyProgress progress)
+    {
+        // No longer advances phases - kept for backward compatibility
+    }
+
+    private Task RecordLearningContextAsync(string vocabularyProgressId, VocabularyAttempt attempt) =>
+        _contextRepo.SaveAsync(CreateLearningContext(
+            vocabularyProgressId, attempt, DateTime.UtcNow));
+
+    private async Task<VocabularyProgress> GetOrCreateProgressAsync(string vocabularyWordId, string userId)
+    {
+        var existing = await _progressRepo.GetByWordIdAndUserIdAsync(vocabularyWordId, userId);
+        if (existing != null)
+        {
+            return existing;
+        }
+
+        var newProgress = new VocabularyProgress
+        {
+            VocabularyWordId = vocabularyWordId,
+            UserId = userId,
+            FirstSeenAt = DateTime.UtcNow,
+            LastPracticedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            CurrentPhase = LearningPhase.Recognition,
+            ReviewInterval = 1,
+            EaseFactor = 2.5f
+        };
+
+        return await _progressRepo.SaveAsync(newProgress);
+    }
+
+    // Legacy method implementations for backward compatibility
+
+    /// <summary>The learner's Learning mode (docs/known-words-plan.md), from their own profile.</summary>
+    public Task<LearningMode> GetLearningModeAsync(string userId = "") =>
+        _progressRepo.GetLearningModeAsync(ResolveUserId(userId));
+
+    /// <summary>
+    /// Mark Known, Practice again or Start over, for one word or many in one save
+    /// (<see cref="VocabularyProgressRepository.ApplyLearnerActionAsync"/>). Only the learner's own
+    /// words change.
+    /// </summary>
+    public Task<VocabularyMarkResult> SetLearnerMarkAsync(IReadOnlyCollection<string> vocabularyWordIds,
+        VocabularyLearnerAction action, string userId = "", CancellationToken ct = default) =>
+        _progressRepo.ApplyLearnerActionAsync(vocabularyWordIds, action, ResolveUserId(userId), ct);
+
+    /// <summary>
+    /// Legacy method: Gets or creates progress for a vocabulary word (backward compatibility)
+    /// </summary>
+    public Task<VocabularyProgress> GetOrCreateProgressAsync(string vocabularyWordId)
+    {
+        return GetOrCreateProgressAsync(vocabularyWordId, userId: string.Empty);
+    }
+
+    /// <summary>
+    /// Legacy method: Records a correct answer (backward compatibility)
+    /// </summary>
+    public Task<VocabularyProgress> RecordCorrectAnswerAsync(
+        string vocabularyWordId,
+        InputMode inputMode,
+        string activity = "VocabularyQuiz",
+        string? learningResourceId = null)
+    {
+        var attempt = new VocabularyAttempt
+        {
+            VocabularyWordId = vocabularyWordId,
+            UserId = string.Empty, // Default user
+            Activity = activity,
+            InputMode = inputMode.ToString(),
+            LearningResourceId = learningResourceId,
+            WasCorrect = true,
+            DifficultyWeight = CalculateLegacyDifficultyWeight(inputMode),
+            ResponseTimeMs = 0, // Default value for legacy calls
+            UserConfidence = null,
+            ContextType = inputMode == InputMode.MultipleChoice ? "Isolated" : "Isolated"
+        };
+
+        return RecordAttemptAsync(attempt);
+    }
+
+    /// <summary>
+    /// Legacy method: Records an incorrect answer (backward compatibility)
+    /// </summary>
+    public Task<VocabularyProgress> RecordIncorrectAnswerAsync(
+        string vocabularyWordId,
+        InputMode inputMode,
+        string activity = "VocabularyQuiz",
+        string? learningResourceId = null)
+    {
+        var attempt = new VocabularyAttempt
+        {
+            VocabularyWordId = vocabularyWordId,
+            UserId = string.Empty, // Default user
+            Activity = activity,
+            InputMode = inputMode.ToString(),
+            LearningResourceId = learningResourceId,
+            WasCorrect = false,
+            DifficultyWeight = CalculateLegacyDifficultyWeight(inputMode),
+            ResponseTimeMs = 0, // Default value for legacy calls
+            UserConfidence = null,
+            ContextType = inputMode == InputMode.MultipleChoice ? "Isolated" : "Isolated"
+        };
+
+        return RecordAttemptAsync(attempt);
+    }
+
+    /// <summary>
+    /// Helper method to determine learning phase from input mode for legacy calls
+    /// </summary>
+    private LearningPhase DeterminePhaseFromInputMode(InputMode inputMode)
+    {
+        return inputMode switch
+        {
+            InputMode.MultipleChoice => LearningPhase.Recognition,
+            InputMode.Text => LearningPhase.Production,
+            _ => LearningPhase.Recognition
+        };
+    }
+
+    /// <summary>
+    /// Persists updated SRS fields on an existing progress record.
+    /// Used for IsKnown re-qualification with shortened review intervals (spec §4.3.1).
+    /// </summary>
+    public async Task UpdateProgressAsync(VocabularyProgress progress)
+    {
+        progress.UpdatedAt = DateTime.UtcNow;
+        await _progressRepo.SaveAsync(progress);
+    }
+
+    /// <summary>
+    /// Scores all tracked vocabulary words found in an AI grading response.
+    /// Each word in VocabularyAnalysis is matched against the user's vocabulary
+    /// and scored independently via RecordAttemptAsync.
+    /// Verification probes are collected during the loop and fired after all scoring completes.
+    /// </summary>
+    public async Task<List<VocabScoringResult>> ExtractAndScoreVocabularyAsync(
+        List<VocabularyAnalysis>? vocabularyAnalysis,
+        List<VocabularyWord> userVocabulary,
+        string userId,
+        string activity,
+        float difficultyWeight,
+        float? penaltyOverride = null)
+    {
+        var results = new List<VocabScoringResult>();
+        foreach (var (matched, attempt, vocabItem) in MatchGradedVocabulary(vocabularyAnalysis, userVocabulary,
+                     userId, activity, difficultyWeight, penaltyOverride))
+        {
+            var updatedProgress = await RecordAttemptAsync(attempt);
+
+            results.Add(new VocabScoringResult
+            {
+                Word = matched,
+                UpdatedProgress = updatedProgress,
+                WasCorrect = vocabItem.UsageCorrect,
+                UsedForm = vocabItem.UsedForm,
+                UsageExplanation = vocabItem.UsageExplanation
+            });
+        }
+
+        _logger.LogInformation("ExtractAndScoreVocabulary: {Activity} scored {Count} words for user {UserId}",
+            activity, results.Count, userId);
+
+        return results;
+    }
+
+    /// <summary>
+    /// Records a passive exposure (e.g., Reading word lookup).
+    /// Does NOT call RecordAttemptAsync — no streak/mastery change.
+    /// Only creates a VocabularyLearningContext entry for analytics
+    /// and updates LastExposedAt / ExposureCount.
+    /// </summary>
+    public async Task RecordPassiveExposureAsync(
+        string vocabularyWordId, string userId, string activity)
+    {
+        var progress = await GetOrCreateProgressAsync(vocabularyWordId, userId);
+
+        var context = CreatePassiveExposureContext(progress.Id, activity, DateTime.UtcNow);
+        await _contextRepo.SaveAsync(context);
+
+        // Update passive exposure tracking — NOT LastPracticedAt (SRS uses that)
+        ApplyPassiveExposure(progress, DateTime.UtcNow);
+        await _progressRepo.SaveAsync(progress);
+
+        _logger.LogDebug("Passive exposure recorded: Word {WordId}, User {UserId}, Activity {Activity}, ExposureCount {Count}",
+            vocabularyWordId, userId, activity, progress.ExposureCount);
+    }
+}

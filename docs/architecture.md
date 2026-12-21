@@ -3,16 +3,18 @@
 > **Current data architecture (December 2026).** The diagrams below predate PostgreSQL and the
 > native apps and are kept as history. What runs now:
 >
-> - **Server:** `SentenceStudio.Api` on PostgreSQL through EF Core; it is the only host that
->   applies migrations, and the WebApp and Workers use the same database
->   (`docs/deploy-runbook.md`).
-> - **Native iOS and Android apps:** no EF Core on the device. Plain SQL on
+> - **Server:** `SentenceStudio.Api` on PostgreSQL through EF Core, which lives only in the
+>   server project `src/SentenceStudio.Data.Ef` (the Api, WebApp and Workers reference it). The
+>   Api is the only host that applies migrations, and the WebApp and Workers use the same database
+>   (`docs/deploy-runbook.md`). The migrations are PostgreSQL only.
+> - **Native iOS and Android apps:** no EF Core and no CoreSync on the device. Plain SQL on
 >   `Microsoft.Data.Sqlite` (`src/SentenceStudio.DeviceData`, one `device.sqlite` per learner),
 >   synced through sync v2, `/api/sync/v2/push` and `/pull`, where the server decides
 >   (`docs/sync-contract.md`). Phone builds are NativeAOT (`docs/nativeaot-phase5.md`).
 > - **MAUI apps:** the same device data layer and sync v2, through the shared stores in
 >   `src/SentenceStudio.DeviceStores` (`docs/maui-device-layer-plan.md`). The old `sstudio.db3` is
->   left on the device unread. CoreSync stays on the server until it retires.
+>   left on the device unread. CoreSync is gone from the repository.
+> - The diagrams and the Data Flow section below describe the retired CoreSync design.
 > - The plan behind this is `docs/nativeaot-data-plan-2026-12.md`.
 
 ## System Overview
@@ -122,7 +124,7 @@ graph TB
     class ServerDB,CatalystDB,MacOSDB,iOSDB,AndroidDB,WinDB db
 ```
 
-## Data Flow: CoreSync
+## Data Flow: CoreSync (retired, history)
 
 ```mermaid
 sequenceDiagram
@@ -173,7 +175,9 @@ sequenceDiagram
 
 | Library | Purpose |
 |---------|---------|
-| **SentenceStudio.Shared** | EF Core models, DbContext, repositories, services, CoreSync sync service |
+| **SentenceStudio.Shared** | Models and shared services; no EF Core, no CoreSync |
+| **SentenceStudio.Data.Ef** | Server only: `ApplicationDbContext`, EF repositories and services, `AddSentenceStudioEfData()`, the PostgreSQL migrations |
+| **SentenceStudio.DeviceData** | Device SQLite schema (`Schema/NNN_*.sql`) on `Microsoft.Data.Sqlite` |
 | **SentenceStudio.AppLib** | MAUI app builder, service registration (device stores and sync v2), API clients |
 | **SentenceStudio.UI** | Blazor Razor components (shared between WebApp and MAUI Blazor WebView) |
 | **SentenceStudio.Contracts** | Shared DTOs and API request/response models |
@@ -182,7 +186,7 @@ sequenceDiagram
 
 ## Architecture Decisions
 
-### WebApp shares the server database (WAL mode)
+### WebApp shares the server database (history, SQLite design)
 The WebApp is always server-side and always online. Instead of maintaining a separate SQLite database and syncing via CoreSync, it reads/writes the same database as the sync server. SQLite WAL (Write-Ahead Logging) enables concurrent reads from both processes.
 
 ### Device clients sync through sync v2 with GUID PKs
@@ -191,6 +195,6 @@ All synced entities use string GUID primary keys to prevent cross-client collisi
 ### IChatClient remains in WebApp temporarily
 `ConversationAgentService` requires `IChatClient` directly for multi-turn conversation with `ConversationMemory` middleware pipeline. Routing this through the REST API requires refactoring the agent pipeline. The WebApp retains its own `IChatClient` registration until that work is done. All other AI services route through the Api.
 
-### Sync server managed by Aspire
+### Sync server managed by Aspire (history, superseded: the sync endpoints are `/api/sync/v2/*` on the Api)
 The `SentenceStudio.Web` sync server is registered in the Aspire AppHost and starts automatically with `aspire run`. MAUI clients read the sync URL from environment variables or fall back to `localhost:5240`.
 
