@@ -757,6 +757,7 @@ triage_stage() {
     --tools "Bash,Read" \
     --allowedTools "Bash(scripts/admin-api.sh:*)" "Bash(./scripts/admin-api.sh:*)" \
                    "Bash(scripts/admin-feedback-issue.sh:*)" "Bash(./scripts/admin-feedback-issue.sh:*)" \
+    --disallowedTools "Bash(scripts/admin-api.sh diagnostics:*)" "Bash(./scripts/admin-api.sh diagnostics:*)" \
     --permission-mode dontAsk \
     --setting-sources project \
     --strict-mcp-config \
@@ -1439,6 +1440,7 @@ fix_session() {
                         "Bash(scripts/admin-api.sh sam-exchange:*)" "Bash(./scripts/admin-api.sh sam-exchange:*)" \
                         "Bash(scripts/admin-api.sh screen-state:*)" "Bash(./scripts/admin-api.sh screen-state:*)" \
                         "Bash(scripts/admin-api.sh sam-triage:*)" "Bash(./scripts/admin-api.sh sam-triage:*)" \
+                        "Bash(scripts/admin-api.sh diagnostics:*)" "Bash(./scripts/admin-api.sh diagnostics:*)" \
                         "Bash(git push origin main:*)" "Bash(git push origin native-platform-heads:*)" \
                         "Bash(gh pr merge:*)" \
                         "Bash(gh issue create:*)" "Bash(gh issue edit:*)" "Bash(gh label:*)" \
