@@ -118,8 +118,9 @@ internal static class ActivityParts
         bool bordered)
     {
         // A plain button takes taps only on its label, and a frame outside it does not widen that,
-        // so the chevron's label is framed to the full touch target inside the button (issue 890).
-        ActionButton Chevron(string id, string symbol, string label, bool enabled, Action action) => new(id)
+        // so the chevron's label is framed to the full touch target inside the button, the glyph
+        // kept at the outer edge where it was (issue 890).
+        ActionButton Chevron(string id, string symbol, string label, bool enabled, Action action, string edge) => new(id)
         {
             Title = string.Empty,
             Symbol = symbol,
@@ -132,7 +133,8 @@ internal static class ActivityParts
             Children = bordered ? [] :
             [
                 new Symbol(id + ".label") { Name = symbol, AccessibilityText = label }
-                    .Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight)
+                    .Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight,
+                        alignment: AppPalette.FrameAlignment(edge))
                     .ContentShape(Shape.Rectangle),
             ],
         };
@@ -143,7 +145,7 @@ internal static class ActivityParts
             Alignment = "center",
             Children =
             [
-                Chevron(previousId, "chevron.left", Text("Common_Previous"), canPrevious, previous),
+                Chevron(previousId, "chevron.left", Text("Common_Previous"), canPrevious, previous, "leading"),
                 new Surface(positionId + ".frame")
                 {
                     FlexibleWidth = true,
@@ -154,7 +156,7 @@ internal static class ActivityParts
                             index + 1, total), TextRole.Body2, AppTextTone.Secondary),
                     ],
                 },
-                Chevron(nextId, "chevron.right", Text("Common_Next"), canNext, next),
+                Chevron(nextId, "chevron.right", Text("Common_Next"), canNext, next, "trailing"),
             ],
         };
     }

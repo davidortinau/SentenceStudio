@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
-// Issue 890: the previous / next chevrons under Translate and Cloze often did not respond.
+// Issue 890: the previous / next chevrons under Translate often did not respond.
 // They are plain-style buttons, which take taps only on their label; the 44-point minimum was
 // framed outside the button, so only the chevron glyph itself answered a tap.
 public sealed class NativeActivityNavigatorTouchTargetContractTests
@@ -16,7 +16,7 @@ public sealed class NativeActivityNavigatorTouchTargetContractTests
         // height and a rectangle content shape, not only the glyph.
         var label = SourceSlice.Between(chevron, "Children = bordered ? [] :", "};");
         Assert.Contains(
-            ".Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight)",
+            ".Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight",
             label);
         Assert.Contains(".ContentShape(Shape.Rectangle)", label);
     }
