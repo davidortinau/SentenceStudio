@@ -289,6 +289,8 @@ else
     // navigation cannot change which sentence is saved.
     private enum ExampleSave { Available, Saving, Saved }
     private ExampleSave _exampleSave = ExampleSave.Available;
+    // Bumped whenever the feedback the save belongs to changes; a save that finishes after that must not touch the new feedback.
+    private long _feedbackVersion;
     private List<VocabularyWord> _gradedWords = new();
     private string _gradedNativePrompt = "";
     private string _gradedExerciseSentence = "";
@@ -461,7 +463,7 @@ else
         showFeedback = false;
         lastFeedback = null;
         _gradedWords = new();
-        _exampleSave = ExampleSave.Available;
+        ResetExampleSave();
         inputMode = "Text";
 
         // The sentence's own words, never the plan's focus words (issue 233).
@@ -501,7 +503,7 @@ else
         showFeedback = false;
         lastSubmittedInput = submitted;
         _gradedWords = new();
-        _exampleSave = ExampleSave.Available;
+        ResetExampleSave();
         StateHasChanged();
 
         try
@@ -543,7 +545,7 @@ else
             _gradedWords = vocabulary;
             _gradedNativePrompt = prompt;
             _gradedExerciseSentence = challenge.SentenceText ?? "";
-            _exampleSave = ExampleSave.Available;
+            ResetExampleSave();
 
             showFeedback = true;
 
@@ -598,6 +600,12 @@ else
         }
     }
 
+    private void ResetExampleSave()
+    {
+        _feedbackVersion++;
+        _exampleSave = ExampleSave.Available;
+    }
+
     private async Task SaveToWords()
     {
         if (_exampleSave != ExampleSave.Available || lastFeedback is null || _gradedWords.Count == 0) return;
@@ -610,7 +618,10 @@ else
 
         var (sentence, source) = SentenceStudio.Services.TranslationExampleSentences.Choose(
             lastSubmittedInput, lastFeedback.Accuracy, recommendedTranslation, _gradedExerciseSentence);
+        var savedWords = _gradedWords;
+        var nativePrompt = _gradedNativePrompt;
         _exampleSave = ExampleSave.Saving;
+        var version = _feedbackVersion;
         StateHasChanged();
         try
         {
@@ -619,13 +630,13 @@ else
             if (sentence.Length == 0)
                 throw new InvalidOperationException("There is no sentence to save.");
             await SentenceStudio.Services.TranslationExampleSentences.SaveAsync(
-                store, _gradedWords, sentence, _gradedNativePrompt, source);
-            _exampleSave = ExampleSave.Saved;
+                store, savedWords, sentence, nativePrompt, source);
+            if (version == _feedbackVersion) _exampleSave = ExampleSave.Saved;
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Translation could not save its sentence to the learner's words.");
-            _exampleSave = ExampleSave.Available;
+            if (version == _feedbackVersion) _exampleSave = ExampleSave.Available;
             Toast.ShowError(Localize["Translation_SaveToWordsFailed"]);
         }
     }
