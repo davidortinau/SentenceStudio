@@ -54,3 +54,4 @@ passed and the line could not be written (this file cannot be written, the disk 
 - 2026-12-17 22:43 UTC (4:43 PM CST Dec 17) `cf7909862473381e3eef77c4f3d208fed02c3c52` Native Settings: the picker's first segment reads "All" (API revision `api--0000056`)
 - 2026-12-19 21:54 UTC (3:54 PM CST Dec 19) `c35b3a2f47c448f561e5c2eb7694510846d64642` Sync deletes use the existing deletion log; the duplicate tombstone table is gone (API revision `api--0000057`)
 - 2026-12-20 21:49 UTC (3:49 PM CST Dec 20) `0429180ac6298d4f7c58a3f53f1c0164dd157e05` Conversations kept before sync reach the server; scene photo IDs in one form (API revision `api--0000058`)
+- 2026-12-21 14:57 UTC (8:57 AM CST Dec 21) `ee79404df286dda0d3a73f9a0ddfc2b082045018` Merge remote-tracking branch 'origin/main' into prod-diagnostics-proposal (API revision `api--0000059`)
