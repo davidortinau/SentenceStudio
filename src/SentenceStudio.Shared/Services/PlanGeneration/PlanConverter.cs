@@ -117,16 +117,7 @@ public static class PlanConverter
 
         var spent = items.Sum(i => i.MinutesSpent);
         var estimated = items.Sum(i => i.EstimatedMinutes);
-        var narrative = dto.Narrative is not { } n ? null : new PlanNarrative(
-            Resources: n.Resources.Select(r => new PlanResourceSummary(r.Id, r.Title, r.MediaType, r.SelectionReason)).ToList(),
-            VocabInsight: n.VocabInsight is not { } v ? null : new VocabInsight(
-                v.TotalDue, v.ReviewCount, v.NewCount, v.AverageMastery,
-                v.StrugglingCategories.Select(t => new TagInsight(t.Tag, t.WordCount, t.AverageAccuracy, t.TotalAttempts)).ToList(),
-                v.SampleStrugglingWords.ToList(),
-                v.PatternInsight,
-                v.PreviewWords.Select(w => new PlanPreviewWord(w.WordId, w.TargetTerm, w.NativeTerm)).ToList()),
-            Story: n.Story,
-            FocusAreas: n.FocusAreas.ToList());
+        var narrative = ToNarrative(dto.Narrative);
 
         return new TodaysPlan(
             GeneratedForDate: SentenceStudio.Services.Plans.PlanDayRules.ToDateKey(dto.GeneratedForDate),
@@ -144,6 +135,18 @@ public static class PlanConverter
                 : NormalizeFocusVocabularyIds(items.SelectMany(i => i.FocusVocabularyIds ?? Array.Empty<string>()).ToList()),
             FocusChosenByLearner: focusChosenByLearner);
     }
+
+    /// <summary>A plan's narrative as the dashboard reads it, from its wire form.</summary>
+    public static PlanNarrative? ToNarrative(SentenceStudio.Contracts.Plans.PlanNarrativeDto? dto) => dto is not { } n ? null : new PlanNarrative(
+        Resources: n.Resources.Select(r => new PlanResourceSummary(r.Id, r.Title, r.MediaType, r.SelectionReason)).ToList(),
+        VocabInsight: n.VocabInsight is not { } v ? null : new VocabInsight(
+            v.TotalDue, v.ReviewCount, v.NewCount, v.AverageMastery,
+            v.StrugglingCategories.Select(t => new TagInsight(t.Tag, t.WordCount, t.AverageAccuracy, t.TotalAttempts)).ToList(),
+            v.SampleStrugglingWords.ToList(),
+            v.PatternInsight,
+            v.PreviewWords.Select(w => new PlanPreviewWord(w.WordId, w.TargetTerm, w.NativeTerm)).ToList()),
+        Story: n.Story,
+        FocusAreas: n.FocusAreas.ToList());
 
     private static PlanActivityType ParseActivityType(string activityType)
     {
