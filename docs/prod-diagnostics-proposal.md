@@ -1,8 +1,18 @@
 # Proposal: production diagnostics through the admin API
 
-Status: proposal, revision 2 (2026-12-20). Not built. Revision 1 was reviewed independently
+Status: revision 2 (2026-12-20), approved. Steps 1 and 2 are built on branch
+`prod-diagnostics-proposal`, not deployed; step 3 (deploy, the token and its Key Vault secret
+`admin-diagnostics-token`) waits for the Captain. Revision 1 was reviewed independently
 (`docs/prod-diagnostics-review.md`); this revision answers that review, and "Changes since
-revision 1" says how. Needs the Captain's answers to the decisions at the end.
+revision 1" says how.
+
+The Captain's answers: the standing read path for Claude sessions, yes; the feedback check's
+sessions stay out and its token does not get the permission; the token in Key Vault as
+`admin-diagnostics-token`, created later by him; refuse a non-GUID device id at push, yes; build,
+yes. A `diagnostics` token reads `/sync-health/app`, `schema` and `tables`; the learner routes
+stay closed to tokens. As built, a live token without the permission is answered 403
+`not_allowed_for_token`, as on every admin route, and only a stranger or a dead token gets the
+bare 404 (`docs/admin-api.md`).
 
 ## Problem
 

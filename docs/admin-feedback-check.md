@@ -1014,12 +1014,15 @@ A review agent on GitHub reads each pull request and recommends what to do with 
   `~lemuel/sstudio/trees/`. It aims to finish within 15 minutes (most fixes
   take 10 to 15; Captain, 2026-11-19) and is stopped at 30. It can edit, build, test,
   push its own branch and open a pull request. It cannot use Azure, the production scripts, the
-  learner-content commands or a merge.
+  learner-content commands, `scripts/admin-api.sh diagnostics` or a merge.
 - It reads the token from Key Vault `dbkv-rsn72awybem6s`, secret `admin-agent-token`, through
   `scripts/admin-api.sh`. Reading that one secret has the Captain's standing go. Nothing else in
   Azure does: no other secret, no database access, no deploy.
-- The token needs all three permissions: read the inbox, read learner content, set status and
-  issue.
+- The token needs three permissions: read the inbox, read learner content, set status and
+  issue. It never holds `diagnostics`: the diagnostics reports have their own token (Key Vault
+  secret `admin-diagnostics-token`) for Claude sessions working on deploys and fixes with the
+  Captain, and neither stage of the check may run `scripts/admin-api.sh diagnostics` (both
+  sessions deny it; `scripts/tests/test_admin_api_diagnostics.py` holds that).
 - The summary of each run is written to `~/sstudio-feedback-check/` (`latest.md` is the newest,
   `history.log` has one line per run, `fix/` holds each session's reply, errors and usage record,
   `state/` what the runner keeps for itself). Each issue's activity log and proof file are the

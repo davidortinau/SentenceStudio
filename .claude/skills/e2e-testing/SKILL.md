@@ -334,7 +334,13 @@ Expected: HTTP 400 or 401. If you get 503, 502, or timeout → the app is not ru
 ### Verify the SPECIFIC Change
 
 Don't just check "app is up." Verify what you deployed:
-- If you deployed a migration → query the DB for the new column/table
+- If you deployed a migration → `scripts/admin-api.sh diagnostics schema` first: check
+  `build.revision` and `build.commit` are the new ones, then the migration in `applied`, nothing in
+  `unknownToBuild` or `notApplied`, and the new column, index or trigger in the inventory.
+  `diagnostics tables` gives exact row counts; `diagnostics snapshot`/`diff` compare before and
+  after. Claude sessions run it without asking; feedback-check sessions may not
+  (`docs/admin-api.md`, "Diagnostics"). Direct database access (`scripts/prod-db-access.sh`) only
+  with the Captain's go, when the API is down
 - If you deployed a bug fix → reproduce the original bug scenario and confirm it's fixed
 - If you deployed a new feature → exercise the feature end-to-end
 

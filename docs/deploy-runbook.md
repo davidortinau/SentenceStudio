@@ -712,9 +712,28 @@ After the automated script passes, verify the **specific change you deployed**:
 
 See `docs/specs/post-deploy-validation.md` Phase 3 for common validation patterns.
 
-**Verify a migration applied to production (recipe — validated 2026-06-24):**
-The prod DB connection string lives in Key Vault; pull it and query with `psql` directly —
-no need to know the admin password by heart:
+**Verify a migration applied to production: `scripts/admin-api.sh diagnostics` first.**
+It reads the admin API's read-only reports with the diagnostics token (`docs/admin-api.md`,
+"Diagnostics"): no database credential, no firewall change, and Claude sessions run it without
+asking (AGENTS.md).
+```bash
+scripts/admin-api.sh diagnostics token              # the token is live and holds diagnostics
+scripts/admin-api.sh diagnostics schema             # build commit and revision, migrations per
+                                                    # context (newest first, unknownToBuild,
+                                                    # notApplied), tables, columns, indexes, triggers
+scripts/admin-api.sh diagnostics tables             # exact row count per table
+scripts/admin-api.sh diagnostics snapshot pre-<x>   # before the deploy; after it, snapshot post-<x>
+scripts/admin-api.sh diagnostics diff pre-<x> post-<x>
+```
+Check that `build.revision` and `build.commit` are the ones just deployed before reading the rest:
+an answer from the old revision says nothing about the new one. Each answer is kept in
+`~/sstudio-diagnostics/YYYY-MM-DD.jsonl`.
+
+**When the API is down** (a failed migration crash-loops it, so the reports are down exactly then),
+the logs come first, then direct access with the Captain's go: `scripts/prod-db-access.sh open`,
+the queries, `close`. `prod-db-access.sh` also stays for backups, restores and writes he approves.
+The older recipe below pulls the administrator connection string into the shell; use it only with
+his go, when neither of the above can answer:
 ```bash
 cs=$(az keyvault secret show --vault-name dbkv-rsn72awybem6s \
   --name connectionstrings--sentencestudio --query value -o tsv)
@@ -733,8 +752,8 @@ PGPASSWORD="$pass" psql "host=$host dbname=$db user=$user sslmode=require" -t \
 ```
 > Note: a healthy API revision (active=latest, no crash loop, DB connectivity PASS) is
 > already strong evidence the migration applied — EF `MigrateAsync` runs at startup, so a
-> failed migration crash-loops the revision and it never becomes active. The query above is
-> the definitive confirmation.
+> failed migration crash-loops the revision and it never becomes active. The `schema` report
+> (or, with the API down, the query above) is the definitive confirmation.
 
 **Verify the Sam learner-report surface (only when the coach config changed):**
 

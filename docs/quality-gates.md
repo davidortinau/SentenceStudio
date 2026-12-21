@@ -28,6 +28,8 @@ becomes a check here where it can, and a sentence in AGENTS.md only where it nee
 | No-EF device registration tests (`DeviceActivityPresenterTests` in `tests/SentenceStudio.Native.Tests`) | CI native test matrix | a device service that asks for an EF repository or `ApplicationDbContext`, at registration or at run time |
 | `scripts/ios-build.sh` | every native iOS build | an app bundle holding `Microsoft.EntityFrameworkCore*` or `CoreSync*` files |
 | `tests/SentenceStudio.ReflectionFreeJson.Tests` | CI job | JSON on device and shared paths that needs reflection, which NativeAOT cannot do |
+| `AdminDiagnosticsShapeTests` and `AdminEndpointInventoryTests` (`tests/SentenceStudio.Api.Tests/Admin`) | CI job `test-api` | a diagnostics answer that can hold a string of another shape than the patterns in `AdminDiagnosticsPatterns` (each answer is built from hostile input and serialized); a route opened to a token, or to the `diagnostics` permission, without changing the pinned list |
+| `scripts/tests/test_admin_api_diagnostics.py` | CI job `code-rules` | `admin-api.sh diagnostics` reading the feedback check's secret, putting the token on a command line, sending a production token elsewhere or skipping the token check; either stage of the feedback check allowed to run it |
 
 Not a gate yet: the NativeAOT device build's trimming and NativeAOT warnings
 (`docs/nativeaot-phase5.md`). No CI job builds it, so they are counted by hand on each phone
