@@ -251,7 +251,22 @@ public sealed class NativeTranslationPresenter(
         }
     }
 
-    /// <summary>Summary "Continue practice": counters reset and a fresh set loads; the timer keeps running.</summary>
+    /// <summary>
+    /// Summary "Repeat": the same sentences again from the first, counters zeroed, input and feedback
+    /// cleared, no intro; nothing is regenerated and the timer keeps running.
+    /// </summary>
+    public Task<NativeTranslationState> RepeatAsync(CancellationToken cancellationToken = default) =>
+        MutateAsync(state =>
+        {
+            if (state.Phase != NativePhase.Summary || _sentences.Count == 0)
+                return state;
+            _gradedCount = 0;
+            _accuracySum = 0;
+            _fluencySum = 0;
+            return SentenceState(0);
+        }, cancellationToken);
+
+    /// <summary>Summary "Get fresh sentences": counters reset and a fresh set loads; the timer keeps running.</summary>
     public async Task<NativeTranslationState> ContinueAsync(CancellationToken cancellationToken = default)
     {
         NativeActivityLaunch launch;

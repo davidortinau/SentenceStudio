@@ -429,8 +429,11 @@ internal sealed partial class AndroidSliceShell
                 Stat($"{state.AverageFluency}%", NativeTranslationText.AvgFluency,
                     palette.Accent, NativeTranslationAccess.SummaryFluency),
             },
-            Action(Localize(NativeTranslationText.ContinuePractice), NativeTranslationAccess.Continue,
-                () => TranslationCommand((presenter, token) => presenter.ContinueAsync(token)), !Busy.Value),
+            Action(Localize(NativeTranslationText.Repeat), NativeTranslationAccess.Repeat,
+                () => TranslationCommand((presenter, token) => presenter.RepeatAsync(token)), !Busy.Value),
+            Action(Localize(NativeTranslationText.GetFreshSentences), NativeTranslationAccess.Continue,
+                () => TranslationCommand((presenter, token) => presenter.ContinueAsync(token)), !Busy.Value,
+                primary: false),
             Action(Localize(NativeTranslationText.Done), NativeTranslationAccess.Done,
                 ExitActivity, !Busy.Value, primary: false));
     }

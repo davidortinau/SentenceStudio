@@ -177,6 +177,66 @@ public sealed class NativeTranslationPresenterTests
     }
 
     [Fact]
+    public async Task Summary_RepeatReturnsToTheFirstOfTheSameSentencesWithZeroedCounts()
+    {
+        // Issue 892: the summary offers Repeat beside Get fresh sentences and Done.
+        using var fixture = new NativeSliceFixture();
+        var ai = new ScratchTranslationAi(NativeSliceFixture.UserA);
+        var (card, _) = await PlanCardAsync(fixture, NativeSliceFixture.UserA);
+        var launch = await fixture.Provider.GetRequiredService<NativeActivityLaunchService>()
+            .FromPlanCardAsync(card.Id);
+        Assert.NotNull(launch);
+        using var translation = Presenter(fixture, ai);
+        await translation.OpenAsync(launch);
+        var state = await translation.StartAsync();
+        var prompts = new List<string> { state.Prompt };
+
+        // Repeat does nothing before the summary.
+        Assert.Equal(state, await translation.RepeatAsync());
+
+        translation.SetInput("가고 싶어요");
+        state = await translation.GradeAsync();
+        Assert.NotNull(state.Feedback);
+        for (var i = 0; i < 5; i++)
+        {
+            state = await translation.NextAsync();
+            if (state.Phase == NativePhase.Ready)
+                prompts.Add(state.Prompt);
+        }
+        Assert.Equal(NativePhase.Summary, state.Phase);
+        Assert.Equal(1, state.GradedCount);
+        Assert.Equal(5, prompts.Count);
+
+        state = await translation.RepeatAsync();
+
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.False(state.ShowIntro);
+        Assert.Equal(0, state.Index);
+        Assert.Equal(5, state.Count);
+        Assert.Equal(prompts[0], state.Prompt);
+        Assert.Equal(string.Empty, state.Input);
+        Assert.Null(state.Feedback);
+        Assert.False(state.IsGrading);
+        Assert.False(state.CanGoPrevious);
+        // The same sentences: nothing was generated again.
+        Assert.Single(ai.GeneratePrompts);
+        var again = new List<string> { state.Prompt };
+        for (var i = 0; i < 4; i++)
+            again.Add((await translation.NextAsync()).Prompt);
+        Assert.Equal(prompts, again);
+        state = await translation.NextAsync();
+        Assert.Equal(NativePhase.Summary, state.Phase);
+        Assert.Equal(0, state.GradedCount);
+        Assert.Equal(0, state.AverageAccuracy);
+        Assert.Equal(0, state.AverageFluency);
+
+        // Get fresh sentences still loads a new set.
+        state = await translation.ContinueAsync();
+        Assert.Equal(NativePhase.Ready, state.Phase);
+        Assert.Equal(2, ai.GeneratePrompts.Count);
+    }
+
+    [Fact]
     public async Task IntroVocabulary_ATermStoredWithWhiteSpace_IsShownWithoutIt()
     {
         // Issue 356: the intro lists the focus words first; one stored with a space before and
