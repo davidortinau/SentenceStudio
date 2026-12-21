@@ -411,6 +411,23 @@ request_review() {
   { echo "The reviewer on GitHub could not be asked to read pull request #$1 ($(printf '%s' "$why" | head -c 200 | tr '\n' ' ')). Comment \`/review\` on it to ask."; echo; } >> "$RUN"
 }
 
+# After a follow-up pass. One that ended with its pull request is read as above. One that
+# failed, was stuck or was stopped may still have pushed commits before it ended: those are read
+# too, or the pull request says it waits for a reviewer nobody asked. Such a head carries no
+# runner's proof, so a "Merge" for it is not enough to merge it by itself
+# (scripts/admin-feedback-merge.py). $1 whether the session finished (yes/no), $2 its result
+# line, $3 the branch's head on GitHub before the pass, $4 the pull request, $5 the branch.
+review_after_pass() {
+  local after
+  case "$1 $2" in "yes RESULT: pr"*) request_review "$4" "$5"; return 0 ;; esac
+  case "$3" in ""|*[!0-9a-f]*) return 0 ;; esac
+  run_here 60 git -C "$ROOT" fetch -q origin "refs/heads/$5" 2>/dev/null || return 0
+  after="$(git -C "$ROOT" rev-parse --verify -q FETCH_HEAD 2>/dev/null)" || return 0
+  case "$after" in ""|*[!0-9a-f]*|"$3") return 0 ;; esac
+  { echo "REVIEW: pull request #$4 is read although the pass did not end with it: the pass pushed ${after:0:8}."; echo; } >> "$RUN"
+  request_review "$4" "$5"
+}
+
 # Not done until the tests have passed (2026-11-27, from dotnet/maui's autopilot). The reviewer
 # is asked the moment a session ends, when the commit's checks are usually still running, so a
 # test the change broke could finish red beside "Review: merge" and nothing would follow. A
@@ -1893,7 +1910,8 @@ follow_up_stage() {
     FAILED=yes
     return 0
   fi
-  local rules="$RULES"
+  local rules="$RULES" head_before
+  head_before="$(git -C "$ROOT" rev-parse --verify -q FETCH_HEAD 2>/dev/null)"
   if [ -n "$rules" ] && [ "$by_review" = yes ]; then
     decline_requests "$pr" "$ids" "No fix pass was started on the reviewer's findings: this branch changes files a session takes its rules from ($rules), and a pass nobody asked for takes its rules from main only." \
       "The branch $branch changes files a session takes its rules from ($rules), so the reviewer's findings on pull request #$pr did not start a pass by themselves." \
@@ -2063,9 +2081,7 @@ follow_up_stage() {
   rm -f "$closing" "$checked" "$verdicts" "$INFLIGHT"
   report_checks "$pr" "$(git -C "$ROOT" rev-parse --verify -q "origin/$branch" 2>/dev/null)"
   # Last, after the runner's own comments: the reviewer reads them.
-  case "$finished $result_line" in
-    "yes RESULT: pr"*) request_review "$pr" "$branch" ;;
-  esac
+  review_after_pass "$finished" "$result_line" "$head_before" "$pr" "$branch"
   return 0
 }
 

@@ -660,6 +660,22 @@ class CheckTests(GitHubTestCase):
         self.assertIn("1 passed, 1 failed", lines[0])
         self.assertIn("- failed: workflow Unit Tests [startup_failure] (not run on main) https://example.invalid/run2", lines)
 
+    def test_a_workflow_held_for_approval_is_said_as_held_not_as_failed(self):
+        # GitHub holds the workflows of a commit pushed by an account it does not trust yet;
+        # they never ran, and were once counted as failed ("0 passed, 3 failed").
+        self.github.workflow_runs[PR_HEAD] = [
+            {"id": n, "name": name, "status": "completed", "conclusion": "action_required",
+             "url": f"https://example.invalid/run{n}"} for n, name in ((1, "CI"), (2, "Squad CI"))]
+        self.github.check_runs[PR_HEAD] = []
+
+        lines, code = self.checks(wait=0)
+
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], "CHECKS: pull request #231 at aaaaaaaa: 0 passed, 0 failed, 0 skipped, 2 held for approval")
+        self.assertIn("- held: workflow CI waits for its run to be approved on GitHub (Approve and run) "
+                      "https://example.invalid/run1", lines)
+        self.assertFalse(any(line.startswith("- failed:") for line in lines))
+
     def test_a_failed_workflow_is_not_counted_twice_when_its_check_already_shows(self):
         self.github.workflow_runs[PR_HEAD] = [{"id": 2, "name": "CI", "status": "completed", "conclusion": "failure", "url": "u"}]
         self.github.check_runs[PR_HEAD] = [run("Unit Tests", "failure"), run("Build Api")]

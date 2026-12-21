@@ -32,6 +32,19 @@ esac
 """
 
 
+# A stand-in for git: fetching a branch works unless told not to, and FETCH_HEAD is the head
+# written in $STUB/after.
+GIT = """#!/bin/bash
+case " $* " in
+  *" fetch "*) printf '%s\\n' "$*" >> "$STUB/git.log"; [ ! -f "$STUB/no-fetch" ] ;;
+  *" rev-parse "*) cat "$STUB/after" 2>/dev/null ;;
+esac
+"""
+
+BEFORE = "a" * 40
+AFTER = "b" * 40
+
+
 class RequestReviewTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -41,6 +54,9 @@ class RequestReviewTests(unittest.TestCase):
         gh = self.root / "bin" / "gh"
         gh.write_text(GH, encoding="utf-8")
         gh.chmod(0o755)
+        git = self.root / "bin" / "git"
+        git.write_text(GIT, encoding="utf-8")
+        git.chmod(0o755)
         self.text = CHECK.read_text(encoding="utf-8")
 
     def step(self, starts_with):
@@ -54,6 +70,8 @@ RUN={self.root}/run.md; REPO=someone/app
 : >> "$RUN"
 {self.step("run_here() {")}
 {self.step('REVIEW_ASKED="${FEEDBACK_REVIEW:-on}"')}
+ROOT={self.root}
+{self.step("review_after_pass() {")}
 {commands}
 """
         return subprocess.run(["/bin/bash", "-c", harness], capture_output=True, text=True, timeout=60)
@@ -111,6 +129,41 @@ RUN={self.root}/run.md; REPO=someone/app
         self.assertIsNone(self.read("gh.log"))
         self.assertIn("was not asked to read pull request #280", self.read("run.md"))
 
+    def after_pass(self, finished, result, head=AFTER):
+        if head is not None:
+            (self.root / "after").write_text(head + "\n", encoding="utf-8")
+        return self.ask(f"review_after_pass {finished} '{result}' {BEFORE} 280 feedback/issue-276")
+
+    def test_a_pass_that_ended_with_its_pull_request_is_read(self):
+        self.after_pass("yes", "RESULT: pr https://github.com/someone/app/pull/280")
+
+        self.assertEqual(self.read("gh.log"), "workflow run pr-review.lock.yml --repo someone/app --ref main -f pr_number=280\n")
+        self.assertIsNone(self.read("git.log"))
+
+    def test_a_pass_that_failed_after_pushing_is_read_and_the_summary_says_why(self):
+        # A failed pass that pushed left its pull request waiting for a review nobody asked for.
+        for finished, result in (("yes", "RESULT: failed"), ("yes", "RESULT: stuck"), ("no", "")):
+            (self.root / "gh.log").unlink(missing_ok=True)
+            self.after_pass(finished, result)
+            self.assertEqual(self.read("gh.log"), "workflow run pr-review.lock.yml --repo someone/app --ref main -f pr_number=280\n")
+        self.assertIn("the pass pushed bbbbbbbb", self.read("run.md"))
+        self.assertIn("fetch -q origin refs/heads/feedback/issue-276", self.read("git.log"))
+
+    def test_a_pass_that_ended_without_pushing_is_not_read(self):
+        self.after_pass("yes", "RESULT: failed", head=BEFORE)
+
+        self.assertIsNone(self.read("gh.log"))
+        self.assertEqual(self.read("run.md"), "")
+
+    def test_a_branch_that_cannot_be_read_asks_nothing(self):
+        (self.root / "no-fetch").touch()
+        self.after_pass("no", "")
+        (self.root / "no-fetch").unlink()
+        self.after_pass("no", "", head="")
+        self.ask(f"review_after_pass no '' '' 280 feedback/issue-276")
+
+        self.assertIsNone(self.read("gh.log"))
+
     def stage(self, name):
         start = self.text.index(f"\n{name}() {{\n")
         return self.text[start:self.text.index("\n}\n", start)]
@@ -122,8 +175,14 @@ RUN={self.root}/run.md; REPO=someone/app
         self.assertGreater(first.index('request_review "${pr##*/}" "$branch"'), first.index('gh pr comment "$pr" --body-file -'))
         self.assertGreater(first.index("request_review "), first.index("report_checks "))
         later = self.stage("follow_up_stage")
-        self.assertEqual(later.count("request_review "), 1)
-        self.assertGreater(later.index('request_review "$pr" "$branch"'), later.index('answer_requests "$pr" "$ids" "$closing"'))
+        self.assertEqual(later.count("review_after_pass "), 1)
+        self.assertNotIn("request_review ", later)
+        self.assertGreater(later.index('review_after_pass "$finished" "$result_line" "$head_before" "$pr" "$branch"'),
+                           later.index('answer_requests "$pr" "$ids" "$closing"'))
+        self.assertGreater(later.index("review_after_pass "), later.index("report_checks "))
+        # The head before the pass is the one the rules were compared at, read before the session.
+        self.assertLess(later.index('head_before="$(git -C "$ROOT" rev-parse --verify -q FETCH_HEAD'),
+                        later.index("fix_session "))
 
 
 class ReviewStartedPassTests(unittest.TestCase):

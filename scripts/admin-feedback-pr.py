@@ -195,6 +195,8 @@ HOLD_LABELS = ("go:no", "go:needs-research", "type:spike", "type:epic", "hold:sw
 # Not passed: a check that was cancelled or is waiting for someone proved nothing.
 RED = ("failure", "timed_out", "startup_failure", "cancelled", "action_required", "stale")
 POLL_SECONDS = 30
+# How a workflow held for approval is counted on a CHECKS line; the status issue reads it.
+HELD_WORDS = "held for approval"
 # The reviewer (.github/workflows/pr-review.md, docs/pr-review-agent.md) is not CI. It leaves a
 # check with this name on a pull request's head commit, and GitHub hangs the jobs of its own
 # workflow on main's newest commit whichever pull request they read.
@@ -879,20 +881,30 @@ def checks(pr, wait, expect_head=None, sleep=time.sleep, clock=time.monotonic):
             break
         sleep(POLL_SECONDS)
 
-    tally = {"passed": 0, "failed": 0, "skipped": 0, "running": 0}
+    # A workflow GitHub holds until someone approves its run (a commit pushed by an account it
+    # does not trust yet) has not run: it is said as held, with what to do, not as failed.
+    for name, verdict in verdicts.items():
+        if name.startswith("workflow ") and verdict.get("how") == "action_required":
+            verdict["verdict"] = "held"
+    tally = {"passed": 0, "failed": 0, "skipped": 0, "running": 0, "held": 0}
     for verdict in verdicts.values():
         tally[verdict["verdict"]] += 1
     where = f"pull request #{pr} at {head[:8]}"
     still_running = bool(tally["running"] or not finished or not verdicts or not is_head)
+    held_note = f", {tally['held']} {HELD_WORDS}" if tally["held"] else ""
     lines = []
     if not is_head:
         lines.append(f"CHECKS: {where}: GitHub does not show {expect_head[:8]} as the head yet, so its checks are not known")
     elif still_running:
         waited = f" after {int(wait)} s" if wait > 0 else ""
         lines.append(f"CHECKS: {where}: still running{waited} "
-                     f"({tally['passed']} passed, {tally['failed']} failed, {tally['running']} not finished)")
+                     f"({tally['passed']} passed, {tally['failed']} failed, {tally['running']} not finished{held_note})")
     else:
-        lines.append(f"CHECKS: {where}: {tally['passed']} passed, {tally['failed']} failed, {tally['skipped']} skipped")
+        lines.append(f"CHECKS: {where}: {tally['passed']} passed, {tally['failed']} failed, {tally['skipped']} skipped{held_note}")
+    if is_head:
+        for name in sorted(name for name, v in verdicts.items() if v["verdict"] == "held"):
+            lines.append(f"- held: {name} waits for its run to be approved on GitHub (Approve and run) "
+                         f"{verdicts[name]['url']}".rstrip())
     failed = sorted(name for name, v in verdicts.items() if v["verdict"] == "failed")
     if failed and is_head:
         on_main = verdicts_for(gh_lines("api", f"repos/{REPO}/commits/main", "--jq", "{sha}")[0]["sha"])
@@ -902,7 +914,8 @@ def checks(pr, wait, expect_head=None, sleep=time.sleep, clock=time.monotonic):
                     "running": "still running on main"}.get(there, "not run on main")
             how = "" if verdicts[name]["how"] == "failure" else f" [{verdicts[name]['how']}]"
             lines.append(f"- failed: {name}{how} ({note}) {verdicts[name]['url']}".rstrip())
-    return lines, (2 if still_running else 1 if failed else 0)
+    # Held checks have not run, so the commit's checks are not known yet.
+    return lines, (2 if still_running or (tally["held"] and is_head and not failed) else 1 if failed else 0)
 
 
 def main_ci(sha=None):
