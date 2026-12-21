@@ -1,4 +1,3 @@
-using System.Data;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,13 +10,20 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Api.Admin;
 
 /// <summary>
-/// Reads the diagnostics reports from the PostgreSQL catalog and the migration history tables,
-/// each report in one <c>REPEATABLE READ</c> snapshot so its numbers agree with each other.
+/// Reads the diagnostics reports from the PostgreSQL catalog and the migration history tables.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Reading and shaping are separate: <see cref="ReadSchemaAsync"/> returns what the database said,
 /// as it said it, and <see cref="BuildSchema"/> keeps only values of an allowed shape
 /// (<see cref="AdminDiagnosticsPatterns"/>). The shaping is tested on hostile input without a server.
+/// </para>
+/// <para>
+/// Every statement runs on its own, outside a transaction, so each table's lock is let go as soon
+/// as that table is read. One transaction across a report would hold every table's lock until the
+/// end, and a migration's <c>ALTER TABLE</c> waiting behind it would make the app's own queries
+/// on that table queue too. So the counts in one report are each exact, but taken moments apart.
+/// </para>
 /// </remarks>
 internal static class AdminDiagnosticsReader
 {
@@ -90,46 +96,45 @@ internal static class AdminDiagnosticsReader
 
     public static async Task<RawSchema> ReadSchemaAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var snapshot = await SnapshotAsync(connection, transaction, ct);
+        var snapshot = await SnapshotAsync(connection, ct);
 
         var histories = new List<RawHistory>(Contexts.Count);
         foreach (var context in Contexts)
         {
             var quoted = Quote(context.HistoryTable);
-            var found = (await QueryAsync(connection, transaction, "SELECT to_regclass(@name) IS NOT NULL",
+            var found = (await QueryAsync(connection, "SELECT to_regclass(@name) IS NOT NULL",
                 r => r.GetBoolean(0), ct, ("name", quoted))).Single();
             var applied = found
-                ? await QueryAsync(connection, transaction,
+                ? await QueryAsync(connection,
                     $"""SELECT "MigrationId" FROM {quoted} ORDER BY "MigrationId" DESC""", r => r.GetString(0), ct)
                 : [];
             histories.Add(new RawHistory(context.Context, context.HistoryTable, found, applied));
         }
 
-        var tables = await QueryAsync(connection, transaction,
+        var tables = await QueryAsync(connection,
             $"WITH t AS ({AppTables}) SELECT nspname, relname FROM t ORDER BY 1, 2",
             r => new RawTable(r.GetString(0), r.GetString(1)), ct);
-        var columns = await QueryAsync(connection, transaction, $"""
+        var columns = await QueryAsync(connection, $"""
             WITH t AS ({AppTables})
             SELECT t.nspname, t.relname, a.attname, format_type(a.atttypid, a.atttypmod), NOT a.attnotnull
             FROM t JOIN pg_attribute a ON a.attrelid = t.oid
             WHERE a.attnum > 0 AND NOT a.attisdropped
             ORDER BY t.nspname, t.relname, a.attnum
             """, r => new RawColumn(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)), ct);
-        var indexes = await QueryAsync(connection, transaction, $"""
+        var indexes = await QueryAsync(connection, $"""
             WITH t AS ({AppTables})
             SELECT t.nspname, t.relname, i.relname, x.indisunique
             FROM t JOIN pg_index x ON x.indrelid = t.oid JOIN pg_class i ON i.oid = x.indexrelid
             ORDER BY 1, 2, 3
             """, r => new AdminDiagnosticsIndex(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)), ct);
-        var triggers = await QueryAsync(connection, transaction, $"""
+        var triggers = await QueryAsync(connection, $"""
             WITH t AS ({AppTables})
             SELECT t.nspname, t.relname, g.tgname
             FROM t JOIN pg_trigger g ON g.tgrelid = t.oid
             WHERE NOT g.tgisinternal
             ORDER BY 1, 2, 3
             """, r => new AdminDiagnosticsTrigger(r.GetString(0), r.GetString(1), r.GetString(2)), ct);
-        var functions = await QueryAsync(connection, transaction, $"""
+        var functions = await QueryAsync(connection, $"""
             SELECT DISTINCT n.nspname, p.proname
             FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE {AppSchema}
@@ -138,15 +143,13 @@ internal static class AdminDiagnosticsReader
             ORDER BY 1, 2
             """, r => new AdminDiagnosticsFunction(r.GetString(0), r.GetString(1)), ct);
 
-        await transaction.CommitAsync(ct);
         return new RawSchema(snapshot, histories, tables, columns, indexes, triggers, functions);
     }
 
     public static async Task<RawTableCounts> ReadTableCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var snapshot = await SnapshotAsync(connection, transaction, ct);
-        var tables = await QueryAsync(connection, transaction,
+        var snapshot = await SnapshotAsync(connection, ct);
+        var tables = await QueryAsync(connection,
             $"WITH t AS ({AppTables}) SELECT nspname, relname FROM t ORDER BY 1, 2",
             r => new RawTable(r.GetString(0), r.GetString(1)), ct);
 
@@ -160,11 +163,10 @@ internal static class AdminDiagnosticsReader
                 continue;
             }
 
-            rows.Add((await QueryAsync(connection, transaction,
+            rows.Add((await QueryAsync(connection,
                 $"SELECT count(*) FROM {Quote(table.Schema)}.{Quote(table.Name)}", r => r.GetInt64(0), ct)).Single());
         }
 
-        await transaction.CommitAsync(ct);
         return new RawTableCounts(snapshot, tables, rows);
     }
 
@@ -319,14 +321,13 @@ internal static class AdminDiagnosticsReader
 
     private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
-    private static async Task<DateTime> SnapshotAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        CancellationToken ct) =>
-        (await QueryAsync(connection, transaction, "SELECT now()", r => r.GetDateTime(0), ct)).Single();
+    private static async Task<DateTime> SnapshotAsync(NpgsqlConnection connection, CancellationToken ct) =>
+        (await QueryAsync(connection, "SELECT now()", r => r.GetDateTime(0), ct)).Single();
 
-    private static async Task<List<T>> QueryAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static async Task<List<T>> QueryAsync<T>(NpgsqlConnection connection,
         string sql, Func<NpgsqlDataReader, T> map, CancellationToken ct, params (string Name, object Value)[] parameters)
     {
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
         {
             command.Parameters.AddWithValue(name, value);

@@ -92,6 +92,10 @@ check_id() {
 METHOD=GET; ROUTE=""; BODY=""; REPORT=""
 case "${1:-}" in
   diagnostics)
+    if [ -n "${SSTUDIO_FEEDBACK_CHECK:-}" ]; then
+      echo "STOP: the feedback check's sessions may not read the diagnostics reports." >&2
+      exit 2
+    fi
     SECRET=admin-diagnostics-token; TOKEN_VARIABLE=ADMIN_DIAGNOSTICS_TOKEN
     case "${2:-}" in
       app|schema|tables) [ $# -eq 2 ] || usage; REPORT="$2"; ROUTE="/api/admin/sync-health/$2" ;;

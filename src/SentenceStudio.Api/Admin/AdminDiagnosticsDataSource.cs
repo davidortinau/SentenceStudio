@@ -16,7 +16,8 @@ namespace SentenceStudio.Api.Admin;
 /// </para>
 /// <para>
 /// Two connections at most, and each statement and lock wait bounded, so a slow report cannot
-/// take the database's connections or hold a lock the app is waiting on. Created on first use:
+/// take the database's connections. The reports hold no transaction open
+/// (<see cref="AdminDiagnosticsReader"/>), so a table's lock lasts only as long as its read. Created on first use:
 /// a host that never serves a report opens nothing.
 /// </para>
 /// </remarks>

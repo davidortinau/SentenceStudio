@@ -333,7 +333,7 @@ public sealed class AdminDiagnosticsPostgresTests : IAsyncLifetime
                 .Should().Be(PostgresErrorCodes.ReadOnlySqlTransaction, write);
         }
 
-        // Each report's own transaction is read-only too.
+        // A transaction opened on this pool is read-only too.
         await using (var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead))
         {
             await using var command = new NpgsqlCommand("""INSERT INTO "UserProfile" ("Id", "Name") VALUES ('x', 'y')""",

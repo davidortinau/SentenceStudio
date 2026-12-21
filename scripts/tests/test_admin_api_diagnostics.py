@@ -102,7 +102,8 @@ class DiagnosticsTests(unittest.TestCase):
         self.answer("/api/admin/sync-health/tables", 200, TABLES)
         self.answer("/api/admin/sync-health/app", 200, {"apiVersion": "1.0.0+" + "0" * 40, "nonConformingValues": 0})
         env = {k: v for k, v in os.environ.items()
-               if k not in ("ADMIN_API_BASE", "ADMIN_AGENT_TOKEN", "ADMIN_DIAGNOSTICS_TOKEN", "SSTUDIO_DIAGNOSTICS_DIR")}
+               if k not in ("ADMIN_API_BASE", "ADMIN_AGENT_TOKEN", "ADMIN_DIAGNOSTICS_TOKEN", "SSTUDIO_DIAGNOSTICS_DIR",
+                             "SSTUDIO_FEEDBACK_CHECK")}
         self.env = dict(env, STUB=str(self.stub), HOME=str(self.home), TZ="UTC",
                         PATH=str(self.stub / "bin") + os.pathsep + env["PATH"])
 
@@ -253,6 +254,14 @@ class DiagnosticsTests(unittest.TestCase):
         for form in ("scripts/admin-api.sh diagnostics:*", "./scripts/admin-api.sh diagnostics:*"):
             self.assertEqual(check.count('"Bash(%s)"' % form), 2,
                              "both the triage and the fix sessions deny %s" % form)
+
+        # The deny rules match only some ways of writing the command; the script itself refuses
+        # while the marker the check exports is set, in both the triage and the fix sessions.
+        self.assertEqual(check.count("export SSTUDIO_FEEDBACK_CHECK=1"), 2)
+        done = self.run_script("diagnostics", "schema", SSTUDIO_FEEDBACK_CHECK="1")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("may not read the diagnostics reports", done.stderr)
+        self.assertEqual(self.log("az.log") + self.log("curl.urls"), "")
 
 
 if __name__ == "__main__":

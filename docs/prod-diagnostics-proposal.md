@@ -105,8 +105,9 @@ in a dated local file. There is no database credential and no firewall change.
    - a maximum pool size of 2;
    - its own application name, so it shows up in `pg_stat_activity`.
 
-   Each report reads in one `REPEATABLE READ` snapshot, so its numbers agree with each other, and
-   has a 15 s deadline for the whole request. It uses no EF transaction, which avoids the retry
+   Each statement runs on its own, outside a transaction, so a table's lock lasts only as long as its
+   read (a report-long transaction would hold every lock, and a migration's `ALTER TABLE` waiting
+   behind it would queue the app's queries), and each request has a 15 s deadline for the whole request. It uses no EF transaction, which avoids the retry
    strategy's conflict with `BeginTransactionAsync` (`RetryableTransaction.cs`).
 
    The audit row and the token's last-used time are written by the existing pipeline, through the

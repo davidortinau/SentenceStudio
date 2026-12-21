@@ -168,6 +168,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 # session's log, the status issue (scripts/admin-feedback-status.py reads the same variable).
 # File names and the files the scripts themselves read keep UTC.
 export FEEDBACK_TZ="${FEEDBACK_TZ:-America/Chicago}"
+# admin-api.sh refuses its diagnostics reports while this is set: the sessions started here read
+# text learners wrote, and their deny rules match only some ways of writing the command.
+export SSTUDIO_FEEDBACK_CHECK=1
 his_time() { TZ="$FEEDBACK_TZ" date "+${1:-%-I:%M %p %Z}"; }
 RUN="$OUT/run-$STAMP.md"
 HANDLED="$OUT/state/handled-requests"
@@ -1300,6 +1303,8 @@ export GIT_SSH_COMMAND=false GIT_SSH=false
 # which reads this name), meant for the Captain's own sessions. Hooks are off here anyway
 # (NO_HOOKS); this keeps the hint quiet should they ever be on.
 export SSTUDIO_SKIP_CHECKOUT_HINT=1
+# The fix session runs as another user, so the marker set above is set again here.
+export SSTUDIO_FEEDBACK_CHECK=1
 export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.

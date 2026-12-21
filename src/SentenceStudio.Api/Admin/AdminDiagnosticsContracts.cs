@@ -39,10 +39,9 @@ public sealed record AdminDiagnosticsFunction(string Schema, string Name);
 public sealed record AdminDiagnosticsNonConforming(int Names, int ColumnTypes, int MigrationIds, int BuildValues);
 
 /// <summary>
-/// <c>GET /api/admin/sync-health/schema</c>: what is deployed, and what the database holds, from
-/// one snapshot.
+/// <c>GET /api/admin/sync-health/schema</c>: what is deployed, and what the database holds.
 /// </summary>
-/// <param name="SnapshotUtc">When the snapshot the report read was taken (the database's clock).</param>
+/// <param name="SnapshotUtc">When the report began reading (the database's clock).</param>
 /// <param name="Tables">Tables in the app's schemas, by schema and name, each with its columns in order.</param>
 public sealed record AdminDiagnosticsSchema(
     DateTime SnapshotUtc,
@@ -56,7 +55,7 @@ public sealed record AdminDiagnosticsSchema(
 
 public sealed record AdminDiagnosticsTableCount(string Schema, string Name, long Rows);
 
-/// <summary><c>GET /api/admin/sync-health/tables</c>: an exact row count per table, from one snapshot.</summary>
+/// <summary><c>GET /api/admin/sync-health/tables</c>: an exact row count per table, each read on its own.</summary>
 /// <param name="NonConformingNames">Tables whose name did not have the allowed shape: not counted and not listed.</param>
 public sealed record AdminDiagnosticsTableCounts(
     DateTime SnapshotUtc,
