@@ -117,6 +117,8 @@ internal static class ActivityParts
         int index, int total, bool canPrevious, bool canNext, Action previous, Action next, AppStyle style,
         bool bordered)
     {
+        // A plain button takes taps only on its label, and a frame outside it does not widen that,
+        // so the chevron's label is framed to the full touch target inside the button (issue 890).
         ActionButton Chevron(string id, string symbol, string label, bool enabled, Action action) => new(id)
         {
             Title = string.Empty,
@@ -127,6 +129,12 @@ internal static class ActivityParts
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             AccessibilityText = label,
             Action = action,
+            Children = bordered ? [] :
+            [
+                new Symbol(id + ".label") { Name = symbol, AccessibilityText = label }
+                    .Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight)
+                    .ContentShape(Shape.Rectangle),
+            ],
         };
         return new Surface(key)
         {
