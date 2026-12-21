@@ -239,8 +239,8 @@ class ObservedDependencyGuardTests(unittest.TestCase):
         }
 
     def test_matrix_is_explicit_and_guard_contains_no_context_simulator(self):
-        self.assertEqual(15, len(closure.ACTIVE_ROOTS))
-        self.assertEqual(40, len(closure.ACTIVE_MATRIX))
+        self.assertEqual(16, len(closure.ACTIVE_ROOTS))
+        self.assertEqual(43, len(closure.ACTIVE_MATRIX))
         for root in closure.ACTIVE_ROOTS:
             contexts = {
                 (item.configuration, item.runtime_identifier)

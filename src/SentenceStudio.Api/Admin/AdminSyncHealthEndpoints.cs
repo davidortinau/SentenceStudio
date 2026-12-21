@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SentenceStudio.Data;
 
 namespace SentenceStudio.Api.Admin;
@@ -12,8 +13,16 @@ namespace SentenceStudio.Api.Admin;
 /// kinds; no row's content is read.
 /// </summary>
 /// <remarks>
+/// <para>
 /// These routes do not ask for the password again: they return numbers and no content. Each is
 /// audited; a per-learner read names the learner as its target.
+/// </para>
+/// <para>
+/// A <c>diagnostics</c> token may read <c>app</c>, <c>schema</c> and <c>tables</c>, and nothing
+/// else here. What a token is given passes <see cref="AdminSyncHealthTokenView"/> or is built from
+/// <see cref="AdminDiagnosticsPatterns"/> alone, so no client-chosen text reaches it. The learner
+/// routes return it as well for a token, so opening one is its <c>AllowAdminToken</c> line.
+/// </para>
 /// </remarks>
 internal static class AdminSyncHealthEndpoints
 {
@@ -23,11 +32,28 @@ internal static class AdminSyncHealthEndpoints
     private const int MaxSearchLength = 100;
     private const int MaxIdLength = 64;
 
+    /// <summary>The longest a diagnostics report may take, all its statements together.</summary>
+    internal static readonly TimeSpan ReportDeadline = TimeSpan.FromSeconds(15);
+
+    /// <summary>The environment variable Container Apps sets to the revision's name.</summary>
+    internal const string RevisionVariable = "CONTAINER_APP_REVISION";
+
     public static RouteGroupBuilder MapAdminSyncHealthEndpoints(this RouteGroupBuilder group)
     {
         group.MapGet($"{Prefix}/app", GetAppAsync)
             .WithName("GetAdminSyncHealthApp")
-            .WithAdminAction(AdminActions.SyncHealthAppRead);
+            .WithAdminAction(AdminActions.SyncHealthAppRead)
+            .AllowAdminToken(AdminTokenPermissions.Diagnostics);
+
+        group.MapGet($"{Prefix}/schema", GetSchemaAsync)
+            .WithName("GetAdminSyncHealthSchema")
+            .WithAdminAction(AdminActions.SyncHealthSchemaRead)
+            .AllowAdminToken(AdminTokenPermissions.Diagnostics);
+
+        group.MapGet($"{Prefix}/tables", GetTablesAsync)
+            .WithName("GetAdminSyncHealthTables")
+            .WithAdminAction(AdminActions.SyncHealthTablesRead)
+            .AllowAdminToken(AdminTokenPermissions.Diagnostics);
 
         group.MapGet($"{Prefix}/learners", ListLearnersAsync)
             .WithName("ListAdminSyncHealthLearners")
@@ -47,21 +73,81 @@ internal static class AdminSyncHealthEndpoints
     }
 
     private static async Task<IResult> GetAppAsync(
-        [FromServices] ApplicationDbContext db, CancellationToken cancellationToken)
+        HttpContext http, [FromServices] ApplicationDbContext db, CancellationToken cancellationToken)
     {
         var applied = (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Count();
 
         var records = await AdminSyncRecordsReader.ReadAppAsync(db, cancellationToken);
-        return Results.Ok(new AdminSyncHealthApp(
+        var app = new AdminSyncHealthApp(
             AdminSyncHealthReader.ApiVersion(),
             applied.Count == 0 ? null : applied[^1],
             applied.Count,
             pending,
             records.DevicesSeen,
             records.LearnersSyncing,
-            records.LastPushUtc));
+            records.LastPushUtc);
+        return Results.Ok(IsToken(http) ? AdminSyncHealthTokenView.For(app) : app);
     }
+
+    private static Task<IResult> GetSchemaAsync(
+        HttpContext http,
+        [FromServices] AdminDiagnosticsDataSource source,
+        [FromServices] IConfiguration configuration,
+        CancellationToken cancellationToken) =>
+        WithDeadlineAsync(http, async deadline =>
+        {
+            await using var connection = await source.OpenConnectionAsync(deadline);
+            var raw = await AdminDiagnosticsReader.ReadSchemaAsync(connection, deadline);
+            return Results.Ok(AdminDiagnosticsReader.BuildSchema(
+                raw,
+                AdminDiagnosticsReader.InformationalVersion(),
+                configuration[RevisionVariable],
+                AdminDiagnosticsReader.KnownMigrations));
+        }, cancellationToken);
+
+    private static Task<IResult> GetTablesAsync(
+        HttpContext http,
+        [FromServices] AdminDiagnosticsDataSource source,
+        CancellationToken cancellationToken) =>
+        WithDeadlineAsync(http, async deadline =>
+        {
+            await using var connection = await source.OpenConnectionAsync(deadline);
+            var raw = await AdminDiagnosticsReader.ReadTableCountsAsync(connection, deadline);
+            return Results.Ok(AdminDiagnosticsReader.BuildTableCounts(raw));
+        }, cancellationToken);
+
+    /// <summary>
+    /// Runs a report under <see cref="ReportDeadline"/>. A report that runs out of time, or whose
+    /// statement or lock wait the server stopped, is answered 503 <c>timed_out</c>; a caller that
+    /// left is the audit's own cancellation.
+    /// </summary>
+    private static async Task<IResult> WithDeadlineAsync(
+        HttpContext http, Func<CancellationToken, Task<IResult>> report, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(ReportDeadline);
+        try
+        {
+            return await report(deadline.Token);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && IsTimeout(ex, deadline.Token))
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("SentenceStudio.Api.Admin.Diagnostics")
+                .LogWarning(ex, "A diagnostics report ran out of time");
+            return AdminRefusal.Create(http, StatusCodes.Status503ServiceUnavailable, AdminFailureCodes.TimedOut,
+                "The report took too long and was stopped. Try again later.");
+        }
+    }
+
+    // 57014: a statement cancelled (statement_timeout, or the deadline's cancel); 55P03: a lock not granted in time.
+    private static bool IsTimeout(Exception ex, CancellationToken deadline) =>
+        (ex is OperationCanceledException && deadline.IsCancellationRequested)
+        || ex is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable }
+        || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable };
+
+    private static bool IsToken(HttpContext http) => http.GetAdminActor().Kind == AdminActorKind.AgentToken;
 
     private static Task<IResult> ListLearnersAsync(
         HttpContext http,
@@ -165,11 +251,14 @@ internal static class AdminSyncHealthEndpoints
 
     private static async Task<IResult> GetLearnerAsync(
         string learnerId,
+        HttpContext http,
         [FromServices] ApplicationDbContext db,
         CancellationToken cancellationToken)
     {
-        // An unknown learner is the same answer as an unknown route.
-        if (learnerId.Length > MaxIdLength)
+        // An unknown learner is the same answer as an unknown route. A token names a learner by
+        // a canonical id only.
+        var token = IsToken(http);
+        if (learnerId.Length > MaxIdLength || (token && !AdminDiagnosticsPatterns.IsGuid(learnerId)))
         {
             return Results.NotFound();
         }
@@ -194,7 +283,7 @@ internal static class AdminSyncHealthEndpoints
         DateTime? newest = tables.Where(t => t.NewestChangeUtc is not null).Select(t => t.NewestChangeUtc).Max();
 
         var records = await AdminSyncRecordsReader.ReadLearnerAsync(db, learnerId, cancellationToken);
-        return Results.Ok(new AdminSyncHealthLearner(
+        var health = new AdminSyncHealthLearner(
             learner,
             tables,
             newest,
@@ -202,6 +291,7 @@ internal static class AdminSyncHealthEndpoints
             records.ChangeCounter,
             records.RecentChanges,
             records.RecentPushes,
-            [AdminSyncNotRecorded.LastPullTime, AdminSyncNotRecorded.RefusedRows]));
+            [AdminSyncNotRecorded.LastPullTime, AdminSyncNotRecorded.RefusedRows]);
+        return Results.Ok(token ? AdminSyncHealthTokenView.For(health) : health);
     }
 }

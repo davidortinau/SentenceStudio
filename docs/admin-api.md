@@ -6,7 +6,9 @@ design and the Captain's decisions are in `docs/admin-portal-plan.md`; what the 
 does with these routes is in `docs/admin-feedback-check.md`.
 
 Source: `src/SentenceStudio.Api/Admin/AdminReportsEndpoints.cs`, `AdminReportsContracts.cs`,
-`AdminTokenEndpoints.cs`. `AdminEndpointInventoryTests` pins the list of routes a token may call.
+`AdminTokenEndpoints.cs`, and for diagnostics `AdminSyncHealthEndpoints.cs`,
+`AdminDiagnosticsReader.cs`, `AdminDiagnosticsContracts.cs` and `AdminDiagnosticsPatterns.cs`.
+`AdminEndpointInventoryTests` pins the list of routes a token may call.
 
 ## Signing in
 
@@ -31,7 +33,8 @@ X-Admin-Token: ssadm_<32 hex>_<43 characters>
 (`dbkv-rsn72awybem6s`, secret `admin-agent-token`); for any other API it needs `ADMIN_API_BASE`
 and `ADMIN_AGENT_TOKEN` set together, and it never sends the production token anywhere but
 production. It keeps the token off the command line, prints the JSON for a 200 and fails loudly
-for anything else.
+for anything else. `scripts/admin-api.sh diagnostics ...` is the same with the diagnostics token:
+secret `admin-diagnostics-token`, or `ADMIN_DIAGNOSTICS_TOKEN` (see "Diagnostics" below).
 
 ## Permissions
 
@@ -42,9 +45,16 @@ A token holds one or more of these. It can do nothing else, whatever it holds.
 | `reports` | Read the inbox: the lists and each report's codes, counts and times. |
 | `learner_content` | Read the flagged question and answer, and a GitHub report's saved screen state. |
 | `triage` | Set a report's status and its linked GitHub issue number. |
+| `diagnostics` | Read the diagnostics reports: `/sync-health/app`, `/sync-health/schema` and `/sync-health/tables`. Counts, times, well-formed ids and schema names; no learner content. |
 
-No token can use an account tool, confirm a password, read the audit log, read sync health or AI
-usage, or create, list or revoke tokens.
+No token can use an account tool, confirm a password, read the audit log, read AI usage, or
+create, list or revoke tokens. No token can read sync health, except that a `diagnostics` token
+reads `/sync-health/app`, `/sync-health/schema` and `/sync-health/tables`; the learner list,
+search and per-learner routes refuse every token.
+
+Give each consumer its own token with one permission: the feedback check's token
+(`admin-agent-token`) never holds `diagnostics`, and the diagnostics token
+(`admin-diagnostics-token`) holds nothing else.
 
 ## Answers that are not 200
 
@@ -56,6 +66,8 @@ usage, or create, list or revoke tokens.
 | 409 | `{"code":"transition_refused"}` | Triage: the report is `accepted` and keeps that status. |
 | 409 | `{"code":"conflict"}` | Triage: the report changed since it was read (the learner flagged again, or someone else saved). Nothing was written. Read it again. |
 | 409 | `{"code":"key_ring_not_durable"}` | The server cannot decrypt stored Sam messages reliably. A server fault. |
+| 429 | `{"code":"rate_limited"}` | Diagnostics: this token already has a request running, or made 30 in the last minute. `Retry-After` says when to try again. Recorded in the audit log. |
+| 503 | `{"code":"timed_out"}` | Diagnostics: the report took longer than its limits (5 s a statement, 1 s waiting for a lock, 15 s in all) and was stopped. |
 
 A refusal body is a problem document (`application/problem+json`); read `code`, not the text.
 Every response is `Cache-Control: no-store`.
@@ -73,6 +85,9 @@ Every response is `Cache-Control: no-store`.
 | `POST /api/admin/reports/sam/{reportId}/triage` | `triage` | The report after the change. |
 | `GET /api/admin/reports/github?take=` | `reports` | Reports learners filed to GitHub from the app. |
 | `POST /api/admin/reports/github/screen-states/{reference}` | `learner_content` | One report's saved screen state. **Learner content.** |
+| `GET /api/admin/sync-health/app` | `diagnostics` | What is deployed and the device sync at a glance. |
+| `GET /api/admin/sync-health/schema` | `diagnostics` | Migrations per context, the build, and the schema inventory. |
+| `GET /api/admin/sync-health/tables` | `diagnostics` | An exact row count per table. |
 
 `take` is 1 to 200 (default 50). `status` is one of the status codes below; left out, every
 status is listed. `attention=true` lists the reports that need attention and cannot be combined
@@ -317,6 +332,85 @@ the learner was on. It can hold what they were studying.
 }
 ```
 
+## Diagnostics
+
+Read-only reports on production for deploys and fixes, through `scripts/admin-api.sh diagnostics
+app|schema|tables|token|snapshot <name>|diff <a> <b>`. Who may run it is in AGENTS.md (Claude
+sessions may; the feedback check's sessions may not).
+
+- **Read-only at the server.** `schema` and `tables` read through their own pool: every session
+  starts with `default_transaction_read_only=on`, `statement_timeout` 5 s and `lock_timeout` 1 s,
+  at most two connections, named `sentencestudio-admin-diagnostics` in `pg_stat_activity`. Each
+  report is one `REPEATABLE READ` snapshot, so its numbers agree, and has 15 s in all. The audit
+  row and the token's last-used time are written by the admin pipeline, as for every route.
+- **Limited per token**, after it is admitted: one request at a time and 30 a minute (429
+  `rate_limited`). A stranger still gets the bare 404.
+- **Strings have a shape or are counted.** An answer holds a string only if it is a canonical
+  GUID, lowercase hex of at most 64 characters, a name of letters, digits and underscores (at most
+  63, or EF's 62 and a `~`), a migration id, a column type, a sync change kind, a version, a commit,
+  a revision or a UTC time. Anything else is left out and counted (`nonConforming`,
+  `nonConformingNames`, `nonConformingValues`), so text a client or anyone able to name a schema
+  object chose never reaches an agent. `AdminDiagnosticsShapeTests` serializes each answer from
+  hostile input and fails on any other string.
+- **What it cannot see.** A failed migration crash-loops the API, so these routes are down exactly
+  then; the logs, and `prod-db-access.sh` with the Captain's go, remain the way in. Refused sync
+  changes are not stored, only logged.
+
+### `GET /api/admin/sync-health/schema`
+
+```json
+{
+  "snapshotUtc": "2026-12-20T22:41:00Z",
+  "build": { "version": "1.0.0", "commit": "<40 hex>", "revision": "api--0000058" },
+  "migrations": [
+    {
+      "context": "application",
+      "historyTable": "__EFMigrationsHistory",
+      "historyTableFound": true,
+      "applied": ["20261220180000_DropCoreSyncTracking", "..."],
+      "unknownToBuild": [],
+      "notApplied": []
+    }
+  ],
+  "tables": [
+    { "schema": "public", "name": "VocabularyWord",
+      "columns": [{ "name": "Id", "type": "text", "nullable": false }] }
+  ],
+  "indexes": [{ "schema": "public", "table": "VocabularyWord", "name": "PK_VocabularyWord", "unique": true }],
+  "triggers": [{ "schema": "public", "table": "VocabularyWord", "name": "..." }],
+  "functions": [{ "schema": "public", "name": "..." }],
+  "nonConforming": { "names": 0, "columnTypes": 0, "migrationIds": 0, "buildValues": 0 }
+}
+```
+
+- `migrations` has one entry per context the API migrates: `application`, `coach`, `feedback`,
+  `admin`. `applied` is newest first. `unknownToBuild` is what the database has applied and the
+  answering build does not know (the database is ahead of it); `notApplied` is what the build
+  has and the database has not.
+- `build.revision` is the Container Apps revision (`CONTAINER_APP_REVISION`); compare it, and
+  `commit`, with what was deployed before trusting the answer after a deploy.
+- The inventory covers every schema but PostgreSQL's own, and leaves out what an extension
+  installed. "Is CoreSync gone?" is "no `__core_sync` table and no `_ct_` trigger"; "did the new
+  column land?" is the table's `columns`.
+
+### `GET /api/admin/sync-health/tables`
+
+```json
+{
+  "snapshotUtc": "2026-12-20T22:41:00Z",
+  "tables": [{ "schema": "public", "name": "VocabularyWord", "rows": 4466 }],
+  "nonConformingNames": 0
+}
+```
+
+`rows` is an exact `count(*)`, never an estimate, so it can be compared with a backup.
+
+### `GET /api/admin/sync-health/app`
+
+As the admin page reads it (`apiVersion`, `latestMigration`, applied and pending counts, devices
+seen, learners syncing, the last push), plus `nonConformingValues` for a token. For an admin
+`nonConformingValues` is null.
+
 ## Codes
 
 | Field | Values |
@@ -325,7 +419,7 @@ the learner was on. It can hold what they were studying.
 | `reason` | `did_not_answer`, `incorrect_or_misleading`, `expected_app_action`, `confusing`, `other` |
 | `state` (exchange) | `available`, `unavailable`, `not_applicable` |
 | `status` (GitHub report) | `claimed`, `submitted`, `failed`, `committed` |
-| `permissions` | `reports`, `learner_content`, `triage` |
+| `permissions` | `reports`, `learner_content`, `triage`, `diagnostics` |
 
 `responseKind`, `stopReason`, `turnStatus`, `writeStatus`, `groundingStage`,
 `groundingLimitation`, `platform` and `screen` describe; do not branch on them. They are the
@@ -343,6 +437,8 @@ All times are UTC.
 - Sam conversations that nobody flagged, and the rest of a conversation around a flagged turn.
 - A learner's words, vocabulary, resources and progress (phase 2 of the plan).
 - The token, any token's digest, a password or a password-again proof.
+- Through diagnostics: no row's content, no learner name or email, and no string outside the
+  shapes above.
 
 ## What a GitHub issue may carry
 

@@ -70,6 +70,12 @@ sync" below).
 }
 ```
 
+`deviceId` is the install's id: a GUID in .NET's form (lowercase, `8-4-4-4-12`), made once and
+kept across restarts. A push with anything else is answered 400 and nothing in it is applied: the
+admin and diagnostics reads hand device ids on, so one must not carry text a client chose
+(`docs/admin-api.md`, "Diagnostics"). A port that makes its own (Swift's `UUID().uuidString` is
+uppercase) lowercases it.
+
 Answer, one result per change in the same order:
 
 ```json

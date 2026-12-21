@@ -127,6 +127,41 @@ public sealed class TranslationGradeRecordingTests
     }
 
     [Fact]
+    public async Task Summary_OffersRepeatGetFreshSentencesAndDone_AndRepeatReplaysTheSameSentences()
+    {
+        // Issue 892: Repeat goes back to the first of the same sentences with zeroed counts.
+        await using var fixture = await ActivityPageFixture.CreateAsync();
+        var componentId = 0;
+        var page = await OpenWithSentencesAsync(fixture, onComponentId: id => componentId = id);
+        var before = Members.Get<List<Challenge>>(page, "sentences").Select(c => c.RecommendedTranslation).ToList();
+        fixture.Ai.Respond = _ => Grade(88);
+        await SetInputAsync(fixture, page, "The sea is blue.");
+        await fixture.Renderer.InvokeAsync(page, "GradeMe");
+        await fixture.Renderer.InvokeAsync(page, "NextSentence");
+        await fixture.Renderer.InvokeAsync(page, "NextSentence");
+        Members.Get<bool>(page, "showSessionSummary").Should().BeTrue();
+        Members.Get<int>(page, "sessionGradedCount").Should().Be(1);
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");   // an event handler would render
+        var text = fixture.Renderer.RenderedText(componentId);
+        text.Should().Contain("Repeat").And.Contain("Get fresh sentences").And.Contain("Done");
+        text.Should().NotContain("Continue Practice");
+
+        await fixture.Renderer.ClickElementAsync(componentId, "id", "translation-repeat");
+
+        Members.Get<bool>(page, "showSessionSummary").Should().BeFalse();
+        Members.Get<int>(page, "currentIndex").Should().Be(0);
+        Members.Get<int>(page, "sessionGradedCount").Should().Be(0);
+        Members.Get<double>(page, "sessionAccuracySum").Should().Be(0);
+        Members.Get<double>(page, "sessionFluencySum").Should().Be(0);
+        Members.Get<bool>(page, "showFeedback").Should().BeFalse();
+        Members.Get<string>(page, "userInput").Should().BeEmpty();
+        Members.Get<string>(page, "currentSentence").Should().Be(before[0]);
+        Members.Get<List<Challenge>>(page, "sentences").Select(c => c.RecommendedTranslation)
+            .Should().Equal(before, "Repeat does not generate new sentences");
+        fixture.Ai.Prompts.Should().NotContain(p => p.Contains("GetTranslations"));
+    }
+
+    [Fact]
     public async Task Grade_InFlight_NextAndPreviousDoNotMove_SoTheGradeLandsOnItsSentence()
     {
         await using var fixture = await ActivityPageFixture.CreateAsync();
@@ -213,7 +248,7 @@ public sealed class TranslationGradeRecordingTests
 
     /// <summary>Opens the page on the owner's focus word, so the real load generates two sentences.</summary>
     private static async Task<TranslationPage> OpenWithSentencesAsync(
-        ActivityPageFixture fixture, string? storedTerm = null)
+        ActivityPageFixture fixture, string? storedTerm = null, Action<int>? onComponentId = null)
     {
         var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         if (storedTerm is not null)
@@ -224,7 +259,8 @@ public sealed class TranslationGradeRecordingTests
                 .ExecuteSqlInterpolatedAsync(
                     $"UPDATE VocabularyWord SET TargetLanguageTerm = {storedTerm} WHERE Id = {words[0].Id}");
         }
-        var (_, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
+        onComponentId?.Invoke(id);
         fixture.Ai.Respond = type => type == typeof(TranslationResponse) ? Sentences() : null;
         await fixture.Renderer.Dispatcher.InvokeAsync(() =>
             Members.Set(page, "FocusVocabularyIdsParam", words[0].Id));

@@ -204,7 +204,7 @@ public sealed class ScenePhotoEndpointsPostgresTests
         var change = new SyncPushedChange(changeId ?? Guid.NewGuid().ToString(), SyncChangeKinds.SceneImageDelete,
             JsonSerializer.SerializeToElement(delete, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
             DateTime.UtcNow);
-        var answer = await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("device", [change]),
+        var answer = await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest(SentenceStudio.Api.Tests.Sync.TestDeviceIds.A, [change]),
             NullLogger.Instance, CancellationToken.None, photos: photos);
         return answer.Results.Single();
     }

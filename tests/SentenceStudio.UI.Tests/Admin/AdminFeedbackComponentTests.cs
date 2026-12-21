@@ -825,6 +825,35 @@ public sealed class AdminTokensComponentTests
         circuit.RenderedText(id).Should().NotContain("ssadm_");
     }
 
+    [Fact]
+    public async Task A_diagnostics_only_token_is_created_with_that_one_permission_and_listed_in_words()
+    {
+        const string diagnosticsRow = """
+            {"id":"0123456789abcdef0123456789abcdef","name":"diagnostics","permissions":["diagnostics"],"state":"live",
+             "createdAtUtc":"2026-11-15T12:00:00Z","createdByUserId":"u1","createdByEmail":"captain@example.test",
+             "expiresAtUtc":"2026-12-15T12:00:00Z","revokedAtUtc":null,"lastUsedAtUtc":null}
+            """;
+        _api.Answer(TokensRoute, HttpStatusCode.OK, """{"items":[],"lifetimeDays":30,"maxLive":10}""");
+        _api.Answer(StepUpRoute, HttpStatusCode.OK, ProofBody);
+        await using var services = Services();
+        var circuit = Circuit(services);
+        var id = await circuit.RenderAsync<AdminTokens>();
+        await circuit.InputValueByIdAsync(id, "admin-password", "right-password");
+        await circuit.SubmitFormByIdAsync(id, "admin-password-form");
+
+        await circuit.InputValueByIdAsync(id, "admin-tokens-name", "diagnostics");
+        await circuit.ChangeValueByIdAsync(id, "admin-tokens-permission-reports", false);
+        await circuit.ChangeValueByIdAsync(id, "admin-tokens-permission-diagnostics", true);
+        _api.AnswerPost(TokensRoute, HttpStatusCode.OK, $$"""{"token":"{{TheToken}}","row":{{diagnosticsRow}}}""");
+        _api.Answer(TokensRoute, HttpStatusCode.OK, $$"""{"items":[{{diagnosticsRow}}],"lifetimeDays":30,"maxLive":10}""");
+        await circuit.SubmitFormByIdAsync(id, "admin-tokens-form");
+
+        circuit.Unhandled.Should().BeEmpty();
+        _api.Last(TokensRoute).Body.Should().Be("""{"name":"diagnostics","permissions":["diagnostics"]}""");
+        circuit.RenderedText(id).Should().Contain("admin-diagnostics-token").And.Contain("read diagnostics")
+            .And.NotContain("unknown (diagnostics)");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, """{"code":"step_up_required"}""", "Confirm your password again")]
     [InlineData(HttpStatusCode.Conflict, """{"code":"too_many_tokens"}""", "Revoke one first")]

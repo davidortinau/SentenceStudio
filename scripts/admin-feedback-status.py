@@ -544,6 +544,9 @@ def next_step(item, words, lines, why, running, place, unread=False):
     if item.get("draft"):
         return ("you", "**Next: you.** It is a draft, so the check starts no pass on it by itself and does not merge it: "
                        "mark it ready for review, `/revise` it, or close it.")
+    if lines and pr.HELD_WORDS in lines[0]:
+        return ("you", "**Next: you.** GitHub holds its workflows until someone approves them, so its "
+                       "checks have not run: open its Checks tab and choose Approve and run.")
     if not words:
         return ("waiting", "**Next: waiting for the reviewer** to read the newest commit. It reads a fix session's "
                            "pull request by itself when the session ends; `/review` asks for it.")

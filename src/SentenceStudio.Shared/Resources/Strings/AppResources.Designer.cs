@@ -16915,6 +16915,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Get fresh sentences.
+        /// </summary>
+        internal static string Translation_GetFreshSentences {
+            get {
+                return ResourceManager.GetString("Translation_GetFreshSentences", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Grade.
         /// </summary>
         internal static string Translation_Grade {
@@ -17010,6 +17019,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Translation_NoSentencesReturned {
             get {
                 return ResourceManager.GetString("Translation_NoSentencesReturned", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Repeat.
+        /// </summary>
+        internal static string Translation_Repeat {
+            get {
+                return ResourceManager.GetString("Translation_Repeat", resourceCulture);
             }
         }
 

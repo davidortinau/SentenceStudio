@@ -34,7 +34,8 @@
                 </div>
             </div>
         </div>
-        <button class="btn btn-ss-primary mt-4" @onclick="ContinueAfterSummary" disabled="@isGrading">@Localize["Common_ContinuePractice"]</button>
+        <button class="btn btn-ss-primary mt-4" id="translation-repeat" @onclick="RepeatAfterSummary" disabled="@isGrading">@Localize["Translation_Repeat"]</button>
+        <button class="btn btn-ss-secondary mt-2" id="translation-fresh" @onclick="ContinueAfterSummary" disabled="@isGrading">@Localize["Translation_GetFreshSentences"]</button>
         <button class="btn btn-ss-secondary mt-2" @onclick="GoBack">@Localize["Common_Done"]</button>
     </div>
 }
@@ -672,6 +673,20 @@ else
             currentIndex--;
             SetCurrentSentence();
         }
+    }
+
+    // Repeat: the same sentences again from the first, with the counters zeroed. Nothing is
+    // regenerated, so the sentence list and the owner's word ids stay as loaded.
+    private void RepeatAfterSummary()
+    {
+        if (isGrading || sentences.Count == 0) return;
+        _generation++;
+        showSessionSummary = false;
+        sessionGradedCount = 0;
+        sessionAccuracySum = 0;
+        sessionFluencySum = 0;
+        currentIndex = 0;
+        SetCurrentSentence();
     }
 
     private async Task ContinueAfterSummary()

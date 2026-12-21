@@ -11,9 +11,10 @@
 
 @*
     Agent tokens: what the maintenance agent signs in to the admin API with. An admin creates one
-    (password confirmed), sees it once, and can revoke it. A token reads the feedback inbox and sets
-    a report's status and issue link, as far as its permissions go; it can never use an account
-    tool, see this page's data or make another token. Loaded in the live circuit only.
+    (password confirmed), sees it once, and can revoke it. A token reads the feedback inbox, sets
+    a report's status and issue link, or reads the diagnostics reports, as far as its permissions
+    go; it can never use an account tool, see this page's data or make another token. Loaded in the
+    live circuit only.
 *@
 
 <AdminGate @ref="_gate" Load="LoadAsync">
@@ -29,8 +30,9 @@
 
     <div class="container-fluid" id="admin-tokens">
         <p class="text-secondary" id="admin-tokens-intro">
-            A token lets the maintenance agent read the feedback inbox through the API, without a
-            password and without database access. It lasts @(_tokens?.LifetimeDays ?? 30) days, stops
+            A token lets the maintenance agent read the feedback inbox, or the diagnostics reports,
+            through the API, without a password and without database access. Give each agent its
+            own token with only the permission it needs. It lasts @(_tokens?.LifetimeDays ?? 30) days, stops
             at once when revoked, and is not accepted once the admin who created it changes their
             password or stops being an admin.
             Everything it does is recorded in the audit log under its id.
@@ -44,7 +46,7 @@
                 <p class="mb-2">
                     Copy it now. It is shown this once and cannot be read again; only a digest of it is
                     stored. For the weekday check, store it in Key Vault as the secret
-                    <code>admin-agent-token</code>.
+                    <code>admin-agent-token</code>; for diagnostics, as <code>admin-diagnostics-token</code>.
                 </p>
                 <label class="form-label" for="admin-tokens-created-value">The token</label>
                 <input id="admin-tokens-created-value" class="form-control font-monospace" readonly
@@ -95,6 +97,13 @@
                                @bind="_triage" disabled="@_busy" />
                         <label class="form-check-label" for="admin-tokens-permission-triage">
                             Set a report's status and its GitHub issue number
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="admin-tokens-permission-diagnostics"
+                               @bind="_diagnostics" disabled="@_busy" />
+                        <label class="form-check-label" for="admin-tokens-permission-diagnostics">
+                            Read the diagnostics reports: what is deployed, the schema and row counts
                         </label>
                     </div>
                 </fieldset>
@@ -217,6 +226,7 @@
     private bool _reports = true;
     private bool _learnerContent;
     private bool _triage;
+    private bool _diagnostics;
     private string? _createMessage;
     private string? _listMessage;
     private string? _confirmingRevoke;
@@ -238,6 +248,7 @@
         AdminTokenCodes.PermissionReports => "read the inbox",
         AdminTokenCodes.PermissionLearnerContent => "read learner content",
         AdminTokenCodes.PermissionTriage => "set status and issue",
+        AdminTokenCodes.PermissionDiagnostics => "read diagnostics",
         _ => $"unknown ({code})"
     };
 
@@ -316,6 +327,11 @@
         if (_triage)
         {
             permissions.Add(AdminTokenCodes.PermissionTriage);
+        }
+
+        if (_diagnostics)
+        {
+            permissions.Add(AdminTokenCodes.PermissionDiagnostics);
         }
 
         if (name.Length == 0)

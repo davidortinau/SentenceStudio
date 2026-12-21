@@ -76,6 +76,22 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         Assert.Equal(["1"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
     }
 
+    [Theory]
+    [InlineData("A1B2C3D4-E5F6-4789-8ABC-DEF012345678")]
+    [InlineData("{a1b2c3d4-e5f6-4789-8abc-def012345678}")]
+    [InlineData("a1b2c3d4e5f647898abcdef012345678")]
+    public async Task A_device_id_saved_in_another_form_is_sent_in_the_form_the_server_takes(string saved)
+    {
+        await _database.WriteAsync(async (connection, transaction) =>
+            await DeviceOutbox.EnqueueRowAsync(connection, transaction, Owner, "LearnerSetting", "a",
+                [("Value", "1")], DateTime.UtcNow, CancellationToken.None), CancellationToken.None);
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        await Client(saved).SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal("a1b2c3d4-e5f6-4789-8abc-def012345678", Assert.Single(_server.PushRequests).DeviceId);
+    }
+
     [Fact]
     public async Task A_push_removes_answered_changes_including_refused_ones()
     {
@@ -430,9 +446,9 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
     }
 
-    private DeviceSyncClient Client() => new(_database,
+    private DeviceSyncClient Client(string deviceId = "device") => new(_database,
         new HttpClient(_server) { BaseAddress = new Uri("http://sync.invalid/") },
-        _ => Task.FromResult<string?>("token"), "device", NullLogger<DeviceSyncClient>.Instance);
+        _ => Task.FromResult<string?>("token"), deviceId, NullLogger<DeviceSyncClient>.Instance);
 
     private (string, string, JsonObject) Setting(string id, string name, string value) =>
         ("LearnerSetting", id, new JsonObject

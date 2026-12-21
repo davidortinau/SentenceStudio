@@ -309,6 +309,7 @@ public static class AdminTokenCodes
     public const string PermissionReports = "reports";
     public const string PermissionLearnerContent = "learner_content";
     public const string PermissionTriage = "triage";
+    public const string PermissionDiagnostics = "diagnostics";
     public const string StateLive = "live";
     public const string StateExpired = "expired";
     public const string StateRevoked = "revoked";

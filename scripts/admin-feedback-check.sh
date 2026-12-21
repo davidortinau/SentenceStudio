@@ -168,6 +168,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 # session's log, the status issue (scripts/admin-feedback-status.py reads the same variable).
 # File names and the files the scripts themselves read keep UTC.
 export FEEDBACK_TZ="${FEEDBACK_TZ:-America/Chicago}"
+# admin-api.sh refuses its diagnostics reports while this is set: the sessions started here read
+# text learners wrote, and their deny rules match only some ways of writing the command.
+export SSTUDIO_FEEDBACK_CHECK=1
 his_time() { TZ="$FEEDBACK_TZ" date "+${1:-%-I:%M %p %Z}"; }
 RUN="$OUT/run-$STAMP.md"
 HANDLED="$OUT/state/handled-requests"
@@ -406,6 +409,23 @@ request_review() {
   why="$(run_here 60 gh workflow run pr-review.lock.yml --repo "$REPO" --ref main -f pr_number="$1" 2>&1)" \
     && { REVIEW_REQUESTED=yes; return 0; }
   { echo "The reviewer on GitHub could not be asked to read pull request #$1 ($(printf '%s' "$why" | head -c 200 | tr '\n' ' ')). Comment \`/review\` on it to ask."; echo; } >> "$RUN"
+}
+
+# After a follow-up pass. One that ended with its pull request is read as above. One that
+# failed, was stuck or was stopped may still have pushed commits before it ended: those are read
+# too, or the pull request says it waits for a reviewer nobody asked. Such a head carries no
+# runner's proof, so a "Merge" for it is not enough to merge it by itself
+# (scripts/admin-feedback-merge.py). $1 whether the session finished (yes/no), $2 its result
+# line, $3 the branch's head on GitHub before the pass, $4 the pull request, $5 the branch.
+review_after_pass() {
+  local after
+  case "$1 $2" in "yes RESULT: pr"*) request_review "$4" "$5"; return 0 ;; esac
+  case "$3" in ""|*[!0-9a-f]*) return 0 ;; esac
+  run_here 60 git -C "$ROOT" fetch -q origin "refs/heads/$5" 2>/dev/null || return 0
+  after="$(git -C "$ROOT" rev-parse --verify -q FETCH_HEAD 2>/dev/null)" || return 0
+  case "$after" in ""|*[!0-9a-f]*|"$3") return 0 ;; esac
+  { echo "REVIEW: pull request #$4 is read although the pass did not end with it: the pass pushed ${after:0:8}."; echo; } >> "$RUN"
+  request_review "$4" "$5"
 }
 
 # Not done until the tests have passed (2026-11-27, from dotnet/maui's autopilot). The reviewer
@@ -757,6 +777,7 @@ triage_stage() {
     --tools "Bash,Read" \
     --allowedTools "Bash(scripts/admin-api.sh:*)" "Bash(./scripts/admin-api.sh:*)" \
                    "Bash(scripts/admin-feedback-issue.sh:*)" "Bash(./scripts/admin-feedback-issue.sh:*)" \
+    --disallowedTools "Bash(scripts/admin-api.sh diagnostics:*)" "Bash(./scripts/admin-api.sh diagnostics:*)" \
     --permission-mode dontAsk \
     --setting-sources project \
     --strict-mcp-config \
@@ -1299,6 +1320,8 @@ export GIT_SSH_COMMAND=false GIT_SSH=false
 # which reads this name), meant for the Captain's own sessions. Hooks are off here anyway
 # (NO_HOOKS); this keeps the hint quiet should they ever be on.
 export SSTUDIO_SKIP_CHECKOUT_HINT=1
+# The fix session runs as another user, so the marker set above is set again here.
+export SSTUDIO_FEEDBACK_CHECK=1
 export GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email"
 # Its own Docker and the PostgreSQL server in it (start_session_docker), once they are up.
 # The runner hands over no connection string when there is no Docker to start.
@@ -1439,6 +1462,7 @@ fix_session() {
                         "Bash(scripts/admin-api.sh sam-exchange:*)" "Bash(./scripts/admin-api.sh sam-exchange:*)" \
                         "Bash(scripts/admin-api.sh screen-state:*)" "Bash(./scripts/admin-api.sh screen-state:*)" \
                         "Bash(scripts/admin-api.sh sam-triage:*)" "Bash(./scripts/admin-api.sh sam-triage:*)" \
+                        "Bash(scripts/admin-api.sh diagnostics:*)" "Bash(./scripts/admin-api.sh diagnostics:*)" \
                         "Bash(git push origin main:*)" "Bash(git push origin native-platform-heads:*)" \
                         "Bash(gh pr merge:*)" \
                         "Bash(gh issue create:*)" "Bash(gh issue edit:*)" "Bash(gh label:*)" \
@@ -1886,7 +1910,8 @@ follow_up_stage() {
     FAILED=yes
     return 0
   fi
-  local rules="$RULES"
+  local rules="$RULES" head_before
+  head_before="$(git -C "$ROOT" rev-parse --verify -q FETCH_HEAD 2>/dev/null)"
   if [ -n "$rules" ] && [ "$by_review" = yes ]; then
     decline_requests "$pr" "$ids" "No fix pass was started on the reviewer's findings: this branch changes files a session takes its rules from ($rules), and a pass nobody asked for takes its rules from main only." \
       "The branch $branch changes files a session takes its rules from ($rules), so the reviewer's findings on pull request #$pr did not start a pass by themselves." \
@@ -2056,9 +2081,7 @@ follow_up_stage() {
   rm -f "$closing" "$checked" "$verdicts" "$INFLIGHT"
   report_checks "$pr" "$(git -C "$ROOT" rev-parse --verify -q "origin/$branch" 2>/dev/null)"
   # Last, after the runner's own comments: the reviewer reads them.
-  case "$finished $result_line" in
-    "yes RESULT: pr"*) request_review "$pr" "$branch" ;;
-  esac
+  review_after_pass "$finished" "$result_line" "$head_before" "$pr" "$branch"
   return 0
 }
 

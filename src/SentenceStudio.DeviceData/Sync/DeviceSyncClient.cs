@@ -30,6 +30,10 @@ public sealed class DeviceSyncClient(
     public const string PushPath = "api/sync/v2/push";
     private const int PushBatch = 200;
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // The server takes only the canonical lowercase form; an install that saved its ID in another
+    // form Guid reads (uppercase, braced, no hyphens) would otherwise be refused on every push.
+    private readonly string _deviceId = Guid.TryParse(deviceId, out var parsed) ? parsed.ToString("D") : deviceId;
     private readonly Dictionary<string, HashSet<string>> _columns = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -110,7 +114,7 @@ public sealed class DeviceSyncClient(
             if (batch.Count == 0)
                 return (pushed, refused);
 
-            var request = new SyncPushRequest(deviceId, batch.Select(item => item.Change).ToList());
+            var request = new SyncPushRequest(_deviceId, batch.Select(item => item.Change).ToList());
             var response = await SendAsync(PushPath,
                 JsonContent.Create(request, SyncJson.Default.SyncPushRequest),
                 SyncJson.Default.SyncPushResponse, cancellationToken).ConfigureAwait(false);

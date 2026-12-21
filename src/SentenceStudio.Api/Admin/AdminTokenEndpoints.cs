@@ -142,7 +142,8 @@ internal static class AdminTokenEndpoints
         {
             return AdminRefusal.Create(http, StatusCodes.Status400BadRequest, AdminFailureCodes.InvalidRequest,
                 $"name is 1 to {AdminAgentTokenLimits.MaxNameLength} characters; permissions is one or more of "
-                + $"{AdminTokenPermissionWire.Reports}, {AdminTokenPermissionWire.LearnerContent}, {AdminTokenPermissionWire.Triage}.");
+                + $"{AdminTokenPermissionWire.Reports}, {AdminTokenPermissionWire.LearnerContent}, {AdminTokenPermissionWire.Triage}, "
+                + $"{AdminTokenPermissionWire.Diagnostics}.");
         }
 
         if (await tokens.CountLiveAsync(cancellationToken) >= AdminAgentTokenLimits.MaxLiveTokens)

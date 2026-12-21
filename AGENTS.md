@@ -96,8 +96,11 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   existing app; `--yes` only after the Captain approves that install. Duotopia's app is the
   NativeAOT device build: `scripts/ios-build.sh device -- -p:NativeAot=true -p:_IsPublishing=true`,
   then `scripts/ios-phone.sh Duotopia --yes --no-build`.
+- `scripts/admin-api.sh diagnostics app|schema|tables|token|snapshot|diff`: the first way to check
+  production (migrations, schema, row counts, the answering build; `docs/admin-api.md`). Claude
+  sessions may run it without asking; the feedback check's sessions may not.
 - `scripts/prod-db-access.sh status|open|close|backup` and `scripts/prod-deploy.sh
-  check|deploy|after`: production database access with the backup, and the deploy
+  check|deploy|after`: backups, restores and writes the Captain approves, and the deploy
   (`docs/deploy-runbook.md` is authoritative).
 - `scripts/session-stack.sh`, `scripts/session-sim.sh`, `scripts/session-android.sh`,
   `scripts/pr-evidence.sh`: an isolated stack, a simulator, an emulator or a dev phone on it,
@@ -156,7 +159,8 @@ background (decision history, quotes, the review checklist) is in `docs/engineer
   non-destructive option. Cloud sync is not a backup: preserve unsynced rows (the device outbox
   and sync state), preferences, media, keychain entries, migration history and WAL/SHM files.
 - **Azure:** no commands or deploys without the Captain's go (Claude asks before `az`, `azd` and
-  the production scripts). Production database queries are read-only unless he approves a write.
+  the production scripts; `admin-api.sh diagnostics` is the standing exception for reading).
+  Production database queries are read-only unless he approves a write.
   Schema changes need his approval.
 - **Owner scoping:** every read, write, sync, export, media, preference, history, Sam and
   background operation resolves the owner from the trusted user scope, and passes the active

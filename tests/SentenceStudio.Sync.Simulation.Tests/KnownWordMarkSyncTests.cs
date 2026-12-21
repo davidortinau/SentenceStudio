@@ -198,7 +198,7 @@ public sealed class KnownWordMarkSyncTests(SyncSimulationTests.Server server) : 
                 new JsonSerializerOptions(JsonSerializerDefaults.Web)),
             reopenedAt);
         await using var db = server.Harness.NewContext();
-        var response = await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest("tablet", [reopen]),
+        var response = await DeviceSyncEndpoints.PushAsync(db, owner, new SyncPushRequest(Guid.NewGuid().ToString(), [reopen]),
             NullLogger.Instance, CancellationToken.None);
 
         // Refused so the client takes the server's rows for both words; the second's reopening stays.

@@ -91,6 +91,15 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
     /// </summary>
     public bool? OpportunityCapture { get; init; }
 
+    /// <summary>
+    /// The database the diagnostics reports read, through their own read-only pool. Left unset,
+    /// they read the host's (unreachable) application connection string.
+    /// </summary>
+    public string? DiagnosticsConnectionString { get; init; }
+
+    /// <summary>Stands in for the <c>CONTAINER_APP_REVISION</c> Container Apps sets.</summary>
+    public string? Revision { get; init; }
+
     /// <summary>The host's clock. Moves only when a test moves it.</summary>
     public TestTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 15, 12, 0, 0, TimeSpan.Zero));
 
@@ -123,6 +132,11 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
         if (OpportunityCapture is { } capture)
         {
             builder.UseSetting("Coach:Opportunities:Enabled", capture ? "true" : "false");
+        }
+
+        if (Revision is not null)
+        {
+            builder.UseSetting("CONTAINER_APP_REVISION", Revision);
         }
 
         TestApiHostConfigurator.RelaxAuthRateLimits(builder);
@@ -169,6 +183,12 @@ internal sealed class AdminApiFactory : WebApplicationFactory<Program>
             {
                 services.AddDbContext<CoachDbContext>(options => options.UseSqlite($"Data Source={_coachDbPath}"));
                 services.AddDbContext<FeedbackDbContext>(options => options.UseSqlite($"Data Source={_feedbackDbPath}"));
+            }
+
+            if (DiagnosticsConnectionString is not null)
+            {
+                services.RemoveAll<AdminDiagnosticsDataSource>();
+                services.AddSingleton(new AdminDiagnosticsDataSource(DiagnosticsConnectionString));
             }
 
             services.RemoveAll<CoachKeyRingPlan>();

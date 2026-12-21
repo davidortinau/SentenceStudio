@@ -436,6 +436,14 @@ class NextStepTests(unittest.TestCase):
         self.assertIn("waiting for the checks", self.step(self.item(), words="merge", lines=running)[1])
         self.assertIn("the check's own merge", self.step(self.item(), words="merge")[1])
 
+    def test_checks_held_for_approval_need_him_not_the_reviewer(self):
+        held = ("CHECKS: pull request #774 at 8987536f: 0 passed, 0 failed, 0 skipped, 3 held for approval",
+                "- held: workflow CI waits for its run to be approved on GitHub (Approve and run)")
+        for words in ("", "merge", "fix first (1 to fix)"):
+            key, said = self.step(self.item(), words=words, lines=held)
+            self.assertEqual(key, "you")
+            self.assertIn("Approve and run", said)
+
     def test_a_pull_request_whose_review_could_not_be_read_is_left_as_it_is(self):
         self.assertIsNone(self.step(self.item(), unread=True))
         self.assertIsNone(self.step(self.item(), words=None, why="the reviewer still says Fix first", unread=True))

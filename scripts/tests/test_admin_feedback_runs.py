@@ -372,8 +372,10 @@ class GatePlaceTests(unittest.TestCase):
             # first one after a limit was handled comes after the gate.
             limit_handled = stage.index("\n  fi\n", stage.index("if hit_limit"))
             self.assertLess(gate, stage.index("stop_session_processes", limit_handled), name)
-            self.assertLess(gate, stage.index("request_review "), name)
-            self.assertLess(stage.index("runs_said >> \"$checked\""), stage.index("request_review "), name)
+            # The reviewer is asked last: request_review in a first pass, review_after_pass in a follow-up.
+            ask = stage.index("request_review " if name == "fix_stage" else "review_after_pass ")
+            self.assertLess(gate, ask, name)
+            self.assertLess(stage.index("runs_said >> \"$checked\""), ask, name)
             self.assertIn("runs_summary", stage)
             self.assertIn('"fix gate"', stage)
 

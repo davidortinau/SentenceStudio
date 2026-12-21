@@ -127,7 +127,10 @@ writes into its summary what the checks show when the session ends, and the stat
 them for every open pull request of the check's as they finish. A run started by hand
 (`scripts/admin-feedback-check.sh` without `--pass`) still waits for them for up to 50 minutes
 and writes which failed, and for each whether `main` fails it too; a cancelled check counts as
-failed.
+failed. A workflow GitHub holds until someone approves its run (a commit pushed by an account
+it does not trust yet, such as a merge made by another agent) never ran: it is counted as `held
+for approval`, with a `- held:` line naming it, not as failed, and the pull request's next
+step is `next:you` (its Checks tab, Approve and run) (pull request 889).
 Every run also has one line on `main` itself: `MAIN CI: green`, `red`, `running`, `no checks
 reported` or `unknown` (GitHub did not answer). A red `main` shows a notification once per
 commit and set of failures: it makes every pull request red, and in November 2026 it stayed
@@ -497,7 +500,7 @@ the reviewer's block (between `<!-- next-step:v1 -->` and `<!-- /next-step -->`)
 |---|---|
 | `next:lem-working` | Lem is working on it, on his `/revise` or on the reviewer's findings, since when |
 | `next:lem-queued` | queued for Lem, where in line, and for what: his `/revise`, or a pass on the reviewer's findings and which of the passes a review may start by itself |
-| `next:you` | it waits for him, and why: the same reasons as "Needs you", or a draft the check leaves alone |
+| `next:you` | it waits for him, and why: the same reasons as "Needs you", a draft the check leaves alone, or workflows GitHub holds for his approval |
 | `next:waiting` | it waits for something that comes by itself: the reviewer's read of the newest commit, the checks, or the check's own merge |
 
 Labels are compared with what the list of pull requests already says, so an unchanged one
@@ -555,7 +558,11 @@ A review agent on GitHub reads each pull request and recommends what to do with 
   to read. It asks only for the open pull request of the pass's own branch: in a first pass
   the number comes from the session's reply. A request that fails is said in the summary and
   not tried again; `/review` on the pull request asks by hand. `FEEDBACK_REVIEW=off` stops the
-  asking.
+  asking. A follow-up pass that failed, was stuck or was stopped is asked about too when it
+  pushed commits before it ended (`review_after_pass`: the branch's head on GitHub before and
+  after the pass). Without that its pull request said it waited for the reviewer, and nothing
+  would ever ask (pull request 895). Such a head has no runner's proof, so the reviewer's
+  "Merge" for it does not merge it by itself.
 - **Asking again when the checks finish red** (2026-11-27, from dotnet/maui's autopilot: not
   done until the tests have passed). The reviewer is asked the moment a session ends, when
   the commit's checks are usually still running, so a test the change broke could finish red
@@ -1014,12 +1021,15 @@ A review agent on GitHub reads each pull request and recommends what to do with 
   `~lemuel/sstudio/trees/`. It aims to finish within 15 minutes (most fixes
   take 10 to 15; Captain, 2026-11-19) and is stopped at 30. It can edit, build, test,
   push its own branch and open a pull request. It cannot use Azure, the production scripts, the
-  learner-content commands or a merge.
+  learner-content commands, `scripts/admin-api.sh diagnostics` or a merge.
 - It reads the token from Key Vault `dbkv-rsn72awybem6s`, secret `admin-agent-token`, through
   `scripts/admin-api.sh`. Reading that one secret has the Captain's standing go. Nothing else in
   Azure does: no other secret, no database access, no deploy.
-- The token needs all three permissions: read the inbox, read learner content, set status and
-  issue.
+- The token needs three permissions: read the inbox, read learner content, set status and
+  issue. It never holds `diagnostics`: the diagnostics reports have their own token (Key Vault
+  secret `admin-diagnostics-token`) for Claude sessions working on deploys and fixes with the
+  Captain, and neither stage of the check may run `scripts/admin-api.sh diagnostics` (both
+  sessions deny it; `scripts/tests/test_admin_api_diagnostics.py` holds that).
 - The summary of each run is written to `~/sstudio-feedback-check/` (`latest.md` is the newest,
   `history.log` has one line per run, `fix/` holds each session's reply, errors and usage record,
   `state/` what the runner keeps for itself). Each issue's activity log and proof file are the

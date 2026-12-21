@@ -36,7 +36,9 @@ public static class NativeTranslationAccess
     public const string SummaryGraded = "native.translation.summary.graded";
     public const string SummaryAccuracy = "native.translation.summary.accuracy";
     public const string SummaryFluency = "native.translation.summary.fluency";
+    /// <summary>Summary "Get fresh sentences" (loads a new set); the id predates the Repeat button.</summary>
     public const string Continue = "native.translation.continue";
+    public const string Repeat = "native.translation.repeat";
     public const string Done = "native.translation.done";
     public const string Empty = "native.translation.empty";
     public const string EmptyBack = "native.translation.empty.back";
@@ -62,7 +64,8 @@ public static class NativeTranslationText
     public const string Graded = "Common_Graded";
     public const string AvgAccuracy = "Common_AvgAccuracy";
     public const string AvgFluency = "Common_AvgFluency";
-    public const string ContinuePractice = "Common_ContinuePractice";
+    public const string GetFreshSentences = "Translation_GetFreshSentences";
+    public const string Repeat = "Translation_Repeat";
     public const string Done = "Common_Done";
     public const string Accuracy = "Common_Accuracy";
     public const string Fluency = "Writing_Fluency";
