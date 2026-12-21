@@ -422,7 +422,10 @@ public sealed class NativeTranslationPresenter(
             }
             return Publish(_state with
             {
-                Save = NativeTranslationSave.Saved, Notice = null, HasPendingSync = HasPending()
+                Save = NativeTranslationSave.Saved,
+                // The grade's own "could not be saved" notice stays; only a failed save's notice goes.
+                Notice = _state.Notice?.Key == NativeTranslationText.SaveToWordsFailed ? null : _state.Notice,
+                HasPendingSync = HasPending()
             });
         }
         finally

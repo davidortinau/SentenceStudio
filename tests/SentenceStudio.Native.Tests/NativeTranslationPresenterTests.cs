@@ -616,6 +616,21 @@ public sealed class NativeTranslationPresenterTests
         });
     }
 
+    [Theory]
+    [InlineData("가고 싶어요", 90, "가고 싶어요.", "target", "가고 싶어요", ExampleSentenceSource.UserAuthored)]
+    [InlineData("가고 싶어요", 89.9, "가고 싶어요.", "target", "가고 싶어요.", ExampleSentenceSource.AiGenerated)]
+    [InlineData("  ", 95, "가고 싶어요.", "target", "가고 싶어요.", ExampleSentenceSource.AiGenerated)]
+    [InlineData("가고 싶어요", 50, " ", "target", "target", ExampleSentenceSource.AiGenerated)]
+    public void SaveToWords_ChoosesTheLearnersAnswerOnlyWhenGradedAccurate(
+        string answer, double accuracy, string suggested, string exercise, string expected,
+        ExampleSentenceSource expectedSource)
+    {
+        var (sentence, source) = SentenceStudio.Services.TranslationExampleSentences.Choose(
+            answer, accuracy, suggested, exercise);
+        Assert.Equal(expected, sentence);
+        Assert.Equal(expectedSource, source);
+    }
+
     private static NativeTranslationPresenter Presenter(NativeSliceFixture fixture, INativeTranslationAi ai) =>
         ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(fixture.Provider, ai);
 
