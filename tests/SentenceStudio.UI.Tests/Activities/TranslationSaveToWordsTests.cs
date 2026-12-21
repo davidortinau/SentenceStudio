@@ -24,7 +24,7 @@ public sealed class TranslationSaveToWordsTests
         var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var fixture = await ActivityPageFixture.CreateAsync(services =>
             services.AddScoped<IExampleSentenceStore>(sp =>
-                new GatedStore(sp.GetRequiredService<SentenceStudio.Data.ExampleSentenceRepository>(), writing, gate.Task)));
+                new GatedStore(ActivatorUtilities.CreateInstance<SentenceStudio.Data.ExampleSentenceRepository>(sp), writing, gate.Task)));
         var (resource, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"), ("하늘", "sky"));
         fixture.Ai.Respond = type =>
             type == typeof(TranslationResponse) ? new TranslationResponse
@@ -42,24 +42,30 @@ public sealed class TranslationSaveToWordsTests
             : null;
 
         var (id, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
-        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "ResourceIdParam", resource.Id));
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+        {
+            Members.Set(page, "ResourceIdParam", resource.Id);
+            Members.Set(page, "FocusVocabularyIdsParam", $"{words[0].Id},{words[1].Id}");
+        });
         await fixture.Renderer.InvokeAsync(page, "LoadSentences");
         await fixture.Renderer.InvokeAsync(page, "StartFromIntro");
+        Members.Get<List<Challenge>>(page, "sentences").Should().HaveCount(2);
 
         await GradeAsync(fixture, page, "첫 답");
-        fixture.Renderer.TryGetAttribute(id, "id", SaveButton, "disabled", out _).Should().BeFalse("sentence A offers Save to words");
+        SaveOffered(fixture, id).Should().BeTrue("sentence A offers Save to words");
 
         // Save A, and while its write is pending go to B and grade it.
         var saveA = fixture.Renderer.ClickElementAsync(id, "id", SaveButton);
         await Task.WhenAny(writing.Task, saveA, Task.Delay(TimeSpan.FromSeconds(20)));
         writing.Task.IsCompleted.Should().BeTrue("saving A reaches the store and waits there");
         await fixture.Renderer.InvokeAsync(page, "NextSentence");
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");   // an event handler would render
         await GradeAsync(fixture, page, "둘째 답");
         gate.SetResult();
         await saveA;
 
         fixture.Renderer.RenderedText(id).Should().NotContain("Saved to words", "B's grade was never saved");
-        fixture.Renderer.TryGetAttribute(id, "id", SaveButton, "disabled", out _).Should().BeFalse("B can still be saved");
+        SaveOffered(fixture, id).Should().BeTrue("B can still be saved");
         (await StoredAsync(fixture, words[0].Id)).Should().Equal("첫 답");
         (await StoredAsync(fixture, words[1].Id)).Should().BeEmpty();
 
@@ -70,10 +76,16 @@ public sealed class TranslationSaveToWordsTests
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
+    /// <summary>The button is rendered and not disabled.</summary>
+    private static bool SaveOffered(ActivityPageFixture fixture, int id) =>
+        fixture.Renderer.TryGetAttribute(id, "id", SaveButton, "disabled", out var disabled)
+        && disabled is null or "False";
+
     private static async Task GradeAsync(ActivityPageFixture fixture, TranslationPage page, string answer)
     {
         await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", answer));
         await fixture.Renderer.InvokeAsync(page, "GradeMe");
+        await fixture.Renderer.InvokeAsync(page, "StateHasChanged");   // an event handler would render
     }
 
     private static async Task<List<string>> StoredAsync(ActivityPageFixture fixture, string wordId)
@@ -87,17 +99,12 @@ public sealed class TranslationSaveToWordsTests
     /// <summary>The real store, with the first write held until the test lets it go.</summary>
     private sealed class GatedStore(IExampleSentenceStore inner, TaskCompletionSource writing, Task gate) : IExampleSentenceStore
     {
-        private static int _held;
-
         public Task<List<ExampleSentence>> GetByVocabularyWordIdAsync(string id) => inner.GetByVocabularyWordIdAsync(id);
 
         public async Task<ExampleSentence> CreateAsync(ExampleSentence sentence)
         {
-            if (Interlocked.Exchange(ref _held, 1) == 0)
-            {
-                writing.TrySetResult();
+            if (writing.TrySetResult())
                 await gate;
-            }
             return await inner.CreateAsync(sentence);
         }
 
