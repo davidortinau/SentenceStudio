@@ -259,7 +259,8 @@ public sealed class TranslationGradeRecordingTests
                 .ExecuteSqlInterpolatedAsync(
                     $"UPDATE VocabularyWord SET TargetLanguageTerm = {storedTerm} WHERE Id = {words[0].Id}");
         }
-        var (_, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
+        onComponentId?.Invoke(id);
         fixture.Ai.Respond = type => type == typeof(TranslationResponse) ? Sentences() : null;
         await fixture.Renderer.Dispatcher.InvokeAsync(() =>
             Members.Set(page, "FocusVocabularyIdsParam", words[0].Id));
