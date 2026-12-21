@@ -30,6 +30,7 @@ public static class NativeTranslationAccess
     public const string Suggested = "native.translation.feedback.suggested";
     public const string DetailsToggle = "native.translation.feedback.details";
     public const string Details = "native.translation.feedback.details.content";
+    public const string SaveToWords = "native.translation.feedback.save";
     public const string Notice = "native.translation.notice";
     public const string Summary = "native.translation.summary";
     public const string SummaryGraded = "native.translation.summary.graded";
@@ -68,6 +69,9 @@ public static class NativeTranslationText
     public const string Suggested = "Common_Suggested";
     public const string ShowDetails = "Writing_ShowDetails";
     public const string Notes = "Writing_Notes";
+    public const string SaveToWords = "Translation_SaveToWords";
+    public const string SavedToWords = "Translation_SavedToWords";
+    public const string SaveToWordsFailed = "Translation_SaveToWordsFailed";
     public const string GoBack = "Common_GoBack";
     public const string Previous = "Common_Previous";
     public const string Next = "Common_Next";
@@ -81,6 +85,9 @@ public static class NativeTranslationText
 }
 
 public sealed record NativeTranslationIntroWord(string Target, string Native);
+
+/// <summary>Where "Save to words" stands for the graded sentence on screen.</summary>
+public enum NativeTranslationSave { Available, Saving, Saved }
 
 /// <summary>Source GetScoreColor: >= 80 success, >= 50 warning, else danger.</summary>
 public enum NativeScoreTone { Success, Warning, Danger }
@@ -135,8 +142,16 @@ public sealed record NativeTranslationState(
     int AverageFluency = 0,
     NativeMessage? Notice = null,
     string? ErrorKey = null,
-    bool HasPendingSync = false)
+    bool HasPendingSync = false,
+    int SaveableWordCount = 0,
+    NativeTranslationSave Save = NativeTranslationSave.Available)
 {
+    /// <summary>The "Save to words" button: a graded sentence that uses at least one of the learner's words.</summary>
+    public bool CanSaveToWords => Feedback is not null && SaveableWordCount > 0 && !IsGrading
+        && Save == NativeTranslationSave.Available;
+    public bool IsSavedToWords => Feedback is not null && Save == NativeTranslationSave.Saved;
+    public bool ShowsSaveToWords => Feedback is not null && SaveableWordCount > 0;
+
     public bool CanGoPrevious => Index > 0 && !IsGrading;
     public bool CanGrade => !IsGrading && !string.IsNullOrWhiteSpace(Input);
     public bool ShowsBlocks => BlocksMode && !Blocks.IsDefaultOrEmpty;

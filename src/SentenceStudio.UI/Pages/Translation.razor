@@ -122,6 +122,14 @@ else if (sentences.Any())
                     <strong>@Localize["Common_Suggested"]</strong> @recommendedTranslation
                 </small>
             }
+            @if (_gradedWords.Count > 0)
+            {
+                <button id="translation-save-to-words" type="button" class="btn btn-sm btn-ss-secondary mt-2"
+                        @onclick="SaveToWords" disabled="@(_exampleSave != ExampleSave.Available)"
+                        aria-pressed="@(_exampleSave == ExampleSave.Saved ? "true" : "false")">
+                    <i class="bi @(_exampleSave == ExampleSave.Saved ? "bi-check2" : "bi-journal-plus") me-1"></i>@Localize[_exampleSave == ExampleSave.Saved ? "Translation_SavedToWords" : "Translation_SaveToWords"]
+                </button>
+            }
             @if (!string.IsNullOrEmpty(lastFeedback.AccuracyExplanation)
                 || !string.IsNullOrEmpty(lastFeedback.FluencyExplanation)
                 || !string.IsNullOrEmpty(lastFeedback.GrammarNotes?.Explanation))
@@ -276,6 +284,14 @@ else
     private double sessionAccuracySum;
     private double sessionFluencySum;
     private GradeResponse? lastFeedback;
+
+    // Save to words: the owned words of the graded sentence, held from the grade so a later
+    // navigation cannot change which sentence is saved.
+    private enum ExampleSave { Available, Saving, Saved }
+    private ExampleSave _exampleSave = ExampleSave.Available;
+    private List<VocabularyWord> _gradedWords = new();
+    private string _gradedNativePrompt = "";
+    private string _gradedExerciseSentence = "";
 
     private List<Challenge> sentences = new();
     private List<VocabularyWord>? currentVocabulary;
@@ -444,6 +460,8 @@ else
         lastSubmittedInput = "";
         showFeedback = false;
         lastFeedback = null;
+        _gradedWords = new();
+        _exampleSave = ExampleSave.Available;
         inputMode = "Text";
 
         // The sentence's own words, never the plan's focus words (issue 233).
@@ -482,6 +500,8 @@ else
         isGrading = true;
         showFeedback = false;
         lastSubmittedInput = submitted;
+        _gradedWords = new();
+        _exampleSave = ExampleSave.Available;
         StateHasChanged();
 
         try
@@ -520,6 +540,10 @@ else
                 : (feedback.GrammarNotes?.RecommendedTranslation ?? "");
             lastFeedback = feedback;
             var accuracy = (int)feedback.Accuracy;
+            _gradedWords = vocabulary;
+            _gradedNativePrompt = prompt;
+            _gradedExerciseSentence = challenge.SentenceText ?? "";
+            _exampleSave = ExampleSave.Available;
 
             showFeedback = true;
 
@@ -571,6 +595,38 @@ else
         finally
         {
             isGrading = false;
+        }
+    }
+
+    private async Task SaveToWords()
+    {
+        if (_exampleSave != ExampleSave.Available || lastFeedback is null || _gradedWords.Count == 0) return;
+        if (!OwnerStillActive())
+        {
+            Logger.LogWarning("Translation save to words refused: the active profile changed or is absent.");
+            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            return;
+        }
+
+        var (sentence, source) = SentenceStudio.Services.TranslationExampleSentences.Choose(
+            lastSubmittedInput, lastFeedback.Accuracy, recommendedTranslation, _gradedExerciseSentence);
+        _exampleSave = ExampleSave.Saving;
+        StateHasChanged();
+        try
+        {
+            using var scope = CoachScreenServices.CreateScope();
+            var store = scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>();
+            if (sentence.Length == 0)
+                throw new InvalidOperationException("There is no sentence to save.");
+            await SentenceStudio.Services.TranslationExampleSentences.SaveAsync(
+                store, _gradedWords, sentence, _gradedNativePrompt, source);
+            _exampleSave = ExampleSave.Saved;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Translation could not save its sentence to the learner's words.");
+            _exampleSave = ExampleSave.Available;
+            Toast.ShowError(Localize["Translation_SaveToWordsFailed"]);
         }
     }
 

@@ -216,6 +216,15 @@ internal sealed partial class AndroidSliceShell
         if (!string.IsNullOrEmpty(feedback.RecommendedTranslation))
             rows.Add(Body($"{Localize(NativeTranslationText.Suggested)} {feedback.RecommendedTranslation}",
                 palette, secondary: true, Modifier.TestTag(NativeTranslationAccess.Suggested)));
+        if (state.ShowsSaveToWords)
+        {
+            // Saved: the button stays, disabled and reading "Saved to words", so it cannot add twice.
+            rows.Add(Action(
+                Localize(state.IsSavedToWords ? NativeTranslationText.SavedToWords : NativeTranslationText.SaveToWords),
+                NativeTranslationAccess.SaveToWords,
+                () => TranslationCommand((presenter, token) => presenter.SaveToWordsAsync(token)),
+                state.CanSaveToWords && !Busy.Value, primary: false, fillWidth: false));
+        }
         if (feedback.HasDetails)
         {
             var label = Localize(NativeTranslationText.ShowDetails);

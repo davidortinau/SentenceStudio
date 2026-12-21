@@ -246,6 +246,17 @@ internal sealed class TranslationComponent : Component, IActivityPage
             rows.Add(style.Text(NativeTranslationAccess.Suggested,
                 $"{Text(NativeTranslationText.Suggested)} {feedback.RecommendedTranslation}",
                 TextRole.Small, AppTextTone.Secondary));
+        if (state.ShowsSaveToWords)
+        {
+            // Saved: the same control, disabled and selected, so the state is read by touch and by
+            // VoiceOver and the sentence cannot be added twice.
+            var saved = state.IsSavedToWords;
+            rows.Add(style.Button(NativeTranslationAccess.SaveToWords,
+                Text(saved ? NativeTranslationText.SavedToWords : NativeTranslationText.SaveToWords),
+                () => Fire(_presenter.SaveToWordsAsync), AppButtonRole.Outline,
+                enabled: state.CanSaveToWords, symbol: saved ? "checkmark" : "text.badge.plus",
+                compact: true, selected: saved));
+        }
         if (feedback.HasDetails)
         {
             rows.Add(new ActionButton(NativeTranslationAccess.DetailsToggle)

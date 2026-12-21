@@ -17014,11 +17014,38 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Saved to words.
+        /// </summary>
+        internal static string Translation_SavedToWords {
+            get {
+                return ResourceManager.GetString("Translation_SavedToWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Your translation was graded, but the result could not be saved..
         /// </summary>
         internal static string Translation_SaveFailed {
             get {
                 return ResourceManager.GetString("Translation_SaveFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Save to words.
+        /// </summary>
+        internal static string Translation_SaveToWords {
+            get {
+                return ResourceManager.GetString("Translation_SaveToWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The sentence could not be saved to its words..
+        /// </summary>
+        internal static string Translation_SaveToWordsFailed {
+            get {
+                return ResourceManager.GetString("Translation_SaveToWordsFailed", resourceCulture);
             }
         }
 

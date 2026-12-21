@@ -186,7 +186,8 @@ public sealed class NativeTranslationPresenter(
             _grading = grading;
             Publish(state with
             {
-                IsGrading = true, Feedback = null, DetailsExpanded = false, Notice = null
+                IsGrading = true, Feedback = null, DetailsExpanded = false, Notice = null,
+                SaveableWordCount = 0, Save = NativeTranslationSave.Available
             });
         }
         finally
@@ -372,8 +373,62 @@ public sealed class NativeTranslationPresenter(
                 feedback.GrammarNotes?.Explanation ?? string.Empty),
             DetailsExpanded = false,
             Notice = notice,
-            HasPendingSync = HasPending()
+            HasPendingSync = HasPending(),
+            SaveableWordCount = vocabulary.Count,
+            Save = NativeTranslationSave.Available
         });
+    }
+
+    /// <summary>
+    /// "Save to words": the graded sentence (the learner's answer when graded accurate, else the
+    /// suggestion) with its native prompt becomes an example sentence on each of the learner's own
+    /// words of the sentence, once per word. Runs under the gate so a second tap while it saves
+    /// does nothing.
+    /// </summary>
+    public async Task<NativeTranslationState> SaveToWordsAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_launch is null || !owner.IsActive(_launch.UserId))
+                return Refuse();
+            if (_exited || !IsActive(_state) || !_state.CanSaveToWords)
+                return State;
+            var userId = _launch.UserId;
+            var state = _state;
+            var challenge = _sentences[state.Index];
+            var feedback = state.Feedback!;
+            var (sentence, source) = TranslationExampleSentences.Choose(
+                feedback.SubmittedInput, feedback.Accuracy, feedback.RecommendedTranslation, challenge.SentenceText);
+            var words = (challenge.Vocabulary ?? []).Where(word => _ownedWordIds.Contains(word.Id)).ToList();
+            Publish(state with { Save = NativeTranslationSave.Saving });
+            try
+            {
+                using var scope = scopes.CreateScope();
+                var store = scope.ServiceProvider.GetRequiredService<IExampleSentenceStore>();
+                if (!owner.IsActive(userId) || sentence.Length == 0)
+                    throw new InvalidOperationException("There is no sentence or owner to save to.");
+                await TranslationExampleSentences.SaveAsync(store, words, sentence, state.Prompt, source);
+                pendingWrites.MarkPending(userId);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Translation could not save its sentence to the learner's words.");
+                return Publish(_state with
+                {
+                    Save = NativeTranslationSave.Available,
+                    Notice = NativeMessage.Error(NativeTranslationText.SaveToWordsFailed)
+                });
+            }
+            return Publish(_state with
+            {
+                Save = NativeTranslationSave.Saved, Notice = null, HasPendingSync = HasPending()
+            });
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>
