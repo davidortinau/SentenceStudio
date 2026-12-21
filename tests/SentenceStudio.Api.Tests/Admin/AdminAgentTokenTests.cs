@@ -250,8 +250,8 @@ public sealed class AdminAgentTokenTests : IDisposable
     [InlineData("GET", "/api/admin/tokens")]
     [InlineData("POST", "/api/admin/tokens")]
     [InlineData("POST", "/api/admin/tokens/0123456789abcdef0123456789abcdef/revoke")]
-    [InlineData("GET", "/api/admin/sync-health/app")]
     [InlineData("GET", "/api/admin/sync-health/learners")]
+    [InlineData("GET", "/api/admin/sync-health/learners/6f9619ff-8b86-d011-b42d-00c04fc964ff")]
     [InlineData("POST", "/api/admin/sync-health/learners/search")]
     [InlineData("GET", "/api/admin/usage/sam")]
     [InlineData("GET", "/api/admin/usage/video-imports")]
@@ -261,7 +261,8 @@ public sealed class AdminAgentTokenTests : IDisposable
     {
         var admin = await _factory.SeedAdminAsync(AdminEmail);
         var created = await _factory.IssueTokenAsync(
-            admin, AdminTokenPermissionWire.Reports, AdminTokenPermissionWire.LearnerContent, AdminTokenPermissionWire.Triage);
+            admin, AdminTokenPermissionWire.Reports, AdminTokenPermissionWire.LearnerContent, AdminTokenPermissionWire.Triage,
+            AdminTokenPermissionWire.Diagnostics);
         using var client = _factory.CreateClientForToken(created.Token);
         var tokensBefore = 1;
 
@@ -305,6 +306,7 @@ public sealed class AdminAgentTokenTests : IDisposable
     [InlineData(AdminTokenPermissionWire.Reports, true, false, false)]
     [InlineData(AdminTokenPermissionWire.LearnerContent, false, true, false)]
     [InlineData(AdminTokenPermissionWire.Triage, false, false, true)]
+    [InlineData(AdminTokenPermissionWire.Diagnostics, false, false, false)]
     public async Task A_token_does_only_what_its_permission_names(
         string permission, bool mayRead, bool mayOpen, bool mayTriage)
     {
@@ -514,8 +516,9 @@ public sealed class AdminTokenPermissionTests
         ((int)AdminTokenPermissions.Reports).Should().Be(1);
         ((int)AdminTokenPermissions.LearnerContent).Should().Be(2);
         ((int)AdminTokenPermissions.Triage).Should().Be(4);
-        Enum.GetValues<AdminTokenPermissions>().Should().HaveCount(4, "a new permission is added here on purpose");
-        AdminTokenPermissionWire.All.Should().Be((AdminTokenPermissions)7);
+        ((int)AdminTokenPermissions.Diagnostics).Should().Be(8);
+        Enum.GetValues<AdminTokenPermissions>().Should().HaveCount(5, "a new permission is added here on purpose");
+        AdminTokenPermissionWire.All.Should().Be((AdminTokenPermissions)15);
     }
 
     [Fact]
@@ -524,7 +527,10 @@ public sealed class AdminTokenPermissionTests
         AdminTokenPermissionWire.TryParse(["triage", "reports"], out var parsed).Should().BeTrue();
         parsed.Should().Be(AdminTokenPermissions.Reports | AdminTokenPermissions.Triage);
         AdminTokenPermissionWire.Of(parsed).Should().Equal("reports", "triage");
-        AdminTokenPermissionWire.Of((AdminTokenPermissions)8).Should().BeEmpty();
+        AdminTokenPermissionWire.TryParse(["diagnostics"], out var diagnostics).Should().BeTrue();
+        diagnostics.Should().Be(AdminTokenPermissions.Diagnostics);
+        AdminTokenPermissionWire.Of(AdminTokenPermissions.Diagnostics).Should().Equal("diagnostics");
+        AdminTokenPermissionWire.Of((AdminTokenPermissions)16).Should().BeEmpty();
     }
 
     /// <summary>

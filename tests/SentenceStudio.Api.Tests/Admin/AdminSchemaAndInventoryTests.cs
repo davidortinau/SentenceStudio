@@ -233,8 +233,27 @@ public sealed class AdminEndpointInventoryTests : IDisposable
                 ("/api/admin/reports/github", AdminTokenPermissions.Reports),
                 ("/api/admin/reports/sam/{reportId}/exchange", AdminTokenPermissions.LearnerContent),
                 ("/api/admin/reports/github/screen-states/{reference}", AdminTokenPermissions.LearnerContent),
-                ("/api/admin/reports/sam/{reportId}/triage", AdminTokenPermissions.Triage)
+                ("/api/admin/reports/sam/{reportId}/triage", AdminTokenPermissions.Triage),
+                ("/api/admin/sync-health/app", AdminTokenPermissions.Diagnostics),
+                ("/api/admin/sync-health/schema", AdminTokenPermissions.Diagnostics),
+                ("/api/admin/sync-health/tables", AdminTokenPermissions.Diagnostics)
             });
+    }
+
+    [Fact]
+    public void The_diagnostics_routes_are_reads_that_are_audited_and_never_ask_for_the_password()
+    {
+        var diagnostics = AllEndpoints()
+            .Where(e => e.Metadata.GetMetadata<AdminTokenAccessMetadata>()?.Required == AdminTokenPermissions.Diagnostics)
+            .ToList();
+
+        diagnostics.Should().HaveCount(3);
+        foreach (var endpoint in diagnostics)
+        {
+            endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Should().Equal(["GET"]);
+            endpoint.Metadata.GetMetadata<AdminActionMetadata>().Should().NotBeNull();
+            endpoint.Metadata.GetMetadata<AdminStepUpMetadata>().Should().BeNull();
+        }
     }
 
     [Fact]

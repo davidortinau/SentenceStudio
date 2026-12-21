@@ -13,6 +13,8 @@ public static class AdminActions
     public const string SyncHealthLearnersRead = "sync_health.learners_read";
     public const string SyncHealthLearnersSearch = "sync_health.learners_search";
     public const string SyncHealthLearnerRead = "sync_health.learner_read";
+    public const string SyncHealthSchemaRead = "sync_health.schema_read";
+    public const string SyncHealthTablesRead = "sync_health.tables_read";
     public const string UsageSamRead = "usage.sam_read";
     public const string UsageVideoImportsRead = "usage.video_imports_read";
     public const string UsagePartOfSpeechRead = "usage.part_of_speech_read";
@@ -234,7 +236,22 @@ internal sealed class AdminRequestMiddleware(RequestDelegate next, ILogger<Admin
         {
             if (AdminTokenAccess.IsAllowed(endpoint, actor))
             {
-                await next(http);
+                using var lease = AdminTokenRateLimiter.Applies(endpoint, actor)
+                    ? http.RequestServices.GetRequiredService<AdminTokenRateLimiter>().Acquire(actor.Id)
+                    : null;
+                if (lease is { IsAcquired: false })
+                {
+                    // A known caller: the token was admitted, so it is told why.
+                    http.Response.Headers.RetryAfter = "60";
+                    await AdminRefusal
+                        .Create(http, StatusCodes.Status429TooManyRequests, AdminFailureCodes.RateLimited,
+                            $"One request at a time and {AdminTokenRateLimiter.PermitsPerMinute} a minute for this token.")
+                        .ExecuteAsync(http);
+                }
+                else
+                {
+                    await next(http);
+                }
             }
             else
             {

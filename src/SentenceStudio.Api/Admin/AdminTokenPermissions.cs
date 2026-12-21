@@ -21,7 +21,13 @@ public enum AdminTokenPermissions
     LearnerContent = 2,
 
     /// <summary>Set a report's status and its linked GitHub issue number.</summary>
-    Triage = 4
+    Triage = 4,
+
+    /// <summary>
+    /// Read the diagnostics reports: what is deployed, the schema and the row counts. Counts,
+    /// times, well-formed ids and schema names; no learner content.
+    /// </summary>
+    Diagnostics = 8
 }
 
 /// <summary>How token permissions are written on the wire. Fixed strings, not the member names.</summary>
@@ -30,17 +36,20 @@ public static class AdminTokenPermissionWire
     public const string Reports = "reports";
     public const string LearnerContent = "learner_content";
     public const string Triage = "triage";
+    public const string Diagnostics = "diagnostics";
 
     private static readonly (AdminTokenPermissions Permission, string Code)[] Known =
     [
         (AdminTokenPermissions.Reports, Reports),
         (AdminTokenPermissions.LearnerContent, LearnerContent),
-        (AdminTokenPermissions.Triage, Triage)
+        (AdminTokenPermissions.Triage, Triage),
+        (AdminTokenPermissions.Diagnostics, Diagnostics)
     ];
 
     /// <summary>Every bit that names a permission.</summary>
     public const AdminTokenPermissions All =
-        AdminTokenPermissions.Reports | AdminTokenPermissions.LearnerContent | AdminTokenPermissions.Triage;
+        AdminTokenPermissions.Reports | AdminTokenPermissions.LearnerContent | AdminTokenPermissions.Triage
+        | AdminTokenPermissions.Diagnostics;
 
     public static IReadOnlyList<string> Of(AdminTokenPermissions permissions) =>
         [.. Known.Where(k => permissions.HasFlag(k.Permission)).Select(k => k.Code)];

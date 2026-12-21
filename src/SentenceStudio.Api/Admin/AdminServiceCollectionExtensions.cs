@@ -50,6 +50,10 @@ public static class AdminServiceCollectionExtensions
         services.AddScoped<AdminAgentTokenService>();
         services.AddScoped<AdminReportsService>();
 
+        // The diagnostics reports' read-only pool on the app's database, and their limit per token.
+        services.AddSingleton(_ => new AdminDiagnosticsDataSource(configuration.GetConnectionString("sentencestudio")));
+        services.AddSingleton<AdminTokenRateLimiter>();
+
         return services;
     }
 

@@ -17,6 +17,8 @@ public static class AdminFailureCodes
     public const string KeyRingNotDurable = "key_ring_not_durable";
     public const string TooManyTokens = "too_many_tokens";
     public const string Cancelled = "cancelled";
+    public const string TimedOut = "timed_out";
+    public const string RateLimited = "rate_limited";
     public const string Exception = "exception";
 }
 

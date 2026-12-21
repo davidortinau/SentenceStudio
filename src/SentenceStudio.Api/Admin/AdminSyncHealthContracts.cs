@@ -69,6 +69,10 @@ public sealed record AdminSyncRecentPush(string DeviceId, string Kind, DateTime 
 /// <param name="RecentChanges">The learner's latest change log entries, newest first, at most 50.</param>
 /// <param name="RecentPushes">The latest applied pushed changes, newest first, at most 50.</param>
 /// <param name="NotRecorded">Codes from <see cref="AdminSyncNotRecorded"/>: what the server keeps no record of.</param>
+/// <param name="NonConformingValues">
+/// For a token only: values left out because they did not have an allowed shape
+/// (<see cref="AdminSyncHealthTokenView"/>). Null for an admin, who is shown everything.
+/// </param>
 public sealed record AdminSyncHealthLearner(
     AdminLearnerSummary Learner,
     IReadOnlyList<AdminSyncTableHealth> Tables,
@@ -77,13 +81,18 @@ public sealed record AdminSyncHealthLearner(
     long? ServerChangeVersion,
     IReadOnlyList<AdminSyncRecentChange> RecentChanges,
     IReadOnlyList<AdminSyncRecentPush> RecentPushes,
-    IReadOnlyList<string> NotRecorded);
+    IReadOnlyList<string> NotRecorded,
+    int? NonConformingValues = null);
 
 /// <summary>What is deployed (the API build and the database's migrations), and the device sync at a glance.</summary>
 /// <param name="LatestMigration">The newest migration applied to the database; null when none is recorded.</param>
 /// <param name="DevicesSeen">Devices whose pushed changes the server records, for every learner.</param>
 /// <param name="LearnersSyncing">Learners with at least one recorded pushed change.</param>
 /// <param name="LastPushUtc">When the server last applied a pushed change; null when none is recorded.</param>
+/// <param name="NonConformingValues">
+/// For a token only: values left out because they did not have an allowed shape
+/// (<see cref="AdminSyncHealthTokenView"/>). Null for an admin.
+/// </param>
 public sealed record AdminSyncHealthApp(
     string ApiVersion,
     string? LatestMigration,
@@ -91,7 +100,8 @@ public sealed record AdminSyncHealthApp(
     int PendingMigrations,
     long DevicesSeen,
     long LearnersSyncing,
-    DateTime? LastPushUtc);
+    DateTime? LastPushUtc,
+    int? NonConformingValues = null);
 
 /// <summary>A search of the learner list.</summary>
 /// <param name="Q">Part of a name or email. Sent in the body so it is not in a logged URL.</param>
