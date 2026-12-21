@@ -21,6 +21,9 @@ public class ProgressService : IProgressService
     private readonly UserProfileRepository _userProfileRepo;
     private readonly ISyncService? _syncService;
 
+    // The copy the native apps give a plan's stored facts (DevicePlanService).
+    private static readonly IPlanCopyProvider PlanCopy = new EnglishPlanCopyProvider();
+
     public ProgressService(
         LearningResourceRepository resourceRepo,
         SkillProfileRepository skillRepo,
@@ -1949,10 +1952,11 @@ public class ProgressService : IProgressService
 
         _logger.LogDebug("Found {Count} completion records, reconstructing plan...", completions.Count);
 
-        var planFocusVocabularyFacts = await db.DailyPlans.AsNoTracking()
+        var planFacts = await db.DailyPlans.AsNoTracking()
             .ForDay(userProfile.Id, date.Date, language)
-            .Select(p => p.FocusVocabularyFacts)
+            .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts })
             .FirstOrDefaultAsync(ct);
+        var planFocusVocabularyFacts = planFacts?.FocusVocabularyFacts;
         var planFocusVocabularyIds = DeserializeFocusVocabularyFacts(planFocusVocabularyFacts);
 
         // Pick the FRESHEST surviving completion as the narrative/rationale source.
@@ -1984,6 +1988,12 @@ public class ProgressService : IProgressService
                 _logger.LogWarning(ex, "Failed to deserialize narrative JSON - plan will have no narrative");
             }
         }
+
+        // A plan made on a device or by the API's PlanService leaves the completions' legacy
+        // NarrativeJson empty and keeps its narrative on the plan row, where the native apps
+        // read it; without it the web's Guided card has no vocabulary preview (issue 896).
+        narrative ??= PlanConverter.ToNarrative(
+            PlanDayRules.TryDeserializeNarrative(planFacts?.NarrativeFacts, PlanCopy));
 
         // Fallback: when the DailyPlan row is missing or has empty FocusVocabularyFacts
         // (e.g. legacy rows written before the AddFocusVocabularyFacts migration, or

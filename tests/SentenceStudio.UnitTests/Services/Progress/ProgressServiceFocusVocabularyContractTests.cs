@@ -508,6 +508,48 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
             .Should().BeEquivalentTo(focusIds);
     }
 
+    [Fact]
+    public async Task Reconstruction_ReadsNarrativeFromPlanRow_WhenCompletionRowsCarryNone_SqliteRoundTrip()
+    {
+        // A plan made on a phone (PlanDayRules.NewCompletionRow) or by the API's PlanService
+        // keeps its narrative only on the DailyPlan row; its completion rows have no
+        // NarrativeJson. The web's Guided card shows "Preview plan vocabulary" and the words in
+        // review from the narrative, so it must come back for such a plan too (issue 896).
+        var focusIds = new List<string>
+        {
+            "plan-row-narrative-word-01",
+            "plan-row-narrative-word-02",
+            "plan-row-narrative-word-03",
+        };
+        _llmPlanService.Response = CreateFocusResponse(focusIds);
+        await NewService().GenerateTodaysPlanAsync();
+
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var today = DateTime.UtcNow.Date;
+            var completions = await db.DailyPlanCompletions
+                .Where(c => c.UserProfileId == UserA && c.Date == today)
+                .ToListAsync();
+            completions.Should().NotBeEmpty();
+#pragma warning disable CS0618 // the legacy column a device-made plan leaves empty
+            foreach (var completion in completions)
+                completion.NarrativeJson = null;
+#pragma warning restore CS0618
+            await db.SaveChangesAsync();
+        }
+
+        _provider.GetRequiredService<ProgressCacheService>().InvalidateTodaysPlan(DateTime.UtcNow.Date);
+        var reconstructed = await NewService().GetCachedPlanAsync(DateTime.UtcNow.Date);
+
+        reconstructed.Should().NotBeNull();
+        reconstructed!.Narrative.Should().NotBeNull(
+            "the narrative is on the DailyPlan row's NarrativeFacts, as the native apps read it");
+        reconstructed.Narrative!.VocabInsight.Should().NotBeNull();
+        reconstructed.Narrative.VocabInsight!.PreviewWords.Select(word => word.WordId)
+            .Should().BeEquivalentTo(focusIds);
+    }
+
     public void Dispose()
     {
         _provider.Dispose();
