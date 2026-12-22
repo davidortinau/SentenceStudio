@@ -1425,6 +1425,18 @@
     <value>번역을 채점하는 중 오류가 발생했습니다. 다시 시도해 주세요.</value>
     <comment>Notice when AI grading fails</comment>
   </data>
+  <data name="Translation_SaveToWords" xml:space="preserve">
+    <value>단어에 저장</value>
+    <comment>Button under the graded Translate feedback: saves the sentence as an example sentence of its words</comment>
+  </data>
+  <data name="Translation_SavedToWords" xml:space="preserve">
+    <value>단어에 저장됨</value>
+    <comment>Shown instead of the save button once the sentence is saved</comment>
+  </data>
+  <data name="Translation_SaveToWordsFailed" xml:space="preserve">
+    <value>문장을 단어에 저장하지 못했습니다.</value>
+    <comment>Notice when saving the graded sentence to its words failed</comment>
+  </data>
   <data name="Translation_SaveFailed" xml:space="preserve">
     <value>번역은 채점되었지만 결과를 저장하지 못했습니다.</value>
     <comment>Notice when the graded result could not be recorded</comment>

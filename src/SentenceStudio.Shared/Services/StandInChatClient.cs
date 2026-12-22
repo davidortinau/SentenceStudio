@@ -15,7 +15,10 @@ namespace SentenceStudio.Services;
 /// an agent's typed run) gets an instance of the JSON schema MEAI generated for the type: required
 /// and optional properties filled, the first value of each enum, null where null is allowed, empty
 /// arrays, and every string <see cref="StringValue"/>. Nothing is written per type, so a new
-/// structured call works the day it is added. It never calls a tool.
+/// structured call works the day it is added, with one exception: Translate's sentence request
+/// gets a sentence for each of the first two "- term = meaning" lines of its prompt, so the
+/// feedback card around a graded answer can be reached (<see cref="WithTranslateSentences"/>).
+/// It never calls a tool.
 /// </remarks>
 public sealed class StandInChatClient : IChatClient
 {
@@ -37,7 +40,8 @@ public sealed class StandInChatClient : IChatClient
         cancellationToken.ThrowIfCancellationRequested();
         var text = options?.ResponseFormat switch
         {
-            ChatResponseFormatJson { Schema: { } schema } => BuildFromSchema(schema)?.ToJsonString() ?? "null",
+            ChatResponseFormatJson { Schema: { } schema } =>
+                WithTranslateSentences(BuildFromSchema(schema), schema, messages)?.ToJsonString() ?? "null",
             ChatResponseFormatJson => new JsonObject { ["message"] = ReplyText }.ToJsonString(),
             _ => ReplyText
         };
@@ -69,6 +73,43 @@ public sealed class StandInChatClient : IChatClient
 
     public void Dispose()
     {
+    }
+
+    /// <summary>
+    /// For the Translate sentence schema (a list of sentences with SentenceText,
+    /// RecommendedTranslation and TranslationVocabulary), fills the empty list with one sentence for
+    /// each of the first two "- term = meaning" lines of the prompt: the term is the sentence and
+    /// its only word, the meaning its translation. Any other schema comes back as it is.
+    /// </summary>
+    internal static JsonNode? WithTranslateSentences(
+        JsonNode? built, JsonElement schema, IEnumerable<ChatMessage> messages)
+    {
+        var raw = schema.GetRawText();
+        if (built is not JsonObject root
+            || !raw.Contains("TranslationVocabulary", StringComparison.OrdinalIgnoreCase)
+            || !raw.Contains("RecommendedTranslation", StringComparison.OrdinalIgnoreCase))
+            return built;
+
+        var listKey = root.Select(pair => pair.Key)
+            .FirstOrDefault(key => key.Equals("sentences", StringComparison.OrdinalIgnoreCase));
+        if (listKey is null || root[listKey] is not JsonArray list)
+            return built;
+
+        var terms = messages.SelectMany(message => (message.Text ?? string.Empty).Split('\n'))
+            .Select(line => System.Text.RegularExpressions.Regex.Match(line.Trim(), @"^- (.+?) = (.+)$"))
+            .Where(match => match.Success)
+            .Take(2)
+            .ToList();
+        foreach (var term in terms)
+        {
+            list.Add(new JsonObject
+            {
+                ["SentenceText"] = term.Groups[1].Value,
+                ["RecommendedTranslation"] = term.Groups[2].Value,
+                ["TranslationVocabulary"] = new JsonArray(JsonValue.Create(term.Groups[1].Value))
+            });
+        }
+        return built;
     }
 
     /// <summary>An instance of <paramref name="schema"/>; see the class remarks for the values.</summary>

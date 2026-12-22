@@ -43,6 +43,20 @@ public sealed class StandInChatClientTests
     }
 
     [Fact]
+    public async Task ATranslateSentenceRequest_GetsASentenceForEachOfTheFirstTwoPromptTerms()
+    {
+        const string prompt = "Generate 5 sentences.\n- 안녕하세요 = hello\n- 감사합니다 = thank you\n- 물 = water\n";
+
+        var response = await _client.GetResponseAsync<SentenceStudio.Shared.Models.TranslationResponse>(prompt);
+
+        response.Result.Sentences.Should().HaveCount(2);
+        response.Result.Sentences[0].SentenceText.Should().Be("안녕하세요");
+        response.Result.Sentences[0].RecommendedTranslation.Should().Be("hello");
+        response.Result.Sentences[0].TranslationVocabulary.Should().Equal("안녕하세요");
+        response.Result.Sentences[1].SentenceText.Should().Be("감사합니다");
+    }
+
+    [Fact]
     public async Task AListRequest_GetsAnEmptyList()
     {
         var response = await _client.GetResponseAsync<List<SampleChild>>("Give me some");
