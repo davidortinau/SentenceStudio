@@ -379,17 +379,23 @@ internal sealed partial class AndroidSliceShell
             Modifier.FillMaxWidth(),
             FocusLabel(key + ".label", GuidedIcon(), Localize("Study_Guided"), palette),
         };
-        // The plan's vocabulary preview, an icon button on the Guided card.
-        if (state.Phase == NativePhase.Ready && state.Narrative?.VocabInsight?.PreviewWords is { Count: > 0 })
-            top.Add(HeaderIconButton(Localize("Dashboard_PreviewPlanVocabulary"), key + ".preview",
-                OpenFlashcardPreview,
-                new Icon(Resource.Drawable.ic_library_books, null) { Modifier = Modifier.Size(22) }, palette));
-        // Why the plan holds what it does: shown only when the plan carries an explanation.
+        // Why the plan holds what it does, then the plan's vocabulary preview: icon buttons at the
+        // trailing end of the header, as on web and iOS. The explanation is shown only when the
+        // plan carries one, and the dialog never outlives it.
         var explanation = NativeStudyBoard.Explanation(state);
+        if (explanation is null)
+            _planExplanationOpen = false;
+        var actions = new Row(Arrangement.End, Alignment.Vertical.CenterVertically);
         if (explanation is not null)
-            top.Add(HeaderIconButton(Localize("Dashboard_ExplainPlan"), key + ".explain",
+            actions.Add(HeaderIconButton(Localize("Dashboard_ExplainPlan"), key + ".explain",
                 () => Publish(() => _planExplanationOpen = true),
                 new Icon(Resource.Drawable.ic_lightbulb, null) { Modifier = Modifier.Size(22) }, palette));
+        if (state.Phase == NativePhase.Ready && state.Narrative?.VocabInsight?.PreviewWords is { Count: > 0 })
+            actions.Add(HeaderIconButton(Localize("Dashboard_PreviewPlanVocabulary"), key + ".preview",
+                OpenFlashcardPreview,
+                new Icon(Resource.Drawable.ic_library_books, null) { Modifier = Modifier.Size(22) }, palette));
+        if (explanation is not null || state.Narrative?.VocabInsight?.PreviewWords is { Count: > 0 })
+            top.Add(actions);
         var children = new List<ComposableNode> { top };
         if (explanation is not null && _planExplanationOpen)
             children.Add(PlanExplanationDialog(key, explanation, palette));

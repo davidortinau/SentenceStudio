@@ -27,6 +27,9 @@ internal sealed partial class AppController
         Publish();
     }
 
+    /// <summary>The plan has no explanation now: forget an open flag so the sheet cannot open by itself later.</summary>
+    internal void ForgetPlanExplanation() => PlanExplanationOpen = false;
+
     internal void ClosePlanExplanation()
     {
         if (!PlanExplanationOpen)
