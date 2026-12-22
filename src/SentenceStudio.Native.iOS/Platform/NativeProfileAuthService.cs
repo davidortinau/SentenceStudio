@@ -11,6 +11,7 @@ public sealed class NativeProfileAuthService(
 {
     public bool IsSignedIn => identity.IsSignedIn;
     public string? UserName => identity.UserName;
+    public string? OfflineSessionOwner => identity.OfflineSessionOwner;
     public Task<bool> HasStoredSessionAsync() => identity.HasStoredSessionAsync();
     public Task<string?> GetAccessTokenAsync(string[] scopes) => identity.GetAccessTokenAsync(scopes);
     public Task SignOutAsync() => identity.SignOutAsync();

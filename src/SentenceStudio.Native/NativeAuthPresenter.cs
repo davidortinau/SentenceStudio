@@ -260,9 +260,9 @@ public sealed partial class NativeAuthPresenter(
     private async Task<NativeAuthState> EnterAuthenticatedAsync(
         AuthResult result, CancellationToken cancellationToken)
     {
-        var owner = ParseOwnerClaim(result.AccessToken);
+        var owner = ParseOwnerClaim(result.AccessToken) ?? OfflineOwner(result.AccessToken);
         if (string.IsNullOrWhiteSpace(owner)
-            || result.ExpiresOn <= DateTimeOffset.UtcNow
+            || (result.ExpiresOn <= DateTimeOffset.UtcNow && owner != auth.OfflineSessionOwner)
             || !auth.IsSignedIn
             || _transition is not { } transition
             || !scope.IsCurrent(transition)
@@ -443,7 +443,7 @@ public sealed partial class NativeAuthPresenter(
         var token = await auth.GetAccessTokenAsync([]);
         cancellationToken.ThrowIfCancellationRequested();
         return auth.IsSignedIn
-            && ParseOwnerClaim(token) == userId
+            && TokenOwner(token) == userId
             && HasAuthenticatedOwner(userId);
     }
 
@@ -462,7 +462,7 @@ public sealed partial class NativeAuthPresenter(
 
         var token = await auth.GetAccessTokenAsync([]);
         cancellationToken.ThrowIfCancellationRequested();
-        return auth.IsSignedIn && ParseOwnerClaim(token) == owner
+        return auth.IsSignedIn && TokenOwner(token) == owner
             && scope.IsCurrent(published)
             && preferences.Get(
                 ActiveProfile.PreferenceKey, string.Empty) == owner;
@@ -507,4 +507,16 @@ public sealed partial class NativeAuthPresenter(
     }
 
     internal static string? ParseOwnerClaim(string? jwt) => JwtOwnerClaim.Parse(jwt);
+
+    /// <summary>
+    /// The owner of a session kept offline (<see cref="IAuthService.OfflineSessionOwner"/>):
+    /// its saved token expired and the renewal got no answer, so only its own owner is accepted.
+    /// </summary>
+    private string? OfflineOwner(string? jwt) =>
+        auth.OfflineSessionOwner is { } offline
+        && JwtOwnerClaim.Parse(jwt, allowExpired: true) == offline ? offline : null;
+
+    /// <summary>The owner of a fresh token, or, offline, of the session that has none yet.</summary>
+    private string? TokenOwner(string? token) =>
+        token is null ? auth.OfflineSessionOwner : ParseOwnerClaim(token);
 }
