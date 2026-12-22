@@ -174,6 +174,33 @@ public sealed class LearningResourceRepositoryVocabularyLookupTests : IDisposabl
         results.Select(w => w.Id).Should().Equal(alpha.Id, beta.Id);
     }
 
+    [Fact]
+    public async Task WordsImportedIntoANewResource_AreFoundByTheLanguageFilteredSearchOfAnotherResource()
+    {
+        var otherSpanishResource = SeedResource(UserA, "Spanish");
+        var repo = GetRepository();
+        var imported = new LearningResource
+        {
+            Id = Guid.NewGuid().ToString(),
+            Title = "Imported Spanish",
+            MediaType = "Vocabulary List",
+            Language = "Spanish",
+        };
+        var word = new VocabularyWord
+        {
+            Id = Guid.NewGuid().ToString(),
+            TargetLanguageTerm = "manzana",
+            NativeLanguageTerm = "apple",
+        };
+
+        var created = await repo.CreateOwnedResourceWithVocabularyAsync(imported, [word], UserA);
+
+        created.Status.Should().Be(ResourceCreationStatus.Success);
+        var found = await repo.SearchVocabularyWordsForResourceAsync(
+            "manz", "Spanish", otherSpanishResource.Id);
+        found.Select(w => w.Id).Should().Equal(word.Id);
+    }
+
     private LearningResourceRepository GetRepository()
     {
         return _provider.GetRequiredService<LearningResourceRepository>();
