@@ -676,6 +676,48 @@ public sealed class NativeTranslationPresenterTests
         });
     }
 
+    [Fact]
+    public async Task SaveToWords_FailedSaveReturnsToAvailableWithItsNoticeAndTheRetrySaves()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedSkillAsync(fixture, NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslationAi(NativeSliceFixture.UserA);
+        var scopes = new FlakyExampleSentenceScopes(fixture.Provider.GetRequiredService<IServiceScopeFactory>());
+        using var translation = ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(
+            fixture.Provider, ai, scopes);
+        await translation.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        await translation.StartAsync();
+        translation.SetInput("가고 싶어요");
+        var graded = await translation.GradeAsync();
+        Assert.True(graded.CanSaveToWords);
+
+        var failed = await translation.SaveToWordsAsync();
+
+        // The device store refused the write: the button is back, the notice says why, nothing saved.
+        Assert.Equal(NativeTranslationSave.Available, failed.Save);
+        Assert.True(failed.CanSaveToWords);
+        Assert.False(failed.IsSavedToWords);
+        Assert.Equal(NativeTranslationText.SaveToWordsFailed, failed.Notice?.Key);
+        Assert.True(scopes.Attempts > 0);
+        await AssertSavedSentencesAsync(fixture, 0);
+
+        scopes.Fails = false;
+        var retried = await translation.SaveToWordsAsync();
+
+        Assert.True(retried.IsSavedToWords, $"{retried.Save} {retried.Notice?.Key}");
+        Assert.False(retried.CanSaveToWords);
+        Assert.Null(retried.Notice);
+        await AssertSavedSentencesAsync(fixture, 2);
+    }
+
+    private static async Task AssertSavedSentencesAsync(NativeSliceFixture fixture, int expected)
+    {
+        using var scope = fixture.Scope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(expected, await db.ExampleSentences.AsNoTracking().CountAsync());
+    }
+
     [Theory]
     [InlineData("가고 싶어요", 90, "가고 싶어요.", "target", "가고 싶어요", ExampleSentenceSource.UserAuthored)]
     [InlineData("가고 싶어요", 89.9, "가고 싶어요.", "target", "가고 싶어요.", ExampleSentenceSource.AiGenerated)]
@@ -732,6 +774,53 @@ public sealed class NativeTranslationPresenterTests
         var plan = await dashboard.GenerateAsync();
         Assert.Equal(NativePhase.Ready, plan.Phase);
         return (plan.Cards.Single(card => card.Activity == PlanActivityType.Translation), dashboard);
+    }
+}
+
+/// <summary>Scopes whose example-sentence store refuses to create a sentence while <see cref="Fails"/> is set.</summary>
+internal sealed class FlakyExampleSentenceScopes(IServiceScopeFactory inner) : IServiceScopeFactory
+{
+    public bool Fails { get; set; } = true;
+    public int Attempts { get; private set; }
+
+    public IServiceScope CreateScope() => new Scope(this, inner.CreateScope());
+
+    private sealed class Scope(FlakyExampleSentenceScopes owner, IServiceScope real) : IServiceScope, IServiceProvider
+    {
+        public IServiceProvider ServiceProvider => this;
+
+        public object? GetService(Type serviceType) => serviceType == typeof(SentenceStudio.Data.Stores.IExampleSentenceStore)
+            ? new Store(owner, real.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>())
+            : real.ServiceProvider.GetService(serviceType);
+
+        public void Dispose() => real.Dispose();
+    }
+
+    private sealed class Store(FlakyExampleSentenceScopes owner, SentenceStudio.Data.Stores.IExampleSentenceStore real)
+        : SentenceStudio.Data.Stores.IExampleSentenceStore
+    {
+        public Task<List<ExampleSentence>> GetByVocabularyWordIdAsync(string vocabularyWordId) =>
+            real.GetByVocabularyWordIdAsync(vocabularyWordId);
+
+        public Task<ExampleSentence> CreateAsync(ExampleSentence sentence)
+        {
+            owner.Attempts++;
+            return owner.Fails
+                ? throw new IOException("Synthetic device store failure.")
+                : real.CreateAsync(sentence);
+        }
+
+        public Task<ExampleSentence> UpdateAsync(ExampleSentence sentence) => real.UpdateAsync(sentence);
+        public Task<ExampleSentence> SetCoreAsync(string id, bool isCore) => real.SetCoreAsync(id, isCore);
+        public Task DeleteAsync(string id) => real.DeleteAsync(id);
+
+        public Task<IReadOnlyList<VocabQuizSentenceHint>> GetQuizHintsForWordsAsync(string userId,
+            IEnumerable<string>? vocabularyWordIds, string? targetCefrLevel, int maxHintsPerWord = 3,
+            CancellationToken ct = default) =>
+            real.GetQuizHintsForWordsAsync(userId, vocabularyWordIds, targetCefrLevel, maxHintsPerWord, ct);
+
+        public Task<VocabQuizSentenceHint?> SaveGeneratedQuizHintAsync(string userId, ExampleSentence suggestion,
+            CancellationToken ct = default) => real.SaveGeneratedQuizHintAsync(userId, suggestion, ct);
     }
 }
 
