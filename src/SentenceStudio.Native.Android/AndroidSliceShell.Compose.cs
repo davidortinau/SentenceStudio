@@ -21,6 +21,7 @@ internal sealed partial class AndroidSliceShell
         _signInScroll = composer.Remember(() => new ComposeScrollState());
         _onboardingScroll = composer.Remember(() => new ComposeScrollState());
         _dashboardScroll = composer.Remember(() => new ComposeScrollState());
+        _planExplanationScroll = composer.Remember(() => new ComposeScrollState());
         _quizScroll = composer.Remember(() => new ComposeScrollState());
         _detailsScroll = composer.Remember(() => new ComposeScrollState());
         RememberSam(composer);

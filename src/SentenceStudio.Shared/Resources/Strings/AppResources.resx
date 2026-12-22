@@ -7007,6 +7007,15 @@ For example: {0} ...</value>
   <data name="NativeDashboard_QuickStartDescription" xml:space="preserve">
     <value>Create a starter resource with common vocabulary for your target language so you can begin practicing immediately.</value>
   </data>
+  <data name="Dashboard_ExplainPlan" xml:space="preserve">
+    <value>Why this plan</value>
+  </data>
+  <data name="Dashboard_PlanFocusAreas" xml:space="preserve">
+    <value>Focus areas</value>
+  </data>
+  <data name="Dashboard_PlanWhyContent" xml:space="preserve">
+    <value>Why this content</value>
+  </data>
   <data name="Dashboard_PreviewPlanVocabulary" xml:space="preserve">
     <value>Preview plan vocabulary</value>
   </data>

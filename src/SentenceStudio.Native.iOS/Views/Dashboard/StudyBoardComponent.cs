@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.Views.Dashboard;
 
@@ -462,9 +463,10 @@ internal static class StudyBoardComponent
         return string.Join(" · ", parts);
     }
 
-    private static Surface GuidedExpanded(AppController controller, AppStyle style, NativeDashboardState state)
+    private static Element GuidedExpanded(AppController controller, AppStyle style, NativeDashboardState state)
     {
         const string key = Prefix + ".guided";
+        var explanation = NativeStudyBoard.Explanation(state);
         var children = new List<Element>
         {
             new Surface(key + ".top")
@@ -476,6 +478,7 @@ internal static class StudyBoardComponent
                 [
                     FocusLabel(style, key + ".label", GuidedSymbol, Text("Study_Guided")),
                     new Spacer(key + ".top.spacer"),
+                    .. ExplainButton(controller, explanation),
                     .. PreviewButton(controller, state),
                 ],
             },
@@ -538,7 +541,77 @@ internal static class StudyBoardComponent
                         AppButtonRole.Secondary, !controller.IsBusy, compact: true));
                 break;
         }
-        return InUse(key, [.. children]);
+        var card = InUse(key, [.. children]);
+        if (explanation is null)
+            return card;
+        // Why the plan holds what it does: a popover where the width allows, else a short sheet.
+        return new Sheet(key + ".explain.sheet")
+        {
+            Destination = controller.PlanExplanationOpen ? ExplanationPanel(controller, style, explanation) : null,
+            Detents = "medium",
+            DragIndicator = "visible",
+            Dismissed = reason =>
+            {
+                if (!DismissReason.ByApp(reason))
+                    controller.ClosePlanExplanation();
+            },
+            Children = [card],
+        };
+    }
+
+    private static IEnumerable<Element> ExplainButton(AppController controller, StudyPlanExplanation? explanation)
+    {
+        if (explanation is null)
+            yield break;
+        yield return new ActionButton(Prefix + ".guided.explain")
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            AccessibilityText = Text("Dashboard_ExplainPlan"),
+            Action = controller.OpenPlanExplanation,
+            Children = [AppStyle.Glyph(Prefix + ".guided.explain.symbol", "lightbulb", AppColors.PrimaryText, size: 18)],
+        };
+    }
+
+    private static Element ExplanationPanel(AppController controller, AppStyle style, StudyPlanExplanation explanation)
+    {
+        const string key = Prefix + ".guided.explain";
+        var rows = new List<Element> { style.Text(key + ".title", Text("Dashboard_ExplainPlan"), TextRole.Body1Strong) };
+        if (explanation.Rationale is { } rationale)
+            rows.Add(style.Text(key + ".rationale", rationale, TextRole.Body2));
+        if (explanation.Story is { } story)
+            rows.Add(style.Text(key + ".story", story, TextRole.Body2));
+        if (!explanation.FocusAreas.IsEmpty)
+        {
+            rows.Add(style.Text(key + ".areas.caption", Text("Dashboard_PlanFocusAreas"), TextRole.Caption1, AppTextTone.Secondary));
+            for (var i = 0; i < explanation.FocusAreas.Length; i++)
+                rows.Add(style.Text($"{key}.area.{i}", "• " + explanation.FocusAreas[i], TextRole.Body2));
+        }
+        if (!explanation.Resources.IsEmpty)
+        {
+            rows.Add(style.Text(key + ".resources.caption", Text("Dashboard_PlanWhyContent"), TextRole.Caption1, AppTextTone.Secondary));
+            for (var i = 0; i < explanation.Resources.Length; i++)
+                rows.Add(style.Text($"{key}.resource.{i}", explanation.Resources[i].Title + ": " + explanation.Resources[i].Reason,
+                    TextRole.Body2));
+        }
+        return ((Element)new Scroll(key + ".panel")
+        {
+            Padding = 0,
+            BackgroundLight = AppColors.Card.Light,
+            BackgroundDark = AppColors.Card.Dark,
+            Children = [new Surface(key + ".rows")
+            {
+                Spacing = 10,
+                FlexibleWidth = true,
+                FrameAlignment = "leading",
+                PaddingTop = 20,
+                PaddingBottom = 16,
+                PaddingLeading = 16,
+                PaddingTrailing = 16,
+                Children = [.. rows],
+            }],
+        }).PresentationCompactAdaptation(PresentationAdaptation.Popover);
     }
 
     // The plan's vocabulary preview, now an icon button on the Guided card.

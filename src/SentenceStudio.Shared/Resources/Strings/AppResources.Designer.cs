@@ -5647,6 +5647,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Why this plan.
+        /// </summary>
+        internal static string Dashboard_ExplainPlan {
+            get {
+                return ResourceManager.GetString("Dashboard_ExplainPlan", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Generate Plan.
         /// </summary>
         internal static string Dashboard_GeneratePlan {
@@ -5701,6 +5710,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Focus areas.
+        /// </summary>
+        internal static string Dashboard_PlanFocusAreas {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanFocusAreas", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Your plan changed..
         /// </summary>
         internal static string Dashboard_PlanRegeneratedChanged {
@@ -5715,6 +5733,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_PlanRegeneratedSame {
             get {
                 return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Why this content.
+        /// </summary>
+        internal static string Dashboard_PlanWhyContent {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanWhyContent", resourceCulture);
             }
         }
 

@@ -29,15 +29,63 @@ else
             <h2 class="study-focus-label" id="study-focus-guided-label">
                 <i class="bi bi-stars" aria-hidden="true"></i>@Localize["Study_Guided"]
             </h2>
+            @if (Explanation is not null)
+            {
+                <button type="button" class="btn btn-sm btn-link ms-auto p-1" data-testid="study-guided-explain"
+                        title="@Localize["Dashboard_ExplainPlan"]" aria-label="@Localize["Dashboard_ExplainPlan"]"
+                        aria-expanded="@explainOpen.ToString().ToLowerInvariant()" aria-controls="study-guided-explain-panel"
+                        @onclick="() => explainOpen = !explainOpen">
+                    <i class="bi bi-lightbulb fs-5" aria-hidden="true"></i>
+                </button>
+            }
             @if (CanPreview)
             {
-                <button type="button" class="btn btn-sm btn-link ms-auto p-1" data-testid="study-guided-preview"
+                <button type="button" class="btn btn-sm btn-link @(Explanation is null ? "ms-auto" : null) p-1" data-testid="study-guided-preview"
                         title="@Localize["Dashboard_PreviewPlanVocabulary"]" aria-label="@Localize["Dashboard_PreviewPlanVocabulary"]"
                         disabled="@Busy" @onclick="OnPreview">
                     <i class="bi bi-stack fs-5" aria-hidden="true"></i>
                 </button>
             }
         </div>
+        @if (Explanation is { } why && explainOpen)
+        {
+            <div class="card card-body p-3 small" id="study-guided-explain-panel" role="dialog"
+                 aria-label="@Localize["Dashboard_ExplainPlan"]" data-testid="study-guided-explain-panel">
+                <div class="d-flex align-items-center mb-1">
+                    <strong>@Localize["Dashboard_ExplainPlan"]</strong>
+                    <button type="button" class="btn-close ms-auto" data-testid="study-guided-explain-close"
+                            aria-label="@Localize["Common_Close"]" @onclick="() => explainOpen = false"></button>
+                </div>
+                @if (why.Rationale is { } rationale)
+                {
+                    <p class="mb-2" data-testid="study-guided-explain-rationale">@rationale</p>
+                }
+                @if (why.Story is { } story)
+                {
+                    <p class="mb-2" data-testid="study-guided-explain-story">@story</p>
+                }
+                @if (!why.FocusAreas.IsEmpty)
+                {
+                    <div class="study-caption">@Localize["Dashboard_PlanFocusAreas"]</div>
+                    <ul class="mb-2" data-testid="study-guided-explain-areas">
+                        @foreach (var area in why.FocusAreas)
+                        {
+                            <li>@area</li>
+                        }
+                    </ul>
+                }
+                @if (!why.Resources.IsEmpty)
+                {
+                    <div class="study-caption">@Localize["Dashboard_PlanWhyContent"]</div>
+                    <ul class="mb-0" data-testid="study-guided-explain-resources">
+                        @foreach (var resource in why.Resources)
+                        {
+                            <li><span class="fw-semibold">@resource.Title</span>: @resource.Reason</li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
         @if (Loading)
         {
             <div class="d-flex justify-content-center py-3">
@@ -126,6 +174,11 @@ else
 
     /// <summary>The plan has words to preview.</summary>
     [Parameter] public bool CanPreview { get; set; }
+
+    /// <summary>Why the plan holds what it does; null when the plan says nothing, and then there is no button.</summary>
+    [Parameter] public StudyPlanExplanation? Explanation { get; set; }
+
+    private bool explainOpen;
 
     [Parameter] public EventCallback OnSelect { get; set; }
 

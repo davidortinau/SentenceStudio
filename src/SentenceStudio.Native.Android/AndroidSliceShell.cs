@@ -24,6 +24,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private ComposeScrollState _signInScroll = null!;
     private ComposeScrollState _onboardingScroll = null!;
     private ComposeScrollState _dashboardScroll = null!;
+    private ComposeScrollState _planExplanationScroll = null!;
     private ComposeScrollState _quizScroll = null!;
     private ComposeScrollState _detailsScroll = null!;
     private AccountEntry _accountEntry;
