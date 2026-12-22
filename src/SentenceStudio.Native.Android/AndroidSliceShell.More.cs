@@ -78,8 +78,16 @@ internal sealed partial class AndroidSliceShell
     private void OpenSkills(bool create = false) => OpenMoreScreen(MoreScreen.Skills, create);
 
     /// <summary>The Guided card's skill: the Library's skill editor above the Skills list, as its row opens it.</summary>
-    private void OpenSkillFromStudy(string skillId) =>
-        OpenMoreScreen(MoreScreen.Skills, openSkillId: skillId);
+    private void OpenSkillFromStudy(string skillId)
+    {
+        // The Library tab holds its own Skills page (and maybe an unsaved editor): show it as it
+        // is, never replace it (as iOS does with an open Library page).
+        if (_skills is not null)
+            SelectTab(ShellTab.Library);
+        else
+            OpenMoreScreen(MoreScreen.Skills, openSkillId: skillId);
+    }
+
     private void OpenVocabulary() => OpenMoreScreen(MoreScreen.Vocabulary);
     private void OpenActivityLog() => OpenMoreScreen(MoreScreen.ActivityLog);
 

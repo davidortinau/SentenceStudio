@@ -115,7 +115,7 @@ else
         <div class="study-columns">
             <div class="study-focus-column" data-testid="study-focus">
                 <StudyGuidedCard Expanded="@(focus == StudyFocus.Guided)" Busy="Busy" Loading="isPlanLoading"
-                                 Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle" SkillId="@GuidedContent.SkillId" OnOpenSkill="OpenGuidedSkill"
+                                 Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle" SkillId="@GuidedLinkedSkillId" OnOpenSkill="OpenGuidedSkill"
                                  Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
                                  DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
                                  OnSelect="() => SelectFocus(StudyFocus.Guided)" OnPreview="OpenFlashcardActivity"
@@ -239,6 +239,10 @@ else
         GuidedContent.SkillId is { } id
             ? SkillTitle(id) ?? todaysPlan?.Items.FirstOrDefault(item => item.SkillId == id)?.SkillName
             : null;
+
+    // Only a skill the learner still has opens an editor; one that was deleted stays plain text.
+    private string? GuidedLinkedSkillId =>
+        GuidedContent.SkillId is { } id && SkillTitle(id) is not null ? id : null;
 
     private void OpenGuidedSkill()
     {
