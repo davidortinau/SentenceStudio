@@ -76,10 +76,22 @@ else
             @if (SkillTitle is { } skill)
             {
                 <hr class="my-1" />
-                <div>
-                    <div class="study-caption">@Localize["Study_Skill"]</div>
-                    <div class="fw-semibold" data-testid="study-guided-skill">@skill</div>
-                </div>
+                @if (!string.IsNullOrEmpty(SkillId))
+                {
+                    <button type="button" class="btn btn-link text-reset text-decoration-none text-start p-0 d-block w-100"
+                            data-testid="study-guided-skill-link" aria-label="@($"{Localize["Study_Skill"]}: {skill}")"
+                            disabled="@Busy" @onclick="OnOpenSkill">
+                        <span class="study-caption d-block">@Localize["Study_Skill"]</span>
+                        <span class="fw-semibold d-block" data-testid="study-guided-skill">@skill<i class="bi bi-chevron-right ms-1 small" aria-hidden="true"></i></span>
+                    </button>
+                }
+                else
+                {
+                    <div>
+                        <div class="study-caption">@Localize["Study_Skill"]</div>
+                        <div class="fw-semibold" data-testid="study-guided-skill">@skill</div>
+                    </div>
+                }
             }
         }
         else if (!string.IsNullOrEmpty(Error))
@@ -117,6 +129,11 @@ else
 
     /// <summary>The plan's skill, as the learner's skills name it.</summary>
     [Parameter] public string? SkillTitle { get; set; }
+
+    /// <summary>The plan's skill id; with one, the skill row is a control that opens the skill.</summary>
+    [Parameter] public string? SkillId { get; set; }
+
+    [Parameter] public EventCallback OnOpenSkill { get; set; }
 
     /// <summary>The plan's resources' words and Known words together, when counted.</summary>
     [Parameter] public SentenceStudio.Application.Vocabulary.ResourceWordStats? Stats { get; set; }

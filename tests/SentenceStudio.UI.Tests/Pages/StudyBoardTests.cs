@@ -242,6 +242,19 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task Guided_TheSkillRowIsAControl_ThatOpensThePlansSkill()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Attribute(fixture, id, "study-guided-skill-link", "aria-label").Should().StartWith(Text["Study_Skill"]);
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
+
+        fixture.Navigation.Visited.Should().ContainSingle().Which.Should().Be("/skills/edit/skill-a");
+    }
+
+    [Fact]
     public async Task Guided_ATileOutsideThePlan_TakesThePlansResources_WithNoStep()
     {
         await using var fixture = await CreateAsync();

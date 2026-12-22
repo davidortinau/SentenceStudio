@@ -336,6 +336,27 @@ internal sealed partial class AndroidSliceShell
         return column;
     }
 
+    // The plan's skill as a control: it opens the skill's editor, as the Library's Skills row does.
+    private ComposableNode GuidedSkillRow(string tag, string skillTitle, string skillId, ComposableNode value,
+        AndroidVisualPalette palette)
+    {
+        var spoken = $"{Localize("Study_Skill")}: {skillTitle}";
+        var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag);
+        modifier = StudyCommandsEnabled
+            ? modifier.Clickable(() => OpenSkillFromStudy(skillId)).Semantics(semantics =>
+            {
+                semantics.ContentDescription(spoken);
+                semantics.Role(SemanticsRole.Button);
+            })
+            : modifier.Semantics(semantics => semantics.ContentDescription(spoken));
+        return new Column(Arrangement.SpacedBy(2))
+        {
+            modifier,
+            StudyCaption(Localize("Study_Skill"), palette, tag + ".caption"),
+            value,
+        };
+    }
+
     private ComposableNode GuidedExpanded(NativeDashboardState state, AndroidVisualPalette palette)
     {
         const string key = StudyPrefix + ".guided";
@@ -389,7 +410,9 @@ internal sealed partial class AndroidSliceShell
                     children.Add(new HorizontalDivider { Color = palette.Border });
                     var skillText = Body(skill, palette, modifier: Modifier.TestTag(key + ".skill.title"));
                     skillText.FontWeight = FontWeight.SemiBold;
-                    children.Add(Captioned(key + ".skill", Localize("Study_Skill"), palette, skillText));
+                    children.Add(content.SkillId is { Length: > 0 } skillId
+                        ? GuidedSkillRow(key + ".skill", skill, skillId, skillText, palette)
+                        : Captioned(key + ".skill", Localize("Study_Skill"), palette, skillText));
                 }
                 // A plan card that was refused: the plan was read again and the card is named
                 // (iOS StudyBoardComponent, NativeDashboardPresenter.ReloadAfterRefusedCardAsync).
