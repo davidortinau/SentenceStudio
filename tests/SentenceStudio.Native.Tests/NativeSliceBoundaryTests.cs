@@ -1101,8 +1101,9 @@ public sealed class NativeSliceBoundaryTests
     }
 
     [Fact]
-    public async Task ExpiredOfflineToken_DoesNotBecomeOptimisticAuthenticatedPrincipal()
+    public async Task ExpiredOfflineToken_OpensOnlyForItsSavedOwner()
     {
+        // Issue 916: a renewal that gets no answer keeps the saved owner's session offline.
         using var fixture = new NativeSliceFixture();
         await fixture.SeedAsync(NativeSliceFixture.UserA);
         await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
@@ -1112,11 +1113,19 @@ public sealed class NativeSliceBoundaryTests
         fixture.Restart();
 
         var restored = await fixture.Auth.RestoreAsync();
-        Assert.Equal(NativePhase.PendingSync, restored.Phase);
-        Assert.Equal(NativeDestination.SignIn, restored.Destination);
-        Assert.Null(restored.UserId);
-        Assert.Equal(NativePhase.Blocked, (await fixture.Dashboard.LoadAsync()).Phase);
+        Assert.Equal(NativePhase.Ready, restored.Phase);
+        Assert.Equal(NativeDestination.Dashboard, restored.Destination);
+        Assert.Equal(NativeSliceFixture.UserA, restored.UserId);
+        Assert.NotEqual(NativePhase.Blocked, (await fixture.Dashboard.LoadAsync()).Phase);
         Assert.NotNull(await fixture.SecureStorage.GetAsync(AuthTokenStore.RefreshKey));
+
+        // Another learner's pointer on the device: the kept token is not theirs.
+        fixture.Restart();
+        fixture.Activate(NativeSliceFixture.UserB);
+        var foreign = await fixture.Auth.RestoreAsync();
+        Assert.NotEqual(NativePhase.Ready, foreign.Phase);
+        Assert.Equal(NativeDestination.SignIn, foreign.Destination);
+        Assert.Null(foreign.UserId);
     }
 
     [Fact]
