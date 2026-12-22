@@ -655,6 +655,11 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         foreach (var word in words)
         {
             word.UserProfileId = userProfileId;
+            // The language-filtered word search only sees words that carry a language.
+            if (string.IsNullOrWhiteSpace(word.Language)
+                && !string.IsNullOrWhiteSpace(resource.Language)
+                && !resource.Language.Equals("Other", StringComparison.OrdinalIgnoreCase))
+                word.Language = resource.Language;
             word.CreatedAt = now;
             word.UpdatedAt = now;
             db.VocabularyWords.Add(word);

@@ -175,6 +175,25 @@ public sealed class DeviceLearningResourceAppStoreTests
     }
 
     [Fact]
+    public async Task Words_imported_into_a_new_resource_are_found_by_the_language_filtered_search_of_another()
+    {
+        using var db = new DeviceTestDatabase();
+        await db.SeedLearnerAsync(A);
+        var store = Store(db);
+        var other = new LearningResource { Id = Guid.NewGuid().ToString(), Title = "Other Spanish", Language = "Spanish" };
+        Assert.Equal(ResourceCreationStatus.Success,
+            (await store.CreateOwnedResourceWithVocabularyAsync(other, [], A)).Status);
+        var imported = new LearningResource { Id = Guid.NewGuid().ToString(), Title = "Imported Spanish", Language = "Spanish" };
+        var word = new VocabularyWord { Id = Guid.NewGuid().ToString(), TargetLanguageTerm = "manzana", NativeLanguageTerm = "apple" };
+
+        Assert.Equal(ResourceCreationStatus.Success,
+            (await store.CreateOwnedResourceWithVocabularyAsync(imported, [word], A)).Status);
+
+        var found = await store.SearchVocabularyWordsForResourceAsync("manz", "Spanish", other.Id);
+        Assert.Equal([word.Id], found.Select(w => w.Id));
+    }
+
+    [Fact]
     public async Task A_word_save_creates_then_updates_only_the_changed_fields()
     {
         using var db = new DeviceTestDatabase();
