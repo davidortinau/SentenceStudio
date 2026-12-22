@@ -365,6 +365,7 @@ internal sealed partial class AndroidSliceShell
         close.Add(new Text(Localize("Common_Close")));
         return new AndroidX.Compose.AlertDialog(Close)
         {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".explain.panel")),
             Title = new Text(Localize("Dashboard_ExplainPlan")),
             Text = body,
             ConfirmButton = close,

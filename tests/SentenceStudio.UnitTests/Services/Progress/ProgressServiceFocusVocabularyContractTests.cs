@@ -611,6 +611,38 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         reconstructed.ResourceTitles.Should().Be("Own resource title");
     }
 
+    [Fact]
+    public async Task Reconstruction_ReadsRationaleFromPlanRow_WhenCompletionRowsCarryNone_SqliteRoundTrip()
+    {
+        // A plan made on a phone or by the API's PlanService keeps its rationale only on the
+        // DailyPlan row's RationaleFacts. The web's Guided card explains the plan with it
+        // (issue 900), so it must come back for such a plan too.
+        _llmPlanService.Response = CreateFocusResponse(new List<string> { "plan-row-rationale-word-01" });
+        await NewService().GenerateTodaysPlanAsync();
+
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var today = DateTime.UtcNow.Date;
+            var completions = await db.DailyPlanCompletions
+                .Where(c => c.UserProfileId == UserA && c.Date == today)
+                .ToListAsync();
+            completions.Should().NotBeEmpty();
+#pragma warning disable CS0618 // the legacy column a device-made plan leaves empty
+            foreach (var completion in completions)
+                completion.Rationale = string.Empty;
+#pragma warning restore CS0618
+            await db.SaveChangesAsync();
+        }
+
+        _provider.GetRequiredService<ProgressCacheService>().InvalidateTodaysPlan(DateTime.UtcNow.Date);
+        var reconstructed = await NewService().GetCachedPlanAsync(DateTime.UtcNow.Date);
+
+        reconstructed.Should().NotBeNull();
+        reconstructed!.Rationale.Should().Be("Focus vocabulary progress service contract test",
+            "the rationale is on the DailyPlan row's RationaleFacts, as the native apps read it");
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

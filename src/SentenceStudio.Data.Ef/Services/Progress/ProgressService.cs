@@ -1954,7 +1954,7 @@ public class ProgressService : IProgressService
 
         var planFacts = await db.DailyPlans.AsNoTracking()
             .ForDay(userProfile.Id, date.Date, language)
-            .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts })
+            .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts, p.RationaleFacts })
             .FirstOrDefaultAsync(ct);
         var planFocusVocabularyFacts = planFacts?.FocusVocabularyFacts;
         var planFocusVocabularyIds = DeserializeFocusVocabularyFacts(planFocusVocabularyFacts);
@@ -1973,6 +1973,11 @@ public class ProgressService : IProgressService
 
         // Extract rationale from freshest record (stored redundantly in all records for same date)
         var rationale = freshest?.Rationale ?? string.Empty;
+
+        // As with the narrative below: a plan made on a device or by the API's PlanService
+        // leaves the completions' legacy Rationale empty and keeps it on the plan row.
+        if (string.IsNullOrWhiteSpace(rationale))
+            rationale = PlanDayRules.TryDeserializeRationale(planFacts?.RationaleFacts, PlanCopy) ?? string.Empty;
 
         // Deserialize narrative from freshest record (stored redundantly)
         PlanNarrative? narrative = null;
