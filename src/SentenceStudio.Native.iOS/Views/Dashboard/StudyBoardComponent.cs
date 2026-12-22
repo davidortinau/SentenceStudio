@@ -443,6 +443,40 @@ internal static class StudyBoardComponent
             Children = [style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), .. values],
         };
 
+    // The plan's skill as a control: it opens the skill's editor, as the Library's Skills row does.
+    private static ActionButton SkillRow(AppController controller, string key, string caption, string skill,
+        Element title, string skillId) =>
+        new(key)
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy,
+            MinHeight = LayoutMetrics.MinimumTouchHeight,
+            FlexibleWidth = true,
+            AccessibilityText = $"{caption}: {skill}",
+            Action = () => controller.OpenSkillFromStudy(skillId),
+            Children =
+            [
+                new Surface(key + ".content")
+                {
+                    Axis = "horizontal",
+                    Alignment = "center",
+                    Spacing = LayoutMetrics.ItemGap,
+                    FlexibleWidth = true,
+                    Children =
+                    [
+                        new Surface(key + ".lines")
+                        {
+                            Spacing = 2,
+                            FlexibleWidth = true,
+                            FrameAlignment = "leading",
+                            Children = [controller.Style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), title],
+                        },
+                        AppStyle.Glyph(key + ".chevron", "chevron.right", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+                    ],
+                },
+            ],
+        };
+
     private static string? SkillTitle(NativeDashboardState state, string? skillId) =>
         skillId is null ? null
         : state.ChooseOwn?.Skills is { IsDefault: false } skills
@@ -514,8 +548,10 @@ internal static class StudyBoardComponent
                 if (SkillTitle(state, content.SkillId) is { } skill)
                 {
                     children.Add(new Divider(key + ".divider"));
-                    children.Add(Captioned(style, key + ".skill", Text("Study_Skill"),
-                        style.Text(key + ".skill.title", skill, TextRole.Body2Strong)));
+                    var skillTitle = style.Text(key + ".skill.title", skill, TextRole.Body2Strong);
+                    children.Add(content.SkillId is { Length: > 0 } skillId
+                        ? SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle, skillId)
+                        : Captioned(style, key + ".skill", Text("Study_Skill"), skillTitle));
                 }
                 if (state.RefusedCard is { } refused)
                     children.Add(style.Alert(key + ".refused", Format(NativeText.CardRefused,

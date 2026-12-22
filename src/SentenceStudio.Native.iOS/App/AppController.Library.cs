@@ -64,7 +64,7 @@ internal sealed partial class AppController
     }
 
     /// <summary>The Library's Skills row (source ApplicationController.OpenSkills).</summary>
-    internal void OpenSkills(bool create = false)
+    internal void OpenSkills(bool create = false, string? editId = null)
     {
         if (_disposed || IsBusy || _services is null || IsLibraryPageOpen)
             return;
@@ -89,7 +89,34 @@ internal sealed partial class AppController
             // The Library's Quick Add "Skill profile" tile opens the add form over the list.
             if (create && skills.IsOpen && !skills.IsFormOpen)
                 skills.OpenCreate();
+            else if (editId is not null && skills.IsOpen && !skills.IsFormOpen)
+                await skills.OpenEditAsync(editId);
         });
+    }
+
+    /// <summary>
+    /// The Guided card's skill: the Library tab shows the Skills list with that skill's editor
+    /// above it, as its row opens it. An open Library editor or another page is shown as it is,
+    /// never discarded (as OpenResourceFromStudy does).
+    /// </summary>
+    internal void OpenSkillFromStudy(string? id)
+    {
+        if (_disposed || !HasAuthenticatedShell || SelectedTab != StudyTab || IsLibraryNavigationBlocked
+            || string.IsNullOrWhiteSpace(id) || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen
+            || Dashboard.Phase != NativePhase.Ready)
+            return;
+        if (HasLibraryEditor || IsLibraryPageOpen && Skills is null)
+        {
+            SelectTab(LibraryTab);
+            return;
+        }
+        if (Skills is { IsFormOpen: false } open)
+            RunSkills(() => open.OpenEditAsync(id));
+        else
+            OpenSkills(editId: id);
+        if (Skills is null)
+            return;
+        SelectTab(LibraryTab);
     }
 
     internal void OpenSkillCreate()
