@@ -195,6 +195,31 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task TheGuidedCard_StaysClosed_WhenThePlanComesBackAfterTheExplanationWentAway()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        var plan = fixture.Services.GetRequiredService<IProgressService>();
+        var progress = (PlanProgress)(object)plan;
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-explain");
+        Has(fixture, id, "study-guided-explain-panel").Should().BeTrue();
+
+        var explained = progress.Plan;
+        progress.Plan = null;
+        await fixture.Renderer.InvokeAsync(page, "GeneratePlanAsync");
+        Has(fixture, id, "study-guided-explain").Should().BeFalse("no plan is loaded");
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse();
+
+        progress.Plan = explained;
+        await fixture.Renderer.InvokeAsync(page, "GeneratePlanAsync");
+
+        Has(fixture, id, "study-guided-explain").Should().BeTrue();
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse("the learner did not open it again");
+        Attribute(fixture, id, "study-guided-explain", "aria-expanded").Should().Be("false");
+    }
+
+    [Fact]
     public async Task TheGuidedCard_HasNoExplainButton_WhenThePlanCarriesNoRationaleOrNarrative()
     {
         await using var fixture = await CreateAsync(explained: false);
