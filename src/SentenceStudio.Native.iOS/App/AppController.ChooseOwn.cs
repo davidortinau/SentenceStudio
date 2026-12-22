@@ -18,6 +18,23 @@ internal sealed partial class AppController
 
     internal string ChooseOwnSearch => _chooseOwnSearch;
 
+    /// <summary>The Guided card's "why this plan" explanation is open (in memory only).</summary>
+    internal bool PlanExplanationOpen { get; private set; }
+
+    internal void OpenPlanExplanation()
+    {
+        PlanExplanationOpen = true;
+        Publish();
+    }
+
+    internal void ClosePlanExplanation()
+    {
+        if (!PlanExplanationOpen)
+            return;
+        PlanExplanationOpen = false;
+        Publish();
+    }
+
     internal void ToggleInsight()
     {
         InsightExpanded = !InsightExpanded;

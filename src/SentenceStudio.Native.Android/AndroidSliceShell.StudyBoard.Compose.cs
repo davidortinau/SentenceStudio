@@ -336,6 +336,41 @@ internal sealed partial class AndroidSliceShell
         return column;
     }
 
+    private bool _planExplanationOpen;
+
+    private ComposableNode PlanExplanationDialog(string key, StudyPlanExplanation explanation, AndroidVisualPalette palette)
+    {
+        void Close() => Publish(() => _planExplanationOpen = false);
+        var body = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().VerticalScroll(_planExplanationScroll).TestTag(key + ".explain.body"),
+        };
+        if (explanation.Rationale is { } rationale)
+            body.Add(Body(rationale, palette));
+        if (explanation.Story is { } story)
+            body.Add(Body(story, palette));
+        if (!explanation.FocusAreas.IsEmpty)
+        {
+            body.Add(StudyCaption(Localize("Dashboard_PlanFocusAreas"), palette, key + ".explain.areas.caption"));
+            foreach (var area in explanation.FocusAreas)
+                body.Add(Body("• " + area, palette));
+        }
+        if (!explanation.Resources.IsEmpty)
+        {
+            body.Add(StudyCaption(Localize("Dashboard_PlanWhyContent"), palette, key + ".explain.resources.caption"));
+            foreach (var resource in explanation.Resources)
+                body.Add(Body(resource.Title + ": " + resource.Reason, palette));
+        }
+        var close = new TextButton(Close, enabled: true) { Modifier = Modifier.TestTag(key + ".explain.close") };
+        close.Add(new Text(Localize("Common_Close")));
+        return new AndroidX.Compose.AlertDialog(Close)
+        {
+            Title = new Text(Localize("Dashboard_ExplainPlan")),
+            Text = body,
+            ConfirmButton = close,
+        };
+    }
+
     private ComposableNode GuidedExpanded(NativeDashboardState state, AndroidVisualPalette palette)
     {
         const string key = StudyPrefix + ".guided";
@@ -349,7 +384,15 @@ internal sealed partial class AndroidSliceShell
             top.Add(HeaderIconButton(Localize("Dashboard_PreviewPlanVocabulary"), key + ".preview",
                 OpenFlashcardPreview,
                 new Icon(Resource.Drawable.ic_library_books, null) { Modifier = Modifier.Size(22) }, palette));
+        // Why the plan holds what it does: shown only when the plan carries an explanation.
+        var explanation = NativeStudyBoard.Explanation(state);
+        if (explanation is not null)
+            top.Add(HeaderIconButton(Localize("Dashboard_ExplainPlan"), key + ".explain",
+                () => Publish(() => _planExplanationOpen = true),
+                new Icon(Resource.Drawable.ic_lightbulb, null) { Modifier = Modifier.Size(22) }, palette));
         var children = new List<ComposableNode> { top };
+        if (explanation is not null && _planExplanationOpen)
+            children.Add(PlanExplanationDialog(key, explanation, palette));
         switch (state.Phase)
         {
             case NativePhase.Ready:

@@ -172,6 +172,38 @@ public sealed class StudyBoardTests
         shown[0].ResourceIds.Should().Equal("r1");
     }
 
+    [Fact]
+    public async Task TheGuidedCard_ExplainsThePlan_InAPanelOpenedByAButton()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Has(fixture, id, "study-guided-explain").Should().BeTrue("the plan carries a narrative and a rationale");
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse("it opens on a click");
+        Attribute(fixture, id, "study-guided-explain", "aria-label").Should().Be(Text["Dashboard_ExplainPlan"]);
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-explain");
+
+        Has(fixture, id, "study-guided-explain-panel").Should().BeTrue();
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain("A rationale for today").And.Contain("story").And.Contain("focus")
+            .And.Contain(Text["Dashboard_PlanFocusAreas"]);
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-explain-close");
+
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheGuidedCard_HasNoExplainButton_WhenThePlanCarriesNoRationaleOrNarrative()
+    {
+        await using var fixture = await CreateAsync(explained: false);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Has(fixture, id, "study-focus-guided").Should().BeTrue();
+        Has(fixture, id, "study-guided-explain").Should().BeFalse();
+    }
+
     // ---- The page ------------------------------------------------------------------------------
 
     [Fact]
@@ -456,7 +488,7 @@ public sealed class StudyBoardTests
 
     private static string StudyBoardKey(string id) => SentenceStudio.WebUI.Shared.StudyBoardText.Key(id);
 
-    private static async Task<ActivityPageFixture> CreateAsync()
+    private static async Task<ActivityPageFixture> CreateAsync(bool explained = true)
     {
         var progress = DispatchProxy.Create<IProgressService, PlanProgress>();
         var fixture = await ActivityPageFixture.CreateAsync(services =>
@@ -484,7 +516,8 @@ public sealed class StudyBoardTests
                 Step("step-2", PlanActivityType.Reading, 8, resource: resource),
             ],
             18, 1, 2, 50, new StreakInfo(5, 5, DateTime.UtcNow),
-            Narrative: new PlanNarrative([], new VocabInsight(7, 4, 3, 0.5f, [], [], null), "story", ["focus"]));
+            Narrative: new PlanNarrative([], new VocabInsight(7, 4, 3, 0.5f, [], [], null), explained ? "story" : " ", explained ? ["focus"] : []),
+            Rationale: explained ? "A rationale for today" : null);
         return fixture;
     }
 

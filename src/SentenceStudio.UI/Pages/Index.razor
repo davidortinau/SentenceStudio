@@ -118,6 +118,7 @@ else
                                  Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle"
                                  Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
                                  DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
+                                 Explanation="Explanation"
                                  OnSelect="() => SelectFocus(StudyFocus.Guided)" OnPreview="OpenFlashcardActivity"
                                  OnGenerate="GeneratePlanAsync" />
                 <StudySelfStudyCard Expanded="@(focus == StudyFocus.SelfStudy)" Busy="Busy" Chosen="ChosenResources"
@@ -228,6 +229,10 @@ else
     private ImmutableArray<StudyPlanStep> Steps => StudyBoardRules.Steps(todaysPlan);
 
     private StudyGuidedContent GuidedContent => StudyBoardRules.GuidedContent(Steps);
+
+    private StudyPlanExplanation? Explanation => StudyBoardRules.Explanation(
+        todaysPlan?.Rationale, todaysPlan?.Narrative?.Story, todaysPlan?.Narrative?.FocusAreas,
+        todaysPlan?.Narrative?.Resources?.Select(resource => (resource.Title, resource.SelectionReason)));
 
     private VocabInsight? Insight => todaysPlan?.Narrative?.VocabInsight;
 
