@@ -774,6 +774,7 @@ public sealed partial class IdentityAuthService : IAuthService
                 // Server error (5xx) or other non-auth failure — keep the refresh token
                 _logger.LogWarning("Token refresh returned {Status} — keeping refresh token for retry", response.StatusCode);
                 _consecutiveAuthFailures = 0; // Reset counter on non-auth failures
+                _offlineRetryAfter = DateTimeOffset.UtcNow + OfflineRetryDelay;
             }
             return null;
         }

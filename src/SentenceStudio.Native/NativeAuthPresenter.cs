@@ -243,7 +243,7 @@ public sealed partial class NativeAuthPresenter(
                 || _transition is { } transition && !scope.IsCurrent(transition))
                 return RefuseChangedOwner();
             if (auth.IsSignedIn
-                && ParseOwnerClaim(await auth.GetAccessTokenAsync([])) != owner)
+                && TokenOwner(await auth.GetAccessTokenAsync([])) != owner)
                 return RefuseChangedOwner();
 
             await auth.SignOutAsync();
