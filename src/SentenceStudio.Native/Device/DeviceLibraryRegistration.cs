@@ -27,6 +27,14 @@ public static class DeviceLibraryRegistration
         services.RemoveAll<INativeResourceStore>();
         services.AddSingleton<INativeResourceStore>(sp => sp.GetRequiredService<DeviceResourceStore>());
 
+        // The example sentences a native activity saves (Translate's "Save to words") and the word
+        // editor reads, on the device database: the shared registration of the MAUI heads, which the
+        // native heads never call.
+        services.TryAddSingleton<SentenceStudio.Native.Device.Quiz.DeviceQuizQueries>();
+        services.RemoveAll<SentenceStudio.Data.Stores.IExampleSentenceStore>();
+        services.AddSingleton<SentenceStudio.Data.Stores.IExampleSentenceStore,
+            SentenceStudio.Native.Device.SharedUi.DeviceExampleSentenceStore>();
+
         // The lookup history on the device database: the Recent lookups screen and the activities
         // that record lookups.
         services.RemoveAll<INativeLookupStore>();

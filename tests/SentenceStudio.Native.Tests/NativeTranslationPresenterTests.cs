@@ -630,6 +630,67 @@ public sealed class NativeTranslationPresenterTests
         }
     }
 
+    [Fact]
+    public async Task SaveToWords_AddsOneExampleSentenceToEachOwnedWordAndNeverTwice()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedSkillAsync(fixture, NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new ScratchTranslationAi(NativeSliceFixture.UserA);
+        using var translation = Presenter(fixture, ai);
+        await translation.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        await translation.StartAsync();
+
+        // Nothing to save before a grade.
+        Assert.Equal(NativeTranslationSave.Available, (await translation.SaveToWordsAsync()).Save);
+        translation.SetInput("가고 싶어요");
+        var state = await translation.GradeAsync();
+        // Two of the sentence's three words are the learner's; the AI-only word is not.
+        Assert.True(state.CanSaveToWords);
+        Assert.Equal(2, state.SaveableWordCount);
+
+        state = await translation.SaveToWordsAsync();
+        Assert.True(state.IsSavedToWords, $"{state.Save} {state.Notice?.Key}");
+        Assert.False(state.CanSaveToWords);
+        // A second tap, and a second grade of the same sentence, add nothing.
+        await translation.SaveToWordsAsync();
+        translation.SetInput("가고 싶어요");
+        await translation.GradeAsync();
+        state = await translation.SaveToWordsAsync();
+        Assert.True(state.IsSavedToWords);
+
+        using var scope = fixture.Scope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await db.ExampleSentences.AsNoTracking().ToListAsync();
+        Assert.Equal(2, saved.Count);
+        Assert.Equal(
+            new[] { fixture.WordId(NativeSliceFixture.UserA, 0), fixture.WordId(NativeSliceFixture.UserA, 1) }.Order(),
+            saved.Select(sentence => sentence.VocabularyWordId).Order());
+        Assert.All(saved, sentence =>
+        {
+            // Accuracy 85 is under the bar for keeping the learner's answer: the suggestion is saved.
+            Assert.Equal("가고 싶어요.", sentence.TargetSentence);
+            Assert.Equal("I want sentence 0.", sentence.NativeSentence);
+            Assert.Equal(NativeSliceFixture.UserA, sentence.UserProfileId);
+            Assert.Equal(ExampleSentenceStatus.Curated, sentence.Status);
+        });
+    }
+
+    [Theory]
+    [InlineData("가고 싶어요", 90, "가고 싶어요.", "target", "가고 싶어요", ExampleSentenceSource.UserAuthored)]
+    [InlineData("가고 싶어요", 89.9, "가고 싶어요.", "target", "가고 싶어요.", ExampleSentenceSource.AiGenerated)]
+    [InlineData("  ", 95, "가고 싶어요.", "target", "가고 싶어요.", ExampleSentenceSource.AiGenerated)]
+    [InlineData("가고 싶어요", 50, " ", "target", "target", ExampleSentenceSource.AiGenerated)]
+    public void SaveToWords_ChoosesTheLearnersAnswerOnlyWhenGradedAccurate(
+        string answer, double accuracy, string suggested, string exercise, string expected,
+        ExampleSentenceSource expectedSource)
+    {
+        var (sentence, source) = SentenceStudio.Services.TranslationExampleSentences.Choose(
+            answer, accuracy, suggested, exercise);
+        Assert.Equal(expected, sentence);
+        Assert.Equal(expectedSource, source);
+    }
+
     private static NativeTranslationPresenter Presenter(NativeSliceFixture fixture, INativeTranslationAi ai) =>
         ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(fixture.Provider, ai);
 

@@ -53,6 +53,9 @@ public sealed class AndroidDeviceDataCompositionTests
             scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.ISkillProfileEditStore>().GetType().Namespace);
         Assert.StartsWith("SentenceStudio.Native.Device",
             scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IStreamHistoryStore>().GetType().Namespace);
+        // Translate's "Save to words" saves through this store; without it every save fails.
+        Assert.Equal("DeviceExampleSentenceStore",
+            scope.ServiceProvider.GetRequiredService<SentenceStudio.Data.Stores.IExampleSentenceStore>().GetType().Name);
         Assert.Equal("OwnerBoundNativeSyncTrigger",
             scope.ServiceProvider.GetRequiredService<ISyncService>().GetType().Name);
         Assert.DoesNotContain(services, d => d.ServiceType.Assembly.GetName().Name?.StartsWith(

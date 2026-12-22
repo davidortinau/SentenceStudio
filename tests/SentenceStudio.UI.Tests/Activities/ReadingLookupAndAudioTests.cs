@@ -1,4 +1,5 @@
 using SentenceStudio.Shared.Models;
+using SentenceStudio.WebUI.Shared.Reading;
 using ReadingPage = SentenceStudio.WebUI.Pages.Reading;
 
 namespace SentenceStudio.UI.Tests.Activities;
@@ -27,6 +28,23 @@ public sealed class ReadingLookupAndAudioTests
         var activity = (await fixture.RowsAsync<UserActivity>()).Should().ContainSingle().Subject;
         activity.Input.Should().Be("Dictionary lookup: 바다");
         activity.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
+    }
+
+    [Fact]
+    public async Task Lookup_TappedWord_IsAskedWithItsOwnSentenceWhenNoLineIsSelected()
+    {
+        await using var fixture = await ActivityPageFixture.CreateAsync();
+        var page = await OpenAsync(fixture);
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+            Members.Set(page, "sentences", new List<string> { "하늘이 맑아요.", "바다가 파래요." }));
+        fixture.Ai.Respond = _ => "sea";
+        var token = new ReadingToken(Id: 7, Sentence: 1, Text: "바다가", IsWord: true, Vocabulary: null, IsFocus: false);
+
+        await fixture.Renderer.InvokeAsync(page, "HandleTokenClicked", token);
+
+        var prompt = fixture.Ai.Prompts.Should().ContainSingle().Subject;
+        prompt.Should().Contain("바다가 파래요.", "the AI is given the sentence the tapped word is in");
+        prompt.Should().NotContain("하늘이 맑아요.", "another sentence is not the word's context");
     }
 
     [Fact]
