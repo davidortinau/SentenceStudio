@@ -180,6 +180,13 @@ else
 
     private bool explainOpen;
 
+    // The panel belongs to the plan that was explained: when that goes, the next plan starts closed.
+    protected override void OnParametersSet()
+    {
+        if (Explanation is null)
+            explainOpen = false;
+    }
+
     [Parameter] public EventCallback OnSelect { get; set; }
 
     [Parameter] public EventCallback OnPreview { get; set; }
