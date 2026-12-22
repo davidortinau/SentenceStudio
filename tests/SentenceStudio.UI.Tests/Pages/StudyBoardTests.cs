@@ -255,6 +255,23 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task Guided_ASkillTheLearnerDeleted_StaysPlainText()
+    {
+        await using var fixture = await CreateAsync();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SkillProfiles.Remove(await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a"));
+            await db.SaveChangesAsync();
+        }
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        fixture.Renderer.TryGetAttribute(id, "data-testid", "study-guided-skill-link", "aria-label", out _)
+            .Should().BeFalse("a deleted skill has no editor to open");
+        Attribute(fixture, id, "study-guided-skill", "class").Should().Contain("fw-semibold");
+    }
+
+    [Fact]
     public async Task Guided_ATileOutsideThePlan_TakesThePlansResources_WithNoStep()
     {
         await using var fixture = await CreateAsync();
