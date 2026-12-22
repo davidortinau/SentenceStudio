@@ -711,6 +711,37 @@ public sealed class NativeTranslationPresenterTests
         await AssertSavedSentencesAsync(fixture, 2);
     }
 
+    [Fact]
+    public async Task SaveToWords_RetryAfterAPartialSaveAddsOnlyTheMissingSentence()
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedSkillAsync(fixture, NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var scopes = new FlakyExampleSentenceScopes(fixture.Provider.GetRequiredService<IServiceScopeFactory>())
+        {
+            SucceedFirst = 1
+        };
+        using var translation = ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(
+            fixture.Provider, new ScratchTranslationAi(NativeSliceFixture.UserA), scopes);
+        await translation.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        await translation.StartAsync();
+        translation.SetInput("가고 싶어요");
+        await translation.GradeAsync();
+
+        var failed = await translation.SaveToWordsAsync();
+
+        // The first word was written before the second failed; the button offers the save again.
+        Assert.Equal(NativeTranslationSave.Available, failed.Save);
+        Assert.Equal(NativeTranslationText.SaveToWordsFailed, failed.Notice?.Key);
+        await AssertSavedSentencesAsync(fixture, 1);
+
+        scopes.Fails = false;
+        var retried = await translation.SaveToWordsAsync();
+
+        Assert.True(retried.IsSavedToWords, $"{retried.Save} {retried.Notice?.Key}");
+        await AssertSavedSentencesAsync(fixture, 2);
+    }
+
     private static async Task AssertSavedSentencesAsync(NativeSliceFixture fixture, int expected)
     {
         using var scope = fixture.Scope();
@@ -781,6 +812,8 @@ public sealed class NativeTranslationPresenterTests
 internal sealed class FlakyExampleSentenceScopes(IServiceScopeFactory inner) : IServiceScopeFactory
 {
     public bool Fails { get; set; } = true;
+    /// <summary>Creates before this many have been tried succeed; the rest fail while <see cref="Fails"/> is set.</summary>
+    public int SucceedFirst { get; set; }
     public int Attempts { get; private set; }
 
     public IServiceScope CreateScope() => new Scope(this, inner.CreateScope());
@@ -804,8 +837,7 @@ internal sealed class FlakyExampleSentenceScopes(IServiceScopeFactory inner) : I
 
         public Task<ExampleSentence> CreateAsync(ExampleSentence sentence)
         {
-            owner.Attempts++;
-            return owner.Fails
+            return owner.Attempts++ >= owner.SucceedFirst && owner.Fails
                 ? throw new IOException("Synthetic device store failure.")
                 : real.CreateAsync(sentence);
         }
