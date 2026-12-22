@@ -156,6 +156,29 @@ public sealed class NativeStudyBoardTests
     }
 
     [Fact]
+    public void ThePlanExplanationIsTheRationaleStoryFocusAreasAndResourceReasons_AndNullWhenThePlanSaysNothing()
+    {
+        var ready = new NativeDashboardState(NativePhase.Ready);
+        Assert.Null(NativeStudyBoard.Explanation(ready));
+        Assert.Null(NativeStudyBoard.Explanation(ready with { Rationale = "  " }));
+
+        var narrative = new SentenceStudio.Contracts.Plans.PlanNarrativeDto
+        {
+            Story = "A story",
+            FocusAreas = ["Verbs"],
+            Resources = [new() { Id = "r", Title = "Book", MediaType = "Story", SelectionReason = "Due words" }],
+        };
+        var explanation = NativeStudyBoard.Explanation(ready with { Rationale = "Why", Narrative = narrative });
+
+        Assert.NotNull(explanation);
+        Assert.Equal("Why", explanation.Rationale);
+        Assert.Equal("A story", explanation.Story);
+        Assert.Equal("Verbs", Assert.Single(explanation.FocusAreas));
+        Assert.Equal(new StudyResourceReason("Book", "Due words"), Assert.Single(explanation.Resources));
+        Assert.Null(NativeStudyBoard.Explanation(new NativeDashboardState(NativePhase.Loading) with { Rationale = "Why" }));
+    }
+
+    [Fact]
     public void GuidedContentIsThePlansResourcesInOrderAndItsFirstSkill()
     {
         var content = NativeStudyBoard.GuidedContent([

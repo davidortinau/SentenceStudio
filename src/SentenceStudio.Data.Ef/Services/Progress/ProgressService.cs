@@ -1954,7 +1954,7 @@ public class ProgressService : IProgressService
 
         var planFacts = await db.DailyPlans.AsNoTracking()
             .ForDay(userProfile.Id, date.Date, language)
-            .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts })
+            .Select(p => new { p.FocusVocabularyFacts, p.NarrativeFacts, p.RationaleFacts })
             .FirstOrDefaultAsync(ct);
         var planFocusVocabularyFacts = planFacts?.FocusVocabularyFacts;
         var planFocusVocabularyIds = DeserializeFocusVocabularyFacts(planFocusVocabularyFacts);
@@ -1973,6 +1973,11 @@ public class ProgressService : IProgressService
 
         // Extract rationale from freshest record (stored redundantly in all records for same date)
         var rationale = freshest?.Rationale ?? string.Empty;
+
+        // As with the narrative below: a plan made on a device or by the API's PlanService
+        // leaves the completions' legacy Rationale empty and keeps it on the plan row.
+        if (string.IsNullOrWhiteSpace(rationale))
+            rationale = PlanDayRules.TryDeserializeRationale(planFacts?.RationaleFacts, PlanCopy) ?? string.Empty;
 
         // Deserialize narrative from freshest record (stored redundantly)
         PlanNarrative? narrative = null;
@@ -2010,6 +2015,20 @@ public class ProgressService : IProgressService
             }
         }
 
+        // The completion rows hold only resource ids; the Guided card shows each resource's title.
+        // Owner-scoped: a title comes only from the active profile's own resources.
+        var resourceIds = completions
+            .Select(c => c.ResourceId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var resourceTitles = resourceIds.Count == 0
+            ? new Dictionary<string, string?>()
+            : await db.LearningResources.AsNoTracking()
+                .Where(r => r.UserProfileId == userProfile.Id && resourceIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.Title, ct);
+
         // Convert DailyPlanCompletion records back to PlanItems
         var planItems = new List<DailyPlanItem>();
 
@@ -2039,7 +2058,9 @@ public class ProgressService : IProgressService
                 Route: route,
                 RouteParameters: routeParams,
                 ResourceId: completion.ResourceId,
-                ResourceTitle: null, // Will be enriched later if needed
+                ResourceTitle: completion.ResourceId is { } resourceId
+                    && resourceTitles.TryGetValue(resourceId, out var resourceTitle)
+                    && !string.IsNullOrWhiteSpace(resourceTitle) ? resourceTitle : null,
                 SkillId: completion.SkillId,
                 SkillName: null, // Will be enriched later if needed
                 VocabDueCount: null,
@@ -2062,6 +2083,12 @@ public class ProgressService : IProgressService
         // Get streak info
         var streak = await GetStreakInfoAsync(ct);
 
+        var uniqueResourceTitles = planItems
+            .Where(i => !string.IsNullOrEmpty(i.ResourceTitle))
+            .Select(i => i.ResourceTitle!)
+            .Distinct()
+            .ToList();
+
         var reconstructedPlan = new TodaysPlan(
             GeneratedForDate: date,
             Items: planItems,
@@ -2070,7 +2097,7 @@ public class ProgressService : IProgressService
             TotalCount: planItems.Count,
             CompletionPercentage: completionPercentage,
             Streak: streak,
-            ResourceTitles: null, // Will be enriched later if needed
+            ResourceTitles: uniqueResourceTitles.Count > 0 ? string.Join(", ", uniqueResourceTitles) : null,
             SkillTitle: null,
             Rationale: rationale,
             Narrative: narrative,

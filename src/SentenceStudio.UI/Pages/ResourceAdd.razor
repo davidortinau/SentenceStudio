@@ -193,6 +193,8 @@ else
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
+    [Inject] private IAppState AppState { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
 
     private LearningResource resource = new()
     {
@@ -211,9 +213,17 @@ else
     private readonly string[] mediaTypes = SentenceStudio.Common.Constants.MediaTypes;
     private readonly string[] languages = SentenceStudio.Common.Constants.Languages;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Localize.CultureChanged += OnCultureChanged;
+
+        // A new resource starts on the language the learner studies, so its words are not filed
+        // under English unless they change the select. English stays when no language is set or it
+        // is not one the select offers.
+        var target = (AppState.CurrentUserProfile ?? await ProfileRepo.GetAsync())?.TargetLanguage?.Trim();
+        var offered = languages.FirstOrDefault(l => string.Equals(l, target, StringComparison.OrdinalIgnoreCase));
+        if (offered is not null)
+            resource.Language = offered;
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);

@@ -51,6 +51,17 @@ public sealed record StudyGuidedContent(
 }
 
 /// <summary>
+/// Why today's plan holds what it does, as the Guided card's explanation shows it: the plan's
+/// rationale, its story and focus areas, and the reason each resource was chosen.
+/// </summary>
+public sealed record StudyPlanExplanation(
+    string? Rationale, string? Story, ImmutableArray<string> FocusAreas,
+    ImmutableArray<StudyResourceReason> Resources);
+
+/// <summary>A resource of the plan and the reason it was chosen.</summary>
+public sealed record StudyResourceReason(string Title, string Reason);
+
+/// <summary>
 /// The rules of the Study page that do not depend on a platform, the same on every client (web,
 /// MAUI, the native heads): which tiles there are and in what order, how today's plan marks them,
 /// what the filter keeps, which tiles can start, and which focus the page opens on. The order
@@ -215,6 +226,25 @@ public static class StudyBoardRules
         }
         var skill = steps.Select(step => step.SkillId).FirstOrDefault(id => !string.IsNullOrWhiteSpace(id));
         return new(ids.ToImmutable(), titles.ToImmutable(), skill);
+    }
+
+    /// <summary>
+    /// The plan's explanation, or null when it carries no rationale, story, focus area or
+    /// resource reason, so a client shows its button only when there is something to say.
+    /// </summary>
+    public static StudyPlanExplanation? Explanation(
+        string? rationale, string? story, IEnumerable<string>? focusAreas,
+        IEnumerable<(string Title, string Reason)>? resources)
+    {
+        static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        var areas = (focusAreas ?? []).Select(Clean).OfType<string>().ToImmutableArray();
+        var reasons = (resources ?? [])
+            .Where(resource => Clean(resource.Reason) is not null)
+            .Select(resource => new StudyResourceReason(resource.Title, resource.Reason.Trim()))
+            .ToImmutableArray();
+        var explanation = new StudyPlanExplanation(Clean(rationale), Clean(story), areas, reasons);
+        return explanation.Rationale is null && explanation.Story is null && areas.IsEmpty && reasons.IsEmpty
+            ? null : explanation;
     }
 
     /// <summary>

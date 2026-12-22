@@ -117,6 +117,12 @@ public static class NativeStudyBoard
         return new(content.ResourceIds, content.ResourceTitles, content.SkillId);
     }
 
+    /// <summary>Why the plan holds what it does (<see cref="StudyBoardRules.Explanation"/>); null when it says nothing.</summary>
+    public static StudyPlanExplanation? Explanation(NativeDashboardState state) =>
+        state.Phase != NativePhase.Ready ? null
+        : StudyBoardRules.Explanation(state.Rationale, state.Narrative?.Story, state.Narrative?.FocusAreas,
+            state.Narrative?.Resources?.Select(resource => (resource.Title, resource.SelectionReason)));
+
     /// <summary>
     /// The saved focus for an owner: Self study is kept only on the day it was chosen
     /// (<see cref="StudyBoardRules.FocusOnOpen"/>).

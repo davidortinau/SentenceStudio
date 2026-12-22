@@ -5647,6 +5647,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Why this plan.
+        /// </summary>
+        internal static string Dashboard_ExplainPlan {
+            get {
+                return ResourceManager.GetString("Dashboard_ExplainPlan", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Generate Plan.
         /// </summary>
         internal static string Dashboard_GeneratePlan {
@@ -5701,6 +5710,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Focus areas.
+        /// </summary>
+        internal static string Dashboard_PlanFocusAreas {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanFocusAreas", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Your plan changed..
         /// </summary>
         internal static string Dashboard_PlanRegeneratedChanged {
@@ -5715,6 +5733,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Dashboard_PlanRegeneratedSame {
             get {
                 return ResourceManager.GetString("Dashboard_PlanRegeneratedSame", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Why this content.
+        /// </summary>
+        internal static string Dashboard_PlanWhyContent {
+            get {
+                return ResourceManager.GetString("Dashboard_PlanWhyContent", resourceCulture);
             }
         }
 
@@ -17032,11 +17059,38 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Saved to words.
+        /// </summary>
+        internal static string Translation_SavedToWords {
+            get {
+                return ResourceManager.GetString("Translation_SavedToWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Your translation was graded, but the result could not be saved..
         /// </summary>
         internal static string Translation_SaveFailed {
             get {
                 return ResourceManager.GetString("Translation_SaveFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Save to words.
+        /// </summary>
+        internal static string Translation_SaveToWords {
+            get {
+                return ResourceManager.GetString("Translation_SaveToWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The sentence could not be saved to its words..
+        /// </summary>
+        internal static string Translation_SaveToWordsFailed {
+            get {
+                return ResourceManager.GetString("Translation_SaveToWordsFailed", resourceCulture);
             }
         }
 

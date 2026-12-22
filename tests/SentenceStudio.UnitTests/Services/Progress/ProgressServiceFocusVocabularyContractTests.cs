@@ -550,6 +550,99 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
             .Should().BeEquivalentTo(focusIds);
     }
 
+    [Fact]
+    public async Task Reconstruction_CarriesResourceTitles_OwnerScoped_SqliteRoundTrip()
+    {
+        // A reconstructed plan's items name their resources, so the web's Guided card shows
+        // the resource title (issue 901). Only the active profile's own resource supplies one.
+        const string OtherUser = "focus-progress-user-b";
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserProfiles.Add(new UserProfile
+            {
+                Id = OtherUser,
+                Name = "Other User",
+                NativeLanguage = "English",
+                TargetLanguage = "Korean",
+                CreatedAt = DateTime.UtcNow,
+            });
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "own-resource",
+                Title = "Own resource title",
+                UserProfileId = UserA,
+                Language = "Korean",
+            });
+            db.LearningResources.Add(new LearningResource
+            {
+                Id = "other-resource",
+                Title = "Other user's resource title",
+                UserProfileId = OtherUser,
+                Language = "Korean",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        _llmPlanService.Response = CreateFocusResponse(new List<string> { "title-word-01" });
+        await NewService().GenerateTodaysPlanAsync();
+
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var today = DateTime.UtcNow.Date;
+            var completions = await db.DailyPlanCompletions
+                .Where(c => c.UserProfileId == UserA && c.Date == today)
+                .OrderBy(c => c.Priority)
+                .ToListAsync();
+            completions.Should().HaveCountGreaterThan(1);
+            completions[0].ResourceId = "own-resource";
+            completions[1].ResourceId = "other-resource";
+            await db.SaveChangesAsync();
+        }
+
+        _provider.GetRequiredService<ProgressCacheService>().InvalidateTodaysPlan(DateTime.UtcNow.Date);
+        var reconstructed = await NewService().GetCachedPlanAsync(DateTime.UtcNow.Date);
+
+        reconstructed.Should().NotBeNull();
+        var items = reconstructed!.Items.OrderBy(i => i.Priority).ToList();
+        items[0].ResourceTitle.Should().Be("Own resource title");
+        items[1].ResourceTitle.Should().BeNull("another user's resource title is never read");
+        reconstructed.ResourceTitles.Should().Be("Own resource title");
+    }
+
+    [Fact]
+    public async Task Reconstruction_ReadsRationaleFromPlanRow_WhenCompletionRowsCarryNone_SqliteRoundTrip()
+    {
+        // A plan made on a phone or by the API's PlanService keeps its rationale only on the
+        // DailyPlan row's RationaleFacts. The web's Guided card explains the plan with it
+        // (issue 900), so it must come back for such a plan too.
+        _llmPlanService.Response = CreateFocusResponse(new List<string> { "plan-row-rationale-word-01" });
+        await NewService().GenerateTodaysPlanAsync();
+
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var today = DateTime.UtcNow.Date;
+            var completions = await db.DailyPlanCompletions
+                .Where(c => c.UserProfileId == UserA && c.Date == today)
+                .ToListAsync();
+            completions.Should().NotBeEmpty();
+#pragma warning disable CS0618 // the legacy column a device-made plan leaves empty
+            foreach (var completion in completions)
+                completion.Rationale = string.Empty;
+#pragma warning restore CS0618
+            await db.SaveChangesAsync();
+        }
+
+        _provider.GetRequiredService<ProgressCacheService>().InvalidateTodaysPlan(DateTime.UtcNow.Date);
+        var reconstructed = await NewService().GetCachedPlanAsync(DateTime.UtcNow.Date);
+
+        reconstructed.Should().NotBeNull();
+        reconstructed!.Rationale.Should().Be("Focus vocabulary progress service contract test",
+            "the rationale is on the DailyPlan row's RationaleFacts, as the native apps read it");
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

@@ -9,6 +9,7 @@ using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Tests.Device.Activities;
@@ -29,6 +30,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
     private readonly DeviceTestDatabase _db = new();
     private readonly NativeSliceFixture.ScratchPreferences _preferences = new();
     private readonly Translator _translator = new("park");
+    private readonly ScratchTranslationAi _translationAi = new(Owner);
     private readonly ServiceProvider _provider;
     private readonly ServiceCollection _services = new();
 
@@ -291,6 +293,57 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         var answer = JsonSerializer.Deserialize<SyncVocabularyAttempt>(attempt.Data, Web)!;
         Assert.Equal((target.WordId, "VocabularyMatching", true), (answer.VocabularyWordId, answer.Activity, answer.WasCorrect));
         await matching.ExitAsync();
+    }
+
+    /// <summary>
+    /// Translate's "Save to words" on the device build (issues 893 and 908): graded and saved through
+    /// the presenter and <c>DeviceExampleSentenceStore</c> on a real device database, one sentence on
+    /// each of the learner's own words (not the AI-only one), never twice, each queued as a row change.
+    /// </summary>
+    [Fact]
+    public async Task Translation_save_to_words_writes_one_owned_sentence_per_word_and_queues_each()
+    {
+        string[] owned = [$"target-{Owner}-0", $"target-{Owner}-1"];
+        await _db.SeedLearnerAsync(Owner, "LearnerLed", owned);
+        await _db.ExecAsync(Owner,
+            """
+            INSERT INTO "SkillProfile" ("Id", "Title", "Description", "Language", "UserProfileId", "CreatedAt", "UpdatedAt")
+            VALUES ('skill-1', 'Wants', 'Expressing wants', 'Korean', @owner, @now, @now)
+            """, ("@owner", Owner), ("@now", DateTime.UtcNow));
+        using var scope = _provider.CreateScope();
+        // Only this test swaps the AI; the others keep the head's own registration.
+        using var translation = ActivatorUtilities.CreateInstance<NativeTranslationPresenter>(
+            scope.ServiceProvider, _translationAi);
+        await translation.OpenAsync(new NativeActivityLaunch(NativeActivityCatalog.Translation, Owner, Today, null,
+            [Resource], "skill-1", [], false, Resource, PlanActivityType.Translation));
+        await translation.StartAsync();
+        translation.SetInput("가고 싶어요");
+        var state = await translation.GradeAsync();
+        Assert.True(state.CanSaveToWords);
+        Assert.Equal(2, state.SaveableWordCount);
+
+        state = await translation.SaveToWordsAsync();
+        Assert.True(state.IsSavedToWords, $"{state.Save} {state.Notice?.Key}");
+        // Another tap and another grade of the same sentence add nothing.
+        await translation.SaveToWordsAsync();
+        translation.SetInput("가고 싶어요");
+        await translation.GradeAsync();
+        Assert.True((await translation.SaveToWordsAsync()).IsSavedToWords);
+
+        var saved = await _db.QueryAsync(Owner,
+            "SELECT \"Id\", \"VocabularyWordId\", \"UserProfileId\", \"TargetSentence\", \"NativeSentence\" FROM \"ExampleSentence\"",
+            r => (Id: r.Str("Id"), Word: r.Str("VocabularyWordId"), Owner: r.Str("UserProfileId"),
+                Target: r.Str("TargetSentence"), Native: r.StrOrNull("NativeSentence")));
+        Assert.Equal(owned.Order(), saved.Select(row => row.Word).Order());
+        Assert.All(saved, row =>
+        {
+            Assert.Equal(Owner, row.Owner);
+            Assert.Equal("가고 싶어요.", row.Target);
+            Assert.Equal("I want sentence 0.", row.Native);
+        });
+        var queued = (await _db.OutboxAsync(Owner)).Where(q => q.Table == "ExampleSentence").ToList();
+        Assert.All(queued, q => Assert.Equal(SyncChangeKinds.RowUpsert, q.Kind));
+        Assert.Equal(saved.Select(row => row.Id).Order(), queued.Select(q => q.Row!).Order());
     }
 
     [Fact]

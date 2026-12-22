@@ -442,6 +442,9 @@ internal sealed class NativeSliceFixture : IDisposable
         services.AddSingleton<SentenceStudio.Data.Stores.IVocabularyProgressStore>(sp =>
             sp.GetRequiredService<VocabularyProgressRepository>());
         services.AddSingleton<UserActivityRepository>();
+        services.AddScoped<ExampleSentenceRepository>();
+        services.AddScoped<SentenceStudio.Data.Stores.IExampleSentenceStore>(sp =>
+            sp.GetRequiredService<ExampleSentenceRepository>());
         // Conversation saves its transcript through the owner-scoped store.
         services.AddSingleton<SentenceStudio.Data.Stores.IConversationStore, ConversationRepository>();
         services.AddSingleton<VocabularyProgressRepository>();
