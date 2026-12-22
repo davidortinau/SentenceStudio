@@ -543,7 +543,10 @@ internal static class StudyBoardComponent
         }
         var card = InUse(key, [.. children]);
         if (explanation is null)
+        {
+            controller.ForgetPlanExplanation();
             return card;
+        }
         // Why the plan holds what it does: a popover where the width allows, else a short sheet.
         return new Sheet(key + ".explain.sheet")
         {
