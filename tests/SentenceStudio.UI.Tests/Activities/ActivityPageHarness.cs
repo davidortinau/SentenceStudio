@@ -584,7 +584,7 @@ internal sealed class TemplateFiles(string appData) : IFileSystemService
     public string AppDataDirectory => appData;
 
     public Task<Stream> OpenAppPackageFileAsync(string filename) =>
-        Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(filename + ": {{ user_input }}")));
+        Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(filename + ": {{ user_input }} / {{ context }}")));
 }
 
 /// <summary>Speech API requests fail as if the server were unreachable.</summary>
