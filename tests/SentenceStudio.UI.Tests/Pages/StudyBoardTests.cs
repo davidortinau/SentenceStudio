@@ -220,6 +220,47 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task Guided_TheSkillRow_OpensThePlansExplanation_AndNavigatesNowhere()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Attribute(fixture, id, "study-guided-skill-link", "aria-label").Should().StartWith(Text["Study_Skill"]);
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
+
+        Has(fixture, id, "study-guided-explain-panel").Should().BeTrue("the skill row opens the same explanation as the lightbulb");
+        Attribute(fixture, id, "study-guided-skill-link", "aria-expanded").Should().Be("true");
+        fixture.Navigation.Visited.Should().BeEmpty("the skill row no longer opens the skill's editor");
+    }
+
+    [Fact]
+    public async Task Guided_TheSkillRow_IsPlainText_WhenThePlanCarriesNoExplanation()
+    {
+        await using var fixture = await CreateAsync(explained: false);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Has(fixture, id, "study-guided-skill").Should().BeTrue("the plan still names its skill");
+        Has(fixture, id, "study-guided-skill-link").Should().BeFalse("there is nothing for it to open");
+    }
+
+    [Fact]
+    public async Task Guided_TheHeaderIcons_AreTouchTargetsWithRoomBetweenThem()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Attribute(fixture, id, "study-guided-explain", "class").Should().Contain("study-icon-button");
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src")))
+            root = root.Parent;
+        var css = File.ReadAllText(Path.Combine(root!.FullName, "src", "SentenceStudio.UI", "wwwroot", "css", "app.css"));
+        css.Should().MatchRegex(@"\.study-icon-button \{[^}]*min-width: 44px;[^}]*min-height: 44px;");
+        css.Should().MatchRegex(@"\.study-guided-actions \{[^}]*gap: 0\.5rem;");
+    }
+
+    [Fact]
     public async Task TheGuidedCard_HasNoExplainButton_WhenThePlanCarriesNoRationaleOrNarrative()
     {
         await using var fixture = await CreateAsync(explained: false);
@@ -296,36 +337,6 @@ public sealed class StudyBoardTests
         fixture.Navigation.Visited.Should().ContainSingle().Which.Should()
             .Be($"/reading?resourceId={fixture.ResourceOf(Owner)}&skillId=skill-a&planItemId=step-2");
         (await fixture.RowsAsync<SelfStudyRecent>()).Should().BeEmpty("a plan step is not Self study");
-    }
-
-    [Fact]
-    public async Task Guided_TheSkillRowIsAControl_ThatOpensThePlansSkill()
-    {
-        await using var fixture = await CreateAsync();
-        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
-
-        Attribute(fixture, id, "study-guided-skill-link", "aria-label").Should().StartWith(Text["Study_Skill"]);
-
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
-
-        fixture.Navigation.Visited.Should().ContainSingle().Which.Should().Be("/skills/edit/skill-a");
-    }
-
-    [Fact]
-    public async Task Guided_ASkillTheLearnerDeleted_StaysPlainText()
-    {
-        await using var fixture = await CreateAsync();
-        await using (var scope = fixture.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.SkillProfiles.Remove(await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a"));
-            await db.SaveChangesAsync();
-        }
-        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
-
-        fixture.Renderer.TryGetAttribute(id, "data-testid", "study-guided-skill-link", "aria-label", out _)
-            .Should().BeFalse("a deleted skill has no editor to open");
-        Attribute(fixture, id, "study-guided-skill", "class").Should().Contain("fw-semibold");
     }
 
     [Fact]

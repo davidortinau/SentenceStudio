@@ -443,9 +443,9 @@ internal static class StudyBoardComponent
             Children = [style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), .. values],
         };
 
-    // The plan's skill as a control: it opens the skill's editor, as the Library's Skills row does.
+    // The plan's skill as a control: it opens the same explanation as the lightbulb.
     private static ActionButton SkillRow(AppController controller, string key, string caption, string skill,
-        Element title, string skillId) =>
+        Element title) =>
         new(key)
         {
             Style = "plain",
@@ -453,15 +453,18 @@ internal static class StudyBoardComponent
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             FlexibleWidth = true,
             AccessibilityText = $"{caption}: {skill}",
-            Action = () => controller.OpenSkillFromStudy(skillId),
+            Action = controller.OpenPlanExplanation,
             Children =
             [
-                new Surface(key + ".content")
+                // The label is what a plain button hit-tests, so it carries the touch height and a
+                // rectangle content shape (a frame alone does not widen the hit area).
+                ((Element)new Surface(key + ".content")
                 {
                     Axis = "horizontal",
                     Alignment = "center",
                     Spacing = LayoutMetrics.ItemGap,
                     FlexibleWidth = true,
+                    MinHeight = LayoutMetrics.MinimumTouchHeight,
                     Children =
                     [
                         new Surface(key + ".lines")
@@ -473,7 +476,7 @@ internal static class StudyBoardComponent
                         },
                         AppStyle.Glyph(key + ".chevron", "chevron.right", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
                     ],
-                },
+                }).ContentShape(Shape.Rectangle),
             ],
         };
 
@@ -512,8 +515,13 @@ internal static class StudyBoardComponent
                 [
                     FocusLabel(style, key + ".label", GuidedSymbol, Text("Study_Guided")),
                     new Spacer(key + ".top.spacer"),
-                    .. ExplainButton(controller, explanation),
-                    .. PreviewButton(controller, state),
+                    new Surface(key + ".top.actions")
+                    {
+                        Axis = "horizontal",
+                        Alignment = "center",
+                        Spacing = LayoutMetrics.ItemGap,
+                        Children = [.. ExplainButton(controller, explanation), .. PreviewButton(controller, state)],
+                    },
                 ],
             },
         };
@@ -549,8 +557,8 @@ internal static class StudyBoardComponent
                 {
                     children.Add(new Divider(key + ".divider"));
                     var skillTitle = style.Text(key + ".skill.title", skill, TextRole.Body2Strong);
-                    children.Add(content.SkillId is { Length: > 0 } skillId
-                        ? SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle, skillId)
+                    children.Add(explanation is not null
+                        ? SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle)
                         : Captioned(style, key + ".skill", Text("Study_Skill"), skillTitle));
                 }
                 if (state.RefusedCard is { } refused)
@@ -609,7 +617,7 @@ internal static class StudyBoardComponent
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             AccessibilityText = Text("Dashboard_ExplainPlan"),
             Action = controller.OpenPlanExplanation,
-            Children = [AppStyle.Glyph(Prefix + ".guided.explain.symbol", "lightbulb", AppColors.PrimaryText, size: 18)],
+            Children = [HeaderGlyph(Prefix + ".guided.explain.symbol", "lightbulb")],
         };
     }
 
@@ -665,9 +673,17 @@ internal static class StudyBoardComponent
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             AccessibilityText = Text("Dashboard_PreviewPlanVocabulary"),
             Action = controller.OpenFlashcardPreview,
-            Children = [AppStyle.Glyph(Prefix + ".guided.preview.symbol", "square.stack", AppColors.PrimaryText, size: 18)],
+            Children = [HeaderGlyph(Prefix + ".guided.preview.symbol", "square.stack")],
         };
     }
+
+    // A plain button takes taps only on its label, and a frame outside it does not widen that, so
+    // the header glyph is framed to the full touch target inside the button (as the activity
+    // navigator's chevrons are).
+    private static Element HeaderGlyph(string key, string symbol) =>
+        ((Element)AppStyle.Glyph(key, symbol, AppColors.PrimaryText, size: 18))
+            .Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight)
+            .ContentShape(Shape.Rectangle);
 
     private static ActionButton GuidedCollapsed(AppController controller, AppStyle style, NativeDashboardState state)
     {

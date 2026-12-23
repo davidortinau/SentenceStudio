@@ -29,9 +29,10 @@ else
             <h2 class="study-focus-label" id="study-focus-guided-label">
                 <i class="bi bi-stars" aria-hidden="true"></i>@Localize["Study_Guided"]
             </h2>
+            <div class="study-guided-actions ms-auto">
             @if (Explanation is not null)
             {
-                <button type="button" class="btn btn-sm btn-link ms-auto p-1" data-testid="study-guided-explain"
+                <button type="button" class="btn btn-sm btn-link study-icon-button" data-testid="study-guided-explain"
                         title="@Localize["Dashboard_ExplainPlan"]" aria-label="@Localize["Dashboard_ExplainPlan"]"
                         aria-expanded="@explainOpen.ToString().ToLowerInvariant()" aria-controls="study-guided-explain-panel"
                         @onclick="() => explainOpen = !explainOpen">
@@ -40,12 +41,13 @@ else
             }
             @if (CanPreview)
             {
-                <button type="button" class="btn btn-sm btn-link @(Explanation is null ? "ms-auto" : null) p-1" data-testid="study-guided-preview"
+                <button type="button" class="btn btn-sm btn-link study-icon-button" data-testid="study-guided-preview"
                         title="@Localize["Dashboard_PreviewPlanVocabulary"]" aria-label="@Localize["Dashboard_PreviewPlanVocabulary"]"
                         disabled="@Busy" @onclick="OnPreview">
                     <i class="bi bi-stack fs-5" aria-hidden="true"></i>
                 </button>
             }
+            </div>
         </div>
         @if (Explanation is { } why && explainOpen)
         {
@@ -124,11 +126,13 @@ else
             @if (SkillTitle is { } skill)
             {
                 <hr class="my-1" />
-                @if (!string.IsNullOrEmpty(SkillId))
+                @* The skill row opens the same explanation as the lightbulb: why the plan holds this skill. *@
+                @if (Explanation is not null)
                 {
                     <button type="button" class="btn btn-link text-reset text-decoration-none text-start p-0 d-block w-100"
                             data-testid="study-guided-skill-link" aria-label="@($"{Localize["Study_Skill"]}: {skill}")"
-                            disabled="@Busy" @onclick="OnOpenSkill">
+                            aria-controls="study-guided-explain-panel" aria-expanded="@explainOpen.ToString().ToLowerInvariant()"
+                            @onclick="() => explainOpen = true">
                         <span class="study-caption d-block">@Localize["Study_Skill"]</span>
                         <span class="fw-semibold d-block" data-testid="study-guided-skill">@skill<i class="bi bi-chevron-right ms-1 small" aria-hidden="true"></i></span>
                     </button>
@@ -177,11 +181,6 @@ else
 
     /// <summary>The plan's skill, as the learner's skills name it.</summary>
     [Parameter] public string? SkillTitle { get; set; }
-
-    /// <summary>The plan's skill id; with one, the skill row is a control that opens the skill.</summary>
-    [Parameter] public string? SkillId { get; set; }
-
-    [Parameter] public EventCallback OnOpenSkill { get; set; }
 
     /// <summary>The plan's resources' words and Known words together, when counted.</summary>
     [Parameter] public SentenceStudio.Application.Vocabulary.ResourceWordStats? Stats { get; set; }

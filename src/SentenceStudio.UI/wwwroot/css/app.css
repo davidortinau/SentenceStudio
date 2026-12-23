@@ -4422,6 +4422,22 @@ body:has(.sam-fab) .shared-ingest-toast {
     letter-spacing: 0.03em;
 }
 
+/* The Guided card's header icons: each a 44 px touch target, with room between them. */
+.study-board .study-guided-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.study-board .study-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+}
+
 .study-board .study-focus-collapsed {
     display: flex;
     align-items: center;

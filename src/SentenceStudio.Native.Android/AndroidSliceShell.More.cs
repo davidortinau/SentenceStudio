@@ -76,30 +76,12 @@ internal sealed partial class AndroidSliceShell
     }
 
     private void OpenSkills(bool create = false) => OpenMoreScreen(MoreScreen.Skills, create);
-
-    /// <summary>
-    /// The Guided card's skill: the Library tab with its Skills page and that skill's editor, as on
-    /// iOS. A Skills page the Library already holds opens that skill unless its editor is open
-    /// (an editor, or another page, is shown as it is: one tab owns the Skills coordinator).
-    /// </summary>
-    private void OpenSkillFromStudy(string skillId)
-    {
-        var openSkills = _skills;
-        SelectTab(ShellTab.Library);
-        if (openSkills is null)
-            OpenMoreScreen(MoreScreen.Skills, openSkillId: skillId);
-        else if (openSkills.IsOpen && !openSkills.IsFormOpen)
-            RunMoreOnUi(() => openSkills.OpenEditAsync(skillId));
-    }
-
     private void OpenVocabulary() => OpenMoreScreen(MoreScreen.Vocabulary);
     private void OpenActivityLog() => OpenMoreScreen(MoreScreen.ActivityLog);
 
     /// <summary>Opens a page above the current tab root; <paramref name="create"/> opens Skills on its create form.</summary>
-    /// <param name="openSkillId">Skills only: the skill whose editor opens once the list is read (the Guided card's skill).</param>
     /// <param name="openWordId">Vocabulary only: the word whose editor opens once the list is read (a word Sam listed).</param>
-    private void OpenMoreScreen(MoreScreen screen, bool create = false, string? openWordId = null,
-        string? openSkillId = null) => Publish(() =>
+    private void OpenMoreScreen(MoreScreen screen, bool create = false, string? openWordId = null) => Publish(() =>
     {
         if (!(Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan
                 || screen == MoreScreen.Vocabulary && openWordId is not null && IsRunOpen)
@@ -126,13 +108,8 @@ internal sealed partial class AndroidSliceShell
                 RunMoreOnUi(async () =>
                 {
                     // Library quick add: the create form opens above the list once it is read.
-                    if (await skills.OpenAsync(owner) && ReferenceEquals(_skills, skills))
-                    {
-                        if (create)
-                            skills.OpenCreate();
-                        else if (openSkillId is not null)
-                            await skills.OpenEditAsync(openSkillId);
-                    }
+                    if (await skills.OpenAsync(owner) && create && ReferenceEquals(_skills, skills))
+                        skills.OpenCreate();
                 });
                 break;
             case MoreScreen.Vocabulary when owner is not null:

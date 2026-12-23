@@ -336,14 +336,14 @@ internal sealed partial class AndroidSliceShell
         return column;
     }
 
-    // The plan's skill as a control: it opens the skill's editor, as the Library's Skills row does.
-    private ComposableNode GuidedSkillRow(string tag, string skillTitle, string skillId, ComposableNode value,
+    // The plan's skill as a control: it opens the same explanation as the lightbulb.
+    private ComposableNode GuidedSkillRow(string tag, string skillTitle, ComposableNode value,
         AndroidVisualPalette palette)
     {
         var spoken = $"{Localize("Study_Skill")}: {skillTitle}";
         var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag);
         modifier = StudyCommandsEnabled
-            ? modifier.Clickable(() => OpenSkillFromStudy(skillId)).Semantics(semantics =>
+            ? modifier.Clickable(() => Publish(() => _planExplanationOpen = true)).Semantics(semantics =>
             {
                 semantics.ContentDescription(spoken);
                 semantics.Role(SemanticsRole.Button);
@@ -407,7 +407,7 @@ internal sealed partial class AndroidSliceShell
         var explanation = NativeStudyBoard.Explanation(state);
         if (explanation is null)
             _planExplanationOpen = false;
-        var actions = new Row(Arrangement.End, Alignment.Vertical.CenterVertically);
+        var actions = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically);
         if (explanation is not null)
             actions.Add(HeaderIconButton(Localize("Dashboard_ExplainPlan"), key + ".explain",
                 () => Publish(() => _planExplanationOpen = true),
@@ -460,8 +460,8 @@ internal sealed partial class AndroidSliceShell
                     children.Add(new HorizontalDivider { Color = palette.Border });
                     var skillText = Body(skill, palette, modifier: Modifier.TestTag(key + ".skill.title"));
                     skillText.FontWeight = FontWeight.SemiBold;
-                    children.Add(content.SkillId is { Length: > 0 } skillId
-                        ? GuidedSkillRow(key + ".skill", skill, skillId, skillText, palette)
+                    children.Add(explanation is not null
+                        ? GuidedSkillRow(key + ".skill", skill, skillText, palette)
                         : Captioned(key + ".skill", Localize("Study_Skill"), palette, skillText));
                 }
                 // A plan card that was refused: the plan was read again and the card is named
