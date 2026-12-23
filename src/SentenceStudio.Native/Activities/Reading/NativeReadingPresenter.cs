@@ -52,8 +52,6 @@ public sealed partial class NativeReadingPresenter(
     public const string JumpHintKey = "ReadingActivity_HasShownJumpHint";
     public const string LineByLineKey = "ReadingActivity_LineByLine";
     public const int FontSizeStep = 2;
-    /// <summary>How many recent lookups the word panel lists.</summary>
-    public const int MaximumLookups = 4;
     /// <summary>Source sentinel for a failed lookup; heads show it localized.</summary>
     public const string TranslationUnavailableMarker = "(translation unavailable)";
     public static ImmutableArray<float> PlaybackSpeeds { get; } = [0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f];
