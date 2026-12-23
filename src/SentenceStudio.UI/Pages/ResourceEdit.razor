@@ -911,7 +911,7 @@ else
             var nativeLanguage = profile?.NativeLanguage ?? "English";
 
             string prompt = $@"Extract all {targetLanguage} vocabulary from this transcript for a language learner.
-Return a JSON array where each object has:
+Return a JSON object whose ""Vocabulary"" array holds one object for each item, each with:
 - ""TargetLanguageTerm"" ({targetLanguage}, dictionary form)
 - ""NativeLanguageTerm"" ({nativeLanguage} translation)
 - ""Lemma"" (the dictionary root form in {targetLanguage}, e.g. 주문하다 → 주문, 대학교 때 → 대학교)
@@ -925,7 +925,8 @@ Transcript:
 
             Logger.LogDebug("Generating vocabulary for {Language} transcript ({Length} chars)", targetLanguage, resource.Transcript.Length);
 
-            var vocabulary = await AiSvc.SendPrompt<List<VocabularyWord>>(prompt);
+            var reply = await AiSvc.SendPrompt<SentenceStudio.Services.DTOs.TranscriptVocabularyResponse>(prompt);
+            var vocabulary = reply?.Vocabulary;
 
             if (vocabulary == null || !vocabulary.Any())
             {
