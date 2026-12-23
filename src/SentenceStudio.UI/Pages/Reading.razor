@@ -119,7 +119,6 @@
     private const int MinimumFontSize = 14;
     private const int MaximumFontSize = 40;
     private const int FontSizeStep = 2;
-    private const int MaximumLookups = 4;
     private const string LineByLineKey = "ReadingActivity_LineByLine";
 
     [SupplyParameterFromQuery(Name = "resourceId")]
@@ -1038,8 +1037,6 @@
             return;
         _recentLookups.RemoveAll(entry => string.Equals(entry.Word, word, StringComparison.Ordinal));
         _recentLookups.Insert(0, new ReadingLookupView(word, definition));
-        if (_recentLookups.Count > MaximumLookups)
-            _recentLookups.RemoveRange(MaximumLookups, _recentLookups.Count - MaximumLookups);
     }
 
     /// <summary>A word in the text: its meaning, the sentence it is in, and its stage when it is the learner's.</summary>

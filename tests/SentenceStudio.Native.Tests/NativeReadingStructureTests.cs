@@ -436,15 +436,16 @@ public sealed class NativeReadingStructureTests
         state = await reading.TapWordAsync(owned.Id);
         Assert.Equal(VocabularyStage.Learning, state.WordPanel!.Stage);
 
-        // Five more words looked up: the list keeps the newest four, newest first.
+        // Five more words looked up: the list keeps every word of the visit, newest first (issue 918).
         var others = words.Where(token => !token.IsVocabulary).Select(token => token.Id).Take(5).ToList();
         foreach (var id in others)
             state = await reading.TapWordAsync(id);
         Assert.Equal(5, ai.Lookups);
-        Assert.Equal(NativeReadingPresenter.MaximumLookups, state.Lookups.Length);
-        Assert.Equal(words.Where(token => !token.IsVocabulary).Take(5).Reverse().Take(4).Select(token => token.Text),
+        Assert.Equal(6, state.Lookups.Length);
+        Assert.Equal(words.Where(token => !token.IsVocabulary).Take(5).Reverse().Select(token => token.Text)
+                .Append("카메라"),
             state.Lookups.Select(lookup => lookup.Word));
-        Assert.All(state.Lookups, lookup => Assert.Equal("looked up", lookup.Definition));
+        Assert.All(state.Lookups.Take(5), lookup => Assert.Equal("looked up", lookup.Definition));
 
         // Choosing one shows it again without looking it up again.
         state = await reading.SelectLookupAsync(3);
@@ -454,7 +455,7 @@ public sealed class NativeReadingStructureTests
         Assert.Equal(5, ai.Lookups);
         state = await reading.CloseWordPanelAsync();
         Assert.Null(state.WordPanel);
-        Assert.Equal(4, state.Lookups.Length);
+        Assert.Equal(6, state.Lookups.Length);
     }
 
     [Fact]

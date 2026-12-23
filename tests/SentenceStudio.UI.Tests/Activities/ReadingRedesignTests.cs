@@ -179,6 +179,29 @@ public sealed class ReadingRedesignTests
     }
 
     [Fact]
+    public async Task TheVisitsLookups_ListEveryWordLookedUp_NewestFirst()
+    {
+        // Issue 918: the list kept only the newest four words.
+        await using var reading = await ReadingSession.OpenAsync(Dialogue, ("카메라", "camera"));
+        reading.Fixture.Ai.Respond = _ => "looked up";
+        string[] words = ["저기요", "혹시", "카메라", "정말", "감사합니다", "의자"];
+
+        foreach (var word in words)
+            await reading.ClickAsync(reading.WordId(word));
+
+        for (var index = 0; index < words.Length; index++)
+            reading.Attribute($"reading-lookup-{index}", "aria-label").Should()
+                .StartWith(words[words.Length - 1 - index] + ",", "every word of the visit is listed, newest first");
+        reading.Has($"reading-lookup-{words.Length}").Should().BeFalse();
+
+        // Looking a word up again moves it to the top without a second row.
+        await reading.ClickAsync(reading.WordId("저기요"));
+        reading.Attribute("reading-lookup-0", "aria-label").Should().StartWith("저기요,");
+        reading.Has($"reading-lookup-{words.Length - 1}").Should().BeTrue();
+        reading.Has($"reading-lookup-{words.Length}").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AnotherWord_IsLookedUpWithItsOwnSentenceAsContext_AndCanBeRemembered()
     {
         await using var reading = await ReadingSession.OpenAsync(Dialogue);

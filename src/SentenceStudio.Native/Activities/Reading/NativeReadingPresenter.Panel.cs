@@ -291,8 +291,6 @@ public sealed partial class NativeReadingPresenter
     {
         _recentLookups.RemoveAll(entry => string.Equals(entry.Word, panel.Word, StringComparison.Ordinal));
         _recentLookups.Insert(0, panel with { IsSaving = false, IsSpeaking = false, ContextTranslation = string.Empty });
-        if (_recentLookups.Count > MaximumLookups)
-            _recentLookups.RemoveRange(MaximumLookups, _recentLookups.Count - MaximumLookups);
     }
 
     /// <summary>
