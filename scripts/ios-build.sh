@@ -5,7 +5,8 @@
 #   scripts/ios-build.sh device [--api URL] [-- extra dotnet build args]
 #
 #   sim:    Debug, iossimulator-arm64, API http://localhost:5081 (the local AppHost)
-#   device: Release, ios-arm64, the production API
+#   device: Release, ios-arm64, the production API, NativeAOT (the phones run only NativeAOT
+#           builds; without it the project turns the interpreter on)
 #
 # Incremental builds have shipped stale copies of two generated outputs, so this script
 # moves both aside before every build (they are regenerated):
@@ -26,11 +27,13 @@ HEAD_DIR=src/SentenceStudio.Native.iOS
 
 TARGET="${1:-}"; shift || true
 case "$TARGET" in
-  sim)    CFG=Debug;   RID=iossimulator-arm64; API=http://localhost:5081; SLICE=simulator ;;
-  device) CFG=Release; RID=ios-arm64;          API=$PROD_API;            SLICE=device ;;
+  sim)    CFG=Debug;   RID=iossimulator-arm64; API=http://localhost:5081; SLICE=simulator; AOT=0 ;;
+  device) CFG=Release; RID=ios-arm64;          API=$PROD_API;            SLICE=device;    AOT=1 ;;
   *) echo "usage: $0 sim|device [--api URL] [-- extra dotnet build args]" >&2; exit 64 ;;
 esac
 EXTRA=()
+AOT_ARGS=()
+[ $AOT = 0 ] || AOT_ARGS=(-p:NativeAot=true -p:_IsPublishing=true)
 while [ $# -gt 0 ]; do
   case "$1" in
     --api) API="$2"; shift 2 ;;
@@ -55,8 +58,11 @@ done
 # scripts/ios-phone.sh --no-build would install it. It goes aside whole.
 # Likewise an app built when the app still used EF Core and CoreSync: a build into it leaves
 # their assemblies in place, unused but shipped.
+# A device app built without NativeAOT holds assemblies that a NativeAOT build into it
+# would leave beside the new executable.
 if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1 \
-    || ls "$APP"/Microsoft.EntityFrameworkCore*.dll "$APP"/CoreSync*.dll >/dev/null 2>&1; then
+    || ls "$APP"/Microsoft.EntityFrameworkCore*.dll "$APP"/CoreSync*.dll >/dev/null 2>&1 \
+    || { [ $AOT = 1 ] && ls "$APP"/*.dll >/dev/null 2>&1; }; then
   mkdir -p "$ASIDE"
   mv "$APP" "$ASIDE/"
   # Its signing stamps go too: with them the libraries copied into the new folder stay
@@ -70,7 +76,7 @@ echo "building $CFG $RID against $API (log: $LOG)"
 set +e
 dotnet build "$PROJ" -f net11.0-ios -c "$CFG" -p:RuntimeIdentifier="$RID" \
   -p:ValidateXcodeVersion=false -p:NuGetAudit=false -p:NativeApiBaseUrl="$API" \
-  -nologo -v:q ${EXTRA[@]+"${EXTRA[@]}"} > "$LOG" 2>&1
+  -nologo -v:q ${AOT_ARGS[@]+"${AOT_ARGS[@]}"} ${EXTRA[@]+"${EXTRA[@]}"} > "$LOG" 2>&1
 STATUS=$?
 set -e
 if [ $STATUS -ne 0 ]; then
@@ -86,6 +92,11 @@ ok() { echo "ok:   $*"; }
 
 BUNDLE=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 ok "bundle $BUNDLE"
+
+if [ $AOT = 1 ]; then
+  if ls "$APP"/*.dll >/dev/null 2>&1; then fail "not a NativeAOT app: the .app holds assemblies"
+  else ok "NativeAOT: no assemblies in the .app"; fi
+fi
 
 BUILT_API=$(sed -n -E 's/.*"SentenceStudio[^"]*ApiBaseUrl", "([^"]*)".*/\1/p' \
   "$OBJ"/SentenceStudio.Native.iOS.AssemblyInfo.cs | head -1)

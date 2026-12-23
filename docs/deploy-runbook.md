@@ -11,8 +11,8 @@
 > - The record of the deploy: when those checks pass, `after` (and so `deploy`) adds one line
 >   to `docs/deploy-log.md`. Commit and push it. See "Step 5b" below.
 > - Native iOS on a phone: `scripts/ios-phone.sh Duotopia|DX24` builds and checks the
->   Release app, then stops; rerun with `--yes --no-build` after the Captain approves the
->   install. The MAUI DX24 steps in "Step 2" below are unchanged.
+>   Release app, always NativeAOT (a `.app` holding assemblies is refused), then stops;
+>   rerun with `--yes --no-build` after the Captain approves the install. The MAUI DX24 steps in "Step 2" below are unchanged.
 > - The record of the install: once the install has succeeded, the script adds one line to
 >   `docs/app-install-log.md`. Commit and push it. See "Step 2d" below.
 

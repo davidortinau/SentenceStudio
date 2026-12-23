@@ -77,3 +77,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-18 01:38 UTC (7:38 PM CST Dec 17) `4eeae76ef42ea3fda922ebfad33c384df090c98b` iOS: a study-language switch reaches an open Profile page (phone `Duotopia`)
 - 2026-12-19 22:03 UTC (4:03 PM CST Dec 19) `dfcae2be919570cea22cabedac442f4fadec5d09` NativeAOT build on the new device data layer (app code as c35b3a2f; NativeAot=true, NativeDataLayer=Device) (phone `Duotopia`)
 - 2026-12-19 22:10 UTC (4:10 PM CST Dec 19) `578ea32416f5970673f072b337e884cb5b2f1351` Device data: read PostgreSQL's -infinity and infinity times; Duotopia's Vocabulary list failed on one (phone `Duotopia`; NativeAOT, device data layer)
+- 2026-12-23 00:15 UTC (6:15 PM CST Dec 22) `fdb7c5e198f9837147087cada5d044d049db5063` Guided card: the plan's skill opens its details on the web, iOS and Android (#902) (phone `Duotopia`; NativeAOT; the uncommitted changes were the build scripts only, committed as 46584435)
