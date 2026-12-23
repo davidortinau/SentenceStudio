@@ -77,6 +77,10 @@ fi
 if ls -d "$APP"/Frameworks/MicrosoftSwiftUI?*.framework >/dev/null 2>&1; then
   echo "FAIL: $APP was built on the old SwiftUI runtime; run again without --no-build"; exit 1
 fi
+# The phones run only NativeAOT builds, whose .app holds no assemblies.
+if ls "$APP"/*.dll >/dev/null 2>&1; then
+  echo "FAIL: $APP is not a NativeAOT build; run again without --no-build"; exit 1
+fi
 echo "app: $APP (built $(stat -f '%Sm' "$APP/SentenceStudio.Native.iOS"), commit $(git -C "$ROOT" rev-parse --short HEAD))"
 
 # A short query first: it wakes the tunnel that the longer install needs.
