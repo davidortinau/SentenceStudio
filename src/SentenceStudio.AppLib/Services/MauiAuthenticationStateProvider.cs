@@ -36,8 +36,9 @@ public class MauiAuthenticationStateProvider : AuthenticationStateProvider, ICli
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        // Fast path: already signed in with a valid cached token
-        if (_authService.IsSignedIn)
+        // Fast path: already signed in with a valid cached token. An offline session (issue 916)
+        // has no fresh token yet; it takes the optimistic path below, as before.
+        if (_authService.IsSignedIn && _authService.OfflineSessionOwner is null)
         {
             _currentUser = CreateClaimsPrincipalFromToken(
                 await _authService.GetAccessTokenAsync(Array.Empty<string>())

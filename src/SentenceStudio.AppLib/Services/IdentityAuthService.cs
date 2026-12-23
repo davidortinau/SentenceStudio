@@ -51,6 +51,13 @@ public sealed partial class IdentityAuthService : IAuthService
     private Task<AuthResult?>? _inflightRefresh;
     private int _consecutiveAuthFailures;
 
+    // The offline session (issue 916): a start-up renewal that got no answer keeps the saved
+    // owner signed in; a renewal is tried again at most every OfflineRetryDelay.
+    private static readonly TimeSpan OfflineRetryDelay = TimeSpan.FromSeconds(30);
+    private bool _offlineSession;
+    private bool _lastRefreshUnanswered;
+    private DateTimeOffset _offlineRetryAfter;
+
     /// <summary>
     /// One retry of a failed credential cleanup per process. Bounded so a keystore that will never
     /// let go does not make every auth query re-attempt removal.
@@ -76,7 +83,11 @@ public sealed partial class IdentityAuthService : IAuthService
         _tokenStore = new AuthTokenStore(secureStorage, preferences, logger);
     }
 
-    public bool IsSignedIn => _cachedToken is not null && _cachedExpires > DateTimeOffset.UtcNow;
+    public bool IsSignedIn => _cachedToken is not null
+        && (_offlineSession || _cachedExpires > DateTimeOffset.UtcNow);
+
+    public string? OfflineSessionOwner =>
+        _offlineSession ? JwtOwnerClaim.Parse(_cachedToken, allowExpired: true) : null;
 
     public string? UserName => _cachedUserName;
 
@@ -205,11 +216,11 @@ public sealed partial class IdentityAuthService : IAuthService
                 if (_inflightRefresh is not null)
                 {
                     _logger.LogInformation("Refresh already in-flight, awaiting existing task");
-                    return await _inflightRefresh;
+                    return await _inflightRefresh ?? KeepSessionOffline(storedJwt, storedExpires);
                 }
 
                 _inflightRefresh = RefreshTokenAsync(refreshToken);
-                return await _inflightRefresh;
+                return await _inflightRefresh ?? KeepSessionOffline(storedJwt, storedExpires);
             }
             finally
             {
@@ -234,6 +245,28 @@ public sealed partial class IdentityAuthService : IAuthService
             _logger.LogWarning(ex, "Silent sign-in failed");
             return null;
         }
+    }
+
+    /// <summary>
+    /// After a renewal that got no answer from the server (timeout, DNS, connection or TLS
+    /// failure), keeps the saved session for its owner when that owner is this device's active
+    /// learner: the learner's data is on the device, and Sign In would need the same network.
+    /// A renewal the server answered, or a token for another learner, is not kept.
+    /// </summary>
+    private AuthResult? KeepSessionOffline(string? storedJwt, DateTimeOffset storedExpires)
+    {
+        if (!_lastRefreshUnanswered || ActiveLearner() is not { } learner
+            || JwtOwnerClaim.Parse(storedJwt, allowExpired: true) != learner
+            || storedJwt is null)
+            return null;
+
+        _cachedToken = storedJwt;
+        _cachedExpires = storedExpires;
+        _cachedUserName = ExtractUserNameFromJwt(storedJwt);
+        _offlineSession = true;
+        _logger.LogWarning(
+            "Session renewal got no answer; keeping the saved session offline until a renewal succeeds.");
+        return new AuthResult(storedJwt, _cachedUserName, storedExpires);
     }
 
     /// <summary>
@@ -620,6 +653,11 @@ public sealed partial class IdentityAuthService : IAuthService
         if (await IsSilentRestoreBlockedAsync().ConfigureAwait(false))
             return null;
 
+        // Offline, each renewal can wait out the full timeout; one try per OfflineRetryDelay
+        // keeps the screens that ask for a token from waiting on each.
+        if (_offlineSession && DateTimeOffset.UtcNow < _offlineRetryAfter)
+            return null;
+
         // Try refresh with single-flight protection
         try
         {
@@ -677,6 +715,7 @@ public sealed partial class IdentityAuthService : IAuthService
     private async Task<AuthResult?> RefreshTokenAsync(string refreshToken)
     {
         HttpResponseMessage response;
+        _lastRefreshUnanswered = false;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -689,6 +728,8 @@ public sealed partial class IdentityAuthService : IAuthService
             // so the next attempt can try again. Do NOT destroy the session.
             _logger.LogWarning(ex, "Token refresh failed due to transient error — keeping refresh token for retry");
             _consecutiveAuthFailures = 0; // Reset counter on transient failures
+            _lastRefreshUnanswered = true;
+            _offlineRetryAfter = DateTimeOffset.UtcNow + OfflineRetryDelay;
             return null;
         }
 
@@ -701,6 +742,11 @@ public sealed partial class IdentityAuthService : IAuthService
                 _consecutiveAuthFailures++;
                 _logger.LogWarning("Token refresh rejected with {Status} (consecutive failures: {Count})", 
                     response.StatusCode, _consecutiveAuthFailures);
+
+                // The server has answered and refused: an offline session ends, so the learner
+                // signs in again.
+                if (_offlineSession)
+                    ClearInMemoryAuth();
 
                 // Only clear the refresh token after 2 consecutive auth failures
                 // This defends against transient server errors and race conditions
@@ -728,6 +774,7 @@ public sealed partial class IdentityAuthService : IAuthService
                 // Server error (5xx) or other non-auth failure — keep the refresh token
                 _logger.LogWarning("Token refresh returned {Status} — keeping refresh token for retry", response.StatusCode);
                 _consecutiveAuthFailures = 0; // Reset counter on non-auth failures
+                _offlineRetryAfter = DateTimeOffset.UtcNow + OfflineRetryDelay;
             }
             return null;
         }
@@ -780,6 +827,7 @@ public sealed partial class IdentityAuthService : IAuthService
         _cachedToken = response.Token;
         _cachedExpires = new DateTimeOffset(response.ExpiresAt, TimeSpan.Zero);
         _cachedUserName = response.UserName ?? ExtractUserNameFromJwt(response.Token);
+        _offlineSession = false;
 
         // A successful triple write puts storage back into a known state for a known account, so
         // any earlier cleanup failure no longer has to block restore.
@@ -852,6 +900,7 @@ public sealed partial class IdentityAuthService : IAuthService
         _cachedToken = null;
         _cachedExpires = DateTimeOffset.MinValue;
         _cachedUserName = null;
+        _offlineSession = false;
     }
 
     /// <summary>
