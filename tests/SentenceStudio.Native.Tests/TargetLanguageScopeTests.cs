@@ -180,6 +180,8 @@ public sealed class TargetLanguageScopeTests
         Assert.Equal(Sorted("smart-a", fixture.ResourceId(UserA)),
             korean.Resources.Select(option => option.Id).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal([KoreanSkill], korean.Skills.Select(option => option.Id).ToArray());
+        // The Guided card's skill sheet shows the description the option carries.
+        Assert.Equal("About " + KoreanSkill, korean.Skills[0].Description);
         ChooseOwnSelectionPreferences.Save(fixture.Preferences, UserA,
             new ChooseOwnSelection([fixture.ResourceId(UserA)], KoreanSkill));
 
@@ -335,7 +337,7 @@ public sealed class TargetLanguageScopeTests
 
     private static SkillProfile Skill(string id, string owner, string language) => new()
     {
-        Id = id, UserProfileId = owner, Title = id, Language = language,
+        Id = id, UserProfileId = owner, Title = id, Description = "About " + id, Language = language,
         CreatedAt = Today, UpdatedAt = Today
     };
 

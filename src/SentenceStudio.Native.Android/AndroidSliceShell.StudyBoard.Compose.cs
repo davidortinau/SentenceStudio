@@ -336,14 +336,15 @@ internal sealed partial class AndroidSliceShell
         return column;
     }
 
-    // The plan's skill as a control: it opens the same explanation as the lightbulb.
+    // The plan's skill as a control: it opens the skill's details in a dialog, as the lightbulb
+    // opens why this plan.
     private ComposableNode GuidedSkillRow(string tag, string skillTitle, ComposableNode value,
         AndroidVisualPalette palette)
     {
         var spoken = $"{Localize("Study_Skill")}: {skillTitle}";
         var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag);
         modifier = StudyCommandsEnabled
-            ? modifier.Clickable(() => Publish(() => _planExplanationOpen = true)).Semantics(semantics =>
+            ? modifier.Clickable(() => Publish(() => { _skillDetailsOpen = true; _planExplanationOpen = false; })).Semantics(semantics =>
             {
                 semantics.ContentDescription(spoken);
                 semantics.Role(SemanticsRole.Button);
@@ -358,6 +359,30 @@ internal sealed partial class AndroidSliceShell
     }
 
     private bool _planExplanationOpen;
+    private bool _skillDetailsOpen;
+
+    // The plan's skill: its title and description, in the same kind of dialog as why this plan.
+    private ComposableNode SkillDetailsDialog(string key, NativeChooseOwnOption skill, AndroidVisualPalette palette)
+    {
+        void Close() => Publish(() => _skillDetailsOpen = false);
+        var body = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().VerticalScroll(_planExplanationScroll).TestTag(key + ".skill.details.body"),
+        };
+        if (string.IsNullOrWhiteSpace(skill.Description))
+            body.Add(StudyCaption(Localize("Study_SkillNoDescription"), palette, key + ".skill.details.empty"));
+        else
+            body.Add(Body(skill.Description.Trim(), palette, modifier: Modifier.TestTag(key + ".skill.details.description")));
+        var close = new TextButton(Close, enabled: true) { Modifier = Modifier.TestTag(key + ".skill.details.close") };
+        close.Add(new Text(Localize("Common_Close")));
+        return new AndroidX.Compose.AlertDialog(Close)
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".skill.details.panel")),
+            Title = new Text(skill.Title),
+            Text = body,
+            ConfirmButton = close,
+        };
+    }
 
     private ComposableNode PlanExplanationDialog(string key, StudyPlanExplanation explanation, AndroidVisualPalette palette)
     {
@@ -410,7 +435,7 @@ internal sealed partial class AndroidSliceShell
         var actions = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically);
         if (explanation is not null)
             actions.Add(HeaderIconButton(Localize("Dashboard_ExplainPlan"), key + ".explain",
-                () => Publish(() => _planExplanationOpen = true),
+                () => Publish(() => { _planExplanationOpen = true; _skillDetailsOpen = false; }),
                 new Icon(Resource.Drawable.ic_lightbulb, null) { Modifier = Modifier.Size(22) }, palette));
         if (state.Phase == NativePhase.Ready && state.Narrative?.VocabInsight?.PreviewWords is { Count: > 0 })
             actions.Add(HeaderIconButton(Localize("Dashboard_PreviewPlanVocabulary"), key + ".preview",
@@ -421,6 +446,12 @@ internal sealed partial class AndroidSliceShell
         var children = new List<ComposableNode> { top };
         if (explanation is not null && _planExplanationOpen)
             children.Add(PlanExplanationDialog(key, explanation, palette));
+        var guidedSkill = state.Phase == NativePhase.Ready
+            ? StudySkillOption(state, NativeStudyBoard.GuidedContent(state.Cards).SkillId) : null;
+        if (guidedSkill is null)
+            _skillDetailsOpen = false;
+        else if (_skillDetailsOpen)
+            children.Add(SkillDetailsDialog(key, guidedSkill, palette));
         switch (state.Phase)
         {
             case NativePhase.Ready:
@@ -460,9 +491,7 @@ internal sealed partial class AndroidSliceShell
                     children.Add(new HorizontalDivider { Color = palette.Border });
                     var skillText = Body(skill, palette, modifier: Modifier.TestTag(key + ".skill.title"));
                     skillText.FontWeight = FontWeight.SemiBold;
-                    children.Add(explanation is not null
-                        ? GuidedSkillRow(key + ".skill", skill, skillText, palette)
-                        : Captioned(key + ".skill", Localize("Study_Skill"), palette, skillText));
+                    children.Add(GuidedSkillRow(key + ".skill", skill, skillText, palette));
                 }
                 // A plan card that was refused: the plan was read again and the card is named
                 // (iOS StudyBoardComponent, NativeDashboardPresenter.ReloadAfterRefusedCardAsync).
@@ -1090,9 +1119,12 @@ internal sealed partial class AndroidSliceShell
     }
 
     private static string? StudySkillTitle(NativeDashboardState state, string? skillId) =>
+        StudySkillOption(state, skillId)?.Title;
+
+    private static NativeChooseOwnOption? StudySkillOption(NativeDashboardState state, string? skillId) =>
         skillId is null ? null
         : state.ChooseOwn?.Skills is { IsDefault: false } skills
-            ? skills.FirstOrDefault(option => option.Id == skillId)?.Title
+            ? skills.FirstOrDefault(option => option.Id == skillId)
             : null;
 
     private static string StudyResourceLine(ImmutableArray<string> titles, string? skill)

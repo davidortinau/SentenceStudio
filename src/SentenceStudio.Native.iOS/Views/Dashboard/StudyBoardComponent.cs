@@ -443,7 +443,8 @@ internal static class StudyBoardComponent
             Children = [style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), .. values],
         };
 
-    // The plan's skill as a control: it opens the same explanation as the lightbulb.
+    // The plan's skill as a control: it opens the skill's details in the card's sheet, as the
+    // lightbulb opens why this plan.
     private static ActionButton SkillRow(AppController controller, string key, string caption, string skill,
         Element title) =>
         new(key)
@@ -453,7 +454,7 @@ internal static class StudyBoardComponent
             MinHeight = LayoutMetrics.MinimumTouchHeight,
             FlexibleWidth = true,
             AccessibilityText = $"{caption}: {skill}",
-            Action = controller.OpenPlanExplanation,
+            Action = controller.OpenSkillDetails,
             Children =
             [
                 // The label is what a plain button hit-tests, so it carries the touch height and a
@@ -481,9 +482,12 @@ internal static class StudyBoardComponent
         };
 
     private static string? SkillTitle(NativeDashboardState state, string? skillId) =>
+        SkillOption(state, skillId)?.Title;
+
+    private static NativeChooseOwnOption? SkillOption(NativeDashboardState state, string? skillId) =>
         skillId is null ? null
         : state.ChooseOwn?.Skills is { IsDefault: false } skills
-            ? skills.FirstOrDefault(option => option.Id == skillId)?.Title
+            ? skills.FirstOrDefault(option => option.Id == skillId)
             : null;
 
     private static string ResourceLine(ImmutableArray<string> titles, string? skill)
@@ -557,9 +561,7 @@ internal static class StudyBoardComponent
                 {
                     children.Add(new Divider(key + ".divider"));
                     var skillTitle = style.Text(key + ".skill.title", skill, TextRole.Body2Strong);
-                    children.Add(explanation is not null
-                        ? SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle)
-                        : Captioned(style, key + ".skill", Text("Study_Skill"), skillTitle));
+                    children.Add(SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle));
                 }
                 if (state.RefusedCard is { } refused)
                     children.Add(style.Alert(key + ".refused", Format(NativeText.CardRefused,
@@ -586,15 +588,23 @@ internal static class StudyBoardComponent
                 break;
         }
         var card = InUse(key, [.. children]);
+        var guidedSkill = state.Phase == NativePhase.Ready
+            ? SkillOption(state, NativeStudyBoard.GuidedContent(state.Cards).SkillId) : null;
         if (explanation is null)
-        {
             controller.ForgetPlanExplanation();
+        if (guidedSkill is null)
+            controller.ForgetSkillDetails();
+        if (explanation is null && guidedSkill is null)
             return card;
-        }
-        // Why the plan holds what it does: a popover where the width allows, else a short sheet.
+        // Why the plan holds what it does, or the plan's skill: a popover where the width allows,
+        // else a short sheet. One sheet shows whichever the learner opened.
         return new Sheet(key + ".explain.sheet")
         {
-            Destination = controller.PlanExplanationOpen ? ExplanationPanel(controller, style, explanation) : null,
+            Destination = controller.PlanExplanationOpen && explanation is not null
+                ? ExplanationPanel(controller, style, explanation)
+                : controller.SkillDetailsOpen && guidedSkill is not null
+                    ? SkillPanel(style, guidedSkill)
+                    : null,
             Detents = "medium",
             DragIndicator = "visible",
             Dismissed = reason =>
@@ -642,6 +652,26 @@ internal static class StudyBoardComponent
                 rows.Add(style.Text($"{key}.resource.{i}", explanation.Resources[i].Title + ": " + explanation.Resources[i].Reason,
                     TextRole.Body2));
         }
+        return Panel(key, rows);
+    }
+
+    // The plan's skill: its title and description, in the same sheet as why this plan.
+    private static Element SkillPanel(AppStyle style, NativeChooseOwnOption skill)
+    {
+        const string key = Prefix + ".guided.skill.details";
+        var rows = new List<Element>
+        {
+            style.Text(key + ".caption", Text("Study_Skill"), TextRole.Caption1, AppTextTone.Secondary),
+            style.Text(key + ".title", skill.Title, TextRole.Body1Strong),
+        };
+        rows.Add(string.IsNullOrWhiteSpace(skill.Description)
+            ? style.Text(key + ".empty", Text("Study_SkillNoDescription"), TextRole.Body2, AppTextTone.Secondary)
+            : style.Text(key + ".description", skill.Description.Trim(), TextRole.Body2));
+        return Panel(key, rows);
+    }
+
+    private static Element Panel(string key, List<Element> rows)
+    {
         return ((Element)new Scroll(key + ".panel")
         {
             Padding = 0,

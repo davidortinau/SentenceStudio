@@ -238,7 +238,7 @@ public sealed partial class NativeDashboardPresenter
                     resource.Title ?? $"Resource {resource.Id}")).ToImmutableArray();
             var skillOptions = ownedSkills.Select(skill =>
                 new NativeChooseOwnOption(skill.Id,
-                    skill.Title ?? $"Skill {skill.Id}")).ToImmutableArray();
+                    skill.Title ?? $"Skill {skill.Id}", skill.Description)).ToImmutableArray();
             var saved = ChooseOwnSelectionPreferences.Load(preferences, owner);
             var reconciled = ChooseOwnSelectionPreferences.Reconcile(
                 saved, resourceOptions.Select(option => option.Id),

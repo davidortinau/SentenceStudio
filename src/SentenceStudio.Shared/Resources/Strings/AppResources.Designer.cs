@@ -16672,6 +16672,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This skill has no description yet..
+        /// </summary>
+        internal static string Study_SkillNoDescription {
+            get {
+                return ResourceManager.GetString("Study_SkillNoDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Step {0} of {1}, {2}% done.
         /// </summary>
         internal static string Study_StepState {

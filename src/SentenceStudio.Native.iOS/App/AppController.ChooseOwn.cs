@@ -21,20 +21,36 @@ internal sealed partial class AppController
     /// <summary>The Guided card's "why this plan" explanation is open (in memory only).</summary>
     internal bool PlanExplanationOpen { get; private set; }
 
+    /// <summary>The Guided card's skill details are open (in memory only); one sheet shows either.</summary>
+    internal bool SkillDetailsOpen { get; private set; }
+
     internal void OpenPlanExplanation()
     {
         PlanExplanationOpen = true;
+        SkillDetailsOpen = false;
         Publish();
     }
 
     /// <summary>The plan has no explanation now: forget an open flag so the sheet cannot open by itself later.</summary>
     internal void ForgetPlanExplanation() => PlanExplanationOpen = false;
 
+    internal void OpenSkillDetails()
+    {
+        SkillDetailsOpen = true;
+        PlanExplanationOpen = false;
+        Publish();
+    }
+
+    /// <summary>The plan has no skill to show now: forget an open flag, as for the explanation.</summary>
+    internal void ForgetSkillDetails() => SkillDetailsOpen = false;
+
+    /// <summary>The Guided card's sheet was dismissed: whichever it showed is closed.</summary>
     internal void ClosePlanExplanation()
     {
-        if (!PlanExplanationOpen)
+        if (!PlanExplanationOpen && !SkillDetailsOpen)
             return;
         PlanExplanationOpen = false;
+        SkillDetailsOpen = false;
         Publish();
     }
 

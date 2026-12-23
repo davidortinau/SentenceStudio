@@ -220,29 +220,62 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
-    public async Task Guided_TheSkillRow_OpensThePlansExplanation_AndNavigatesNowhere()
+    public async Task Guided_TheSkillRow_OpensTheSkillsDetails_AndNavigatesNowhere()
     {
         await using var fixture = await CreateAsync();
         var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
 
         Attribute(fixture, id, "study-guided-skill-link", "aria-label").Should().StartWith(Text["Study_Skill"]);
-        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse();
+        Has(fixture, id, "study-guided-skill-panel").Should().BeFalse("it opens on a click");
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
 
-        Has(fixture, id, "study-guided-explain-panel").Should().BeTrue("the skill row opens the same explanation as the lightbulb");
+        Has(fixture, id, "study-guided-skill-panel").Should().BeTrue();
+        Has(fixture, id, "study-guided-explain-panel").Should().BeFalse("the skill row shows the skill, not why this plan");
+        fixture.Renderer.RenderedText(id).Should().Contain("Skill A").And.Contain("Ordering at a cafe and asking for the bill.");
         Attribute(fixture, id, "study-guided-skill-link", "aria-expanded").Should().Be("true");
-        fixture.Navigation.Visited.Should().BeEmpty("the skill row no longer opens the skill's editor");
+        fixture.Navigation.Visited.Should().BeEmpty("the skill row does not open the skill's editor");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-explain");
+        Has(fixture, id, "study-guided-explain-panel").Should().BeTrue();
+        Has(fixture, id, "study-guided-skill-panel").Should().BeFalse("one panel at a time");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-close");
+        Has(fixture, id, "study-guided-skill-panel").Should().BeFalse();
     }
 
     [Fact]
-    public async Task Guided_TheSkillRow_IsPlainText_WhenThePlanCarriesNoExplanation()
+    public async Task Guided_ASkillWithNoDescription_SaysSo()
     {
         await using var fixture = await CreateAsync(explained: false);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a")).Description = null;
+            await db.SaveChangesAsync();
+        }
         var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
 
-        Has(fixture, id, "study-guided-skill").Should().BeTrue("the plan still names its skill");
-        Has(fixture, id, "study-guided-skill-link").Should().BeFalse("there is nothing for it to open");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-guided-skill-link");
+
+        Has(fixture, id, "study-guided-skill-empty").Should().BeTrue("a plan with no explanation still shows its skill");
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_SkillNoDescription"]);
+    }
+
+    [Fact]
+    public async Task Guided_ASkillTheLearnerDeleted_StaysPlainText()
+    {
+        await using var fixture = await CreateAsync();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SkillProfiles.Remove(await db.SkillProfiles.SingleAsync(skill => skill.Id == "skill-a"));
+            await db.SaveChangesAsync();
+        }
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        Has(fixture, id, "study-guided-skill-link").Should().BeFalse("a deleted skill has no details to show");
     }
 
     [Fact]
@@ -570,7 +603,7 @@ public sealed class StudyBoardTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.SkillProfiles.AddRange(
-                new SkillProfile { Id = "skill-a", Title = "Skill A", Language = "Korean", UserProfileId = Owner },
+                new SkillProfile { Id = "skill-a", Title = "Skill A", Description = "Ordering at a cafe and asking for the bill.", Language = "Korean", UserProfileId = Owner },
                 new SkillProfile { Id = "skill-b", Title = "Skill B", Language = "Korean", UserProfileId = Other });
             await db.SaveChangesAsync();
         }

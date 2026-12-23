@@ -4,7 +4,7 @@ namespace SentenceStudio.Native.iOS.Tests;
 
 // The Guided card's lightbulb and vocabulary preview sat glyph to glyph, each a plain button that
 // takes taps only on its 18-point glyph. Each label is now framed to the full touch target inside
-// its button, the two sit apart, and the skill row opens the plan's explanation.
+// its button, the two sit apart, and the skill row opens the skill's details in the same sheet.
 public sealed class NativeGuidedCardHeaderContractTests
 {
     [Fact]
@@ -36,17 +36,22 @@ public sealed class NativeGuidedCardHeaderContractTests
     }
 
     [Fact]
-    public void SkillRow_OpensThePlansExplanation_OnlyWhenThereIsOne()
+    public void SkillRow_OpensTheSkillsDetails_InTheCardsSheet()
     {
         var row = SourceSlice.Between(Board(), "private static ActionButton SkillRow(", "private static string? SkillTitle(");
-        Assert.Contains("Action = controller.OpenPlanExplanation", row);
+        Assert.Contains("Action = controller.OpenSkillDetails", row);
         Assert.Contains("MinHeight = LayoutMetrics.MinimumTouchHeight,",
             SourceSlice.Between(row, "new Surface(key + \".content\")", "new Surface(key + \".lines\")"));
         Assert.Contains("}).ContentShape(Shape.Rectangle),", row);
-        var placed = SourceSlice.Between(Board(), "if (SkillTitle(state, content.SkillId) is { } skill)",
-            "if (state.RefusedCard is { } refused)");
-        Assert.Contains("explanation is not null", placed);
         Assert.DoesNotContain("OpenSkillFromStudy", Board());
+
+        // One sheet shows either why this plan or the skill, whichever the learner opened.
+        var sheet = SourceSlice.Between(Board(), "return new Sheet(key + \".explain.sheet\")", "Children = [card],");
+        Assert.Contains("controller.SkillDetailsOpen && guidedSkill is not null", sheet);
+        Assert.Contains("SkillPanel(style, guidedSkill)", sheet);
+        var panel = SourceSlice.Between(Board(), "private static Element SkillPanel(", "private static Element Panel(");
+        Assert.Contains("skill.Description", panel);
+        Assert.Contains("Study_SkillNoDescription", panel);
     }
 
     private static string Board() => File.ReadAllText(Path.Combine(Path.GetFullPath(

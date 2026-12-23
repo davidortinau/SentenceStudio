@@ -115,7 +115,7 @@ else
         <div class="study-columns">
             <div class="study-focus-column" data-testid="study-focus">
                 <StudyGuidedCard Expanded="@(focus == StudyFocus.Guided)" Busy="Busy" Loading="isPlanLoading"
-                                 Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle"
+                                 Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle" Skill="@GuidedSkill"
                                  Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
                                  DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
                                  Explanation="Explanation"
@@ -244,6 +244,11 @@ else
         GuidedContent.SkillId is { } id
             ? SkillTitle(id) ?? todaysPlan?.Items.FirstOrDefault(item => item.SkillId == id)?.SkillName
             : null;
+
+    // The plan's skill as the learner still has it, for the Guided card's skill details; null for
+    // a skill that was deleted.
+    private SkillProfile? GuidedSkill =>
+        GuidedContent.SkillId is { } id ? allSkills?.FirstOrDefault(skill => skill.Id == id) : null;
 
     private IReadOnlyDictionary<string, string> ResourceTitles =>
         (allResources ?? []).GroupBy(resource => resource.Id, StringComparer.Ordinal)

@@ -6588,6 +6588,9 @@
   <data name="Dashboard_ExplainPlan" xml:space="preserve">
     <value>이 계획을 세운 이유</value>
   </data>
+  <data name="Study_SkillNoDescription" xml:space="preserve">
+    <value>이 스킬에는 아직 설명이 없습니다.</value>
+  </data>
   <data name="Dashboard_PlanFocusAreas" xml:space="preserve">
     <value>집중 영역</value>
   </data>

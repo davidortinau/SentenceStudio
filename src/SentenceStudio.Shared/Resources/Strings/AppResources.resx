@@ -7010,6 +7010,9 @@ For example: {0} ...</value>
   <data name="Dashboard_ExplainPlan" xml:space="preserve">
     <value>Why this plan</value>
   </data>
+  <data name="Study_SkillNoDescription" xml:space="preserve">
+    <value>This skill has no description yet.</value>
+  </data>
   <data name="Dashboard_PlanFocusAreas" xml:space="preserve">
     <value>Focus areas</value>
   </data>

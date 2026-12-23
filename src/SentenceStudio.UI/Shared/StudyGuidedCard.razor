@@ -35,7 +35,7 @@ else
                 <button type="button" class="btn btn-sm btn-link study-icon-button" data-testid="study-guided-explain"
                         title="@Localize["Dashboard_ExplainPlan"]" aria-label="@Localize["Dashboard_ExplainPlan"]"
                         aria-expanded="@explainOpen.ToString().ToLowerInvariant()" aria-controls="study-guided-explain-panel"
-                        @onclick="() => explainOpen = !explainOpen">
+                        @onclick="ToggleExplanation">
                     <i class="bi bi-lightbulb fs-5" aria-hidden="true"></i>
                 </button>
             }
@@ -88,6 +88,28 @@ else
                 }
             </div>
         }
+        @if (Skill is { } details && skillOpen)
+        {
+            <div class="card card-body p-3 small" id="study-guided-skill-panel" role="dialog"
+                 aria-label="@($"{Localize["Study_Skill"]}: {SkillTitle}")" data-testid="study-guided-skill-panel">
+                <div class="d-flex align-items-center mb-1">
+                    <div>
+                        <div class="study-caption">@Localize["Study_Skill"]</div>
+                        <strong data-testid="study-guided-skill-panel-title">@SkillTitle</strong>
+                    </div>
+                    <button type="button" class="btn-close ms-auto" data-testid="study-guided-skill-close"
+                            aria-label="@Localize["Common_Close"]" @onclick="() => skillOpen = false"></button>
+                </div>
+                @if (string.IsNullOrWhiteSpace(details.Description))
+                {
+                    <p class="mb-0 text-secondary-ss" data-testid="study-guided-skill-empty">@Localize["Study_SkillNoDescription"]</p>
+                }
+                else
+                {
+                    <p class="mb-0" style="white-space: pre-line;" data-testid="study-guided-skill-description">@details.Description.Trim()</p>
+                }
+            </div>
+        }
         @if (Loading)
         {
             <div class="d-flex justify-content-center py-3">
@@ -126,13 +148,14 @@ else
             @if (SkillTitle is { } skill)
             {
                 <hr class="my-1" />
-                @* The skill row opens the same explanation as the lightbulb: why the plan holds this skill. *@
-                @if (Explanation is not null)
+                @* The skill row opens the skill's details, as the lightbulb opens why this plan. A skill
+                   the learner deleted has no details left to show and stays plain text. *@
+                @if (Skill is not null)
                 {
                     <button type="button" class="btn btn-link text-reset text-decoration-none text-start p-0 d-block w-100"
                             data-testid="study-guided-skill-link" aria-label="@($"{Localize["Study_Skill"]}: {skill}")"
-                            aria-controls="study-guided-explain-panel" aria-expanded="@explainOpen.ToString().ToLowerInvariant()"
-                            @onclick="() => explainOpen = true">
+                            aria-controls="study-guided-skill-panel" aria-expanded="@skillOpen.ToString().ToLowerInvariant()"
+                            @onclick="OpenSkill">
                         <span class="study-caption d-block">@Localize["Study_Skill"]</span>
                         <span class="fw-semibold d-block" data-testid="study-guided-skill">@skill<i class="bi bi-chevron-right ms-1 small" aria-hidden="true"></i></span>
                     </button>
@@ -194,13 +217,33 @@ else
     /// <summary>Why the plan holds what it does; null when the plan says nothing, and then there is no button.</summary>
     [Parameter] public StudyPlanExplanation? Explanation { get; set; }
 
-    private bool explainOpen;
+    /// <summary>The plan's skill as the learner has it; with one, the skill row opens its details.</summary>
+    [Parameter] public SkillProfile? Skill { get; set; }
 
-    // The panel belongs to the plan that was explained: when that goes, the next plan starts closed.
+    private bool explainOpen;
+    private bool skillOpen;
+
+    // A panel belongs to the plan that showed it: when that goes, the next plan starts closed.
     protected override void OnParametersSet()
     {
         if (Explanation is null)
             explainOpen = false;
+        if (Skill is null)
+            skillOpen = false;
+    }
+
+    // One panel at a time, as the native apps show one sheet.
+    private void ToggleExplanation()
+    {
+        explainOpen = !explainOpen;
+        if (explainOpen)
+            skillOpen = false;
+    }
+
+    private void OpenSkill()
+    {
+        skillOpen = true;
+        explainOpen = false;
     }
 
     [Parameter] public EventCallback OnSelect { get; set; }

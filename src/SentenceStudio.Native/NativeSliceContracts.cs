@@ -221,7 +221,8 @@ public sealed record NativeNumberContextStat(
     string ContextCode, int CorrectCount, int TotalCount,
     int DueCount, int MasteryPercentage);
 
-public sealed record NativeChooseOwnOption(string Id, string Title);
+/// <summary>A resource or skill offered to choose; a skill carries its description for the Guided card's skill sheet.</summary>
+public sealed record NativeChooseOwnOption(string Id, string Title, string? Description = null);
 
 /// <summary>Words newly Known today and words that moved up a stage today (Known ones included).</summary>
 public sealed record NativeStudyToday(int Known, int MovedUp)
