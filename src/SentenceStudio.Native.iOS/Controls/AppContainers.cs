@@ -408,10 +408,17 @@ internal sealed class AppWaveform(string key) : AppContainer(key)
 {
     public double[] Bars { get; init; } = [];
     public double Position { get; init; }
+    /// <summary>Where played bars start: Shadowing's A while a section is set, else 0.</summary>
+    public double PlayedFrom { get; init; }
+    /// <summary>The section's A and B as fractions; null draws no section.</summary>
+    public double? SectionStart { get; init; }
+    public double? SectionEnd { get; init; }
     public string PlayedLight { get; init; } = string.Empty;
     public string PlayedDark { get; init; } = string.Empty;
     public string UnplayedLight { get; init; } = string.Empty;
     public string UnplayedDark { get; init; } = string.Empty;
+    /// <summary>The opacity of bars outside the section.</summary>
+    public double OutsideOpacity { get; init; } = 0.35;
     public double Height { get; init; } = 60;
     public double Spacing { get; init; } = 2;
     public double BarRadius { get; init; } = 1;
@@ -419,6 +426,10 @@ internal sealed class AppWaveform(string key) : AppContainer(key)
     public string Label { get; init; } = string.Empty;
     public string ValueText { get; init; } = string.Empty;
     public Action<double>? Seeked { get; init; }
+    /// <summary>The drawn width of the bars, reported when it changes, so drags can become fractions.</summary>
+    public Action<double>? WidthChanged { get; init; }
+    public AppWaveformMarker? Start { get; init; }
+    public AppWaveformMarker? End { get; init; }
 
     internal override Element Build()
     {
@@ -430,21 +441,96 @@ internal sealed class AppWaveform(string key) : AppContainer(key)
         for (var index = 0; index < count; index++)
         {
             var fraction = (index + 0.5) / count;
-            var color = (double)index / count <= Position ? played : unplayed;
+            var color = SentenceStudio.Shared.Services.ShadowingSectionRules.IsBarPlayed(
+                index, count, PlayedFrom, Position) ? played : unplayed;
+            var inside = SectionStart is not { } a || SectionEnd is not { } b
+                || SentenceStudio.Shared.Services.ShadowingSectionRules.IsBarInSection(index, count, a, b);
             Element bar = new VStack($"{Key}.bar.{index}") { Spacing = 0 };
-            bars[index] = bar
+            bar = bar
                 .Frame(maxWidth: double.PositiveInfinity, minHeight: Math.Max(MinimumBar, Bars[index]) * Height,
                     maxHeight: Math.Max(MinimumBar, Bars[index]) * Height)
-                .Background(Shape.RoundedRectangle(BarRadius).Fill(color))
+                .Background(Shape.RoundedRectangle(BarRadius).Fill(color));
+            if (!inside)
+                bar = bar.Opacity(OutsideOpacity);
+            bars[index] = bar
                 .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
                 .ContentShape(Shape.Rectangle)
                 .OnTapGesture(() => seeked?.Invoke(fraction));
         }
         var value = ValueText.Length > 0 ? ValueText : $"{Math.Round(Position * 100)} percent";
         Element row = new HStack(Key + ".bars") { Alignment = VerticalAlignment.Center, Spacing = Spacing, Children = bars };
-        return row.Frame(maxWidth: double.PositiveInfinity, minHeight: Height, maxHeight: Height)
+        row = row.Frame(maxWidth: double.PositiveInfinity, minHeight: Height, maxHeight: Height)
             .AccessibilityElement(AccessibilityChildBehavior.Ignore)
             .AccessibilityLabel(Label.Length > 0 ? Label + ", " + value : value)
             .AccessibilityIdentifier(Key);
+        if (WidthChanged is { } widthChanged)
+            row = row.OnGeometryChange(size => widthChanged((double)size.Width));
+        if (SectionStart is not { } start || SectionEnd is not { } end || Start is null || End is null)
+            return row;
+        return new CustomLayout(Key + ".section")
+        {
+            Layout = new AppWaveformLayout(start, end),
+            Children = [row, Marker(Start, played), Marker(End, played)],
+        }.AccessibilityElement(AccessibilityChildBehavior.Contain);
     }
+
+    private const double MarkerHitWidth = 44;
+
+    // A marker: its letter over a line through the bars, in a 44-point-wide hit area that drags and
+    // that a screen reader adjusts.
+    private Element Marker(AppWaveformMarker marker, Color color)
+    {
+        Element letter = new Text(marker.Key + ".letter") { Value = marker.Letter, AccessibilityHidden = true }
+            .Font(Font.Caption2)
+            .ForegroundStyle(color);
+        Element line = new VStack(marker.Key + ".line") { Spacing = 0 };
+        line = line.Frame(minWidth: 2, maxWidth: 2, maxHeight: double.PositiveInfinity)
+            .Background(Shape.Rectangle.Fill(color));
+        Element body = new VStack(marker.Key + ".body") { Spacing = 0, Children = [letter, line] };
+        return body
+            .Frame(width: MarkerHitWidth, height: Height)
+            .ContentShape(Shape.Rectangle)
+            .Gesture(onChanged: moved => marker.Dragged?.Invoke((double)moved.Width),
+                onEnded: _ => marker.DragEnded?.Invoke(), minimumDistance: 1,
+                // The marker moves with the drag; measured in its own frame the translation would shrink.
+                coordinateSpace: CoordinateSpace.Global)
+            .AccessibilityElement(AccessibilityChildBehavior.Ignore)
+            .AccessibilityLabel(marker.Label)
+            .AccessibilityValue(marker.Value)
+            .AccessibilityAdjustableAction(direction =>
+                marker.Adjusted?.Invoke(direction == AccessibilityAdjustmentDirection.Increment))
+            .AccessibilityIdentifier(marker.Key);
+    }
+}
+
+/// <summary>One of Shadowing's section markers on <see cref="AppWaveform"/>.</summary>
+internal sealed record AppWaveformMarker(string Key, string Letter, string Label, string Value)
+{
+    /// <summary>The drag's horizontal translation in points from where it started.</summary>
+    public Action<double>? Dragged { get; init; }
+    public Action? DragEnded { get; init; }
+    /// <summary>A screen-reader step: true moves it later, false earlier.</summary>
+    public Action<bool>? Adjusted { get; init; }
+}
+
+/// <summary>The bars fill the frame; the A and B markers are centred on their fractions of its width.</summary>
+internal sealed record AppWaveformLayout(double Start, double End) : Layout
+{
+    public override CGSize SizeThatFits(ProposedViewSize proposal, LayoutSubviews subviews)
+    {
+        var bars = subviews[0].SizeThatFits(proposal);
+        return new CGSize(proposal.Width ?? (double)bars.Width, bars.Height);
+    }
+
+    public override void PlaceSubviews(CGRect bounds, ProposedViewSize proposal, LayoutSubviews subviews)
+    {
+        var size = new ProposedViewSize((double)bounds.Width, (double)bounds.Height);
+        subviews[0].Place(new CGPoint(bounds.X, bounds.Y), UnitPoint.TopLeading, size);
+        PlaceMarker(subviews[1], bounds, Start);
+        PlaceMarker(subviews[2], bounds, End);
+    }
+
+    private static void PlaceMarker(LayoutSubview marker, CGRect bounds, double fraction) =>
+        marker.Place(new CGPoint((double)bounds.X + Math.Clamp(fraction, 0, 1) * (double)bounds.Width, bounds.Y),
+            UnitPoint.Top, ProposedViewSize.Unspecified);
 }

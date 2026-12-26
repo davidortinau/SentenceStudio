@@ -1765,6 +1765,42 @@ For example: {0} ...</value>
     <value>Slow</value>
     <comment>Slow speed button</comment>
   </data>
+  <data name="Shadowing_Section" xml:space="preserve">
+    <value>Section</value>
+    <comment>Shadowing: toggle that limits playback to the part between the A and B markers</comment>
+  </data>
+  <data name="Shadowing_SectionRange" xml:space="preserve">
+    <value>{0} to {1}</value>
+    <comment>Shadowing: the section range read by a screen reader; {0} and {1} are times like 0:02.4</comment>
+  </data>
+  <data name="Shadowing_Loop" xml:space="preserve">
+    <value>Loop</value>
+    <comment>Shadowing: toggle that repeats the section or the whole clip</comment>
+  </data>
+  <data name="Shadowing_PauseBetweenRepeats" xml:space="preserve">
+    <value>Pause between repeats</value>
+    <comment>Shadowing: the pause chip shown while Loop is on</comment>
+  </data>
+  <data name="Shadowing_SectionStart" xml:space="preserve">
+    <value>Section start</value>
+    <comment>Shadowing: the A marker on the waveform</comment>
+  </data>
+  <data name="Shadowing_SectionEnd" xml:space="preserve">
+    <value>Section end</value>
+    <comment>Shadowing: the B marker on the waveform</comment>
+  </data>
+  <data name="Shadowing_OneSecond" xml:space="preserve">
+    <value>1 second</value>
+    <comment>Shadowing: a pause or time of exactly one second, read by a screen reader</comment>
+  </data>
+  <data name="Shadowing_Seconds" xml:space="preserve">
+    <value>{0} seconds</value>
+    <comment>Shadowing: a pause or time in seconds, read by a screen reader; {0} is a number like 0.5</comment>
+  </data>
+  <data name="Shadowing_SecondsShort" xml:space="preserve">
+    <value>{0}s</value>
+    <comment>Shadowing: the pause chip label; {0} is a number like 1.5</comment>
+  </data>
   <data name="Shadowing_Normal" xml:space="preserve">
     <value>Normal</value>
     <comment>Normal speed button</comment>

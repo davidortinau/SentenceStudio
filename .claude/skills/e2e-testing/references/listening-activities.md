@@ -32,7 +32,8 @@ Entry: Today's Plan card of type Shadowing **or Listening** (both open this
 screen), or the Choose My Own `shadowing` tile with a resource selected.
 Automation IDs: `native.shadowing.*` (target, translation, translation-toggle,
 pronunciation, waveform, elapsed, duration, previous, slow, play, normal, next,
-counter, audio-status, empty, empty.back, error).
+counter, audio-status, empty, empty.back, error, controls, section, loop,
+loop-pause, section-start, section-end).
 
 Learning Value Gate matrix (objective: hear and repeat target-language
 sentences with the written target form always visible):
@@ -43,18 +44,33 @@ sentences with the written target form always visible):
 | vocabulary | shown | target TTS | Slow / Normal | target text + native gloss + target audio | ship |
 | transcript | none exists (toggle absent) | target TTS | Slow / Normal | target text + target audio | ship |
 | any | any | offline uncached / failed | any | target text + audio alert; Play retries | ship (text-only exposure) |
+| any | any | target TTS, Section on (Loop off / on) | any | whole target sentence (words outside the section dimmed, still readable) + target audio of the section | ship |
+| any | any | target TTS, Loop on, no section | any | target text + the whole clip repeated | ship |
 
-No toggle hides the target text; audio is always the target sentence.
+No toggle hides the target text; audio is always the target sentence. Section and Loop
+(off by default, Loop off every time the activity opens) change only which part of the
+target audio repeats: the learner hears a part of the sentence until they can say it,
+then the whole sentence (docs/shadowing-section-loop.md).
 
 | Step | Action | Verify |
 |------|--------|--------|
 | N1 | Open a Listening plan card | `native.shadowing.target` shows Korean; timer row ActivityType = Listening |
 | N2 | Wait for audio | waveform + `0:00.0 / m:ss.f`; Play enabled; no autoplay |
 | N3 | Tap Play | Pause shown; elapsed advances; ends on Play with elapsed = duration |
-| N4 | Tap Slow | Slow selected; audio reloads and autoplays at 0.6x |
+| N4 | Tap Slow, playing and paused | Slow selected; the playhead, section and play state stay (no restart, no new fetch); a playing clip goes on at 0.6x |
 | N5 | Show translation, then Next | translation hidden again; counter `2 / n`; Prev enabled |
 | N6 | Back | Dashboard; plan card minutes saved; no VocabularyProgress or UserActivity rows written |
 | N7 | Restart, reopen | cached clip plays without a synthesize request |
+| N8 | Look at the bars | the clip's own heights in the same block style: the gaps between words are lower |
+| N9 | Section on | `section` shows the range and an x; A at the playhead, B at the end; bars outside dimmed |
+| N10 | Play with Section on, Loop off | plays A to B once and stops at B with no click; Play again starts at A |
+| N11 | Loop on (`loop`), then Play | `loop-pause` shows 1s; A to B repeats after the pause; the button stays Pause during the wait; Pause in the wait cancels it |
+| N12 | Tap `loop-pause` | 1.5s, 2s, 0s, 0.5s, 1s; the next repeat uses it |
+| N13 | Drag `section-start` / `section-end`, tap outside the section, tap inside | markers never cross or come closer than 0.3 s; outside moves the nearer marker; inside seeks; none of it changes play state |
+| N14 | Loop on, no section | the whole clip repeats with the pause |
+| N15 | Next | section cleared; Loop and the pause stay |
+| N16 | VoiceOver on `section-start` | "Section start, 2.4 seconds", adjustable by 0.1 s |
+| N17 | Korean | Section 구간, Loop 반복, the chip 1초 |
 
 ## 2. Minimal Pairs (`/minimal-pairs/session/{id}`)
 

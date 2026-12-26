@@ -5,6 +5,7 @@ using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -28,6 +29,55 @@ public interface INativeShadowingPlayer : IDisposable
     double DurationSeconds { get; }
     double PositionSeconds { get; }
     event Action? Ended;
+
+    /// <summary>
+    /// Shadowing's section end: the player pauses itself when playback reaches
+    /// <paramref name="endFraction"/> (0..1 of the duration) and raises <see cref="RangeEnded"/>;
+    /// null plays to the clip end. The player stops at B, not the presenter's position tick,
+    /// which is too coarse. A player without it plays on, and the presenter's tick stops it.
+    /// </summary>
+    void SetRangeEnd(double? endFraction) { }
+
+    /// <summary>Raised once when playback reaches the range end set by <see cref="SetRangeEnd"/>.</summary>
+    event Action? RangeEnded { add { } remove { } }
+}
+
+/// <summary>
+/// The loudness of a clip as <paramref name="barCount"/> bar heights 0..1, so the Shadowing
+/// waveform shows where the words fall. Null when the clip cannot be measured; the
+/// placeholder bars are drawn then.
+/// </summary>
+public interface INativeClipWaveform
+{
+    Task<float[]?> MeasureAsync(byte[] audio, int barCount, CancellationToken cancellationToken);
+}
+
+/// <summary>The shared MP3 decoder (NAudio with the managed NLayer decoder) on every head.</summary>
+internal sealed class NativeClipWaveform(AudioAnalyzer analyzer, ILogger<NativeClipWaveform> logger)
+    : INativeClipWaveform
+{
+    public async Task<float[]?> MeasureAsync(byte[] audio, int barCount, CancellationToken cancellationToken)
+    {
+        if (audio.Length == 0 || barCount <= 0)
+            return null;
+        try
+        {
+            using var stream = new MemoryStream(audio, writable: false);
+            var values = await analyzer.GetWaveformAsync(stream, barCount, cancellationToken)
+                .ConfigureAwait(false);
+            return ShadowingSectionRules.NormalizeBars(values);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // The clip still plays; the placeholder bars are drawn instead.
+            logger.LogWarning("Shadowing could not measure the clip's waveform: {Failure}.", ex.GetType().Name);
+            return null;
+        }
+    }
 }
 
 /// <summary>Default when a head has no player: every sentence reports failed audio.</summary>

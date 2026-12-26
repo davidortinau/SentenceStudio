@@ -6,7 +6,9 @@ namespace SentenceStudio.Native.Android;
 /// <summary>
 /// Non-UI MediaPlayer for one Shadowing clip. The clip is written to a
 /// private cache file (MediaPlayer cannot read a byte array) that is deleted
-/// on Stop. Slow/Normal is PlaybackParams speed with pitch preserved.
+/// on Stop. Slow/Normal is PlaybackParams speed with pitch preserved. With a
+/// range end set, a 10 ms timer watches CurrentPosition, pauses at the end and
+/// raises RangeEnded.
 /// </summary>
 internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeShadowingPlayer
 {
@@ -14,8 +16,66 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
     private MediaPlayer? _player;
     private string? _file;
     private bool _playing;
+    private double? _rangeEnd;
+    private Timer? _rangeTimer;
+    // MediaPlayer.SeekTo is asynchronous: until SeekComplete, CurrentPosition can still report
+    // the old spot (at B after a repeat's seek to A), so the range watch waits.
+    private bool _seeking;
+
+    private static readonly TimeSpan RangePoll = TimeSpan.FromMilliseconds(10);
 
     public event Action? Ended;
+
+    public event Action? RangeEnded;
+
+    public void SetRangeEnd(double? endFraction)
+    {
+        lock (_gate)
+        {
+            _rangeEnd = endFraction is { } end && double.IsFinite(end) ? Math.Clamp(end, 0, 1) : null;
+            UpdateRangeTimerCore();
+        }
+    }
+
+    private void UpdateRangeTimerCore()
+    {
+        var watch = _rangeEnd is not null && _player is not null && _playing;
+        if (watch && _rangeTimer is null)
+            _rangeTimer = new Timer(_ => CheckRange(), null, RangePoll, RangePoll);
+        else if (!watch && _rangeTimer is not null)
+        {
+            _rangeTimer.Dispose();
+            _rangeTimer = null;
+        }
+    }
+
+    private void CheckRange()
+    {
+        var ended = false;
+        lock (_gate)
+        {
+            if (_player is not { } player || _rangeEnd is not { } end || !_playing || _seeking
+                || player.Duration <= 0)
+                return;
+            try
+            {
+                var endMs = (int)(end * player.Duration);
+                if (player.CurrentPosition >= endMs)
+                {
+                    player.Pause();
+                    _playing = false;
+                    UpdateRangeTimerCore();
+                    ended = true;
+                }
+            }
+            catch (Java.Lang.IllegalStateException)
+            {
+                return;
+            }
+        }
+        if (ended)
+            RangeEnded?.Invoke();
+    }
 
     public bool IsLoaded { get { lock (_gate) return _player is not null; } }
 
@@ -48,6 +108,7 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
                 player.SetDataSource(_file);
                 player.Prepare();
                 player.Completion += OnCompletion;
+                player.SeekComplete += OnSeekComplete;
                 _player = player;
                 return true;
             }
@@ -60,10 +121,19 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
         }
     }
 
+    private void OnSeekComplete(object? sender, EventArgs e)
+    {
+        lock (_gate)
+            _seeking = false;
+    }
+
     private void OnCompletion(object? sender, EventArgs e)
     {
         lock (_gate)
+        {
             _playing = false;
+            UpdateRangeTimerCore();
+        }
         Ended?.Invoke();
     }
 
@@ -82,6 +152,7 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
                 if (!player.IsPlaying)
                     player.Start();
                 _playing = true;
+                UpdateRangeTimerCore();
                 return true;
             }
             catch (Java.Lang.Exception)
@@ -99,6 +170,7 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
             if (_player is { } player && player.IsPlaying)
                 player.Pause();
             _playing = false;
+            UpdateRangeTimerCore();
         }
     }
 
@@ -107,7 +179,10 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
         lock (_gate)
         {
             if (_player is { } player && double.IsFinite(fraction) && player.Duration > 0)
+            {
+                _seeking = true;
                 player.SeekTo((int)(Math.Clamp(fraction, 0, 1) * player.Duration));
+            }
         }
     }
 
@@ -120,9 +195,14 @@ internal sealed class AndroidShadowingPlayer(string cacheDirectory) : INativeSha
     private void ReleaseCore()
     {
         _playing = false;
+        _seeking = false;
+        _rangeTimer?.Dispose();
+        _rangeTimer = null;
+        _rangeEnd = null;
         if (_player is { } player)
         {
             player.Completion -= OnCompletion;
+            player.SeekComplete -= OnSeekComplete;
             try { player.Stop(); } catch (Java.Lang.IllegalStateException) { }
             player.Release();
             player.Dispose();

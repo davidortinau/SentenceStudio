@@ -6,7 +6,9 @@ namespace SentenceStudio.Native.iOS.Platform;
 /// <summary>
 /// Non-UI AVAudioPlayer for one Shadowing clip. Slow/Normal is the player's
 /// time-stretched rate (pitch preserved), because the synthesize API returns
-/// one normal-speed clip per phrase and voice.
+/// one normal-speed clip per phrase and voice. With a range end set, a 10 ms
+/// timer watches CurrentTime, fades the last 15 ms so the cut does not click,
+/// pauses at the end and raises RangeEnded.
 /// </summary>
 public sealed class NativeShadowingPlayer : INativeShadowingPlayer
 {
@@ -14,8 +16,72 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
     private AVAudioPlayer? _player;
     private NSData? _data;
     private EventHandler<AVStatusEventArgs>? _finished;
+    private double? _rangeEnd;
+    private Timer? _rangeTimer;
+    private bool _fading;
+
+    private const double FadeSeconds = 0.015;
+    private static readonly TimeSpan RangePoll = TimeSpan.FromMilliseconds(10);
 
     public event Action? Ended;
+
+    public event Action? RangeEnded;
+
+    public void SetRangeEnd(double? endFraction)
+    {
+        lock (_gate)
+        {
+            _rangeEnd = endFraction is { } end && double.IsFinite(end) ? Math.Clamp(end, 0, 1) : null;
+            UpdateRangeTimerCore();
+        }
+    }
+
+    private void UpdateRangeTimerCore()
+    {
+        var watch = _rangeEnd is not null && _player?.Playing == true;
+        if (watch && _rangeTimer is null)
+            _rangeTimer = new Timer(_ => CheckRange(), null, RangePoll, RangePoll);
+        else if (!watch && _rangeTimer is not null)
+        {
+            _rangeTimer.Dispose();
+            _rangeTimer = null;
+        }
+    }
+
+    private void CheckRange()
+    {
+        var ended = false;
+        lock (_gate)
+        {
+            if (_player is not { } player || _rangeEnd is not { } end || !player.Playing || player.Duration <= 0)
+                return;
+            var endSeconds = end * player.Duration;
+            var current = player.CurrentTime;
+            if (current >= endSeconds)
+            {
+                player.Pause();
+                player.CurrentTime = endSeconds;
+                RestoreVolumeCore(player);
+                UpdateRangeTimerCore();
+                ended = true;
+            }
+            else if (!_fading && current >= endSeconds - FadeSeconds * Math.Max(player.Rate, 0.5f))
+            {
+                _fading = true;
+                player.SetVolume(0, FadeSeconds);
+            }
+        }
+        if (ended)
+            RangeEnded?.Invoke();
+    }
+
+    private void RestoreVolumeCore(AVAudioPlayer player)
+    {
+        if (!_fading)
+            return;
+        _fading = false;
+        player.Volume = 1;
+    }
 
     public bool IsLoaded
     {
@@ -74,14 +140,23 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
             if (_player is not { } player)
                 return false;
             player.Rate = Math.Clamp(rate, 0.5f, 2f);
-            return player.Play();
+            RestoreVolumeCore(player);
+            var playing = player.Play();
+            UpdateRangeTimerCore();
+            return playing;
         }
     }
 
     public void Pause()
     {
         lock (_gate)
-            _player?.Pause();
+        {
+            if (_player is not { } player)
+                return;
+            player.Pause();
+            RestoreVolumeCore(player);
+            UpdateRangeTimerCore();
+        }
     }
 
     public void Seek(double fraction)
@@ -89,7 +164,10 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
         lock (_gate)
         {
             if (_player is { } player && double.IsFinite(fraction) && player.Duration > 0)
+            {
                 player.CurrentTime = Math.Clamp(fraction, 0, 1) * player.Duration;
+                RestoreVolumeCore(player);
+            }
         }
     }
 
@@ -101,6 +179,10 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
 
     private void ReleaseCore()
     {
+        _rangeTimer?.Dispose();
+        _rangeTimer = null;
+        _rangeEnd = null;
+        _fading = false;
         var player = _player;
         _player = null;
         if (player is not null)

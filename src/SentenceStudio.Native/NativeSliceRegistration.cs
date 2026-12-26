@@ -86,6 +86,8 @@ public static class NativeSliceRegistration
         services.AddTransient<NativeShadowingContent>();
         services.TryAddTransient<INativeShadowingSpeech, NativeShadowingSpeech>();
         services.TryAddTransient<INativeShadowingPlayer, UnavailableNativeShadowingPlayer>();
+        services.TryAddSingleton<AudioAnalyzer>();
+        services.TryAddTransient<INativeClipWaveform, NativeClipWaveform>();
         services.AddTransient<NativeShadowingPresenter>();
         services.AddTransient<NativeHowDoYouSayPresenter>();
         services.TryAddSingleton<INativeWordAssociationAi>(sp => new NativeWordAssociationAi(

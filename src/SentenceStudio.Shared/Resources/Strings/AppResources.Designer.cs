@@ -15799,6 +15799,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Loop.
+        /// </summary>
+        internal static string Shadowing_Loop {
+            get {
+                return ResourceManager.GetString("Shadowing_Loop", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Next.
         /// </summary>
         internal static string Shadowing_Next {
@@ -15826,11 +15835,83 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to 1 second.
+        /// </summary>
+        internal static string Shadowing_OneSecond {
+            get {
+                return ResourceManager.GetString("Shadowing_OneSecond", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pause between repeats.
+        /// </summary>
+        internal static string Shadowing_PauseBetweenRepeats {
+            get {
+                return ResourceManager.GetString("Shadowing_PauseBetweenRepeats", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Prev.
         /// </summary>
         internal static string Shadowing_Prev {
             get {
                 return ResourceManager.GetString("Shadowing_Prev", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} seconds.
+        /// </summary>
+        internal static string Shadowing_Seconds {
+            get {
+                return ResourceManager.GetString("Shadowing_Seconds", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}s.
+        /// </summary>
+        internal static string Shadowing_SecondsShort {
+            get {
+                return ResourceManager.GetString("Shadowing_SecondsShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Section.
+        /// </summary>
+        internal static string Shadowing_Section {
+            get {
+                return ResourceManager.GetString("Shadowing_Section", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Section end.
+        /// </summary>
+        internal static string Shadowing_SectionEnd {
+            get {
+                return ResourceManager.GetString("Shadowing_SectionEnd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} to {1}.
+        /// </summary>
+        internal static string Shadowing_SectionRange {
+            get {
+                return ResourceManager.GetString("Shadowing_SectionRange", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Section start.
+        /// </summary>
+        internal static string Shadowing_SectionStart {
+            get {
+                return ResourceManager.GetString("Shadowing_SectionStart", resourceCulture);
             }
         }
 
