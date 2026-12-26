@@ -250,7 +250,8 @@ public sealed class NativeQuizCrossClientResumeTests
         var question = await resumed.ResumeAsync();
         Assert.Equal(NativePhase.Ready, question.Phase);
         Assert.Equal(questionWord, question.Prompt!.WordId);
-        Assert.Equal(3, question.TurnsInRound);
+        // The round's total counts the mastered word too (issue 920).
+        Assert.Equal(4, question.TurnsInRound);
 
         // The real scorer accepts the run and records the answer.
         Assert.Equal(NativePhase.Feedback,

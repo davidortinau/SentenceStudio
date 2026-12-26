@@ -568,7 +568,7 @@ else
 @if (currentItem != null && !showSessionSummary && !isSentenceShortcutMode)
 {
     <div class="activity-footer d-flex justify-content-between align-items-center">
-        <span id="quiz-progress" class="ss-body1 text-secondary-ss">@(currentTurnInRound + 1) / @roundWordOrder.Count</span>
+        <span id="quiz-progress" class="ss-body1 text-secondary-ss">@RoundTurnNumber / @RoundTurnTotal</span>
         <span id="quiz-correct-count" class="badge bg-success rounded-pill px-3"><i class="bi bi-check-lg me-1"></i>@string.Format(Localize["VocabQuiz_CorrectCount"], correctCount)</span>
     </div>
 }
@@ -874,6 +874,11 @@ else
     private List<VocabularyQuizItem> vocabItems = new();
     private List<VocabularyQuizItem> sessionItems = new();
     private List<VocabularyQuizItem> roundWordOrder = new();
+    // The round's size as it started. A word mastered or marked Known leaves roundWordOrder
+    // mid-round but still counts as asked, so the counter keeps its total (issue 920).
+    private int roundStartCount;
+    private int RoundTurnTotal => Math.Max(roundStartCount, roundWordOrder.Count);
+    private int RoundTurnNumber => RoundTurnTotal - roundWordOrder.Count + currentTurnInRound + 1;
     private IReadOnlyDictionary<string, IReadOnlyList<VocabQuizSentenceHint>> sentenceHintsByWordId =
         new Dictionary<string, IReadOnlyList<VocabQuizSentenceHint>>(StringComparer.Ordinal);
     private IReadOnlyList<string> focusVocabularyIds = Array.Empty<string>();
@@ -1016,7 +1021,7 @@ else
             Facts:
             [
                 SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("mode", userMode),
-                SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("turn", $"{currentTurnInRound + 1}/{roundWordOrder.Count}"),
+                SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("turn", $"{RoundTurnNumber}/{RoundTurnTotal}"),
                 SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("promptLanguage", promptUsesNativeLanguage ? "native" : "target"),
                 SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("correctionRequired", requireCorrectTyping ? "true" : null)
             ]);
@@ -1468,6 +1473,11 @@ else
                 .Cast<VocabularyQuizItem>()
                 .ToList();
 
+            // A native client saves the round's full list as the session list; a list that
+            // holds every word still to come is that round's.
+            roundStartCount = roundWordOrder.All(item => sessionItems.Any(s => s.Word.Id == item.Word.Id))
+                ? Math.Max(sessionItems.Count, roundWordOrder.Count)
+                : roundWordOrder.Count;
             roundCursor = snapshot.RoundCursor;
             currentTurnInRound = snapshot.CurrentTurnInRound;
             roundsCompleted = snapshot.RoundsCompleted;
@@ -1878,6 +1888,7 @@ else
         vocabItems.Clear();
         sessionItems.Clear();
         roundWordOrder.Clear();
+        roundStartCount = 0;
         if (activityTimerLease is not null)
             ActivityTimer.CancelSession(activityTimerLease);
         activityTimerLease = null;
@@ -2154,6 +2165,7 @@ else
         }
 
         roundWordOrder = vocabItems.OrderBy(_ => Guid.NewGuid()).ToList();
+        roundStartCount = roundWordOrder.Count;
         currentTurnInRound = 0;
         await LoadCurrentItem();
         await PersistSnapshotAsync();

@@ -383,8 +383,10 @@ public sealed partial class NativeQuizPresenter
             errorKey,
             RequiresCorrection: _requiresCorrection,
             CanSubmit: !graded && prompt.TargetLanguageEngaged,
-            CurrentTurn: _turnIndex + 1,
-            TurnsInRound: _round.Count,
+            // A word that leaves the round (mastered or marked Known) still counts as asked:
+            // the position counts up and the total is the round as it started (issue 920).
+            CurrentTurn: Math.Max(_roundArchive.Count - _round.Count, 0) + _turnIndex + 1,
+            TurnsInRound: Math.Max(_roundArchive.Count, _round.Count),
             TotalTurns: _totalTurns,
             CorrectCount: _correctCount,
             RoundsCompleted: _roundsCompleted,
