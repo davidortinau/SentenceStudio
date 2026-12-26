@@ -507,6 +507,183 @@ public sealed class NativeShadowingPresenterTests
         Assert.Null(await history.GetStreamHistoryByPhraseAndVoiceAsync("안녕하세요 여러분", voice));
     }
 
+    private const string TimedPhrase = "안녕하세요 여러분";
+
+    private static (NativeShadowingSpeech Speech, StreamHistoryRepository History, string Voice) TimedSpeech(
+        NativeSliceFixture fixture, TimedSource source)
+    {
+        var provider = fixture.Provider;
+        var history = new StreamHistoryRepository(provider, NullLogger<StreamHistoryRepository>.Instance);
+        var voices = provider.GetRequiredService<SentenceStudio.Services.SpeechVoicePreferences>();
+        var speech = new NativeShadowingSpeech(
+            provider.GetRequiredService<NativeActivityOwner>(),
+            provider.GetRequiredService<SentenceStudio.Abstractions.IConnectivityService>(),
+            provider.GetRequiredService<SentenceStudio.Abstractions.IFileSystemService>(),
+            voices, history, NullLogger<NativeShadowingSpeech>.Instance, source, new ScratchSignedIn());
+        return (speech, history, voices.GetVoiceForLanguage("Korean"));
+    }
+
+    [Fact]
+    public async Task TimedSpeech_KeepsTheClipAndItsTimingsAndServesBothFromTheCache()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource();
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+
+        var first = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(NativeSpeechClipStatus.Ready, first.Status);
+        Assert.Equal(TimedPhrase.Length, first.Timings!.Count);
+        Assert.Equal(1, source.TimedCalls);
+        var entry = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+        Assert.NotNull(entry);
+        Assert.True(File.Exists(entry!.AudioFilePath + ".timings.json"));
+
+        // Offline now: the clip and its timings both come from the cache, through the generated JSON.
+        fixture.SetConnectivity(false);
+        var again = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(first.Audio, again.Audio);
+        Assert.Equal(first.Timings!.Select(c => (c.Char, c.StartMs, c.EndMs)),
+            again.Timings!.Select(c => (c.Char, c.StartMs, c.EndMs)));
+        Assert.Equal(1, source.TimedCalls);
+        Directory.Delete(Path.Combine(fixture.Root, "AudioCache"), recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_AClipCachedWithoutTimingsIsMadeAgainInPlaceOrPlaysAsItIsWhenThatFails()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { Answers = false };
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+        var directory = Path.Combine(fixture.Root, "AudioCache");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "older.mp3");
+        await File.WriteAllBytesAsync(path, [9, 9, 9]);
+        await history.SaveStreamHistoryAsync(new StreamHistory
+        {
+            UserProfileId = NativeSliceFixture.UserA, Phrase = TimedPhrase, VoiceId = voice,
+            AudioFilePath = path, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        var entry = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+
+        // The server cannot time it (an older server): the old clip plays without timings.
+        var old = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal([9, 9, 9], old.Audio);
+        Assert.Null(old.Timings);
+        Assert.Equal(1, source.TimedCalls);
+        Assert.Equal(0, source.PlainCalls);
+
+        // Now it can: the clip is replaced in place with the timed one, the synced entry unchanged.
+        source.Answers = true;
+        var timed = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(TimedSource.Audio, timed.Audio);
+        Assert.NotNull(timed.Timings);
+        Assert.Equal(TimedSource.Audio, await File.ReadAllBytesAsync(path));
+        Assert.True(File.Exists(path + ".timings.json"));
+        var after = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+        Assert.Equal(entry!.Id, after!.Id);
+        Assert.Equal(entry.UpdatedAt, after.UpdatedAt);
+        Directory.Delete(directory, recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_TimingsForOtherTextAreNotUsedAndTheUntimedPathPlays()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { ForText = "다른 문장" };
+        var (speech, _, _) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(NativeSpeechClipStatus.Ready, clip.Status);
+        Assert.Null(clip.Timings);
+        Assert.Equal(1, source.PlainCalls);
+        Directory.Delete(Path.Combine(fixture.Root, "AudioCache"), recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_CharactersThatDoNotSpellTheSentenceAreNotKept()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { CharactersFor = "안녕" };
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(TimedSource.Audio, clip.Audio);
+        Assert.Null(clip.Timings);
+        Assert.Null(await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice));
+        Assert.False(Directory.Exists(Path.Combine(fixture.Root, "AudioCache"))
+            && Directory.EnumerateFiles(Path.Combine(fixture.Root, "AudioCache"), "*.timings.json").Any());
+    }
+
+    [Fact]
+    public async Task TimedSpeech_UnreachableServerWithoutACacheIsOffline()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { Unreachable = true };
+        var (speech, _, _) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(NativeSpeechClipStatus.Offline, clip.Status);
+        Assert.Equal(0, source.PlainCalls);
+    }
+
+    /// <summary>The speech API: timed answers for the asked text (or <see cref="ForText"/>), plain clips.</summary>
+    private sealed class TimedSource : INativeQuizSpeechSource
+    {
+        public static readonly byte[] Audio = [4, 5, 6, 7];
+        public bool Answers { get; set; } = true;
+        public bool Unreachable { get; set; }
+        public string? ForText { get; set; }
+        /// <summary>Characters spelling this instead of the text (the fingerprint still matches).</summary>
+        public string? CharactersFor { get; set; }
+        public int TimedCalls { get; private set; }
+        public int PlainCalls { get; private set; }
+
+        public Task<Stream?> SynthesizeAsync(
+            string owner, string promptText, string voiceId, CancellationToken cancellationToken)
+        {
+            PlainCalls++;
+            return Task.FromResult<Stream?>(new MemoryStream([1, 2, 3]));
+        }
+
+        public Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
+            string owner, string language, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<NativeQuizVoice>>([]);
+
+        public Task<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+            string owner, string text, string voiceId, CancellationToken cancellationToken)
+        {
+            TimedCalls++;
+            if (Unreachable)
+                throw new HttpRequestException("unreachable");
+            if (!Answers)
+                return Task.FromResult<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?>(null);
+            var spoken = ForText ?? text;
+            return Task.FromResult<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?>(new()
+            {
+                AudioUrl = "data:audio/mpeg;base64," + Convert.ToBase64String(Audio),
+                DurationSeconds = spoken.Length * 0.1,
+                Characters = [.. (CharactersFor ?? spoken).Select((c, i) => new SentenceStudio.Contracts.Speech.CharacterTimestamp
+                    { Char = c.ToString(), StartMs = i * 100, EndMs = (i + 1) * 100 })],
+                VoiceId = voiceId,
+                VoiceSubstituted = false,
+                TranscriptSha256 = SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(spoken)
+            });
+        }
+    }
+
     /// <summary>The learner leaves while the clip is synthesized; the clip still arrives.</summary>
     private sealed class LeavesDuringSynthesis(CancellationTokenSource leaving) : INativeQuizSpeechSource
     {
@@ -683,6 +860,143 @@ public sealed class NativeShadowingPresenterTests
         Assert.True(state.HasAudio);
         return (presenter, player, state);
     }
+
+    private const string WordSentence = "인터넷에는 나쁜 말을 하는 사람들이 참 많아요.";
+
+    /// <summary>Opens on <see cref="WordSentence"/> (the AI sentence) with a timed clip.</summary>
+    private static async Task<(NativeShadowingPresenter Presenter, ScratchShadowingPlayer Player, NativeShadowingState State)>
+        OpenWithWordsAsync(NativeSliceFixture fixture, bool timed = true)
+    {
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        // A single word gets an AI sentence; the other terms are spoken as they are.
+        await SetLexicalTypeAsync(fixture, fixture.WordId(NativeSliceFixture.UserA, 0), LexicalUnitType.Word);
+        await SignInAsync(fixture);
+        var ai = new ScratchShadowingAi
+        {
+            Response = new ShadowingSentencesResponse
+            {
+                Sentences = [new() { TargetLanguageText = WordSentence, NativeLanguageText = "Many people say bad things online." }]
+            }
+        };
+        var (presenter, speech, player) = Create(fixture, ai);
+        speech.Timed = timed;
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+        // The seeded terms come first, the AI sentence after them.
+        while (state.Current!.TargetText != WordSentence && state.CanGoNext)
+            state = await Settled(presenter, presenter.NextAsync());
+        Assert.Equal(WordSentence, state.Current!.TargetText);
+        Assert.True(state.HasAudio);
+        return (presenter, player, state);
+    }
+
+    private static int WordIndex(NativeShadowingState state, string text) =>
+        state.Words.ToList().FindIndex(word => word.Text.StartsWith(text, StringComparison.Ordinal));
+
+    [Fact]
+    public async Task WordTap_WithoutASectionSeeksJustBeforeTheWordAndKeepsThePlayState()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        Assert.Equal(["인터넷에는", "나쁜", "말을", "하는", "사람들이", "참", "많아요."], state.Words.Select(w => w.Text));
+
+        var bad = state.Words[1];
+        state = await presenter.TapWordAsync(1);
+        Assert.False(state.IsPlaying);
+        Assert.Equal(bad.Start - 0.05 / 4, state.Position, 6);
+        Assert.Equal(state.Position, player.LastSeek, 6);
+
+        await presenter.TogglePlaybackAsync();
+        var people = WordIndex(state, "사람들이");
+        state = await presenter.TapWordAsync(people);
+        Assert.True(state.IsPlaying);
+        Assert.True(player.IsPlaying);
+        Assert.Equal(state.Words[people].Start - 0.05 / 4, state.Position, 6);
+    }
+
+    [Fact]
+    public async Task WordTaps_WithASectionPickTheFirstWordThenSpanToTheSecondAndAThirdStartsOver()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        var cham = WordIndex(state, "참");
+        var many = WordIndex(state, "많아요");
+        var haneun = WordIndex(state, "하는");
+
+        // "참" then "많아요" selects "참 많아요".
+        state = await presenter.TapWordAsync(cham);
+        Assert.Equal(["참"], InSection(state));
+        state = await presenter.TapWordAsync(many);
+        Assert.Equal(["참", "많아요."], InSection(state));
+        Assert.Equal(state.SectionEnd, player.RangeEnd);
+        Assert.Equal(state.SectionStart, state.Position, 6);
+
+        // A third tap starts over; "많아요" then "하는" selects "하는 사람들이 참 많아요".
+        state = await presenter.TapWordAsync(many);
+        Assert.Equal(["많아요."], InSection(state));
+        state = await presenter.TapWordAsync(haneun);
+        Assert.Equal(["하는", "사람들이", "참", "많아요."], InSection(state));
+    }
+
+    [Fact]
+    public async Task DraggingAMarker_StartsTheWordPickOverAndSnapsToAWordEdge()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        var cham = WordIndex(state, "참");
+        await presenter.TapWordAsync(cham);
+
+        // A drag ends the pick, and a release 60 ms from "말을"'s start edge lands on it.
+        var edge = state.Words[2].Start - 0.05 / 4;
+        state = await presenter.SetSectionStartAsync(edge + 0.06 / 4);
+        Assert.Equal(edge, state.SectionStart, 9);
+        state = await presenter.SetSectionStartAsync(edge + 0.2 / 4);
+        Assert.Equal(edge + 0.2 / 4, state.SectionStart, 9);
+
+        // The next tap is a first tap again: the section becomes just that word.
+        state = await presenter.TapWordAsync(cham);
+        Assert.Equal(["참"], InSection(state));
+    }
+
+    [Fact]
+    public async Task WithoutTimings_WordsAreNotTappableAndEverythingElseWorks()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, state) = await OpenWithWordsAsync(fixture, timed: false);
+        using var _ = presenter;
+        Assert.False(state.HasWords);
+
+        var position = state.Position;
+        state = await presenter.TapWordAsync(0);
+        Assert.Equal(position, state.Position);
+        state = await presenter.ToggleSectionAsync();
+        Assert.True(state.SectionOn);
+        state = await presenter.SetSectionStartAsync(0.4);
+        Assert.Equal(0.4, state.SectionStart, 9);
+    }
+
+    [Fact]
+    public async Task SpokenWord_IsTheWordUnderThePlayheadWhilePlaying()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        var people = WordIndex(state, "사람들이");
+        await presenter.TapWordAsync(people);
+        Assert.Equal(-1, presenter.State.SpokenWordIndex);
+
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo((state.Words[people].Start + state.Words[people].End) / 2);
+        state = await WaitAsync(presenter, s => s.SpokenWordIndex == people);
+        Assert.True(state.IsPlaying);
+    }
+
+    private static string[] InSection(NativeShadowingState state) =>
+        [.. state.Words.Where((_, i) => state.IsWordInSection(i)).Select(w => w.Text)];
 
     [Fact]
     public async Task SectionAndLoopOff_PlaysLikeTheSource()
@@ -1055,6 +1369,9 @@ internal sealed class ScratchShadowingSpeech : INativeShadowingSpeech
     /// <summary>When set, each request hangs until it completes, ignoring cancellation.</summary>
     public TaskCompletionSource<bool>? Hang { get; set; }
 
+    /// <summary>When true, a timed clip carries timings: the text's characters spread evenly over the 4 s clip.</summary>
+    public bool Timed { get; set; }
+
     public async Task<NativeSpeechClip> GetAsync(
         string owner, string text, string language, CancellationToken cancellationToken)
     {
@@ -1063,6 +1380,20 @@ internal sealed class ScratchShadowingSpeech : INativeShadowingSpeech
             await hang.Task;
         return new NativeSpeechClip(Status,
             Status == NativeSpeechClipStatus.Ready ? [1, 2, 3] : null);
+    }
+
+    public async Task<NativeSpeechClip> GetTimedAsync(
+        string owner, string text, string language, CancellationToken cancellationToken)
+    {
+        var clip = await GetAsync(owner, text, language, cancellationToken);
+        if (!Timed || clip.Status != NativeSpeechClipStatus.Ready)
+            return clip;
+        var each = 4000.0 / text.Length;
+        return clip with
+        {
+            Timings = [.. text.Select((c, i) => new SentenceStudio.Contracts.Speech.CharacterTimestamp
+                { Char = c.ToString(), StartMs = i * each, EndMs = (i + 1) * each })]
+        };
     }
 }
 

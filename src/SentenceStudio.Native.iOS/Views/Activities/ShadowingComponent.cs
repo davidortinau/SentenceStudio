@@ -5,6 +5,7 @@ using CoreGraphics;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Controls;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
@@ -139,10 +140,7 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     // a plain Small secondary "Show/Hide translation" link, padded 24 in a card, centred.
     private Surface Card(NativeShadowingState state, NativeShadowingSentence sentence, AppStyle style)
     {
-        var lines = new List<Element>
-        {
-            style.Text(NativeShadowingAccess.Target, sentence.TargetText, TextRole.Display),
-        };
+        var lines = new List<Element> { Sentence(state, sentence, style) };
         if (state.ShowTranslation && sentence.NativeText is { } translation)
             lines.Add(style.Text(NativeShadowingAccess.Translation, translation, TextRole.Body1,
                 AppTextTone.Secondary));
@@ -169,6 +167,36 @@ internal sealed class ShadowingComponent : Component, IActivityPage
             Children = [card],
         };
     }
+
+    // With timings the sentence is its words, each a plain button: a tap seeks to it or picks the
+    // section (TapWordAsync). Inside the section words are underlined and the rest dimmed, still
+    // readable (the tertiary text tone); the word being spoken takes the accent color. Without timings it is one text.
+    private Element Sentence(NativeShadowingState state, NativeShadowingSentence sentence, AppStyle style)
+    {
+        if (!state.HasWords || state.Words.Length == 0)
+            return style.Text(NativeShadowingAccess.Target, sentence.TargetText, TextRole.Display);
+        var spoken = state.SpokenWordIndex;
+        var words = new Element[state.Words.Length];
+        for (var index = 0; index < words.Length; index++)
+        {
+            var word = index;
+            var inSection = state.IsWordInSection(index);
+            var label = style.Text(NativeShadowingAccess.Word(index) + ".label", state.Words[index].Text,
+                TextRole.Display, state.SectionOn && !inSection ? AppTextTone.Tertiary : AppTextTone.Body,
+                underline: inSection, color: index == spoken ? style.Appearance.Accent : null);
+            words[index] = new ActionButton(NativeShadowingAccess.Word(index))
+            {
+                Style = "plain",
+                MinHeight = LayoutMetrics.MinimumTouchHeight,
+                Action = () => Fire(token => _presenter.TapWordAsync(word, token)),
+                // A plain button takes taps only on its glyphs; the whole word box is the target.
+                Children = [((Element)label).ContentShape(Shape.Rectangle)],
+            };
+        }
+        return AppFlowLayout.Make(NativeShadowingAccess.Target, WordSpacing, 0, words);
+    }
+
+    private const double WordSpacing = 10;
 
     // Source WaveformDisplay: 80 bars 60 high (Accent played, TertiaryText unplayed, spacing 2,
     // radius 1, at least 0.04), tap-to-seek, one adjustable element moved a tenth of the clip,
@@ -276,12 +304,14 @@ internal sealed class ShadowingComponent : Component, IActivityPage
         {
             Dragged = points => DragMarker(start, fraction, points),
             DragEnded = () => _drag = null,
-            Adjusted = later => MoveMarker(start, fraction
-                + (later ? 1 : -1) * MarkerStepSeconds / Math.Max(state.DurationSeconds, MarkerStepSeconds)),
+            // A screen-reader step goes to the next word edge with timings, else a tenth of a second.
+            Adjusted = later => MoveMarker(start, (state.HasWords
+                    ? ShadowingSectionRules.StepToWord(fraction, state.Words, start, later, state.DurationSeconds)
+                    : null)
+                ?? fraction + (later ? 1 : -1) * MarkerStepSeconds / Math.Max(state.DurationSeconds, MarkerStepSeconds)),
         };
     }
 
-    // A screen-reader step moves a marker by a tenth of a second.
     private const double MarkerStepSeconds = 0.1;
 
     private double _waveformWidth;

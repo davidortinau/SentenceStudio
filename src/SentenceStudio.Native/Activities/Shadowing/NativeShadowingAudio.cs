@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Abstractions;
+using SentenceStudio.Contracts.Speech;
+using SentenceStudio.Services.Speech;
 using SentenceStudio.Data;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Adapters;
@@ -98,7 +100,23 @@ internal sealed class UnavailableNativeShadowingPlayer : INativeShadowingPlayer
 
 public enum NativeSpeechClipStatus { Ready, Offline, Failed }
 
-public sealed record NativeSpeechClip(NativeSpeechClipStatus Status, byte[]? Audio = null);
+/// <summary>
+/// A clip, and for Shadowing the provider's character timings of the same synthesis (null when
+/// the clip has none: an older cached clip whose new synthesis failed, or another activity).
+/// </summary>
+public sealed record NativeSpeechClip(
+    NativeSpeechClipStatus Status, byte[]? Audio = null, IReadOnlyList<CharacterTimestamp>? Timings = null);
+
+/// <summary>
+/// The timings of a cached Shadowing clip, beside it in AudioCache as "&lt;clip&gt;.timings.json".
+/// Device-only: the history entry syncs, this file does not.
+/// </summary>
+internal sealed class NativeShadowingTimingsFile
+{
+    /// <summary>The phrase's fingerprint (<see cref="TimestampedSpeech.TranscriptSha256"/>).</summary>
+    public string TextSha256 { get; set; } = string.Empty;
+    public List<CharacterTimestamp> Characters { get; set; } = [];
+}
 
 public interface INativeShadowingSpeech
 {
@@ -118,6 +136,15 @@ public interface INativeShadowingSpeech
     Task<NativeSpeechClip> GetForVoiceAsync(
         string owner, string text, string language, string? voiceId,
         CancellationToken cancellationToken) =>
+        GetAsync(owner, text, language, cancellationToken);
+
+    /// <summary>
+    /// Shadowing's clip with its character timings: a cached clip with its timings file; else one
+    /// timed synthesis, which replaces a cached clip that has none so audio and timings match; else
+    /// the clip without timings (a cached one, or the untimed path when the server cannot time).
+    /// </summary>
+    Task<NativeSpeechClip> GetTimedAsync(
+        string owner, string text, string language, CancellationToken cancellationToken) =>
         GetAsync(owner, text, language, cancellationToken);
 }
 
@@ -142,6 +169,172 @@ public sealed class NativeShadowingSpeech(
     public Task<NativeSpeechClip> GetAsync(
         string userId, string text, string language, CancellationToken cancellationToken) =>
         GetCoreAsync(userId, text, voices.GetVoiceForLanguage(language), cancellationToken);
+
+    public async Task<NativeSpeechClip> GetTimedAsync(
+        string userId, string text, string language, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var voice = voices.GetVoiceForLanguage(language);
+        if (string.IsNullOrWhiteSpace(text) || !owner.IsActive(userId))
+            return new(NativeSpeechClipStatus.Failed);
+        var cached = await history.GetStreamHistoryByPhraseAndVoiceAsync(text, voice);
+        if (!owner.IsActive(userId))
+            return new(NativeSpeechClipStatus.Failed);
+        var ownEntry = cached?.UserProfileId == userId ? cached : null;
+        var cachedPath = ownEntry is null ? null
+            : CachedAudioPath(ownEntry.AudioFilePath) ?? CachedAudioPath(StreamHistory.RegeneratedClipFileName(ownEntry.Id));
+        byte[]? cachedAudio = null;
+        if (cachedPath is not null)
+        {
+            try
+            {
+                await using var stream = File.OpenRead(cachedPath);
+                cachedAudio = await ReadLimitedAsync(stream, cancellationToken);
+                if (cachedAudio is { Length: > 0 } && await ReadTimingsAsync(cachedPath, text, cancellationToken) is { } timings)
+                    return new(NativeSpeechClipStatus.Ready, cachedAudio, timings);
+            }
+            catch (IOException ex)
+            {
+                logger.LogWarning(ex, "Shadowing could not read a cached clip; synthesizing again.");
+                cachedAudio = null;
+            }
+        }
+
+        if (connectivity.IsInternetAvailable && speech is not null && auth?.IsSignedIn == true)
+        {
+            SynthesizeTimestampedResponse? response = null;
+            try
+            {
+                response = await speech.SynthesizeTimedAsync(userId, text, voice, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode is null)
+            {
+                logger.LogWarning("Shadowing timed speech: the server was unreachable.");
+                return cachedAudio is { Length: > 0 }
+                    ? new(NativeSpeechClipStatus.Ready, cachedAudio)
+                    : new(NativeSpeechClipStatus.Offline);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The server is up but slow: the cached clip, else the untimed path below.
+                logger.LogWarning("Shadowing timed speech timed out.");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException
+                or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                // The phrase is learner content; only the failure type is logged.
+                logger.LogWarning("Shadowing timed speech failed: {Failure}.", ex.GetType().Name);
+            }
+            if (!owner.IsActive(userId))
+                return new(NativeSpeechClipStatus.Failed);
+            if (response is not null && NativeReadingAudioSource.TryDecode(response.AudioUrl, out var audio)
+                && response.Characters is { Count: > 0 } characters)
+            {
+                var use = TimestampedSpeech.Classify(response, text);
+                if (use == TimestampedClipUse.Reject)
+                    logger.LogWarning("Shadowing timed speech was for other text than the sentence; not used.");
+                else if (!ShadowingSectionRules.TimingsMatch(text, characters.Select(c => c.Char)))
+                {
+                    // Timings that do not spell the sentence would never give words; keep nothing.
+                    logger.LogWarning("Shadowing timed speech characters do not match the sentence; played untimed.");
+                    return new(NativeSpeechClipStatus.Ready, audio);
+                }
+                else
+                {
+                    if (use == TimestampedClipUse.Keep)
+                        await KeepTimedAsync(userId, text, voice, ownEntry, cachedPath, audio, characters, cancellationToken);
+                    else
+                        logger.LogWarning("Shadowing played a timed clip not confirmed in the requested voice without caching it.");
+                    return new(NativeSpeechClipStatus.Ready, audio, characters);
+                }
+            }
+        }
+
+        // No timings to be had: the cached clip as it is, or the untimed path.
+        return cachedAudio is { Length: > 0 }
+            ? new(NativeSpeechClipStatus.Ready, cachedAudio)
+            : await GetCoreAsync(userId, text, voice, cancellationToken);
+    }
+
+    // The clip and its timings replace a cached clip without timings in place (the history entry,
+    // synced, stays as it is), or go where the untimed path would put a new clip.
+    private async Task KeepTimedAsync(
+        string userId, string text, string voice, StreamHistory? ownEntry, string? cachedPath,
+        byte[] audio, IReadOnlyList<CharacterTimestamp> characters, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var directory = Path.Combine(files.AppDataDirectory, "AudioCache");
+            Directory.CreateDirectory(directory);
+            var path = cachedPath
+                ?? (ownEntry is not null
+                    ? Path.Combine(directory, StreamHistory.RegeneratedClipFileName(ownEntry.Id))
+                    : Path.Combine(directory, $"shadow_{Guid.NewGuid():N}.mp3"));
+            // Timings first, then the clip: a clip whose timings file is missing is timed again,
+            // never paired with another clip's timings.
+            if (!DeleteTimings(path))
+                return;
+            await File.WriteAllBytesAsync(path, audio, CancellationToken.None);
+            await File.WriteAllTextAsync(TimingsPath(path), NativeJson.Serialize(new NativeShadowingTimingsFile
+            {
+                TextSha256 = TimestampedSpeech.TranscriptSha256(text),
+                Characters = [.. characters]
+            }, NativeJson.Default), CancellationToken.None);
+            if (ownEntry is null && owner.IsActive(userId))
+                await history.SaveStreamHistoryAsync(new StreamHistory
+                {
+                    UserProfileId = userId,
+                    Phrase = text,
+                    VoiceId = voice,
+                    AudioFilePath = path,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The clip still plays with its timings this time.
+            logger.LogWarning(ex, "Shadowing could not cache a timed clip.");
+        }
+    }
+
+    private async Task<IReadOnlyList<CharacterTimestamp>?> ReadTimingsAsync(
+        string clipPath, string text, CancellationToken cancellationToken)
+    {
+        var path = TimingsPath(clipPath);
+        if (!File.Exists(path))
+            return null;
+        try
+        {
+            var file = NativeJson.Deserialize<NativeShadowingTimingsFile>(
+                await File.ReadAllTextAsync(path, cancellationToken), NativeJson.Default);
+            return file is { Characters.Count: > 0 }
+                && string.Equals(file.TextSha256, TimestampedSpeech.TranscriptSha256(text), StringComparison.OrdinalIgnoreCase)
+                    ? file.Characters : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning("Shadowing could not read a clip's timings: {Failure}.", ex.GetType().Name);
+            return null;
+        }
+    }
+
+    private static string TimingsPath(string clipPath) => clipPath + ".timings.json";
+
+    private bool DeleteTimings(string clipPath)
+    {
+        try
+        {
+            File.Delete(TimingsPath(clipPath));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Shadowing could not remove old clip timings: {Failure}.", ex.GetType().Name);
+            return false;
+        }
+    }
 
     public Task<NativeSpeechClip> GetForVoiceAsync(
         string userId, string text, string language, string? voiceId,

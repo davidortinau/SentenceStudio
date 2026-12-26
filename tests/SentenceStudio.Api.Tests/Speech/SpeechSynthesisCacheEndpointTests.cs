@@ -217,6 +217,84 @@ public sealed class SpeechSynthesisCacheEndpointTests : IClassFixture<SpeechCach
         _factory.Store.Blobs.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Timestamped_phrase_uses_the_synthesize_model_and_named_settings_and_is_cached()
+    {
+        var client = ClientFor($"speech-phrase-{Guid.NewGuid():N}");
+        var text = UniqueText();
+        var request = new SynthesizeTimestampedRequest
+        {
+            Text = text, VoiceId = "yuna", Stability = 0.75f, SimilarityBoost = 0.75f, Speed = 1.0f
+        };
+
+        var first = await client.PostAsJsonAsync("/api/v1/speech/synthesize-timestamped", request);
+        var second = await client.PostAsJsonAsync("/api/v1/speech/synthesize-timestamped", request);
+
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = (await first.Content.ReadFromJsonAsync<SynthesizeTimestampedResponse>())!;
+        var again = (await second.Content.ReadFromJsonAsync<SynthesizeTimestampedResponse>())!;
+        body.Characters.Should().HaveCount(text.Length);
+        body.TranscriptSha256.Should().Be(SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(text));
+        body.VoiceSubstituted.Should().BeFalse();
+        again.AudioUrl.Should().Be(body.AudioUrl);
+        _factory.Provider.Calls.Should().Be(1);
+        var spec = _factory.Provider.Requests.Single();
+        spec.Variant.Should().Be(SpeechClipVariant.Timestamped);
+        spec.Text.Should().Be(text);
+        spec.ModelId.Should().Be(SpeechClipSpec.ForSynthesize(spec.VoiceId, "eleven_v3", text).ModelId,
+            "a phrase must sound as it does from /synthesize");
+        spec.Should().Be(SpeechClipSpec.ForTimestampedPhrase(spec.VoiceId, spec.ModelId, text, 0.75f, 0.75f, 1.0f));
+        _factory.Store.Blobs.Single().Key.Should().StartWith("speech-cache/v1/synthesize-timestamped/");
+    }
+
+    [Fact]
+    public async Task Timestamped_phrase_requires_a_signed_in_user()
+    {
+        var response = await _factory.CreateClient().PostAsJsonAsync("/api/v1/speech/synthesize-timestamped",
+            new SynthesizeTimestampedRequest { Text = UniqueText() });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        _factory.Provider.Calls.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Timestamped_needs_exactly_one_of_resource_and_text(bool resource, bool text)
+    {
+        var owner = $"speech-one-{Guid.NewGuid():N}";
+        var resourceId = resource ? await SeedResourceAsync(owner, "가나다") : string.Empty;
+
+        var response = await ClientFor(owner).PostAsJsonAsync("/api/v1/speech/synthesize-timestamped",
+            new SynthesizeTimestampedRequest { ResourceId = resourceId, Text = text ? UniqueText() : null });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        _factory.Provider.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Timestamped_phrase_over_the_cap_is_refused_without_a_paid_call()
+    {
+        var response = await ClientFor($"speech-long-{Guid.NewGuid():N}").PostAsJsonAsync(
+            "/api/v1/speech/synthesize-timestamped",
+            new SynthesizeTimestampedRequest { Text = new string('가', SpeechClipSpec.MaxPhraseChars + 1) });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        _factory.Provider.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Timestamped_phrase_provider_failure_returns_502_and_is_not_cached()
+    {
+        _factory.Provider.FailWith = new HttpRequestException("provider unavailable");
+
+        var response = await ClientFor($"speech-phrase-fail-{Guid.NewGuid():N}").PostAsJsonAsync(
+            "/api/v1/speech/synthesize-timestamped", new SynthesizeTimestampedRequest { Text = UniqueText() });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        _factory.Store.Blobs.Should().BeEmpty();
+    }
+
     private static async Task<SynthesizeTimestampedResponse> SynthesizeTimestampedAsync(
         HttpClient client,
         string resourceId)

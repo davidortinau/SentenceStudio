@@ -6,6 +6,7 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Api;
+using SentenceStudio.Contracts.Speech;
 
 namespace SentenceStudio.Native.Adapters;
 
@@ -15,6 +16,15 @@ public interface INativeQuizSpeechSource
         string owner, string promptText, string voiceId, CancellationToken cancellationToken);
     Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
         string owner, string language, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One phrase with character timings (POST /api/v1/speech/synthesize-timestamped with Text),
+    /// in the voice settings /synthesize uses so it sounds the same. Null when the server answered
+    /// without a clip (an older server refuses Text); a connection failure throws.
+    /// </summary>
+    Task<SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+        string owner, string text, string voiceId, CancellationToken cancellationToken) =>
+        Task.FromResult<SynthesizeTimestampedResponse?>(null);
 }
 
 /// <summary>An API voice (/api/v1/speech/voices). Gender is optional; How Do You Say shows it after the name.</summary>
@@ -68,6 +78,49 @@ public sealed class NativeQuizSpeechSource(
             throw new UnauthorizedAccessException("Quiz speech owner changed during synthesis.");
         }
         return audio;
+    }
+
+    public async Task<SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+        string owner, string text, string voiceId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var stamp = scope.CaptureStamp();
+        bool HasOwner() =>
+            !string.IsNullOrWhiteSpace(owner)
+            && stamp.PublishedOwner == owner && scope.IsCurrent(stamp)
+            && scope.TryGetUserProfileId(out var active) && active == owner
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner
+            && auth.IsSignedIn;
+        if (!HasOwner() || string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(voiceId))
+            throw new UnauthorizedAccessException("Timed speech needs an authenticated owner and a phrase.");
+
+        FailFastWhenRecentlyUnreachable();
+        // Timing a phrase is slower than speaking it (a voice lookup, then synthesis with
+        // alignment), so it gets its own wait; Shadowing has no question waiting on it.
+        using var client = CreateClient(owner, HasOwner, TimedSpeechTimeout);
+        var response = await ObserveAsync(async () =>
+        {
+            using var reply = await client.PostAsJsonAsync("/api/v1/speech/synthesize-timestamped",
+                new SynthesizeTimestampedRequest
+                {
+                    Text = text,
+                    VoiceId = voiceId,
+                    // /synthesize's defaults, so a timed phrase sounds like an untimed one.
+                    Stability = 0.75f,
+                    SimilarityBoost = 0.75f,
+                    Speed = 1.0f
+                }, NativeJson.Info<SynthesizeTimestampedRequest>(NativeJson.Web), cancellationToken);
+            if (!reply.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Timed speech returned {Status}.", (int)reply.StatusCode);
+                return null;
+            }
+            return await reply.Content.ReadFromJsonAsync(
+                NativeJson.Info<SynthesizeTimestampedResponse>(NativeJson.Web), cancellationToken);
+        }, cancellationToken);
+        if (!HasOwner())
+            throw new UnauthorizedAccessException("Timed speech owner changed during synthesis.");
+        return response;
     }
 
     public async Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
@@ -134,7 +187,10 @@ public sealed class NativeQuizSpeechSource(
         }
     }
 
-    private HttpClient CreateClient(string owner, Func<bool> hasOwner)
+    /// <summary>The wait for a timed phrase (<see cref="SynthesizeTimedAsync"/>).</summary>
+    public static TimeSpan TimedSpeechTimeout { get; } = TimeSpan.FromSeconds(30);
+
+    private HttpClient CreateClient(string owner, Func<bool> hasOwner, TimeSpan? wait = null)
     {
         var bearer = new OwnerBoundNativeAiBearerHandler(auth, apiRoot, owner, hasOwner)
         {
@@ -146,7 +202,7 @@ public sealed class NativeQuizSpeechSource(
         return new HttpClient(bearer, disposeHandler: false)
         {
             BaseAddress = apiRoot,
-            Timeout = SpeechTimeout
+            Timeout = wait ?? SpeechTimeout
         };
     }
 }

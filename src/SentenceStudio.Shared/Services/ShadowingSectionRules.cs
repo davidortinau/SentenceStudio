@@ -1,5 +1,8 @@
 namespace SentenceStudio.Shared.Services;
 
+/// <summary>A word of the sentence and where it is spoken, as fractions 0..1 of the clip.</summary>
+public readonly record struct ShadowingWord(string Text, double Start, double End);
+
 /// <summary>What a tap on the waveform does while a section is set.</summary>
 public enum ShadowingWaveformTapKind { Seek, MoveStart, MoveEnd }
 
@@ -112,6 +115,173 @@ public static class ShadowingSectionRules
             bars[index] = float.IsFinite(values[index]) ? Math.Clamp(values[index] / max, 0, 1) : 0;
         return bars;
     }
+
+    /// <summary>A word tap seeks this far before the word, and a word section starts this far before it.</summary>
+    public const double WordLeadSeconds = 0.05;
+
+    /// <summary>A word section ends this far after its last word.</summary>
+    public const double WordTailSeconds = 0.04;
+
+    /// <summary>A dragged marker this close to a word edge lands on it.</summary>
+    public const double SnapSeconds = 0.07;
+
+    /// <summary>
+    /// The sentence's words with their times, from the speech provider's character timings
+    /// (milliseconds). Words are split on whitespace and keep their punctuation; a piece with no
+    /// letter or digit (a lone quotation mark) joins the next word. Empty when the characters are
+    /// not this text's (the timings would not line up with what the learner reads) or the clip
+    /// length is unknown.
+    /// </summary>
+    public static IReadOnlyList<ShadowingWord> Words(
+        string text,
+        IReadOnlyList<(string Character, double StartMs, double EndMs)> characters,
+        double durationSeconds)
+    {
+        if (!(durationSeconds > 0) || !TimingsMatch(text, characters.Select(c => c.Character)))
+            return [];
+        var duration = durationSeconds * 1000;
+        var words = new List<ShadowingWord>();
+        var pending = new System.Text.StringBuilder();
+        double? pendingStart = null;
+        var piece = new System.Text.StringBuilder();
+        double pieceStart = 0, pieceEnd = 0;
+
+        void EndPiece()
+        {
+            if (piece.Length == 0)
+                return;
+            var value = piece.ToString();
+            if (!value.Any(char.IsLetterOrDigit))
+            {
+                // A lone mark waits for the next word (or joins the last one at the end).
+                pending.Append(value);
+                pendingStart ??= pieceStart;
+            }
+            else
+            {
+                words.Add(new ShadowingWord(pending + value,
+                    Clamp01((pendingStart ?? pieceStart) / duration), Clamp01(pieceEnd / duration)));
+                pending.Clear();
+                pendingStart = null;
+            }
+            piece.Clear();
+        }
+
+        foreach (var (character, start, end) in characters)
+        {
+            if (string.IsNullOrWhiteSpace(character))
+            {
+                EndPiece();
+                continue;
+            }
+            if (piece.Length == 0)
+                pieceStart = start;
+            piece.Append(character);
+            pieceEnd = end;
+        }
+        EndPiece();
+        if (pending.Length > 0 && words.Count > 0)
+            words[^1] = words[^1] with { Text = words[^1].Text + pending };
+        return words;
+    }
+
+    /// <summary>
+    /// True when the timed characters spell <paramref name="text"/>, whitespace aside (a provider
+    /// may drop or change a trailing space or a line break): only then do the words line up.
+    /// </summary>
+    public static bool TimingsMatch(string text, IEnumerable<string> characters)
+    {
+        static string Letters(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c)));
+        return !string.IsNullOrWhiteSpace(text)
+            && string.Equals(Letters(string.Concat(characters)), Letters(text), StringComparison.Ordinal);
+    }
+
+    /// <summary>A word tap without a section: the playhead goes just before the word.</summary>
+    public static double WordSeek(ShadowingWord word, double durationSeconds) =>
+        Clamp01(word.Start - Seconds(WordLeadSeconds, durationSeconds));
+
+    /// <summary>
+    /// The section spanning two tapped words, in either order: from just before the earlier to
+    /// just after the later, at least the minimum length.
+    /// </summary>
+    public static (double Start, double End) WordSection(
+        ShadowingWord first, ShadowingWord last, double durationSeconds)
+    {
+        var start = Clamp01(Math.Min(first.Start, last.Start) - Seconds(WordLeadSeconds, durationSeconds));
+        var end = Clamp01(Math.Max(first.End, last.End) + Seconds(WordTailSeconds, durationSeconds));
+        end = ClampEnd(end, start, durationSeconds);
+        start = ClampStart(start, end, durationSeconds);
+        return (start, end);
+    }
+
+    /// <summary>
+    /// A dragged marker lands on the nearest word edge within <see cref="SnapSeconds"/>: A on a
+    /// word section's start (just before a word), B on its end (just after one).
+    /// </summary>
+    public static double Snap(double fraction, IReadOnlyList<ShadowingWord> words, bool start, double durationSeconds)
+    {
+        var best = fraction;
+        var nearest = Seconds(SnapSeconds, durationSeconds);
+        foreach (var edge in Edges(words, start, durationSeconds))
+        {
+            var distance = Math.Abs(edge - fraction);
+            if (distance <= nearest)
+            {
+                best = edge;
+                nearest = distance;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// A screen-reader step of a marker: to the next word edge in that direction, or null when
+    /// there is none (the caller steps by time then).
+    /// </summary>
+    public static double? StepToWord(
+        double fraction, IReadOnlyList<ShadowingWord> words, bool start, bool later, double durationSeconds)
+    {
+        double? next = null;
+        foreach (var edge in Edges(words, start, durationSeconds))
+        {
+            if (later ? edge > fraction + 1e-6 && (next is null || edge < next)
+                      : edge < fraction - 1e-6 && (next is null || edge > next))
+                next = edge;
+        }
+        return next;
+    }
+
+    /// <summary>A word is in the section when its middle is between A and B.</summary>
+    public static bool IsWordInSection(ShadowingWord word, double start, double end)
+    {
+        var middle = (word.Start + word.End) / 2;
+        return middle >= start && middle <= end;
+    }
+
+    /// <summary>
+    /// The word being spoken at <paramref name="position"/>: it stays the spoken word through the
+    /// short pause before the next one, so the highlight does not blink off between words. -1
+    /// before the first word and after the last.
+    /// </summary>
+    public static int SpokenWord(IReadOnlyList<ShadowingWord> words, double position)
+    {
+        for (var index = words.Count - 1; index >= 0; index--)
+        {
+            if (position < words[index].Start)
+                continue;
+            var until = index + 1 < words.Count ? words[index + 1].Start : words[index].End;
+            return position < until ? index : -1;
+        }
+        return -1;
+    }
+
+    private static IEnumerable<double> Edges(IReadOnlyList<ShadowingWord> words, bool start, double durationSeconds) =>
+        words.Select(word => start
+            ? Clamp01(word.Start - Seconds(WordLeadSeconds, durationSeconds))
+            : Clamp01(word.End + Seconds(WordTailSeconds, durationSeconds)));
+
+    private static double Seconds(double seconds, double durationSeconds) =>
+        durationSeconds > 0 ? seconds / durationSeconds : 0;
 
     private static double MinimumFraction(double durationSeconds) =>
         durationSeconds > 0 ? MinimumSeconds / durationSeconds : 0;

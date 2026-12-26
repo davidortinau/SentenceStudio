@@ -32,6 +32,10 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
         lock (_gate)
         {
             _rangeEnd = endFraction is { } end && double.IsFinite(end) ? Math.Clamp(end, 0, 1) : null;
+            // A fade toward the old end must not carry on past it: the next check fades again
+            // if the new end is as close.
+            if (_player is { } player)
+                RestoreVolumeCore(player);
             UpdateRangeTimerCore();
         }
     }

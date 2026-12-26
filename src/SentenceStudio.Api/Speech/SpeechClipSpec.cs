@@ -40,6 +40,9 @@ public sealed record SpeechClipSpec
     /// <summary>The exact text sent to the provider. Learner content: never log it.</summary>
     public required string Text { get; init; }
 
+    /// <summary>The longest phrase <c>/synthesize-timestamped</c> speaks for a <c>Text</c> request.</summary>
+    public const int MaxPhraseChars = 1_000;
+
     /// <summary>The <c>/synthesize</c> stability when a request does not name one.</summary>
     public const float DefaultSynthesizeStability = 0.75f;
 
@@ -77,6 +80,22 @@ public sealed record SpeechClipSpec
         OutputFormat = OutputFormat.MP3_44100_128,
         Text = text
     };
+
+    /// <summary>
+    /// <c>/synthesize-timestamped</c> for one phrase (Shadowing): the model and settings of
+    /// <c>/synthesize</c>, so the phrase sounds the same, stored under the timestamped variant.
+    /// </summary>
+    public static SpeechClipSpec ForTimestampedPhrase(
+        string voiceId,
+        string modelId,
+        string text,
+        float stability,
+        float similarityBoost,
+        float speed) =>
+        ForSynthesize(voiceId, modelId, text, stability, similarityBoost, speed) with
+        {
+            Variant = SpeechClipVariant.Timestamped
+        };
 
     /// <summary>
     /// The settings <c>/synthesize-timestamped</c> has always used. Style and speaker boost are the

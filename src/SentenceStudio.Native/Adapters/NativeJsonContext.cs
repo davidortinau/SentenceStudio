@@ -52,6 +52,7 @@ internal static class NativeJson
 [JsonSerializable(typeof(SynthesizeTimestampedRequest))]
 [JsonSerializable(typeof(SynthesizeTimestampedResponse))]
 [JsonSerializable(typeof(NativeReadingAudioSource.CacheMeta))]
+[JsonSerializable(typeof(NativeShadowingTimingsFile))]
 [JsonSerializable(typeof(RealtimeClientSecretResponse))]
 [JsonSerializable(typeof(MonitoredChannel))]
 [JsonSerializable(typeof(List<MonitoredChannel>))]

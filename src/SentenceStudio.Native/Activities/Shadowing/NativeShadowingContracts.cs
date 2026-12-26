@@ -32,6 +32,9 @@ public static class NativeShadowingAccess
     public const string LoopPause = "native.shadowing.loop-pause";
     public const string SectionStart = "native.shadowing.section-start";
     public const string SectionEnd = "native.shadowing.section-end";
+
+    /// <summary>A tappable word of the sentence: "native.shadowing.word.&lt;index&gt;".</summary>
+    public static string Word(int index) => $"native.shadowing.word.{index}";
 }
 
 public static class NativeShadowingText
@@ -90,7 +93,8 @@ public enum NativeShadowingAudioIssue { None, Offline, Failed }
 /// playback fraction 0..1 of <see cref="DurationSeconds"/>, and so are
 /// <see cref="SectionStart"/> and <see cref="SectionEnd"/> (A and B) while
 /// <see cref="SectionOn"/>. <see cref="Bars"/> are the clip's own heights once
-/// measured, else the placeholder.
+/// measured, else the placeholder. <see cref="Words"/> are the sentence's words with
+/// where they are spoken (same fractions), empty when the clip has no timings.
 /// </summary>
 public sealed record NativeShadowingState(
     NativePhase Phase,
@@ -113,7 +117,8 @@ public sealed record NativeShadowingState(
     bool LoopOn = false,
     double LoopPauseSeconds = SentenceStudio.Shared.Services.ShadowingSectionRules.DefaultPauseSeconds,
     bool IsWaitingToRepeat = false,
-    ImmutableArray<float> Bars = default)
+    ImmutableArray<float> Bars = default,
+    ImmutableArray<SentenceStudio.Shared.Services.ShadowingWord> Words = default)
 {
     public int Count => Sentences.IsDefault ? 0 : Sentences.Length;
 
@@ -137,6 +142,17 @@ public sealed record NativeShadowingState(
 
     /// <summary>Where played bars start: A while a section is set, else 0:00.</summary>
     public double PlayedFrom => SectionOn ? SectionStart : 0;
+
+    /// <summary>Words can be tapped when the clip came with timings for this sentence.</summary>
+    public bool HasWords => !Words.IsDefaultOrEmpty;
+
+    /// <summary>The word being spoken while playing (it takes the accent color), else -1.</summary>
+    public int SpokenWordIndex => IsPlaying && HasWords
+        ? SentenceStudio.Shared.Services.ShadowingSectionRules.SpokenWord(Words, Position) : -1;
+
+    /// <summary>Words outside the section are dimmed, inside it underlined.</summary>
+    public bool IsWordInSection(int index) => SectionOn && HasWords && index >= 0 && index < Words.Length
+        && SentenceStudio.Shared.Services.ShadowingSectionRules.IsWordInSection(Words[index], SectionStart, SectionEnd);
 }
 
 /// <summary>

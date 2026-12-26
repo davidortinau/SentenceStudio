@@ -58,6 +58,10 @@ public sealed class NativeShadowingPresenter(
     // Set while a Loop pass has ended and the next one waits for the pause; one at a time.
     private CancellationTokenSource? _repeat;
     private ImmutableArray<float> _bars;
+    // The sentence's words with their times (empty without timings), and the first word of a
+    // two-tap section while one is being picked.
+    private ImmutableArray<ShadowingWord> _words;
+    private int? _wordAnchor;
     // Counts playback passes: an end event raised by an earlier pass is ignored (two can arrive
     // for one pass, Ended and RangeEnded, and a repeat may already have started the next).
     private long _pass;
@@ -350,6 +354,7 @@ public sealed class NativeShadowingPresenter(
         {
             if (!CanCommand(out var refused))
                 return refused;
+            _wordAnchor = null;
             if (_sectionOn)
             {
                 _sectionOn = false;
@@ -373,15 +378,61 @@ public sealed class NativeShadowingPresenter(
         }
     }
 
-    /// <summary>Moves A (a drag or a screen-reader step); clamped before B by the minimum length.</summary>
+    /// <summary>
+    /// Moves A (a drag or a screen-reader step); clamped before B by the minimum length, and on a
+    /// word edge when one is within <see cref="ShadowingSectionRules.SnapSeconds"/>.
+    /// </summary>
     public Task<NativeShadowingState> SetSectionStartAsync(
         double fraction, CancellationToken cancellationToken = default) =>
-        SectionCommandAsync(() => MoveStartCore(fraction), cancellationToken);
+        SectionCommandAsync(() => MoveStartCore(
+            ShadowingSectionRules.Snap(fraction, _words.IsDefault ? [] : _words, start: true, player.DurationSeconds)),
+            cancellationToken);
 
-    /// <summary>Moves B (a drag or a screen-reader step); clamped after A by the minimum length.</summary>
+    /// <summary>Moves B, as <see cref="SetSectionStartAsync"/> moves A.</summary>
     public Task<NativeShadowingState> SetSectionEndAsync(
         double fraction, CancellationToken cancellationToken = default) =>
-        SectionCommandAsync(() => MoveEndCore(fraction), cancellationToken);
+        SectionCommandAsync(() => MoveEndCore(
+            ShadowingSectionRules.Snap(fraction, _words.IsDefault ? [] : _words, start: false, player.DurationSeconds)),
+            cancellationToken);
+
+    /// <summary>
+    /// A word tap. Without a section the playhead goes just before the word. With one, the first
+    /// tap makes the section that word, the second spans from the first word to this one (either
+    /// way), and a third starts over. Never changes the play state; nothing without timings.
+    /// </summary>
+    public async Task<NativeShadowingState> TapWordAsync(int index, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!CanCommand(out var refused))
+                return refused;
+            if (!player.IsLoaded || _words.IsDefaultOrEmpty || index < 0 || index >= _words.Length)
+                return State;
+            var duration = player.DurationSeconds;
+            var word = _words[index];
+            if (!_sectionOn)
+            {
+                SeekToCore(ShadowingSectionRules.WordSeek(word, duration));
+                return PublishReady();
+            }
+            var anchor = _wordAnchor;
+            var (start, end) = ShadowingSectionRules.WordSection(anchor is { } first ? _words[first] : word, word, duration);
+            StopWaitingCore();
+            _sectionStart = start;
+            _sectionEnd = end;
+            // Seek first: a player still past the new B would stop at it before the seek lands.
+            if (!_playing || _position < _sectionStart || _position > _sectionEnd)
+                SeekToCore(_sectionStart);
+            player.SetRangeEnd(_sectionEnd);
+            _wordAnchor = anchor is null ? index : null;
+            return PublishReady();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     /// <summary>Loop repeats what is played (the section, or the whole clip); a pending repeat is cancelled.</summary>
     public async Task<NativeShadowingState> ToggleLoopAsync(CancellationToken cancellationToken = default)
@@ -446,6 +497,7 @@ public sealed class NativeShadowingPresenter(
     {
         if (!double.IsFinite(fraction))
             return;
+        _wordAnchor = null;
         StopWaitingCore();
         _sectionStart = ShadowingSectionRules.ClampStart(fraction, _sectionEnd, player.DurationSeconds);
         if (!_playing || _position < _sectionStart)
@@ -457,11 +509,13 @@ public sealed class NativeShadowingPresenter(
     {
         if (!double.IsFinite(fraction))
             return;
+        _wordAnchor = null;
         StopWaitingCore();
         _sectionEnd = ShadowingSectionRules.ClampEnd(fraction, _sectionStart, player.DurationSeconds);
-        player.SetRangeEnd(_sectionEnd);
+        // Seek first: a player still past the new B would stop at it before the seek lands.
         if (_position > _sectionEnd)
             SeekToCore(_sectionStart);
+        player.SetRangeEnd(_sectionEnd);
     }
 
     // Moves the playhead without changing the play state; a seek during the wait between
@@ -622,7 +676,7 @@ public sealed class NativeShadowingPresenter(
         NativeSpeechClip clip;
         try
         {
-            clip = await speech.GetAsync(userId, text, _language, token);
+            clip = await speech.GetTimedAsync(userId, text, _language, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -649,6 +703,11 @@ public sealed class NativeShadowingPresenter(
             {
                 _position = 0;
                 player.SetRangeEnd(_sectionOn ? _sectionEnd : null);
+                _words = clip.Timings is { Count: > 0 } timings
+                    ? [.. ShadowingSectionRules.Words(text,
+                        [.. timings.Select(c => (c.Char, c.StartMs, c.EndMs))], player.DurationSeconds)]
+                    : default;
+                _wordAnchor = null;
                 MeasureBarsCore(audio, version);
                 if (autoplay)
                     StartPlaybackCore();
@@ -657,6 +716,8 @@ public sealed class NativeShadowingPresenter(
             {
                 // Source logs the failure; Play then tries to prepare the audio again.
                 player.Stop();
+                _words = default;
+                _wordAnchor = null;
                 _issue = clip.Status == NativeSpeechClipStatus.Offline
                     ? NativeShadowingAudioIssue.Offline : NativeShadowingAudioIssue.Failed;
             }
@@ -927,6 +988,8 @@ public sealed class NativeShadowingPresenter(
         _sectionStart = 0;
         _sectionEnd = 1;
         _bars = default;
+        _words = default;
+        _wordAnchor = null;
     }
 
     private void StopAudioCore()
@@ -962,7 +1025,8 @@ public sealed class NativeShadowingPresenter(
         LoopOn: _loopOn,
         LoopPauseSeconds: _loopPause,
         IsWaitingToRepeat: _repeat is not null,
-        Bars: _bars));
+        Bars: _bars,
+        Words: _words));
 
     private NativeShadowingState Refuse()
     {
