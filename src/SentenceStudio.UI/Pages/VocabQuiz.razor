@@ -2166,6 +2166,9 @@ else
 
         roundWordOrder = vocabItems.OrderBy(_ => Guid.NewGuid()).ToList();
         roundStartCount = roundWordOrder.Count;
+        // Saved as the round's full list, as the native clients save it, so a resume keeps the
+        // counter's total; the summary replaces it when the round ends.
+        sessionItems = vocabItems.ToList();
         currentTurnInRound = 0;
         await LoadCurrentItem();
         await PersistSnapshotAsync();

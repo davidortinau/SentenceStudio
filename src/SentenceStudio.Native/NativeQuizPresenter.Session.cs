@@ -385,8 +385,8 @@ public sealed partial class NativeQuizPresenter
             CanSubmit: !graded && prompt.TargetLanguageEngaged,
             // A word that leaves the round (mastered or marked Known) still counts as asked:
             // the position counts up and the total is the round as it started (issue 920).
-            CurrentTurn: Math.Max(_roundArchive.Count - _round.Count, 0) + _turnIndex + 1,
-            TurnsInRound: Math.Max(_roundArchive.Count, _round.Count),
+            CurrentTurn: RoundStartCount() - _round.Count + _turnIndex + 1,
+            TurnsInRound: RoundStartCount(),
             TotalTurns: _totalTurns,
             CorrectCount: _correctCount,
             RoundsCompleted: _roundsCompleted,
@@ -505,6 +505,13 @@ public sealed partial class NativeQuizPresenter
                 "Quiz choices need at least two distinct owner-reachable answers, including exactly one correct answer.");
         }
     }
+
+    /// <summary>
+    /// The round's size as it started. An older web save carries the previous round as its
+    /// session list; a list that lacks a word still to come is not this round's.
+    /// </summary>
+    private int RoundStartCount() =>
+        _round.All(_roundArchive.Contains) ? Math.Max(_roundArchive.Count, _round.Count) : _round.Count;
 
     private async Task SaveSnapshotAsync(bool summaryVisible, CancellationToken cancellationToken)
     {
