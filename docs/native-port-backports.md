@@ -197,3 +197,11 @@ Captain, 2026-11-06: "every word should have an owner and only be visible and us
 
 - Each item: reproduce in the WebApp (and MAUI where relevant), fix in shared code when possible, add a regression test, run the relevant E2E journey.
 - Items marked shared (B12, B13, B15-B17, B21, B22, B24) are fixed once for both.
+
+## Shadowing section, loop and word taps (2026-12-26)
+
+Built on the native iOS app first (`docs/shadowing-section-loop.md`). For the web and MAUI page
+(`Shadowing.razor`), still to do: Section, Loop and the pause chip from `ShadowingSectionRules`;
+Slow and Normal keep position and play state instead of reloading (the Captain approved this for
+every client); word taps once it asks for timed clips. The API change is additive: the
+timestamped endpoint also takes `Text`; a `ResourceId` request behaves as before.

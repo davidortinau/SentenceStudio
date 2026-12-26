@@ -11,7 +11,8 @@ and what is left.
    speed change that keeps position, the clip's own waveform bars. The Captain checks it on
    Duotopia.
 2. Phase 1 on the Android head and the shared Razor page (web and MAUI).
-3. Phase 2, word timings, on every client: needs the API change below and a production deploy.
+3. Phase 2, word timings: built for iOS on this branch (commit 564834ba); the API change needs a
+   production deploy before Duotopia's production app can use it. Android and the Razor page follow.
 
 ## Where it lives
 
@@ -87,9 +88,42 @@ spoken form while the written form stays on screen.
 - Not checked on a simulator: an iPhone-width (folded Duo) layout, where the controls wrap
   under the times. The Captain checks it on Duotopia.
 
+## Phase 2 (word timings), iOS
+
+| Part | File |
+| --- | --- |
+| API: `Text` on `SynthesizeTimestampedRequest` (exactly one of `ResourceId` and `Text`), /synthesize's model and the request's settings, 1,000-character cap, clip cache under the timestamped variant | `src/SentenceStudio.Api/Program.cs`, `src/SentenceStudio.Api/Speech/SpeechClipSpec.cs` (`ForTimestampedPhrase`, `MaxPhraseChars`), `src/SentenceStudio.Contracts/Speech/SynthesizeTimestampedRequest.cs` |
+| Device: the timed call (30 s wait), the timings file `<clip>.timings.json` (source-generated JSON, not synced), re-timing an old clip in place, the untimed fallback | `src/SentenceStudio.Native/Adapters/NativeQuizSpeechSource.cs` (`SynthesizeTimedAsync`), `src/SentenceStudio.Native/Activities/Shadowing/NativeShadowingAudio.cs` (`GetTimedAsync`) |
+| Words, word seek, word sections, snapping, screen-reader steps by word, the spoken word | `ShadowingSectionRules` (`Words`, `TimingsMatch`, `WordSeek`, `WordSection`, `Snap`, `StepToWord`, `SpokenWord`) |
+| Presenter | `TapWordAsync`; `SetSectionStartAsync`/`SetSectionEndAsync` snap |
+| iOS | the sentence as plain word buttons in `AppFlowLayout` (`native.shadowing.word.<n>`): underlined in the section, tertiary tone outside it, accent while spoken |
+
+The spoken word stays lit through the pause before the next word: ElevenLabs leaves 80 to 160 ms
+between words, and a highlight that went out in each gap blinked.
+
+What ran (2026-12-26):
+
+- API tests (`FullyQualifiedName~Speech`): 134 passed, 9 skipped (Azurite). The new ones cover
+  the phrase path, auth, one-of-two, the cap, provider failure.
+- Native tests (`Shadowing|ClipWaveform`): 69 passed.
+- Code review (medium): five findings, all fixed:
+  - Word taps took touches only on the glyphs (content shape added).
+  - A timed call that timed out reported offline instead of falling back.
+  - Timings that do not spell the sentence were cached and never gave words.
+  - A word tap set B before seeking to A.
+  - Moving B during the 15 ms fade left the audio silent.
+- Session stack with the real speech provider (ElevenLabs eleven_v3 returns character timings)
+  and the real AI, iOS simulator through Ailoha:
+  - A transcript sentence came as 10 words over 5.4 s.
+  - A word tap moved the playhead to 50 ms before the word.
+  - With Section on, "다시" then "것이" selected "다시 시작하는 것이" (underlined, the rest dimmed),
+    and Play stopped at B.
+  - The spoken word took the accent color.
+  - A touch at a word's corner, off its strokes, landed.
+
 ## Not done yet
 
 - Android Compose screen and the Razor page (step 2).
-- Phase 2 (word timings): a `Text` alternative on `SynthesizeTimestampedRequest`, timings stored
-  with the clip, tappable words, marker snapping. It needs a production API deploy.
+- Phase 2 on production: deploy the API (the native app falls back to untimed clips until then).
+- Phase 2 on Android and the Razor page.
 - The library change (`drag-gesture`) is a local package; it is not pushed or merged upstream.
