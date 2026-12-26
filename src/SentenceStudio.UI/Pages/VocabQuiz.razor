@@ -1473,11 +1473,12 @@ else
                 .Cast<VocabularyQuizItem>()
                 .ToList();
 
-            // A native client saves the round's full list as the session list; a list that
-            // holds every word still to come is that round's.
-            roundStartCount = roundWordOrder.All(item => sessionItems.Any(s => s.Word.Id == item.Word.Id))
-                ? Math.Max(sessionItems.Count, roundWordOrder.Count)
-                : roundWordOrder.Count;
+            // A client saves the round's full list as the session list. An older save holds the
+            // previous round's: the words on screen are this round's, so their count is the
+            // total and the next save keeps it.
+            if (!roundWordOrder.All(item => sessionItems.Any(s => s.Word.Id == item.Word.Id)))
+                sessionItems = roundWordOrder.ToList();
+            roundStartCount = Math.Max(sessionItems.Count, roundWordOrder.Count);
             roundCursor = snapshot.RoundCursor;
             currentTurnInRound = snapshot.CurrentTurnInRound;
             roundsCompleted = snapshot.RoundsCompleted;

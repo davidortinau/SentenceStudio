@@ -506,12 +506,8 @@ public sealed partial class NativeQuizPresenter
         }
     }
 
-    /// <summary>
-    /// The round's size as it started. An older web save carries the previous round as its
-    /// session list; a list that lacks a word still to come is not this round's.
-    /// </summary>
-    private int RoundStartCount() =>
-        _round.All(_roundArchive.Contains) ? Math.Max(_roundArchive.Count, _round.Count) : _round.Count;
+    /// <summary>The round's size as it started: the archive holds every word the round began with.</summary>
+    private int RoundStartCount() => Math.Max(_roundArchive.Count, _round.Count);
 
     private async Task SaveSnapshotAsync(bool summaryVisible, CancellationToken cancellationToken)
     {
