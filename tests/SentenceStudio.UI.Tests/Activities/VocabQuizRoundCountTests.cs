@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.UI.Tests.Activities;
@@ -29,6 +31,53 @@ public sealed class VocabQuizRoundCountTests
         MakeTheCurrentWordRotateOut(harness);
         await harness.DispatchAsync("NextItem");
         Progress(harness.Html()).Should().Be((4, 4));
+    }
+
+    /// <summary>
+    /// An older web build saved the previous round's words as the session list. Resumed, the
+    /// round's total is the words of the saved round, and the next save keeps it.
+    /// </summary>
+    [Fact]
+    public async Task OlderSaveInRoundTwo_KeepsTheRoundsTotal_ThroughAMasteredWordAndAnotherResume()
+    {
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync();
+        var sessions = harness.Services.GetRequiredService<IActivitySessionService>();
+        var key = harness.Get<string>("launchContextKey");
+        var run = await sessions.GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key);
+        run.Should().NotBeNull("opening the quiz saves the run");
+        var saved = VocabQuizSavedState.Deserialize(run!.StateJson);
+        var words = saved.Snapshot.RoundWordOrder;
+        words.Should().HaveCount(4);
+        // Round two holds three words; the session list is round one's, as the older build saved it.
+        var older = saved with
+        {
+            Snapshot = saved.Snapshot with
+            {
+                RoundWordOrder = words.Skip(1).ToList(),
+                SessionItemsWordIds = [words[0]],
+                CurrentTurnInRound = 0,
+                RoundsCompleted = 1,
+            }
+        };
+        await sessions.SaveSnapshotAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key, older.Serialize());
+
+        await ResumeAsync(harness, sessions, key);
+        Progress(harness.Html()).Should().Be((1, 3));
+
+        MakeTheCurrentWordRotateOut(harness);
+        await harness.DispatchAsync("NextItem");
+        Progress(harness.Html()).Should().Be((2, 3));
+
+        await ResumeAsync(harness, sessions, key);
+        Progress(harness.Html()).Should().Be((2, 3), "the save after the resume carries the round's total");
+    }
+
+    private static async Task ResumeAsync(ActivityPageHarness harness, IActivitySessionService sessions, string key)
+    {
+        harness.Set("resumableSession",
+            await sessions.GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key));
+        await harness.DispatchAsync("ResumePreviousSessionAsync");
+        harness.Get<bool>("resumeRejected").Should().BeFalse();
     }
 
     private static (int Turn, int Total) Progress(string html)
