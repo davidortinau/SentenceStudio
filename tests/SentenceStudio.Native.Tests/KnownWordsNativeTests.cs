@@ -403,8 +403,8 @@ public sealed class KnownWordsNativeTests
         Assert.True(after.HasPendingSync);
     }
 
-    // Issue 811: the head scrolls the quiz to the top when this value changes. A word marked
-    // Known leaves the round position as it was, so the position cannot be what the head watches.
+    // Issue 811: the head scrolls the quiz to the top when this value changes, for every new
+    // question; the round position counts up on a word marked Known too (issue 920).
     [Fact]
     public async Task Quiz_ScrollRequest_ChangesForEveryNewQuestion_AndNotWhileTheSameOneIsGraded()
     {
@@ -418,7 +418,7 @@ public sealed class KnownWordsNativeTests
 
         var removed = await quiz.MarkKnownAsync();
         Assert.Equal(NativePhase.Ready, removed.Phase);
-        Assert.Equal(ready.CurrentTurn, removed.CurrentTurn);
+        Assert.Equal(ready.CurrentTurn + 1, removed.CurrentTurn);
         Assert.NotEqual(ready.QuestionScrollRequest, removed.QuestionScrollRequest);
 
         var feedback = await quiz.AnswerAsync(removed.Choices[0].Text);

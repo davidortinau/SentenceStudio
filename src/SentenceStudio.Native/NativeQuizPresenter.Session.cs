@@ -383,8 +383,10 @@ public sealed partial class NativeQuizPresenter
             errorKey,
             RequiresCorrection: _requiresCorrection,
             CanSubmit: !graded && prompt.TargetLanguageEngaged,
-            CurrentTurn: _turnIndex + 1,
-            TurnsInRound: _round.Count,
+            // A word that leaves the round (mastered or marked Known) still counts as asked:
+            // the position counts up and the total is the round as it started (issue 920).
+            CurrentTurn: RoundStartCount() - _round.Count + _turnIndex + 1,
+            TurnsInRound: RoundStartCount(),
             TotalTurns: _totalTurns,
             CorrectCount: _correctCount,
             RoundsCompleted: _roundsCompleted,
@@ -503,6 +505,9 @@ public sealed partial class NativeQuizPresenter
                 "Quiz choices need at least two distinct owner-reachable answers, including exactly one correct answer.");
         }
     }
+
+    /// <summary>The round's size as it started: the archive holds every word the round began with.</summary>
+    private int RoundStartCount() => Math.Max(_roundArchive.Count, _round.Count);
 
     private async Task SaveSnapshotAsync(bool summaryVisible, CancellationToken cancellationToken)
     {

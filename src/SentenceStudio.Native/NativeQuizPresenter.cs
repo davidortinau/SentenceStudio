@@ -530,6 +530,11 @@ public sealed partial class NativeQuizPresenter(
                         ?? new VocabularyProgress { VocabularyWordId = id, UserId = _launch.UserId },
                     IsDueOnlySession = _launch.DueOnly
                 }).ToList();
+            // An older web save carries the previous round as its session list. The round on
+            // screen is the current round's words, so its size stays the total through every
+            // later save (issue 920).
+            if (!_round.All(_roundArchive.Contains))
+                _roundArchive = _round.ToList();
             _turnIndex = snapshot.CurrentTurnInRound;
             _roundCursor = snapshot.RoundCursor;
             _roundsCompleted = snapshot.RoundsCompleted;

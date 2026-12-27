@@ -250,13 +250,65 @@ public sealed class NativeQuizCrossClientResumeTests
         var question = await resumed.ResumeAsync();
         Assert.Equal(NativePhase.Ready, question.Phase);
         Assert.Equal(questionWord, question.Prompt!.WordId);
-        Assert.Equal(3, question.TurnsInRound);
+        // The round's total counts the mastered word too (issue 920).
+        Assert.Equal(4, question.TurnsInRound);
 
         // The real scorer accepts the run and records the answer.
         Assert.Equal(NativePhase.Feedback,
             (await resumed.AnswerAsync(await CorrectAnswerAsync(fixture, question))).Phase);
         Assert.NotEqual(NativePhase.Error, (await resumed.NextAsync()).Phase);
         Assert.Equal(1, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
+    }
+
+    [Fact]
+    public async Task OlderWebRunInRoundTwo_KeepsTheRoundsTotal_ThroughMarkKnownNextAndAnotherResume()
+    {
+        // An older web save in round two: the session list still holds round one's words, the
+        // round order holds the current round's (issue 920).
+        using var fixture = new NativeSliceFixture(productionAdapters: true);
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        var planId = await fixture.GenerateQuizPlanAsync(NativeSliceFixture.UserA);
+        var launch = await fixture.Dashboard.SelectAssignedQuizAsync(planId);
+        using (var quiz = fixture.Quiz)
+            await quiz.OpenAsync(launch!);
+        await RewriteAsync(fixture, planId, state =>
+        {
+            state.Remove("savedBy");
+            state.Remove("planItemRowId");
+            var snapshot = state["snapshot"]!.AsObject();
+            var round = snapshot["roundWordOrder"]!.AsArray();
+            var previous = round[^1]!.GetValue<string>();
+            round.RemoveAt(round.Count - 1);
+            snapshot["sessionItemsWordIds"] = new JsonArray(JsonValue.Create(previous));
+            snapshot["currentTurnInRound"] = 0;
+        });
+        var saved = await SavedStateAsync(fixture, planId);
+        Assert.Equal(3, saved.Snapshot.RoundWordOrder.Count);
+        Assert.DoesNotContain(saved.Snapshot.SessionItemsWordIds[0], saved.Snapshot.RoundWordOrder);
+
+        fixture.Restart();
+        fixture.Activate(NativeSliceFixture.UserA);
+        var quiz2 = fixture.Quiz;
+        await quiz2.OpenAsync(launch!);
+        var first = await quiz2.ResumeAsync();
+        Assert.Equal((1, 3), (first.CurrentTurn, first.TurnsInRound));
+
+        var known = await quiz2.MarkKnownAsync();
+        Assert.Equal(NativePhase.Ready, known.Phase);
+        Assert.Equal((2, 3), (known.CurrentTurn, known.TurnsInRound));
+
+        // Leave and resume again: the same position and total.
+        fixture.Restart();
+        fixture.Activate(NativeSliceFixture.UserA);
+        var quiz3 = fixture.Quiz;
+        await quiz3.OpenAsync(launch!);
+        var again = await quiz3.ResumeAsync();
+        Assert.Equal((2, 3), (again.CurrentTurn, again.TurnsInRound));
+
+        await quiz3.AnswerAsync(await CorrectAnswerAsync(fixture, again));
+        var next = await quiz3.NextAsync();
+        Assert.Equal(NativePhase.Ready, next.Phase);
+        Assert.Equal((3, 3), (next.CurrentTurn, next.TurnsInRound));
     }
 
     private static async Task<string> CorrectAnswerAsync(NativeSliceFixture fixture, NativeQuizState state)
