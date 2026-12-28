@@ -509,38 +509,30 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
-    // Source .btn-sm: compact tiles built from the same kept members as the
-    // Matching tiles (Surface, Border, Clickable, Semantics), because the
-    // Material Button's 24 dp content padding clips five labels on a phone.
+    // Source .btn-sm: a Material button, so TalkBack hears its role and whether it can be used, with
+    // its 24 dp content padding halved, because that clips five labels on a phone.
     private static ComposableNode ShadowingTile(ComposableNode content, string tag, string label, bool primary,
         bool enabled, Action command, bool selectable, AndroidVisualPalette palette)
     {
-        var modifier = Modifier.Padding(horizontal: 3, vertical: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
-            .Alpha(enabled ? 1f : 0.38f)
-            .Border(1, primary ? palette.Primary : palette.Border, AndroidVisualTheme.ControlRadius)
-            .TestTag(tag);
-        modifier = enabled
-            ? modifier.Clickable(command).Semantics(semantics =>
-            {
-                semantics.ContentDescription(label);
-                semantics.Role(SemanticsRole.Button);
-                if (selectable)
-                    semantics.Selected(primary);
-            })
-            : modifier.Semantics(semantics =>
-            {
-                semantics.ContentDescription(label);
-                if (selectable)
-                    semantics.Selected(primary);
-            });
-        var surface = new Surface
+        var button = new TextButton(command, enabled)
         {
-            Modifier = modifier,
+            Modifier = Modifier.Padding(horizontal: 3, vertical: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
+                .Alpha(enabled ? 1f : 0.38f)
+                .Border(1, primary ? palette.Primary : palette.Border, AndroidVisualTheme.ControlRadius)
+                .Background(primary ? palette.Primary : palette.Background,
+                    Shape.RoundedCorners(AndroidVisualTheme.ControlRadius))
+                .TestTag(tag)
+                .Semantics(semantics =>
+                {
+                    semantics.ContentDescription(label);
+                    if (selectable)
+                        semantics.Selected(primary);
+                }),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = primary ? palette.Primary : palette.Background,
+            ContentPadding = new PaddingValues(12, 0),
         };
-        surface.Add(new Box { Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).Padding(horizontal: 12), content });
-        return surface;
+        button.Add(new Box { content });
+        return button;
     }
 
     private ComposableNode ShadowingFooter(NativeShadowingState state, AndroidVisualPalette palette)

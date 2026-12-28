@@ -57,4 +57,17 @@ public sealed class AndroidShadowingSeekTests
         Assert.Contains("onPress: _ => EndShadowingMarkerDrag(start)", screen);
         Assert.DoesNotContain("DetectDragGestures", screen);
     }
+
+    // PR 923 review: a clip too short for a section only faded its button. The facade has no "disabled"
+    // marker of its own, so the tile has to be a Material button that is given the state.
+    [Fact]
+    public void AControlThatCannotBeUsedIsADisabledButtonNotOnlyAFadedOne()
+    {
+        var screen = Screen();
+        var from = screen.IndexOf("ComposableNode ShadowingTile(", StringComparison.Ordinal);
+        var tile = screen[from..screen.IndexOf("ComposableNode ShadowingFooter(", from, StringComparison.Ordinal)];
+        Assert.Contains("new TextButton(command, enabled)", tile);
+        Assert.DoesNotContain(".Clickable(", tile);
+        Assert.Contains("state.CanUseSection && !state.IsBuffering", screen);
+    }
 }

@@ -148,6 +148,8 @@ through `NativeShadowingMarkerMoves` on both.
 - The bars are the clip's own (the shared decoder), in the tertiary text color.
 - Section, Loop and the pause chip sit on their own row under the times and wrap. The footer
   wraps too: at large text sizes Next was cut off.
+- The tiles are Material buttons (`ShadowingTile`), so a control that cannot be used, such as Section
+  on a clip under 0.6 s, is a disabled button to TalkBack and not only a faded one.
 - Each marker has a 48 dp area; two close markers' areas meet halfway (`MarkerArea`). They drag
   sideways only, so a vertical swipe on one scrolls the page.
 
