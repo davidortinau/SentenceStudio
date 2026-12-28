@@ -52,8 +52,9 @@ public sealed class AndroidShadowingSeekTests
             Assert.Contains("NativeShadowingAccess." + id, screen);
         Assert.Contains("presenter.TapWordAsync(index, token)", screen);
         Assert.Contains("AdjustShadowingMarker(start, at)", screen);
-        // A cancelled drag ends too, and a new one never starts from the last one's distance.
-        Assert.Contains("onDragStart: _ => EndShadowingMarkerDrag(start)", screen);
-        Assert.Contains("onDragCancel: () => EndShadowingMarkerDrag(start)", screen);
+        // Sideways drags only: a vertical swipe on a marker belongs to the page. The press starts a new drag.
+        Assert.Contains("Orientation.Horizontal", screen);
+        Assert.Contains("onPress: _ => EndShadowingMarkerDrag(start)", screen);
+        Assert.DoesNotContain("DetectDragGestures", screen);
     }
 }

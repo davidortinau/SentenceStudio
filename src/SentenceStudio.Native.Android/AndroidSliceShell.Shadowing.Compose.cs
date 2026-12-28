@@ -194,6 +194,7 @@ internal sealed partial class AndroidSliceShell
             ? [.. state.Words.Select(word => word.Text)]
             : sentence.TargetText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var spoken = state.SpokenWordIndex;
+        var sectionOn = state.SectionOn;
         var flow = new FlowRow
         {
             Modifier = tappable
@@ -215,7 +216,9 @@ internal sealed partial class AndroidSliceShell
                     {
                         semantics.ContentDescription(label);
                         semantics.Role(SemanticsRole.Button);
-                        semantics.Selected(inSection);
+                        // Without a section a word is a plain button, not an unselected one.
+                        if (sectionOn)
+                            semantics.Selected(inSection);
                     });
             }
             flow.Add(new Text(words[index])
@@ -229,6 +232,8 @@ internal sealed partial class AndroidSliceShell
                 LineHeight = new Sp(48),
                 FontWeight = FontWeight.SemiBold,
                 Decoration = inSection ? TextDecoration.Underline : null,
+                // Text without spaces is one piece that wraps inside itself.
+                Align = TextAlign.Center,
             });
         }
         return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
@@ -287,6 +292,15 @@ internal sealed partial class AndroidSliceShell
     private float _shadowingStartDragPixels;
     private float _shadowingEndDragPixels;
 
+    private DraggableState? _shadowingStartDrag;
+    private DraggableState? _shadowingEndDrag;
+
+    private DraggableState ShadowingStartDrag =>
+        _shadowingStartDrag ??= new(pixels => DragShadowingMarker(start: true, pixels));
+
+    private DraggableState ShadowingEndDrag =>
+        _shadowingEndDrag ??= new(pixels => DragShadowingMarker(start: false, pixels));
+
     private void DragShadowingMarker(bool start, float pixels)
     {
         ref var distance = ref start ? ref _shadowingStartDragPixels : ref _shadowingEndDragPixels;
@@ -296,6 +310,7 @@ internal sealed partial class AndroidSliceShell
                 distance / ShadowingBarsWidthPixels);
     }
 
+    /// <summary>The marker's next move begins a new drag from where the marker is.</summary>
     private void EndShadowingMarkerDrag(bool start)
     {
         (start ? ref _shadowingStartDragPixels : ref _shadowingEndDragPixels) = 0;
@@ -327,11 +342,10 @@ internal sealed partial class AndroidSliceShell
         return new Box
         {
             Modifier.Offset(x: left).Width(width).Height(ShadowingWaveformHeight)
-                .DetectDragGestures(
-                    onDragStart: _ => EndShadowingMarkerDrag(start),
-                    onDrag: delta => DragShadowingMarker(start, delta.X),
-                    onDragEnd: () => EndShadowingMarkerDrag(start),
-                    onDragCancel: () => EndShadowingMarkerDrag(start),
+                // Sideways only, so a vertical swipe that begins on a marker still scrolls the page.
+                // Draggable does not say when a drag begins; the press before it does.
+                .Draggable(start ? ShadowingStartDrag : ShadowingEndDrag, AndroidX.Compose.Orientation.Horizontal)
+                .DetectTapGestures(onPress: _ => EndShadowingMarkerDrag(start),
                     key: start ? "shadowing-marker-start" : "shadowing-marker-end")
                 .TestTag(start ? NativeShadowingAccess.SectionStart : NativeShadowingAccess.SectionEnd)
                 // Replaces the letter's own semantics: one adjustable control with the name on it.
@@ -501,7 +515,7 @@ internal sealed partial class AndroidSliceShell
     private static ComposableNode ShadowingTile(ComposableNode content, string tag, string label, bool primary,
         bool enabled, Action command, bool selectable, AndroidVisualPalette palette)
     {
-        var modifier = Modifier.Padding(horizontal: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
+        var modifier = Modifier.Padding(horizontal: 3, vertical: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
             .Alpha(enabled ? 1f : 0.38f)
             .Border(1, primary ? palette.Primary : palette.Border, AndroidVisualTheme.ControlRadius)
             .TestTag(tag);
