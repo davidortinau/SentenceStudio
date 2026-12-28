@@ -15,7 +15,8 @@ public sealed class AndroidShadowingSeekTests
     {
         var screen = Screen();
         Assert.Contains(".DetectTapGestures(", screen);
-        Assert.Contains("presenter.SeekAsync(", screen);
+        // With a section the same touch moves a marker, so the presenter decides.
+        Assert.Contains("presenter.TapWaveformAsync(", screen);
         Assert.Contains("NativeShadowingAccess.Seek", screen);
         // Offsets are pixels and the layout width is dp: the fraction needs the density.
         Assert.Contains("DisplayMetrics?.Density", screen);
@@ -40,6 +41,33 @@ public sealed class AndroidShadowingSeekTests
     public void TheSentenceHasALineHeightForItsSize()
     {
         var screen = Screen();
-        Assert.Matches(@"TestTag\(NativeShadowingAccess\.Target\),[^}]*FontSize = new Sp\(30\),\s*//[^\n]*\n\s*LineHeight = new Sp\(40\),", screen);
+        Assert.Matches(@"FontSize = new Sp\(30\),(\s*//[^\n]*\n)+\s*LineHeight = new Sp\(48\),", screen);
+    }
+
+    [Fact]
+    public void WordsMarkersAndControlsAreNamedAdjustableAndHaveStableIds()
+    {
+        var screen = Screen();
+        foreach (var id in new[] { "Word(index)", "SectionStart", "SectionEnd", "Section,", "Loop,", "LoopPause", "Controls" })
+            Assert.Contains("NativeShadowingAccess." + id, screen);
+        Assert.Contains("presenter.TapWordAsync(index, token)", screen);
+        Assert.Contains("AdjustShadowingMarker(start, at)", screen);
+        // Sideways drags only: a vertical swipe on a marker belongs to the page. The press starts a new drag.
+        Assert.Contains("Orientation.Horizontal", screen);
+        Assert.Contains("onPress: _ => EndShadowingMarkerDrag(start)", screen);
+        Assert.DoesNotContain("DetectDragGestures", screen);
+    }
+
+    // PR 923 review: a clip too short for a section only faded its button. The facade has no "disabled"
+    // marker of its own, so the tile has to be a Material button that is given the state.
+    [Fact]
+    public void AControlThatCannotBeUsedIsADisabledButtonNotOnlyAFadedOne()
+    {
+        var screen = Screen();
+        var from = screen.IndexOf("ComposableNode ShadowingTile(", StringComparison.Ordinal);
+        var tile = screen[from..screen.IndexOf("ComposableNode ShadowingFooter(", from, StringComparison.Ordinal)];
+        Assert.Contains("new TextButton(command, enabled)", tile);
+        Assert.DoesNotContain(".Clickable(", tile);
+        Assert.Contains("state.CanUseSection && !state.IsBuffering", screen);
     }
 }

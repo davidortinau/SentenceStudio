@@ -1,14 +1,16 @@
 using AndroidX.Compose;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// Compose Shadowing (source Shadowing.razor; also plan type Listening): the
-/// sentence card with the translation link and pronunciation notes, the
-/// seeded placeholder waveform with elapsed/total time, and the footer
-/// (Prev, Slow, Play/Pause, Normal, Next, n / total).
+/// sentence card (its words can be tapped) with the translation link and
+/// pronunciation notes, the clip's waveform with elapsed/total time, the A and B
+/// markers and the Section, Loop and pause controls, and the footer (Prev, Slow,
+/// Play/Pause, Normal, Next, n / total). The rules are docs/shadowing-section-loop.md.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
@@ -144,16 +146,7 @@ internal sealed partial class AndroidSliceShell
     {
         var children = new List<ComposableNode>
         {
-            new Text(sentence.TargetText)
-            {
-                Modifier = Modifier.FillMaxWidth().TestTag(NativeShadowingAccess.Target),
-                Color = palette.Text,
-                FontSize = new Sp(30),
-                // The theme's body line height is shorter than this size: wrapped lines overlapped.
-                LineHeight = new Sp(40),
-                FontWeight = FontWeight.SemiBold,
-                Align = TextAlign.Center,
-            }
+            ShadowingSentence(sentence, state, palette),
         };
         if (state.ShowTranslation && sentence.NativeText is { } translation)
             children.Add(new Text(translation)
@@ -187,18 +180,91 @@ internal sealed partial class AndroidSliceShell
         return Card(palette, NativeShadowingAccess.Card, [.. children]);
     }
 
-    /// <summary>Width of the bars row in pixels, written by the layout and read by the tap handler (the handler is keyed once).</summary>
+    /// <summary>
+    /// The sentence as its words, wrapped between words and centered as a block. With timings each
+    /// word is a button (a tap seeks to it or picks the section): underlined in the section, dimmed
+    /// but readable outside it, accent while spoken. Without timings it is one text to a screen
+    /// reader, laid out the same, so nothing moves when the clip arrives.
+    /// </summary>
+    private ComposableNode ShadowingSentence(NativeShadowingSentence sentence,
+        NativeShadowingState state, AndroidVisualPalette palette)
+    {
+        var tappable = state.HasWords;
+        var words = tappable
+            ? [.. state.Words.Select(word => word.Text)]
+            : sentence.TargetText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var spoken = state.SpokenWordIndex;
+        var sectionOn = state.SectionOn;
+        var flow = new FlowRow
+        {
+            Modifier = tappable
+                ? Modifier.TestTag(NativeShadowingAccess.Target)
+                : Modifier.TestTag(NativeShadowingAccess.Target)
+                    .ClearAndSetSemantics(sentence.TargetText),
+        };
+        for (var i = 0; i < words.Length; i++)
+        {
+            var index = i;
+            var inSection = state.IsWordInSection(index);
+            var modifier = Modifier.Companion;
+            if (tappable)
+            {
+                var label = words[index];
+                modifier = modifier.TestTag(NativeShadowingAccess.Word(index))
+                    .Clickable(() => ShadowingCommand((presenter, token) => presenter.TapWordAsync(index, token)))
+                    .Semantics(semantics =>
+                    {
+                        semantics.ContentDescription(label);
+                        semantics.Role(SemanticsRole.Button);
+                        // Without a section a word is a plain button, not an unselected one.
+                        if (sectionOn)
+                            semantics.Selected(inSection);
+                    });
+            }
+            flow.Add(new Text(words[index])
+            {
+                Modifier = modifier.Padding(horizontal: 4),
+                Color = index == spoken ? palette.Accent
+                    : state.SectionOn && tappable && !inSection ? palette.TertiaryText : palette.Text,
+                FontSize = new Sp(30),
+                // The theme's body line height is shorter than this size: wrapped lines overlapped.
+                // 48 also makes each word a full touch target.
+                LineHeight = new Sp(48),
+                FontWeight = FontWeight.SemiBold,
+                Decoration = inSection ? TextDecoration.Underline : null,
+                // Text without spaces is one piece that wraps inside itself.
+                Align = TextAlign.Center,
+            });
+        }
+        return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
+        {
+            Modifier.FillMaxWidth(),
+            flow,
+        };
+    }
+
+    /// <summary>Width of the waveform in pixels, written by the layout and read by the touch handlers (they are keyed once).</summary>
     private float _shadowingSeekWidthPixels;
+    private float _shadowingDensity = 1f;
+
+    // The bars start this far (dp) inside the waveform on each side.
+    private const float ShadowingBarsInset = 4;
+    private const float ShadowingMarkerWidth = 48;
+
+    private float ShadowingBarsWidthPixels =>
+        _shadowingSeekWidthPixels - 2 * ShadowingBarsInset * _shadowingDensity;
 
     /// <summary>
     /// Source WaveformDisplay: a touch anywhere on the bars moves the play head there, playing
-    /// or paused. The tap's x offset (pixels) over the row's width (pixels) is the fraction of the clip.
+    /// or paused; with a section, a touch outside it moves the nearer marker. The tap's x offset
+    /// (pixels) over the bars' width (pixels) is the fraction of the clip.
     /// </summary>
     private void SeekShadowing(float x)
     {
-        var fraction = NativeShadowingWaveform.FractionAt(x, _shadowingSeekWidthPixels);
+        var fraction = NativeShadowingWaveform.FractionAt(
+            x - ShadowingBarsInset * _shadowingDensity, ShadowingBarsWidthPixels);
         if (fraction is { } at)
-            ShadowingCommand((presenter, token) => presenter.SeekAsync(at, token));
+            ShadowingCommand((presenter, token) => presenter.TapWaveformAsync(at, token));
     }
 
     /// <summary>
@@ -213,6 +279,101 @@ internal sealed partial class AndroidSliceShell
         return true;
     }
 
+    private NativeShadowingMarkerMoves? _shadowingMarkerMoves;
+
+    private NativeShadowingMarkerMoves ShadowingMarkerMoves => _shadowingMarkerMoves ??= new((start, fraction) =>
+        _shadowing is { } presenter
+            ? RunShadowingAsync(presenter, (p, token) => start
+                ? p.SetSectionStartAsync(fraction, token)
+                : p.SetSectionEndAsync(fraction, token))
+            : Task.CompletedTask);
+
+    /// <summary>How far (pixels) the finger is from where each marker's drag began.</summary>
+    private float _shadowingStartDragPixels;
+    private float _shadowingEndDragPixels;
+
+    private DraggableState? _shadowingStartDrag;
+    private DraggableState? _shadowingEndDrag;
+
+    private DraggableState ShadowingStartDrag =>
+        _shadowingStartDrag ??= new(pixels => DragShadowingMarker(start: true, pixels));
+
+    private DraggableState ShadowingEndDrag =>
+        _shadowingEndDrag ??= new(pixels => DragShadowingMarker(start: false, pixels));
+
+    private void DragShadowingMarker(bool start, float pixels)
+    {
+        ref var distance = ref start ? ref _shadowingStartDragPixels : ref _shadowingEndDragPixels;
+        distance += pixels;
+        if (ShadowingBarsWidthPixels > 0)
+            ShadowingMarkerMoves.Drag(start, NativeShadowingControls.Marker(Shadowing, start),
+                distance / ShadowingBarsWidthPixels);
+    }
+
+    /// <summary>The marker's next move begins a new drag from where the marker is.</summary>
+    private void EndShadowingMarkerDrag(bool start)
+    {
+        (start ? ref _shadowingStartDragPixels : ref _shadowingEndDragPixels) = 0;
+        ShadowingMarkerMoves.End(start);
+    }
+
+    /// <summary>TalkBack's increase or decrease names a value; the marker steps that way, by words when it can.</summary>
+    private bool AdjustShadowingMarker(bool start, float value)
+    {
+        var state = Shadowing;
+        var current = NativeShadowingControls.Marker(state, start);
+        if (!state.SectionOn || !float.IsFinite(value) || Math.Abs(value - current) < 1e-4)
+            return false;
+        ShadowingMarkerMoves.Move(start, NativeShadowingControls.StepMarker(state, start, later: value > current));
+        return true;
+    }
+
+    /// <summary>
+    /// A or B: its letter over a line through the bars, in a 48 dp wide area that drags and that a
+    /// screen reader adjusts. The two areas meet halfway when the markers are close, so each keeps its own side.
+    /// </summary>
+    private ComposableNode ShadowingMarker(NativeShadowingState state, bool start, float barsWidth,
+        AndroidVisualPalette palette)
+    {
+        var (left, width, line) = NativeShadowingWaveform.MarkerArea(
+            state.SectionStart, state.SectionEnd, start, barsWidth, ShadowingBarsInset, ShadowingMarkerWidth);
+        var label = NativeShadowingControls.MarkerLabel(start, Localize);
+        var value = NativeShadowingControls.MarkerValue(state, start, Localize);
+        return new Box
+        {
+            Modifier.Offset(x: left).Width(width).Height(ShadowingWaveformHeight)
+                // Sideways only, so a vertical swipe that begins on a marker still scrolls the page.
+                // Draggable does not say when a drag begins; the press before it does.
+                .Draggable(start ? ShadowingStartDrag : ShadowingEndDrag, AndroidX.Compose.Orientation.Horizontal)
+                .DetectTapGestures(onPress: _ => EndShadowingMarkerDrag(start),
+                    key: start ? "shadowing-marker-start" : "shadowing-marker-end")
+                .TestTag(start ? NativeShadowingAccess.SectionStart : NativeShadowingAccess.SectionEnd)
+                // Replaces the letter's own semantics: one adjustable control with the name on it.
+                .ClearAndSetSemantics(semantics =>
+                {
+                    semantics.ContentDescription(label);
+                    semantics.StateDescription(value);
+                    semantics.Progress((float)Math.Clamp(NativeShadowingControls.Marker(state, start), 0, 1),
+                        new FloatRange(0f, 1f), at => AdjustShadowingMarker(start, at),
+                        NativeShadowingWaveform.AdjustStepCount);
+                }),
+            new Box
+            {
+                Modifier = Modifier.Offset(x: line - 1).Padding(top: 14).Width(2)
+                    .Height(ShadowingWaveformHeight - 14).Background(palette.Accent),
+            },
+            new Text(start ? "A" : "B")
+            {
+                Modifier = Modifier.Offset(x: line - 4),
+                Color = palette.Accent,
+                FontSize = new Sp(11),
+                LineHeight = new Sp(13),
+            },
+        };
+    }
+
+    private const int ShadowingWaveformHeight = 60;
+
     private ComposableNode ShadowingWaveform(NativeShadowingState state,
         AndroidVisualPalette palette)
     {
@@ -225,24 +386,40 @@ internal sealed partial class AndroidSliceShell
             var density = activity.Resources?.DisplayMetrics?.Density ?? 1f;
             if (!float.IsFinite(density) || density <= 0)
                 density = 1f;
+            _shadowingDensity = density;
             _shadowingSeekWidthPixels = layout.MaxWidth.Value * density;
+            var heights = state.WaveformBars;
             var row = new Row(Arrangement.SpacedBy(2), Alignment.Vertical.CenterVertically)
             {
-                Modifier.FillMaxSize().Padding(horizontal: 4),
+                Modifier.FillMaxSize().Padding(horizontal: ShadowingBarsInset),
             };
-            for (var i = 0; i < NativeShadowingWaveform.BarCount; i++)
+            for (var i = 0; i < heights.Length; i++)
+            {
+                var outside = state.SectionOn && !ShadowingSectionRules.IsBarInSection(
+                    i, heights.Length, state.SectionStart, state.SectionEnd);
                 row.Add(new Box
                 {
                     Modifier = Modifier.Weight(1f)
-                        .Height((int)Math.Max(2, NativeShadowingWaveform.Bars[i] * 60))
+                        .Height((int)Math.Max(2, heights[i] * ShadowingWaveformHeight))
+                        .Alpha(outside ? 0.35f : 1f)
                         .Clip(1)
-                        .Background(NativeShadowingWaveform.IsPlayed(i, state.Position)
-                            ? palette.Accent : palette.Border)
+                        .Background(ShadowingSectionRules.IsBarPlayed(i, heights.Length, state.PlayedFrom, state.Position)
+                            ? palette.Accent : palette.TertiaryText)
                 });
-            return row;
+            }
+            if (!state.SectionOn)
+                return row;
+            var barsWidth = layout.MaxWidth.Value - 2 * ShadowingBarsInset;
+            return new Box
+            {
+                Modifier.FillMaxSize(),
+                row,
+                ShadowingMarker(state, start: true, barsWidth, palette),
+                ShadowingMarker(state, start: false, barsWidth, palette),
+            };
         })
         {
-            Modifier = Modifier.FillMaxWidth().Height(60)
+            Modifier = Modifier.FillMaxWidth().Height(ShadowingWaveformHeight)
                 .DetectTapGestures(onTap: location => SeekShadowing(location.X), key: "shadowing-seek")
                 .TestTag(NativeShadowingAccess.Seek)
                 .Semantics(semantics =>
@@ -282,45 +459,87 @@ internal sealed partial class AndroidSliceShell
                     FontSize = new Sp(AndroidVisualTheme.CaptionSize),
                 },
             },
+            ShadowingControls(state, palette),
         });
         return surface;
     }
 
-    private ComposableNode ShadowingFooter(NativeShadowingState state, AndroidVisualPalette palette)
+    /// <summary>Section, Loop and, while Loop is on, the pause between repeats; primary while on.</summary>
+    private ComposableNode ShadowingControls(NativeShadowingState state, AndroidVisualPalette palette)
     {
-        // Source .btn-sm: compact tiles built from the same kept members as the
-        // Matching tiles (Surface, Border, Clickable, Semantics), because the
-        // Material Button's 24 dp content padding clips five labels on a phone.
-        ComposableNode Tile(ComposableNode content, string tag, string label, bool primary,
-            bool enabled, Action command, bool selectable)
+        ComposableNode Control(string label, string spoken, string tag, bool on, bool enabled, Action command,
+            Icon? icon = null, bool selectable = true)
         {
-            var modifier = Modifier.Padding(horizontal: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
+            var color = on ? palette.OnPrimary : palette.Text;
+            var content = new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.Align(Alignment.Center),
+            };
+            if (icon is not null)
+            {
+                icon.Modifier = Modifier.Size(16);
+                icon.Tint = color;
+                content.Add(icon);
+            }
+            content.Add(new Text(label) { Color = color, FontSize = new Sp(13), MaxLines = 1 });
+            return ShadowingTile(content, tag, spoken, on, enabled, command, selectable, palette);
+        }
+
+        var flow = new FlowRow
+        {
+            Modifier = Modifier.TestTag(NativeShadowingAccess.Controls),
+        };
+        flow.Add(Control(
+            state.SectionOn ? NativeShadowingControls.SectionRange(state) : Localize(NativeShadowingText.Section),
+            NativeShadowingControls.SectionLabel(state, Localize), NativeShadowingAccess.Section,
+            state.SectionOn, state.CanUseSection && !state.IsBuffering,
+            () => ShadowingCommand((p, t) => p.ToggleSectionAsync(t)),
+            state.SectionOn ? new Icon(Icons.Default.Close, null) : null));
+        var loop = Localize(NativeShadowingText.Loop);
+        flow.Add(Control(loop, loop, NativeShadowingAccess.Loop, state.LoopOn, !state.IsBuffering,
+            () => ShadowingCommand((p, t) => p.ToggleLoopAsync(t)), new Icon(Resource.Drawable.ic_repeat, null)));
+        if (state.LoopOn)
+            flow.Add(Control(NativeShadowingControls.PauseChip(state, Localize),
+                NativeShadowingControls.PauseLabel(state, Localize), NativeShadowingAccess.LoopPause,
+                false, true, () => ShadowingCommand((p, t) => p.CycleLoopPauseAsync(t)), selectable: false));
+        return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
+        {
+            Modifier.FillMaxWidth(),
+            flow,
+        };
+    }
+
+    // Source .btn-sm: a Material button, so TalkBack hears its role and whether it can be used, with
+    // its 24 dp content padding halved, because that clips five labels on a phone.
+    private static ComposableNode ShadowingTile(ComposableNode content, string tag, string label, bool primary,
+        bool enabled, Action command, bool selectable, AndroidVisualPalette palette)
+    {
+        var button = new TextButton(command, enabled)
+        {
+            Modifier = Modifier.Padding(horizontal: 3, vertical: 3).HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .Alpha(enabled ? 1f : 0.38f)
                 .Border(1, primary ? palette.Primary : palette.Border, AndroidVisualTheme.ControlRadius)
-                .TestTag(tag);
-            modifier = enabled
-                ? modifier.Clickable(command).Semantics(semantics =>
-                {
-                    semantics.ContentDescription(label);
-                    semantics.Role(SemanticsRole.Button);
-                    if (selectable)
-                        semantics.Selected(primary);
-                })
-                : modifier.Semantics(semantics =>
+                .Background(primary ? palette.Primary : palette.Background,
+                    Shape.RoundedCorners(AndroidVisualTheme.ControlRadius))
+                .TestTag(tag)
+                .Semantics(semantics =>
                 {
                     semantics.ContentDescription(label);
                     if (selectable)
                         semantics.Selected(primary);
-                });
-            var surface = new Surface
-            {
-                Modifier = modifier,
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-                Color = primary ? palette.Primary : palette.Background,
-            };
-            surface.Add(new Box { Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).Padding(horizontal: 12), content });
-            return surface;
-        }
+                }),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            ContentPadding = new PaddingValues(12, 0),
+        };
+        button.Add(new Box { content });
+        return button;
+    }
+
+    private ComposableNode ShadowingFooter(NativeShadowingState state, AndroidVisualPalette palette)
+    {
+        ComposableNode Tile(ComposableNode content, string tag, string label, bool primary,
+            bool enabled, Action command, bool selectable) =>
+            ShadowingTile(content, tag, label, primary, enabled, command, selectable, palette);
 
         ComposableNode Small(string label, string tag, bool primary, bool enabled, Action command,
             bool selectable = false) =>
@@ -353,10 +572,9 @@ internal sealed partial class AndroidSliceShell
             () => ShadowingCommand((presenter, token) => presenter.TogglePlaybackAsync(token)),
             selectable: false);
 
-        var row = new Row(Arrangement.Center,
-            Alignment.Vertical.CenterVertically)
+        // Wraps at large text sizes, where one row cut Next off.
+        var row = new FlowRow
         {
-            Modifier.FillMaxWidth(),
             Small(Localize(NativeShadowingText.Previous), NativeShadowingAccess.Previous, false,
                 state.CanGoPrevious, () => ShadowingCommand((p, t) => p.PreviousAsync(t))),
             Small(Localize(NativeShadowingText.Slow), NativeShadowingAccess.Slow,

@@ -1,11 +1,9 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using CoreGraphics;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Controls;
 using SentenceStudio.Native.iOS.Styling;
-using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
@@ -259,21 +257,13 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     // primary while on.
     private Element Controls(NativeShadowingState state, AppStyle style)
     {
-        var range = $"{NativeShadowingWaveform.FormatTime(state.SectionStart * state.DurationSeconds)} \u2013 "
-            + NativeShadowingWaveform.FormatTime(state.SectionEnd * state.DurationSeconds);
-        var sectionLabel = state.SectionOn
-            ? $"{Text(NativeShadowingText.Section)}, " + string.Format(CultureInfo.CurrentCulture,
-                Text(NativeShadowingText.SectionRange),
-                NativeShadowingWaveform.FormatTime(state.SectionStart * state.DurationSeconds),
-                NativeShadowingWaveform.FormatTime(state.SectionEnd * state.DurationSeconds))
-            : Text(NativeShadowingText.Section);
         var buttons = new List<Element>
         {
-            style.Button(NativeShadowingAccess.Section, state.SectionOn ? range : Text(NativeShadowingText.Section),
+            style.Button(NativeShadowingAccess.Section, state.SectionOn ? NativeShadowingControls.SectionRange(state) : Text(NativeShadowingText.Section),
                 () => Fire(_presenter.ToggleSectionAsync),
                 state.SectionOn ? AppButtonRole.Primary : AppButtonRole.Secondary,
                 state.CanUseSection && !state.IsBuffering, compact: true, lineLimit: 1, customAvailability: true,
-                symbol: state.SectionOn ? "xmark" : string.Empty, accessibilityText: sectionLabel,
+                symbol: state.SectionOn ? "xmark" : string.Empty, accessibilityText: NativeShadowingControls.SectionLabel(state, Text),
                 selected: state.SectionOn, textRole: TextRole.Caption1),
             style.Button(NativeShadowingAccess.Loop, Text(NativeShadowingText.Loop),
                 () => Fire(_presenter.ToggleLoopAsync),
@@ -283,11 +273,10 @@ internal sealed class ShadowingComponent : Component, IActivityPage
         };
         if (state.LoopOn)
             buttons.Add(style.Button(NativeShadowingAccess.LoopPause,
-                string.Format(CultureInfo.CurrentCulture, Text(NativeShadowingText.SecondsShort),
-                    FormatSeconds(state.LoopPauseSeconds)),
+                NativeShadowingControls.PauseChip(state, Text),
                 () => Fire(_presenter.CycleLoopPauseAsync), AppButtonRole.Secondary, compact: true,
                 lineLimit: 1, customAvailability: true,
-                accessibilityText: $"{Text(NativeShadowingText.LoopPause)}, {SpokenSeconds(state.LoopPauseSeconds)}",
+                accessibilityText: NativeShadowingControls.PauseLabel(state, Text),
                 textRole: TextRole.Caption1));
         // The times layout proposes the row its measured ideal width; fixed, no label is cut short of it.
         return new HStack(NativeShadowingAccess.Controls) { Spacing = 8, Children = [.. buttons] }.FixedSize();
@@ -297,84 +286,30 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     {
         // Without a section the markers leave the screen, and one removed mid-drag reports no end.
         if (!state.SectionOn)
-            _drag.End(start);
-        var fraction = start ? state.SectionStart : state.SectionEnd;
+            MarkerMoves.End(start);
+        var fraction = NativeShadowingControls.Marker(state, start);
         return new AppWaveformMarker(
             start ? NativeShadowingAccess.SectionStart : NativeShadowingAccess.SectionEnd,
             start ? "A" : "B",
-            Text(start ? NativeShadowingText.SectionStart : NativeShadowingText.SectionEnd),
-            SpokenSeconds(fraction * state.DurationSeconds))
+            NativeShadowingControls.MarkerLabel(start, Text),
+            NativeShadowingControls.MarkerValue(state, start, Text))
         {
-            Dragged = points => DragMarker(start, fraction, points),
-            DragEnded = () => _drag.End(start),
-            // A screen-reader step goes to the next word edge with timings, else a tenth of a second.
-            Adjusted = later => MoveMarker(start, (state.HasWords
-                    ? ShadowingSectionRules.StepToWord(fraction, state.Words, start, later, state.DurationSeconds)
-                    : null)
-                ?? fraction + (later ? 1 : -1) * MarkerStepSeconds / Math.Max(state.DurationSeconds, MarkerStepSeconds)),
+            Dragged = points =>
+            {
+                if (_waveformWidth > 0)
+                    MarkerMoves.Drag(start, fraction, points / _waveformWidth);
+            },
+            DragEnded = () => MarkerMoves.End(start),
+            Adjusted = later => MarkerMoves.Move(start, NativeShadowingControls.StepMarker(state, start, later)),
         };
     }
 
-    private const double MarkerStepSeconds = 0.1;
-
     private double _waveformWidth;
-    private readonly ShadowingMarkerDrag _drag = new();
-    private readonly object _dragGate = new();
-    private (bool Start, double Fraction)? _dragTarget;
-    private bool _dragging;
+    private NativeShadowingMarkerMoves? _markerMoves;
 
-    private void DragMarker(bool start, double fraction, double points)
-    {
-        if (_waveformWidth <= 0)
-            return;
-        MoveMarker(start, _drag.Move(start, fraction, points / _waveformWidth));
-    }
-
-    // Drags send many moves; only the newest waits while one is applied, so moves stay in order.
-    private void MoveMarker(bool start, double fraction)
-    {
-        lock (_dragGate)
-        {
-            _dragTarget = (start, fraction);
-            if (_dragging)
-                return;
-            _dragging = true;
-        }
-        _ = ApplyMarkerMovesAsync();
-    }
-
-    private async Task ApplyMarkerMovesAsync()
-    {
-        while (true)
-        {
-            (bool Start, double Fraction) move;
-            lock (_dragGate)
-            {
-                if (_dragTarget is not { } next)
-                {
-                    _dragging = false;
-                    return;
-                }
-                move = next;
-                _dragTarget = null;
-            }
-            await FireAsync(token => move.Start
-                ? _presenter.SetSectionStartAsync(move.Fraction, token)
-                : _presenter.SetSectionEndAsync(move.Fraction, token));
-        }
-    }
-
-    private static string FormatSeconds(double seconds) =>
-        seconds.ToString("0.#", CultureInfo.CurrentCulture);
-
-    // Tenths cut, not rounded, as FormatTime shows them, so VoiceOver says what the button reads.
-    private static string SpokenSeconds(double seconds)
-    {
-        var tenths = Math.Floor(Math.Max(seconds, 0) * 10 + 1e-9) / 10;
-        return tenths == 1
-            ? Text(NativeShadowingText.OneSecond)
-            : string.Format(CultureInfo.CurrentCulture, Text(NativeShadowingText.Seconds), FormatSeconds(tenths));
-    }
+    private NativeShadowingMarkerMoves MarkerMoves => _markerMoves ??= new((start, fraction) => FireAsync(token => start
+        ? _presenter.SetSectionStartAsync(fraction, token)
+        : _presenter.SetSectionEndAsync(fraction, token)));
 
     // Source footer: secondary Prev and Next, the selected speed primary, an icon-only Play
     // (play.fill/pause.fill) on the primary fill, and "n / total" in Caption1 secondary, padded

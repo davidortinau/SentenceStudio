@@ -647,4 +647,25 @@ public sealed class AndroidPackagingTests
         })
             Assert.Contains(member, rules);
     }
+
+    // The facade reads these companions' getters by name, so R8 removes one no rule keeps and the
+    // Release app crashes where it is first drawn. FontWeight.Normal closed Release on the Study screen.
+    [Fact]
+    public void EveryComposeCompanionValueTheHeadUsesHasAKeepRule()
+    {
+        var rules = File.ReadAllText(Path.Combine(HeadRoot, "proguard-compose-jni.cfg"));
+        var separator = Path.DirectorySeparatorChar;
+        var source = string.Join('\n', Directory
+            .EnumerateFiles(HeadRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{separator}obj{separator}") && !file.Contains($"{separator}bin{separator}"))
+            .Select(File.ReadAllText));
+        var used = System.Text.RegularExpressions.Regex.Matches(source,
+                @"\b(FontWeight|FontStyle|FontFamily|TextAlign|TextDecoration|ContentScale)\.([A-Z]\w+)")
+            .Select(match => (Type: match.Groups[1].Value, Member: match.Groups[2].Value))
+            .Distinct().ToArray();
+
+        Assert.Contains(("FontWeight", "Normal"), used);
+        Assert.All(used, value => Assert.Matches(
+            $@"{value.Type}\$Companion \{{[^}}]*\bget{value.Member}(-\w+)?\(\);", rules));
+    }
 }
