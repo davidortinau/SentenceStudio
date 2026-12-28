@@ -26,6 +26,15 @@ public static class NativeShadowingAccess
     public const string EmptyBack = "native.shadowing.empty.back";
     public const string Error = "native.shadowing.error";
     public const string Back = "native.shadowing.back";
+    public const string Controls = "native.shadowing.controls";
+    public const string Section = "native.shadowing.section";
+    public const string Loop = "native.shadowing.loop";
+    public const string LoopPause = "native.shadowing.loop-pause";
+    public const string SectionStart = "native.shadowing.section-start";
+    public const string SectionEnd = "native.shadowing.section-end";
+
+    /// <summary>A tappable word of the sentence: "native.shadowing.word.&lt;index&gt;".</summary>
+    public static string Word(int index) => $"native.shadowing.word.{index}";
 }
 
 public static class NativeShadowingText
@@ -48,6 +57,15 @@ public static class NativeShadowingText
     public const string GoBack = "Common_GoBack";
     public const string Unavailable = "NativeActivity_LaunchUnavailable";
     public const string LoadFailed = "NativeActivity_LoadFailed";
+    public const string Section = "Shadowing_Section";
+    public const string SectionRange = "Shadowing_SectionRange";
+    public const string Loop = "Shadowing_Loop";
+    public const string LoopPause = "Shadowing_PauseBetweenRepeats";
+    public const string SectionStart = "Shadowing_SectionStart";
+    public const string SectionEnd = "Shadowing_SectionEnd";
+    public const string OneSecond = "Shadowing_OneSecond";
+    public const string Seconds = "Shadowing_Seconds";
+    public const string SecondsShort = "Shadowing_SecondsShort";
 }
 
 /// <summary>Source Shadowing.razor speeds: "Slow" 0.6 and "Normal" 1.0.</summary>
@@ -72,7 +90,11 @@ public enum NativeShadowingAudioIssue { None, Offline, Failed }
 /// and footer), Empty (no sentences; Go Back), Error (content could not be
 /// loaded; Go Back), Blocked (owner absent/changed or launch refused).
 /// Destination becomes TodaysPlan after Back. <see cref="Position"/> is the
-/// playback fraction 0..1 of <see cref="DurationSeconds"/>.
+/// playback fraction 0..1 of <see cref="DurationSeconds"/>, and so are
+/// <see cref="SectionStart"/> and <see cref="SectionEnd"/> (A and B) while
+/// <see cref="SectionOn"/>. <see cref="Bars"/> are the clip's own heights once
+/// measured, else the placeholder. <see cref="Words"/> are the sentence's words with
+/// where they are spoken (same fractions), empty when the clip has no timings.
 /// </summary>
 public sealed record NativeShadowingState(
     NativePhase Phase,
@@ -88,7 +110,15 @@ public sealed record NativeShadowingState(
     double DurationSeconds = 0,
     NativeShadowingAudioIssue AudioIssue = NativeShadowingAudioIssue.None,
     string? ErrorKey = null,
-    bool HasPendingSync = false)
+    bool HasPendingSync = false,
+    bool SectionOn = false,
+    double SectionStart = 0,
+    double SectionEnd = 1,
+    bool LoopOn = false,
+    double LoopPauseSeconds = SentenceStudio.Shared.Services.ShadowingSectionRules.DefaultPauseSeconds,
+    bool IsWaitingToRepeat = false,
+    ImmutableArray<float> Bars = default,
+    ImmutableArray<SentenceStudio.Shared.Services.ShadowingWord> Words = default)
 {
     public int Count => Sentences.IsDefault ? 0 : Sentences.Length;
 
@@ -101,12 +131,35 @@ public sealed record NativeShadowingState(
 
     /// <summary>The source shows the waveform once audio for the current sentence was prepared.</summary>
     public bool ShowsWaveform => HasAudio;
+
+    /// <summary>Section needs a clip long enough to hold one; Loop works on any clip.</summary>
+    public bool CanUseSection => HasAudio
+        && SentenceStudio.Shared.Services.ShadowingSectionRules.AllowsSection(DurationSeconds);
+
+    /// <summary>The bars to draw: the clip's own, or the placeholder until they are measured.</summary>
+    public ImmutableArray<float> WaveformBars =>
+        Bars.IsDefaultOrEmpty ? NativeShadowingWaveform.Bars : Bars;
+
+    /// <summary>Where played bars start: A while a section is set, else 0:00.</summary>
+    public double PlayedFrom => SectionOn ? SectionStart : 0;
+
+    /// <summary>Words can be tapped when the clip came with timings for this sentence.</summary>
+    public bool HasWords => !Words.IsDefaultOrEmpty;
+
+    /// <summary>The word being spoken while playing (it takes the accent color), else -1.</summary>
+    public int SpokenWordIndex => IsPlaying && HasWords
+        ? SentenceStudio.Shared.Services.ShadowingSectionRules.SpokenWord(Words, Position) : -1;
+
+    /// <summary>Words outside the section are dimmed, inside it underlined.</summary>
+    public bool IsWordInSection(int index) => SectionOn && HasWords && index >= 0 && index < Words.Length
+        && SentenceStudio.Shared.Services.ShadowingSectionRules.IsWordInSection(Words[index], SectionStart, SectionEnd);
 }
 
 /// <summary>
 /// Source placeholder waveform: GeneratePlaceholderWaveform (seed 42, 200
 /// samples of 0.3..1.0) downsampled to 80 normalized bars by WaveformDisplay.
-/// It is decorative; it does not describe the clip.
+/// It is decorative and shown only until the clip's own bars are measured
+/// (<see cref="INativeClipWaveform"/>), or when they cannot be.
 /// </summary>
 public static class NativeShadowingWaveform
 {

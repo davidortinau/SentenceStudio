@@ -80,3 +80,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-23 00:15 UTC (6:15 PM CST Dec 22) `fdb7c5e198f9837147087cada5d044d049db5063` Guided card: the plan's skill opens its details on the web, iOS and Android (#902) (phone `Duotopia`; NativeAOT; the uncommitted changes were the build scripts only, committed as 46584435)
 - 2026-12-23 02:36 UTC (8:36 PM CST Dec 22) `e3432c69c7ead051f2c4dd9756275e61ffc1bde9` Guided card: the skill row opens why this plan; spaced 44-point header icons; phone builds always NativeAOT (phone `Duotopia`; NativeAOT)
 - 2026-12-23 04:00 UTC (10:00 PM CST Dec 22) `12626fb3eafba05aeacca0d0213835f389cfda60` Guided card: the skill row opens the skill's details in the card's sheet (phone `Duotopia`)
+- 2026-12-26 22:55 UTC (4:55 PM CST Dec 26) `057c5b2b05f530c79dfb5ecbd5b830026e04f79b` Shadowing: section practice and loop on the native iOS app (phone `Duotopia`, NativeAOT)

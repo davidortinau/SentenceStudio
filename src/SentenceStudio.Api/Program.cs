@@ -1118,9 +1118,68 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
             return Results.Unauthorized();
         }
 
-        if (string.IsNullOrWhiteSpace(request.ResourceId))
+        var hasText = !string.IsNullOrWhiteSpace(request.Text);
+        var hasResource = !string.IsNullOrWhiteSpace(request.ResourceId);
+        if (hasText == hasResource)
         {
-            return Results.BadRequest(new { error = "ResourceId is required." });
+            return Results.BadRequest(new { error = "Name exactly one of ResourceId and Text." });
+        }
+
+        // Clamp VoiceSettings to documented ElevenLabs ranges so callers can't
+        // pass NaN / out-of-band values that either error from upstream or
+        // produce undefined behaviour.
+        var stability = Math.Clamp(float.IsFinite(request.Stability) ? request.Stability : 0.5f, 0f, 1f);
+        var similarityBoost = Math.Clamp(float.IsFinite(request.SimilarityBoost) ? request.SimilarityBoost : 0.75f, 0f, 1f);
+        var speed = Math.Clamp(float.IsFinite(request.Speed) ? request.Speed : 1.0f, 0.7f, 1.2f);
+
+        if (hasText)
+        {
+            // One phrase (Shadowing): no resource, so no owner lookup beyond the signed-in caller,
+            // as /synthesize. A phrase is a sentence; the cap keeps a paid call to that size.
+            var text = request.Text!;
+            if (text.Length > SpeechClipSpec.MaxPhraseChars)
+            {
+                return Results.BadRequest(new
+                {
+                    error = $"Text exceeds maximum length of {SpeechClipSpec.MaxPhraseChars} characters."
+                });
+            }
+
+            var phraseVoice = await voices.ResolveAsync(request.VoiceId, cancellationToken);
+            var phraseModel = ResolveElevenLabsModel(
+                app.Configuration["AI:ElevenLabs:InteractiveModel"],
+                new Model("eleven_v3"));
+            try
+            {
+                var phraseSpec = SpeechClipSpec.ForTimestampedPhrase(
+                    phraseVoice.VoiceId, phraseModel.Id, text, stability, similarityBoost, speed);
+                var phraseClip = await clipCache.GetOrGenerateTimestampedAsync(phraseSpec, provider, cancellationToken);
+                logger.LogInformation(
+                    "synthesize-timestamped: phrase voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
+                    phraseVoice.VoiceId, phraseClip.Characters.Count, phraseClip.DurationSeconds);
+                return Results.Ok(new SynthesizeTimestampedResponse
+                {
+                    AudioUrl = $"data:audio/mpeg;base64,{Convert.ToBase64String(phraseClip.Audio)}",
+                    DurationSeconds = phraseClip.DurationSeconds,
+                    Characters = phraseClip.Characters.ToList(),
+                    VoiceId = phraseVoice.VoiceId,
+                    VoiceSubstituted = phraseVoice.Substituted,
+                    TranscriptSha256 = SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(text)
+                });
+            }
+            catch (Exception ex)
+            {
+                // Content-free facts only: the phrase is learner content (see CoachExceptionSanitizer).
+                var facts = CoachExceptionSanitizer.Describe(ex);
+                logger.LogError(
+                    "synthesize-timestamped failed for a phrase. " +
+                    "Category={FailureCategory} ProviderStatus={ProviderStatus} " +
+                    "ProviderCode={ProviderErrorCode} InnerDepth={InnerDepth}",
+                    facts.Category, facts.ProviderStatus, facts.ProviderErrorCode, facts.InnerDepth);
+                return Results.Problem(
+                    detail: "Failed to synthesize timestamped audio.",
+                    statusCode: StatusCodes.Status502BadGateway);
+            }
         }
 
         // Scope by caller so an authenticated user can't synthesize another
@@ -1157,13 +1216,6 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
         var voice = await voices.ResolveAsync(request.VoiceId, cancellationToken);
         var voiceId = voice.VoiceId;
 
-        // Clamp VoiceSettings to documented ElevenLabs ranges so callers can't
-        // pass NaN / out-of-band values that either error from upstream or
-        // produce undefined behaviour.
-        var stability = Math.Clamp(float.IsFinite(request.Stability) ? request.Stability : 0.5f, 0f, 1f);
-        var similarityBoost = Math.Clamp(float.IsFinite(request.SimilarityBoost) ? request.SimilarityBoost : 0.75f, 0f, 1f);
-        var speed = Math.Clamp(float.IsFinite(request.Speed) ? request.Speed : 1.0f, 0.7f, 1.2f);
-
         try
         {
             // The owner check above runs first; the cache key is the transcript text and voice
@@ -1173,8 +1225,8 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
             var base64 = Convert.ToBase64String(clip.Audio);
 
             logger.LogInformation(
-                "synthesize-timestamped: resource {ResourceId} user {UserProfileId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
-                request.ResourceId, userProfileId, voiceId, clip.Characters.Count, clip.DurationSeconds);
+                "synthesize-timestamped: resource {ResourceId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
+                request.ResourceId, voiceId, clip.Characters.Count, clip.DurationSeconds);
 
             return Results.Ok(new SynthesizeTimestampedResponse
             {

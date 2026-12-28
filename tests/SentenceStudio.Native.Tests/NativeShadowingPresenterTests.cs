@@ -268,12 +268,16 @@ public sealed class NativeShadowingPresenterTests
         state = await Settled(presenter, presenter.TogglePlaybackAsync());
         Assert.False(state.IsPlaying);
 
-        // Speed change reloads the sentence audio and autoplays at the new rate.
+        // A speed change keeps the paused clip where it is (Captain, 2026-12-26): no new fetch,
+        // no restart, and the next Play uses the new rate.
         state = await Settled(presenter, presenter.SetSpeedAsync(NativeShadowingSpeed.Slow));
         Assert.Equal(NativeShadowingSpeed.Slow, state.Speed);
+        Assert.False(state.IsPlaying);
+        Assert.Single(speech.Requests);
+        Assert.Equal(1, player.Loaded);
+        state = await presenter.TogglePlaybackAsync();
         Assert.True(state.IsPlaying);
         Assert.Equal(NativeShadowingSpeed.Slow, player.Rates[^1]);
-        Assert.Equal(2, speech.Requests.Count);
 
         state = await presenter.SeekAsync(0.5);
         Assert.Equal(0.5, state.Position, 3);
@@ -503,6 +507,258 @@ public sealed class NativeShadowingPresenterTests
         Assert.Null(await history.GetStreamHistoryByPhraseAndVoiceAsync("안녕하세요 여러분", voice));
     }
 
+    private const string TimedPhrase = "안녕하세요 여러분";
+
+    private static (NativeShadowingSpeech Speech, StreamHistoryRepository History, string Voice) TimedSpeech(
+        NativeSliceFixture fixture, INativeQuizSpeechSource source)
+    {
+        var provider = fixture.Provider;
+        var history = new StreamHistoryRepository(provider, NullLogger<StreamHistoryRepository>.Instance);
+        var voices = provider.GetRequiredService<SentenceStudio.Services.SpeechVoicePreferences>();
+        var speech = new NativeShadowingSpeech(
+            provider.GetRequiredService<NativeActivityOwner>(),
+            provider.GetRequiredService<SentenceStudio.Abstractions.IConnectivityService>(),
+            provider.GetRequiredService<SentenceStudio.Abstractions.IFileSystemService>(),
+            voices, history, NullLogger<NativeShadowingSpeech>.Instance, source, new ScratchSignedIn());
+        return (speech, history, voices.GetVoiceForLanguage("Korean"));
+    }
+
+    [Fact]
+    public async Task TimedSpeech_KeepsTheClipAndItsTimingsAndServesBothFromTheCache()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource();
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+
+        var first = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(NativeSpeechClipStatus.Ready, first.Status);
+        Assert.Equal(TimedPhrase.Length, first.Timings!.Count);
+        Assert.Equal(1, source.TimedCalls);
+        var entry = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+        Assert.NotNull(entry);
+        Assert.True(File.Exists(entry!.AudioFilePath + ".timings.json"));
+
+        // Offline now: the clip and its timings both come from the cache, through the generated JSON.
+        fixture.SetConnectivity(false);
+        var again = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(first.Audio, again.Audio);
+        Assert.Equal(first.Timings!.Select(c => (c.Char, c.StartMs, c.EndMs)),
+            again.Timings!.Select(c => (c.Char, c.StartMs, c.EndMs)));
+        Assert.Equal(1, source.TimedCalls);
+        Directory.Delete(Path.Combine(fixture.Root, "AudioCache"), recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_AClipCachedWithoutTimingsIsMadeAgainInPlaceOrPlaysAsItIsWhenThatFails()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { Answers = false };
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+        var directory = Path.Combine(fixture.Root, "AudioCache");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "older.mp3");
+        await File.WriteAllBytesAsync(path, [9, 9, 9]);
+        await history.SaveStreamHistoryAsync(new StreamHistory
+        {
+            UserProfileId = NativeSliceFixture.UserA, Phrase = TimedPhrase, VoiceId = voice,
+            AudioFilePath = path, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        var entry = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+
+        // The server cannot time it (an older server): the old clip plays without timings.
+        var old = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal([9, 9, 9], old.Audio);
+        Assert.Null(old.Timings);
+        Assert.Equal(1, source.TimedCalls);
+        Assert.Equal(0, source.PlainCalls);
+
+        // Now it can: the clip is replaced in place with the timed one, the synced entry unchanged.
+        source.Answers = true;
+        var timed = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+        Assert.Equal(TimedSource.Audio, timed.Audio);
+        Assert.NotNull(timed.Timings);
+        Assert.Equal(TimedSource.Audio, await File.ReadAllBytesAsync(path));
+        Assert.True(File.Exists(path + ".timings.json"));
+        var after = await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice);
+        Assert.Equal(entry!.Id, after!.Id);
+        Assert.Equal(entry.UpdatedAt, after.UpdatedAt);
+        Directory.Delete(directory, recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_TimingsForOtherTextAreNotUsedAndTheUntimedPathPlays()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { ForText = "다른 문장" };
+        var (speech, _, _) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(NativeSpeechClipStatus.Ready, clip.Status);
+        Assert.Null(clip.Timings);
+        Assert.Equal(1, source.PlainCalls);
+        Directory.Delete(Path.Combine(fixture.Root, "AudioCache"), recursive: true);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_CharactersThatDoNotSpellTheSentenceAreNotKept()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { CharactersFor = "안녕" };
+        var (speech, history, voice) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(TimedSource.Audio, clip.Audio);
+        Assert.Null(clip.Timings);
+        Assert.Null(await history.GetStreamHistoryByPhraseAndVoiceAsync(TimedPhrase, voice));
+        Assert.False(Directory.Exists(Path.Combine(fixture.Root, "AudioCache"))
+            && Directory.EnumerateFiles(Path.Combine(fixture.Root, "AudioCache"), "*.timings.json").Any());
+    }
+
+    [Fact]
+    public async Task TimedSpeech_UnreachableServerWithoutACacheIsOffline()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 1);
+        await SignInAsync(fixture);
+        var source = new TimedSource { Unreachable = true };
+        var (speech, _, _) = TimedSpeech(fixture, source);
+
+        var clip = await speech.GetTimedAsync(NativeSliceFixture.UserA, TimedPhrase, "Korean", default);
+
+        Assert.Equal(NativeSpeechClipStatus.Offline, clip.Status);
+        Assert.Equal(0, source.PlainCalls);
+    }
+
+    [Fact]
+    public async Task TimedSpeech_ThatRunsOutOfTimePlaysThePlainClipThroughTheRealAdapter()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture);
+        var server = new SlowTimingServer();
+        var transport = new ServiceCollection();
+        transport.AddHttpClient(OwnerBoundNativeAiGateway.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => server);
+        using var handlers = transport.BuildServiceProvider();
+        var reachability = new NativeServerReachability();
+        var source = new NativeQuizSpeechSource(
+            fixture.Provider.GetRequiredService<SentenceStudio.Services.IAuthService>(),
+            fixture.Preferences, fixture.UserScope,
+            handlers.GetRequiredService<IHttpMessageHandlerFactory>(),
+            NullLogger<SentenceStudio.Services.Api.SpeechGatewayClient>.Instance,
+            new Uri("https://api.example.invalid/"),
+            reachability: reachability, timedTimeout: TimeSpan.FromMilliseconds(200));
+        var (speech, _, _) = TimedSpeech(fixture, source);
+        var (presenter, _, _) = Create(fixture, realSpeech: speech);
+        using var _ = presenter;
+
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+
+        Assert.True(state.HasAudio);
+        Assert.Equal(NativeShadowingAudioIssue.None, state.AudioIssue);
+        Assert.False(state.HasWords);
+        Assert.False(reachability.IsRecentlyUnreachable);
+        Assert.Equal(1, server.TimedCalls);
+
+        // The next sentence does not wait out the timing again.
+        state = await Settled(presenter, presenter.NextAsync());
+        Assert.True(state.HasAudio);
+        Assert.Equal(1, server.TimedCalls);
+        Assert.Equal(2, server.PlainCalls);
+
+        // A plain request that gets no connection still counts as an unreachable server.
+        server.Down = true;
+        state = await Settled(presenter, presenter.NextAsync());
+        Assert.Equal(NativeShadowingAudioIssue.Offline, state.AudioIssue);
+        Assert.True(reachability.IsRecentlyUnreachable);
+
+        // Play tries again at once when the server is back, inside the unreachable window.
+        server.Down = false;
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.HasAudio);
+        Assert.Equal(NativeShadowingAudioIssue.None, state.AudioIssue);
+    }
+
+    /// <summary>Never answers a timed request; answers a plain one at once.</summary>
+    private sealed class SlowTimingServer : HttpMessageHandler
+    {
+        public int TimedCalls;
+        public int PlainCalls;
+        public bool Down { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Down)
+                throw new HttpRequestException("No connection.");
+            if (request.RequestUri!.AbsolutePath.EndsWith("/synthesize-timestamped", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref TimedCalls);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            Interlocked.Increment(ref PlainCalls);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { audioUrl = "data:audio/mpeg;base64,AQIDBA==" })
+            };
+        }
+    }
+
+    /// <summary>The speech API: timed answers for the asked text (or <see cref="ForText"/>), plain clips.</summary>
+    private sealed class TimedSource : INativeQuizSpeechSource
+    {
+        public static readonly byte[] Audio = [4, 5, 6, 7];
+        public bool Answers { get; set; } = true;
+        public bool Unreachable { get; set; }
+        public string? ForText { get; set; }
+        /// <summary>Characters spelling this instead of the text (the fingerprint still matches).</summary>
+        public string? CharactersFor { get; set; }
+        public int TimedCalls { get; private set; }
+        public int PlainCalls { get; private set; }
+
+        public Task<Stream?> SynthesizeAsync(
+            string owner, string promptText, string voiceId, CancellationToken cancellationToken)
+        {
+            PlainCalls++;
+            return Task.FromResult<Stream?>(new MemoryStream([1, 2, 3]));
+        }
+
+        public Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
+            string owner, string language, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<NativeQuizVoice>>([]);
+
+        public Task<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+            string owner, string text, string voiceId, CancellationToken cancellationToken)
+        {
+            TimedCalls++;
+            if (Unreachable)
+                throw new HttpRequestException("unreachable");
+            if (!Answers)
+                return Task.FromResult<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?>(null);
+            var spoken = ForText ?? text;
+            return Task.FromResult<SentenceStudio.Contracts.Speech.SynthesizeTimestampedResponse?>(new()
+            {
+                AudioUrl = "data:audio/mpeg;base64," + Convert.ToBase64String(Audio),
+                DurationSeconds = spoken.Length * 0.1,
+                Characters = [.. (CharactersFor ?? spoken).Select((c, i) => new SentenceStudio.Contracts.Speech.CharacterTimestamp
+                    { Char = c.ToString(), StartMs = i * 100, EndMs = (i + 1) * 100 })],
+                VoiceId = voiceId,
+                VoiceSubstituted = false,
+                TranscriptSha256 = SentenceStudio.Services.Speech.TimestampedSpeech.TranscriptSha256(spoken)
+            });
+        }
+    }
+
     /// <summary>The learner leaves while the clip is synthesized; the clip still arrives.</summary>
     private sealed class LeavesDuringSynthesis(CancellationTokenSource leaving) : INativeQuizSpeechSource
     {
@@ -526,7 +782,8 @@ public sealed class NativeShadowingPresenterTests
     }
 
     private static (NativeShadowingPresenter Presenter, ScratchShadowingSpeech Speech, ScratchShadowingPlayer Player)
-        Create(NativeSliceFixture fixture, ScratchShadowingAi? ai = null)
+        Create(NativeSliceFixture fixture, ScratchShadowingAi? ai = null, INativeClipWaveform? waveform = null,
+            INativeShadowingSpeech? realSpeech = null)
     {
         var provider = fixture.Provider;
         var owner = provider.GetRequiredService<NativeActivityOwner>();
@@ -538,9 +795,9 @@ public sealed class NativeShadowingPresenterTests
         var speech = new ScratchShadowingSpeech();
         var player = new ScratchShadowingPlayer();
         var presenter = new NativeShadowingPresenter(owner,
-            provider.GetRequiredService<NativeActivityTimer>(), content, speech, player,
+            provider.GetRequiredService<NativeActivityTimer>(), content, realSpeech ?? speech, player,
             provider.GetRequiredService<NativePendingWrites>(),
-            NullLogger<NativeShadowingPresenter>.Instance)
+            NullLogger<NativeShadowingPresenter>.Instance, waveform)
         {
             TickInterval = TimeSpan.FromMilliseconds(10)
         };
@@ -635,13 +892,20 @@ public sealed class NativeShadowingPresenterTests
         Assert.True(state.HasAudio);
         Assert.Equal(state.Sentences[1].TargetText, speech.Requests[^1].Text);
 
-        // A cancelled caller token does not abandon the fetch half way.
+        // A cancelled caller token does not abandon the fetch half way (a speed tap with no clip
+        // loaded prepares it and plays).
+        speech.Hang = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        speech.Status = NativeSpeechClipStatus.Offline;
+        speech.Hang.SetResult(true);
+        state = await Settled(presenter, presenter.NextAsync());
+        Assert.False(state.HasAudio);
+        speech.Status = NativeSpeechClipStatus.Ready;
         speech.Hang = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using (var caller = new CancellationTokenSource())
         {
             state = await presenter.SetSpeedAsync(NativeShadowingSpeed.Slow, caller.Token);
             Assert.True(state.IsBuffering);
-            caller.Cancel();
+            await caller.CancelAsync();
         }
         speech.Hang.SetResult(true);
         state = await Settled(presenter, Task.FromResult(state));
@@ -660,6 +924,456 @@ public sealed class NativeShadowingPresenterTests
         await presenter.AudioTask;
         Assert.Equal(NativeDestination.TodaysPlan, presenter.State.Destination);
         Assert.False(player.IsPlaying);
+    }
+
+    private static async Task<(NativeShadowingPresenter Presenter, ScratchShadowingPlayer Player, NativeShadowingState State)>
+        OpenWithAudioAsync(NativeSliceFixture fixture, INativeClipWaveform? waveform = null)
+    {
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture);
+        var (presenter, _, player) = Create(fixture, waveform: waveform);
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+        Assert.True(state.HasAudio);
+        return (presenter, player, state);
+    }
+
+    private const string WordSentence = "인터넷에는 나쁜 말을 하는 사람들이 참 많아요.";
+
+    /// <summary>Opens on <see cref="WordSentence"/> (the AI sentence) with a timed clip.</summary>
+    private static async Task<(NativeShadowingPresenter Presenter, ScratchShadowingPlayer Player, NativeShadowingState State)>
+        OpenWithWordsAsync(NativeSliceFixture fixture, bool timed = true)
+    {
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        // A single word gets an AI sentence; the other terms are spoken as they are.
+        await SetLexicalTypeAsync(fixture, fixture.WordId(NativeSliceFixture.UserA, 0), LexicalUnitType.Word);
+        await SignInAsync(fixture);
+        var ai = new ScratchShadowingAi
+        {
+            Response = new ShadowingSentencesResponse
+            {
+                Sentences = [new() { TargetLanguageText = WordSentence, NativeLanguageText = "Many people say bad things online." }]
+            }
+        };
+        var (presenter, speech, player) = Create(fixture, ai);
+        speech.Timed = timed;
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+        // The seeded terms come first, the AI sentence after them.
+        while (state.Current!.TargetText != WordSentence && state.CanGoNext)
+            state = await Settled(presenter, presenter.NextAsync());
+        Assert.Equal(WordSentence, state.Current!.TargetText);
+        Assert.True(state.HasAudio);
+        return (presenter, player, state);
+    }
+
+    private static int WordIndex(NativeShadowingState state, string text) =>
+        state.Words.ToList().FindIndex(word => word.Text.StartsWith(text, StringComparison.Ordinal));
+
+    [Fact]
+    public async Task WordTap_WithoutASectionSeeksJustBeforeTheWordAndKeepsThePlayState()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        Assert.Equal(["인터넷에는", "나쁜", "말을", "하는", "사람들이", "참", "많아요."], state.Words.Select(w => w.Text));
+
+        var bad = state.Words[1];
+        state = await presenter.TapWordAsync(1);
+        Assert.False(state.IsPlaying);
+        Assert.Equal(bad.Start - 0.05 / 4, state.Position, 6);
+        Assert.Equal(state.Position, player.LastSeek, 6);
+
+        await presenter.TogglePlaybackAsync();
+        var people = WordIndex(state, "사람들이");
+        state = await presenter.TapWordAsync(people);
+        Assert.True(state.IsPlaying);
+        Assert.True(player.IsPlaying);
+        Assert.Equal(state.Words[people].Start - 0.05 / 4, state.Position, 6);
+    }
+
+    [Fact]
+    public async Task WordTaps_WithASectionPickTheFirstWordThenSpanToTheSecondAndAThirdStartsOver()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        var cham = WordIndex(state, "참");
+        var many = WordIndex(state, "많아요");
+        var haneun = WordIndex(state, "하는");
+
+        // "참" then "많아요" selects "참 많아요".
+        state = await presenter.TapWordAsync(cham);
+        Assert.Equal(["참"], InSection(state));
+        state = await presenter.TapWordAsync(many);
+        Assert.Equal(["참", "많아요."], InSection(state));
+        Assert.Equal(state.SectionEnd, player.RangeEnd);
+        Assert.Equal(state.SectionStart, state.Position, 6);
+
+        // A third tap starts over; "많아요" then "하는" selects "하는 사람들이 참 많아요".
+        state = await presenter.TapWordAsync(many);
+        Assert.Equal(["많아요."], InSection(state));
+        state = await presenter.TapWordAsync(haneun);
+        Assert.Equal(["하는", "사람들이", "참", "많아요."], InSection(state));
+    }
+
+    [Fact]
+    public async Task DraggingAMarker_StartsTheWordPickOverAndSnapsToAWordEdge()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        var cham = WordIndex(state, "참");
+        await presenter.TapWordAsync(cham);
+
+        // A drag ends the pick, and a release 60 ms from "말을"'s start edge lands on it.
+        var edge = state.Words[2].Start - 0.05 / 4;
+        state = await presenter.SetSectionStartAsync(edge + 0.06 / 4);
+        Assert.Equal(edge, state.SectionStart, 9);
+        state = await presenter.SetSectionStartAsync(edge + 0.2 / 4);
+        Assert.Equal(edge + 0.2 / 4, state.SectionStart, 9);
+
+        // The next tap is a first tap again: the section becomes just that word.
+        state = await presenter.TapWordAsync(cham);
+        Assert.Equal(["참"], InSection(state));
+    }
+
+    [Fact]
+    public async Task WithoutTimings_WordsAreNotTappableAndEverythingElseWorks()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, state) = await OpenWithWordsAsync(fixture, timed: false);
+        using var _ = presenter;
+        Assert.False(state.HasWords);
+
+        var position = state.Position;
+        state = await presenter.TapWordAsync(0);
+        Assert.Equal(position, state.Position);
+        state = await presenter.ToggleSectionAsync();
+        Assert.True(state.SectionOn);
+        state = await presenter.SetSectionStartAsync(0.4);
+        Assert.Equal(0.4, state.SectionStart, 9);
+    }
+
+    [Fact]
+    public async Task SpokenWord_IsTheWordUnderThePlayheadWhilePlaying()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithWordsAsync(fixture);
+        using var _ = presenter;
+        var people = WordIndex(state, "사람들이");
+        await presenter.TapWordAsync(people);
+        Assert.Equal(-1, presenter.State.SpokenWordIndex);
+
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo((state.Words[people].Start + state.Words[people].End) / 2);
+        state = await WaitAsync(presenter, s => s.SpokenWordIndex == people);
+        Assert.True(state.IsPlaying);
+    }
+
+    private static string[] InSection(NativeShadowingState state) =>
+        [.. state.Words.Where((_, i) => state.IsWordInSection(i)).Select(w => w.Text)];
+
+    [Fact]
+    public async Task SectionAndLoopOff_PlaysLikeTheSource()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, state) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        Assert.False(state.SectionOn);
+        Assert.False(state.LoopOn);
+        Assert.Equal(1.0, state.LoopPauseSeconds);
+
+        state = await presenter.TogglePlaybackAsync();
+        Assert.True(state.IsPlaying);
+        player.Finish();
+        state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.Equal(1, state.Position);
+        Assert.False(state.IsWaitingToRepeat);
+    }
+
+    [Fact]
+    public async Task SectionOn_PlaysAToBOnceAndPlayAgainStartsAtA()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.SeekAsync(0.25);
+
+        // Section on: A at the playhead, B at the clip end; the player is told where to stop.
+        var state = await presenter.ToggleSectionAsync();
+        Assert.True(state.SectionOn);
+        Assert.Equal(0.25, state.SectionStart, 3);
+        Assert.Equal(1, state.SectionEnd, 3);
+        state = await presenter.SetSectionEndAsync(0.5);
+        Assert.Equal(0.5, state.SectionEnd, 3);
+        Assert.Equal(0.5, player.RangeEnd!.Value, 3);
+
+        state = await presenter.TogglePlaybackAsync();
+        Assert.True(state.IsPlaying);
+        player.PlayTo(0.6);
+        state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.Equal(0.5, state.Position, 3);
+        Assert.False(state.IsWaitingToRepeat);
+
+        // Play at B starts again at A.
+        state = await presenter.TogglePlaybackAsync();
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0.25, player.LastSeek, 3);
+        Assert.Equal(0.25, state.Position, 3);
+    }
+
+    [Fact]
+    public async Task Loop_RepeatsTheSectionAfterThePauseAndPauseDuringTheWaitCancelsIt()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.SeekAsync(0.25);
+        await presenter.ToggleSectionAsync();
+        await presenter.SetSectionEndAsync(0.75);
+        var state = await presenter.ToggleLoopAsync();
+        Assert.True(state.LoopOn);
+        // 1 s, 1.5, 2, 0, 0.5: the chip goes round.
+        foreach (var expected in new[] { 1.5, 2, 0, 0.5 })
+        {
+            state = await presenter.CycleLoopPauseAsync();
+            Assert.Equal(expected, state.LoopPauseSeconds);
+        }
+        Assert.Equal(0.5, state.LoopPauseSeconds);
+
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo(0.8);
+        // B reached: the playhead rests at B and the button keeps showing Pause during the wait.
+        state = await WaitAsync(presenter, s => s.IsWaitingToRepeat);
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0.75, state.Position, 3);
+        Assert.False(player.IsPlaying);
+        // After the pause the section plays again from A.
+        state = await WaitAsync(presenter, s => !s.IsWaitingToRepeat && player.IsPlaying);
+        Assert.Equal(0.25, player.LastSeek, 3);
+        Assert.True(state.IsPlaying);
+
+        // Pause during the wait cancels the next pass.
+        player.PlayTo(0.8);
+        await WaitAsync(presenter, s => s.IsWaitingToRepeat);
+        state = await presenter.TogglePlaybackAsync();
+        Assert.False(state.IsPlaying);
+        Assert.False(state.IsWaitingToRepeat);
+        await Task.Delay(700);
+        Assert.False(player.IsPlaying);
+        Assert.False(presenter.State.IsPlaying);
+    }
+
+    [Fact]
+    public async Task LoopWithoutASection_RepeatsTheWholeClipAndLoopOffLetsThePassFinish()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleLoopAsync();
+        // Pause 0 s: 1 -> 1.5 -> 2 -> 0.
+        for (var i = 0; i < 3; i++)
+            await presenter.CycleLoopPauseAsync();
+        Assert.Equal(0, presenter.State.LoopPauseSeconds);
+        await presenter.TogglePlaybackAsync();
+        player.Finish();
+        await WaitAsync(presenter, _ => player.IsPlaying && player.LastSeek == 0);
+        Assert.True(presenter.State.IsPlaying);
+
+        // Loop off mid-play: this pass finishes, then playback stops.
+        var state = await presenter.ToggleLoopAsync();
+        Assert.False(state.LoopOn);
+        Assert.True(state.IsPlaying);
+        player.Finish();
+        state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.False(state.IsWaitingToRepeat);
+        Assert.Equal(1, state.Position);
+    }
+
+    [Fact]
+    public async Task Markers_ClampToTheMinimumLengthAndTapsOutsideMoveTheNearerMarker()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        await presenter.SetSectionStartAsync(0.4);
+        // The clip is 4 s, so 0.3 s is 0.075 of it: B cannot come closer to A than that.
+        var state = await presenter.SetSectionEndAsync(0.41);
+        Assert.Equal(0.475, state.SectionEnd, 3);
+        state = await presenter.SetSectionStartAsync(0.9);
+        Assert.Equal(0.4, state.SectionStart, 3);
+
+        // Outside the section a tap moves the nearer marker; inside it seeks. None of them plays.
+        state = await presenter.TapWaveformAsync(0.1);
+        Assert.Equal(0.1, state.SectionStart, 3);
+        state = await presenter.TapWaveformAsync(0.9);
+        Assert.Equal(0.9, state.SectionEnd, 3);
+        state = await presenter.TapWaveformAsync(0.5);
+        Assert.Equal(0.5, state.Position, 3);
+        Assert.Equal(0.1, state.SectionStart, 3);
+        Assert.Equal(0.9, state.SectionEnd, 3);
+        Assert.False(state.IsPlaying);
+        Assert.False(player.IsPlaying);
+
+        // While playing, a tap or a marker move keeps playing; B moved before the playhead sends it to A.
+        await presenter.TogglePlaybackAsync();
+        state = await presenter.TapWaveformAsync(0.7);
+        Assert.True(state.IsPlaying);
+        state = await presenter.SetSectionEndAsync(0.6);
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0.1, state.Position, 3);
+        Assert.Equal(0.6, player.RangeEnd!.Value, 3);
+
+        // Section off removes the markers and keeps the playhead; the clip plays on to its end.
+        state = await presenter.ToggleSectionAsync();
+        Assert.False(state.SectionOn);
+        Assert.True(state.IsPlaying);
+        Assert.Null(player.RangeEnd);
+        Assert.Equal(0.1, state.Position, 3);
+    }
+
+    [Fact]
+    public async Task SpeedChange_WhilePlayingKeepsTheSectionPositionAndPlayState()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.SeekAsync(0.3);
+        await presenter.ToggleSectionAsync();
+        await presenter.ToggleLoopAsync();
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo(0.5);
+        await WaitAsync(presenter, s => s.Position >= 0.49);
+
+        var state = await presenter.SetSpeedAsync(NativeShadowingSpeed.Slow);
+        Assert.Equal(NativeShadowingSpeed.Slow, state.Speed);
+        Assert.True(state.IsPlaying);
+        Assert.True(state.SectionOn);
+        Assert.True(state.LoopOn);
+        Assert.Equal(0.3, state.SectionStart, 3);
+        Assert.Equal(0.5, player.PositionSeconds / player.DurationSeconds, 3);
+        Assert.Equal(NativeShadowingSpeed.Slow, player.Rates[^1]);
+        Assert.Equal(1, player.Loaded);
+    }
+
+    [Fact]
+    public async Task NextAndPrevious_ClearTheSectionAndKeepLoopAndItsPause()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        await presenter.ToggleLoopAsync();
+        await presenter.CycleLoopPauseAsync();
+
+        var state = await Settled(presenter, presenter.NextAsync());
+        Assert.Equal(1, state.Index);
+        Assert.False(state.SectionOn);
+        Assert.True(state.LoopOn);
+        Assert.Equal(1.5, state.LoopPauseSeconds);
+        state = await Settled(presenter, presenter.PreviousAsync());
+        Assert.False(state.SectionOn);
+        Assert.True(state.LoopOn);
+    }
+
+    [Fact]
+    public async Task ALateEndEventDuringTheNextPass_IsIgnored()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.SeekAsync(0.25);
+        await presenter.ToggleSectionAsync();
+        await presenter.SetSectionEndAsync(0.75);
+        await presenter.ToggleLoopAsync();
+        for (var i = 0; i < 3; i++)
+            await presenter.CycleLoopPauseAsync();
+        Assert.Equal(0, presenter.State.LoopPauseSeconds);
+        await presenter.TogglePlaybackAsync();
+        var seeks = player.Rates.Count;
+        player.PlayTo(0.8);
+        await WaitAsync(presenter, _ => player.IsPlaying && player.Rates.Count > seeks);
+
+        // The clip's own Ended for the pass that just ended arrives while the repeat plays.
+        var restarts = player.Rates.Count;
+        player.RaiseEnded();
+        await Task.Delay(150);
+        var state = presenter.State;
+        Assert.True(state.IsPlaying);
+        Assert.False(state.IsWaitingToRepeat);
+        Assert.True(player.IsPlaying);
+        Assert.Equal(restarts, player.Rates.Count);
+    }
+
+    [Fact]
+    public async Task SeeksWithASection_StayInsideIt()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, _, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleSectionAsync();
+        await presenter.SetSectionStartAsync(0.4);
+        await presenter.SetSectionEndAsync(0.6);
+
+        var state = await presenter.SeekAsync(0.8);
+        Assert.Equal(0.6, state.Position, 3);
+        state = await presenter.SeekByAsync(-0.5);
+        Assert.Equal(0.4, state.Position, 3);
+    }
+
+    [Fact]
+    public async Task APlayerThatIgnoresTheRangeIsStoppedAtBAndThePlayheadStaysThere()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        player.StopsAtRangeEnd = false;
+        await presenter.ToggleSectionAsync();
+        await presenter.SetSectionEndAsync(0.5);
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo(0.55);
+
+        // Before: the tick read a stopped player as the clip end and jumped the playhead to 1.
+        var state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.False(player.IsPlaying);
+        Assert.Equal(0.5, state.Position, 3);
+    }
+
+    [Fact]
+    public async Task AnInterruptionMidClip_PausesThereWithoutARepeat()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (presenter, player, _) = await OpenWithAudioAsync(fixture);
+        using var _ = presenter;
+        await presenter.ToggleLoopAsync();
+        await presenter.TogglePlaybackAsync();
+        player.PlayTo(0.4);
+        await WaitAsync(presenter, s => s.Position >= 0.39);
+        player.Interrupt();
+
+        var state = await WaitAsync(presenter, s => !s.IsPlaying);
+        Assert.False(state.IsWaitingToRepeat);
+        Assert.Equal(0.4, state.Position, 3);
+    }
+
+    [Fact]
+    public async Task Bars_AreTheClipsOwnOnceMeasuredAndThePlaceholderWhenNot()
+    {
+        using var fixture = new NativeSliceFixture();
+        var measured = Enumerable.Range(0, NativeShadowingWaveform.BarCount).Select(i => i % 2 == 0 ? 1f : 0.2f).ToArray();
+        var waveform = new ScratchClipWaveform { Bars = measured };
+        var (presenter, _, state) = await OpenWithAudioAsync(fixture, waveform);
+        using var _ = presenter;
+        await presenter.WaveformTask;
+        state = presenter.State;
+        Assert.Equal(measured, state.WaveformBars.ToArray());
+
+        waveform.Bars = null;
+        state = await Settled(presenter, presenter.NextAsync());
+        await presenter.WaveformTask;
+        Assert.Equal(NativeShadowingWaveform.Bars.ToArray(), presenter.State.WaveformBars.ToArray());
     }
 
     /// <summary>Commands return before their audio is ready; await the background preparation too.</summary>
@@ -731,6 +1445,9 @@ internal sealed class ScratchShadowingSpeech : INativeShadowingSpeech
     /// <summary>When set, each request hangs until it completes, ignoring cancellation.</summary>
     public TaskCompletionSource<bool>? Hang { get; set; }
 
+    /// <summary>When true, a timed clip carries timings: the text's characters spread evenly over the 4 s clip.</summary>
+    public bool Timed { get; set; }
+
     public async Task<NativeSpeechClip> GetAsync(
         string owner, string text, string language, CancellationToken cancellationToken)
     {
@@ -739,6 +1456,20 @@ internal sealed class ScratchShadowingSpeech : INativeShadowingSpeech
             await hang.Task;
         return new NativeSpeechClip(Status,
             Status == NativeSpeechClipStatus.Ready ? [1, 2, 3] : null);
+    }
+
+    public async Task<NativeSpeechClip> GetTimedAsync(
+        string owner, string text, string language, CancellationToken cancellationToken)
+    {
+        var clip = await GetAsync(owner, text, language, cancellationToken);
+        if (!Timed || clip.Status != NativeSpeechClipStatus.Ready)
+            return clip;
+        var each = 4000.0 / text.Length;
+        return clip with
+        {
+            Timings = [.. text.Select((c, i) => new SentenceStudio.Contracts.Speech.CharacterTimestamp
+                { Char = c.ToString(), StartMs = i * each, EndMs = (i + 1) * each })]
+        };
     }
 }
 
@@ -754,9 +1485,35 @@ internal sealed class ScratchShadowingPlayer : INativeShadowingPlayer
     public double DurationSeconds => IsLoaded ? 4 : 0;
     public double PositionSeconds => _position;
     public event Action? Ended;
+    public event Action? RangeEnded;
+    /// <summary>False: a player that ignores the range end, so the presenter's tick must stop at B.</summary>
+    public bool StopsAtRangeEnd { get; set; } = true;
+    public double? RangeEnd { get; private set; }
+
+    public void SetRangeEnd(double? endFraction) => RangeEnd = endFraction;
+
+    /// <summary>Playback moves on to <paramref name="fraction"/>, stopping at the range end as a real player does.</summary>
+    public void PlayTo(double fraction)
+    {
+        if (StopsAtRangeEnd && RangeEnd is { } end && fraction >= end)
+        {
+            _position = end * DurationSeconds;
+            IsPlaying = false;
+            RangeEnded?.Invoke();
+            return;
+        }
+        _position = fraction * DurationSeconds;
+    }
+
+    /// <summary>A late end event, as a second notice for a pass that is over arrives.</summary>
+    public void RaiseEnded() => Ended?.Invoke();
+
+    /// <summary>Something outside the activity paused the audio (an interruption).</summary>
+    public void Interrupt() => IsPlaying = false;
 
     public bool Load(byte[] audio)
     {
+        RangeEnd = null;
         IsPlaying = false;
         IsLoaded = Decodes && audio.Length > 0;
         _position = 0;
@@ -795,4 +1552,12 @@ internal sealed class ScratchShadowingPlayer : INativeShadowingPlayer
     }
 
     public void Dispose() => Stop();
+}
+
+internal sealed class ScratchClipWaveform : INativeClipWaveform
+{
+    public float[]? Bars { get; set; }
+
+    public Task<float[]?> MeasureAsync(byte[] audio, int barCount, CancellationToken cancellationToken) =>
+        Task.FromResult(Bars);
 }

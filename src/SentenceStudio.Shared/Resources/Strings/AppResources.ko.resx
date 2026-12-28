@@ -1738,6 +1738,42 @@
     <value>느리게</value>
     <comment>Slow speed button</comment>
   </data>
+  <data name="Shadowing_Section" xml:space="preserve">
+    <value>구간</value>
+    <comment>Shadowing: toggle that limits playback to the part between the A and B markers</comment>
+  </data>
+  <data name="Shadowing_SectionRange" xml:space="preserve">
+    <value>{0}부터 {1}까지</value>
+    <comment>Shadowing: the section range read by a screen reader; {0} and {1} are times like 0:02.4</comment>
+  </data>
+  <data name="Shadowing_Loop" xml:space="preserve">
+    <value>반복</value>
+    <comment>Shadowing: toggle that repeats the section or the whole clip</comment>
+  </data>
+  <data name="Shadowing_PauseBetweenRepeats" xml:space="preserve">
+    <value>반복 사이 쉬는 시간</value>
+    <comment>Shadowing: the pause chip shown while Loop is on</comment>
+  </data>
+  <data name="Shadowing_SectionStart" xml:space="preserve">
+    <value>구간 시작</value>
+    <comment>Shadowing: the A marker on the waveform</comment>
+  </data>
+  <data name="Shadowing_SectionEnd" xml:space="preserve">
+    <value>구간 끝</value>
+    <comment>Shadowing: the B marker on the waveform</comment>
+  </data>
+  <data name="Shadowing_OneSecond" xml:space="preserve">
+    <value>1초</value>
+    <comment>Shadowing: a pause or time of exactly one second, read by a screen reader</comment>
+  </data>
+  <data name="Shadowing_Seconds" xml:space="preserve">
+    <value>{0}초</value>
+    <comment>Shadowing: a pause or time in seconds, read by a screen reader; {0} is a number like 0.5</comment>
+  </data>
+  <data name="Shadowing_SecondsShort" xml:space="preserve">
+    <value>{0}초</value>
+    <comment>Shadowing: the pause chip label; {0} is a number like 1.5</comment>
+  </data>
   <data name="Shadowing_Normal" xml:space="preserve">
     <value>보통</value>
     <comment>Normal speed button</comment>

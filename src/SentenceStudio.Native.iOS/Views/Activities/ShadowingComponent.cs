@@ -1,7 +1,11 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using CoreGraphics;
 using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Native.iOS.Controls;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
@@ -136,10 +140,7 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     // a plain Small secondary "Show/Hide translation" link, padded 24 in a card, centred.
     private Surface Card(NativeShadowingState state, NativeShadowingSentence sentence, AppStyle style)
     {
-        var lines = new List<Element>
-        {
-            style.Text(NativeShadowingAccess.Target, sentence.TargetText, TextRole.Display),
-        };
+        var lines = new List<Element> { Sentence(state, sentence, style) };
         if (state.ShowTranslation && sentence.NativeText is { } translation)
             lines.Add(style.Text(NativeShadowingAccess.Translation, translation, TextRole.Body1,
                 AppTextTone.Secondary));
@@ -167,11 +168,41 @@ internal sealed class ShadowingComponent : Component, IActivityPage
         };
     }
 
+    // With timings the sentence is its words, each a plain button: a tap seeks to it or picks the
+    // section (TapWordAsync). Inside the section words are underlined and the rest dimmed, still
+    // readable (the tertiary text tone); the word being spoken takes the accent color. Without timings it is one text.
+    private Element Sentence(NativeShadowingState state, NativeShadowingSentence sentence, AppStyle style)
+    {
+        if (!state.HasWords || state.Words.Length == 0)
+            return style.Text(NativeShadowingAccess.Target, sentence.TargetText, TextRole.Display);
+        var spoken = state.SpokenWordIndex;
+        var words = new Element[state.Words.Length];
+        for (var index = 0; index < words.Length; index++)
+        {
+            var word = index;
+            var inSection = state.IsWordInSection(index);
+            var label = style.Text(NativeShadowingAccess.Word(index) + ".label", state.Words[index].Text,
+                TextRole.Display, state.SectionOn && !inSection ? AppTextTone.Tertiary : AppTextTone.Body,
+                underline: inSection, color: index == spoken ? style.Appearance.Accent : null);
+            words[index] = new ActionButton(NativeShadowingAccess.Word(index))
+            {
+                Style = "plain",
+                MinHeight = LayoutMetrics.MinimumTouchHeight,
+                Action = () => Fire(token => _presenter.TapWordAsync(word, token)),
+                // A plain button takes taps only on its glyphs; the whole word box is the target.
+                Children = [((Element)label).ContentShape(Shape.Rectangle)],
+            };
+        }
+        return AppFlowLayout.Make(NativeShadowingAccess.Target, WordSpacing, 0, words);
+    }
+
+    private const double WordSpacing = 10;
+
     // Source WaveformDisplay: 80 bars 60 high (Accent played, TertiaryText unplayed, spacing 2,
     // radius 1, at least 0.04), tap-to-seek, one adjustable element moved a tenth of the clip,
-    // and the elapsed and total times in Caption2 under it, on a rounded SecondarySurface.
-    private static readonly double[] Bars = [.. NativeShadowingWaveform.Bars];
-
+    // and the elapsed and total times in Caption2 under it, on a rounded SecondarySurface. The bars
+    // are the clip's own heights once measured. With a section, bars outside A..B are dimmed and
+    // the A and B markers drag; the Section, Loop and pause controls sit with the times.
     private Surface Waveform(NativeShadowingState state, AppStyle style) => new(NativeShadowingAccess.Waveform)
     {
         Spacing = 4,
@@ -188,8 +219,11 @@ internal sealed class ShadowingComponent : Component, IActivityPage
         [
             new AppWaveform(NativeShadowingAccess.Seek)
             {
-                Bars = Bars,
+                Bars = [.. state.WaveformBars.Select(bar => (double)bar)],
                 Position = state.Position,
+                PlayedFrom = state.PlayedFrom,
+                SectionStart = state.SectionOn ? state.SectionStart : null,
+                SectionEnd = state.SectionOn ? state.SectionEnd : null,
                 PlayedLight = AppColors.Accent.Light,
                 PlayedDark = AppColors.Accent.Dark,
                 UnplayedLight = AppColors.Tertiary.Light,
@@ -200,22 +234,147 @@ internal sealed class ShadowingComponent : Component, IActivityPage
                 MinimumBar = 0.04,
                 Label = Text(NativeShadowingText.Position),
                 ValueText = NativeShadowingWaveform.PositionValue(state),
-                Seeked = fraction => Fire(token => _presenter.SeekAsync(fraction, token)),
+                Seeked = fraction => Fire(token => _presenter.TapWaveformAsync(fraction, token)),
+                WidthChanged = width => _waveformWidth = width,
+                Start = Marker(state, start: true),
+                End = Marker(state, start: false),
             },
-            new HStack("native.shadowing.waveform.times")
+            new CustomLayout("native.shadowing.waveform.times")
             {
+                Layout = new ShadowingTimesLayout(8),
                 Children =
                 [
                     style.Text(NativeShadowingAccess.Elapsed,
                         NativeShadowingWaveform.FormatTime(state.Position * state.DurationSeconds),
                         TextRole.Caption2),
-                    new Spacer("native.shadowing.waveform.gap"),
+                    Controls(state, style),
                     style.Text(NativeShadowingAccess.Duration,
                         NativeShadowingWaveform.FormatTime(state.DurationSeconds), TextRole.Caption2),
                 ],
             },
         ],
     };
+
+    // Section, Loop and (while Loop is on) the pause between repeats, drawn like the speed buttons:
+    // primary while on.
+    private Element Controls(NativeShadowingState state, AppStyle style)
+    {
+        var range = $"{NativeShadowingWaveform.FormatTime(state.SectionStart * state.DurationSeconds)} \u2013 "
+            + NativeShadowingWaveform.FormatTime(state.SectionEnd * state.DurationSeconds);
+        var sectionLabel = state.SectionOn
+            ? $"{Text(NativeShadowingText.Section)}, " + string.Format(CultureInfo.CurrentCulture,
+                Text(NativeShadowingText.SectionRange),
+                NativeShadowingWaveform.FormatTime(state.SectionStart * state.DurationSeconds),
+                NativeShadowingWaveform.FormatTime(state.SectionEnd * state.DurationSeconds))
+            : Text(NativeShadowingText.Section);
+        var buttons = new List<Element>
+        {
+            style.Button(NativeShadowingAccess.Section, state.SectionOn ? range : Text(NativeShadowingText.Section),
+                () => Fire(_presenter.ToggleSectionAsync),
+                state.SectionOn ? AppButtonRole.Primary : AppButtonRole.Secondary,
+                state.CanUseSection && !state.IsBuffering, compact: true, lineLimit: 1, customAvailability: true,
+                symbol: state.SectionOn ? "xmark" : string.Empty, accessibilityText: sectionLabel,
+                selected: state.SectionOn, textRole: TextRole.Caption1),
+            style.Button(NativeShadowingAccess.Loop, Text(NativeShadowingText.Loop),
+                () => Fire(_presenter.ToggleLoopAsync),
+                state.LoopOn ? AppButtonRole.Primary : AppButtonRole.Secondary,
+                !state.IsBuffering, compact: true, lineLimit: 1, customAvailability: true, symbol: "repeat",
+                selected: state.LoopOn, textRole: TextRole.Caption1),
+        };
+        if (state.LoopOn)
+            buttons.Add(style.Button(NativeShadowingAccess.LoopPause,
+                string.Format(CultureInfo.CurrentCulture, Text(NativeShadowingText.SecondsShort),
+                    FormatSeconds(state.LoopPauseSeconds)),
+                () => Fire(_presenter.CycleLoopPauseAsync), AppButtonRole.Secondary, compact: true,
+                lineLimit: 1, customAvailability: true,
+                accessibilityText: $"{Text(NativeShadowingText.LoopPause)}, {SpokenSeconds(state.LoopPauseSeconds)}",
+                textRole: TextRole.Caption1));
+        // The times layout proposes the row its measured ideal width; fixed, no label is cut short of it.
+        return new HStack(NativeShadowingAccess.Controls) { Spacing = 8, Children = [.. buttons] }.FixedSize();
+    }
+
+    private AppWaveformMarker Marker(NativeShadowingState state, bool start)
+    {
+        // Without a section the markers leave the screen, and one removed mid-drag reports no end.
+        if (!state.SectionOn)
+            _drag.End(start);
+        var fraction = start ? state.SectionStart : state.SectionEnd;
+        return new AppWaveformMarker(
+            start ? NativeShadowingAccess.SectionStart : NativeShadowingAccess.SectionEnd,
+            start ? "A" : "B",
+            Text(start ? NativeShadowingText.SectionStart : NativeShadowingText.SectionEnd),
+            SpokenSeconds(fraction * state.DurationSeconds))
+        {
+            Dragged = points => DragMarker(start, fraction, points),
+            DragEnded = () => _drag.End(start),
+            // A screen-reader step goes to the next word edge with timings, else a tenth of a second.
+            Adjusted = later => MoveMarker(start, (state.HasWords
+                    ? ShadowingSectionRules.StepToWord(fraction, state.Words, start, later, state.DurationSeconds)
+                    : null)
+                ?? fraction + (later ? 1 : -1) * MarkerStepSeconds / Math.Max(state.DurationSeconds, MarkerStepSeconds)),
+        };
+    }
+
+    private const double MarkerStepSeconds = 0.1;
+
+    private double _waveformWidth;
+    private readonly ShadowingMarkerDrag _drag = new();
+    private readonly object _dragGate = new();
+    private (bool Start, double Fraction)? _dragTarget;
+    private bool _dragging;
+
+    private void DragMarker(bool start, double fraction, double points)
+    {
+        if (_waveformWidth <= 0)
+            return;
+        MoveMarker(start, _drag.Move(start, fraction, points / _waveformWidth));
+    }
+
+    // Drags send many moves; only the newest waits while one is applied, so moves stay in order.
+    private void MoveMarker(bool start, double fraction)
+    {
+        lock (_dragGate)
+        {
+            _dragTarget = (start, fraction);
+            if (_dragging)
+                return;
+            _dragging = true;
+        }
+        _ = ApplyMarkerMovesAsync();
+    }
+
+    private async Task ApplyMarkerMovesAsync()
+    {
+        while (true)
+        {
+            (bool Start, double Fraction) move;
+            lock (_dragGate)
+            {
+                if (_dragTarget is not { } next)
+                {
+                    _dragging = false;
+                    return;
+                }
+                move = next;
+                _dragTarget = null;
+            }
+            await FireAsync(token => move.Start
+                ? _presenter.SetSectionStartAsync(move.Fraction, token)
+                : _presenter.SetSectionEndAsync(move.Fraction, token));
+        }
+    }
+
+    private static string FormatSeconds(double seconds) =>
+        seconds.ToString("0.#", CultureInfo.CurrentCulture);
+
+    // Tenths cut, not rounded, as FormatTime shows them, so VoiceOver says what the button reads.
+    private static string SpokenSeconds(double seconds)
+    {
+        var tenths = Math.Floor(Math.Max(seconds, 0) * 10 + 1e-9) / 10;
+        return tenths == 1
+            ? Text(NativeShadowingText.OneSecond)
+            : string.Format(CultureInfo.CurrentCulture, Text(NativeShadowingText.Seconds), FormatSeconds(tenths));
+    }
 
     // Source footer: secondary Prev and Next, the selected speed primary, an icon-only Play
     // (play.fill/pause.fill) on the primary fill, and "n / total" in Caption1 secondary, padded
@@ -291,5 +450,54 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     {
         _presenter.StateChanged -= OnStateChanged;
         _presenter.Dispose();
+    }
+}
+
+/// <summary>
+/// The elapsed time, the Shadowing controls and the total time on one row (controls centred) where
+/// they fit, else the two times on a row and the controls centred under them.
+/// </summary>
+internal sealed record ShadowingTimesLayout(double Spacing) : Layout
+{
+    private static CGSize[] Ideal(LayoutSubviews subviews)
+    {
+        var sizes = new CGSize[subviews.Count];
+        for (var index = 0; index < sizes.Length; index++)
+            sizes[index] = subviews[index].SizeThatFits(ProposedViewSize.Unspecified);
+        return sizes;
+    }
+
+    private bool FitsRow(double? width, CGSize[] sizes) =>
+        width is not { } available
+        || (double)sizes[0].Width + (double)sizes[1].Width + (double)sizes[2].Width + Spacing * 4 <= available;
+
+    public override CGSize SizeThatFits(ProposedViewSize proposal, LayoutSubviews subviews)
+    {
+        var sizes = Ideal(subviews);
+        var times = Math.Max((double)sizes[0].Height, (double)sizes[2].Height);
+        var width = proposal.Width ?? (double)sizes[0].Width + (double)sizes[1].Width + (double)sizes[2].Width + Spacing * 4;
+        return FitsRow(proposal.Width, sizes)
+            ? new CGSize(width, Math.Max(times, (double)sizes[1].Height))
+            : new CGSize(width, times + Spacing + (double)sizes[1].Height);
+    }
+
+    public override void PlaceSubviews(CGRect bounds, ProposedViewSize proposal, LayoutSubviews subviews)
+    {
+        var sizes = Ideal(subviews);
+        double left = (double)bounds.X, top = (double)bounds.Y, width = (double)bounds.Width;
+        var times = Math.Max((double)sizes[0].Height, (double)sizes[2].Height);
+        if (FitsRow(width, sizes))
+        {
+            var height = Math.Max(times, (double)sizes[1].Height);
+            var middle = top + height / 2;
+            subviews[0].Place(new CGPoint(left, middle), UnitPoint.Leading, new ProposedViewSize(sizes[0]));
+            subviews[1].Place(new CGPoint(left + width / 2, middle), UnitPoint.Center, new ProposedViewSize(sizes[1]));
+            subviews[2].Place(new CGPoint(left + width, middle), UnitPoint.Trailing, new ProposedViewSize(sizes[2]));
+            return;
+        }
+        subviews[0].Place(new CGPoint(left, top), UnitPoint.TopLeading, new ProposedViewSize(sizes[0]));
+        subviews[2].Place(new CGPoint(left + width, top), UnitPoint.TopTrailing, new ProposedViewSize(sizes[2]));
+        subviews[1].Place(new CGPoint(left + width / 2, top + times + Spacing), UnitPoint.Top,
+            new ProposedViewSize(sizes[1]));
     }
 }

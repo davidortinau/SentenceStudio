@@ -6,15 +6,29 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Api;
+using SentenceStudio.Contracts.Speech;
 
 namespace SentenceStudio.Native.Adapters;
 
 public interface INativeQuizSpeechSource
 {
+    /// <summary>The learner asked to try again: the next request is sent even right after the server did not answer.</summary>
+    void TryServerAgain() { }
+
     Task<Stream?> SynthesizeAsync(
         string owner, string promptText, string voiceId, CancellationToken cancellationToken);
     Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
         string owner, string language, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One phrase with character timings (POST /api/v1/speech/synthesize-timestamped with Text),
+    /// in the voice settings /synthesize uses so it sounds the same. Null when the server answered
+    /// without a clip (an older server refuses Text) or timing ran out of time shortly before; a
+    /// connection failure or a timeout throws.
+    /// </summary>
+    Task<SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+        string owner, string text, string voiceId, CancellationToken cancellationToken) =>
+        Task.FromResult<SynthesizeTimestampedResponse?>(null);
 }
 
 /// <summary>An API voice (/api/v1/speech/voices). Gender is optional; How Do You Say shows it after the name.</summary>
@@ -30,12 +44,19 @@ public sealed class NativeQuizSpeechSource(
     ILogger<SpeechGatewayClient> logger,
     Uri apiRoot,
     TimeSpan? timeout = null,
-    NativeServerReachability? reachability = null) : INativeQuizSpeechSource
+    NativeServerReachability? reachability = null,
+    TimeSpan? timedTimeout = null) : INativeQuizSpeechSource
 {
+    // After a timed phrase ran out of time, the next ones skip the timing for a while instead of
+    // each waiting it out. Kept apart from the server's own reachability: plain speech still works.
+    private readonly NativeServerReachability _timing = new();
+
     /// <summary>Bounded wait for synthesized prompt audio or the voice list.</summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromSeconds(10);
 
     private TimeSpan SpeechTimeout => timeout ?? DefaultTimeout;
+
+    public void TryServerAgain() => reachability?.Forget();
 
     public async Task<Stream?> SynthesizeAsync(
         string owner, string promptText, string voiceId, CancellationToken cancellationToken)
@@ -68,6 +89,51 @@ public sealed class NativeQuizSpeechSource(
             throw new UnauthorizedAccessException("Quiz speech owner changed during synthesis.");
         }
         return audio;
+    }
+
+    public async Task<SynthesizeTimestampedResponse?> SynthesizeTimedAsync(
+        string owner, string text, string voiceId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var stamp = scope.CaptureStamp();
+        bool HasOwner() =>
+            !string.IsNullOrWhiteSpace(owner)
+            && stamp.PublishedOwner == owner && scope.IsCurrent(stamp)
+            && scope.TryGetUserProfileId(out var active) && active == owner
+            && preferences.Get(ActiveProfile.PreferenceKey, string.Empty) == owner
+            && auth.IsSignedIn;
+        if (!HasOwner() || string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(voiceId))
+            throw new UnauthorizedAccessException("Timed speech needs an authenticated owner and a phrase.");
+
+        FailFastWhenRecentlyUnreachable();
+        if (_timing.IsRecentlyUnreachable)
+            return null;
+        // Timing a phrase is slower than speaking it (a voice lookup, then synthesis with
+        // alignment), so it gets its own wait; Shadowing has no question waiting on it.
+        using var client = CreateClient(owner, HasOwner, timedTimeout ?? TimedSpeechTimeout);
+        var response = await ObserveAsync(async () =>
+        {
+            using var reply = await client.PostAsJsonAsync("/api/v1/speech/synthesize-timestamped",
+                new SynthesizeTimestampedRequest
+                {
+                    Text = text,
+                    VoiceId = voiceId,
+                    // /synthesize's defaults, so a timed phrase sounds like an untimed one.
+                    Stability = 0.75f,
+                    SimilarityBoost = 0.75f,
+                    Speed = 1.0f
+                }, NativeJson.Info<SynthesizeTimestampedRequest>(NativeJson.Web), cancellationToken);
+            if (!reply.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Timed speech returned {Status}.", (int)reply.StatusCode);
+                return null;
+            }
+            return await reply.Content.ReadFromJsonAsync(
+                NativeJson.Info<SynthesizeTimestampedResponse>(NativeJson.Web), cancellationToken);
+        }, cancellationToken, onTimeout: _timing);
+        if (!HasOwner())
+            throw new UnauthorizedAccessException("Timed speech owner changed during synthesis.");
+        return response;
     }
 
     public async Task<IReadOnlyList<NativeQuizVoice>> GetVoicesAsync(
@@ -109,7 +175,9 @@ public sealed class NativeQuizSpeechSource(
                 new TimeoutException());
     }
 
-    private async Task<T> ObserveAsync<T>(Func<Task<T>> send, CancellationToken cancellationToken)
+    // onTimeout: what a request that ran out of time says is not answering, when that is not the server.
+    private async Task<T> ObserveAsync<T>(
+        Func<Task<T>> send, CancellationToken cancellationToken, NativeServerReachability? onTimeout = null)
     {
         try
         {
@@ -129,12 +197,15 @@ public sealed class NativeQuizSpeechSource(
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // The HttpClient timeout elapsed: the server did not answer in time.
-            reachability?.RecordFailure();
+            (onTimeout ?? reachability)?.RecordFailure();
             throw;
         }
     }
 
-    private HttpClient CreateClient(string owner, Func<bool> hasOwner)
+    /// <summary>The wait for a timed phrase (<see cref="SynthesizeTimedAsync"/>).</summary>
+    public static TimeSpan TimedSpeechTimeout { get; } = TimeSpan.FromSeconds(30);
+
+    private HttpClient CreateClient(string owner, Func<bool> hasOwner, TimeSpan? wait = null)
     {
         var bearer = new OwnerBoundNativeAiBearerHandler(auth, apiRoot, owner, hasOwner)
         {
@@ -146,7 +217,7 @@ public sealed class NativeQuizSpeechSource(
         return new HttpClient(bearer, disposeHandler: false)
         {
             BaseAddress = apiRoot,
-            Timeout = SpeechTimeout
+            Timeout = wait ?? SpeechTimeout
         };
     }
 }
