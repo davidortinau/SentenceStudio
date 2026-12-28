@@ -132,8 +132,8 @@ Review of PR 922 (2026-12-27), fixed:
 - A marker held still for 250 ms jumped when the drag went on. The bridge now reports a
   cancelled drag's end, so the time guess is gone.
 
-What ran on the session stack with real speech: iOS simulator, every step N8 to N20; Android
-emulator, play, completion, seek, speed, cache, failure, retry, Back; both in English and Korean.
+What ran on the session stack with real speech: iOS simulator, steps N8 to N20 (for
+N16 the names and values; the adjust action by unit test only); Android emulator, play, completion, seek, speed, cache, failure, retry, Back; both in English and Korean.
 With the server silent an uncached sentence takes 40 s (30 timed, 10 plain) to say so.
 
 ## Not done yet

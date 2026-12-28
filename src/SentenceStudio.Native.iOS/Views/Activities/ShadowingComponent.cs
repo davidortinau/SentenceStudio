@@ -295,6 +295,9 @@ internal sealed class ShadowingComponent : Component, IActivityPage
 
     private AppWaveformMarker Marker(NativeShadowingState state, bool start)
     {
+        // Without a section the markers leave the screen, and one removed mid-drag reports no end.
+        if (!state.SectionOn)
+            _drag.End(start);
         var fraction = start ? state.SectionStart : state.SectionEnd;
         return new AppWaveformMarker(
             start ? NativeShadowingAccess.SectionStart : NativeShadowingAccess.SectionEnd,
