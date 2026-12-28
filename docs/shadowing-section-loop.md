@@ -24,7 +24,7 @@ and what is left.
 | iOS player: 10 ms watch, 15 ms fade, pause at B | `src/SentenceStudio.Native.iOS/Platform/NativeShadowingPlayer.cs` |
 | Android player: 10 ms watch, pause at B | `src/SentenceStudio.Native.Android/AndroidShadowingPlayer.cs` |
 | iOS waveform with markers, the control row | `src/SentenceStudio.Native.iOS/Controls/AppContainers.cs` (`AppWaveform`, `AppWaveformLayout`), `src/SentenceStudio.Native.iOS/Views/Activities/ShadowingComponent.cs` (`ShadowingTimesLayout`) |
-| Drag gesture for the markers | SwiftUI library `Gesture(onChanged, onEnded, minimumDistance, coordinateSpace)` (SwiftUI `DragGesture`), local package `0.2.1-local.20261226.2`, library branch `drag-gesture`. The markers drag in `Global` space: a marker moves with the drag, so in its own space the translation shrinks and it jitters. |
+| Drag gesture for the markers | SwiftUI library `Gesture(onChanged, onEnded, minimumDistance, coordinateSpace)` (SwiftUI `DragGesture`), local package `0.2.1-local.20261227.1`, library branch `drag-gesture`. The markers drag in `Global` space: a marker moves with the drag, so in its own space the translation shrinks and it jitters. |
 
 The presenter's 100 ms tick used to read any stopped player as the clip's end and move the
 playhead to 1. With a section the player pauses at B, so the end now comes from the player's
@@ -69,8 +69,8 @@ spoken form while the written form stays on screen.
   a 0.9 s gap) through `NativeClipWaveform`: the gap draws low, the words high.
 - Code review (medium) on the diff: five findings, all fixed. A late end event from an earlier
   pass is ignored (pass counter). Android waits for `SeekComplete` before it checks the range.
-  Each marker drag keeps its own origin, and a drag SwiftUI cancelled without an end starts
-  fresh after 250 ms. Seeks stay inside the section. Markers drag in global coordinates.
+  Each marker drag keeps its own origin (`ShadowingMarkerDrag`); the bridge's drag gesture
+  reports the end of a cancelled drag too. Seeks stay inside the section. Markers drag in global coordinates.
 - iOS simulator (iPad, session stack, `e2e@test.local`, reading sample, Mac Yuna clips placed
   in the device cache), driven through Ailoha:
   - The bars are the clip's own.
@@ -120,6 +120,21 @@ What ran (2026-12-26):
     and Play stopped at B.
   - The spoken word took the accent color.
   - A touch at a word's corner, off its strokes, landed.
+
+Review of PR 922 (2026-12-27), fixed:
+
+- The phrase and resource log lines no longer name the caller; a test captures the logs.
+- A timed call that runs out of time (30 s) no longer marks the server unreachable: the plain
+  clip plays, and the next 45 s of sentences skip the timing. Tested through the real
+  `NativeQuizSpeechSource`.
+- Play (or Slow/Normal) after an audio failure reaches the server at once instead of repeating
+  the remembered failure for 45 s (`TryServerAgain`). Found on the Android emulator.
+- A marker held still for 250 ms jumped when the drag went on. The bridge now reports a
+  cancelled drag's end, so the time guess is gone.
+
+What ran on the session stack with real speech: iOS simulator, every step N8 to N20; Android
+emulator, play, completion, seek, speed, cache, failure, retry, Back; both in English and Korean.
+With the server silent an uncached sentence takes 40 s (30 timed, 10 plain) to say so.
 
 ## Not done yet
 

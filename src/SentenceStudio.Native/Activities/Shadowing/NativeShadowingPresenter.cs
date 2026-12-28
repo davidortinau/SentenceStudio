@@ -11,7 +11,7 @@ namespace SentenceStudio.Native;
 /// every sentence change), and target-language audio is prepared for each
 /// sentence and played at the chosen speed (Slow 0.6 / Normal 1.0). Changing
 /// speed keeps the clip, the position, the section and the play state
-/// (Captain, 2026-12-26; the source restarted from 0:00). Next/Previous prepare
+/// (the source restarted from 0:00). Next/Previous prepare
 /// without autoplay and clear the section; Loop and its pause carry over.
 /// Section (A to B) and Loop follow <see cref="ShadowingSectionRules"/>
 /// (docs/shadowing-section-loop.md). No vocabulary progress or UserActivity is
@@ -237,8 +237,7 @@ public sealed class NativeShadowingPresenter(
 
     /// <summary>
     /// Slow / Normal: the loaded clip keeps its position, section and play state and plays on at
-    /// the new rate (Captain, 2026-12-26). Without a loaded clip this prepares it and plays, as
-    /// the source did.
+    /// the new rate. Without a loaded clip this prepares it and plays, as the source did.
     /// </summary>
     public async Task<NativeShadowingState> SetSpeedAsync(
         float speed, CancellationToken cancellationToken = default)
@@ -637,6 +636,9 @@ public sealed class NativeShadowingPresenter(
     /// </summary>
     private NativeShadowingState StartAudioCore(bool autoplay)
     {
+        // Only the learner's own Play or speed press autoplays: with no clip it asks to try again.
+        if (autoplay)
+            speech.TryServerAgain();
         if (!CanCommand(out var refused))
             return refused;
         _audioLoad?.Cancel();

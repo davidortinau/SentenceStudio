@@ -510,7 +510,7 @@ public sealed class NativeShadowingPresenterTests
     private const string TimedPhrase = "안녕하세요 여러분";
 
     private static (NativeShadowingSpeech Speech, StreamHistoryRepository History, string Voice) TimedSpeech(
-        NativeSliceFixture fixture, TimedSource source)
+        NativeSliceFixture fixture, INativeQuizSpeechSource source)
     {
         var provider = fixture.Provider;
         var history = new StreamHistoryRepository(provider, NullLogger<StreamHistoryRepository>.Instance);
@@ -639,6 +639,81 @@ public sealed class NativeShadowingPresenterTests
         Assert.Equal(0, source.PlainCalls);
     }
 
+    [Fact]
+    public async Task TimedSpeech_ThatRunsOutOfTimePlaysThePlainClipThroughTheRealAdapter()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 3);
+        await SignInAsync(fixture);
+        var server = new SlowTimingServer();
+        var transport = new ServiceCollection();
+        transport.AddHttpClient(OwnerBoundNativeAiGateway.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => server);
+        using var handlers = transport.BuildServiceProvider();
+        var reachability = new NativeServerReachability();
+        var source = new NativeQuizSpeechSource(
+            fixture.Provider.GetRequiredService<SentenceStudio.Services.IAuthService>(),
+            fixture.Preferences, fixture.UserScope,
+            handlers.GetRequiredService<IHttpMessageHandlerFactory>(),
+            NullLogger<SentenceStudio.Services.Api.SpeechGatewayClient>.Instance,
+            new Uri("https://api.example.invalid/"),
+            reachability: reachability, timedTimeout: TimeSpan.FromMilliseconds(200));
+        var (speech, _, _) = TimedSpeech(fixture, source);
+        var (presenter, _, _) = Create(fixture, realSpeech: speech);
+        using var _ = presenter;
+
+        var state = await Settled(presenter, presenter.OpenAsync(ChooseOwnLaunch(fixture)));
+
+        Assert.True(state.HasAudio);
+        Assert.Equal(NativeShadowingAudioIssue.None, state.AudioIssue);
+        Assert.False(state.HasWords);
+        Assert.False(reachability.IsRecentlyUnreachable);
+        Assert.Equal(1, server.TimedCalls);
+
+        // The next sentence does not wait out the timing again.
+        state = await Settled(presenter, presenter.NextAsync());
+        Assert.True(state.HasAudio);
+        Assert.Equal(1, server.TimedCalls);
+        Assert.Equal(2, server.PlainCalls);
+
+        // A plain request that gets no connection still counts as an unreachable server.
+        server.Down = true;
+        state = await Settled(presenter, presenter.NextAsync());
+        Assert.Equal(NativeShadowingAudioIssue.Offline, state.AudioIssue);
+        Assert.True(reachability.IsRecentlyUnreachable);
+
+        // Play tries again at once when the server is back, inside the unreachable window.
+        server.Down = false;
+        state = await Settled(presenter, presenter.TogglePlaybackAsync());
+        Assert.True(state.HasAudio);
+        Assert.Equal(NativeShadowingAudioIssue.None, state.AudioIssue);
+    }
+
+    /// <summary>Never answers a timed request; answers a plain one at once.</summary>
+    private sealed class SlowTimingServer : HttpMessageHandler
+    {
+        public int TimedCalls;
+        public int PlainCalls;
+        public bool Down { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Down)
+                throw new HttpRequestException("No connection.");
+            if (request.RequestUri!.AbsolutePath.EndsWith("/synthesize-timestamped", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref TimedCalls);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            Interlocked.Increment(ref PlainCalls);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { audioUrl = "data:audio/mpeg;base64,AQIDBA==" })
+            };
+        }
+    }
+
     /// <summary>The speech API: timed answers for the asked text (or <see cref="ForText"/>), plain clips.</summary>
     private sealed class TimedSource : INativeQuizSpeechSource
     {
@@ -707,7 +782,8 @@ public sealed class NativeShadowingPresenterTests
     }
 
     private static (NativeShadowingPresenter Presenter, ScratchShadowingSpeech Speech, ScratchShadowingPlayer Player)
-        Create(NativeSliceFixture fixture, ScratchShadowingAi? ai = null, INativeClipWaveform? waveform = null)
+        Create(NativeSliceFixture fixture, ScratchShadowingAi? ai = null, INativeClipWaveform? waveform = null,
+            INativeShadowingSpeech? realSpeech = null)
     {
         var provider = fixture.Provider;
         var owner = provider.GetRequiredService<NativeActivityOwner>();
@@ -719,7 +795,7 @@ public sealed class NativeShadowingPresenterTests
         var speech = new ScratchShadowingSpeech();
         var player = new ScratchShadowingPlayer();
         var presenter = new NativeShadowingPresenter(owner,
-            provider.GetRequiredService<NativeActivityTimer>(), content, speech, player,
+            provider.GetRequiredService<NativeActivityTimer>(), content, realSpeech ?? speech, player,
             provider.GetRequiredService<NativePendingWrites>(),
             NullLogger<NativeShadowingPresenter>.Instance, waveform)
         {

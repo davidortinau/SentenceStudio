@@ -303,7 +303,7 @@ internal sealed class ShadowingComponent : Component, IActivityPage
             SpokenSeconds(fraction * state.DurationSeconds))
         {
             Dragged = points => DragMarker(start, fraction, points),
-            DragEnded = () => _drag = null,
+            DragEnded = () => _drag.End(start),
             // A screen-reader step goes to the next word edge with timings, else a tenth of a second.
             Adjusted = later => MoveMarker(start, (state.HasWords
                     ? ShadowingSectionRules.StepToWord(fraction, state.Words, start, later, state.DurationSeconds)
@@ -315,10 +315,7 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     private const double MarkerStepSeconds = 0.1;
 
     private double _waveformWidth;
-    // The marker being dragged, its fraction when the drag began, and when the drag last moved.
-    private (bool Start, double Origin, long At)? _drag;
-    // A drag SwiftUI cancels never reports its end; a move after this long starts a new drag.
-    private static readonly long DragIdleTicks = TimeSpan.FromMilliseconds(250).Ticks;
+    private readonly ShadowingMarkerDrag _drag = new();
     private readonly object _dragGate = new();
     private (bool Start, double Fraction)? _dragTarget;
     private bool _dragging;
@@ -327,12 +324,7 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     {
         if (_waveformWidth <= 0)
             return;
-        // The drag reports its distance from where it began, so keep the marker's fraction then.
-        var now = DateTime.UtcNow.Ticks;
-        var origin = _drag is { } drag && drag.Start == start && now - drag.At < DragIdleTicks
-            ? drag.Origin : fraction;
-        _drag = (start, origin, now);
-        MoveMarker(start, origin + points / _waveformWidth);
+        MoveMarker(start, _drag.Move(start, fraction, points / _waveformWidth));
     }
 
     // Drags send many moves; only the newest waits while one is applied, so moves stay in order.

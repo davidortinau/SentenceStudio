@@ -120,6 +120,9 @@ internal sealed class NativeShadowingTimingsFile
 
 public interface INativeShadowingSpeech
 {
+    /// <summary>The learner asked for the audio again: the next fetch reaches the server even right after it did not answer.</summary>
+    void TryServerAgain() { }
+
     /// <summary>
     /// Target-language audio for <paramref name="text"/> with the owner's voice for
     /// <paramref name="language"/>: the owner's cached clip first, else API synthesis
@@ -165,6 +168,8 @@ public sealed class NativeShadowingSpeech(
     IAuthService? auth = null) : INativeShadowingSpeech
 {
     private const int MaxAudioBytes = 8 * 1024 * 1024;
+
+    public void TryServerAgain() => speech?.TryServerAgain();
 
     public Task<NativeSpeechClip> GetAsync(
         string userId, string text, string language, CancellationToken cancellationToken) =>

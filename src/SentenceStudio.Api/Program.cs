@@ -1155,8 +1155,8 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
                     phraseVoice.VoiceId, phraseModel.Id, text, stability, similarityBoost, speed);
                 var phraseClip = await clipCache.GetOrGenerateTimestampedAsync(phraseSpec, provider, cancellationToken);
                 logger.LogInformation(
-                    "synthesize-timestamped: phrase user {UserProfileId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
-                    userProfileId, phraseVoice.VoiceId, phraseClip.Characters.Count, phraseClip.DurationSeconds);
+                    "synthesize-timestamped: phrase voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
+                    phraseVoice.VoiceId, phraseClip.Characters.Count, phraseClip.DurationSeconds);
                 return Results.Ok(new SynthesizeTimestampedResponse
                 {
                     AudioUrl = $"data:audio/mpeg;base64,{Convert.ToBase64String(phraseClip.Audio)}",
@@ -1225,8 +1225,8 @@ app.MapPost("/api/v1/speech/synthesize-timestamped", async (
             var base64 = Convert.ToBase64String(clip.Audio);
 
             logger.LogInformation(
-                "synthesize-timestamped: resource {ResourceId} user {UserProfileId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
-                request.ResourceId, userProfileId, voiceId, clip.Characters.Count, clip.DurationSeconds);
+                "synthesize-timestamped: resource {ResourceId} voice {VoiceId} chars {CharCount} duration {Duration:F2}s",
+                request.ResourceId, voiceId, clip.Characters.Count, clip.DurationSeconds);
 
             return Results.Ok(new SynthesizeTimestampedResponse
             {

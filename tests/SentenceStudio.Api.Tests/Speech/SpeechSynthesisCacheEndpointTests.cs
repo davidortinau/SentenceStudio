@@ -3,8 +3,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SentenceStudio.Api.Speech;
+using SentenceStudio.Api.Tests.Auth;
 using SentenceStudio.Api.Tests.Infrastructure;
 using SentenceStudio.Contracts.Speech;
 using SentenceStudio.Data;
@@ -245,6 +248,31 @@ public sealed class SpeechSynthesisCacheEndpointTests : IClassFixture<SpeechCach
             "a phrase must sound as it does from /synthesize");
         spec.Should().Be(SpeechClipSpec.ForTimestampedPhrase(spec.VoiceId, spec.ModelId, text, 0.75f, 0.75f, 1.0f));
         _factory.Store.Blobs.Single().Key.Should().StartWith("speech-cache/v1/synthesize-timestamped/");
+    }
+
+    [Fact]
+    public async Task Timestamped_phrase_logs_neither_the_caller_nor_the_phrase()
+    {
+        var logs = new AuthLogRecorder();
+        using var factory = _factory.WithWebHostBuilder(host =>
+            host.ConfigureLogging(logging => logging.AddProvider(logs)));
+        var caller = $"speech-log-{Guid.NewGuid():N}";
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", TestJwtGenerator.GenerateToken(userProfileId: caller));
+        var text = UniqueText();
+
+        var response = await client.PostAsJsonAsync("/api/v1/speech/synthesize-timestamped",
+            new SynthesizeTimestampedRequest { Text = text });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var entries = logs.Entries.Where(entry => entry.Category == "SpeechEndpoints").ToList();
+        entries.Should().Contain(entry => entry.Message.Contains("synthesize-timestamped: phrase"));
+        foreach (var (name, surface) in entries.SelectMany(entry => entry.Surfaces()))
+        {
+            surface.Should().NotContain(caller, name);
+            surface.Should().NotContain(text, name);
+        }
     }
 
     [Fact]

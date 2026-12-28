@@ -50,7 +50,9 @@ sentences with the written target form always visible):
 No toggle hides the target text; audio is always the target sentence. Section and Loop
 (off by default, Loop off every time the activity opens) change only which part of the
 target audio repeats: the learner hears a part of the sentence until they can say it,
-then the whole sentence (docs/shadowing-section-loop.md).
+then the whole sentence (docs/shadowing-section-loop.md). The Section, Loop and word-tap
+steps (N8 to N20) are for iOS only until Android and the web have those controls; N1 to N7
+are for every client.
 
 | Step | Action | Verify |
 |------|--------|--------|
@@ -71,6 +73,9 @@ then the whole sentence (docs/shadowing-section-loop.md).
 | N15 | Next | section cleared; Loop and the pause stay |
 | N16 | VoiceOver on `section-start` | "Section start, 2.4 seconds", adjustable by 0.1 s |
 | N17 | Korean | Section 구간, Loop 반복, the chip 1초 |
+| N18 | Tap a word (`native.shadowing.word.<n>`), Section off | the playhead goes just before the word; play state stays; while playing, the spoken word takes the accent color |
+| N19 | Section on: tap a word, a second, a third | the first word; the span of both (either order); starts over at the third |
+| N20 | Open a sentence whose timings the server cannot give | plain target text, no word buttons; audio plays and markers still drag |
 
 ## 2. Minimal Pairs (`/minimal-pairs/session/{id}`)
 
