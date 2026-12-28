@@ -181,6 +181,28 @@ public static class NativeShadowingWaveform
             : null;
 
     /// <summary>
+    /// The touch area of the A or B marker on bars <paramref name="barsWidth"/> wide that begin
+    /// <paramref name="inset"/> inside their container: its left edge and width there, and where
+    /// its line is inside it. The area stays in the container, and two close markers' areas meet
+    /// halfway between them.
+    /// </summary>
+    public static (float Left, float Width, float Line) MarkerArea(
+        double start, double end, bool isStart, float barsWidth, float inset, float width)
+    {
+        var at = inset + (float)(isStart ? start : end) * barsWidth;
+        var middle = inset + (float)((start + end) / 2) * barsWidth;
+        var right = barsWidth + 2 * inset;
+        var left = isStart
+            ? Math.Max(0, Math.Min(at - width / 2, middle - width))
+            : Math.Max(at - width / 2, middle);
+        var edge = isStart ? Math.Min(left + width, middle) : Math.Min(left + width, right);
+        // At the container's edge the area grows inward instead, up to the halfway line.
+        if (!isStart)
+            left = Math.Max(middle, Math.Min(left, edge - width));
+        return (left, Math.Max(0, edge - left), at - left);
+    }
+
+    /// <summary>
     /// Screen-reader steps between the two ends of the clip: a tenth of the clip for each
     /// adjustment, as the iOS screen steps it.
     /// </summary>

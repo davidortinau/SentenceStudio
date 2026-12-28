@@ -15,7 +15,8 @@ public sealed class AndroidShadowingSeekTests
     {
         var screen = Screen();
         Assert.Contains(".DetectTapGestures(", screen);
-        Assert.Contains("presenter.SeekAsync(", screen);
+        // With a section the same touch moves a marker, so the presenter decides.
+        Assert.Contains("presenter.TapWaveformAsync(", screen);
         Assert.Contains("NativeShadowingAccess.Seek", screen);
         // Offsets are pixels and the layout width is dp: the fraction needs the density.
         Assert.Contains("DisplayMetrics?.Density", screen);
@@ -40,6 +41,19 @@ public sealed class AndroidShadowingSeekTests
     public void TheSentenceHasALineHeightForItsSize()
     {
         var screen = Screen();
-        Assert.Matches(@"TestTag\(NativeShadowingAccess\.Target\),[^}]*FontSize = new Sp\(30\),\s*//[^\n]*\n\s*LineHeight = new Sp\(40\),", screen);
+        Assert.Matches(@"FontSize = new Sp\(30\),(\s*//[^\n]*\n)+\s*LineHeight = new Sp\(48\),", screen);
+    }
+
+    [Fact]
+    public void WordsMarkersAndControlsAreNamedAdjustableAndHaveStableIds()
+    {
+        var screen = Screen();
+        foreach (var id in new[] { "Word(index)", "SectionStart", "SectionEnd", "Section,", "Loop,", "LoopPause", "Controls" })
+            Assert.Contains("NativeShadowingAccess." + id, screen);
+        Assert.Contains("presenter.TapWordAsync(index, token)", screen);
+        Assert.Contains("AdjustShadowingMarker(start, at)", screen);
+        // A cancelled drag ends too, and a new one never starts from the last one's distance.
+        Assert.Contains("onDragStart: _ => EndShadowingMarkerDrag(start)", screen);
+        Assert.Contains("onDragCancel: () => EndShadowingMarkerDrag(start)", screen);
     }
 }
