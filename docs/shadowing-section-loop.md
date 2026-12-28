@@ -12,7 +12,7 @@ and what is left.
    Duotopia.
 2. Phase 1 on the Android head and the shared Razor page (web and MAUI).
 3. Phase 2, word timings: built for iOS on this branch (commit 564834ba); the API change needs a
-   production deploy before Duotopia's production app can use it. Android and the Razor page follow.
+   production deploy (done 2026-12-27, `api--0000060`). Android follows below; the Razor page is left.
 
 ## Where it lives
 
@@ -137,9 +137,35 @@ markers' accessibility adjust, a clip under 0.6 s, timings that do not spell the
 seek or marker move during the wait (a seek plays on, a marker move stops); Android emulator, play, completion, seek, speed, cache, failure, retry, Back; both in English and Korean.
 With the server silent an uncached sentence takes 40 s (30 timed, 10 plain) to say so.
 
+## Android (Compose)
+
+The same presenter, rules and automation IDs as iOS (`AndroidSliceShell.Shadowing.Compose.cs`).
+What both heads say and how a marker steps moved to `NativeShadowingControls`; marker moves go
+through `NativeShadowingMarkerMoves` on both.
+
+- The sentence is a `FlowRow` of words, centered as a block, laid out the same with and without
+  timings, so nothing moves when the clip arrives. It now wraps between words.
+- The bars are the clip's own (the shared decoder), in the tertiary text color.
+- Section, Loop and the pause chip sit on their own row under the times and wrap. The footer
+  wraps too: at large text sizes Next was cut off.
+- Each marker has a 48 dp area; two close markers' areas meet halfway (`MarkerArea`). They drag
+  sideways only, so a vertical swipe on one scrolls the page.
+
+What ran (2026-12-27), session stack with real speech, Android emulator:
+
+- Debug: steps N8 to N20, a held drag, a vertical swipe on a marker (landscape), light theme,
+  text at 1.8 and 2.0, Korean, a clip without timings.
+- The markers' adjust through Android's own `ACTION_SET_PROGRESS` (what TalkBack sends), by a
+  shell tool; TalkBack itself was not run.
+- Release with R8, in a throwaway worktree that allowed HTTP to the stack: word taps, section,
+  marker drag, loop, play, adjust.
+- iOS again after the shared move: words, drags, adjust, limits, loop.
+
+Release found a crash that was on `main` already: R8 removed `FontWeight.Normal`, which the Study
+board draws, so a Release build closed right after sign-in. The keep rule is added, and
+`EveryComposeCompanionValueTheHeadUsesHasAKeepRule` fails for the next one.
+
 ## Not done yet
 
-- Android Compose screen and the Razor page (step 2).
-- Phase 2 on production: deploy the API (the native app falls back to untimed clips until then).
-- Phase 2 on Android and the Razor page.
+- The Razor page (web and MAUI): sections, loop, word taps.
 - The library change (`drag-gesture`) is a local package; it is not pushed or merged upstream.

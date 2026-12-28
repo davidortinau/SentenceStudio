@@ -51,8 +51,8 @@ No toggle hides the target text; audio is always the target sentence. Section an
 (off by default, Loop off every time the activity opens) change only which part of the
 target audio repeats: the learner hears a part of the sentence until they can say it,
 then the whole sentence (docs/shadowing-section-loop.md). The Section, Loop and word-tap
-steps (N8 to N20) are for iOS only until Android and the web have those controls; N1 to N7
-are for every client.
+steps (N8 to N20) are for iOS and Android until the web has those controls; N1 to N7 are for
+every client.
 
 | Step | Action | Verify |
 |------|--------|--------|
