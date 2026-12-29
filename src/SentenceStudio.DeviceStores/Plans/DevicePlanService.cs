@@ -80,14 +80,14 @@ public sealed class DevicePlanService(
 
             var existing = await TodayInAsync(connection, transaction, owner, localDate, ct).ConfigureAwait(false);
             requireOwner();
-            if (existing is not null)
+            if (existing is { Items.Count: > 0 })
                 return (existing, false);
 
             // Older clients can leave active completion rows without their DailyPlan parent.
             // Archive-only days and Choose My Own ("adhoc-") rows are safe to generate over; only
             // this language's rows count (item IDs carry the language).
             var language = await LanguageInAsync(connection, transaction, owner, ct).ConfigureAwait(false);
-            if (await connection.ExistsAsync(transaction,
+            if (existing is null && await connection.ExistsAsync(transaction,
                     """
                     SELECT 1 FROM "DailyPlanCompletion"
                     WHERE "UserProfileId" = @owner AND "Date" = @date AND "Language" IS @language

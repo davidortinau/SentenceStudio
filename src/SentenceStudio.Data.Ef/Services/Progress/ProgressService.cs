@@ -254,7 +254,9 @@ public class ProgressService : IProgressService
         var today = ResolveTodayKey();
 
         var existingPlan = await GetCachedPlanAsync(today, ct);
-        if (existingPlan != null)
+        // A plan with nothing to show is generated again: the new steps join its row and any step
+        // this build does not know, and a failure leaves both as they were.
+        if (existingPlan is { Items.Count: > 0 })
             return existingPlan;
 
         // Single-flight per user — without this gate, two concurrent cache-misses
@@ -272,7 +274,7 @@ public class ProgressService : IProgressService
         {
             // Double-check after acquiring the gate: another caller may have just produced it.
             existingPlan = await GetCachedPlanAsync(today, ct);
-            if (existingPlan != null)
+            if (existingPlan is { Items.Count: > 0 })
                 return existingPlan;
 
             _logger.LogDebug("Generating new plan with LLM...");

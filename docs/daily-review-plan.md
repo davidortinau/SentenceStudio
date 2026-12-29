@@ -1,8 +1,8 @@
 # Daily Review: implementation plan
 
-For the coding agent working in `davidortinau/SentenceStudio`. Written 2026-12-28 against `b5b5388`. You have not seen the discussion behind this, so everything you need is here. `AGENTS.md` still governs: this plan adds to it and never overrides it.
+Written 2026-12-28 against `b5b5388`. This describes what Daily Review is, what was decided and how it is built.
 
-**What you are building.** Daily Review is a new first step in the daily plan. It brings back the words the Captain missed in the previous plan, gives one of them a focused turn, and repeats each on later days until it holds. Nothing in it is scored.
+**What it is.** Daily Review is a new first step in the daily plan. It brings back the words the Captain missed in the previous plan, gives one of them a focused turn, and repeats each on later days until it holds. Nothing in it is scored.
 
 **Build order.** The iPhone Duo comes first, because it is the Captain's main device. Then phone, web, tablet and desktop. Each milestone below ships on every client before the next one starts.
 
@@ -31,7 +31,8 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
 
 8. **What happens to a step a build does not know.** It is left out of the items, the totals and Sam's
    view. Opening the app never changes the plan. Adjusting it (Regenerate in the native apps, a change
-   through Sam, an undo) keeps the hidden step; clearing the day's plan clears all of it.
+   through Sam, an undo) keeps the hidden step; clearing the day's plan, which Regenerate does on the web and MAUI, clears all of it. Generate on a day
+   with nothing to show adds steps beside the hidden ones.
 
 ## Status
 
@@ -50,7 +51,7 @@ To settle in milestone 3: the web's first load in the evening made a plan for th
 it knew the browser's time zone. Daily Review picks its words from "the latest finished day", so the web
 must know the learner's day before it makes a plan.
 
-## 1. Settled, do not reopen
+## 1. What the Captain approved
 
 The Captain approved the research, the approach and the prototype on 2026-12-28.
 
