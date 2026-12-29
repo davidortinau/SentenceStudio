@@ -60,7 +60,7 @@ public static class PlanDayRules
 
         foreach (var activity in skeleton.Activities)
         {
-            if (!Enum.TryParse<PlanActivityType>(activity.ActivityType, ignoreCase: false, out var activityType))
+            if (!PlanStepTypes.TryRead(activity.ActivityType, out var activityType))
             {
                 logger.LogWarning(
                     "Skipping unknown activity type '{ActivityType}' returned by generator.",

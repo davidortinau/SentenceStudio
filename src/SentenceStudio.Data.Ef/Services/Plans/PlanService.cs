@@ -939,7 +939,7 @@ public sealed class PlanService : IPlanService
 
         var completions = await LoadCompletionsAsync(userId, dateKey, language, tracked: false, ct).ConfigureAwait(false);
         var resource = completions
-            .Where(c => !string.IsNullOrWhiteSpace(c.ResourceId))
+            .Where(c => !string.IsNullOrWhiteSpace(c.ResourceId) && PlanStepTypes.IsKnown(c.ActivityType))
             .GroupBy(c => c.ResourceId!, StringComparer.Ordinal)
             .OrderByDescending(g => g.Count())
             .ThenBy(g => g.Min(c => c.Priority))
