@@ -168,7 +168,8 @@ public static class PlanDayRules
         }
 
         var newIdSet = new HashSet<string>(projected.Select(item => item.PlanItemId), StringComparer.Ordinal);
-        foreach (var stale in existing.Where(row => !newIdSet.Contains(row.PlanItemId)))
+        foreach (var stale in existing.Where(row =>
+            !newIdSet.Contains(row.PlanItemId) && PlanStepTypes.IsKnown(row.ActivityType)))
         {
             stale.IsArchived = true;
             stale.UpdatedAt = nowUtc;

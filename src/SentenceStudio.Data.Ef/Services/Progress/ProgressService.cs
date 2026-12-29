@@ -346,6 +346,13 @@ public class ProgressService : IProgressService
                 PlanLanguageRules.Normalize((await _userProfileRepo.GetAsync())?.TargetLanguage)
             );
 
+            foreach (var skipped in llmResponse.Activities.Where(a => !PlanStepTypes.IsKnown(a.ActivityType)
+                         && a.ActivityType != "Warmup"))
+                _logger.LogWarning("Skipping unknown activity type '{ActivityType}' returned by generator.",
+                    skipped.ActivityType);
+            if (plan.Items.Count == 0)
+                return await GenerateFallbackPlanAsync(today, ct);
+
             // NumberDrill telemetry (Phase 2)
             var numberDrillItem = plan.Items.FirstOrDefault(i => i.ActivityType == PlanActivityType.NumberDrill);
             if (numberDrillItem != null)
@@ -620,7 +627,7 @@ public class ProgressService : IProgressService
 
         if (plan is not null)
             db.DailyPlans.Remove(plan);
-        foreach (var completion in activeCompletions)
+        foreach (var completion in activeCompletions.Where(c => PlanStepTypes.IsKnown(c.ActivityType)))
         {
             completion.IsArchived = true;
             completion.UpdatedAt = DateTime.UtcNow;
@@ -1892,14 +1899,15 @@ public class ProgressService : IProgressService
         // history. Ad-hoc sessions are independent and stay untouched.
         var currentPlanItemIds = plan.Items.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
         // Only this language's plan: another language's plan for the day is not displaced.
-        var staleRows = await db.DailyPlanCompletions
+        var staleRows = (await db.DailyPlanCompletions
             .Where(c => c.Date == plan.GeneratedForDate.Date
                 && c.UserProfileId == userProfile.Id
                 && c.Language == language
                 && !c.IsArchived
                 && !c.PlanItemId.StartsWith("adhoc-")
                 && !currentPlanItemIds.Contains(c.PlanItemId))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType)).ToList();
         if (staleRows.Count > 0)
         {
             foreach (var row in staleRows)
@@ -2079,6 +2087,10 @@ public class ProgressService : IProgressService
             planItems.Add(planItem);
             _logger.LogDebug("  Reconstructed: {TitleKey} ({Spent}/{Estimated} min) -> {Route}", completion.TitleKey, completion.MinutesSpent, completion.EstimatedMinutes, route);
         }
+
+        // Only steps this build does not know: there is no plan to show, and a new one goes beside them.
+        if (planItems.Count == 0)
+            return null;
 
         // Calculate overall plan statistics
         var totalMinutesSpent = planItems.Sum(i => i.MinutesSpent);

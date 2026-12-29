@@ -292,7 +292,7 @@ public sealed class PlanService : IPlanService
         {
             _db.DailyPlans.Remove(plan);
         }
-        foreach (var completion in completions)
+        foreach (var completion in completions.Where(c => PlanStepTypes.IsKnown(c.ActivityType)))
         {
             completion.IsArchived = true;
             completion.UpdatedAt = _dateContext.UtcNow;
@@ -495,7 +495,7 @@ public sealed class PlanService : IPlanService
             return (PlanRevisionResult.NoWrite(outcome, before, request.OperationKey, preview.ValidationErrors), false);
         }
 
-        var preserved = existing.Where(c => c.IsCompleted || c.MinutesSpent > 0).ToList();
+        var preserved = existing.Where(c => PlanRevisionPreview.IsPreserved(ToSnapshotItem(c))).ToList();
         var preservedIds = new HashSet<string>(preserved.Select(c => c.PlanItemId), StringComparer.Ordinal);
         var maxPreservedPriority = preserved.Count == 0 ? 0 : preserved.Max(c => c.Priority);
 
@@ -692,8 +692,8 @@ public sealed class PlanService : IPlanService
         foreach (var row in existing)
         {
             // Completed and started work is never touched by an undo, even
-            // when the target snapshot predates it.
-            if (row.IsCompleted || row.MinutesSpent > 0)
+            // when the target snapshot predates it; nor is a newer build's step.
+            if (PlanRevisionPreview.IsPreserved(ToSnapshotItem(row)))
             {
                 continue;
             }

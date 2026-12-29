@@ -81,7 +81,7 @@ public sealed class CoachPlanProjection
             PlanVersion = snapshot.Version,
             Items = items,
             AppliedConstraints = appliedConstraints,
-            EstimatedTotalMinutes = items.Sum(i => i.EstimatedMinutes),
+            EstimatedTotalMinutes = snapshot.TotalEstimatedMinutes,
             CompletedCount = completed,
             TotalCount = total,
             CompletionPercentage = total == 0 ? 0 : Math.Round(completed * 100d / total, 2),
@@ -157,8 +157,8 @@ public sealed class CoachPlanProjection
             AdjustedItemCount = adjusted,
             PreservedCompletedItemCount = preservedCompleted,
             PreservedInProgressItemCount = preservedInProgress,
-            EstimatedMinutesBefore = Known(before).Sum(i => i.EstimatedMinutes),
-            EstimatedMinutesAfter = Known(after).Sum(i => i.EstimatedMinutes)
+            EstimatedMinutesBefore = before.TotalEstimatedMinutes,
+            EstimatedMinutesAfter = after.TotalEstimatedMinutes
         };
     }
 

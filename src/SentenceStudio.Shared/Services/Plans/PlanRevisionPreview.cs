@@ -30,13 +30,13 @@ namespace SentenceStudio.Services.Plans;
 public static class PlanRevisionPreview
 {
     /// <summary>
-    /// True when the learner has invested something in this item, which means a revision must
-    /// leave it exactly as it is.
+    /// True when the learner has invested something in this item, or a newer build made it
+    /// (<see cref="PlanStepTypes"/>), which means a revision must leave it exactly as it is.
     /// </summary>
     public static bool IsPreserved(PlanSnapshotItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.IsCompleted || item.MinutesSpent > 0;
+        return item.IsCompleted || item.MinutesSpent > 0 || !PlanStepTypes.IsKnown(item.ActivityType);
     }
 
     /// <summary>
