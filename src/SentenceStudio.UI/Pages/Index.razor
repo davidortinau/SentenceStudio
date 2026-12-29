@@ -859,6 +859,10 @@ else
         StudyBoardRules.Tile(StudyBoardRules.TileRoute(step.Activity)) is { } tile
             ? Localize[tile.LabelKey] : PlanActivityPresentation.Label(Localize, step.Activity);
 
+    // A date context keeps the day it was made on, and the page can stay open past midnight.
+    private SentenceStudio.Services.Plans.IPlanDateContext DayNow() =>
+        Services.GetRequiredService<SentenceStudio.Services.Plans.IPlanDateContext>();
+
     // Read after the plan, since a finished plan is what offers the quick pass. A failure leaves the
     // lines out; the rest of the board still shows.
     private async Task LoadDailyReviewAsync(string owner)
@@ -868,7 +872,7 @@ else
             return;
         try
         {
-            var day = await DailyReviews.ReadDayAsync(owner, DateContext);
+            var day = await DailyReviews.ReadDayAsync(owner, DayNow());
             var minutes = (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied?.SessionMinutes ?? 0;
             if (ResolveActiveProfileId() == owner)
                 (dailyReview, sessionMinutes) = (day, minutes);
@@ -884,7 +888,7 @@ else
     /// <summary>"Not today": the quick pass is not offered again until tomorrow.</summary>
     private Task DeclineQuickPassAsync() => ChangeReviewAsync(async owner =>
     {
-        var pass = new DailyReviewRunner(DailyReviews, ReviewHelp, DateContext, owner, DailyReviewMode.QuickPass);
+        var pass = new DailyReviewRunner(DailyReviews, ReviewHelp, DayNow(), owner, DailyReviewMode.QuickPass);
         if (await pass.LoadAsync() && await pass.DeclineQuickPassAsync())
             return true;
         Logger.LogError(pass.SaveFailure, "The quick pass could not be put off.");

@@ -131,6 +131,37 @@ public sealed class DailyReviewPageTests
     }
 
     [Fact]
+    public async Task ASentenceTheGraderFindsNoWordIn_IsSentBackOnce_ThenCounts()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        var word = Runner(page).Session!.Current!.Answers[0];
+        await TypeAsync(fixture, id, word);
+        await ClickAsync(fixture, id, "daily-review-next");
+        _help.Grade = new(false, null, null, WordMissing: true);
+
+        await TypeAsync(fixture, id, word + " 좋아요");
+        Shows(fixture, id, Text["DailyReview_NotInThereBody"]);
+        Attribute(fixture, id, "daily-review-input", "value").Should().Be(word + " 좋아요");
+        await TypeAsync(fixture, id, word + " 좋아요");
+
+        Shows(fixture, id, Format("DailyReview_NotUsedRight", word));
+    }
+
+    [Fact]
+    public async Task OpeningAndLeaving_WritesNoSession()
+    {
+        await using var fixture = await CreateAsync();
+        var (_, page) = await OpenAsync(fixture);
+
+        await fixture.Renderer.InvokeAsync(page, "GoBackAsync");
+
+        (await fixture.RowsAsync<ActivitySession>()).Should().BeEmpty();
+        fixture.Navigation.Visited.Should().Equal("/");
+    }
+
+    [Fact]
     public async Task Back_WorksWhileASentenceIsGraded_AndTheStepIsThereAgain()
     {
         await using var fixture = await CreateAsync();

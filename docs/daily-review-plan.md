@@ -41,6 +41,27 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
   each showed the other three steps and their 20 minutes. On Android, Regenerate replaced a step and
   kept the hidden one, and the quiz opened from the plan.
 
+- Milestones 2 to 6: built for iPhone and iPad, not released. The learning review is in
+  `docs/daily-review-learning.md`. What ran (2026-12-28), isolated stacks: whole sessions, the word swap,
+  Conjugation, the quick pass and the longer study time on an iPhone Duo simulator (closed) and an iPad
+  simulator (two columns, Korean); one session with the real model grading sentences and writing a phrase,
+  and real speech. After a session no score, attempt count or review date had changed.
+  Not seen: the opened and partly folded Duo (the simulator needs Device Hub, which needs the Accessibility
+  permission) and recording (this Mac has no microphone; the message for that case was seen).
+
+More that was decided while building:
+
+- **A step is finished when its words are**, on whichever client and from wherever it was opened: saving a
+  finished session completes the day's step. Like every step it is also marked done when its minutes are used up.
+- **Steps past the study time** keep the plan order from 100 on (`PlanStepTypes.FirstExtraPriority`), are in no
+  total and never "next". The offer is the shortest longer time that would plan one more step, for the
+  language being studied only.
+- **A grade that did not find the word is no verdict**, because the quiz's check does not know every form.
+- **Conjugation saves nothing but its minutes.** It leaves out words that are coming back.
+- **"Due Words"** is the title of newly made lists. Lists already stored keep "Daily Review" until this runs
+  on the server, with the Captain's go:
+  `update "LearningResource" set "Title"='Due Words', "UpdatedAt"=now() where "IsSmartResource" and "SmartResourceType"='DailyReview' and "Title"='Daily Review';`
+
 Known limits of an older build, left as they are:
 
 - A day holding only steps it does not know says the plan could not be made. Regenerate adds steps.

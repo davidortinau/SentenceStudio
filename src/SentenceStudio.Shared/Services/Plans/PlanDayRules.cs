@@ -85,7 +85,7 @@ public static class PlanDayRules
                 activity.ResourceId,
                 activity.SkillId,
                 activity.EstimatedMinutes,
-                priorityOffset + activity.Priority));
+                PlanStepTypes.Behind(priorityOffset, activity.Priority)));
         }
 
         return items;

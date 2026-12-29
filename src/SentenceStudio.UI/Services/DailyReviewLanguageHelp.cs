@@ -29,7 +29,7 @@ public sealed class DailyReviewLanguageHelp(
             TargetUsedForm = analysis?.UsedForm,
             HasVerifiedTargetUse = analysis is not null
                 && VocabQuizSentenceUsagePolicy.HasVerifiedTargetUse(sentence, word, targetLanguage, analysis.UsedForm),
-        });
+        }, word.TargetLanguageTerm ?? string.Empty);
     }
 
     public async Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) =>

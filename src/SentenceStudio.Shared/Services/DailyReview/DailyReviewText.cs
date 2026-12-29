@@ -96,7 +96,7 @@ public sealed class DailyReviewText(Func<string, string> text)
         {
             case DailyReviewVerdict.None: return null;
             case DailyReviewVerdict.NotJudged:
-                return new(Format("DailyReview_NotGraded", step.Word), this["DailyReview_NotGradedBody"], true, answer.Model);
+                return new(this["DailyReview_NotGraded"], this["DailyReview_NotGradedBody"], true, answer.Model);
             case DailyReviewVerdict.Right:
                 return step.Kind switch
                 {

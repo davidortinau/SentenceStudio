@@ -333,7 +333,7 @@
                 </span>
                 @MarkView(mark)
             </div>
-            : @<button type="button" class="daily-review-option" data-testid="@testId" @onclick="() => ApplyAsync(step.Id, session => session.Choose(index, Elapsed, DateContext.UtcNow))">
+            : @<button type="button" class="daily-review-option" data-testid="@testId" @onclick="() => ApplyAsync(step.Id, session => session.Choose(index, Elapsed, runner!.UtcNow))">
                 <span class="fw-semibold" lang="@language">@option.Text</span>
             </button>;
     }
@@ -443,12 +443,12 @@
         else
         {
             <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-dont-know" disabled="@isGrading"
-                    @onclick="() => ApplyAsync(step.Id, current => current.DontKnow(Elapsed, DateContext.UtcNow))">@Localize["DailyReview_DontKnow"]</button>
+                    @onclick="() => ApplyAsync(step.Id, current => current.DontKnow(Elapsed, runner!.UtcNow))">@Localize["DailyReview_DontKnow"]</button>
         }
         if (step.Kind == DailyReviewStepKind.SpotForms)
         {
             <button type="button" class="btn btn-ss-primary" data-testid="daily-review-check" disabled="@Answer.Chosen.IsEmpty"
-                    @onclick="() => ApplyAsync(step.Id, current => current.CheckForms(Elapsed, DateContext.UtcNow))">@Localize["DailyReview_Check"]</button>
+                    @onclick="() => ApplyAsync(step.Id, current => current.CheckForms(Elapsed, runner!.UtcNow))">@Localize["DailyReview_Check"]</button>
         }
         else if (Types)
         {
@@ -814,7 +814,7 @@
         {
             if (!CanAct(stepId))
                 return;
-            await runner!.ApplyAsync(_ => true, CancellationToken.None);
+            await runner!.KeepAsync(CancellationToken.None);
             LogUnsaved();
         }
         finally
@@ -839,7 +839,7 @@
         CancelDraftSave();
         if (step.Kind != DailyReviewStepKind.Sentence)
         {
-            await ApplyAsync(stepId, session => session.Type(session.Answer.Draft, Elapsed, DateContext.UtcNow));
+            await ApplyAsync(stepId, session => session.Type(session.Answer.Draft, Elapsed, runner!.UtcNow));
             return;
         }
         if (IsAnswered || !CanAct(stepId))
@@ -868,7 +868,10 @@
             }
         }
         isGrading = false;
-        if (leaving)
+        if (leaving || Step?.Id != stepId)
+            return;
+        notInThere = active.SendsBack(grade, sentence);
+        if (notInThere)
             return;
         if (grade.UsedRight is null)
             Logger.LogWarning(active.GradeFailure, "A Daily Review sentence could not be graded.");
@@ -1175,10 +1178,9 @@
         {
             try
             {
-                if (runner is { Session: { } session } && Owned)
+                if (runner is not null && Owned)
                 {
-                    if (session.Current is null || !await runner.ApplyAsync(_ => true, CancellationToken.None))
-                        await runner.RetryAsync(CancellationToken.None);
+                    await runner.KeepAsync(CancellationToken.None);
                     LogUnsaved();
                     saved = !runner.HasUnsaved;
                 }

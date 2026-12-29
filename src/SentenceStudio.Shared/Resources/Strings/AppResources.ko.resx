@@ -8701,7 +8701,7 @@
     <value>어떤 형태로든 단어를 넣고 다시 확인하세요.</value>
   </data>
   <data name="DailyReview_NotGraded" xml:space="preserve">
-    <value>문장에 {0}이(가) 들어 있어요</value>
+    <value>이번에는 채점하지 못했어요</value>
   </data>
   <data name="DailyReview_NotGradedBody" xml:space="preserve">
     <value>지금은 채점할 수 없어서 맞고 틀림을 세지 않아요.</value>
