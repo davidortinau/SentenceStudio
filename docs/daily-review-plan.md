@@ -57,6 +57,15 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
   is whole in the upper half, because the keyboard covers the lower one; TalkBack does not announce feedback,
   because the Compose package has no live region.
 
+- Web and MAUI: built, not released. What ran (2026-12-28), isolated stack with stand-in AI and no speech: whole
+  sessions, Conjugation, the quick pass, "Not today", the longer study time, a reload in the middle of a typed
+  answer, light and dark, Korean, 360 to 1900 pixels wide; and a whole session in the MAUI iOS app on a
+  simulator, synced and unscored. Not seen: a real voice recorded in MAUI, MAUI on Android, Mac or Windows,
+  a screen reader. On the web a recording never leaves the browser.
+  Two things there reach further: the web app's `Permissions-Policy` now allows its own pages the microphone,
+  and a learner whose time zone is not known yet waits for the browser's before a plan is made, which settles
+  the evening problem below.
+
 More that was decided while building:
 
 - **A step is finished when its words are**, on whichever client and from wherever it was opened: saving a
