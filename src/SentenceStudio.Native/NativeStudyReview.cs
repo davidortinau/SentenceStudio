@@ -7,16 +7,17 @@ namespace SentenceStudio.Native;
 
 /// <summary>
 /// What the Study screen knows about Daily Review: the day's words and session, and the study time
-/// that decides what is past the plan's length.
+/// that decides what is past the plan's length. A date context keeps the day it was made on and the
+/// Study screen lives as long as the app, so every read takes a new one.
 /// </summary>
-public sealed class NativeStudyReview(IDailyReviewStore store, IPlanDateContext date, IUserProfileWriteStore profiles)
+public sealed class NativeStudyReview(IDailyReviewStore store, Func<IPlanDateContext> date, IUserProfileWriteStore profiles)
 {
     public Task<DailyReviewDay?> ReadAsync(string owner, CancellationToken cancellationToken) =>
-        store.ReadDayAsync(owner, date, cancellationToken);
+        store.ReadDayAsync(owner, date(), cancellationToken);
 
     public async Task<bool> DeclineQuickPassAsync(string owner, CancellationToken cancellationToken)
     {
-        var runner = new DailyReviewRunner(store, NoLanguageHelp.Instance, date, owner, DailyReviewMode.QuickPass);
+        var runner = new DailyReviewRunner(store, NoLanguageHelp.Instance, date(), owner, DailyReviewMode.QuickPass);
         return await runner.LoadAsync(cancellationToken) && await runner.DeclineQuickPassAsync(cancellationToken);
     }
 

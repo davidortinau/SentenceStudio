@@ -92,7 +92,8 @@ public sealed class NativeDailyReviewPresenterTests
             Assert.Empty(_help.Graded);
             presenter.SetDraft("매일 음악을 들어요.");
             var grading = presenter.CheckAsync();
-            Assert.True(presenter.State.IsGrading);
+            // The check waits its turn behind a phrase that may still be arriving.
+            await WaitAsync(presenter, state => state.IsGrading);
             Assert.False(presenter.State.CanGoOn);
 
             var left = await presenter.ExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -243,6 +244,17 @@ public sealed class NativeDailyReviewPresenterTests
     }
 
     [Fact]
+    public async Task TheStudyScreenReadsTheDayItIsNow_NotTheDayTheAppWasOpened()
+    {
+        var now = new DateTime(2030, 3, 10, 23, 0, 0, DateTimeKind.Utc);
+        var review = new NativeStudyReview(_store, () => new PlanDateContext(TimeZoneInfo.Utc, () => now), null!);
+        await review.ReadAsync(A, default);
+        now = now.AddHours(2);
+        await review.ReadAsync(A, default);
+        Assert.Equal([new DateOnly(2030, 3, 10), new DateOnly(2030, 3, 11)], _store.Days);
+    }
+
+    [Fact]
     public void ARecordingIsAWavFileOfTheSamplesTaken()
     {
         var wav = NativeDailyReviewPresenter.Wav([1, 2, 3, 4]);
@@ -265,9 +277,11 @@ public sealed class NativeDailyReviewPresenterTests
         public bool ReadFails { get; set; }
         public bool Empty { get; set; }
         public List<DailyReviewSave> Saved { get; } = [];
+        public List<DateOnly> Days { get; } = [];
 
         public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default)
         {
+            Days.Add(date.UserLocalDate);
             if (ReadFails)
                 throw new InvalidOperationException("unreadable");
             DailyReviewWordInfo listen = new("listen", "듣다", "to listen", "verb", Misses: 2);

@@ -61,7 +61,7 @@ internal static class DailyReviewSteps
             {
                 Rows = [.. new[] { KoreanForm.PolitePresent, KoreanForm.If, KoreanForm.And, KoreanForm.ModifierPresent }
                     .Select(form => KoreanFormRules.Make(read, form)).OfType<string>()
-                    .Select(text => new DailyReviewFormRow(text, !text.StartsWith(read.Leading + read.Stem, StringComparison.Ordinal)))],
+                    .Select(text => new DailyReviewFormRow(text, !KoreanFormRules.KeepsStem(read, text)))],
             };
         if (Spot(material, read, step) is { } spot)
             yield return spot;

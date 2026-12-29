@@ -123,4 +123,18 @@ public sealed class DeterministicPlanBuilderDailyReviewTests : IClassFixture<Pla
         var quiz = new StudyPlanStep("d", PlanActivityType.VocabularyReview, 12, 0, false, IsExtra: true);
         StudyBoardRules.Upgrade([.. steps, quiz], 20, [20, 30, 45]).Should().Be((quiz, 30), "the quiz takes what is left");
     }
+
+    [Fact]
+    public void AnExtraStepTheLearnerDidDoesNotPushTheNextPlanPastTheStudyTime()
+    {
+        PlanSnapshotItem Item(string id, int priority, int spent = 0) => new() { PlanItemId = id, ActivityType = "Reading", Priority = priority, EstimatedMinutes = 10, MinutesSpent = spent };
+        var day = new DateOnly(2030, 3, 10);
+        var merged = PlanRevisionPreview.Merge(
+            PlanSnapshot.FromItems(day, [Item("done", 1, spent: 10), Item("extra", 100, spent: 2)]),
+            PlanSnapshot.FromItems(day, [Item("new", 1), Item("new-extra", 100)]));
+
+        merged.Items.ToDictionary(item => item.PlanItemId, item => item.Priority).Should()
+            .BeEquivalentTo(new Dictionary<string, int> { ["done"] = 1, ["extra"] = 100, ["new"] = 2, ["new-extra"] = 100 });
+        merged.TotalEstimatedMinutes.Should().Be(20);
+    }
 }

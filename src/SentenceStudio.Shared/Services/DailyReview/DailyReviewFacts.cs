@@ -46,8 +46,8 @@ public sealed record DailyReviewFacts
     /// <summary>Whether today's plan has steps and all are done.</summary>
     public bool PlanFinished { get; init; }
 
-    /// <summary>The learner's finished Daily Review plan steps: minutes spent and planned.</summary>
-    public IReadOnlyList<(int Spent, int Planned)> Logged { get; init; } = [];
+    /// <summary>The learner's finished sessions: minutes spent, and the unscaled minutes for their words.</summary>
+    public IReadOnlyList<(int Spent, int Base)> Logged { get; init; } = [];
 
     /// <summary>
     /// The words the lists name, which a store then reads into <see cref="Words"/>,
@@ -115,7 +115,7 @@ public sealed record DailyReviewFacts
 /// <summary>A learner's Daily Review on one day: its words, and the session or quick pass begun.</summary>
 public sealed record DailyReviewDay(
     DailyReviewMaterial Material, DailyReviewState? Session, DailyReviewState? QuickPass, bool PlanFinished,
-    IReadOnlyList<(int Spent, int Planned)> Logged, IReadOnlySet<string> InReview)
+    IReadOnlyList<(int Spent, int Base)> Logged, IReadOnlySet<string> InReview)
 {
     public bool InProgress => Session is { Started: true, Finished: false };
     public bool Finished => Session is { Finished: true };
@@ -169,6 +169,29 @@ public static class DailyReviewSessionRows
 
     public static string LaunchKey(string language, string day, bool quickPass) =>
         $"day={day}|lang={language}" + (quickPass ? "|quick" : string.Empty);
+
+    /// <summary>
+    /// Whether the stored session is further along than <paramref name="next"/>, so it is kept: a page
+    /// left open on one device never undoes what was finished on another.
+    /// </summary>
+    public static bool IsFurther(string? storedJson, DailyReviewState next) =>
+        DailyReviewState.Read(storedJson, next.UserId, next.Day) is { } stored
+        && (stored.Finished && !next.Finished || !next.Finished && stored.Index > next.Index);
+
+    /// <summary>
+    /// The learner's finished sessions of other days with the minutes their plan steps took, for
+    /// <see cref="DailyReviewRules.EstimateMinutes"/>.
+    /// </summary>
+    public static IReadOnlyList<(int Spent, int Base)> Logged(string owner, IEnumerable<string> sessions, IEnumerable<(string Day, int Spent)> steps)
+    {
+        var spent = steps.GroupBy(step => step.Day, StringComparer.Ordinal).ToDictionary(day => day.Key, day => day.Max(step => step.Spent), StringComparer.Ordinal);
+        return
+        [
+            .. spent.Keys.Order(StringComparer.Ordinal).SelectMany(day => sessions.Select(json => DailyReviewState.Read(json, owner, day)))
+                .OfType<DailyReviewState>().Where(state => state is { Finished: true, IsQuickPass: false })
+                .Select(state => (spent[state.Day], DailyReviewRules.BaseMinutes(state.ReturningCount, (state.PickWordId is null ? 0 : 1) + state.AddedWordIds.Length))),
+        ];
+    }
 
     public static string Id(DailyReviewState state) => SyncIds.ActivitySession(state.UserId, ActivitySessionTypes.DailyReview,
         LaunchKey(state.Language, state.Day, state.IsQuickPass));

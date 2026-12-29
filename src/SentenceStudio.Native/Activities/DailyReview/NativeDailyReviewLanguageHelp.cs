@@ -16,7 +16,7 @@ internal sealed class NativeDailyReviewLanguageHelp(
     {
         using var scope = scopes.CreateScope();
         return DailyReviewSentenceGrade.From(await scope.ServiceProvider.GetRequiredService<INativeQuizSentenceGrader>()
-            .GradeAsync(owner, sentence, word, targetLanguage, nativeLanguage, cancellationToken));
+            .GradeAsync(owner, sentence, word, targetLanguage, nativeLanguage, cancellationToken), word.TargetLanguageTerm ?? string.Empty);
     }
 
     public async Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) =>

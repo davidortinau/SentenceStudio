@@ -87,9 +87,66 @@ public sealed class DailyReviewRunnerTests
     public void AGradeThatDidNotFindTheWordIsNoVerdict()
     {
         VocabQuizSentenceGrade grade = new("이 일에 익숙해졌어요.", false, "could not confirm", null, null, "", "", " ", "");
-        DailyReviewSentenceGrade.From(grade).UsedRight.Should().BeNull();
-        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true }).Should().Be(new DailyReviewSentenceGrade(false, "could not confirm", null));
-        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true, GradeUnavailable = true }).UsedRight.Should().BeNull();
+        DailyReviewSentenceGrade.From(grade, "익숙하다").UsedRight.Should().BeNull();
+        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true }, "익숙하다").Should().Be(new DailyReviewSentenceGrade(false, "could not confirm", null));
+        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true, GradeUnavailable = true }, "익숙하다").UsedRight.Should().BeNull();
+
+        var german = DailyReviewSentenceGrade.From(grade, "gehen");
+        var runner = Runner();
+        runner.SendsBack(german, "Das Wetter ist gut.").Should().BeTrue("the word may only have been forgotten");
+        runner.SendsBack(german, "Das Wetter ist gut. ").Should().BeFalse("the same sentence again counts");
+        german.UsedRight.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LeavingAPageNothingHappenedInWritesNothing_AndEachSaveHasItsOwnTime()
+    {
+        var clock = new MovingClock();
+        var runner = new DailyReviewRunner(_store, _help, new Clock(), "me", clock: clock);
+        await runner.LoadAsync();
+        await runner.ApplyAsync(session => session.Begin());
+        var saved = _store.Saved.Count;
+        await runner.KeepAsync();
+        _store.Saved.Should().HaveCount(saved);
+        runner.Session!.SetDraft("무언가");
+        clock.Now = clock.Now.AddMinutes(20);
+        await runner.KeepAsync();
+        _store.Saved.Should().HaveCount(saved + 1);
+        (_store.Times[^1] - _store.Times[0]).Should().Be(TimeSpan.FromMinutes(20));
+    }
+
+    [Fact]
+    public async Task ALetterTypedWhileAPhraseArrivesIsNotLost()
+    {
+        var runner = Runner();
+        await runner.LoadAsync();
+        await runner.ApplyAsync(session => session.Begin());
+        var say = runner.Session!.State.Steps.First(step => step.Kind == DailyReviewStepKind.Say).Id;
+        for (var i = 0; i < 300; i++)
+        {
+            var (text, phrase) = ("글" + i, "말" + i);
+            await Task.WhenAll(Task.Run(() => runner.Session.SetDraft(text)), Task.Run(() => runner.ApplyAsync(session => session.SetPhrase(say, phrase, null))));
+            runner.Session.Answer.Draft.Should().Be(text);
+            runner.Session.State.Steps.First(step => step.Id == say).Prompt.Should().Be(phrase);
+        }
+    }
+
+    [Fact]
+    public void AStoredSessionThatIsFurtherAlongIsKept()
+    {
+        DailyReviewState At(int index, bool finished = false) => new() { UserId = "me", Day = "2030-03-10", Index = index, Finished = finished,
+            Steps = [new(), new(), new()] };
+        DailyReviewSessionRows.IsFurther(At(2).ToJson(), At(1)).Should().BeTrue();
+        DailyReviewSessionRows.IsFurther(At(3, finished: true).ToJson(), At(2)).Should().BeTrue();
+        DailyReviewSessionRows.IsFurther(At(2).ToJson(), At(2)).Should().BeFalse("the same step, with a new draft");
+        DailyReviewSessionRows.IsFurther(At(2).ToJson(), At(3, finished: true)).Should().BeFalse();
+        DailyReviewSessionRows.IsFurther(null, At(0)).Should().BeFalse();
+    }
+
+    private sealed class MovingClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2030, 3, 10, 15, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [Fact]
@@ -215,6 +272,7 @@ public sealed class DailyReviewRunnerTests
         public DailyReviewDay Day { get; } = DailyReviewRunnerTests.Day(1, true) with { };
         public bool Fails { get; set; }
         public List<DailyReviewSave> Saved { get; } = [];
+        public List<DateTime> Times { get; } = [];
 
         public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default) =>
             Task.FromResult<DailyReviewDay?>(Day with { Material = Day.Material with { Returning = [] } });
@@ -224,6 +282,7 @@ public sealed class DailyReviewRunnerTests
             if (Fails)
                 throw new Microsoft.Data.Sqlite.SqliteException("busy", 5);
             Saved.Add(save);
+            Times.Add(nowUtc);
             return Task.FromResult(true);
         }
     }

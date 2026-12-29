@@ -68,7 +68,7 @@ public static class PlanRevisionPreview
                 ActivityType = i.ActivityType,
                 ResourceId = i.ResourceId,
                 SkillId = i.SkillId,
-                Priority = priorityOffset + i.Priority,
+                Priority = PlanStepTypes.Behind(priorityOffset, i.Priority),
                 EstimatedMinutes = i.EstimatedMinutes,
                 MinutesSpent = 0,
                 IsCompleted = false
@@ -79,10 +79,11 @@ public static class PlanRevisionPreview
 
     /// <summary>
     /// The last priority the new remainder goes after. A step this build does not show has no say in
-    /// it: counting one would renumber every step shown and look like a change.
+    /// it: counting one would renumber every step shown and look like a change. Nor has a step past
+    /// the study time: counting one would put every new step past it too.
     /// </summary>
     public static int PriorityOffset(IEnumerable<PlanSnapshotItem> preserved) =>
-        preserved.Where(i => PlanStepTypes.IsKnown(i.ActivityType)).Select(i => i.Priority).DefaultIfEmpty(0).Max();
+        preserved.Where(i => PlanStepTypes.IsKnown(i.ActivityType) && !PlanStepTypes.IsExtra(i.Priority)).Select(i => i.Priority).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// The part of a merged plan a revision actually authored: the untouched remaining work.

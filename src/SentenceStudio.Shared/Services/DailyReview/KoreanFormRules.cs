@@ -102,8 +102,8 @@ public static class KoreanFormRules
         ("굽", ["bake", "roast", "grill", "broil"], ["bend", "bent", "crooked"]),
     ];
 
-    // Stems with forms of their own (아니에요, 퍼요, 드세요), or without some forms (갖다, 서툴다).
-    private static readonly FrozenSet<string> Unsupported = Set("이 아니 푸 비 말 이르 푸르 노르 데리 갖 서툴 머물 서둘 계시 드시 주무시 잡수시");
+    // Stems with forms of their own (아니에요, 퍼요, 드세요, 그래요), or without some forms (갖다, 서툴다).
+    private static readonly FrozenSet<string> Unsupported = Set("이 아니 푸 비 말 이르 푸르 노르 데리 갖 서툴 머물 서둘 계시 드시 주무시 잡수시 그러 이러 저러 어쩌");
 
     private static readonly FrozenDictionary<string, (string Word, string Meaning)> LookAlikes =
         new Dictionary<string, (string, string)>
@@ -406,6 +406,19 @@ public static class KoreanFormRules
     }
 
     /// <summary>아 after ㅏ, ㅑ or ㅗ; otherwise 어.</summary>
+    /// <summary>
+    /// Whether the stem is spelled the same in <paramref name="text"/>. An ending that only closes the
+    /// last syllable leaves it as it was: 바쁘 is still there in 바쁜, and gone in 바빠요.
+    /// </summary>
+    internal static bool KeepsStem(KoreanPredicate read, string text)
+    {
+        var stem = read.Leading + read.Stem;
+        if (text.Length < stem.Length || !text.StartsWith(stem[..^1], StringComparison.Ordinal))
+            return false;
+        var (before, after) = (Decompose(stem[^1]), Decompose(text[stem.Length - 1]));
+        return (before.Initial, before.Vowel) == (after.Initial, after.Vowel) && (before.Final == 0 || before.Final == after.Final);
+    }
+
     private static bool IsBright(string stem) => Decompose(stem[^1]).Vowel is A or Ya or O;
 
     private static (int Initial, int Vowel, int Final) Decompose(char c)

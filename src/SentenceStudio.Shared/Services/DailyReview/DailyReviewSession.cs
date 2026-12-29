@@ -33,6 +33,12 @@ public sealed class DailyReviewSession
 
     public DailyReviewState State { get; private set; }
 
+    /// <summary>
+    /// Held by each change: typing does not wait for the client's own lock, and a phrase written in the
+    /// background can arrive at the same moment. Without it one of the two would be lost.
+    /// </summary>
+    internal object Sync { get; } = new();
+
     /// <summary>The step on screen; null before the start and after the finish.</summary>
     public DailyReviewStep? Current =>
         State is { Started: true, Finished: false } && State.Index < State.Steps.Length ? State.Steps[State.Index] : null;
@@ -117,8 +123,9 @@ public sealed class DailyReviewSession
     /// <summary>Keeps what is being typed. Not a save on its own; it goes with the next one, or on leaving.</summary>
     public void SetDraft(string? text)
     {
-        if (Current is not null && Answer.Draft != (text ?? string.Empty))
-            State = State with { Answer = Answer with { Draft = text ?? string.Empty } };
+        lock (Sync)
+            if (Current is not null && Answer.Draft != (text ?? string.Empty))
+                State = State with { Answer = Answer with { Draft = text ?? string.Empty } };
     }
 
     /// <summary>A typed answer to <see cref="DailyReviewStepKind.Recall"/> or <see cref="DailyReviewStepKind.TypeForm"/>, or its retyping.</summary>

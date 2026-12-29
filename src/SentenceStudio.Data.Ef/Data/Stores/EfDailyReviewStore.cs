@@ -87,10 +87,14 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
         var answers = await db.DailyReviewAnswers.AsNoTracking()
             .Where(row => row.UserProfileId == owner && ids.Contains(row.VocabularyWordId) && row.SessionDay != key && row.Kind != "quick")
             .Select(row => new { row.VocabularyWordId, row.SessionDay, row.Step, row.WasCorrect }).ToListAsync(cancellationToken);
-        var logged = await db.DailyPlanCompletions.AsNoTracking()
-            .Where(row => row.UserProfileId == owner && row.ActivityType == ActivitySessionTypes.DailyReview && row.IsCompleted
-                && row.MinutesSpent > 0 && row.EstimatedMinutes > 0 && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix))
-            .OrderByDescending(row => row.Date).Take(10).Select(row => new { row.MinutesSpent, row.EstimatedMinutes }).ToListAsync(cancellationToken);
+        var loggedSteps = await db.DailyPlanCompletions.AsNoTracking()
+            .Where(row => row.UserProfileId == owner && row.Language == language && row.ActivityType == ActivitySessionTypes.DailyReview && row.IsCompleted
+                && row.MinutesSpent > 0 && row.Date < dayKey && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix))
+            .OrderByDescending(row => row.Date).Take(10).Select(row => new { row.Date, row.MinutesSpent }).ToListAsync(cancellationToken);
+        var loggedIds = loggedSteps.Select(row => SyncIds.ActivitySession(owner, ActivitySessionTypes.DailyReview,
+            DailyReviewSessionRows.LaunchKey(language, DailyReviewRules.DayKey(DateOnly.FromDateTime(row.Date)), false))).ToList();
+        var loggedSessions = await db.ActivitySessions.AsNoTracking().Where(row => row.UserId == owner && loggedIds.Contains(row.Id))
+            .Select(row => row.StateJson).ToListAsync(cancellationToken);
 
         return new DailyReviewFacts
         {
@@ -115,7 +119,8 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
             SessionJson = session,
             QuickPassJson = quick,
             PlanFinished = shown.Count > 0 && shown.TrueForAll(row => row.IsCompleted),
-            Logged = [.. logged.Select(row => (row.MinutesSpent, row.EstimatedMinutes))],
+            Logged = DailyReviewSessionRows.Logged(owner, loggedSessions,
+                loggedSteps.Select(row => (DailyReviewRules.DayKey(DateOnly.FromDateTime(row.Date)), row.MinutesSpent))),
         }.Compose();
     }
 
@@ -136,7 +141,7 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
         var next = DailyReviewSessionRows.Row(state, stored?.StartedAt, nowUtc);
         if (stored is null)
             db.ActivitySessions.Add(next);
-        else
+        else if (!DailyReviewSessionRows.IsFurther(stored.StateJson, state))
         {
             stored.StateJson = next.StateJson;
             stored.Status = next.Status;

@@ -251,6 +251,22 @@ public sealed class DailyReviewStoreTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task A_page_left_open_does_not_undo_a_finished_session(bool device)
+    {
+        await SeedAsync(A);
+        IDailyReviewStore store = device ? Device : _h.EfDailyReviews(A);
+        var leftOpen = (await store.ReadDayAsync(A, On(10)))!.Open();
+        leftOpen.Begin();
+        await WorkAsync(store, A, On(10));
+
+        Assert.True(await store.SaveAsync(A, leftOpen.Save(), At(10, 23)));
+
+        Assert.True((await SameOnBothAsync(A, On(10))).Finished);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Finishing_the_words_finishes_todays_step_and_no_other(bool device)
     {
         await SeedAsync(A);

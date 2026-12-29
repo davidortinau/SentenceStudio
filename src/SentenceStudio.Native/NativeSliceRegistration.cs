@@ -109,7 +109,8 @@ public static class NativeSliceRegistration
             sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<IOwnerBoundNativeAiGateway>()));
         services.TryAddTransient<INativeVoiceAudio, UnavailableNativeVoiceAudio>();
         services.AddTransient<NativeDailyReviewPresenter>();
-        services.AddTransient<NativeStudyReview>();
+        services.AddTransient(sp => new NativeStudyReview(sp.GetRequiredService<SentenceStudio.Data.Stores.IDailyReviewStore>(),
+            sp.GetRequiredService<IPlanDateContext>, sp.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileWriteStore>()));
         services.TryAddScoped<IPlanCopyProvider, EnglishPlanCopyProvider>();
         services.AddSingleton<NativePlanLeaseFactory>();
         services.TryAddSingleton<INativeProfileRemoteStore>(sp =>
