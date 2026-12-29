@@ -40,7 +40,10 @@ public sealed class AndroidDailyReviewContractTests
         // The field's text is replaced only for another field, so a phrase that arrives while typing never cuts a syllable.
         var publish = SourceSlice.Between(screen, "private void PublishDailyReview(", "private bool SyncDailyReviewDraft()");
         Assert.True(publish.IndexOf("if (field == _dailyReviewField)\n            return;", StringComparison.Ordinal)
-            is > 0 and var kept && kept < publish.IndexOf("DailyReviewDraft.Value =", StringComparison.Ordinal));
+            is > 0 and var kept && kept < publish.IndexOf("DailyReviewDraft = new(", StringComparison.Ordinal));
+        // A syllable the keyboard ends after the answer is sent stays out of the field for retyping it.
+        Assert.DoesNotContain("DailyReviewDraft.Value =", screen);
+        Assert.Contains("? new Column { Modifier.FillMaxWidth(), input } : new Box { Modifier.FillMaxWidth(), input };", screen);
         var command = SourceSlice.Between(screen, "private void DailyReviewCommand(", "private async Task RunDailyReviewAsync(");
         Assert.Contains("SyncDailyReviewDraft();", command);
         // Back stays available while a sentence is graded.

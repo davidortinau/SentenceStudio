@@ -29,7 +29,11 @@ internal sealed partial class AndroidSliceShell
 
     internal NativeDailyReviewState DailyReview { get; private set; } = new(NativePhase.Loading);
 
-    internal MutableState<TextFieldValue> DailyReviewDraft { get; } =
+    /// <summary>
+    /// The text of the field on screen. Each field has its own: a keyboard ends an open Korean syllable
+    /// after the answer is sent, and that must land in the field it was typed in, not in the next one.
+    /// </summary>
+    internal MutableState<TextFieldValue> DailyReviewDraft { get; private set; } =
         new(ComposeExtensions.NewTextFieldValue(string.Empty));
 
     private async Task OpenDailyReviewAsync(NativeActivityLaunch launch, CancellationToken cancellationToken)
@@ -62,7 +66,7 @@ internal sealed partial class AndroidSliceShell
         _dailyReview = null;
         _dailyReviewSwapping = false;
         _dailyReviewField = null;
-        DailyReviewDraft.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
+        DailyReviewDraft = new(ComposeExtensions.NewTextFieldValue(string.Empty));
     }
 
     /// <summary>The app left the screen: sound and recording stop, and what is typed is saved.</summary>
@@ -86,7 +90,7 @@ internal sealed partial class AndroidSliceShell
         if (field == _dailyReviewField)
             return;
         _dailyReviewField = field;
-        DailyReviewDraft.Value = ComposeExtensions.NewTextFieldValue(field is null ? string.Empty : state.Answer.Draft);
+        DailyReviewDraft = new(ComposeExtensions.NewTextFieldValue(field is null ? string.Empty : state.Answer.Draft));
     });
 
     /// <summary>Hands the field's text to the presenter. True when a message about the last text has to go.</summary>
@@ -832,7 +836,7 @@ internal sealed partial class AndroidSliceShell
             };
         var field = _dailyReviewField;
         var enabled = !state.IsGrading;
-        return new Composed(composer =>
+        var input = new Composed(composer =>
         {
             var focus = composer.Remember(() => new FocusRequester());
             var typed = DailyReviewDraft.Value.Text ?? string.Empty;
@@ -864,6 +868,9 @@ internal sealed partial class AndroidSliceShell
                 KeyboardActions = KeyboardActionsHelper.Create(onDone: CheckDailyReview),
             };
         });
+        // Another container for the retyped answer makes it another field, with its own keyboard connection.
+        return state.Answer.MustRetype
+            ? new Column { Modifier.FillMaxWidth(), input } : new Box { Modifier.FillMaxWidth(), input };
     }
 
     private List<ComposableNode> DailyReviewButtons(NativeDailyReviewState state, DailyReviewStep step)
