@@ -93,8 +93,12 @@ public sealed partial class NativeDashboardPresenter(
     public Task<NativeDashboardState> LoadAsync(CancellationToken cancellationToken = default) =>
         LoadCoreAsync(generateIfMissing: true, synchronize: false, cancellationToken);
 
+    /// <summary>
+    /// The learner asks for a plan. A plan with no steps this build can show gets this build's
+    /// steps; only opening the page leaves it as it is.
+    /// </summary>
     public Task<NativeDashboardState> GenerateAsync(CancellationToken cancellationToken = default) =>
-        LoadCoreAsync(generateIfMissing: true, synchronize: false, cancellationToken);
+        LoadCoreAsync(generateIfMissing: true, synchronize: false, cancellationToken, generateIfEmpty: true);
 
     public Task<NativeDashboardState> RefreshAsync(CancellationToken cancellationToken = default) =>
         LoadCoreAsync(generateIfMissing: true, synchronize: true, cancellationToken,
@@ -436,7 +440,7 @@ public sealed partial class NativeDashboardPresenter(
 
     private async Task<NativeDashboardState> LoadCoreAsync(
         bool generateIfMissing, bool synchronize, CancellationToken cancellationToken,
-        bool keepLoadedBoard = false)
+        bool keepLoadedBoard = false, bool generateIfEmpty = false)
     {
         if (!TryCurrentUser(out var owner))
         {
@@ -565,7 +569,7 @@ public sealed partial class NativeDashboardPresenter(
             if (ShowsBothFocuses || _mode == NativeDashboardMode.ChooseOwn)
                 await LoadChooseOwnDataAsync(owner, cancellationToken);
             var plan = await planService.GetTodayAsync(cancellationToken);
-            if (generateIfMissing && plan is null
+            if ((generateIfMissing && plan is null || generateIfEmpty && plan is { Items.Count: 0 })
                 && (ShowsBothFocuses || _mode == NativeDashboardMode.TodaysPlan))
             {
                 NativePlanCreateResult created;
