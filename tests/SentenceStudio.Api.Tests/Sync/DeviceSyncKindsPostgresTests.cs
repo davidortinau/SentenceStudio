@@ -532,6 +532,58 @@ public sealed class DeviceSyncKindsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task Daily_Review_rows_follow_a_merged_word_leave_with_a_deleted_one_and_never_cross_learners()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_dailyreview");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (keeper, copy, gone) = (await SeedWordAsync(harness, a, "사과", "apple"), await SeedWordAsync(harness, a, "사과", "apple"),
+            await SeedWordAsync(harness, a, "컵", "cup"));
+        var wordB = await SeedWordAsync(harness, b, "배", "pear");
+        SyncPushedChange Pick(string id, string word, string owner, int visits = 0, DateTime? at = null) => Change(id, SyncChangeKinds.RowUpsert,
+            new SyncRowUpsert("DailyReviewWord", SyncIds.DailyReviewWord(owner, word, "2026-11-09"), Fields(new
+            {
+                VocabularyWordId = word, Language = "Korean", SourceDay = "2026-11-08", PickedOn = "2026-11-09", VisitsDone = visits,
+                NextVisitOn = "2026-11-10", CreatedAt = Monday, UpdatedAt = at ?? Monday,
+            })), at);
+        SyncPushedChange Answered(string id, string row, string word) => Change(id, SyncChangeKinds.HistoryAdd,
+            new SyncHistoryAdd("DailyReviewAnswer", row, Fields(new
+            {
+                VocabularyWordId = word, DailyReviewWordId = "not here yet", SessionDay = "2026-11-09", Kind = "new", Step = "Recall", Prompt = "apple",
+                ExpectedAnswer = "사과", UserInput = (string?)null, WasCorrect = (bool?)null, ResponseTimeMs = 900, AnsweredAt = Monday,
+            })));
+
+        var made = await PushAsync(harness, a, Pick("1", copy, a), Pick("2", gone, a), Answered("3", "answer-copy", copy),
+            Answered("4", "answer-copy", copy), Answered("5", "answer-gone", gone), Pick("6", wordB, a), Answered("7", "answer-b", wordB));
+        made.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Applied,
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        (await PushAsync(harness, a, Pick("8", copy, a, visits: 2, at: Monday.AddHours(2)), Pick("9", copy, a, visits: 1, at: Monday.AddHours(1))))
+            .Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Refused);
+        var before = (await PullAllAsync(harness, a, 0)).Position;
+
+        (await PushAsync(harness, a, Change("10", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy])),
+            Change("11", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(gone)), Answered("12", "answer-late", copy)))
+            .Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+
+        await using var check = harness.NewContext();
+        var row = await check.DailyReviewWords.AsNoTracking().SingleAsync(review => review.VocabularyWordId == keeper);
+        (row.UserProfileId, row.VisitsDone).Should().Be((a, 2), "the later visit stands");
+        (await check.DailyReviewAnswers.AsNoTracking().Where(answer => answer.VocabularyWordId == keeper).Select(answer => answer.Id).ToListAsync())
+            .Should().BeEquivalentTo("answer-copy", "answer-late");
+        (await check.DailyReviewWords.CountAsync(review => review.VocabularyWordId == gone)).Should().Be(1, "a deleted word's rows stay on the server");
+        (await check.VocabularyProgresses.CountAsync()).Should().Be(0, "nothing here scores");
+        var changes = await PullAllAsync(harness, a, before);
+        changes.Rows.Should().ContainEquivalentOf(new SyncPulledRow("DailyReviewWord", SyncIds.DailyReviewWord(a, gone, "2026-11-09"), null));
+        changes.Rows.Should().ContainEquivalentOf(new SyncPulledRow("DailyReviewAnswer", "answer-gone", null));
+        (await PullAllAsync(harness, b, 0)).Rows.Should().NotContain(pulled => pulled.Table.StartsWith("DailyReview"));
+
+        // A deleted row reaches the learner's other devices: the table has the deletion triggers.
+        await check.DailyReviewAnswers.Where(answer => answer.Id == "answer-late").ExecuteDeleteAsync();
+        (await PullAllAsync(harness, a, changes.Position)).Rows.Should()
+            .ContainEquivalentOf(new SyncPulledRow("DailyReviewAnswer", "answer-late", null));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task An_answer_made_offline_on_a_word_merged_away_counts_for_the_word_kept()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_mergedanswer");

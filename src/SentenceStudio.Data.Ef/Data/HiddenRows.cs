@@ -87,6 +87,10 @@ public static class HiddenRows
             $"""UPDATE "VocabularyProgress" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserId" = {owner}""", ct);
         await db.Database.ExecuteSqlAsync(
             $"""UPDATE "ExampleSentence" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "DailyReviewWord" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "DailyReviewAnswer" SET "AnsweredAt" = "AnsweredAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
     }
 
     /// <summary>

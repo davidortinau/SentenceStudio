@@ -31,6 +31,9 @@ public static class ActivitySessionTypes
 {
     public const string VocabularyReview = "VocabularyReview";
 
+    /// <summary>A Daily Review session or quick pass (<c>DailyReviewState</c>).</summary>
+    public const string DailyReview = "DailyReview";
+
     /// <summary>A native quiz's per-answer scoring receipt (device-only bookkeeping).</summary>
     public const string NativeAttemptReceipt = "VocabularyReview.NativeAttemptReceipt.v1";
 

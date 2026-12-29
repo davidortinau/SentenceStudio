@@ -6,11 +6,11 @@ using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Services.DailyReview;
 
-/// <summary>What going on from a step has to save, with the session itself, in one transaction.</summary>
-public sealed record DailyReviewAdvance(DailyReviewAnswer? Answer, DailyReviewWord? Word)
-{
-    public static DailyReviewAdvance None { get; } = new(null, null);
-}
+/// <summary>
+/// What has to be saved in one transaction: the session as it is now, and the answer and visit
+/// that going on from a step made, if any.
+/// </summary>
+public sealed record DailyReviewSave(DailyReviewState State, DailyReviewAnswer? Answer = null, DailyReviewWord? Word = null);
 
 /// <summary>Where the learner is, for the progress line: each stage's share done, and the words of this one.</summary>
 public sealed record DailyReviewProgress(
@@ -38,6 +38,9 @@ public sealed class DailyReviewSession
         State is { Started: true, Finished: false } && State.Index < State.Steps.Length ? State.Steps[State.Index] : null;
 
     public DailyReviewAnswerState Answer => State.Answer;
+
+    /// <summary>The session as it is, with nothing answered: a swap, the start, an answer not gone on from.</summary>
+    public DailyReviewSave Save() => new(State);
 
     /// <summary>The day's session, not started: returning words, the pick, and what it can be swapped for.</summary>
     public static DailyReviewSession Create(DailyReviewMaterial material) => new(material, new()
@@ -232,7 +235,7 @@ public sealed class DailyReviewSession
     /// Goes to the next step. The answer is final now, so this is when it is written; a word's last
     /// step (the mix aside) also settles its next visit.
     /// </summary>
-    public DailyReviewAdvance? Next(DateTime nowUtc)
+    public DailyReviewSave? Next(DateTime nowUtc)
     {
         if (!CanGoOn || Current is not { } step)
             return null;
@@ -247,7 +250,7 @@ public sealed class DailyReviewSession
             State = State with { Steps = [.. State.Steps, .. MixSteps()] };
         if (State.Index >= State.Steps.Length)
             State = State with { Finished = true };
-        return new(answer, settled);
+        return new(State, answer, settled);
     }
 
     public DailyReviewProgress Progress

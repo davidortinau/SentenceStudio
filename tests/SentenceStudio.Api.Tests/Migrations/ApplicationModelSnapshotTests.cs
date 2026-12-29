@@ -28,6 +28,8 @@ public sealed class ApplicationModelSnapshotTests
         "SelfStudyRecent", "VocabularyStageChange",
         // Settings by language (docs/settings-by-language.md).
         "LearnerSetting",
+        // Daily Review (docs/daily-review-plan.md).
+        "DailyReviewWord", "DailyReviewAnswer",
     ];
 
     [Fact]
@@ -43,6 +45,7 @@ public sealed class ApplicationModelSnapshotTests
         Assert.Contains("20261114203658_AddVocabularyDuplicateDecision", db.Database.GetMigrations());
         Assert.Contains("20261215180000_AddStudyDashboardTables", db.Database.GetMigrations());
         Assert.Contains("20261217140000_AddLearnerSetting", db.Database.GetMigrations());
+        Assert.Contains("20261229060000_AddDailyReview", db.Database.GetMigrations());
 
         var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(
             db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);

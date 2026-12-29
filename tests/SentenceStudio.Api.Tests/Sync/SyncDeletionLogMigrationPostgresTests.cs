@@ -26,7 +26,7 @@ public sealed class SyncDeletionLogMigrationPostgresTests
             "sync_deletion_log", migrate: true);
         await using var db = database.NewContext();
         Assert.Contains("20261104162953_AddSyncDeletionLog", await db.Database.GetAppliedMigrationsAsync());
-        Assert.Equal(28L, await TriggerCountAsync(database.ConnectionString));
+        Assert.Equal(30L, await TriggerCountAsync(database.ConnectionString));
 
         var owner = Guid.NewGuid().ToString();
         var resource = Guid.NewGuid().ToString();

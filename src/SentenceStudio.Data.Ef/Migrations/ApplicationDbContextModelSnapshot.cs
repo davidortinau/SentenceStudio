@@ -1126,6 +1126,112 @@ namespace SentenceStudio.Shared.Migrations
                     b.ToTable("DailyPlanCompletion", (string)null);
                 });
 
+            modelBuilder.Entity("SentenceStudio.Shared.Models.DailyReviewAnswer", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DailyReviewWordId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExpectedAnswer")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ResponseTimeMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SessionDay")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserInput")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserProfileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("VocabularyWordId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("WasCorrect")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "VocabularyWordId");
+
+                    b.ToTable("DailyReviewAnswer", (string)null);
+                });
+
+            modelBuilder.Entity("SentenceStudio.Shared.Models.DailyReviewWord", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MissedStep")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NextVisitOn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PickedOn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceDay")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserProfileId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("VisitsDone")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VocabularyWordId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserProfileId", "NextVisitOn");
+
+                    b.ToTable("DailyReviewWord", (string)null);
+                });
+
             modelBuilder.Entity("SentenceStudio.Shared.Models.DiaryEntry", b =>
                 {
                     b.Property<string>("Id")

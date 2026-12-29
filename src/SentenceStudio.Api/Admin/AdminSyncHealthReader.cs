@@ -61,7 +61,9 @@ internal static class AdminSyncHealthReader
         Direct<VocabularyDuplicateDecision>("VocabularyDuplicateDecision", null, r => r.DecidedAt, "DecidedAt"),
         Direct<SelfStudyRecent>("SelfStudyRecent", null, r => r.LastStudiedAt, "LastStudiedAt"),
         Direct<VocabularyStageChange>("VocabularyStageChange", null, r => r.ChangedAt, "ChangedAt"),
-        Direct<LearnerSetting>("LearnerSetting", null, r => r.UpdatedAt, "UpdatedAt")
+        Direct<LearnerSetting>("LearnerSetting", null, r => r.UpdatedAt, "UpdatedAt"),
+        Direct<DailyReviewWord>("DailyReviewWord", null, r => r.UpdatedAt, "UpdatedAt"),
+        Direct<DailyReviewAnswer>("DailyReviewAnswer", null, r => r.AnsweredAt, "AnsweredAt")
     ];
 
     /// <param name="ownerColumn">

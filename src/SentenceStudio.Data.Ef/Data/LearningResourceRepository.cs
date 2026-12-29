@@ -2990,6 +2990,22 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             changed = true;
         }
 
+        // Daily Review rows follow the word; two rows of one word are visited as one
+        // (DailyReviewRules.OnePerWord).
+        foreach (var review in await db.DailyReviewWords
+                     .Where(row => row.UserProfileId == userId && deleteWordIds.Contains(row.VocabularyWordId)).ToListAsync(ct))
+        {
+            review.VocabularyWordId = keeperWordId;
+            review.UpdatedAt = DateTime.UtcNow;
+            changed = true;
+        }
+        foreach (var answer in await db.DailyReviewAnswers
+                     .Where(row => row.UserProfileId == userId && deleteWordIds.Contains(row.VocabularyWordId)).ToListAsync(ct))
+        {
+            answer.VocabularyWordId = keeperWordId;
+            changed = true;
+        }
+
         var minimalPairAttempts = await db.MinimalPairAttempts
             .Where(a => a.UserId == userId && (deleteWordIds.Contains(a.PromptWordId) || deleteWordIds.Contains(a.SelectedWordId)))
             .ToListAsync(ct);

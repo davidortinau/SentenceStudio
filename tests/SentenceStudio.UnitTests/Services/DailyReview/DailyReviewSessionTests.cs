@@ -34,7 +34,7 @@ public sealed class DailyReviewSessionTests
         ], [.. misses ?? []]);
 
     /// <summary>Answers the step on screen, right or wrong, and goes on.</summary>
-    private static DailyReviewAdvance Answer(DailyReviewSession session, bool right = true)
+    private static DailyReviewSave Answer(DailyReviewSession session, bool right = true)
     {
         var step = session.Current!;
         switch (step.Kind)

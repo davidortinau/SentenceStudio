@@ -844,6 +844,8 @@ public static partial class DeviceSyncEndpoints
             Word(word),
             new(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", word)]),
             new(T("ExampleSentence"), null, [("VocabularyWordId", word)]),
+            new(T("DailyReviewWord"), null, [("VocabularyWordId", word)]),
+            new(T("DailyReviewAnswer"), null, [("VocabularyWordId", word)]),
             new(T("MinimalPair"), null, [("VocabularyWordAId", word)]),
             new(T("MinimalPair"), null, [("VocabularyWordBId", word)]),
             new(T("MinimalPairAttempt"), null, Within: ("PairId", "MinimalPair", "VocabularyWordAId", word)),
