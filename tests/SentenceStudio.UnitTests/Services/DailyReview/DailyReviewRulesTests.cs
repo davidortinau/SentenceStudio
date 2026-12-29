@@ -23,6 +23,9 @@ public sealed class DailyReviewRulesTests
         DailyReviewRules.EstimateMinutes(3, true, [.. Enumerable.Repeat((26, 13), 4)]).Should().Be(13, "four sessions are too few");
         DailyReviewRules.EstimateMinutes(3, true, [.. Enumerable.Repeat((20, 13), 5)]).Should().Be(20);
         DailyReviewRules.EstimateMinutes(3, true, [.. Enumerable.Repeat((90, 13), 5)]).Should().Be(26, "at most double");
+        DailyReviewState Done(string day) => new() { UserId = "me", Day = day, Finished = true, ReturningCount = 3, PickWordId = "w", AddedWordIds = ["a"] };
+        DailyReviewSessionRows.Logged("me", [Done("2030-03-08").ToJson(), Done("2030-03-07").ToJson()], [("2030-03-08", 30), ("2030-03-06", 9)])
+            .Should().Equal([(30, 18)], "against the minutes for its words, never the scaled plan");
     }
 
     [Fact]

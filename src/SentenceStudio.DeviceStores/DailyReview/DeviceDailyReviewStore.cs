@@ -98,9 +98,14 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"SessionDay\" <> @day AND \"Kind\" <> 'quick' AND \"VocabularyWordId\" IN ({ids.Placeholders})",
             r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect")),
             [("@day", key), .. ids.Args]).ConfigureAwait(false);
-        var logged = await Query(
-            "SELECT \"MinutesSpent\", \"EstimatedMinutes\" FROM \"DailyPlanCompletion\" WHERE \"UserProfileId\" = @owner AND \"ActivityType\" = @type AND \"IsCompleted\" = 1 AND \"MinutesSpent\" > 0 AND \"EstimatedMinutes\" > 0 AND substr(\"PlanItemId\", 1, 6) <> 'adhoc-' ORDER BY \"Date\" DESC LIMIT 10",
-            r => (Spent: r.Int("MinutesSpent"), Planned: r.Int("EstimatedMinutes")), ("@type", ActivitySessionTypes.DailyReview)).ConfigureAwait(false);
+        var loggedSteps = (await Query(
+            $"SELECT \"Date\", \"MinutesSpent\" {steps} AND \"ActivityType\" = @type AND \"IsCompleted\" = 1 AND \"MinutesSpent\" > 0 AND substr(\"Date\", 1, 10) < @today ORDER BY \"Date\" DESC LIMIT 10",
+            r => (Day: DailyReviewRules.DayKey(DateOnly.FromDateTime(r.Time("Date"))), Spent: r.Int("MinutesSpent")),
+            ("@type", ActivitySessionTypes.DailyReview), ("@language", language), ("@today", DailyReviewRules.DayKey(today))).ConfigureAwait(false)).ToList();
+        var loggedSessions = new List<string>();
+        foreach (var loggedDay in loggedSteps.Select(step => step.Day).Distinct(StringComparer.Ordinal))
+            loggedSessions.AddRange(await Query("SELECT \"StateJson\" FROM \"ActivitySession\" WHERE \"UserId\" = @owner AND \"Id\" = @id", r => r.Str("StateJson"),
+                ("@id", SyncIds.ActivitySession(owner, ActivitySessionTypes.DailyReview, DailyReviewSessionRows.LaunchKey(language, loggedDay, false)))).ConfigureAwait(false));
 
         return new DailyReviewFacts
         {
@@ -124,7 +129,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             SessionJson = session,
             QuickPassJson = quick,
             PlanFinished = todaysSteps.Count > 0 && todaysSteps.TrueForAll(step => step.Done),
-            Logged = logged,
+            Logged = DailyReviewSessionRows.Logged(owner, loggedSessions, loggedSteps),
         }.Compose();
     }
 
@@ -147,8 +152,9 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
                 $"SELECT {DeviceQuizRows.SessionColumns} FROM \"ActivitySession\" WHERE \"Id\" = @id AND \"UserId\" = @owner",
                 DeviceQuizRows.ReadSession, cancellationToken, ("@id", DailyReviewSessionRows.Id(state)), ("@owner", owner)).ConfigureAwait(false);
             var row = DailyReviewSessionRows.Row(state, stored?.StartedAt, nowUtc);
-            await UpsertAsync(connection, transaction, owner, "ActivitySession", row.Id, DeviceQuizRows.SessionFields(row), nowUtc,
-                cancellationToken).ConfigureAwait(false);
+            if (!DailyReviewSessionRows.IsFurther(stored?.StateJson, state))
+                await UpsertAsync(connection, transaction, owner, "ActivitySession", row.Id, DeviceQuizRows.SessionFields(row), nowUtc,
+                    cancellationToken).ConfigureAwait(false);
 
             if (save.Answer is { } answer && !await connection.ExistsAsync(transaction,
                     "SELECT 1 FROM \"DailyReviewAnswer\" WHERE \"Id\" = @id", cancellationToken, ("@id", answer.Id)).ConfigureAwait(false))

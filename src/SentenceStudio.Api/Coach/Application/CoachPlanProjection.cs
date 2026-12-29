@@ -72,8 +72,10 @@ public sealed class CoachPlanProjection
         ArgumentNullException.ThrowIfNull(appliedConstraints);
 
         var items = Known(snapshot).Select(i => ToItem(i, ChangeKindFor(i))).ToList();
-        var total = items.Count;
-        var completed = items.Count(i => i.IsCompleted);
+        // Steps past the study time are listed and are in no total, as on the Study screen.
+        var planned = items.Where(i => !PlanStepTypes.IsExtra(i.Priority)).ToList();
+        var total = planned.Count;
+        var completed = planned.Count(i => i.IsCompleted);
 
         return new CoachPlanStateDto
         {

@@ -6304,7 +6304,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Your sentence uses {0}.
+        ///   Looks up a localized string similar to Not graded this time.
         /// </summary>
         internal static string DailyReview_NotGraded {
             get {

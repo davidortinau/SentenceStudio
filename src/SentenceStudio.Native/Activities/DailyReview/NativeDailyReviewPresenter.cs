@@ -37,6 +37,8 @@ public sealed class NativeDailyReviewPresenter(
     private readonly Stopwatch _onStep = new();
     private readonly HashSet<string> _phrasesTried = new(StringComparer.Ordinal);
     private readonly object _recordingLock = new();
+    /// <summary>Typing changes the state without the gate, so it and a publish take turns here.</summary>
+    private readonly object _stateLock = new();
     private DailyReviewRunner? _runner;
     private NativeActivityLaunch? _launch;
     private NativeDailyReviewState _state = new(NativePhase.Idle);
@@ -108,18 +110,21 @@ public sealed class NativeDailyReviewPresenter(
         if (_grading || _runner?.Session is not { } session)
             return;
         session.SetDraft(text);
-        _state = _state with { Review = session.State, NotInThere = false };
-        _notInThere = false;
+        lock (_stateLock)
+        {
+            _notInThere = false;
+            _state = _state with { Review = session.State, NotInThere = false };
+        }
     }
 
     public Task<NativeDailyReviewState> ChooseAsync(int option, CancellationToken cancellationToken = default) =>
-        ApplyAsync(session => session.Choose(option, Elapsed, date.UtcNow), cancellationToken);
+        ApplyAsync(session => session.Choose(option, Elapsed, _runner!.UtcNow), cancellationToken);
 
     public Task<NativeDailyReviewState> ToggleAsync(int option, CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Toggle(option), cancellationToken);
 
     public Task<NativeDailyReviewState> DontKnowAsync(CancellationToken cancellationToken = default) => _grading
-        ? Task.FromResult(State) : ApplyAsync(session => session.DontKnow(Elapsed, date.UtcNow), cancellationToken);
+        ? Task.FromResult(State) : ApplyAsync(session => session.DontKnow(Elapsed, _runner!.UtcNow), cancellationToken);
 
     public Task<NativeDailyReviewState> OverrideAsync(CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Override(), cancellationToken);
@@ -133,7 +138,7 @@ public sealed class NativeDailyReviewPresenter(
     {
         if (_state.Step is not { Kind: DailyReviewStepKind.Sentence })
             return await ApplyAsync(session => session.Current?.Kind == DailyReviewStepKind.SpotForms
-                ? session.CheckForms(Elapsed, date.UtcNow) : session.Type(session.Answer.Draft, Elapsed, date.UtcNow), cancellationToken);
+                ? session.CheckForms(Elapsed, _runner!.UtcNow) : session.Type(session.Answer.Draft, Elapsed, _runner!.UtcNow), cancellationToken);
 
         DailyReviewStep step;
         DailyReviewRunner runner;
@@ -178,6 +183,9 @@ public sealed class NativeDailyReviewPresenter(
             _grading = false;
             if (!proceed || grade is null || !Owned)
                 return State;
+            _notInThere = runner.SendsBack(grade, sentence);
+            if (_notInThere)
+                return PublishReview();
             if (grade.UsedRight is null)
                 logger.LogWarning(runner.GradeFailure, "A Daily Review sentence could not be graded.");
             await runner.ApplyGradeAsync(step.Id, sentence, grade, elapsed, _lifetime.Token);
@@ -444,8 +452,7 @@ public sealed class NativeDailyReviewPresenter(
 
     private async Task KeepDraftAsync(DailyReviewRunner runner, CancellationToken cancellationToken)
     {
-        if (runner.Session?.Current is null || !await runner.ApplyAsync(_ => true, cancellationToken))
-            await runner.RetryAsync(cancellationToken);
+        await runner.KeepAsync(cancellationToken);
         Saved();
     }
 
@@ -661,7 +668,8 @@ public sealed class NativeDailyReviewPresenter(
 
     private NativeDailyReviewState Publish(NativeDailyReviewState state)
     {
-        _state = state;
+        lock (_stateLock)
+            _state = state.Review is null ? state : state with { Review = _runner?.Session?.State ?? state.Review };
         StateChanged?.Invoke(State);
         return State;
     }

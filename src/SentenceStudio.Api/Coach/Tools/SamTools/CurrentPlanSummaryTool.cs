@@ -65,11 +65,12 @@ public sealed class CurrentPlanSummaryTool : CoachToolBase
                         ? SanitizeMetadata(title, 120)
                         : null,
                     SkillId: i.SkillId,
-                    FocusWordCount: i.FocusVocabularyIds.Count))
+                    FocusWordCount: i.FocusVocabularyIds.Count,
+                    PastStudyTime: PlanStepTypes.IsExtra(i.Priority)))
                 .ToList();
 
-            var completedCount = items.Count(i => i.IsCompleted);
-            var pct = items.Count > 0 ? Math.Round(100.0 * completedCount / items.Count, 1) : 0;
+            var planned = items.Where(i => !i.PastStudyTime).ToList();
+            var pct = planned.Count > 0 ? Math.Round(100.0 * planned.Count(i => i.IsCompleted) / planned.Count, 1) : 0;
             var mastery = plan.Narrative?.VocabInsight?.AverageMastery is > 0 and var m
                 ? Math.Round(m * 100.0, 0)
                 : (double?)null;
@@ -80,7 +81,7 @@ public sealed class CurrentPlanSummaryTool : CoachToolBase
                 Strategy: string.IsNullOrWhiteSpace(plan.Strategy) ? null : SanitizeMetadata(plan.Strategy, 80),
                 Items: items,
                 OverallCompletionPct: pct,
-                MinutesPlanned: items.Sum(i => i.MinutesPlanned),
+                MinutesPlanned: planned.Sum(i => i.MinutesPlanned),
                 FocusWordCount: PlanWordIds(plan).Count,
                 AverageMasteryPct: mastery,
                 Scope: PlanScope(items.Count));

@@ -2516,6 +2516,8 @@ public sealed class CoachSessionService : ICoachSessionService
             "flashcards" or "flashcard" => CoachActivityKind.Flashcards,
             "scene" or "describeascene" or "scenedescription" => CoachActivityKind.Scene,
             "minimalpairs" => CoachActivityKind.MinimalPairs,
+            "dailyreview" => CoachActivityKind.DailyReview,
+            "conjugation" or "conjugations" => CoachActivityKind.Conjugation,
             _ => null
         };
     }

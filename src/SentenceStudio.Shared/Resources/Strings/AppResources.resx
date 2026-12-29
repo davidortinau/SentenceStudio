@@ -9129,7 +9129,7 @@ For example: {0} ...</value>
     <value>Add the word in any form, then check again.</value>
   </data>
   <data name="DailyReview_NotGraded" xml:space="preserve">
-    <value>Your sentence uses {0}</value>
+    <value>Not graded this time</value>
   </data>
   <data name="DailyReview_NotGradedBody" xml:space="preserve">
     <value>It could not be graded right now, so it counts neither way.</value>

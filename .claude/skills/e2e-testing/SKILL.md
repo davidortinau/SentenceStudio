@@ -235,6 +235,7 @@ Load **only** the reference file relevant to your change. Don't load all of them
 | [smoke-test.md](references/smoke-test.md) | 5-min smoke test + cross-cutting checks — **run after every change** |
 | [learning-coach.md](references/learning-coach.md) | Learning Coach — `/api/v1/coach`, Coach dialog/workspace UI, plan-revision acceptance, deterministic-ownership guardrails |
 | [quiz-activities.md](references/quiz-activities.md) | Vocab Quiz, Vocab Matching, Cloze, Writing, Translation |
+| [daily-review.md](references/daily-review.md) | Daily Review, its quick pass, Conjugation, and steps past the study time |
 | [numberdrill.md](references/numberdrill.md) | NumberDrill — context picker, Listen&Type and Read&Produce submodes, mastery/attempt persistence |
 | [import-and-resources.md](references/import-and-resources.md) | YouTube Import, Resource Edit + vocab generation, Vocabulary Detail |
 | [import-content.md](references/import-content.md) | Content Import (Wave 2) — new vs. existing resource paths |

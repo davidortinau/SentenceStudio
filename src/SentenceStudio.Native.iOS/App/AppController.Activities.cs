@@ -14,6 +14,12 @@ internal interface IActivityPage : IDisposable
     Task ExitAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>An activity with sound or a recording to stop when the app leaves the screen.</summary>
+internal interface IActivitySuspends
+{
+    void Suspend();
+}
+
 /// <summary>An activity with a second page on the Study stack (source HasChildPage/OnChildPopped).</summary>
 internal interface IActivityWithChildPage
 {

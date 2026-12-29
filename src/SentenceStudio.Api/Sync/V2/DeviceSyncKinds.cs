@@ -872,7 +872,7 @@ public static partial class DeviceSyncEndpoints
                         ? [Word(updated)] : null;
                 case SyncChangeKinds.VocabularyDelete:
                     // A refused delete gives the device back the word and what its delete removed or hid
-                    // there: its resource links, minimal pairs, phrase parts, progress and sentences.
+                    // there: its resource links, minimal pairs, phrase parts, progress, sentences and Daily Review rows.
                     return change.Data.Deserialize<SyncVocabularyDelete>(Json) is { Id: { Length: > 0 } deleted }
                         ?
                         [
@@ -884,6 +884,8 @@ public static partial class DeviceSyncEndpoints
                             new RowsTarget(T("PhraseConstituent"), null, [("ConstituentWordId", deleted)]),
                             new RowsTarget(T("VocabularyProgress"), null, [("VocabularyWordId", deleted)]),
                             new RowsTarget(T("ExampleSentence"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("DailyReviewWord"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("DailyReviewAnswer"), null, [("VocabularyWordId", deleted)]),
                         ]
                         : null;
                 case SyncChangeKinds.VocabularyMerge:

@@ -114,15 +114,21 @@ public static class DailyReviewRules
 
     /// <summary>
     /// The minutes a session is planned at. <paramref name="logged"/> are the learner's finished
-    /// sessions, as minutes spent and planned; five or more scale the estimate, within half and double.
+    /// sessions, as minutes spent and the unscaled minutes for their words (<see cref="BaseMinutes"/>;
+    /// against a scaled plan the ratio would drift back to one). Five or more scale the estimate,
+    /// within half and double.
     /// </summary>
-    public static int EstimateMinutes(int returning, bool pick, IReadOnlyCollection<(int Spent, int Planned)>? logged = null)
+    public static int EstimateMinutes(int returning, bool pick, IReadOnlyCollection<(int Spent, int Base)>? logged = null)
     {
         if (returning == 0 && !pick)
             return 0;
-        double minutes = returning * MinutesPerReturning + (pick ? MinutesPerPick : 0) + MinutesForMix;
-        if (logged is { Count: >= SessionsBeforeScaling } && logged.Sum(row => row.Planned) is > 0 and var planned)
-            minutes *= Math.Clamp((double)logged.Sum(row => row.Spent) / planned, 0.5, 2);
+        double minutes = BaseMinutes(returning, pick ? 1 : 0);
+        if (logged is { Count: >= SessionsBeforeScaling } && logged.Sum(row => row.Base) is > 0 and var expected)
+            minutes *= Math.Clamp((double)logged.Sum(row => row.Spent) / expected, 0.5, 2);
         return Math.Max(1, (int)Math.Round(minutes, MidpointRounding.AwayFromZero));
     }
+
+    /// <summary>Two minutes a returning word, five a new one, two for the mix.</summary>
+    public static int BaseMinutes(int returning, int worked) =>
+        returning * MinutesPerReturning + worked * MinutesPerPick + MinutesForMix;
 }

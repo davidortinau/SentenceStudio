@@ -5,9 +5,24 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Services.DailyReview;
 
 /// <summary>A grader's word on a sentence; <see cref="UsedRight"/> null means it could not be graded.</summary>
-public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback, string? Model)
+public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback, string? Model, bool WordMissing = false)
 {
+    internal static bool IsHangul(char c) => c is >= '가' and <= '힣';
+
     public static DailyReviewSentenceGrade Unavailable { get; } = new(null, null, null);
+
+    /// <summary>
+    /// The quiz's grade for <paramref name="word"/>. One that did not find a Korean word is no verdict:
+    /// a sentence without it is sent back before grading (<see cref="DailyReviewRunner.SendsBack"/>), so
+    /// here it is the grader that did not recognize a form (익숙해졌어요 for 익숙하다). In other
+    /// languages nothing was checked before, so the word is missing.
+    /// </summary>
+    public static DailyReviewSentenceGrade From(VocabQuizSentenceGrade grade, string word) =>
+        grade.GradeUnavailable ? Unavailable
+            : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
+            : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation), NullIfBlank(grade.RecommendedSentence));
+
+    private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
 /// <summary>The two things Daily Review asks AI for. Neither ever makes a conjugated form.</summary>
@@ -27,11 +42,16 @@ public interface IDailyReviewLanguageHelp
 /// audio and text. A save that fails is kept and sent with the next one, so an answer is never lost.
 /// </summary>
 public sealed class DailyReviewRunner(
-    IDailyReviewStore store, IDailyReviewLanguageHelp help, IPlanDateContext date, string owner, DailyReviewMode mode = DailyReviewMode.Session)
+    IDailyReviewStore store, IDailyReviewLanguageHelp help, IPlanDateContext date, string owner, DailyReviewMode mode = DailyReviewMode.Session,
+    TimeProvider? clock = null)
 {
     private readonly List<DailyReviewSave> _unsaved = [];
     private int _round;
     private string? _sentBack;
+    private DailyReviewState? _kept;
+
+    /// <summary>The time now. The date context fixes the day, and its own time is when the page was opened.</summary>
+    public DateTime UtcNow => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
     public DailyReviewDay? Day { get; private set; }
     public DailyReviewSession? Session { get; private set; }
@@ -52,6 +72,7 @@ public sealed class DailyReviewRunner(
             DailyReviewMode.Conjugation => DailyReviewSession.CreateConjugation(Day.Material, _round),
             _ => Day.Open(),
         };
+        _kept = Session?.State;
         // A plan made after the session was finished gets its step marked done too.
         if (mode == DailyReviewMode.Session && Session is { State.Finished: true } finished)
             await SaveAsync(finished.Save(), cancellationToken).ConfigureAwait(false);
@@ -79,20 +100,40 @@ public sealed class DailyReviewRunner(
     /// <summary>Applies a change to the session and saves it. False, saving nothing, when the session refused it.</summary>
     public async Task<bool> ApplyAsync(Func<DailyReviewSession, bool> change, CancellationToken cancellationToken = default)
     {
-        if (Session is not { } session || !change(session))
+        if (Session is not { } session)
             return false;
-        await SaveAsync(session.Save(), cancellationToken).ConfigureAwait(false);
+        DailyReviewSave save;
+        lock (session.Sync)
+        {
+            if (!change(session))
+                return false;
+            save = session.Save();
+        }
+        await SaveAsync(save, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
     /// <summary>Goes to the next step, saving the answer and any visit it settled.</summary>
     public async Task<bool> NextAsync(CancellationToken cancellationToken = default)
     {
-        if (Session?.Next(date.UtcNow) is not { } save)
+        if (Session is not { } session)
+            return false;
+        DailyReviewSave? save;
+        lock (session.Sync)
+            save = session.Next(UtcNow);
+        if (save is null)
             return false;
         await SaveAsync(save, cancellationToken).ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>
+    /// Keeps what is typed when the learner leaves, and sends what could not be saved. A session nothing
+    /// happened in is not written: another device may have gone on with it since.
+    /// </summary>
+    public Task<bool> KeepAsync(CancellationToken cancellationToken = default) =>
+        Session is { Current: not null } session && !ReferenceEquals(session.State, _kept)
+            ? ApplyAsync(_ => true, cancellationToken) : FlushAsync(cancellationToken);
 
     /// <summary>Sends what could not be saved before. True when nothing is left.</summary>
     public Task<bool> RetryAsync(CancellationToken cancellationToken = default) => FlushAsync(cancellationToken);
@@ -125,7 +166,7 @@ public sealed class DailyReviewRunner(
     public Task<bool> ApplyGradeAsync(string stepId, string sentence, DailyReviewSentenceGrade grade, int responseTimeMs,
         CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Current?.Id == stepId
-            && session.Sentence(sentence, grade.UsedRight, grade.Feedback, grade.Model, responseTimeMs, date.UtcNow), cancellationToken);
+            && session.Sentence(sentence, grade.UsedRight, grade.Feedback, grade.Model, responseTimeMs, UtcNow), cancellationToken);
 
     /// <summary>
     /// Whether to send a Korean sentence back because the word is not in it, in any form: that is
@@ -135,7 +176,17 @@ public sealed class DailyReviewRunner(
     public bool SendsBack(DailyReviewStep step, string sentence)
     {
         sentence = sentence.Trim();
-        if (step.Word.All(c => c is not (>= '가' and <= '힣')) || sentence == _sentBack || UsesWord(step, sentence))
+        if (!step.Word.Any(DailyReviewSentenceGrade.IsHangul) || sentence == _sentBack || UsesWord(step, sentence))
+            return false;
+        _sentBack = sentence;
+        return true;
+    }
+
+    /// <summary>The same for a language whose forms only the grader knows, once it has answered: a second time it counts.</summary>
+    public bool SendsBack(DailyReviewSentenceGrade grade, string sentence)
+    {
+        sentence = sentence.Trim();
+        if (!grade.WordMissing || sentence == _sentBack)
             return false;
         _sentBack = sentence;
         return true;
@@ -169,6 +220,7 @@ public sealed class DailyReviewRunner(
 
     private async Task SaveAsync(DailyReviewSave save, CancellationToken cancellationToken)
     {
+        _kept = save.State;
         // A Conjugation round leaves nothing behind but its minutes.
         if (mode == DailyReviewMode.Conjugation)
             return;
@@ -184,7 +236,7 @@ public sealed class DailyReviewRunner(
         {
             try
             {
-                if (!await store.SaveAsync(owner, _unsaved[0], date.UtcNow, cancellationToken).ConfigureAwait(false))
+                if (!await store.SaveAsync(owner, _unsaved[0], UtcNow, cancellationToken).ConfigureAwait(false))
                     return false;
             }
             catch (System.Data.Common.DbException ex)

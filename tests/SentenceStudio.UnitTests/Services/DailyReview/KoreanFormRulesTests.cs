@@ -152,4 +152,23 @@ public sealed class KoreanFormRulesTests
         KoreanFormRules.Accepted(listen).Intersect(KoreanFormRules.Accepted(lift))
             .Should().Contain(["들어요", "들었어요", "들어서"]).And.NotContain(["들면", "듣고"]);
     }
+
+    [Theory]
+    [InlineData("바쁘다", "바쁜", true)]
+    [InlineData("바쁘다", "바빠요", false)]
+    [InlineData("익숙하다", "익숙한", true)]
+    [InlineData("익숙하다", "익숙해요", false)]
+    [InlineData("듣다", "들으면", false)]
+    [InlineData("듣다", "듣고", true)]
+    [InlineData("만들다", "만드는", false)]
+    [InlineData("다르다", "달라요", false)]
+    public void AStemThatOnlyClosedItsLastSyllableIsUnchanged(string word, string form, bool keeps) =>
+        KoreanFormRules.KeepsStem(KoreanFormRules.Read(word, word, word is "듣다" or "만들다" ? "verb" : "adjective", null)!, form).Should().Be(keeps);
+
+    [Theory]
+    [InlineData("그러다")]
+    [InlineData("이러다")]
+    [InlineData("저러다")]
+    [InlineData("어쩌다")]
+    public void WordsWithFormsOfTheirOwnGetNone(string word) => KoreanFormRules.Read(word, word, "verb", "to do so").Should().BeNull();
 }

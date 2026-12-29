@@ -28,6 +28,9 @@ public static class PlanStepTypes
 
     public static bool IsExtra(int priority) => priority >= FirstExtraPriority;
 
+    /// <summary>A new step's priority behind <paramref name="offset"/>; an extra one keeps its place past the study time.</summary>
+    public static int Behind(int offset, int priority) => IsExtra(priority) ? priority : offset + priority;
+
     /// <summary>An extra step nobody did, which the activity log leaves out: the day's plan is complete without it.</summary>
     public static bool IsUntouchedExtra(DailyPlanCompletion row) =>
         IsExtra(row.Priority) && !row.IsCompleted && row.MinutesSpent == 0

@@ -196,7 +196,8 @@ public sealed record PlanItemSummary(
     [property: Description("The learning resource it uses, for the resource tools. Null if none.")] string? ResourceId,
     [property: Description("That resource's title. Null if none or unknown.")] string? ResourceTitle,
     [property: Description("The skill it practises, for the skill tools. Null if none.")] string? SkillId,
-    [property: Description("How many of the plan's words this item works on.")] int FocusWordCount);
+    [property: Description("How many of the plan's words this item works on.")] int FocusWordCount,
+    [property: Description("True for a step past the learner's study time: optional, in no total, planned only with a longer study time.")] bool PastStudyTime = false);
 
 /// <summary>Today's plan summary.</summary>
 public sealed record CurrentPlanSummary(
