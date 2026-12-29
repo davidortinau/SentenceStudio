@@ -178,17 +178,25 @@ public static class StudyBoardRules
         steps is null ? (0, 0) : (steps.Count(step => step.IsCompleted && !step.IsExtra), steps.Count(step => !step.IsExtra));
 
     /// <summary>
-    /// The shortest study time that would plan the next step past the session length, or null when
-    /// there is none or no longer time is offered.
+    /// The step past the study time that the shortest longer time would plan, and that time. The
+    /// quiz takes whatever is left, so it fits before a step with a fixed length does. Null when
+    /// there is no such step or no longer time is offered.
     /// </summary>
-    public static int? UpgradeMinutes(IReadOnlyList<StudyPlanStep>? steps, int sessionMinutes, IEnumerable<int> offered)
+    public static (StudyPlanStep Step, int Minutes)? Upgrade(IReadOnlyList<StudyPlanStep>? steps, int sessionMinutes, IEnumerable<int> offered)
     {
-        if (steps?.FirstOrDefault(step => step.IsExtra && !step.IsCompleted) is not { } extra)
+        var longer = offered.Where(minutes => minutes > sessionMinutes).Order().ToArray();
+        if (steps is null || longer.Length == 0)
             return null;
-        var needed = Math.Max(sessionMinutes + 1, steps.Where(step => !step.IsExtra).Sum(step => step.EstimatedMinutes) + extra.EstimatedMinutes);
-        return offered.Where(minutes => minutes > sessionMinutes).Order().Select(minutes => (int?)minutes)
-            .FirstOrDefault(minutes => minutes >= needed) ?? offered.Where(minutes => minutes > sessionMinutes).Select(minutes => (int?)minutes).Max();
+        var planned = steps.Where(step => !step.IsExtra).Sum(step => step.EstimatedMinutes);
+        return steps.Where(step => step.IsExtra && !step.IsCompleted)
+            .Select(step => (Step: step, Needs: planned + (step.Activity == PlanActivityType.VocabularyReview ? LeastQuizMinutes : step.EstimatedMinutes)))
+            .Select(extra => ((StudyPlanStep, int)?)(extra.Step, longer.FirstOrDefault(minutes => minutes >= extra.Needs, longer[^1])))
+            .MinBy(extra => extra!.Value.Item2);
     }
+
+    /// <summary>Fewer minutes than this is no quiz.</summary>
+    public const int LeastQuizMinutes = 3;
+
 
     /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<StudyActivityFilter> Filters(StudyFocus focus) =>

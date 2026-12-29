@@ -67,7 +67,7 @@ public sealed class DailyReviewText(Func<string, string> text)
         _ => step.Word.Length > 0 ? Format("DailyReview_OfferTitle", step.Word) : this["DailyReview_OfferTitleReturning"],
     };
 
-    /// <summary>A line under the prompt: what an ending means, what the other tiles are, a phrase's meaning.</summary>
+    /// <summary>A line under the prompt: what an ending means, what the other tiles are, a phrase's meaning, what comes next.</summary>
     public string? Hint(DailyReviewStep step) => step.Kind switch
     {
         DailyReviewStepKind.TypeForm when step.Form is { } form => this["DailyReview_Form" + form],
@@ -76,6 +76,7 @@ public sealed class DailyReviewText(Func<string, string> text)
             : step.LookAlikeMeaning is { Length: > 0 } meaning ? Format("DailyReview_SpotLookAlike", step.LookAlike, meaning)
             : Format("DailyReview_SpotLookAlikeOnly", step.LookAlike),
         DailyReviewStepKind.Say => step.PromptMeaning,
+        DailyReviewStepKind.Offer => this[step.Word.Length > 0 ? "DailyReview_OfferBody" : "DailyReview_OfferBodyReturning"],
         _ => null,
     };
 

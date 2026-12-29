@@ -108,7 +108,7 @@ public sealed class DailyReviewSession
             steps.AddRange(DailyReviewSteps.Turn(_material, pick));
         if (steps.Count == 0 && State.Candidates.IsEmpty)
             return false;
-        State = State with { Started = true, Steps = [.. steps, .. Offer()] };
+        State = State with { Started = true, Steps = [.. steps, .. Offer(Word(State.PickWordId))] };
         if (Current is null)
             State = State with { Steps = [.. State.Steps, .. MixSteps()] };
         return true;
@@ -251,7 +251,7 @@ public sealed class DailyReviewSession
         {
             Index = State.Index + 1,
             Answer = new(),
-            Steps = [.. State.Steps.Take(State.Index + 1), .. DailyReviewSteps.Turn(_material, word), .. Offer()],
+            Steps = [.. State.Steps.Take(State.Index + 1), .. DailyReviewSteps.Turn(_material, word), .. Offer(word)],
         };
         return true;
     }
@@ -328,8 +328,12 @@ public sealed class DailyReviewSession
             State = State with { Missed = State.Missed.Add(missed) };
     }
 
-    private IEnumerable<DailyReviewStep> Offer() => CanAdd.IsEmpty ? []
-        : [new DailyReviewStep { Id = $"offer:{State.AddedWordIds.Length}", Kind = DailyReviewStepKind.Offer, Stage = DailyReviewStage.New }];
+    /// <summary>The offer to add a word, after <paramref name="done"/> (null after returning words alone).</summary>
+    private IEnumerable<DailyReviewStep> Offer(DailyReviewWordInfo? done) => CanAdd.IsEmpty ? []
+        : [new DailyReviewStep
+        {
+            Id = $"offer:{State.AddedWordIds.Length}", Kind = DailyReviewStepKind.Offer, Stage = DailyReviewStage.New, Word = done?.Target ?? string.Empty,
+        }];
 
     private IEnumerable<DailyReviewStep> MixSteps() =>
         State.Steps.Any(step => step.Stage == DailyReviewStage.Mix) || State.IsQuickPass ? []

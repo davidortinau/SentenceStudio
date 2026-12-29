@@ -34,7 +34,8 @@ internal sealed record ActivityHost(
     Action Exit,
     ILogger? Logger,
     CancellationToken Lifetime,
-    Func<AppStyle> Style);
+    Func<AppStyle> Style,
+    Func<bool> HingePartlyOpen);
 
 internal static class ActivityPages
 {
@@ -49,6 +50,7 @@ internal static class ActivityPages
             or NativeActivityCatalog.Writing or NativeActivityCatalog.HowDoYouSay
             or NativeActivityCatalog.WordAssociation or NativeActivityCatalog.Conversation
             or NativeActivityCatalog.Diary or NativeActivityCatalog.FlashcardPreview
+            or NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation
             // Minimal Pairs opens the shared pair list on the Study stack (OpenStudyPairs).
             or NativeActivityCatalog.MinimalPairs;
 
@@ -68,6 +70,8 @@ internal static class ActivityPages
         NativeActivityCatalog.Conversation => new ConversationComponent(host),
         NativeActivityCatalog.Diary => new DiaryComponent(host),
         NativeActivityCatalog.FlashcardPreview => new FlashcardComponent(host),
+        NativeActivityCatalog.DailyReview => new DailyReviewComponent(host, conjugation: false),
+        NativeActivityCatalog.Conjugation => new DailyReviewComponent(host, conjugation: true),
         _ => null,
     };
 }
@@ -123,7 +127,8 @@ internal sealed partial class AppController
         // One DI scope per activity page, disposed with it.
         _activityScope = _services.Provider.CreateScope();
         _activity = ActivityPages.Create(launch.Route, new ActivityHost(
-            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token, () => Style));
+            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token, () => Style,
+            () => IsHingePartlyOpen));
         if (_activity is null)
         {
             ReleaseActivity();

@@ -116,9 +116,11 @@ public sealed class DeterministicPlanBuilderDailyReviewTests : IClassFixture<Pla
         StudyBoardRules.RemainingMinutes(steps).Should().Be(0);
         var mark = StudyBoardRules.Marks(steps)["writing"];
         (mark.IsExtra, mark.IsNext, mark.Number).Should().Be((true, false, 3));
-        StudyBoardRules.UpgradeMinutes(steps, 20, [5, 10, 15, 20, 25, 30, 45]).Should().Be(45);
-        StudyBoardRules.UpgradeMinutes(steps, 20, [20, 25, 30]).Should().Be(30, "the longest there is");
-        StudyBoardRules.UpgradeMinutes(steps, 45, [20, 45]).Should().BeNull();
-        StudyBoardRules.UpgradeMinutes(steps[..2], 20, [30]).Should().BeNull();
+        StudyBoardRules.Upgrade(steps, 20, [5, 10, 15, 20, 25, 30, 45]).Should().Be((steps[2], 45));
+        StudyBoardRules.Upgrade(steps, 20, [20, 25, 30]).Should().Be((steps[2], 30), "the longest there is");
+        StudyBoardRules.Upgrade(steps, 45, [20, 45]).Should().BeNull();
+        StudyBoardRules.Upgrade(steps[..2], 20, [30]).Should().BeNull();
+        var quiz = new StudyPlanStep("d", PlanActivityType.VocabularyReview, 12, 0, false, IsExtra: true);
+        StudyBoardRules.Upgrade([.. steps, quiz], 20, [20, 30, 45]).Should().Be((quiz, 30), "the quiz takes what is left");
     }
 }

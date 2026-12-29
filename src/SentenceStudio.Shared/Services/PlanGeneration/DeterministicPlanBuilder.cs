@@ -874,16 +874,13 @@ public class DeterministicPlanBuilder
     /// <summary>The input step's floor beside Daily Review, and the least any graded block gets.</summary>
     private const int LeastInputMinutes = 8;
 
-    /// <summary>Fewer minutes than this is no quiz.</summary>
-    private const int LeastQuizMinutes = 3;
-
     /// <summary>
     /// The quiz gets what Daily Review and the input step leave. Under three minutes it is left out
     /// that day, but never on two plan days running: then it is planned and the plan runs over,
     /// or due words would never be scored.
     /// </summary>
     private static int QuizMinutesBesideDailyReview(int wanted, int left, bool quizWasLeftOut) =>
-        left >= LeastQuizMinutes ? Math.Min(wanted, left) : quizWasLeftOut ? wanted : 0;
+        left >= StudyBoardRules.LeastQuizMinutes ? Math.Min(wanted, left) : quizWasLeftOut ? wanted : 0;
 
     /// <summary>Today's Daily Review step: null with nothing coming back and nothing missed, or when typing is off.</summary>
     private async Task<DailyReviewBlock?> DetermineDailyReviewAsync(string userProfileId, string? language, DateTime today,

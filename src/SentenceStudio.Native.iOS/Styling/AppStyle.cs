@@ -351,7 +351,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         TextRole textRole = TextRole.Button, double? verticalPadding = null,
         double minHeight = LayoutMetrics.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0,
-        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0)
+        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0,
+        string announcement = "", double announcementRequest = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = Typography.For(textRole, viewportWidth, 1,
@@ -404,6 +405,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             Symbol = symbol,
             ImageScale = imageScale,
             IconSpacing = iconSpacing,
+            Announcement = announcement,
+            AnnouncementRequest = announcementRequest,
             AccessibilityText = accessibilityText,
             AccessibilitySelected = selected,
             Style = "bootstrap",

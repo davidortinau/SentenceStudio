@@ -27,7 +27,8 @@ public sealed partial class NativeDashboardPresenter(
     ILearningResourceStore resources,
     ISkillProfileStore skills,
     INativeStudyQueries queries,
-    ILogger<NativeDashboardPresenter> logger)
+    ILogger<NativeDashboardPresenter> logger,
+    NativeStudyReview? review = null)
 {
     private const string ModeKeyPrefix = "DashboardMode:";
     private NativeDashboardState _state = new(NativePhase.Idle);
@@ -244,6 +245,7 @@ public sealed partial class NativeDashboardPresenter(
             await transaction.CommitAsync(cancellationToken);
             pendingWrites.MarkPending(owner);
             await LoadResourceStatsAsync(owner, MapCards(generated.Items, resourceTitles), cancellationToken);
+            await LoadDailyReviewAsync(owner, cancellationToken);
             return generated.Items.Count == 0
                 ? SetState(new(NativePhase.Empty, generated.GeneratedForDate,
                     ErrorKey: NativeText.NoPlan, HasPendingSync: true,
@@ -625,6 +627,7 @@ public sealed partial class NativeDashboardPresenter(
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
             var cards = MapCards(plan.Items, resourceTitles);
             await LoadResourceStatsAsync(owner, cards, cancellationToken);
+            await LoadDailyReviewAsync(owner, cancellationToken);
             if (!TryCurrentUser(out current) || current != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
@@ -908,7 +911,8 @@ public sealed partial class NativeDashboardPresenter(
                     ? NativeText.PlanVocabDescription : null,
                 ResourceTitle: item.ResourceId is { } id
                     && resourceTitles.TryGetValue(id, out var title) ? title : null,
-                VocabDueCount: item.VocabDueCount);
+                VocabDueCount: item.VocabDueCount,
+                IsExtra: PlanStepTypes.IsExtra(item.Priority));
         }).ToImmutableArray();
 
     private NativeDashboardState SetState(
@@ -939,6 +943,8 @@ public sealed partial class NativeDashboardPresenter(
                 ResourceStatsErrorKey = _resourceStatsErrorKey,
                 StudyToday = _studyToday,
                 RecentSelfStudy = _recentSelfStudy,
+                DailyReview = _dailyReview,
+                SessionMinutes = _sessionMinutes,
             };
         }
         _stateOwner = expectedOwner;
@@ -963,6 +969,7 @@ public sealed partial class NativeDashboardPresenter(
         _addableLanguages = [];
         _studyToday = null;
         _recentSelfStudy = [];
+        (_dailyReview, _sessionMinutes) = (null, 0);
         _chooseOwn = null;
         _chooseOwnGeneration++;
         _resourceStats = _resourceStats.Clear();

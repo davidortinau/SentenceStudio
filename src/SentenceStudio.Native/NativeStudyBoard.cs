@@ -33,6 +33,9 @@ public sealed record NativeStudyTile(string Route, string LabelKey, NativeActivi
 public sealed record NativePlanMark(NativePlanCard Card, int Step, double Fraction, bool IsNext, bool IsDone)
 {
     public bool IsResume => IsNext && Card.MinutesSpent > 0;
+
+    /// <summary>Past the study time: shown muted, can be done, and in no total.</summary>
+    public bool IsExtra => Card.IsExtra;
 }
 
 /// <summary>
@@ -83,6 +86,15 @@ public static class NativeStudyBoard
     /// <summary>The steps done over all steps, as the collapsed Guided card shows them.</summary>
     public static (int Done, int Total) StepCount(ImmutableArray<NativePlanCard> cards) =>
         cards.IsDefaultOrEmpty ? (0, 0) : StudyBoardRules.StepCount(Steps(cards));
+
+    /// <summary>The first step past the study time and the longer time that would plan it; null when there is none to offer.</summary>
+    public static NativeStudyUpgrade? Upgrade(NativeDashboardState state)
+    {
+        if (state.Phase != NativePhase.Ready || state.SessionMinutes <= 0 || state.Cards.IsDefaultOrEmpty)
+            return null;
+        return StudyBoardRules.Upgrade(Steps(state.Cards), state.SessionMinutes, LearnerProfileOptions.SessionMinutes) is { } upgrade
+            ? new(state.Cards.First(card => card.Id == upgrade.Step.Id), state.SessionMinutes, upgrade.Minutes) : null;
+    }
 
     /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<NativeStudyFilter> Filters(NativeDashboardMode focus) =>
@@ -143,7 +155,7 @@ public static class NativeStudyBoard
         mode == NativeDashboardMode.ChooseOwn ? StudyFocus.SelfStudy : StudyFocus.Guided;
 
     private static StudyPlanStep Step(NativePlanCard card) => new(card.Id, card.Activity, card.EstimatedMinutes,
-        card.MinutesSpent, card.IsCompleted, card.ResourceId, card.ResourceTitle, card.SkillId);
+        card.MinutesSpent, card.IsCompleted, card.ResourceId, card.ResourceTitle, card.SkillId, card.IsExtra);
 
     private static StudyPlanStep[] Steps(ImmutableArray<NativePlanCard> cards) => [.. cards.Select(Step)];
 
