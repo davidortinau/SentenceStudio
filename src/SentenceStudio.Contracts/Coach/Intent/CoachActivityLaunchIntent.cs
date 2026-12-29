@@ -5,7 +5,7 @@ namespace SentenceStudio.Contracts.Coach.Intent;
 /// <summary>A model-routed request to open an activity. The application checks and builds the launch.</summary>
 public sealed class CoachActivityLaunchIntent
 {
-    [Description("The activity: Conversation, VocabularyQuiz, VocabularyMatching, Cloze, Translation, NumberDrill, Writing, Reading, Shadowing, HowDoYouSay, WordAssociation, Diary, Flashcards, Scene or MinimalPairs.")]
+    [Description("The activity: Conversation, VocabularyQuiz, VocabularyMatching, Cloze, Translation, NumberDrill, Writing, Reading, Shadowing, HowDoYouSay, WordAssociation, Diary, Flashcards, Scene, MinimalPairs, DailyReview (words missed in the last plan, and words coming back) or Conjugation (forms of verbs and adjectives).")]
     public string Activity { get; set; } = string.Empty;
 
     [Description("The language to practise, in English (for example 'German'), only when the learner named one other than the language they study. Empty otherwise.")]

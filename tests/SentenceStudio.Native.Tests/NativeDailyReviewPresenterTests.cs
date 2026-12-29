@@ -200,6 +200,49 @@ public sealed class NativeDailyReviewPresenterTests
     }
 
     [Fact]
+    public async Task SamIsToldWhatIsAsked_AndThatTheAnswerIsHiddenUntilItIsGiven()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            await ToAsync(presenter, DailyReviewStepKind.Recall);
+            var asked = NativeSamScreen.DailyReview(presenter.State);
+            Assert.True(asked.AnswerHidden);
+            Assert.Equal("to listen", Assert.Single(asked.Items).Label);
+            Assert.DoesNotContain(asked.Items, item => (item.Label + item.Detail).Contains("듣다"));
+
+            await presenter.DontKnowAsync();
+            Assert.False(NativeSamScreen.DailyReview(presenter.State).AnswerHidden);
+        }
+    }
+
+    [Fact]
+    public async Task AStudyTimeThatIsTooShortCanBeMadeLonger_ForTheLanguageStudiedOnly()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            fixture.SetPlanActivities(A, (nameof(PlanActivityType.Reading), fixture.ResourceId(A), null, 8, 1),
+                (nameof(PlanActivityType.Writing), fixture.ResourceId(A), null, 10, PlanStepTypes.FirstExtraPriority));
+            var dashboard = fixture.Dashboard;
+            var plan = await dashboard.GenerateAsync();
+            Assert.Equal((1, 8), (plan.TotalCount, plan.EstimatedTotalMinutes));
+            Assert.True(plan.Cards.Single(card => card.Activity == PlanActivityType.Writing).IsExtra);
+            var upgrade = NativeStudyBoard.Upgrade(plan);
+            Assert.NotNull(upgrade);
+            Assert.True(upgrade.LongerMinutes > upgrade.Minutes);
+
+            Assert.Same(plan, await dashboard.StudyLongerAsync(upgrade.LongerMinutes + 1));
+            var longer = await dashboard.StudyLongerAsync(upgrade.LongerMinutes);
+
+            Assert.Equal(upgrade.LongerMinutes, longer.SessionMinutes);
+        }
+    }
+
+    [Fact]
     public void ARecordingIsAWavFileOfTheSamplesTaken()
     {
         var wav = NativeDailyReviewPresenter.Wav([1, 2, 3, 4]);

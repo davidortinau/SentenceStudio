@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 /// go changes with the window. The words, answers and recording are the presenter's, so a fold or a
 /// rotation loses nothing.
 /// </summary>
-internal sealed class DailyReviewComponent : Component, IActivityPage
+internal sealed class DailyReviewComponent : Component, IActivityPage, IActivitySuspends
 {
     private const double SideBySideMinWidth = 700;
     private const double SideBySidePhoneMinHeight = 500;
@@ -49,6 +49,8 @@ internal sealed class DailyReviewComponent : Component, IActivityPage
 
     public async Task ExitAsync(CancellationToken cancellationToken) =>
         _state = await _presenter.ExitAsync(cancellationToken);
+
+    public void Suspend() => Fire(_presenter.SuspendAsync);
 
     private void OnStateChanged(NativeDailyReviewState state)
     {
