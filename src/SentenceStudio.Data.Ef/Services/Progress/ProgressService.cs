@@ -289,7 +289,24 @@ public class ProgressService : IProgressService
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _planGenGates = new();
 
-    private async Task<TodaysPlan> GenerateTodaysPlanCoreAsync(DateTime today, CancellationToken ct)
+    public async Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default)
+    {
+        if (await _userProfileRepo.GetAsync() is not { } profile)
+            throw new UnauthorizedAccessException("Today's plan needs a signed-in learner.");
+        var gate = _planGenGates.GetOrAdd(profile.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await GenerateTodaysPlanCoreAsync(ResolveTodayKey(), ct, orThrow: true);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <param name="orThrow">Fail instead of writing the basic plan over the one there is.</param>
+    private async Task<TodaysPlan> GenerateTodaysPlanCoreAsync(DateTime today, CancellationToken ct, bool orThrow = false)
     {
         try
         {
@@ -298,6 +315,8 @@ public class ProgressService : IProgressService
 
             if (llmResponse == null || !llmResponse.Activities.Any())
             {
+                if (orThrow)
+                    throw new InvalidOperationException("No plan could be made for today.");
                 _logger.LogDebug("LLM returned no activities, falling back to basic plan");
                 return await GenerateFallbackPlanAsync(today, ct);
             }
@@ -353,7 +372,8 @@ public class ProgressService : IProgressService
                 _logger.LogWarning("Skipping unknown activity type '{ActivityType}' returned by generator.",
                     skipped.ActivityType);
             if (plan.Items.Count == 0)
-                return await GenerateFallbackPlanAsync(today, ct);
+                return orThrow ? throw new InvalidOperationException("No plan could be made for today.")
+                    : await GenerateFallbackPlanAsync(today, ct);
 
             // NumberDrill telemetry (Phase 2)
             var numberDrillItem = plan.Items.FirstOrDefault(i => i.ActivityType == PlanActivityType.NumberDrill);
@@ -402,7 +422,7 @@ public class ProgressService : IProgressService
             await CachePlanAsync(enrichedPlan, ct);
             return enrichedPlan;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!orThrow)
         {
             _logger.LogError(ex, "LLM plan generation failed");
             _logger.LogDebug("Falling back to basic plan");

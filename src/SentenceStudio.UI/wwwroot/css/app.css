@@ -4636,3 +4636,183 @@ body:has(.sam-fab) .shared-ingest-toast {
     font-weight: 600;
     line-height: 1;
 }
+
+/* A step past the study time, until it is done. */
+.study-ring-muted {
+    opacity: 0.45;
+}
+
+.study-board .study-upgrade {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+/* ============ Daily Review and Conjugation (Shared/DailyReview/DailyReviewActivity.razor) ============ */
+/* One centered column, as wide as the quiz's, in the scrolling content and in the footer. */
+.daily-review-column {
+    width: 100%;
+    /* 640 px of content, and room for a focus ring the scrolling content would cut off. */
+    max-width: calc(640px + 0.5rem);
+    margin-inline: auto;
+    padding-inline: 0.25rem;
+}
+
+/* Two buttons side by side, one above the other when their words need it. */
+.daily-review-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.daily-review-buttons .btn {
+    flex: 1 1 10rem;
+    min-height: 44px;
+}
+
+/* A heading takes the focus when a new step appears, so it is read out; it is not a control. */
+.daily-review-focus:focus {
+    outline: none;
+}
+
+.daily-review-progress {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.daily-review-stage {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.daily-review-stage .progress {
+    height: 6px;
+    margin-bottom: 0.25rem;
+    background-color: var(--bs-border-color);
+}
+
+.daily-review-stage .progress-bar {
+    background-color: var(--bs-primary);
+}
+
+/* What is typed is read as closely as the prompt. */
+.daily-review-column input.form-control-ss {
+    padding: 0.75rem 1rem;
+    font-size: calc(1.375rem * var(--ss-font-scale, 1));
+}
+
+.daily-review-prompt {
+    font-size: calc(clamp(1.75rem, 6vw, 2.25rem) * var(--ss-font-scale, 1));
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ss-primary-text, var(--bs-primary));
+    overflow-wrap: anywhere;
+}
+
+.daily-review-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+/* A choice, a form tile or a word to add. Its border says its state, beside a symbol and words. */
+.daily-review-option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 52px;
+    padding: 0.5rem 0.875rem;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 0.625rem;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    color: inherit;
+    text-align: start;
+}
+
+button.daily-review-option:hover {
+    border-color: var(--bs-secondary-color);
+}
+
+.daily-review-option-lines {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.daily-review-option.daily-review-chosen {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.daily-review-option.daily-review-right {
+    border-color: var(--bs-success);
+}
+
+.daily-review-option.daily-review-wrong {
+    border-color: var(--bs-danger);
+}
+
+.daily-review-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: 0 0 auto;
+}
+
+.daily-review-forms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.daily-review-form {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 72px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.daily-review-line {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.daily-review-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 50%;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    color: inherit;
+}
+
+.daily-review-circle:disabled {
+    opacity: 0.45;
+}
+
+.daily-review-record {
+    width: 72px;
+    height: 72px;
+    border: none;
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+    font-size: 1.75rem;
+}

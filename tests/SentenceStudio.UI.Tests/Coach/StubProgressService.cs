@@ -29,6 +29,7 @@ internal sealed class StubProgressService : IProgressService
     public Task<VocabProgressSummary> GetVocabSummaryAsync(DateTime fromUtc, CancellationToken ct = default) => throw Unused();
     public Task<IReadOnlyList<PracticeHeatPoint>> GetPracticeHeatAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) => throw Unused();
     public Task<TodaysPlan> GenerateTodaysPlanAsync(CancellationToken ct = default) => throw Unused();
+    public Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default) => throw Unused();
     public Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default) => throw Unused();
     public void InvalidateCachedPlan(DateTime? date = null) => throw Unused();
     public Task MarkPlanItemCompleteAsync(string planItemId, int minutesSpent, CancellationToken ct = default) => throw Unused();

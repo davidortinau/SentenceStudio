@@ -172,6 +172,34 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         plan.Rationale.Should().BeNull("the fallback plan carries no rationale");
     }
 
+    // A longer study time makes the plan again over the one there is; Regenerate starts the day over.
+    [Fact]
+    public async Task APlanMadeAgain_KeepsWhatIsDone_AndStaysAsItWasWhenNoneCanBeMade()
+    {
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        var made = await NewService().GenerateTodaysPlanAsync();
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var row = await db.DailyPlanCompletions.SingleAsync(row => row.PlanItemId == made.Items[0].Id);
+            (row.IsCompleted, row.CompletedAt, row.MinutesSpent) = (true, DateTime.UtcNow, 7);
+            await db.SaveChangesAsync();
+        }
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        _llmPlanService.Response.Activities[1].EstimatedMinutes = 25;
+
+        var again = await NewService().RemakeTodaysPlanAsync();
+
+        again.Items.Select(item => item.Id).Should().Equal(made.Items.Select(item => item.Id));
+        (again.Items[0].IsCompleted, again.Items[0].MinutesSpent, again.Items[1].EstimatedMinutes).Should().Be((true, 7, 25));
+
+        _llmPlanService.ThrowOnNextCall = true;
+        var fails = () => NewService().RemakeTodaysPlanAsync();
+        await fails.Should().ThrowAsync<Exception>();
+        (await NewService().GetCachedPlanAsync())!.Items.Select(item => (item.Id, item.IsCompleted)).Should()
+            .Equal(again.Items.Select(item => (item.Id, item.IsCompleted)));
+    }
+
     private ProgressService NewService()
     {
         var scope = _provider.CreateScope();

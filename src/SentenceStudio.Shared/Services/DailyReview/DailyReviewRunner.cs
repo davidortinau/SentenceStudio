@@ -239,7 +239,8 @@ public sealed class DailyReviewRunner(
                 if (!await store.SaveAsync(owner, _unsaved[0], UtcNow, cancellationToken).ConfigureAwait(false))
                     return false;
             }
-            catch (System.Data.Common.DbException ex)
+            // EF wraps the database's own exception; a device's plain SQL does not.
+            catch (Exception ex) when (ex is System.Data.Common.DbException || ex.InnerException is System.Data.Common.DbException)
             {
                 SaveFailure = ex;
                 return false;

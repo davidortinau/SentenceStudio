@@ -45,6 +45,8 @@ public static class StudyBoardText
     /// <summary>A tile's Bootstrap icon (the iOS symbol's counterpart).</summary>
     public static string Icon(string route) => route switch
     {
+        StudyBoardRules.DailyReviewRoute => "bi-arrow-repeat",
+        StudyBoardRules.ConjugationRoute => "bi-diagram-2",
         StudyBoardRules.QuizRoute => "bi-card-checklist",
         "vocab-matching" => "bi-grid-3x3-gap",
         "minimal-pairs" => "bi-ear",

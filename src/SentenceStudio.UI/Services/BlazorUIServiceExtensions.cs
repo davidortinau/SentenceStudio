@@ -54,6 +54,9 @@ public static class BlazorUIServiceExtensions
         {
             services.AddSingleton<SentenceStudio.Services.Timer.IActivityTimerService, SentenceStudio.Services.Timer.ActivityTimerService>();
         }
+        services.AddScoped<SentenceStudio.Services.DailyReview.IDailyReviewLanguageHelp, DailyReviewLanguageHelp>();
+        // The MAUI heads bring their own recorder; one for each page that records.
+        services.TryAddTransient<SentenceStudio.Abstractions.IVoiceRecorder, BrowserVoiceRecorder>();
         services.AddSingleton<IImportResultStore, ImportResultStore>();
         return services;
     }

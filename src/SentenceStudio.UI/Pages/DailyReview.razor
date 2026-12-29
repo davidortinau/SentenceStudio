@@ -1,0 +1,31 @@
+@page "/daily-review"
+@page "/conjugation"
+@attribute [Authorize]
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.WebUI.Shared.DailyReview
+@inject NavigationManager NavManager
+
+@* Daily Review, its quick pass (?quick=true) and Conjugation are one activity. The key starts it anew
+   when the address changes to another of the three while the page is open. *@
+<DailyReviewActivity @key="@($"{Mode}|{PlanItemId}")" Mode="Mode" PlanItemId="@PlanItemId"
+                     ResourceId="@ResourceId" SkillId="@SkillId" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "quick")]
+    public bool Quick { get; set; }
+
+    [SupplyParameterFromQuery(Name = "planItemId")]
+    public string? PlanItemId { get; set; }
+
+    // The plan step's own, checked when its timer starts; the review chooses its words itself.
+    [SupplyParameterFromQuery(Name = "resourceId")]
+    public string? ResourceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "skillId")]
+    public string? SkillId { get; set; }
+
+    private DailyReviewMode Mode =>
+        NavManager.ToAbsoluteUri(NavManager.Uri).AbsolutePath.TrimEnd('/')
+            .EndsWith("/" + StudyBoardRules.ConjugationRoute, StringComparison.OrdinalIgnoreCase) ? DailyReviewMode.Conjugation
+        : Quick ? DailyReviewMode.QuickPass : DailyReviewMode.Session;
+}

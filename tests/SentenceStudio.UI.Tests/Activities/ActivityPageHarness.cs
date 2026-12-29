@@ -117,6 +117,7 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
         services.AddScoped<DeviceSyncNow>();
+        services.AddScoped<SentenceStudio.Services.DailyReview.IDailyReviewLanguageHelp, DailyReviewLanguageHelp>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
@@ -280,6 +281,38 @@ internal sealed class ActivityTestRenderer : Renderer
         var builder = new StringBuilder();
         CollectText(componentId, builder);
         return builder.ToString();
+    }
+
+    /// <summary>Everything a component and its children put on the page: text, markup and every attribute's value.</summary>
+    public string Everything(int componentId)
+    {
+        var builder = new StringBuilder();
+        CollectEverything(componentId, builder);
+        return builder.ToString();
+    }
+
+    private void CollectEverything(int componentId, StringBuilder builder)
+    {
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType == RenderTreeFrameType.Component)
+            {
+                CollectEverything(frame.ComponentId, builder);
+                // A child's own parameters are not on the page; what it draws from them is.
+                while (i + 1 < frames.Count && frames.Array[i + 1].FrameType == RenderTreeFrameType.Attribute)
+                    i++;
+                continue;
+            }
+            builder.AppendLine(frame.FrameType switch
+            {
+                RenderTreeFrameType.Text => frame.TextContent,
+                RenderTreeFrameType.Markup => frame.MarkupContent,
+                RenderTreeFrameType.Attribute => Convert.ToString(frame.AttributeValue),
+                _ => null,
+            });
+        }
     }
 
     private void CollectText(int componentId, StringBuilder builder)

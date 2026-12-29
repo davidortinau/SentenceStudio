@@ -29,7 +29,9 @@ a page, a destination, an activity or an automation ID (CI checks it is current)
 | `/auth/register` | `src/SentenceStudio.UI/Pages/RegisterPage.razor` |
 | `/cloze` | `src/SentenceStudio.UI/Pages/Cloze.razor` |
 | `/coach` | `src/SentenceStudio.UI/Pages/Coach.razor` |
+| `/conjugation` | `src/SentenceStudio.UI/Pages/DailyReview.razor` |
 | `/conversation` | `src/SentenceStudio.UI/Pages/Conversation.razor` |
+| `/daily-review` | `src/SentenceStudio.UI/Pages/DailyReview.razor` |
 | `/debug/health` | `src/SentenceStudio.UI/Pages/DebugHealth.razor` |
 | `/diary` | `src/SentenceStudio.UI/Pages/Diary.razor` |
 | `/diary/today` | `src/SentenceStudio.UI/Pages/DiaryEditor.razor` |

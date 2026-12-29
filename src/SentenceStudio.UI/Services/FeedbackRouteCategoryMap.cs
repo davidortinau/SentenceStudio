@@ -54,7 +54,7 @@ public static class FeedbackRouteCategoryMap
 
             "activity-log" or "diary" or "debug" => FeedbackRouteCategory.Progress,
 
-            "cloze" or "conversation" or "flashcard-activity" or "how-do-you-say"
+            "cloze" or "conjugation" or "conversation" or "daily-review" or "flashcard-activity" or "how-do-you-say"
                 or "minimal-pairs" or "numberdrill" or "reading" or "scene" or "shadowing"
                 or "translation" or "video-watching" or "vocab-matching" or "vocab-quiz"
                 or "word-association" or "writing"

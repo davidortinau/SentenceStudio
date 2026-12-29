@@ -1,0 +1,23 @@
+@* What does not fit in the study time, and the time that would hold it. *@
+@inject BlazorLocalizationService Localize
+
+<section class="study-upgrade" data-testid="study-upgrade" aria-labelledby="study-upgrade-title">
+    <h2 class="fs-6 fw-semibold mb-0" id="study-upgrade-title">@string.Format(Localize["Study_UpgradeTitle"], Activity)</h2>
+    <p class="small text-secondary-ss mb-0">@string.Format(Localize["Study_UpgradeBody"], Minutes, LongerMinutes)</p>
+    <button type="button" class="btn btn-sm btn-ss-secondary" data-testid="study-upgrade-action" disabled="@Busy" @onclick="OnAccept">
+        @string.Format(Localize["Study_UpgradeAction"], LongerMinutes)
+    </button>
+</section>
+
+@code {
+    /// <summary>The activity past the study time, as its tile names it.</summary>
+    [Parameter] public string Activity { get; set; } = string.Empty;
+
+    [Parameter] public int Minutes { get; set; }
+
+    [Parameter] public int LongerMinutes { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnAccept { get; set; }
+}

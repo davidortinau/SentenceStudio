@@ -1,0 +1,20 @@
+@* The plan is done and some of its words were missed: a short pass over them now, or not today. *@
+@inject BlazorLocalizationService Localize
+
+<section class="study-focus-card" data-testid="study-quick-pass" aria-labelledby="study-quick-pass-title">
+    <h2 class="fs-6 fw-semibold mb-0" id="study-quick-pass-title">@Title</h2>
+    <p class="small text-secondary-ss mb-0">@Localize["DailyReview_QuickBody"]</p>
+    <button type="button" class="btn btn-ss-primary" data-testid="study-quick-pass-start" disabled="@Busy" @onclick="OnStart">@Localize["DailyReview_QuickStart"]</button>
+    <button type="button" class="btn btn-ss-secondary" data-testid="study-quick-pass-not-today" disabled="@Busy" @onclick="OnNotToday">@Localize["DailyReview_NotToday"]</button>
+</section>
+
+@code {
+    /// <summary>"3 words gave you trouble today".</summary>
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnStart { get; set; }
+
+    [Parameter] public EventCallback OnNotToday { get; set; }
+}
