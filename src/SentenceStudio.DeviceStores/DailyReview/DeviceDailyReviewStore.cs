@@ -36,7 +36,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
         var languageKey = DeviceStoreAccess.LanguageKey(language);
 
         var today = date.UserLocalDate;
-        // Stored days differ in width ("2030-03-10 00:00:00" and with a fraction), so only the day part is compared.
+        // Stored days differ in width (some end in a fraction), so only the day part is compared.
         const string steps = "FROM \"DailyPlanCompletion\" WHERE \"UserProfileId\" = @owner AND \"Language\" = @language AND substr(\"PlanItemId\", 1, 6) <> 'adhoc-'";
         var source = (await Query($"SELECT MAX(\"Date\") AS \"Date\" {steps} AND \"IsCompleted\" = 1 AND substr(\"Date\", 1, 10) < @today",
             r => r.StrOrNull("Date"), ("@language", language), ("@today", DailyReviewRules.DayKey(today))).ConfigureAwait(false)).FirstOrDefault();
