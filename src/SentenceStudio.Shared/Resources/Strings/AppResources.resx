@@ -9296,12 +9296,6 @@ For example: {0} ...</value>
   <data name="DailyReview_Unavailable" xml:space="preserve">
     <value>Daily Review is not available for this account.</value>
   </data>
-  <data name="Conjugation_Ready" xml:space="preserve">
-    <value>Recognize the forms of {0} words, then make them.</value>
-  </data>
-  <data name="Conjugation_ReadyOne" xml:space="preserve">
-    <value>Recognize the forms of 1 word, then make them.</value>
-  </data>
   <data name="Conjugation_EmptyTitle" xml:space="preserve">
     <value>No verbs or adjectives to practice yet</value>
   </data>
@@ -9316,9 +9310,6 @@ For example: {0} ...</value>
   </data>
   <data name="Conjugation_More" xml:space="preserve">
     <value>Practice more</value>
-  </data>
-  <data name="Study_ExtraStep" xml:space="preserve">
-    <value>Past your study time</value>
   </data>
   <data name="Study_ExtraStepSpoken" xml:space="preserve">
     <value>step {0}, past your study time</value>

@@ -1,3 +1,4 @@
+using SentenceStudio.Services.DailyReview;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using FluentAssertions;
@@ -121,6 +122,22 @@ public class ResourcePrefixedUnreadKeyTests
         {
             yield return $"VocabWordEdit_{status}";
         }
+
+        // DailyReviewText in src/SentenceStudio.Shared/Services/DailyReview: a stage, a form, a stem
+        // change and an outcome by name, and Count, which adds "One" to a counted text's key.
+        foreach (var (prefix, members) in new[]
+                 {
+                     ("DailyReview_Stage", Enum.GetNames<DailyReviewStage>()), ("DailyReview_Form", Enum.GetNames<KoreanForm>()),
+                     ("DailyReview_Change", Enum.GetNames<KoreanStemClass>()), ("DailyReview_Note", Enum.GetNames<DailyReviewOutcomeKind>()),
+                 })
+            foreach (var member in members)
+                yield return prefix + member;
+        foreach (var counted in new[]
+                 {
+                     "ComingBack", "FinishBody", "GuidedReturning", "GuidedReturningAndPick", "GuidedTomorrow", "Missed", "PickWhy", "QuickTitle", "Start",
+                 })
+            yield return $"DailyReview_{counted}One";
+        yield return "Conjugation_FinishBodyOne";
 
         // "Coach_Alternative_" + alternative in src/SentenceStudio.Native.iOS/Features/Sam/SamView.cs
         // and src/SentenceStudio.Native.Android/AndroidSliceShell.Sam.Compose.cs. Every client

@@ -89,10 +89,11 @@ internal sealed class DailyReviewComponent : Component, IActivityPage
 
     // ---- Layout -------------------------------------------------------------------------------
 
-    protected override Element Body()
+    // A component's root has to stay the same element while the layout inside it changes with a fold.
+    protected override Element Body() => new VStack(NativeDailyReviewAccess.Screen) { Spacing = 0, Children = [Layout(_state, _host.Style())] };
+
+    private Element Layout(NativeDailyReviewState state, AppStyle style)
     {
-        var state = _state;
-        var style = _host.Style();
         var (subject, action, buttons) = Content(state, style);
         if (state.SaveFailed && state.Phase == NativePhase.Ready)
             subject.Insert(0, style.Alert(NativeDailyReviewAccess.Notice + ".save", _text["DailyReview_SaveFailed"], NativeMessageKind.Warning, compact: true));

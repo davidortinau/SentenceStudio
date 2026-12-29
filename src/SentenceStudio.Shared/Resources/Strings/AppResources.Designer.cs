@@ -5377,24 +5377,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Recognize the forms of {0} words, then make them..
-        /// </summary>
-        internal static string Conjugation_Ready {
-            get {
-                return ResourceManager.GetString("Conjugation_Ready", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Recognize the forms of 1 word, then make them..
-        /// </summary>
-        internal static string Conjugation_ReadyOne {
-            get {
-                return ResourceManager.GetString("Conjugation_ReadyOne", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Conversation.
         /// </summary>
         internal static string Conversation {
@@ -17793,15 +17775,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_Done {
             get {
                 return ResourceManager.GetString("Study_Done", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Past your study time.
-        /// </summary>
-        internal static string Study_ExtraStep {
-            get {
-                return ResourceManager.GetString("Study_ExtraStep", resourceCulture);
             }
         }
 

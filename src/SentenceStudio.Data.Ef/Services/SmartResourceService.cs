@@ -258,7 +258,7 @@ public class SmartResourceService
             {
                 new LearningResource
                 {
-                    Title = "Daily Review",
+                    Title = "Due Words",
                     Description = "Practice vocabulary due for review today based on spaced repetition",
                     MediaType = "Smart Vocabulary List",
                     Language = targetLanguage,

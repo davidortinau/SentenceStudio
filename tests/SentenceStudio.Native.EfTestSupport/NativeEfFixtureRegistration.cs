@@ -47,6 +47,7 @@ public static class NativeEfFixtureRegistration
             SentenceStudio.Services.PlanGeneration.EfPlanBuildQueries>();
         services.TryAddTransient<INativeQuizLearnerWrites, EfNativeQuizLearnerWrites>();
         services.TryAddSingleton<INativeResourceStore, NativeResourceStore>();
+        services.TryAddSingleton<SentenceStudio.Data.Stores.IDailyReviewStore, SentenceStudio.Data.Stores.EfDailyReviewStore>();
         // A Learning Resource's study history (issue #219): the shared owner-scoped read.
         services.TryAddSingleton<SentenceStudio.Services.Progress.ResourceStudySummaryService>();
         services.TryAddSingleton<INativeResourceStudySummaries, EfNativeResourceStudySummaries>();

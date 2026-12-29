@@ -34,7 +34,7 @@ public sealed class NativeSwiftUIDashboardContractTests
         [
             "conversation", "scene", "translation", "cloze", "writing", "diary",
             "reading", "vocab-quiz", "vocab-matching", "shadowing",
-            "how-do-you-say", "minimal-pairs", "word-association", "numberdrill"
+            "how-do-you-say", "minimal-pairs", "word-association", "numberdrill", "daily-review", "conjugation"
         ], NativeDashboardPresenter.ChooseOwnActivities.Select(activity =>
             activity.Route).ToArray());
     }

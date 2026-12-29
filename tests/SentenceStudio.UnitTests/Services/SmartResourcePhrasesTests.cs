@@ -527,7 +527,7 @@ public class SmartResourcePhrasesTests : IDisposable
         var dailyReview = new LearningResource
         {
             Id = Guid.NewGuid().ToString(),
-            Title = "Daily Review",
+            Title = "Due Words",
             IsSmartResource = true,
             SmartResourceType = SmartResourceService.SmartResourceType_DailyReview,
             MediaType = "Smart Vocabulary List",
