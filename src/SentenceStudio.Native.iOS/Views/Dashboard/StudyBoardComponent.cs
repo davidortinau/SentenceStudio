@@ -1156,12 +1156,13 @@ internal static class StudyBoardComponent
         };
         // A plan step not yet done shows its planned minutes. (An if, not a conditional
         // expression: a null StyledText would go through its implicit conversion to Element.)
-        if (mark is { IsDone: false })
-            body.Add(style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary));
-        // A tile's own line: how many words come back, never which.
+        // A tile's own line: how many words come back, never which. It takes the minutes' place, so the
+        // tile stays as tall as the others in its row.
         var line = tile.Route == NativeActivityCatalog.DailyReview ? new DailyReviewText(Text).Tile(state.DailyReview) : null;
         if (line is not null)
             body.Add(style.Text(id + ".line", line, TextRole.Small, AppTextTone.Secondary));
+        else if (mark is { IsDone: false })
+            body.Add(style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary));
         var spoken = new List<string> { name };
         if (mark is not null)
         {

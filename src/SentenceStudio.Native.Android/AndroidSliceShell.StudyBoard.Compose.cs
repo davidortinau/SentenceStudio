@@ -985,12 +985,13 @@ internal sealed partial class AndroidSliceShell
             title,
         };
         // A plan step not yet done shows its planned minutes.
-        if (mark is { IsDone: false })
-            body.Add(StudyCaption(StudyFormat("Study_Minutes", mark.Card.EstimatedMinutes), palette, id + ".status"));
-        // A tile's own line: how many words come back, never which.
+        // A tile's own line: how many words come back, never which. It takes the minutes' place, so the
+        // tile stays as tall as the others in its row.
         var line = tile.Route == NativeActivityCatalog.DailyReview ? DailyReviewWords.Tile(state.DailyReview) : null;
         if (line is not null)
             body.Add(StudyCaption(line, palette, id + ".line"));
+        else if (mark is { IsDone: false })
+            body.Add(StudyCaption(StudyFormat("Study_Minutes", mark.Card.EstimatedMinutes), palette, id + ".status"));
         var spoken = new List<string> { name };
         if (mark is not null)
         {
