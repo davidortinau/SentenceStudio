@@ -49,6 +49,14 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
   Not seen: the opened and partly folded Duo (the simulator needs Device Hub, which needs the Accessibility
   permission) and recording (this Mac has no microphone; the message for that case was seen).
 
+- Android: built, not released. What ran (2026-12-28), emulator and isolated stack, Debug: whole sessions,
+  Conjugation, the quick pass, leaving and coming back in the middle of a step, recording and playing it back,
+  Korean, light and dark, large text, tablet widths and both folded postures (simulated); one whole session in a
+  Release/R8 build. Not seen: TalkBack, offline, a real phone, audio that plays (the stack has no speech).
+  Where it differs from iPhone: the title is only in the app bar; standing half-folded on a table, a typed step
+  is whole in the upper half, because the keyboard covers the lower one; TalkBack does not announce feedback,
+  because the Compose package has no live region.
+
 More that was decided while building:
 
 - **A step is finished when its words are**, on whichever client and from wherever it was opened: saving a

@@ -1168,7 +1168,8 @@ internal static class StudyBoardComponent
             spoken.Add(mark.IsExtra ? Format("Study_ExtraStepSpoken", mark.Step)
                 : Format("Study_StepState", mark.Step, NativeStudyBoard.StepCount(state.Cards).Total, (int)Math.Round(mark.Fraction * 100)));
             if (mark.IsNext)
-                spoken.Add(Text(mark.IsResume ? "Study_Resume" : "Study_Next"));
+                // A tile whose own line says Resume does not say it twice.
+                spoken.Add(Text(mark.IsResume && line is null ? "Study_Resume" : "Study_Next"));
             if (mark.IsDone)
                 spoken.Add(Text("Study_Done"));
         }
