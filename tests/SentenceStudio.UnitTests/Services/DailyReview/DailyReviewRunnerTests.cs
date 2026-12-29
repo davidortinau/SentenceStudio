@@ -87,7 +87,7 @@ public sealed class DailyReviewRunnerTests
     public void AGradeThatDidNotFindTheWordIsNoVerdict()
     {
         VocabQuizSentenceGrade grade = new("이 일에 익숙해졌어요.", false, "could not confirm", null, null, "", "", " ", "");
-        DailyReviewSentenceGrade.From(grade, "익숙하다").UsedRight.Should().BeNull();
+        DailyReviewSentenceGrade.From(grade, "익숙하다").Should().Be(DailyReviewSentenceGrade.Unavailable with { Unrecognized = true });
         DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true }, "익숙하다").Should().Be(new DailyReviewSentenceGrade(false, "could not confirm", null));
         DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true, GradeUnavailable = true }, "익숙하다").UsedRight.Should().BeNull();
 
@@ -96,6 +96,27 @@ public sealed class DailyReviewRunnerTests
         runner.SendsBack(german, "Das Wetter ist gut.").Should().BeTrue("the word may only have been forgotten");
         runner.SendsBack(german, "Das Wetter ist gut. ").Should().BeFalse("the same sentence again counts");
         german.UsedRight.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASentenceThatSaysSomethingWrongIsCorrected_AndStillCountsForTheWord()
+    {
+        VocabQuizSentenceGrade Grade(double accuracy, string sentence, string better) =>
+            new(sentence, true, "Natural.", accuracy, 60, "", "", better, "") { HasVerifiedTargetUse = true };
+        var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
+        var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        var step = new DailyReviewStep { Kind = DailyReviewStepKind.Sentence, Word = "여행" };
+
+        var wrongTime = DailyReviewSentenceGrade.From(Grade(75, "지난 주에 여행 갈 거예요", "다음 주에 여행 갈 거예요."), "여행");
+        wrongTime.UsedRight.Should().BeTrue();
+        text.Feedback(step, new() { Verdict = DailyReviewVerdict.Right, Feedback = wrongTime.Feedback, Model = wrongTime.Model })
+            .Should().Be(new DailyReviewFeedback("You used 여행 well", "Natural.", true, "The sentence should be: 다음 주에 여행 갈 거예요."));
+        DailyReviewSentenceGrade.From(Grade(100, "여행이 재미있어요", "여행은 재미있어요."), "여행").Model.Should().BeNull("style alone is not corrected");
+        DailyReviewSentenceGrade.From(Grade(90, "여행이 재미있어요", "여행이 재미있어요."), "여행").Model.Should().BeNull("it is the same sentence");
+
+        text.Feedback(step with { Word = "부르다" }, new() { Verdict = DailyReviewVerdict.NotJudged, Unrecognized = true })!.Title
+            .Should().Be("부르다 wasn't recognized in your sentence");
+        text.Feedback(step, new() { Verdict = DailyReviewVerdict.NotJudged })!.Title.Should().Be("Not graded this time");
     }
 
     [Fact]

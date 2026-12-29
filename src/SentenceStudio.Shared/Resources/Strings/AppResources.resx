@@ -9335,4 +9335,13 @@ For example: {0} ...</value>
   <data name="DailyReview_AskFormOf" xml:space="preserve">
     <value>Which word is this a form of?</value>
   </data>
+  <data name="DailyReview_Better" xml:space="preserve">
+    <value>The sentence should be: {0}</value>
+  </data>
+  <data name="DailyReview_WordNotFound" xml:space="preserve">
+    <value>{0} wasn't recognized in your sentence</value>
+  </data>
+  <data name="DailyReview_WordNotFoundBody" xml:space="preserve">
+    <value>What you wrote may be a related word of its own, so this counts neither way.</value>
+  </data>
 </root>

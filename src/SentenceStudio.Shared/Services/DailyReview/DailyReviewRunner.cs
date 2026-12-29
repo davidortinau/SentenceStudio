@@ -5,7 +5,11 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Services.DailyReview;
 
 /// <summary>A grader's word on a sentence; <see cref="UsedRight"/> null means it could not be graded.</summary>
-public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback, string? Model, bool WordMissing = false)
+/// <param name="Model">A sentence to learn from: what this one should have been, or an example.</param>
+/// <param name="WordMissing">The word is not in the sentence at all.</param>
+/// <param name="Unrecognized">It was graded, and the grader did not find the word it was asked about.</param>
+public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback, string? Model, bool WordMissing = false,
+    bool Unrecognized = false)
 {
     internal static bool IsHangul(char c) => c is >= '가' and <= '힣';
 
@@ -19,8 +23,19 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
     /// </summary>
     public static DailyReviewSentenceGrade From(VocabQuizSentenceGrade grade, string word) =>
         grade.GradeUnavailable ? Unavailable
-            : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
-            : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation), NullIfBlank(grade.RecommendedSentence));
+            : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable with { Unrecognized = true } : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
+            : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation),
+                grade.UsageCorrect && !NeedsCorrection(grade) ? null : NullIfBlank(grade.RecommendedSentence));
+
+    /// <summary>
+    /// The word can be used well in a sentence that says something wrong (지난 주에 여행 갈 거예요: "last
+    /// week I will go"). The grader keeps full accuracy for style alone, so only a meaning that is off
+    /// gets a correction, and it is still right.
+    /// </summary>
+    private static bool NeedsCorrection(VocabQuizSentenceGrade grade) =>
+        grade.Accuracy is < 100 && Letters(grade.RecommendedSentence) != Letters(grade.Sentence);
+
+    private static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit));
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
@@ -166,7 +181,7 @@ public sealed class DailyReviewRunner(
     public Task<bool> ApplyGradeAsync(string stepId, string sentence, DailyReviewSentenceGrade grade, int responseTimeMs,
         CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Current?.Id == stepId
-            && session.Sentence(sentence, grade.UsedRight, grade.Feedback, grade.Model, responseTimeMs, UtcNow), cancellationToken);
+            && session.Sentence(sentence, grade.UsedRight, grade.Feedback, grade.Model, responseTimeMs, UtcNow, grade.Unrecognized), cancellationToken);
 
     /// <summary>
     /// Whether to send a Korean sentence back because the word is not in it, in any form: that is

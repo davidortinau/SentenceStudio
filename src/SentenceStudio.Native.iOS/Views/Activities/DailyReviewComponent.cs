@@ -384,8 +384,7 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
         if (state.NotInThere)
             subject.Add(Panel(_text.Format("DailyReview_NotInThere", step.Word), _text["DailyReview_NotInThereBody"], NativeMessageKind.Warning, style));
         else if (feedback is not null)
-            subject.Add(Panel(feedback.Title, string.Join("\n", new[] { feedback.Body, feedback.Model is { } model && !feedback.IsRight
-                ? _text.Format("DailyReview_Example", model) : null }.Where(line => !string.IsNullOrWhiteSpace(line))),
+            subject.Add(Panel(feedback.Title, string.Join("\n", new[] { feedback.Body, feedback.Example }.Where(line => !string.IsNullOrWhiteSpace(line))),
                 answer.Verdict == DailyReviewVerdict.NotJudged ? NativeMessageKind.Info : feedback.IsRight ? NativeMessageKind.Success : NativeMessageKind.Error, style));
 
         var action = new List<Element>();
@@ -627,7 +626,7 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
     private Element[] Buttons(NativeDailyReviewState state, DailyReviewStep step, DailyReviewFeedback? feedback, AppStyle style)
     {
         var announcement = state.NotInThere ? _text.Format("DailyReview_NotInThere", step.Word)
-            : feedback is null ? string.Empty : $"{feedback.Title}. {feedback.Body}";
+            : feedback is null ? string.Empty : $"{feedback.Title}. {feedback.Body} {feedback.Example}";
         Element Next(string key, bool enabled = true) => Primary(NativeDailyReviewAccess.Next, _text[key], () => Fire(_presenter.NextAsync), style, enabled, announcement);
         Element Secondary(string key, string id, Action action) => style.Button(id, _text[key], action, AppButtonRole.Secondary, !state.IsGrading, fullWidth: true);
         switch (step.Kind)

@@ -232,7 +232,7 @@
         {
             var (tone, icon) = Answer.Verdict == DailyReviewVerdict.NotJudged ? ("alert-info", "bi-info-circle")
                 : feedback.IsRight ? ("alert-success", "bi-check-circle-fill") : ("alert-danger", "bi-x-circle-fill");
-            @Panel(feedback.Title, feedback.Body, feedback is { IsRight: false, Model: { } model } ? Text.Format("DailyReview_Example", model) : null, tone, icon)
+            @Panel(feedback.Title, feedback.Body, feedback.Example, tone, icon)
         }
 
         <div class="mt-3" data-testid="daily-review-action">
@@ -571,7 +571,7 @@
     private string Announcement => phase != Phase.Ready || Step is not { } step ? string.Empty
         : isGrading ? Localize["DailyReview_Grading"]
         : notInThere && !IsAnswered ? Text.Format("DailyReview_NotInThere", step.Word)
-        : Text.Feedback(step, Answer) is { } feedback ? $"{feedback.Title}. {feedback.Body}" : string.Empty;
+        : Text.Feedback(step, Answer) is { } feedback ? $"{feedback.Title}. {feedback.Body} {feedback.Example}" : string.Empty;
 
     private static string PromptOf(DailyReviewStep step) => step.Kind switch
     {

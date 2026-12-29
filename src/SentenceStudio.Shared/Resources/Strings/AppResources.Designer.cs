@@ -5782,6 +5782,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The sentence should be: {0}.
+        /// </summary>
+        internal static string DailyReview_Better {
+            get {
+                return ResourceManager.GetString("DailyReview_Better", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to I can&apos;t speak right now.
         /// </summary>
         internal static string DailyReview_CantSpeak {
@@ -6831,6 +6840,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_WhenWeek {
             get {
                 return ResourceManager.GetString("DailyReview_WhenWeek", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} wasn&apos;t recognized in your sentence.
+        /// </summary>
+        internal static string DailyReview_WordNotFound {
+            get {
+                return ResourceManager.GetString("DailyReview_WordNotFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What you wrote may be a related word of its own, so this counts neither way..
+        /// </summary>
+        internal static string DailyReview_WordNotFoundBody {
+            get {
+                return ResourceManager.GetString("DailyReview_WordNotFoundBody", resourceCulture);
             }
         }
 

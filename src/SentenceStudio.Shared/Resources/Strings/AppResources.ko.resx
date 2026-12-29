@@ -8907,4 +8907,13 @@
   <data name="DailyReview_AskFormOf" xml:space="preserve">
     <value>어느 단어의 활용형이에요?</value>
   </data>
+  <data name="DailyReview_Better" xml:space="preserve">
+    <value>이렇게 고치세요: {0}</value>
+  </data>
+  <data name="DailyReview_WordNotFound" xml:space="preserve">
+    <value>문장에서 {0}을(를) 찾지 못했어요</value>
+  </data>
+  <data name="DailyReview_WordNotFoundBody" xml:space="preserve">
+    <value>비슷하지만 다른 단어일 수 있어서 맞고 틀림을 세지 않아요.</value>
+  </data>
 </root>

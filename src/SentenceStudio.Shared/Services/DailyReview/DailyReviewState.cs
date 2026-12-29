@@ -98,6 +98,9 @@ public sealed record DailyReviewAnswerState
     /// <summary>What the sentence grader said, and a model sentence.</summary>
     public string? Feedback { get; init; }
     public string? Model { get; init; }
+
+    /// <summary>Not judged because the grader did not find the word, rather than because it could not be asked.</summary>
+    public bool Unrecognized { get; init; }
     public int ResponseTimeMs { get; init; }
     public DateTime? AnsweredAt { get; init; }
 }

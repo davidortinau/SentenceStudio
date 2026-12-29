@@ -515,7 +515,7 @@ internal sealed partial class AndroidSliceShell
                 string.Join("\n", new[]
                 {
                     feedback.Body,
-                    feedback is { Model: { } model, IsRight: false } ? DailyReviewWords.Format("DailyReview_Example", model) : null,
+                    feedback.Example,
                 }.Where(line => !string.IsNullOrWhiteSpace(line))),
                 answer.Verdict == DailyReviewVerdict.NotJudged ? NativeMessageKind.Info
                     : feedback.IsRight ? NativeMessageKind.Success : NativeMessageKind.Error, palette));

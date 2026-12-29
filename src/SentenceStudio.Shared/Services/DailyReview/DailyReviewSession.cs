@@ -210,7 +210,8 @@ public sealed class DailyReviewSession
     /// The grader's word on a sentence. <paramref name="usedRight"/> null means it could not be
     /// graded: the learner goes on, and nothing is counted.
     /// </summary>
-    public bool Sentence(string sentence, bool? usedRight, string? feedback, string? model, int responseTimeMs, DateTime nowUtc)
+    public bool Sentence(string sentence, bool? usedRight, string? feedback, string? model, int responseTimeMs, DateTime nowUtc,
+        bool unrecognized = false)
     {
         if (Current is not { Kind: DailyReviewStepKind.Sentence } || Answer.Verdict != DailyReviewVerdict.None
             || string.IsNullOrWhiteSpace(sentence))
@@ -222,7 +223,7 @@ public sealed class DailyReviewSession
             {
                 Answer = new() { Verdict = DailyReviewVerdict.NotJudged, Input = sentence.Trim(), ResponseTimeMs = responseTimeMs, AnsweredAt = nowUtc },
             };
-        State = State with { Answer = Answer with { Feedback = feedback, Model = model } };
+        State = State with { Answer = Answer with { Feedback = feedback, Model = model, Unrecognized = unrecognized } };
         return true;
     }
 

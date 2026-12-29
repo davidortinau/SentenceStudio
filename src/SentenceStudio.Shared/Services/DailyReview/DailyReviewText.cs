@@ -3,8 +3,8 @@ using System.Globalization;
 
 namespace SentenceStudio.Services.DailyReview;
 
-/// <summary>Feedback on an answer: a line, what follows it, and whether it is good news.</summary>
-public sealed record DailyReviewFeedback(string Title, string? Body, bool IsRight, string? Model = null);
+/// <summary>Feedback on an answer: a line, what follows it, whether it is good news, and a sentence to learn from.</summary>
+public sealed record DailyReviewFeedback(string Title, string? Body, bool IsRight, string? Example = null);
 
 /// <summary>Words under one "Back tomorrow" heading of the finish screen.</summary>
 public sealed record DailyReviewReturnGroup(string Title, ImmutableArray<(string Word, string Meaning, string Note)> Words);
@@ -103,23 +103,27 @@ public sealed class DailyReviewText(Func<string, string> text)
         {
             case DailyReviewVerdict.None: return null;
             case DailyReviewVerdict.NotJudged:
-                return new(this["DailyReview_NotGraded"], this["DailyReview_NotGradedBody"], true, answer.Model);
+                return answer.Unrecognized
+                    ? new(Format("DailyReview_WordNotFound", step.Word), this["DailyReview_WordNotFoundBody"], true)
+                    : new(this["DailyReview_NotGraded"], this["DailyReview_NotGradedBody"], true);
             case DailyReviewVerdict.Right:
                 return step.Kind switch
                 {
-                    DailyReviewStepKind.Sentence => new(Format("DailyReview_UsedWord", step.Word), answer.Feedback, true, answer.Model),
+                    DailyReviewStepKind.Sentence => new(Format("DailyReview_UsedWord", step.Word), answer.Feedback, true, Example("DailyReview_Better")),
                     DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotAll"], null, true),
                     _ => new(this[answer.Overridden ? "DailyReview_MarkedCorrect" : "DailyReview_Correct"], meaning, true),
                 };
         }
         return step.Kind switch
         {
-            DailyReviewStepKind.Sentence => new(Format("DailyReview_NotUsedRight", step.Word), answer.Feedback, false, answer.Model),
+            DailyReviewStepKind.Sentence => new(Format("DailyReview_NotUsedRight", step.Word), answer.Feedback, false, Example("DailyReview_Example")),
             DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotLook"], null, false),
             DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm => new(Format("DailyReview_AnswerIs", step.Answers[0]),
                 answer.MustRetype ? this["DailyReview_TypeOnce"] : meaning, false),
             _ => new(this["DailyReview_NotYet"], meaning, false),
         };
+
+        string? Example(string key) => answer.Model is { Length: > 0 } model ? Format(key, model) : null;
     }
 
     /// <summary>The finish screen's words by when they come back, soonest first.</summary>
