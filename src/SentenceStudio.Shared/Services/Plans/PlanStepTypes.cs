@@ -1,0 +1,19 @@
+using SentenceStudio.Services.Progress;
+
+namespace SentenceStudio.Services.Plans;
+
+/// <summary>
+/// Reads a plan row's stored activity type. A synced plan can hold a step made by a newer build
+/// than this one. Such a step is left out of what this build shows and counts, never shown as
+/// another activity, and its row is left as it is for the clients that know it.
+/// </summary>
+public static class PlanStepTypes
+{
+    /// <summary>The activity type with exactly this name; false for one this build does not know.</summary>
+    public static bool TryRead(string? stored, out PlanActivityType activity) =>
+        Enum.TryParse(stored, ignoreCase: false, out activity)
+        // TryParse also takes numbers and comma lists, which are never stored names.
+        && string.Equals(Enum.GetName(activity), stored, StringComparison.Ordinal);
+
+    public static bool IsKnown(string? stored) => TryRead(stored, out _);
+}

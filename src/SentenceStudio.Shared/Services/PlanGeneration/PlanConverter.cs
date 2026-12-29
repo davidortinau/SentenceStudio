@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,7 +22,8 @@ public static class PlanConverter
 
         foreach (var activity in llmResponse.Activities.OrderBy(a => a.Priority))
         {
-            var activityType = ParseActivityType(activity.ActivityType);
+            if (!TryParseActivityType(activity.ActivityType, out var activityType))
+                continue;
             var route = GetRouteForActivity(activityType);
             var routeParams = BuildRouteParameters(activity, activityType);
 
@@ -86,12 +88,11 @@ public static class PlanConverter
     public static TodaysPlan FromDto(SentenceStudio.Contracts.Plans.TodaysPlanDto dto, bool focusChosenByLearner)
     {
         var items = dto.Items
+            .Where(i => PlanStepTypes.IsKnown(i.ActivityType))
             .OrderBy(i => i.Priority)
             .Select(item =>
             {
-                var activityType = Enum.TryParse<PlanActivityType>(item.ActivityType, out var parsed)
-                    ? parsed
-                    : PlanActivityType.VocabularyReview;
+                PlanStepTypes.TryRead(item.ActivityType, out var activityType);
                 var focus = NormalizeFocusVocabularyIds(item.FocusVocabularyIds);
                 return new DailyPlanItem(
                     Id: item.Id,
@@ -148,26 +149,9 @@ public static class PlanConverter
         Story: n.Story,
         FocusAreas: n.FocusAreas.ToList());
 
-    private static PlanActivityType ParseActivityType(string activityType)
-    {
-        return activityType switch
-        {
-            "VocabularyReview" => PlanActivityType.VocabularyReview,
-            "Reading" => PlanActivityType.Reading,
-            "Listening" => PlanActivityType.Listening,
-            "VideoWatching" => PlanActivityType.VideoWatching,
-            "Shadowing" => PlanActivityType.Shadowing,
-            "Cloze" => PlanActivityType.Cloze,
-            "Translation" => PlanActivityType.Translation,
-            "Writing" => PlanActivityType.Writing,
-            "SceneDescription" => PlanActivityType.SceneDescription,
-            "Warmup" => PlanActivityType.Conversation,
-            "Conversation" => PlanActivityType.Conversation,
-            "VocabularyGame" => PlanActivityType.VocabularyGame,
-            "NumberDrill" => PlanActivityType.NumberDrill,
-            _ => throw new ArgumentException($"Unknown activity type: {activityType}")
-        };
-    }
+    // "Warmup" is a planner's name for Conversation, not an activity type of its own.
+    private static bool TryParseActivityType(string activityType, out PlanActivityType parsed) =>
+        PlanStepTypes.TryRead(activityType == "Warmup" ? nameof(PlanActivityType.Conversation) : activityType, out parsed);
 
     /// <summary>
     /// Gets the route for a given activity type.

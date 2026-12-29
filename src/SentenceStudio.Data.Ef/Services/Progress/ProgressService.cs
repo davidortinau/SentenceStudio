@@ -554,11 +554,12 @@ public class ProgressService : IProgressService
                     && row.Language == language
                     && !row.IsArchived
                     && !row.PlanItemId.StartsWith("adhoc-"))
-                .Select(row => row.PlanItemId)
+                .Select(row => new { row.PlanItemId, row.ActivityType })
                 .ToListAsync(ct);
 
             if (!cachedPlan.Items.Select(item => item.Id)
-                    .ToHashSet(StringComparer.Ordinal).SetEquals(activeIds))
+                    .ToHashSet(StringComparer.Ordinal).SetEquals(activeIds
+                        .Where(row => PlanStepTypes.IsKnown(row.ActivityType)).Select(row => row.PlanItemId)))
             {
                 _cache.InvalidateTodaysPlan(resolvedDate);
                 _logger.LogInformation("Cached plan membership changed; reloading active items.");
@@ -2035,7 +2036,13 @@ public class ProgressService : IProgressService
         foreach (var completion in completions)
         {
             // Derive route and parameters from ActivityType and IDs using PlanConverter
-            var activityType = Enum.Parse<PlanActivityType>(completion.ActivityType);
+            // Failing here would make the caller generate a new plan over this one.
+            if (!PlanStepTypes.TryRead(completion.ActivityType, out var activityType))
+            {
+                _logger.LogInformation("Left a plan step of unknown type {ActivityType} out of today's plan.",
+                    completion.ActivityType);
+                continue;
+            }
             var focusVocabularyIds = ShouldUsePlanFocusVocabularyIds(activityType)
                 ? planFocusVocabularyIds
                 : new List<string>();

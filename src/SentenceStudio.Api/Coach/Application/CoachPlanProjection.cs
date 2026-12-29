@@ -71,7 +71,7 @@ public sealed class CoachPlanProjection
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(appliedConstraints);
 
-        var items = snapshot.Items.Select(i => ToItem(i, ChangeKindFor(i))).ToList();
+        var items = Known(snapshot).Select(i => ToItem(i, ChangeKindFor(i))).ToList();
         var total = items.Count;
         var completed = items.Count(i => i.IsCompleted);
 
@@ -81,7 +81,7 @@ public sealed class CoachPlanProjection
             PlanVersion = snapshot.Version,
             Items = items,
             AppliedConstraints = appliedConstraints,
-            EstimatedTotalMinutes = snapshot.TotalEstimatedMinutes,
+            EstimatedTotalMinutes = items.Sum(i => i.EstimatedMinutes),
             CompletedCount = completed,
             TotalCount = total,
             CompletionPercentage = total == 0 ? 0 : Math.Round(completed * 100d / total, 2),
@@ -99,8 +99,8 @@ public sealed class CoachPlanProjection
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
 
-        var beforeById = before.Items.ToDictionary(i => i.PlanItemId, StringComparer.Ordinal);
-        var afterById = after.Items.ToDictionary(i => i.PlanItemId, StringComparer.Ordinal);
+        var beforeById = Known(before).ToDictionary(i => i.PlanItemId, StringComparer.Ordinal);
+        var afterById = Known(after).ToDictionary(i => i.PlanItemId, StringComparer.Ordinal);
 
         var items = new List<CoachPlanItemDto>();
         var added = 0;
@@ -109,7 +109,7 @@ public sealed class CoachPlanProjection
         var preservedCompleted = 0;
         var preservedInProgress = 0;
 
-        foreach (var item in after.Items)
+        foreach (var item in Known(after))
         {
             CoachPlanItemChangeKind kind;
             if (item.IsCompleted)
@@ -140,7 +140,7 @@ public sealed class CoachPlanProjection
             items.Add(ToItem(item, kind));
         }
 
-        foreach (var item in before.Items.Where(i => !afterById.ContainsKey(i.PlanItemId)))
+        foreach (var item in Known(before).Where(i => !afterById.ContainsKey(i.PlanItemId)))
         {
             removed++;
             items.Add(ToItem(item, CoachPlanItemChangeKind.Removed));
@@ -157,14 +157,14 @@ public sealed class CoachPlanProjection
             AdjustedItemCount = adjusted,
             PreservedCompletedItemCount = preservedCompleted,
             PreservedInProgressItemCount = preservedInProgress,
-            EstimatedMinutesBefore = before.TotalEstimatedMinutes,
-            EstimatedMinutesAfter = after.TotalEstimatedMinutes
+            EstimatedMinutesBefore = Known(before).Sum(i => i.EstimatedMinutes),
+            EstimatedMinutesAfter = Known(after).Sum(i => i.EstimatedMinutes)
         };
     }
 
     private CoachPlanItemDto ToItem(PlanSnapshotItem item, CoachPlanItemChangeKind changeKind)
     {
-        var activityType = ParseActivityType(item.ActivityType);
+        PlanStepTypes.TryRead(item.ActivityType, out var activityType);
 
         // Titles come from the shared plan copy provider so the coach canvas reads exactly
         // like Today's Plan. Resource titles are resolved by the client from its own plan
@@ -194,10 +194,9 @@ public sealed class CoachPlanProjection
         _ => CoachPlanItemChangeKind.Unchanged
     };
 
-    private static PlanActivityType ParseActivityType(string value) =>
-        Enum.TryParse<PlanActivityType>(value, ignoreCase: false, out var parsed)
-            ? parsed
-            : PlanActivityType.VocabularyReview;
+    // A step this build does not know is left out, as in Today's Plan (PlanStepTypes).
+    private static IEnumerable<PlanSnapshotItem> Known(PlanSnapshot snapshot) =>
+        snapshot.Items.Where(item => PlanStepTypes.IsKnown(item.ActivityType));
 
     private static CoachPlanActivityType ToCoachActivityType(PlanActivityType value) =>
         Enum.TryParse<CoachPlanActivityType>(value.ToString(), ignoreCase: false, out var parsed)

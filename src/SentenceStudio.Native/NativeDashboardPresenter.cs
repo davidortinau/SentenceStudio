@@ -874,10 +874,9 @@ public sealed partial class NativeDashboardPresenter(
 
     private static ImmutableArray<NativePlanCard> MapCards(
         IEnumerable<PlanItemDto> items, IReadOnlyDictionary<string, string> resourceTitles) =>
-        items.Select(item =>
+        items.Where(item => PlanStepTypes.IsKnown(item.ActivityType)).Select(item =>
         {
-            if (!Enum.TryParse<PlanActivityType>(item.ActivityType, false, out var activity))
-                throw new InvalidOperationException($"Unknown plan activity type: {item.ActivityType}");
+            PlanStepTypes.TryRead(item.ActivityType, out var activity);
             return new NativePlanCard(
                 item.Id, activity, item.Title, item.Description,
                 item.EstimatedMinutes, item.MinutesSpent, item.IsCompleted,

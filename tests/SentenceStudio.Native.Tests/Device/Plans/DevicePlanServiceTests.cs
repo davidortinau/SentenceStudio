@@ -84,6 +84,30 @@ public sealed class DevicePlanServiceTests : IDisposable
         }
     }
 
+    /// <summary>A step of a newer build, synced here, is not shown; the plan is still today's and its row stays.</summary>
+    [Fact]
+    public async Task A_step_of_an_unknown_type_is_left_out_and_its_row_is_kept()
+    {
+        await _host.SeedOwnerAsync(A);
+        _host.Activate(A);
+        var created = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+        var database = await _host.DatabaseAsync(A);
+        var newer = created.Plan.Items[0].Id;
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            "UPDATE \"DailyPlanCompletion\" SET \"ActivityType\" = 'MoonWalk' WHERE \"PlanItemId\" = @item",
+            CancellationToken.None, ("@item", newer)), CancellationToken.None);
+
+        var again = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+
+        Assert.False(again.Created);
+        Assert.Equal(created.Plan.Items.Skip(1).Select(i => i.Id), again.Plan.Items.Select(i => i.Id));
+        Assert.Equal(again.Plan.Items.Count, again.Plan.TotalCount);
+        await using var connection = await database.OpenAsync(CancellationToken.None);
+        Assert.Equal(1, await connection.CountAsync(
+            "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"ActivityType\" = 'MoonWalk' AND \"IsArchived\" = 0",
+            CancellationToken.None));
+    }
+
     [Fact]
     public async Task Create_if_absent_refuses_another_owner_than_the_active_one()
     {

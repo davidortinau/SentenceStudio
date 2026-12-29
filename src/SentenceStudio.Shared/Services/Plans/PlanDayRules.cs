@@ -312,7 +312,9 @@ public static class PlanDayRules
         var rationale = TryDeserializeRationale(plan.RationaleFacts, copy);
         var focusVocabularyIds = PlanFocusVocabularyIds(plan.FocusVocabularyFacts, narrative);
 
+        // A step this build does not know stays out of the items and out of every total.
         var items = completions
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType))
             .OrderBy(c => c.Priority)
             .ThenBy(c => c.PlanItemId, StringComparer.Ordinal)
             .Select(c => MapItem(c, focusVocabularyIds, copy))
@@ -368,16 +370,16 @@ public static class PlanDayRules
     public static PlanItemDto MapItem(
         DailyPlanCompletion row, IReadOnlyList<string> planFocusVocabularyIds, IPlanCopyProvider copy)
     {
-        var activityType = Enum.TryParse<PlanActivityType>(row.ActivityType, out var parsed)
-            ? parsed
-            : PlanActivityType.VocabularyReview;
-        var itemFocusVocabularyIds = ShouldUsePlanFocusVocabularyIds(activityType)
+        var known = PlanStepTypes.TryRead(row.ActivityType, out var activityType);
+        var itemFocusVocabularyIds = known && ShouldUsePlanFocusVocabularyIds(activityType)
             ? planFocusVocabularyIds.ToList()
             : new List<string>();
 
         // v1: copy provider runs without resource/skill metadata cached on
         // the row; richer titles land with the resx lane.
-        var (title, description) = copy.GetItemCopy(activityType, vocabDueCount: null, resourceTitle: null, skillName: null);
+        var (title, description) = known
+            ? copy.GetItemCopy(activityType, vocabDueCount: null, resourceTitle: null, skillName: null)
+            : (row.ActivityType, string.Empty);
 
         return new PlanItemDto
         {
