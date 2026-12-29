@@ -4655,8 +4655,10 @@ body:has(.sam-fab) .shared-ingest-toast {
 /* One centered column, as wide as the quiz's, in the scrolling content and in the footer. */
 .daily-review-column {
     width: 100%;
-    max-width: 640px;
+    /* 640 px of content, and room for a focus ring the scrolling content would cut off. */
+    max-width: calc(640px + 0.5rem);
     margin-inline: auto;
+    padding-inline: 0.25rem;
 }
 
 /* Two buttons side by side, one above the other when their words need it. */
@@ -4690,6 +4692,17 @@ body:has(.sam-fab) .shared-ingest-toast {
 .daily-review-stage .progress {
     height: 6px;
     margin-bottom: 0.25rem;
+    background-color: var(--bs-border-color);
+}
+
+.daily-review-stage .progress-bar {
+    background-color: var(--bs-primary);
+}
+
+/* What is typed is read as closely as the prompt. */
+.daily-review-column input.form-control-ss {
+    padding: 0.75rem 1rem;
+    font-size: calc(1.375rem * var(--ss-font-scale, 1));
 }
 
 .daily-review-prompt {
@@ -4757,7 +4770,7 @@ button.daily-review-option:hover {
 
 .daily-review-forms {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 }
 
@@ -4767,6 +4780,7 @@ button.daily-review-option:hover {
     gap: 0.125rem;
     min-height: 72px;
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .daily-review-line {

@@ -452,8 +452,11 @@
         }
         else if (Types)
         {
-            <button type="submit" form="daily-review-form" class="btn btn-ss-primary" data-testid="daily-review-check"
-                    disabled="@(isGrading || string.IsNullOrWhiteSpace(Answer.Draft))">
+            // Only marked as off while the field is empty: a form with a disabled submit button ignores
+            // Enter, and on the web the button would come on a moment after a one-syllable answer.
+            var empty = string.IsNullOrWhiteSpace(Answer.Draft);
+            <button type="submit" form="daily-review-form" class="btn btn-ss-primary @(empty ? "disabled" : "")" data-testid="daily-review-check"
+                    aria-disabled="@(empty ? "true" : null)" disabled="@isGrading">
                 @if (isGrading)
                 {
                     <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
