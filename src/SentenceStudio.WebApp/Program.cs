@@ -354,7 +354,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseSecurityHeaders();
+app.UseSecurityHeaders(allowMicrophone: true);
 // Apply request localization BEFORE static assets / auth / routing so all downstream
 // components see the correct CurrentUICulture.
 app.UseRequestLocalization();

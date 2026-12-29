@@ -18,7 +18,7 @@ public class NavigationMemoryService : IDisposable
         ("dashboard", "/", [
             "/conversation", "/reading", "/translation", "/scene",
             "/cloze", "/vocab-quiz", "/vocab-matching", "/how-do-you-say",
-            "/shadowing", "/video-watching"
+            "/shadowing", "/video-watching", "/daily-review", "/conjugation"
         ]),
         ("activity", "/activity-log", ["/activity-log"]),
         ("resources", "/resources", ["/resources"]),
