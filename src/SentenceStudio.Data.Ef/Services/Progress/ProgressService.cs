@@ -254,7 +254,9 @@ public class ProgressService : IProgressService
         var today = ResolveTodayKey();
 
         var existingPlan = await GetCachedPlanAsync(today, ct);
-        if (existingPlan != null)
+        // A plan with nothing to show is generated again: the new steps join its row and any step
+        // this build does not know, and a failure leaves both as they were.
+        if (existingPlan is { Items.Count: > 0 })
             return existingPlan;
 
         // Single-flight per user — without this gate, two concurrent cache-misses
@@ -272,7 +274,7 @@ public class ProgressService : IProgressService
         {
             // Double-check after acquiring the gate: another caller may have just produced it.
             existingPlan = await GetCachedPlanAsync(today, ct);
-            if (existingPlan != null)
+            if (existingPlan is { Items.Count: > 0 })
                 return existingPlan;
 
             _logger.LogDebug("Generating new plan with LLM...");
@@ -345,6 +347,13 @@ public class ProgressService : IProgressService
                 llmResponse.Narrative,
                 PlanLanguageRules.Normalize((await _userProfileRepo.GetAsync())?.TargetLanguage)
             );
+
+            foreach (var skipped in llmResponse.Activities.Where(a => !PlanStepTypes.IsKnown(a.ActivityType)
+                         && a.ActivityType != "Warmup"))
+                _logger.LogWarning("Skipping unknown activity type '{ActivityType}' returned by generator.",
+                    skipped.ActivityType);
+            if (plan.Items.Count == 0)
+                return await GenerateFallbackPlanAsync(today, ct);
 
             // NumberDrill telemetry (Phase 2)
             var numberDrillItem = plan.Items.FirstOrDefault(i => i.ActivityType == PlanActivityType.NumberDrill);
@@ -554,11 +563,12 @@ public class ProgressService : IProgressService
                     && row.Language == language
                     && !row.IsArchived
                     && !row.PlanItemId.StartsWith("adhoc-"))
-                .Select(row => row.PlanItemId)
+                .Select(row => new { row.PlanItemId, row.ActivityType })
                 .ToListAsync(ct);
 
             if (!cachedPlan.Items.Select(item => item.Id)
-                    .ToHashSet(StringComparer.Ordinal).SetEquals(activeIds))
+                    .ToHashSet(StringComparer.Ordinal).SetEquals(activeIds
+                        .Where(row => PlanStepTypes.IsKnown(row.ActivityType)).Select(row => row.PlanItemId)))
             {
                 _cache.InvalidateTodaysPlan(resolvedDate);
                 _logger.LogInformation("Cached plan membership changed; reloading active items.");
@@ -1891,14 +1901,15 @@ public class ProgressService : IProgressService
         // history. Ad-hoc sessions are independent and stay untouched.
         var currentPlanItemIds = plan.Items.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
         // Only this language's plan: another language's plan for the day is not displaced.
-        var staleRows = await db.DailyPlanCompletions
+        var staleRows = (await db.DailyPlanCompletions
             .Where(c => c.Date == plan.GeneratedForDate.Date
                 && c.UserProfileId == userProfile.Id
                 && c.Language == language
                 && !c.IsArchived
                 && !c.PlanItemId.StartsWith("adhoc-")
                 && !currentPlanItemIds.Contains(c.PlanItemId))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType)).ToList();
         if (staleRows.Count > 0)
         {
             foreach (var row in staleRows)
@@ -1967,6 +1978,7 @@ public class ProgressService : IProgressService
         // the most recently refreshed, never the stale one from a previous pass.
         // See the Brot incident.
         var freshest = completions
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType))
             .OrderByDescending(c => c.UpdatedAt)
             .ThenByDescending(c => c.CreatedAt)
             .FirstOrDefault();
@@ -2035,7 +2047,13 @@ public class ProgressService : IProgressService
         foreach (var completion in completions)
         {
             // Derive route and parameters from ActivityType and IDs using PlanConverter
-            var activityType = Enum.Parse<PlanActivityType>(completion.ActivityType);
+            // Failing here would make the caller generate a new plan over this one.
+            if (!PlanStepTypes.TryRead(completion.ActivityType, out var activityType))
+            {
+                _logger.LogInformation("Left a plan step of unknown type {ActivityType} out of today's plan.",
+                    completion.ActivityType);
+                continue;
+            }
             var focusVocabularyIds = ShouldUsePlanFocusVocabularyIds(activityType)
                 ? planFocusVocabularyIds
                 : new List<string>();

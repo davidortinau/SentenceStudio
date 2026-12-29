@@ -495,9 +495,9 @@ public sealed class PlanService : IPlanService
             return (PlanRevisionResult.NoWrite(outcome, before, request.OperationKey, preview.ValidationErrors), false);
         }
 
-        var preserved = existing.Where(c => c.IsCompleted || c.MinutesSpent > 0).ToList();
+        var preserved = existing.Where(c => PlanRevisionPreview.IsPreserved(ToSnapshotItem(c))).ToList();
         var preservedIds = new HashSet<string>(preserved.Select(c => c.PlanItemId), StringComparer.Ordinal);
-        var maxPreservedPriority = preserved.Count == 0 ? 0 : preserved.Max(c => c.Priority);
+        var maxPreservedPriority = PlanRevisionPreview.PriorityOffset(preserved.Select(ToSnapshotItem));
 
         // New items slot in after everything the learner has touched, so
         // preserved rows keep their exact stored priority and completed rows
@@ -692,8 +692,8 @@ public sealed class PlanService : IPlanService
         foreach (var row in existing)
         {
             // Completed and started work is never touched by an undo, even
-            // when the target snapshot predates it.
-            if (row.IsCompleted || row.MinutesSpent > 0)
+            // when the target snapshot predates it; nor is a newer build's step.
+            if (PlanRevisionPreview.IsPreserved(ToSnapshotItem(row)))
             {
                 continue;
             }
@@ -939,7 +939,7 @@ public sealed class PlanService : IPlanService
 
         var completions = await LoadCompletionsAsync(userId, dateKey, language, tracked: false, ct).ConfigureAwait(false);
         var resource = completions
-            .Where(c => !string.IsNullOrWhiteSpace(c.ResourceId))
+            .Where(c => !string.IsNullOrWhiteSpace(c.ResourceId) && PlanStepTypes.IsKnown(c.ActivityType))
             .GroupBy(c => c.ResourceId!, StringComparer.Ordinal)
             .OrderByDescending(g => g.Count())
             .ThenBy(g => g.Min(c => c.Priority))

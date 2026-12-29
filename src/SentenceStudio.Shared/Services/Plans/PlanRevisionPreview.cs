@@ -30,13 +30,13 @@ namespace SentenceStudio.Services.Plans;
 public static class PlanRevisionPreview
 {
     /// <summary>
-    /// True when the learner has invested something in this item, which means a revision must
-    /// leave it exactly as it is.
+    /// True when the learner has invested something in this item, or a newer build made it
+    /// (<see cref="PlanStepTypes"/>), which means a revision must leave it exactly as it is.
     /// </summary>
     public static bool IsPreserved(PlanSnapshotItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.IsCompleted || item.MinutesSpent > 0;
+        return item.IsCompleted || item.MinutesSpent > 0 || !PlanStepTypes.IsKnown(item.ActivityType);
     }
 
     /// <summary>
@@ -56,7 +56,7 @@ public static class PlanRevisionPreview
 
         var preserved = current.Items.Where(IsPreserved).ToList();
         var preservedIds = new HashSet<string>(preserved.Select(i => i.PlanItemId), StringComparer.Ordinal);
-        var priorityOffset = preserved.Count == 0 ? 0 : preserved.Max(i => i.Priority);
+        var priorityOffset = PriorityOffset(preserved);
 
         // A preview item that is already preserved is dropped rather than duplicated: the
         // learner's own row wins, with its logged minutes intact.
@@ -76,6 +76,13 @@ public static class PlanRevisionPreview
 
         return PlanSnapshot.FromItems(current.PlanDate, preserved.Concat(replacement));
     }
+
+    /// <summary>
+    /// The last priority the new remainder goes after. A step this build does not show has no say in
+    /// it: counting one would renumber every step shown and look like a change.
+    /// </summary>
+    public static int PriorityOffset(IEnumerable<PlanSnapshotItem> preserved) =>
+        preserved.Where(i => PlanStepTypes.IsKnown(i.ActivityType)).Select(i => i.Priority).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// The part of a merged plan a revision actually authored: the untouched remaining work.

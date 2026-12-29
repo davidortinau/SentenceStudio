@@ -35,6 +35,42 @@ public sealed class PlanServiceCoachRevisionTests : IDisposable
             ("Reading", "resource-2", "skill-1", 8, 1),
             ("Cloze", "resource-2", "skill-1", 8, 2));
 
+    /// <summary>A newer build's step stays through Sam's change and its preview, and a regeneration; a repeat of the change is no change.</summary>
+    [Fact]
+    public async Task AStepOfAnUnknownType_IsKeptWhenThePlanIsAdjusted()
+    {
+        await SeedPlanAsync();
+        using (var db = _h.NewDbContext())
+        {
+            var row = await db.DailyPlanCompletions.SingleAsync(c => c.ActivityType == "Writing");
+            row.ActivityType = "MoonWalk";
+            row.PlanItemId = "moon";
+            await db.SaveChangesAsync();
+        }
+        bool Kept() => _h.Rows(CoachPlanRevisionHarness.UserA).Any(r => r.PlanItemId == "moon" && !r.IsArchived);
+        SetConstrainedPlan(_h);
+        var before = await _h.NewService().GetTodaySnapshotAsync();
+        before.TotalEstimatedMinutes.Should().Be(20, "the unknown step is not shown, so its minutes are not counted");
+        var preview = await _h.NewService().PreviewPlanAsync(ShortNoAudio);
+
+        var applied = await _h.NewService().ApplyCoachConstraintsAsync(new CoachPlanRevisionRequest
+        {
+            SessionId = "session-1", Constraints = ShortNoAudio, ExpectedPlanVersion = before.Version,
+        });
+
+        applied.Outcome.Should().Be(PlanRevisionOutcome.Applied);
+        Kept().Should().BeTrue();
+        applied.After!.Version.Should().Be(PlanRevisionPreview.Merge(before, preview.Snapshot!).Version,
+            "the preview and the change agree");
+
+        var again = await _h.NewService().ApplyCoachConstraintsAsync(
+            new CoachPlanRevisionRequest { SessionId = "session-1", Constraints = ShortNoAudio });
+        again.Outcome.Should().Be(PlanRevisionOutcome.NoChange, "a hidden step does not renumber the others");
+
+        await _h.NewService().GenerateTodayAsync(new GenerateTodaysPlanRequest());
+        Kept().Should().BeTrue();
+    }
+
     // ------------------------------------------------------------ version
 
     [Fact]

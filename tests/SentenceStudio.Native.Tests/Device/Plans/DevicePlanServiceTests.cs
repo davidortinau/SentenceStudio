@@ -84,6 +84,76 @@ public sealed class DevicePlanServiceTests : IDisposable
         }
     }
 
+    /// <summary>A step of a newer build, synced here, is not shown; the plan is still today's and its row stays.</summary>
+    [Fact]
+    public async Task A_step_of_an_unknown_type_is_left_out_and_its_row_is_kept()
+    {
+        await _host.SeedOwnerAsync(A);
+        _host.Activate(A);
+        var created = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+        var database = await _host.DatabaseAsync(A);
+        var newer = created.Plan.Items[0].Id;
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            "UPDATE \"DailyPlanCompletion\" SET \"ActivityType\" = 'MoonWalk' WHERE \"PlanItemId\" = @item",
+            CancellationToken.None, ("@item", newer)), CancellationToken.None);
+
+        var again = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+
+        Assert.False(again.Created);
+        Assert.Equal(created.Plan.Items.Skip(1).Select(i => i.Id), again.Plan.Items.Select(i => i.Id));
+        Assert.Equal(again.Plan.Items.Count, again.Plan.TotalCount);
+        await using var connection = await database.OpenAsync(CancellationToken.None);
+        Assert.Equal(1, await connection.CountAsync(
+            "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"ActivityType\" = 'MoonWalk' AND \"IsArchived\" = 0",
+            CancellationToken.None));
+    }
+
+    /// <summary>
+    /// A day of nothing but newer steps: reading it changes nothing; generating adds this build's
+    /// steps beside them, and one that fails leaves the plan and its steps as they were.
+    /// </summary>
+    [Fact]
+    public async Task A_day_of_only_unknown_steps_is_kept_whether_generating_works_or_not()
+    {
+        await _host.SeedOwnerAsync(A);
+        _host.Activate(A);
+        var created = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+        var database = await _host.DatabaseAsync(A);
+        Task<int> Sql(string sql) => database.WriteAsync((connection, transaction) =>
+            connection.ExecuteAsync(transaction, sql, CancellationToken.None), CancellationToken.None);
+        await Sql("UPDATE \"DailyPlanCompletion\" SET \"ActivityType\" = 'MoonWalk', \"Id\" = 'moon-' || \"Id\", \"PlanItemId\" = 'moon-' || \"PlanItemId\"");
+        async Task<string> Stored()
+        {
+            await using var connection = await database.OpenAsync(CancellationToken.None);
+            var rows = await connection.QueryAsync("SELECT \"Id\", \"IsArchived\" FROM \"DailyPlanCompletion\" ORDER BY \"Id\"",
+                r => r.Str("Id") + r.Int("IsArchived"), CancellationToken.None);
+            var plan = await connection.QueryAsync("SELECT \"Id\", \"NarrativeFacts\" FROM \"DailyPlan\"",
+                r => r.Str("Id") + r.StrOrNull("NarrativeFacts"), CancellationToken.None);
+            return string.Join('|', [.. rows, .. plan, (await Outbox(connection)).Count.ToString()]);
+        }
+        var before = await Stored();
+
+        using (var lease = _host.Lease(A))
+            Assert.Empty((await lease.Service.GetTodayAsync())!.Items);
+        Assert.Equal(before, await Stored());
+
+        // Fails half way: the plan row is already updated when the first step is written.
+        await Sql("CREATE TRIGGER fail_step BEFORE INSERT ON \"DailyPlanCompletion\" BEGIN SELECT RAISE(ABORT, 'no room'); END");
+        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() =>
+            _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None));
+        Assert.Equal(before, await Stored());
+
+        await Sql("DROP TRIGGER fail_step");
+        var again = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+        Assert.True(again.Created);
+        Assert.Equal(created.Plan.Items.Select(i => i.Id), again.Plan.Items.Select(i => i.Id));
+        Assert.Contains("moon-", await Stored());
+        await using var check = await database.OpenAsync(CancellationToken.None);
+        Assert.Equal(created.Plan.Items.Count, await check.CountAsync(
+            "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"ActivityType\" = 'MoonWalk' AND \"IsArchived\" = 0",
+            CancellationToken.None));
+    }
+
     [Fact]
     public async Task Create_if_absent_refuses_another_owner_than_the_active_one()
     {

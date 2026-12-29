@@ -98,6 +98,80 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         AssertTodaysPlanCarriesFocus(reloaded!, focusIds);
     }
 
+    // A plan another client made can hold a step this build does not know. Failing on it used to
+    // look like "no plan", so a new one was generated and today's steps were archived.
+    [Fact]
+    public async Task AStepOfAnUnknownTypeIsLeftOutAndTodaysPlanIsNotReplaced()
+    {
+        var today = DateTime.UtcNow.Date;
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var (id, type) in new[] { ("moon", "MoonWalk"), ("read", "Reading") })
+                db.DailyPlanCompletions.Add(new DailyPlanCompletion
+                {
+                    Id = "row-" + id, UserProfileId = UserA, Language = "Korean", Date = today,
+                    PlanItemId = id, ActivityType = type, EstimatedMinutes = 10, Priority = id == "moon" ? 1 : 2,
+                    CreatedAt = today, UpdatedAt = today,
+                });
+            await db.SaveChangesAsync();
+        }
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+
+        var first = await NewService().GenerateTodaysPlanAsync();
+        var second = await NewService().GenerateTodaysPlanAsync();
+
+        first.Items.Select(item => item.Id).Should().Equal("read");
+        second.Items.Select(item => item.Id).Should().Equal("read");
+        second.TotalCount.Should().Be(1);
+        using var verify = _provider.CreateScope();
+        var rows = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .DailyPlanCompletions.AsNoTracking().ToListAsync();
+        rows.Should().HaveCount(2).And.OnlyContain(row => !row.IsArchived);
+    }
+
+    // Generate on a day of nothing but newer steps: the new steps go beside them, and a failure
+    // leaves them as they were.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADayOfOnlyUnknownStepsIsKept_WhetherGeneratingWorksOrNot(bool fails)
+    {
+        var today = DateTime.UtcNow.Date;
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.DailyPlanCompletions.Add(new DailyPlanCompletion
+            {
+                Id = "row-moon", UserProfileId = UserA, Language = "Korean", Date = today,
+                PlanItemId = "moon", ActivityType = "MoonWalk", EstimatedMinutes = 10, Priority = 1,
+                CreatedAt = today, UpdatedAt = today,
+            });
+            await db.SaveChangesAsync();
+        }
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        _llmPlanService.ThrowOnNextCall = fails;
+
+        (await NewService().GetCachedPlanAsync())!.Items.Should().BeEmpty();
+        (await NewService().GenerateTodaysPlanAsync()).Items.Should().HaveCount(fails ? 0 : 2);
+
+        using var verify = _provider.CreateScope();
+        (await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().DailyPlanCompletions
+            .AsNoTracking().SingleAsync(row => row.Id == "row-moon")).IsArchived.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AGeneratedPlanWithNoStepThisBuildKnowsFallsBackInsteadOfClearingToday()
+    {
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        foreach (var activity in _llmPlanService.Response.Activities)
+            activity.ActivityType = "MoonWalk";
+
+        var plan = await NewService().GenerateTodaysPlanAsync();
+
+        plan.Rationale.Should().BeNull("the fallback plan carries no rationale");
+    }
+
     private ProgressService NewService()
     {
         var scope = _provider.CreateScope();

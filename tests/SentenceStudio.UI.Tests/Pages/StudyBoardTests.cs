@@ -220,6 +220,21 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task Generate_ThatMakesNoSteps_SaysSo()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        var plan = fixture.Services.GetRequiredService<IProgressService>();
+        var progress = (PlanProgress)(object)plan;
+        progress.Plan = progress.Plan! with { Items = [], TotalCount = 0 };
+
+        await fixture.Renderer.InvokeAsync(page, "GeneratePlanAsync");
+
+        Has(fixture, id, "study-guided-error").Should().BeTrue();
+        Has(fixture, id, "study-guided-retry").Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Guided_TheSkillRow_OpensTheSkillsDetails_AndNavigatesNowhere()
     {
         await using var fixture = await CreateAsync();

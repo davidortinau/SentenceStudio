@@ -96,7 +96,9 @@ public sealed record PlanSnapshot
     /// </summary>
     public bool FactsRecorded { get; init; }
 
-    public int TotalEstimatedMinutes => Items.Sum(i => i.EstimatedMinutes);
+    /// <summary>The minutes of the steps this build shows (<see cref="PlanStepTypes"/>).</summary>
+    public int TotalEstimatedMinutes =>
+        Items.Where(i => PlanStepTypes.IsKnown(i.ActivityType)).Sum(i => i.EstimatedMinutes);
 
     public int TotalMinutesSpent => Items.Sum(i => i.MinutesSpent);
 

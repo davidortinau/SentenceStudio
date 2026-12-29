@@ -60,7 +60,7 @@ public static class PlanDayRules
 
         foreach (var activity in skeleton.Activities)
         {
-            if (!Enum.TryParse<PlanActivityType>(activity.ActivityType, ignoreCase: false, out var activityType))
+            if (!PlanStepTypes.TryRead(activity.ActivityType, out var activityType))
             {
                 logger.LogWarning(
                     "Skipping unknown activity type '{ActivityType}' returned by generator.",
@@ -168,7 +168,8 @@ public static class PlanDayRules
         }
 
         var newIdSet = new HashSet<string>(projected.Select(item => item.PlanItemId), StringComparer.Ordinal);
-        foreach (var stale in existing.Where(row => !newIdSet.Contains(row.PlanItemId)))
+        foreach (var stale in existing.Where(row =>
+            !newIdSet.Contains(row.PlanItemId) && PlanStepTypes.IsKnown(row.ActivityType)))
         {
             stale.IsArchived = true;
             stale.UpdatedAt = nowUtc;
@@ -312,7 +313,9 @@ public static class PlanDayRules
         var rationale = TryDeserializeRationale(plan.RationaleFacts, copy);
         var focusVocabularyIds = PlanFocusVocabularyIds(plan.FocusVocabularyFacts, narrative);
 
+        // A step this build does not know stays out of the items and out of every total.
         var items = completions
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType))
             .OrderBy(c => c.Priority)
             .ThenBy(c => c.PlanItemId, StringComparer.Ordinal)
             .Select(c => MapItem(c, focusVocabularyIds, copy))
@@ -368,16 +371,16 @@ public static class PlanDayRules
     public static PlanItemDto MapItem(
         DailyPlanCompletion row, IReadOnlyList<string> planFocusVocabularyIds, IPlanCopyProvider copy)
     {
-        var activityType = Enum.TryParse<PlanActivityType>(row.ActivityType, out var parsed)
-            ? parsed
-            : PlanActivityType.VocabularyReview;
-        var itemFocusVocabularyIds = ShouldUsePlanFocusVocabularyIds(activityType)
+        var known = PlanStepTypes.TryRead(row.ActivityType, out var activityType);
+        var itemFocusVocabularyIds = known && ShouldUsePlanFocusVocabularyIds(activityType)
             ? planFocusVocabularyIds.ToList()
             : new List<string>();
 
         // v1: copy provider runs without resource/skill metadata cached on
         // the row; richer titles land with the resx lane.
-        var (title, description) = copy.GetItemCopy(activityType, vocabDueCount: null, resourceTitle: null, skillName: null);
+        var (title, description) = known
+            ? copy.GetItemCopy(activityType, vocabDueCount: null, resourceTitle: null, skillName: null)
+            : (row.ActivityType, string.Empty);
 
         return new PlanItemDto
         {
