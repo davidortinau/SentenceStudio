@@ -84,6 +84,15 @@ public sealed class DailyReviewRunnerTests
     }
 
     [Fact]
+    public void AGradeThatDidNotFindTheWordIsNoVerdict()
+    {
+        VocabQuizSentenceGrade grade = new("이 일에 익숙해졌어요.", false, "could not confirm", null, null, "", "", " ", "");
+        DailyReviewSentenceGrade.From(grade).UsedRight.Should().BeNull();
+        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true }).Should().Be(new DailyReviewSentenceGrade(false, "could not confirm", null));
+        DailyReviewSentenceGrade.From(grade with { HasVerifiedTargetUse = true, GradeUnavailable = true }).UsedRight.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ConjugationRecognizesThenMakesForms_NamesNoReturningWord_AndSavesNothing()
     {
         var runner = Runner(DailyReviewMode.Conjugation);

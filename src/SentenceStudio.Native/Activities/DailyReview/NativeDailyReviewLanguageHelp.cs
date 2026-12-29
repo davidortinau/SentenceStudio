@@ -15,16 +15,12 @@ internal sealed class NativeDailyReviewLanguageHelp(
         string targetLanguage, string nativeLanguage, CancellationToken cancellationToken)
     {
         using var scope = scopes.CreateScope();
-        var grade = await scope.ServiceProvider.GetRequiredService<INativeQuizSentenceGrader>()
-            .GradeAsync(owner, sentence, word, targetLanguage, nativeLanguage, cancellationToken);
-        return grade.GradeUnavailable ? DailyReviewSentenceGrade.Unavailable
-            : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation), NullIfBlank(grade.RecommendedSentence));
+        return DailyReviewSentenceGrade.From(await scope.ServiceProvider.GetRequiredService<INativeQuizSentenceGrader>()
+            .GradeAsync(owner, sentence, word, targetLanguage, nativeLanguage, cancellationToken));
     }
 
     public async Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) =>
         ai is null ? null : await ai.SendPromptAsync<string>(owner, prompt, cancellationToken);
-
-    private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
 /// <summary>A head without a microphone: the learner goes on without recording.</summary>
