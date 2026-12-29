@@ -28,6 +28,10 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
 6. **A missed visit answered right the next day counts as that planned visit**; the next gap starts there.
 7. **Milestone 5 adds microphone permission** to the web and the MAUI heads, which record nothing today.
 
+8. **What happens to a step a build does not know.** It is left out of the items, the totals and Sam's
+   view. Opening the app never changes the plan. Adjusting it (Regenerate in the native apps, a change
+   through Sam, an undo) keeps the hidden step; clearing the day's plan clears all of it.
+
 ## Status
 
 - Milestone 1: built (branch `daily-review-unknown-steps`), not released.

@@ -5,8 +5,9 @@ namespace SentenceStudio.Services.Plans;
 /// <summary>
 /// Reads a plan row's stored activity type. A synced plan can hold a step made by a newer build
 /// than this one. Such a step is left out of what this build shows and counts, never shown as
-/// another activity, and no plan change made here archives or deletes its row, which the clients
-/// that know it still show.
+/// another activity. Reading a plan never changes its row, and adjusting one (a regeneration that
+/// merges, a change through Sam and its undo) keeps it for the clients that know it. Clearing the
+/// day's plan clears it with the rest.
 /// </summary>
 public static class PlanStepTypes
 {

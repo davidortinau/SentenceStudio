@@ -292,7 +292,7 @@ public sealed class PlanService : IPlanService
         {
             _db.DailyPlans.Remove(plan);
         }
-        foreach (var completion in completions.Where(c => PlanStepTypes.IsKnown(c.ActivityType)))
+        foreach (var completion in completions)
         {
             completion.IsArchived = true;
             completion.UpdatedAt = _dateContext.UtcNow;
@@ -497,7 +497,7 @@ public sealed class PlanService : IPlanService
 
         var preserved = existing.Where(c => PlanRevisionPreview.IsPreserved(ToSnapshotItem(c))).ToList();
         var preservedIds = new HashSet<string>(preserved.Select(c => c.PlanItemId), StringComparer.Ordinal);
-        var maxPreservedPriority = preserved.Count == 0 ? 0 : preserved.Max(c => c.Priority);
+        var maxPreservedPriority = PlanRevisionPreview.PriorityOffset(preserved.Select(ToSnapshotItem));
 
         // New items slot in after everything the learner has touched, so
         // preserved rows keep their exact stored priority and completed rows

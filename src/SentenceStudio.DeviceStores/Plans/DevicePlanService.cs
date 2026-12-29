@@ -85,13 +85,16 @@ public sealed class DevicePlanService(
 
             // Older clients can leave active completion rows without their DailyPlan parent.
             // Archive-only days and Choose My Own ("adhoc-") rows are safe to generate over; only
-            // this language's rows count (item IDs carry the language), and only steps this build knows.
+            // this language's rows count (item IDs carry the language).
             var language = await LanguageInAsync(connection, transaction, owner, ct).ConfigureAwait(false);
-            var hasPlan = await PlanInAsync(connection, transaction, owner, PlanDayRules.ToDateKey(localDate),
-                language, ct).ConfigureAwait(false) is not null;
-            if (!hasPlan && (await CompletionsInAsync(connection, transaction, owner,
-                    PlanDayRules.ToDateKey(localDate), language, ct).ConfigureAwait(false))
-                    .Any(row => PlanStepTypes.IsKnown(row.ActivityType)))
+            if (await connection.ExistsAsync(transaction,
+                    """
+                    SELECT 1 FROM "DailyPlanCompletion"
+                    WHERE "UserProfileId" = @owner AND "Date" = @date AND "Language" IS @language
+                        AND "IsArchived" = 0 AND substr("PlanItemId", 1, 6) <> 'adhoc-'
+                    """, ct,
+                    ("@owner", owner), ("@date", PlanDayRules.ToDateKey(localDate)), ("@language", language))
+                    .ConfigureAwait(false))
                 throw new NotSupportedException("Plan creation refused existing activity rows without a plan.");
 
             var generated = await GenerateInAsync(connection, transaction, owner, localDate, ct).ConfigureAwait(false);
@@ -216,7 +219,7 @@ public sealed class DevicePlanService(
                 await DeviceOutbox.EnqueueDeleteAsync(connection, transaction, owner, DevicePlanRows.PlanTable,
                     plan.Id, nowUtc, ct).ConfigureAwait(false);
             }
-            foreach (var row in active.Where(row => PlanStepTypes.IsKnown(row.ActivityType)))
+            foreach (var row in active)
             {
                 var before = DevicePlanRows.Fields(row);
                 row.IsArchived = true;
@@ -333,10 +336,6 @@ public sealed class DevicePlanService(
             return null;
         var completions = await CompletionsInAsync(connection, transaction, owner, todayKey, language, ct)
             .ConfigureAwait(false);
-        // A day holding only steps this build does not know has no plan to show here: making one
-        // adds this build's steps beside them.
-        if (completions.Count > 0 && !completions.Exists(row => PlanStepTypes.IsKnown(row.ActivityType)))
-            return null;
         var streak = await StreakInAsync(connection, transaction, owner, todayLocal, ct).ConfigureAwait(false);
         return PlanDayRules.BuildDto(plan, completions, streak, copy);
     }

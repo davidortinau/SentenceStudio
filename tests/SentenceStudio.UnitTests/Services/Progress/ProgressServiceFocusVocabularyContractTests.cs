@@ -131,32 +131,6 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
     }
 
     [Fact]
-    public async Task ADayWithOnlyUnknownStepsGetsAPlanBesideThem_AndARegenerationKeepsThem()
-    {
-        var today = DateTime.UtcNow.Date;
-        using (var scope = _provider.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.DailyPlanCompletions.Add(new DailyPlanCompletion
-            {
-                Id = "row-moon", UserProfileId = UserA, Language = "Korean", Date = today,
-                PlanItemId = "moon", ActivityType = "MoonWalk", EstimatedMinutes = 10, Priority = 1,
-                CreatedAt = today, UpdatedAt = today,
-            });
-            await db.SaveChangesAsync();
-        }
-        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
-
-        (await NewService().GenerateTodaysPlanAsync()).Items.Should().HaveCount(2);
-        await NewService().ClearCachedPlanAsync();
-        (await NewService().GenerateTodaysPlanAsync()).Items.Should().HaveCount(2);
-
-        using var verify = _provider.CreateScope();
-        (await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().DailyPlanCompletions
-            .AsNoTracking().SingleAsync(row => row.Id == "row-moon")).IsArchived.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task AGeneratedPlanWithNoStepThisBuildKnowsFallsBackInsteadOfClearingToday()
     {
         _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);

@@ -627,7 +627,7 @@ public class ProgressService : IProgressService
 
         if (plan is not null)
             db.DailyPlans.Remove(plan);
-        foreach (var completion in activeCompletions.Where(c => PlanStepTypes.IsKnown(c.ActivityType)))
+        foreach (var completion in activeCompletions)
         {
             completion.IsArchived = true;
             completion.UpdatedAt = DateTime.UtcNow;
@@ -1976,6 +1976,7 @@ public class ProgressService : IProgressService
         // the most recently refreshed, never the stale one from a previous pass.
         // See the Brot incident.
         var freshest = completions
+            .Where(c => PlanStepTypes.IsKnown(c.ActivityType))
             .OrderByDescending(c => c.UpdatedAt)
             .ThenByDescending(c => c.CreatedAt)
             .FirstOrDefault();
@@ -2087,10 +2088,6 @@ public class ProgressService : IProgressService
             planItems.Add(planItem);
             _logger.LogDebug("  Reconstructed: {TitleKey} ({Spent}/{Estimated} min) -> {Route}", completion.TitleKey, completion.MinutesSpent, completion.EstimatedMinutes, route);
         }
-
-        // Only steps this build does not know: there is no plan to show, and a new one goes beside them.
-        if (planItems.Count == 0)
-            return null;
 
         // Calculate overall plan statistics
         var totalMinutesSpent = planItems.Sum(i => i.MinutesSpent);

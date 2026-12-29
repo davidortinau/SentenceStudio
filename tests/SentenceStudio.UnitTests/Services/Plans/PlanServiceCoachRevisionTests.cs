@@ -35,9 +35,9 @@ public sealed class PlanServiceCoachRevisionTests : IDisposable
             ("Reading", "resource-2", "skill-1", 8, 1),
             ("Cloze", "resource-2", "skill-1", 8, 2));
 
-    /// <summary>A newer build's step stays through Sam's change and its preview, a regeneration and a reset.</summary>
+    /// <summary>A newer build's step stays through Sam's change and its preview, and a regeneration; a repeat of the change is no change.</summary>
     [Fact]
-    public async Task AStepOfAnUnknownType_IsKeptByEveryPlanChange()
+    public async Task AStepOfAnUnknownType_IsKeptWhenThePlanIsAdjusted()
     {
         await SeedPlanAsync();
         using (var db = _h.NewDbContext())
@@ -63,9 +63,11 @@ public sealed class PlanServiceCoachRevisionTests : IDisposable
         applied.After!.Version.Should().Be(PlanRevisionPreview.Merge(before, preview.Snapshot!).Version,
             "the preview and the change agree");
 
+        var again = await _h.NewService().ApplyCoachConstraintsAsync(
+            new CoachPlanRevisionRequest { SessionId = "session-1", Constraints = ShortNoAudio });
+        again.Outcome.Should().Be(PlanRevisionOutcome.NoChange, "a hidden step does not renumber the others");
+
         await _h.NewService().GenerateTodayAsync(new GenerateTodaysPlanRequest());
-        Kept().Should().BeTrue();
-        await _h.NewService().ResetTodayAsync();
         Kept().Should().BeTrue();
     }
 

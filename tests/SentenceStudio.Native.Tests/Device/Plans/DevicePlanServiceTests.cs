@@ -108,11 +108,12 @@ public sealed class DevicePlanServiceTests : IDisposable
             CancellationToken.None));
     }
 
-    /// <summary>Regenerating, or a day of nothing but newer steps, never takes them out of the plan.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_step_of_an_unknown_type_survives_a_new_plan(bool clearedFirst)
+    /// <summary>
+    /// A day of nothing but newer steps: opening it here changes nothing, and a regeneration the
+    /// learner asks for adds this build's steps beside them.
+    /// </summary>
+    [Fact]
+    public async Task A_day_of_only_unknown_steps_is_not_rewritten_by_opening_it()
     {
         await _host.SeedOwnerAsync(A);
         _host.Activate(A);
@@ -121,19 +122,25 @@ public sealed class DevicePlanServiceTests : IDisposable
         await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
             "UPDATE \"DailyPlanCompletion\" SET \"ActivityType\" = 'MoonWalk', \"Id\" = 'moon-' || \"Id\", \"PlanItemId\" = 'moon-' || \"PlanItemId\"",
             CancellationToken.None), CancellationToken.None);
+        async Task<(int Changes, int Moons)> Counts()
+        {
+            await using var connection = await database.OpenAsync(CancellationToken.None);
+            return ((await Outbox(connection)).Count, (int)await connection.CountAsync(
+                "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"ActivityType\" = 'MoonWalk' AND \"IsArchived\" = 0",
+                CancellationToken.None));
+        }
+        var before = await Counts();
+
+        var opened = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
+
+        Assert.False(opened.Created);
+        Assert.Empty(opened.Plan.Items);
+        Assert.Equal(before, await Counts());
+
         using var lease = _host.Lease(A);
-        Assert.Null(await lease.Service.GetTodayAsync());
-        if (clearedFirst)
-            await lease.Service.ResetTodayAsync();
-
-        var again = await _host.Creation.CreateIfAbsentAsync(A, TodayLocal, CancellationToken.None);
-
-        Assert.True(again.Created);
-        Assert.Equal(created.Plan.Items.Select(i => i.Id), again.Plan.Items.Select(i => i.Id));
-        await using var connection = await database.OpenAsync(CancellationToken.None);
-        Assert.Equal(created.Plan.Items.Count, await connection.CountAsync(
-            "SELECT COUNT(*) FROM \"DailyPlanCompletion\" WHERE \"ActivityType\" = 'MoonWalk' AND \"IsArchived\" = 0",
-            CancellationToken.None));
+        var regenerated = await lease.GenerateNativeTodayAsync(CancellationToken.None);
+        Assert.Equal(created.Plan.Items.Select(i => i.Id), regenerated.Items.Select(i => i.Id));
+        Assert.Equal(before.Moons, (await Counts()).Moons);
     }
 
     [Fact]
