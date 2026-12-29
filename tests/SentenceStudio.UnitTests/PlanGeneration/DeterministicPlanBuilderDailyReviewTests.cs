@@ -56,6 +56,24 @@ public sealed class DeterministicPlanBuilderDailyReviewTests : IClassFixture<Pla
         plan.Where(step => step.Priority < 100).Sum(step => step.EstimatedMinutes).Should().Be(21, "input keeps its eight minutes past the session length");
     }
 
+    [Theory]
+    [InlineData(20)]
+    [InlineData(45)]
+    public async Task EveryNumberOfThePlanIsOnATileOfItsOwn(int minutes)
+    {
+        // Yesterday's types leave Listening as the input and Shadowing as the output the planner would choose.
+        Review(returning: 3, pick: true);
+        foreach (var type in new[] { "Reading", "Translation", "Cloze", "Writing" })
+            _fixture.SeedCompletion(DateTime.UtcNow.Date.AddDays(-1), type, language: "Korean");
+
+        var plan = await PlanAsync(minutes);
+
+        plan.Should().Contain(step => step.ActivityType == "Listening");
+        var routes = plan.Select(step => StudyBoardRules.TileRoute(Enum.Parse<PlanActivityType>(step.ActivityType))).ToList();
+        routes.Should().OnlyHaveUniqueItems();
+        routes.Count.Should().BeGreaterThan(2);
+    }
+
     [Fact]
     public async Task TheQuizIsNotLeftOutOnTwoPlanDaysRunning()
     {

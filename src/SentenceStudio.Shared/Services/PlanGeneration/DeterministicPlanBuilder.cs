@@ -789,7 +789,8 @@ public class DeterministicPlanBuilder
         // STEP 3: Output activity (higher cognitive load, production practice)
         if (remainingMinutes >= 8)
         {
-            var outputActivity = SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints);
+            var outputActivity = SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints,
+                besides: dailyReview is null ? null : plannedInput);
 
             if (!string.IsNullOrEmpty(outputActivity))
             {
@@ -814,7 +815,8 @@ public class DeterministicPlanBuilder
         }
 
         else if (dailyReview is not null
-            && SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints) is { Length: > 0 } missedOutput)
+            && SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints,
+                besides: dailyReview is null ? null : plannedInput) is { Length: > 0 } missedOutput)
         {
             // What a longer study time would add stays in the plan, past its length, so the
             // learner sees what they are missing and can still do it.
@@ -1305,7 +1307,8 @@ public class DeterministicPlanBuilder
         HashSet<string> yesterdayActivities,
         List<string> recentActivities,
         DateTime today,
-        PlanConstraints? constraints = null)
+        PlanConstraints? constraints = null,
+        string? besides = null)
     {
         var outputActivities = new List<string> { "Translation", "Cloze", "Writing" };
 
@@ -1315,6 +1318,11 @@ public class DeterministicPlanBuilder
 
         // Drop anything the learner's modality constraints exclude.
         outputActivities = ApplyModalityConstraints(outputActivities, constraints);
+
+        // Listening and Shadowing open one tile, which shows one number: a second step there would
+        // be missing from the page until the first is done.
+        if (PlanStepTypes.TryRead(besides, out var shown) && StudyBoardRules.TileRoute(shown) is { } route)
+            outputActivities.RemoveAll(a => PlanStepTypes.TryRead(a, out var type) && StudyBoardRules.TileRoute(type) == route);
 
         if (!outputActivities.Any())
         {
