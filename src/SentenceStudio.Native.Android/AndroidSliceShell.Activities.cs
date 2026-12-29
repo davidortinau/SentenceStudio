@@ -192,6 +192,9 @@ internal sealed partial class AndroidSliceShell
             case NativeActivityCatalog.MinimalPairs:
                 await OpenMinimalPairsAsync(launch, cancellationToken);
                 break;
+            case NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation:
+                await OpenDailyReviewAsync(launch, cancellationToken);
+                break;
         }
     }
 
@@ -214,6 +217,7 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.FlashcardPreview => RenderFlashcards(palette),
         NativeActivityCatalog.Scene => RenderScene(palette),
         NativeActivityCatalog.MinimalPairs => RenderMinimalPairs(palette),
+        NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation => RenderDailyReview(palette),
         _ => Body(Localize(NativeMatchingText.Unavailable), palette),
     };
 
@@ -256,6 +260,8 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.FlashcardPreview => NativeFlashcardText.Title,
         NativeActivityCatalog.Scene => NativeSceneText.Title,
         NativeActivityCatalog.MinimalPairs => NativeMinimalPairsText.Title,
+        NativeActivityCatalog.DailyReview => "Activity_DailyReview",
+        NativeActivityCatalog.Conjugation => "Activity_Conjugation",
         _ => NativeMatchingText.Unavailable,
     };
 
@@ -339,6 +345,9 @@ internal sealed partial class AndroidSliceShell
             case NativeActivityCatalog.MinimalPairs:
                 await ExitMinimalPairsAsync(cancellationToken);
                 break;
+            case NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation:
+                await ExitDailyReviewAsync(cancellationToken);
+                break;
         }
     }
 
@@ -359,6 +368,7 @@ internal sealed partial class AndroidSliceShell
         ReleaseFlashcards();
         ReleaseScene();
         ReleaseMinimalPairs();
+        ReleaseDailyReview();
         _activityScope?.Dispose();
         _activityScope = null;
         _activityRoute = null;

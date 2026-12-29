@@ -4,13 +4,14 @@ using AndroidX.Compose;
 using AndroidX.Compose.UI.Graphics.Vector;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// The Study page for a returning learner (iOS StudyBoardComponent): a header, a focus column
-/// with the Guided and Self study cards and the Recent list, and one Activities card whose 15
+/// with the Guided and Self study cards and the Recent list, and one Activities card whose
 /// tiles keep a fixed order. Exactly one focus is in use; today's plan is marked on its tiles
 /// with numbered rings. The focus column sits beside the Activities card from the side-by-side
 /// width (<see cref="NativeAdaptiveLayout.StudyBoardSideBySide"/>); each part is its own method
@@ -227,14 +228,60 @@ internal sealed partial class AndroidSliceShell
     {
         var state = Dashboard;
         var guided = state.Mode != NativeDashboardMode.ChooseOwn;
-        var parts = new List<ComposableNode>
-        {
-            guided ? GuidedExpanded(state, palette) : GuidedCollapsed(state, palette),
-            guided ? SelfStudyCollapsed(state, palette) : SelfStudyExpanded(state, palette),
-        };
+        var parts = new List<ComposableNode>();
+        // A plan change that failed; what went well is the snackbar's (WithDashboardToast).
+        if (MessageBanners(state.PlanNotice, palette, StudyPrefix + ".notice") is { } notice)
+            parts.Add(notice);
+        parts.Add(guided ? GuidedExpanded(state, palette) : GuidedCollapsed(state, palette));
+        if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
+            parts.Add(QuickPassCard(state.DailyReview.Material.TodaysMisses.Length, palette));
+        parts.Add(guided ? SelfStudyCollapsed(state, palette) : SelfStudyExpanded(state, palette));
+        if (guided && NativeStudyBoard.Upgrade(state) is { } upgrade)
+            parts.Add(StudyUpgradeCard(upgrade, palette));
         if (StudyRecent(state, palette) is { } recent)
             parts.Add(recent);
         return parts;
+    }
+
+    // The plan is done and some of its words were missed: a short pass now, or not today.
+    private ComposableNode QuickPassCard(int words, AndroidVisualPalette palette)
+    {
+        const string key = NativeDailyReviewAccess.QuickCard;
+        var title = Strong(DailyReviewWords.Count("DailyReview_QuickTitle", words), palette);
+        title.Modifier = Modifier.TestTag(key + ".title").Semantics(semantics => semantics.Heading());
+        return InUseCard(key, palette,
+        [
+            title,
+            StudyCaption(DailyReviewWords["DailyReview_QuickBody"], palette, key + ".body"),
+            Action(DailyReviewWords["DailyReview_QuickStart"], NativeDailyReviewAccess.QuickStart, StartQuickPass, StudyCommandsEnabled),
+            Action(DailyReviewWords["DailyReview_NotToday"], NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass,
+                StudyCommandsEnabled, primary: false),
+        ]);
+    }
+
+    // What does not fit in the study time, and the time that would hold it.
+    private ComposableNode StudyUpgradeCard(NativeStudyUpgrade upgrade, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".upgrade";
+        var activity = upgrade.Card.TitleKey is { } titleKey ? Localize(titleKey) : upgrade.Card.Title;
+        var title = StudyStrong(StudyFormat("Study_UpgradeTitle", activity), palette, key + ".title");
+        title.Modifier = Modifier.TestTag(key + ".title").Semantics(semantics => semantics.Heading());
+        var content = new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12),
+            title,
+            StudyCaption(StudyFormat("Study_UpgradeBody", upgrade.Minutes, upgrade.LongerMinutes), palette, key + ".body"),
+            Action(StudyFormat("Study_UpgradeAction", upgrade.LongerMinutes), key + ".action",
+                () => StudyLonger(upgrade.LongerMinutes), StudyCommandsEnabled, primary: false),
+        };
+        var surface = new Surface
+        {
+            Modifier = Modifier.FillMaxWidth().TestTag(key),
+            Shape = Shape.RoundedCorners(StudyCardRadius),
+            Color = palette.Card,
+        };
+        surface.Add(content);
+        return surface;
     }
 
     private bool StudyCommandsEnabled => !_preview && !Busy.Value && HasDashboardOwner(Auth.UserId);
@@ -493,6 +540,9 @@ internal sealed partial class AndroidSliceShell
                     skillText.FontWeight = FontWeight.SemiBold;
                     children.Add(GuidedSkillRow(key + ".skill", skill, skillText, palette));
                 }
+                if (DailyReviewWords.Guided(state.DailyReview) is { } reviewLine)
+                    children.Add(Captioned(key + ".daily-review", Localize("Activity_DailyReview"), palette,
+                        StudyStrong(reviewLine, palette, key + ".daily-review.line")));
                 // A plan card that was refused: the plan was read again and the card is named
                 // (iOS StudyBoardComponent, NativeDashboardPresenter.ReloadAfterRefusedCardAsync).
                 if (state.RefusedCard is { } refused)
@@ -743,7 +793,7 @@ internal sealed partial class AndroidSliceShell
     // ---- Activities card ----------------------------------------------------------------------
 
     /// <summary>
-    /// The 15 tiles in their fixed order, today's plan steps marked, the plan's minutes left and
+    /// The tiles in their fixed order, today's plan steps marked, the plan's minutes left and
     /// the filter. <paramref name="modifier"/> places the card (beside the focus column or below).
     /// </summary>
     private ComposableNode StudyActivitiesCard(AndroidVisualPalette palette, Modifier modifier,
@@ -787,15 +837,18 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag(key + ".grid"),
         };
+        // Daily Review's own line needs more height, and its row goes with it.
+        var hasLine = DailyReviewWords.Tile(state.DailyReview) is not null;
         for (var start = 0; start < tiles.Length; start += columns)
         {
+            var tall = hasLine && tiles.Skip(start).Take(columns).Any(tile => tile.Route == NativeActivityCatalog.DailyReview);
             var row = new Row(Arrangement.SpacedBy(8))
             {
                 Modifier.FillMaxWidth(),
             };
             for (var index = start; index < start + columns; index++)
                 row.Add(index < tiles.Length
-                    ? StudyTile(tiles[index], state, marks, guidedContent, palette)
+                    ? StudyTile(tiles[index], state, marks, guidedContent, palette, tall)
                     : new Box { Modifier.Weight(1f) });
             grid.Add(row);
         }
@@ -891,12 +944,14 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.Conversation => new(Resource.Drawable.ic_forum, null) { Modifier = Modifier.Size(22) },
         NativeActivityCatalog.Scene => new(Resource.Drawable.ic_image, null) { Modifier = Modifier.Size(22) },
         NativeActivityCatalog.NumberDrill => new(Resource.Drawable.ic_tag, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.DailyReview => new(Resource.Drawable.ic_sync, null) { Modifier = Modifier.Size(22) },
+        NativeActivityCatalog.Conjugation => new(Resource.Drawable.ic_call_split, null) { Modifier = Modifier.Size(22) },
         _ => new(Icons.Default.Info, null) { Modifier = Modifier.Size(22) },
     };
 
     private ComposableNode StudyTile(NativeStudyTile tile, NativeDashboardState state,
         ImmutableDictionary<string, NativePlanMark> marks, NativeGuidedContent guidedContent,
-        AndroidVisualPalette palette)
+        AndroidVisualPalette palette, bool tall)
     {
         var id = $"{StudyPrefix}.tile.{tile.Route}";
         var name = Localize(tile.LabelKey);
@@ -917,7 +972,7 @@ internal sealed partial class AndroidSliceShell
         };
         if (mark is not null)
             top.Add(StepRing(id + ".ring", (float)mark.Fraction,
-                mark.Step.ToString(CultureInfo.CurrentCulture), 26, palette, spoken: null));
+                mark.Step.ToString(CultureInfo.CurrentCulture), 26, palette, spoken: null, muted: mark.IsExtra));
         var title = Body(name, palette, modifier: Modifier.TestTag(id + ".title"));
         title.FontSize = new Sp(14);
         title.FontWeight = mark is null ? FontWeight.Normal : FontWeight.SemiBold;
@@ -932,15 +987,24 @@ internal sealed partial class AndroidSliceShell
         // A plan step not yet done shows its planned minutes.
         if (mark is { IsDone: false })
             body.Add(StudyCaption(StudyFormat("Study_Minutes", mark.Card.EstimatedMinutes), palette, id + ".status"));
+        // A tile's own line: how many words come back, never which.
+        var line = tile.Route == NativeActivityCatalog.DailyReview ? DailyReviewWords.Tile(state.DailyReview) : null;
+        if (line is not null)
+            body.Add(StudyCaption(line, palette, id + ".line"));
         var spoken = new List<string> { name };
         if (mark is not null)
         {
-            spoken.Add(StudyFormat("Study_StepState", mark.Step, state.Cards.Length, (int)Math.Round(mark.Fraction * 100)));
+            spoken.Add(mark.IsExtra ? StudyFormat("Study_ExtraStepSpoken", mark.Step)
+                : StudyFormat("Study_StepState", mark.Step, NativeStudyBoard.StepCount(state.Cards).Total,
+                    (int)Math.Round(mark.Fraction * 100)));
             if (mark.IsNext)
                 spoken.Add(Localize(mark.IsResume ? "Study_Resume" : "Study_Next"));
             if (mark.IsDone)
                 spoken.Add(Localize("Study_Done"));
         }
+        // "Resume" is already said when it is also the step to do next.
+        if (line is not null && !spoken.Contains(line))
+            spoken.Add(line);
         if (!available && state.Mode == NativeDashboardMode.ChooseOwn && tile.UsesFocusContent)
             spoken.Add(Localize("Study_Unavailable"));
         var description = string.Join(", ", spoken);
@@ -949,7 +1013,7 @@ internal sealed partial class AndroidSliceShell
         // One height for every tile, so a row lines up whether a tile carries a plan ring, a
         // one-line or two-line name, and a status line or none.
         var modifier = Modifier.Weight(1f)
-            .HeightIn(min: (int)Math.Ceiling(120 * Math.Max(1f, WindowFontScale)))
+            .HeightIn(min: (int)Math.Ceiling((tall ? 138 : 120) * Math.Max(1f, WindowFontScale)))
             .TestTag(id)
             .Alpha(enabled ? 1f : 0.45f);
         modifier = enabled
@@ -993,9 +1057,12 @@ internal sealed partial class AndroidSliceShell
 
     // A determinate ring with its label in the middle: a plan step's number, or done of total.
     private static ComposableNode StepRing(string tag, float fraction, string label, int size,
-        AndroidVisualPalette palette, string? spoken)
+        AndroidVisualPalette palette, string? spoken, bool muted = false)
     {
         var modifier = Modifier.Size(size).TestTag(tag);
+        // A step past the study time: muted until it is done.
+        if (muted && fraction < 1f)
+            modifier = modifier.Alpha(0.45f);
         modifier = spoken is null
             ? modifier.ClearAndSetSemantics(_ => { })
             : modifier.ClearAndSetSemantics(semantics => semantics.ContentDescription(spoken));
@@ -1006,7 +1073,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.FillMaxSize(),
                 Progress = Math.Clamp(fraction, 0f, 1f),
-                Color = palette.Success,
+                Color = muted ? palette.TertiaryText : palette.Success,
                 TrackColor = palette.Border,
                 StrokeWidthDp = 3,
             },

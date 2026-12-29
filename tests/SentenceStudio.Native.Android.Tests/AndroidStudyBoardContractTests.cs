@@ -134,9 +134,9 @@ public sealed class AndroidStudyBoardContractTests
     }
 
     [Fact]
-    public void TheActivitiesCardHasTheFifteenTilesInTheirFixedOrder()
+    public void TheActivitiesCardHasTheSeventeenTilesInTheirFixedOrder()
     {
-        Assert.Equal(15, NativeStudyBoard.Tiles.Length);
+        Assert.Equal(17, NativeStudyBoard.Tiles.Length);
         var card = SourceSlice.Between(Source(Board), "private ComposableNode StudyActivitiesCard(",
             "private static string FilterTitle(");
         Assert.Contains("NativeStudyBoard.Visible(_studyFilter, focus, marks)", card);
@@ -184,7 +184,7 @@ public sealed class AndroidStudyBoardContractTests
             "private static bool CanLaunchOutsidePlan(");
         var marks = new[]
         {
-            "{ UsesFocusContent: false }", "NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark)",
+            "NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark)", "{ UsesFocusContent: false }",
             "route == NativeActivityCatalog.VideoWatching", "if (!guided)", "Execute(OpenGuidedQuizAsync);",
         }.Select(mark => launch.IndexOf(mark, StringComparison.Ordinal)).ToArray();
         Assert.All(marks, position => Assert.True(position >= 0));
@@ -197,6 +197,33 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Contains("_dashboard.SelectOpenPracticeLaunch()", commands);
         Assert.Contains("\"Study_GuidedUnavailable\"", commands);
         Assert.Contains("route is NativeStudyBoard.QuizRoute or NativeActivityCatalog.VideoWatching", commands);
+    }
+
+    [Fact]
+    public void DailyReviewIsOnTheGuidedCard_ItsTile_TheQuickPassAndTheLongerStudyTime()
+    {
+        var focus = SourceSlice.Between(Source(Board), "private List<ComposableNode> StudyFocusColumn(", "private bool StudyCommandsEnabled");
+        var order = new[] { "GuidedExpanded(state, palette)", "DailyReview.OffersQuickPass: true", "SelfStudyCollapsed(state, palette)",
+            "NativeStudyBoard.Upgrade(state)", "StudyRecent(state, palette)" }
+            .Select(part => focus.IndexOf(part, StringComparison.Ordinal)).ToArray();
+        Assert.All(order, position => Assert.True(position >= 0));
+        Assert.Equal(order.Order().ToArray(), order);
+        // A plan change that failed is said on the page: the snackbar shows only good news.
+        Assert.Contains("MessageBanners(state.PlanNotice, palette,", focus);
+        foreach (var command in new[] { "NativeDailyReviewAccess.QuickStart, StartQuickPass", "NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass",
+                     "StudyLonger(upgrade.LongerMinutes)" })
+            Assert.Contains(command, focus);
+        Assert.Contains("DailyReviewWords.Guided(state.DailyReview)", Source(Board));
+        var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// A determinate ring");
+        Assert.Contains("DailyReviewWords.Tile(state.DailyReview)", tile);
+        Assert.Contains("spoken.Add(line);", tile);
+        Assert.Contains("muted: mark.IsExtra", tile);
+        Assert.Contains("\"Study_ExtraStepSpoken\"", tile);
+        Assert.Contains("NativeStudyBoard.StepCount(state.Cards).Total", tile);
+        var commands = Source(Commands);
+        Assert.Contains("GetRequiredService<NativeActivityLaunchService>().QuickPass()", commands);
+        Assert.Contains("_dashboard.DeclineQuickPassAsync(cancellationToken)", commands);
+        Assert.Contains("_dashboard.StudyLongerAsync(minutes, cancellationToken)", commands);
     }
 
     [Fact]
