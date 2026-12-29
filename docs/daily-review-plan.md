@@ -26,7 +26,8 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
 5. **No English for conjugated forms.** Rules cannot write "if I listen" reliably, so a form is asked
    for by its ending, and meaning choices use dictionary meanings.
 6. **A missed visit answered right the next day counts as that planned visit**; the next gap starts there.
-7. **Milestone 5 adds microphone permission** to the web and the MAUI heads, which record nothing today.
+7. **Milestone 5 adds microphone permission** to the web and the MAUI heads, which record nothing today
+   (the MAUI heads already reference `Plugin.Maui.Audio`).
 
 8. **What happens to a step a build does not know.** It is left out of the items, the totals and Sam's
    view. Opening the app never changes the plan. Adjusting it (Regenerate in the native apps, a change
@@ -34,7 +35,20 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
 
 ## Status
 
-- Milestone 1: built (branch `daily-review-unknown-steps`), not released.
+- Milestone 1: built, not released. What ran (2026-12-28), isolated stack: a made-up step ("MoonWalk") added
+  to today's plan in the database reached the native iOS, native Android and MAUI iOS apps, and the web;
+  each showed the other three steps and their 20 minutes. On Android, Regenerate replaced a step and
+  kept the hidden one, and the quiz opened from the plan.
+
+Known limits of an older build, left as they are:
+
+- A day holding only steps it does not know says the plan could not be made. Regenerate adds steps.
+- After it regenerates, a hidden step can tie with a new one on order; a client that knows Daily Review
+  must put it first itself (milestone 3).
+
+To settle in milestone 3: the web's first load in the evening made a plan for the next (UTC) day before
+it knew the browser's time zone. Daily Review picks its words from "the latest finished day", so the web
+must know the learner's day before it makes a plan.
 
 ## 1. Settled, do not reopen
 
