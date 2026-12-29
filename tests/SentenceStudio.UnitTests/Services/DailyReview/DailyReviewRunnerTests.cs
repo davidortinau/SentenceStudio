@@ -249,6 +249,8 @@ public sealed class DailyReviewRunnerTests
         text.Tile(Day(3, true)).Should().Be("3 returning");
         text.Tile(Day(0, true)).Should().BeNull();
         text.Tile(Day(3, true) with { Session = new() { Started = true } }).Should().Be("Resume");
+        var begun = new DailyReviewState { Started = true, PickWordId = "listen", Outcomes = [new("back", "쓰다", "to write", DailyReviewOutcomeKind.NextVisit, null)] };
+        text.Guided(Day(2, true) with { Session = begun }).Should().Be("1 word returning, 1 to work on", "one is done already");
         text.Guided(Day(3, true) with { PlanFinished = true }).Should().Be("1 word saved for tomorrow");
         text.Tile(Day(0, true) with { PlanFinished = true }).Should().Be("1 for tomorrow");
     }
