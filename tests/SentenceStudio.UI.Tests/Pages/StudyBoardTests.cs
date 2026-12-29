@@ -219,24 +219,6 @@ public sealed class StudyBoardTests
         Attribute(fixture, id, "study-guided-explain", "aria-expanded").Should().Be("false");
     }
 
-    /// <summary>A plan with nothing this build can show is still today's plan, so Generate has to clear it first.</summary>
-    [Fact]
-    public async Task Generate_OnAnEmptyPlan_MakesANewOne()
-    {
-        await using var fixture = await CreateAsync();
-        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
-        var plan = fixture.Services.GetRequiredService<IProgressService>();
-        var progress = (PlanProgress)(object)plan;
-        progress.PlanAfterClear = progress.Plan;
-        progress.Plan = progress.Plan! with { Items = [], TotalCount = 0 };
-        await fixture.Renderer.InvokeAsync(page, "LoadPlanAsync");
-        Has(fixture, id, "study-guided-generate").Should().BeTrue();
-
-        await fixture.Renderer.InvokeAsync(page, "GeneratePlanAsync");
-
-        Has(fixture, id, "study-guided-generate").Should().BeFalse("the new plan has steps");
-    }
-
     [Fact]
     public async Task Guided_TheSkillRow_OpensTheSkillsDetails_AndNavigatesNowhere()
     {
@@ -675,20 +657,12 @@ public sealed class StudyBoardTests
     public class PlanProgress : DispatchProxy
     {
         public TodaysPlan? Plan { get; set; }
-        public TodaysPlan? PlanAfterClear { get; set; }
-
-        private Task Clear()
-        {
-            Plan = PlanAfterClear;
-            return Task.CompletedTask;
-        }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.Name switch
         {
             nameof(IProgressService.GetCachedPlanAsync) or nameof(IProgressService.GenerateTodaysPlanAsync) => Task.FromResult(Plan),
             nameof(IProgressService.GetVocabSummaryAsync) => Task.FromResult(new VocabProgressSummary(1, 1, 0, 0, 0, 0.5)),
             nameof(IProgressService.InvalidateCachedPlan) => null,
-            nameof(IProgressService.ClearCachedPlanAsync) => Clear(),
             _ => throw new NotSupportedException(targetMethod.Name),
         };
     }

@@ -771,10 +771,6 @@ else
         StateHasChanged();
         try
         {
-            // An empty plan is still today's plan, so asking again would only return it: Generate
-            // clears it first, as Regenerate does.
-            if (todaysPlan is { Items.Count: 0 })
-                await ProgressService.ClearCachedPlanAsync();
             todaysPlan = await ProgressService.GenerateTodaysPlanAsync();
             if (todaysPlan == null)
             {
