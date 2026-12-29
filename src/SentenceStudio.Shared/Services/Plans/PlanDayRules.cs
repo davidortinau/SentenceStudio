@@ -91,6 +91,16 @@ public static class PlanDayRules
         return items;
     }
 
+    /// <summary>
+    /// The resource today's plan is built on, for making the plan again without changing its content:
+    /// a step's ID names its resource, so another one would drop the steps already done. Null for a
+    /// plan with none.
+    /// </summary>
+    public static string? KeptResource(IEnumerable<DailyPlanCompletion> today) =>
+        today.Where(row => !row.IsArchived && !string.IsNullOrWhiteSpace(row.ResourceId)
+                && !row.PlanItemId.StartsWith(AdHocPlanItemPrefix, StringComparison.Ordinal))
+            .OrderBy(row => row.Priority).Select(row => row.ResourceId).FirstOrDefault();
+
     public static DailyPlanCompletion NewCompletionRow(
         ProjectedPlanItem item, string userId, DateTime dateKey, string? language, DateTime nowUtc) => new()
     {

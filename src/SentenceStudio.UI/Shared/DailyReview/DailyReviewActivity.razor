@@ -223,7 +223,7 @@
         {
             <p class="text-secondary-ss mt-2 mb-0" data-testid="daily-review-hint">@hint</p>
         }
-        @if (notInThere)
+        @if (notInThere && !IsAnswered)
         {
             @Panel(Text.Format("DailyReview_NotInThere", step.Word), Localize["DailyReview_NotInThereBody"], null, "alert-warning", "bi-exclamation-triangle")
         }
@@ -378,7 +378,7 @@
     {
         var label = Localize[isRecording ? "DailyReview_Recording" : hasRecording ? "DailyReview_TapToRecordAgain" : "DailyReview_TapToRecord"];
         <div class="daily-review-card align-items-center text-center" data-testid="daily-review-recorder">
-            <button type="button" class="daily-review-circle daily-review-record" data-testid="daily-review-record" aria-label="@label" disabled="@isAskingForMicrophone" @onclick="RecordAsync">
+            <button type="button" class="daily-review-circle daily-review-record" data-testid="daily-review-record" aria-label="@label" disabled="@(isAskingForMicrophone || isEndingRecording)" @onclick="RecordAsync">
                 <i class="bi @(isRecording ? "bi-stop-fill" : "bi-mic-fill")" aria-hidden="true"></i>
             </button>
             <div class="fw-semibold" aria-hidden="true">@label</div>
@@ -537,6 +537,7 @@
     private bool isRecording;
     private bool hasRecording;
     private bool isAskingForMicrophone;
+    private bool isEndingRecording;
     private bool isGrading;
     private bool notInThere;
     private bool swapping;
@@ -568,7 +569,7 @@
 
     private string Announcement => phase != Phase.Ready || Step is not { } step ? string.Empty
         : isGrading ? Localize["DailyReview_Grading"]
-        : notInThere ? Text.Format("DailyReview_NotInThere", step.Word)
+        : notInThere && !IsAnswered ? Text.Format("DailyReview_NotInThere", step.Word)
         : Text.Feedback(step, Answer) is { } feedback ? $"{feedback.Title}. {feedback.Body}" : string.Empty;
 
     private static string PromptOf(DailyReviewStep step) => step.Kind switch
@@ -927,7 +928,7 @@
     /// <summary>Plays what is on screen in the language being learned, exactly as it is shown, or stops it.</summary>
     private async Task HearAsync()
     {
-        if (Audible is not { } phrase || isRecording || Step is not { } step || !CanAct(step.Id))
+        if (Audible is not { } phrase || isRecording || isAskingForMicrophone || Step is not { } step || !CanAct(step.Id))
             return;
         var playing = sound is Sound.Example or Sound.Loading;
         await StopSoundAsync();
@@ -980,7 +981,7 @@
 
     private async Task PlayMineAsync()
     {
-        if (!hasRecording || isRecording || !CanAct(null))
+        if (!hasRecording || isRecording || isAskingForMicrophone || isEndingRecording || !CanAct(null))
             return;
         var playing = sound == Sound.Mine;
         await StopSoundAsync();
@@ -1058,7 +1059,7 @@
 
     private async Task RecordAsync()
     {
-        if (isAskingForMicrophone || Step is not { Kind: DailyReviewStepKind.Say } step || !CanAct(step.Id))
+        if (isAskingForMicrophone || isEndingRecording || Step is not { Kind: DailyReviewStepKind.Say } step || !CanAct(step.Id))
             return;
         if (isRecording)
         {
@@ -1114,6 +1115,8 @@
         if (!isRecording)
             return;
         isRecording = false;
+        // Until the recorder has let go, another recording would take this one's place.
+        isEndingRecording = true;
         EndRecordingLimit();
         var step = Step?.Id;
         try
@@ -1129,6 +1132,10 @@
         {
             Logger.LogError(ex, "A recording could not be kept.");
             noticeKey = "DailyReview_RecordFailed";
+        }
+        finally
+        {
+            isEndingRecording = false;
         }
     }
 

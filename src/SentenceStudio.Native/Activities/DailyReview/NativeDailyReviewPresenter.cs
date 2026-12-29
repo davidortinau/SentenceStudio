@@ -318,6 +318,8 @@ public sealed class NativeDailyReviewPresenter(
                 _notice = NativeMessage.Warning("DailyReview_MicDenied");
                 return PublishReview();
             }
+            // The example may have been started while the system was asking.
+            StopSound();
             var capture = new MemoryStream();
             lock (_recordingLock)
                 _capture = capture;
@@ -484,7 +486,7 @@ public sealed class NativeDailyReviewPresenter(
             Language: day.Material.Language, Minutes: day.EstimatedMinutes,
             PickMisses: session.State.Candidates.FirstOrDefault(word => word.WordId == session.State.PickWordId)?.Misses ?? 0,
             CanAdd: session.CanAdd, CanGoOn: session.CanGoOn && !_grading, CanOverride: session.CanOverride, IsGrading: _grading,
-            NotInThere: _notInThere, PhraseLoading: phraseLoading,
+            NotInThere: _notInThere && session.Answer.Verdict == DailyReviewVerdict.None, PhraseLoading: phraseLoading,
             Audible: phraseLoading ? null : AudibleText(step, session.Answer), Sound: _sound, IsRecording: _recordingOn,
             HasRecording: _recording is not null, SaveFailed: _runner!.HasUnsaved, Notice: _notice));
     }

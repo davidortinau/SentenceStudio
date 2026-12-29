@@ -383,7 +383,7 @@ public sealed class DeviceProgressService(
         }
         using var scope = scopes.CreateScope();
         var (plans, date) = Plans(scope);
-        await plans.GenerateNativeTodayAsync(ct).ConfigureAwait(false);
+        await plans.RemakeTodayAsync(ct).ConfigureAwait(false);
         return await ReadPlanAsync(plans, owner, date.UserLocalDate, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Today's plan was made but could not be read back.");
     }

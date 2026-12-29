@@ -193,7 +193,10 @@ public sealed partial class NativeDashboardPresenter(
                     ? state.ErrorKey ?? NativeText.PlanError
                     : null);
 
-    public async Task<NativeDashboardState> RegenerateAsync(CancellationToken cancellationToken = default)
+    public Task<NativeDashboardState> RegenerateAsync(CancellationToken cancellationToken = default) =>
+        RegenerateAsync(keepResource: false, cancellationToken);
+
+    private async Task<NativeDashboardState> RegenerateAsync(bool keepResource, CancellationToken cancellationToken)
     {
         if (!TryCurrentUser(out var owner))
             return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
@@ -229,7 +232,8 @@ public sealed partial class NativeDashboardPresenter(
             if (!TryCurrentUser(out currentOwner) || currentOwner != owner)
                 return SetState(new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
 
-            var generated = await lease.GenerateNativeTodayAsync(cancellationToken);
+            var generated = keepResource ? await lease.RemakeTodayAsync(cancellationToken)
+                : await lease.GenerateNativeTodayAsync(cancellationToken);
             if (generated.GeneratedForDate != lease.LocalDate
                 || current is { Items.Count: > 0 } && generated.Items.Count == 0)
                 throw new InvalidOperationException(

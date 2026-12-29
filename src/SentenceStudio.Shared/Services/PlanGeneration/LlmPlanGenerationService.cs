@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using System.Reflection;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.AI;
@@ -9,6 +10,9 @@ namespace SentenceStudio.Services.PlanGeneration;
 public interface ILlmPlanGenerationService
 {
     Task<DailyPlanResponse?> GeneratePlanAsync(CancellationToken ct = default);
+
+    /// <summary>The same on <paramref name="resourceId"/>, the resource today's plan is built on already.</summary>
+    Task<DailyPlanResponse?> GeneratePlanAsync(string? resourceId, CancellationToken ct) => GeneratePlanAsync(ct);
 }
 
 public class LlmPlanGenerationService : ILlmPlanGenerationService
@@ -42,7 +46,9 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
         _logger = logger;
     }
 
-    public async Task<DailyPlanResponse?> GeneratePlanAsync(CancellationToken ct = default)
+    public Task<DailyPlanResponse?> GeneratePlanAsync(CancellationToken ct = default) => GeneratePlanAsync(null, ct);
+
+    public async Task<DailyPlanResponse?> GeneratePlanAsync(string? resourceId, CancellationToken ct)
     {
         try
         {
@@ -53,7 +59,7 @@ public class LlmPlanGenerationService : ILlmPlanGenerationService
             // legacy IPreferences active-profile lookup. This service is wired
             // only on the MAUI mobile head (single-user); the API uses
             // IDeterministicPlanGenerator + IPlanService instead.
-            var planSkeleton = await _deterministicBuilder.BuildPlanAsync(ct: ct);
+            var planSkeleton = await _deterministicBuilder.BuildPlanAsync(new PlanBuildRequest { PinnedResourceId = resourceId }, ct);
 
             if (planSkeleton == null)
             {

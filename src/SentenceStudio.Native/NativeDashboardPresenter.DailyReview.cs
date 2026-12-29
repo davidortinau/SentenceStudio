@@ -44,6 +44,7 @@ public sealed partial class NativeDashboardPresenter
         if (review is null || !TryCurrentUser(out var owner) || _stateOwner != owner
             || NativeStudyBoard.Upgrade(_state)?.LongerMinutes != minutes || _targetLanguage is not { Length: > 0 } language)
             return State;
+        var before = _sessionMinutes;
         var saved = false;
         try
         {
@@ -56,7 +57,21 @@ public sealed partial class NativeDashboardPresenter
         if (!saved)
             return SetState(_state with { PlanNotice = NativeMessage.Error(NativeText.SaveFailed) }, owner);
         pendingWrites.MarkPending(owner);
-        return await RegenerateAsync(cancellationToken);
+        var remade = await RegenerateAsync(keepResource: true, cancellationToken);
+        if (remade.Phase != NativePhase.Ready)
+        {
+            // Without the plan the longer time is worth nothing, and kept it would hide this offer.
+            try
+            {
+                await review.SetSessionMinutesAsync(owner, language, before, CancellationToken.None);
+                _sessionMinutes = before;
+            }
+            catch (Exception ex) when (ex is System.Data.Common.DbException)
+            {
+                logger.LogError(ex, "The earlier study time could not be put back.");
+            }
+        }
+        return remade;
     }
 
     /// <summary>"Not today": the quick pass is not offered again until tomorrow.</summary>

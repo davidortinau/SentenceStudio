@@ -31,7 +31,7 @@ public sealed class NativePlanLeaseFactory(IServiceScopeFactory scopes)
             {
                 var devicePlan = device.Create(new FixedOwnerScope(owner), date);
                 return new NativePlanLease(scope, null, devicePlan, devicePlan.GenerateNativeTodayAsync,
-                    date.UserLocalDate, dayStartUtc);
+                    date.UserLocalDate, dayStartUtc, devicePlan.RemakeTodayAsync);
             }
 
             return services.GetRequiredService<INativePlanLeaseSource>()
@@ -71,7 +71,8 @@ internal sealed class NativePlanLease(
     IPlanService plan,
     Func<CancellationToken, Task<TodaysPlanDto>> generateNativeToday,
     DateOnly localDate,
-    DateTime dayStartUtc) : IDisposable
+    DateTime dayStartUtc,
+    Func<CancellationToken, Task<TodaysPlanDto>>? remakeToday = null) : IDisposable
 {
     /// <summary>A data context the lease's source holds for its scope; null on the device data layer.</summary>
     public object? DataContext => dataContext;
@@ -83,6 +84,10 @@ internal sealed class NativePlanLease(
 
     public Task<TodaysPlanDto> GenerateNativeTodayAsync(CancellationToken cancellationToken) =>
         generateNativeToday(cancellationToken);
+
+    /// <summary>Today's plan made again on the resource it has, so what is done stays.</summary>
+    public Task<TodaysPlanDto> RemakeTodayAsync(CancellationToken cancellationToken) =>
+        (remakeToday ?? generateNativeToday)(cancellationToken);
 
     public void Dispose() => scope.Dispose();
 }

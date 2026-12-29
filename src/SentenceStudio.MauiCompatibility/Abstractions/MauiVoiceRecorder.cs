@@ -36,21 +36,40 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
         try
         {
             await recorder.StartAsync(file);
-            return VoiceRecordingStart.Started;
         }
         catch
         {
-            _recorder = null;
-            DeleteFile();
+            Forget(recorder);
+            DeleteFile(file);
             throw;
         }
+        if (session == _session)
+            return VoiceRecordingStart.Started;
+        // The learner went on while the microphone was opening, so nobody else will close it.
+        Forget(recorder);
+        try
+        {
+            await recorder.StopAsync();
+        }
+        finally
+        {
+            DeleteFile(file);
+        }
+        return VoiceRecordingStart.Failed;
+    }
+
+    private void Forget(IAudioRecorder recorder)
+    {
+        if (ReferenceEquals(recorder, _recorder))
+            (_recorder, _file) = (null, null);
     }
 
     public async Task<bool> StopAsync()
     {
         if (_recorder is not { } recorder)
             return false;
-        _recorder = null;
+        var file = _file;
+        (_recorder, _file) = (null, null);
         try
         {
             using var said = new MemoryStream();
@@ -70,7 +89,7 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
         }
         finally
         {
-            DeleteFile();
+            DeleteFile(file);
         }
     }
 
@@ -99,8 +118,8 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
     {
         _session++;
         StopPlayer();
-        var recorder = _recorder;
-        _recorder = null;
+        var (recorder, file) = (_recorder, _file);
+        (_recorder, _file) = (null, null);
         try
         {
             if (recorder is { IsRecording: true })
@@ -109,7 +128,7 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
         finally
         {
             _recording = null;
-            DeleteFile();
+            DeleteFile(file);
         }
     }
 
@@ -121,10 +140,8 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
         player?.Dispose();
     }
 
-    private void DeleteFile()
+    private void DeleteFile(string? file)
     {
-        var file = _file;
-        _file = null;
         if (file is null)
             return;
         try

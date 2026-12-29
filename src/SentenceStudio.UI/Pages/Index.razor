@@ -901,6 +901,7 @@ else
     /// </summary>
     private Task StudyLongerAsync(int minutes) => ChangeReviewAsync(async owner =>
     {
+        var before = sessionMinutes;
         if (Upgrade?.Minutes != minutes
             || (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied?.Language is not { Length: > 0 } language
             || !await ProfileRepo.SetLanguageSettingAsync(owner, language, LearnerSettings.SessionMinutes,
@@ -915,8 +916,11 @@ else
         }
         catch (Exception ex)
         {
-            // The longer time is kept; the plan stays as it was until it is made again.
+            // The plan stays as it was; kept, the longer time would hide the offer to try again.
             Logger.LogError(ex, "Today's plan could not be made again for the longer study time.");
+            if (!await ProfileRepo.SetLanguageSettingAsync(owner, language, LearnerSettings.SessionMinutes,
+                    before.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                Logger.LogError("The earlier study time could not be put back.");
             Toast.ShowError(Localize["Dashboard_UnableToGeneratePlanLater"]);
         }
         return true;
@@ -1556,6 +1560,7 @@ else
         finally
         {
             _reloadingForSam = false;
+            StateHasChanged();
         }
     });
 
