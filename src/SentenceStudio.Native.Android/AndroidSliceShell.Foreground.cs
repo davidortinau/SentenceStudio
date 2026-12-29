@@ -28,6 +28,7 @@ internal sealed partial class AndroidSliceShell
             return;
         _awayFromForeground = true;
         _leftForegroundAt = Stopwatch.GetTimestamp();
+        SuspendDailyReview();
         ShellLog.LogInformation(
             "The app left the foreground on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
             _tab, Dashboard.Phase, Busy.Value);

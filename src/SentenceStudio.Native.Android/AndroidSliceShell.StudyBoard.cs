@@ -95,17 +95,17 @@ internal sealed partial class AndroidSliceShell
                 OpenPlanCard(sample.Card.Id);
             return;
         }
-        // Open practice takes no focus content, so it starts the same under either focus.
-        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
-        {
-            Execute(cancellationToken => OpenOpenPracticeAsync(route, cancellationToken));
-            return;
-        }
         var guided = Dashboard.Mode != NativeDashboardMode.ChooseOwn;
         if (guided && Dashboard.Phase == NativePhase.Ready
             && NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark))
         {
             OpenPlanCard(mark.Card.Id);
+            return;
+        }
+        // A tile that takes no focus content starts the same under either focus.
+        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
+        {
+            Execute(cancellationToken => OpenOpenPracticeAsync(route, cancellationToken));
             return;
         }
         if (route == NativeActivityCatalog.VideoWatching)
@@ -126,6 +126,28 @@ internal sealed partial class AndroidSliceShell
         else if (CanLaunchOutsidePlan(route))
             Execute(cancellationToken => OpenGuidedActivityAsync(route, cancellationToken));
     }
+
+    /// <summary>The quick pass over the words missed today, offered once the plan is done.</summary>
+    private void StartQuickPass() => Execute(async cancellationToken =>
+    {
+        if (_scope is null || !HasDashboardOwner(Auth.UserId)
+            || _scope.ServiceProvider.GetRequiredService<NativeActivityLaunchService>().QuickPass() is not { } launch)
+            return;
+        await StartActivityAsync(launch, cancellationToken);
+    });
+
+    private void DeclineQuickPass() => Execute(async cancellationToken =>
+    {
+        if (_dashboard is not null)
+            await _dashboard.DeclineQuickPassAsync(cancellationToken);
+    });
+
+    /// <summary>The longer study time a step past the plan needs; today's plan is made again with it.</summary>
+    private void StudyLonger(int minutes) => Execute(async cancellationToken =>
+    {
+        if (_dashboard is not null)
+            await _dashboard.StudyLongerAsync(minutes, cancellationToken);
+    });
 
     /// <summary>
     /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
