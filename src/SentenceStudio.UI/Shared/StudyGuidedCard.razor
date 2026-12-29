@@ -168,6 +168,13 @@ else
                     </div>
                 }
             }
+            @if (DailyReviewLine is { } review)
+            {
+                <div>
+                    <div class="study-caption">@Localize["Activity_DailyReview"]</div>
+                    <div class="fw-semibold" data-testid="study-guided-daily-review">@review</div>
+                </div>
+            }
         }
         else if (!string.IsNullOrEmpty(Error))
         {
@@ -210,6 +217,9 @@ else
 
     /// <summary>Words due in today's review.</summary>
     [Parameter] public int? DueCount { get; set; }
+
+    /// <summary>What Daily Review holds today, in numbers; null when there is nothing to say.</summary>
+    [Parameter] public string? DailyReviewLine { get; set; }
 
     /// <summary>The plan has words to preview.</summary>
     [Parameter] public bool CanPreview { get; set; }

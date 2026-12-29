@@ -598,6 +598,122 @@ public sealed class StudyBoardTests
         fixture.Navigation.Visited.Should().Equal("/activity-log");
     }
 
+    // ---- Daily Review and the steps past the study time ----------------------------------------
+
+    [Fact]
+    public async Task DailyReview_IsAStepWithItsOwnTile_AndItsLinesSayHowMany_NeverWhich()
+    {
+        await using var fixture = await CreateAsync();
+        await SeedReviewAsync(fixture, planFinished: false);
+        var progress = Progress(fixture);
+        progress.Plan = progress.Plan! with { Items = [Step("step-dr", PlanActivityType.DailyReview, 8), .. progress.Plan!.Items] };
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        var line = string.Format(Text["DailyReview_TileReturning"], 1);
+        Attribute(fixture, id, "study-tile-daily-review", "aria-label").Should().Be(string.Join(", ", Text["Activity_DailyReview"],
+            string.Format(Text["Study_StepState"], 1, 3, 0), Text["Study_Next"], line));
+        Has(fixture, id, "study-tile-daily-review-line").Should().BeTrue();
+        fixture.Renderer.ElementTexts(id, "div", "data-testid", value => value == "study-guided-daily-review")
+            .Should().Equal(Text["DailyReview_GuidedReturningOne"]);
+        fixture.Renderer.Everything(id).Should().NotContain("물", "the returning word is not named before it is recalled");
+        Has(fixture, id, "study-quick-pass").Should().BeFalse("the plan is not done");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-daily-review");
+
+        fixture.Navigation.Visited.Should().Equal("/daily-review?skillId=skill-a&planItemId=step-dr");
+    }
+
+    [Fact]
+    public async Task DailyReviewAndConjugation_OutsideThePlan_OpenOnTheirOwn()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-daily-review");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-conjugation");
+
+        fixture.Navigation.Visited.Should().Equal("/daily-review", "/conjugation");
+    }
+
+    [Fact]
+    public async Task ThePlanIsDone_AQuickPassIsOffered_UntilNotToday()
+    {
+        await using var fixture = await CreateAsync();
+        await SeedReviewAsync(fixture, planFinished: true);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["DailyReview_QuickTitleOne"])
+            .And.Contain(Text["DailyReview_GuidedTomorrowOne"]);
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-quick-pass-start");
+        fixture.Navigation.Visited.Should().Equal("/daily-review?quick=true");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-quick-pass-not-today");
+
+        Has(fixture, id, "study-quick-pass").Should().BeFalse();
+        fixture.Toasts.Should().BeEmpty();
+        (await fixture.RowsAsync<ActivitySession>()).Should().ContainSingle().Which.UserId.Should().Be(Owner);
+        var (again, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Has(fixture, again, "study-quick-pass").Should().BeFalse("not again today");
+    }
+
+    [Fact]
+    public async Task AStepPastTheStudyTime_IsInNoTotal_AndTheLongerTimePlansIt_KeepingWhatIsDone()
+    {
+        await using var fixture = await CreateAsync();
+        var progress = Progress(fixture);
+        var plan = progress.Plan!;
+        var extra = Step("step-3", PlanActivityType.Writing, 10) with { Priority = SentenceStudio.Services.Plans.PlanStepTypes.FirstExtraPriority };
+        progress.Plan = plan with { Items = [.. plan.Items, extra] };
+        progress.Remade = plan with { Items = [.. plan.Items, extra with { Priority = 3 }] };
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_MinutesToGo"], 8));
+        Attribute(fixture, id, "study-tile-writing", "aria-label").Should().Be(
+            $"{Text["Activity_Writing"]}, {string.Format(Text["Study_ExtraStepSpoken"], 3)}");
+        Attribute(fixture, id, "study-tile-writing-ring", "class").Should().Contain("study-ring-muted");
+        Attribute(fixture, id, "study-tile-reading", "aria-label").Should().Contain(string.Format(Text["Study_StepState"], 2, 2, 0));
+        var text = fixture.Renderer.RenderedText(id);
+        text.Should().Contain(string.Format(Text["Study_UpgradeTitle"], Text["Activity_Writing"]))
+            .And.Contain(string.Format(Text["Study_UpgradeBody"], 20, 30));
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-upgrade-action");
+
+        Has(fixture, id, "study-upgrade").Should().BeFalse();
+        Attribute(fixture, id, "study-tile-vocab-quiz-ring", "data-fraction").Should().Be("1", "what is done stays done");
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_MinutesToGo"], 18));
+        var profiles = fixture.Services.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
+        var settings = await profiles.GetLanguageSettingsAsync(Owner);
+        (settings!.For("Korean").SessionMinutes, settings.For("Spanish").SessionMinutes).Should().Be((30, 20));
+        (await profiles.GetLanguageSettingsAsync(Other))!.For("Korean").SessionMinutes.Should().Be(20);
+    }
+
+    private static PlanProgress Progress(ActivityPageFixture fixture) =>
+        (PlanProgress)(object)fixture.Services.GetRequiredService<IProgressService>();
+
+    /// <summary>The first word (물) comes back today; the second (밥) was missed today.</summary>
+    private static async Task SeedReviewAsync(ActivityPageFixture fixture, bool planFinished)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var words = await db.VocabularyWords.Where(word => word.UserProfileId == Owner).ToDictionaryAsync(word => word.TargetLanguageTerm!, word => word.Id);
+        var now = DateTime.UtcNow;
+        string Day(int days) => DateOnly.FromDateTime(now).AddDays(days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        db.DailyReviewWords.Add(new DailyReviewWord
+        {
+            Id = "due", UserProfileId = Owner, VocabularyWordId = words["물"], Language = "Korean", SourceDay = Day(-2), PickedOn = Day(-1),
+            NextVisitOn = Day(0), CreatedAt = now.AddDays(-1), UpdatedAt = now.AddDays(-1),
+        });
+        db.DailyPlanCompletions.Add(new DailyPlanCompletion
+        {
+            Id = "today", UserProfileId = Owner, Language = "Korean", Date = now.Date, PlanItemId = "step-1",
+            ActivityType = nameof(PlanActivityType.VocabularyReview), IsCompleted = planFinished, CreatedAt = now, UpdatedAt = now,
+        });
+        db.VocabularyProgresses.Add(new VocabularyProgress { Id = "p", UserId = Owner, VocabularyWordId = words["밥"] });
+        db.VocabularyLearningContexts.Add(new VocabularyLearningContext { VocabularyProgressId = "p", Activity = "VocabularyQuiz", WasCorrect = false, LearnedAt = now });
+        await db.SaveChangesAsync();
+    }
+
     // ---- Fixture ------------------------------------------------------------------------------
 
     private static string StudyBoardKey(string id) => SentenceStudio.WebUI.Shared.StudyBoardText.Key(id);
@@ -672,10 +788,13 @@ public sealed class StudyBoardTests
     public class PlanProgress : DispatchProxy
     {
         public TodaysPlan? Plan { get; set; }
+        /// <summary>What making the plan again gives; null fails it.</summary>
+        public TodaysPlan? Remade { get; set; }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.Name switch
         {
             nameof(IProgressService.GetCachedPlanAsync) or nameof(IProgressService.GenerateTodaysPlanAsync) => Task.FromResult(Plan),
+            nameof(IProgressService.RemakeTodaysPlanAsync) => Task.FromResult(Plan = Remade ?? throw new InvalidOperationException("no plan")),
             nameof(IProgressService.GetVocabSummaryAsync) => Task.FromResult(new VocabProgressSummary(1, 1, 0, 0, 0, 0.5)),
             nameof(IProgressService.InvalidateCachedPlan) => null,
             _ => throw new NotSupportedException(targetMethod.Name),
