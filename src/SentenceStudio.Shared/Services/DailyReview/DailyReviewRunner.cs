@@ -8,6 +8,17 @@ namespace SentenceStudio.Services.DailyReview;
 public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback, string? Model)
 {
     public static DailyReviewSentenceGrade Unavailable { get; } = new(null, null, null);
+
+    /// <summary>
+    /// The quiz's grade. One that did not find the word is no verdict: the learner is told apart from
+    /// that case before grading (<see cref="DailyReviewRunner.SendsBack"/>), so here it is the grader
+    /// that did not recognize a form (익숙해졌어요 for 익숙하다).
+    /// </summary>
+    public static DailyReviewSentenceGrade From(VocabQuizSentenceGrade grade) =>
+        grade.GradeUnavailable || !grade.HasVerifiedTargetUse ? Unavailable
+            : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation), NullIfBlank(grade.RecommendedSentence));
+
+    private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
 /// <summary>The two things Daily Review asks AI for. Neither ever makes a conjugated form.</summary>
@@ -187,7 +198,8 @@ public sealed class DailyReviewRunner(
                 if (!await store.SaveAsync(owner, _unsaved[0], date.UtcNow, cancellationToken).ConfigureAwait(false))
                     return false;
             }
-            catch (System.Data.Common.DbException ex)
+            // EF wraps the database's own exception; a device's plain SQL does not.
+            catch (Exception ex) when (ex is System.Data.Common.DbException || ex.InnerException is System.Data.Common.DbException)
             {
                 SaveFailure = ex;
                 return false;

@@ -233,6 +233,13 @@ public interface IProgressService
     Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Makes today's plan again over the one there is, after a longer study time: a step the new
+    /// plan still has keeps its minutes and stays done, unlike <see cref="ClearCachedPlanAsync"/>,
+    /// which starts the day over. Throws, leaving the plan as it was, when no plan can be made.
+    /// </summary>
+    Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Forgets the plan held in memory and touches nothing stored, so the next
     /// <see cref="GetCachedPlanAsync"/> reads the plan from the database again. For when the plan
     /// was replaced by something other than this service (Sam, on the server): the membership

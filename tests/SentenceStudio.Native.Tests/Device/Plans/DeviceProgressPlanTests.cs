@@ -114,6 +114,25 @@ public sealed class DeviceProgressPlanTests : IDisposable
     }
 
     [Fact]
+    public async Task A_plan_made_again_keeps_its_row_and_what_is_done()
+    {
+        await SeedAsync(A);
+        _host.Activate(A);
+        var progress = Progress();
+        var plan = await progress.GenerateTodaysPlanAsync();
+        await progress.UpdatePlanItemProgressAsync(plan.Items[0].Id, plan.Items[0].EstimatedMinutes);
+
+        var again = await progress.RemakeTodaysPlanAsync();
+
+        var done = Assert.Single(again.Items, item => item.Id == plan.Items[0].Id);
+        Assert.True(done.IsCompleted);
+        Assert.Equal(plan.Items[0].EstimatedMinutes, done.MinutesSpent);
+        Assert.Equal(1L, await ReadAsync(A, c => c.CountAsync("SELECT COUNT(*) FROM \"DailyPlan\"", CancellationToken.None)));
+        _host.Activate(null!);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => progress.RemakeTodaysPlanAsync());
+    }
+
+    [Fact]
     public async Task The_activity_log_groups_the_days_items_with_their_titles_and_honours_the_filter()
     {
         await SeedAsync(A);
