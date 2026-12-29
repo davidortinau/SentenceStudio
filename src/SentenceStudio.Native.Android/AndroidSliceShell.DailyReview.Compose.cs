@@ -842,9 +842,11 @@ internal sealed partial class AndroidSliceShell
                     PublishDailyReview(presenter);
                 return Task.CompletedTask;
             });
-            composer.Effect(AndroidEffectKey.Of("native.daily-review.focus", field), _ =>
+            // Grading turns the field off; a sentence sent back afterwards is typed on.
+            composer.Effect(AndroidEffectKey.Of("native.daily-review.focus", field, enabled), _ =>
             {
-                RequestFocusQuietly(focus);
+                if (enabled)
+                    RequestFocusQuietly(focus);
                 return Task.CompletedTask;
             });
             var keyboard = KeyboardOptionsCompanion.Default;
