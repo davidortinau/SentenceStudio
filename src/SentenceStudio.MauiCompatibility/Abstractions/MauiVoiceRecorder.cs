@@ -57,9 +57,15 @@ public sealed class MauiVoiceRecorder(IAudioPlayerFactory players, ILogger<MauiV
             var source = await recorder.StopAsync();
             await using (var stream = source.GetAudioStream())
                 await stream.CopyToAsync(said);
-            if (said.Length == 0)
+            var recording = said.ToArray();
+            // A microphone that gave nothing still leaves a file header, which would play forever.
+            using var heard = recording.Length == 0 ? null : players.CreatePlayer(new MemoryStream(recording));
+            if (heard is not { Duration: > 0 })
+            {
+                logger.LogWarning("The microphone gave no sound ({Bytes} bytes).", recording.Length);
                 return false;
-            _recording = said.ToArray();
+            }
+            _recording = recording;
             return true;
         }
         finally
