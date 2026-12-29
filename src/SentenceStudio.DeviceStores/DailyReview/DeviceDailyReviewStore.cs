@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
+using SentenceStudio.Native.Device.Plans;
 using SentenceStudio.Native.Device.Quiz;
 using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Services;
@@ -41,7 +42,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
         var source = (await Query($"SELECT MAX(\"Date\") AS \"Date\" {steps} AND \"IsCompleted\" = 1 AND substr(\"Date\", 1, 10) < @today",
             r => r.StrOrNull("Date"), ("@language", language), ("@today", DailyReviewRules.DayKey(today))).ConfigureAwait(false)).FirstOrDefault();
         var sourceDay = source is null ? (DateOnly?)null : DateOnly.FromDateTime(DeviceValues.ParseTime(source));
-        var todaysSteps = (await Query($"SELECT \"ActivityType\", \"IsCompleted\" {steps} AND substr(\"Date\", 1, 10) = @today AND \"IsArchived\" = 0",
+        var todaysSteps = (await Query($"SELECT \"ActivityType\", \"IsCompleted\" {steps} AND substr(\"Date\", 1, 10) = @today AND \"IsArchived\" = 0 AND \"Priority\" < {PlanStepTypes.FirstExtraPriority}",
                 r => (Type: r.Str("ActivityType"), Done: r.Bool("IsCompleted")), ("@language", language), ("@today", DailyReviewRules.DayKey(today)))
             .ConfigureAwait(false)).Where(step => PlanStepTypes.IsKnown(step.Type)).ToList();
 
@@ -98,7 +99,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect")),
             [("@day", key), .. ids.Args]).ConfigureAwait(false);
         var logged = await Query(
-            "SELECT \"MinutesSpent\", \"EstimatedMinutes\" FROM \"DailyPlanCompletion\" WHERE \"UserProfileId\" = @owner AND \"ActivityType\" = @type AND \"IsCompleted\" = 1 AND \"MinutesSpent\" > 0 AND \"EstimatedMinutes\" > 0 ORDER BY \"Date\" DESC LIMIT 10",
+            "SELECT \"MinutesSpent\", \"EstimatedMinutes\" FROM \"DailyPlanCompletion\" WHERE \"UserProfileId\" = @owner AND \"ActivityType\" = @type AND \"IsCompleted\" = 1 AND \"MinutesSpent\" > 0 AND \"EstimatedMinutes\" > 0 AND substr(\"PlanItemId\", 1, 6) <> 'adhoc-' ORDER BY \"Date\" DESC LIMIT 10",
             r => (Spent: r.Int("MinutesSpent"), Planned: r.Int("EstimatedMinutes")), ("@type", ActivitySessionTypes.DailyReview)).ConfigureAwait(false);
 
         return new DailyReviewFacts
@@ -179,6 +180,23 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
                         .ConfigureAwait(false);
                 }
             }
+            // The step ends when the words are done, however long that took and wherever it was opened from.
+            if (state is { Finished: true, IsQuickPass: false })
+                foreach (var step in await connection.QueryAsync(transaction,
+                             """
+                             SELECT "Id", "Date", "PlanItemId", "MinutesSpent" FROM "DailyPlanCompletion"
+                             WHERE "UserProfileId" = @owner AND "Language" = @language AND substr("Date", 1, 10) = @day
+                               AND "ActivityType" = 'DailyReview' AND "IsArchived" = 0 AND "IsCompleted" = 0
+                               AND substr("PlanItemId", 1, 6) <> 'adhoc-'
+                             """, r => new DailyPlanCompletion
+                             {
+                                 Id = r.Str("Id"), UserProfileId = owner, Date = r.Time("Date"), PlanItemId = r.Str("PlanItemId"), MinutesSpent = r.Int("MinutesSpent"),
+                             }, cancellationToken, ("@owner", owner), ("@language", state.Language), ("@day", state.Day)).ConfigureAwait(false))
+                    await DevicePlanRows.RecordProgressAsync(connection, transaction, owner, step, new DailyPlanCompletion
+                    {
+                        Id = step.Id, UserProfileId = owner, Date = step.Date, PlanItemId = step.PlanItemId, MinutesSpent = step.MinutesSpent,
+                        IsCompleted = true, CompletedAt = nowUtc, UpdatedAt = nowUtc,
+                    }, nowUtc, cancellationToken).ConfigureAwait(false);
             return true;
         }, cancellationToken).ConfigureAwait(false);
     }

@@ -5,6 +5,7 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Timer;
 
@@ -104,6 +105,10 @@ public static class NativeSliceRegistration
         services.TryAddSingleton<INativeSceneImageStore, NativeSceneImageStore>();
         services.AddTransient<NativeScenePresenter>();
         services.AddTransient<NativeMinimalPairsPresenter>();
+        services.TryAddSingleton<IDailyReviewLanguageHelp>(sp => new NativeDailyReviewLanguageHelp(
+            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<IOwnerBoundNativeAiGateway>()));
+        services.TryAddTransient<INativeVoiceAudio, UnavailableNativeVoiceAudio>();
+        services.AddTransient<NativeDailyReviewPresenter>();
         services.TryAddScoped<IPlanCopyProvider, EnglishPlanCopyProvider>();
         services.AddSingleton<NativePlanLeaseFactory>();
         services.TryAddSingleton<INativeProfileRemoteStore>(sp =>

@@ -17,10 +17,12 @@ public enum NativeActivityGroup { Recognize, Understand, Build, Express, OpenPra
 /// </summary>
 public enum NativeStudyFilter { All, TodaysPlan, Recognize, Understand, Build, Express }
 
-/// <summary>One activity tile. Open practice tiles do not take the focus's content.</summary>
+/// <summary>One activity tile. Which ones take the focus's content is <see cref="StudyTile"/>'s rule.</summary>
 public sealed record NativeStudyTile(string Route, string LabelKey, NativeActivityGroup Group)
 {
-    public bool UsesFocusContent => Group != NativeActivityGroup.OpenPractice;
+    public bool UsesFocusContent => Shared.UsesFocusContent;
+
+    private StudyTile Shared => new(Route, LabelKey, (StudyActivityGroup)Group);
 }
 
 /// <summary>

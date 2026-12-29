@@ -96,7 +96,7 @@ public sealed record DailyReviewFacts
 
         return new(new(UserId, Language, NativeLanguage, Day, SourceDay, [.. returning], [.. candidates],
             [.. Pool.Where(word => word.Type != LexicalUnitType.Sentence).Select(word => Info(word, 0, null))], [.. today]),
-            session, quick, PlanFinished, Logged);
+            session, quick, PlanFinished, Logged, inReview);
     }
 
     private DailyReviewWordInfo? Info(string id, int misses = 0, DailyReviewWord? row = null) =>
@@ -115,7 +115,7 @@ public sealed record DailyReviewFacts
 /// <summary>A learner's Daily Review on one day: its words, and the session or quick pass begun.</summary>
 public sealed record DailyReviewDay(
     DailyReviewMaterial Material, DailyReviewState? Session, DailyReviewState? QuickPass, bool PlanFinished,
-    IReadOnlyList<(int Spent, int Planned)> Logged)
+    IReadOnlyList<(int Spent, int Planned)> Logged, IReadOnlySet<string> InReview)
 {
     public bool InProgress => Session is { Started: true, Finished: false };
     public bool Finished => Session is { Finished: true };
@@ -127,6 +127,31 @@ public sealed record DailyReviewDay(
     /// <summary>Today's plan is done and there are misses to look at once more; "Not today" and a finished pass end it.</summary>
     public bool OffersQuickPass => PlanFinished && Material.TodaysMisses.Length > 0 && QuickPass is not { Finished: true };
     public int EstimatedMinutes => DailyReviewRules.EstimateMinutes(ReturningCount, HasPick, Logged);
+
+    /// <summary>Whether today's plan has a Daily Review step: words coming back, one to work on, or a session begun today.</summary>
+    public bool IsPlanned => Session is { Started: true } || Material.HasWork;
+
+    /// <summary>The step's minutes: the same before, during and after the session, so a plan made again keeps them.</summary>
+    public int PlannedMinutes => DailyReviewRules.EstimateMinutes(
+        Session is { Started: true } begun ? begun.ReturningCount : Material.Returning.Length,
+        Session is { Started: true } started ? started.PickWordId is not null : Material.HasPlannedPick, Logged);
+
+    /// <summary>
+    /// Words the planned quiz leaves out: those still in Daily Review, which the quiz takes over
+    /// once they are done, and today's pick.
+    /// </summary>
+    public IReadOnlySet<string> NotForTheQuiz
+    {
+        get
+        {
+            var ids = new HashSet<string>(InReview, StringComparer.Ordinal);
+            if (Session is { PickWordId: { } swapped })
+                ids.Add(swapped);
+            else if (Material.HasPlannedPick)
+                ids.Add(Material.Candidates[0].WordId);
+            return ids;
+        }
+    }
 
     /// <summary>The session to show: the one begun today, or a new one.</summary>
     public DailyReviewSession Open() =>

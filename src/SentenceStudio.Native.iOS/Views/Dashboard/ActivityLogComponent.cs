@@ -439,6 +439,8 @@ internal sealed class ActivityLogComponent(AppController controller) : Component
         PlanActivityType.VocabularyGame => "Activity_VocabMatching",
         PlanActivityType.VideoWatching => "Activity_VideoWatching",
         PlanActivityType.NumberDrill => "Activity_NumberDrill",
+        PlanActivityType.DailyReview => "Activity_DailyReview",
+        PlanActivityType.Conjugation => "Activity_Conjugation",
         _ => "Activity_Generic",
     };
 }

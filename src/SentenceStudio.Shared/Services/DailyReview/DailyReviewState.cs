@@ -27,7 +27,10 @@ public enum DailyReviewStepKind
     MixWord,
 }
 
-public enum DailyReviewStage { Returning, New, Mix, QuickPass }
+public enum DailyReviewStage { Returning, New, Mix, QuickPass, Forms }
+
+/// <summary>What is run: the day's session, a pass over today's misses, or a Conjugation round.</summary>
+public enum DailyReviewMode { Session, QuickPass, Conjugation }
 
 /// <summary>An option or a form tile; <see cref="Note"/> is shown once it is answered.</summary>
 public sealed record DailyReviewOption(string Text, bool IsRight, string? Note = null);
@@ -80,6 +83,9 @@ public sealed record DailyReviewAnswerState
 {
     public DailyReviewVerdict Verdict { get; init; }
     public string Input { get; init; } = string.Empty;
+
+    /// <summary>What is in the field and not sent yet, so a pose change or a restart keeps it.</summary>
+    public string Draft { get; init; } = string.Empty;
     public ImmutableArray<int> Chosen { get; init; } = [];
 
     /// <summary>A missed typed answer has to be typed once before going on.</summary>
@@ -118,6 +124,9 @@ public sealed record DailyReviewState
     public string Language { get; init; } = string.Empty;
     public string? SourceDay { get; init; }
     public bool IsQuickPass { get; init; }
+
+    /// <summary>A Conjugation round, which is never saved: it asks about forms only and settles no visit.</summary>
+    public bool IsConjugation { get; init; }
     public bool Started { get; init; }
     public bool Finished { get; init; }
     public int ReturningCount { get; init; }

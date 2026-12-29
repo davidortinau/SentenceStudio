@@ -13,6 +13,7 @@ internal static class DailyReviewSteps
 {
     private const int WrongChoices = 2;
     private const int FormTiles = 3;
+    private const int ConjugationWords = 3;
 
     /// <summary>
     /// A visit: recalled first and unaided, then a sentence; the forms too when one was missed.
@@ -80,8 +81,17 @@ internal static class DailyReviewSteps
             return Choice(material, word, kind, stage) ?? Recall(material, word, stage);
         });
 
-    /// <summary>One Conjugation round for a word: recognize the forms, then produce them.</summary>
-    public static bool HasForms(string language, DailyReviewWordInfo word) => Read(language, word) is not null;
+    /// <summary>A Conjugation round: each word's forms recognized, then made. Later rounds take the next words.</summary>
+    public static IEnumerable<DailyReviewStep> ConjugationRound(DailyReviewMaterial material,
+        IReadOnlyList<DailyReviewWordInfo> words, int round)
+    {
+        var known = words.Where(word => Read(material, word) is not null)
+            .DistinctBy(word => Read(material, word)!.Dictionary)
+            .OrderBy(word => Order(material, "forms", word.WordId), StringComparer.Ordinal).ToArray();
+        return Enumerable.Range(0, Math.Min(ConjugationWords, known.Length))
+            .Select(i => known[(round * ConjugationWords + i) % known.Length]).DistinctBy(word => word.WordId)
+            .SelectMany(word => Forms(material, word, DailyReviewStage.Forms)).Select(step => step with { IsRepair = false });
+    }
 
     public static bool IsFormStep(DailyReviewStepKind kind) =>
         kind is DailyReviewStepKind.MeaningForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.TypeForm;

@@ -1,0 +1,249 @@
+using System.Collections;
+using System.Globalization;
+using System.Resources;
+using FluentAssertions;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Services.Plans;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.UnitTests.Services.DailyReview;
+
+public sealed class DailyReviewRunnerTests
+{
+    private static readonly DateOnly Today = new(2030, 3, 10);
+    private static readonly DateTime Now = new(2030, 3, 10, 15, 0, 0, DateTimeKind.Utc);
+    private readonly Store _store = new();
+    private readonly Help _help = new();
+
+    private DailyReviewRunner Runner(DailyReviewMode mode = DailyReviewMode.Session) => new(_store, _help, new Clock(), "me", mode);
+
+    [Fact]
+    public async Task AFailedSaveIsKept_AndEveryAnswerIsSentInOrderWithTheNext()
+    {
+        var runner = Runner();
+        (await runner.LoadAsync()).Should().BeTrue();
+        (await runner.ApplyAsync(session => session.Begin())).Should().BeTrue();
+        _store.Fails = true;
+        for (var i = 0; i < 2; i++)
+        {
+            var step = runner.Session!.Current!;
+            var right = step.Options.ToList().FindIndex(option => option.IsRight);
+            (await runner.ApplyAsync(session => session.Choose(right, 500, Now))).Should().BeTrue();
+            (await runner.NextAsync()).Should().BeTrue("the learner goes on while saving fails");
+        }
+        runner.HasUnsaved.Should().BeTrue();
+        runner.SaveFailure.Should().NotBeNull();
+        _store.Saved.Should().NotContain(save => save.Answer != null);
+
+        _store.Fails = false;
+        (await runner.RetryAsync()).Should().BeTrue();
+
+        _store.Saved.Select(save => save.Answer?.Step).OfType<string>().Should().Equal("Meaning", "MeaningForm");
+        runner.SaveFailure.Should().BeNull();
+        _store.Saved[^1].State.Index.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ASentenceNobodyCouldGradeCountsNeitherWay_AndALateGradeForAnotherStepIsDropped()
+    {
+        var runner = Runner();
+        await runner.LoadAsync();
+        var step = new DailyReviewStep { Id = "x", Kind = DailyReviewStepKind.Sentence, WordId = "listen", Word = "듣다", Meaning = "to listen" };
+        _help.Throws = true;
+
+        var grade = await runner.GradeAsync(step, "음악을 들었어요.", default);
+
+        grade.UsedRight.Should().BeNull();
+        runner.GradeFailure.Should().NotBeNull();
+        await runner.ApplyAsync(session => session.Begin());
+        (await runner.ApplyGradeAsync("x", "음악을 들었어요.", new(true, null, null), 10)).Should().BeFalse("that step is not on screen");
+        runner.SendsBack(step, "음악을 들었어요.").Should().BeFalse();
+        runner.SendsBack(step, "음악이 좋아요.").Should().BeTrue();
+        runner.SendsBack(step, "음악이 좋아요.").Should().BeFalse("the second time the grader decides");
+        runner.SendsBack(step with { Word = "gehen" }, "Ich ging nach Hause.").Should().BeFalse("only Korean forms are known here");
+    }
+
+    [Theory]
+    [InlineData("음악을 들었어요\nI listened to music", "음악을 들었어요", "I listened to music")]
+    [InlineData("\"음악을 들었어요.\"", "음악을 들었어요.", null)]
+    [InlineData("음악을 듣었어요\nI listened", null, null)]
+    [InlineData("흔들었어요\nI shook it", null, null)]
+    [InlineData("음악을 들었어요 (eumak)\nI listened", null, null)]
+    [InlineData("Sure! Here it is:\n음악을 들었어요\nI listened", null, null)]
+    [InlineData(null, null, null)]
+    public async Task AWrittenPhraseIsUsedOnlyWhenItHoldsTheFormTheRulesMade(string? answer, string? phrase, string? meaning)
+    {
+        var runner = Runner();
+        await runner.LoadAsync();
+        _help.Phrase = answer;
+
+        var written = await runner.WritePhraseAsync(new() { Kind = DailyReviewStepKind.Say, Word = "듣다", Meaning = "to listen", Answers = ["들었어요"] }, default);
+
+        (written?.Phrase, written?.Meaning).Should().Be((phrase, meaning));
+    }
+
+    [Fact]
+    public async Task ConjugationRecognizesThenMakesForms_NamesNoReturningWord_AndSavesNothing()
+    {
+        var runner = Runner(DailyReviewMode.Conjugation);
+        await runner.LoadAsync();
+        var first = Finish(runner);
+        first.Select(step => step.WordId).Distinct().Should().HaveCount(3).And.NotContain("back").And.NotContain("cup");
+        first.Should().OnlyContain(step => step.Stage == DailyReviewStage.Forms
+            && (step.Kind == DailyReviewStepKind.WhatChanged || step.Kind == DailyReviewStepKind.SpotForms || step.Kind == DailyReviewStepKind.TypeForm));
+        foreach (var word in first.GroupBy(step => step.WordId))
+            word.Select(step => (int)step.Kind).Should().BeInAscendingOrder("forms are recognized before they are made");
+        runner.Session!.State.Outcomes.Should().BeEmpty();
+
+        runner.NextRound().Should().BeTrue();
+        Finish(runner).Select(step => step.WordId).Distinct().Should().NotEqual(first.Select(step => step.WordId).Distinct());
+        _store.Saved.Should().BeEmpty();
+
+        List<DailyReviewStep> Finish(DailyReviewRunner on)
+        {
+            while (on.Session!.Current is { } step)
+            {
+                if (step.Kind == DailyReviewStepKind.SpotForms)
+                {
+                    for (var i = 0; i < step.Options.Length; i++)
+                        if (step.Options[i].IsRight)
+                            on.Session.Toggle(i);
+                    on.Session.CheckForms(1, Now).Should().BeTrue();
+                }
+                else if (step.Kind == DailyReviewStepKind.TypeForm)
+                    on.Session.Type(step.Answers[0], 1, Now).Should().BeTrue();
+                on.NextAsync().Result.Should().BeTrue();
+            }
+            return [.. on.Session.State.Steps];
+        }
+    }
+
+    [Fact]
+    public async Task NotTodayEndsTheQuickPassForTheDay()
+    {
+        var runner = Runner(DailyReviewMode.QuickPass);
+        await runner.LoadAsync();
+
+        (await runner.DeclineQuickPassAsync()).Should().BeTrue();
+
+        var state = _store.Saved.Should().ContainSingle().Which.State;
+        (state.IsQuickPass, state.Finished).Should().Be((true, true));
+        (_store.Day with { PlanFinished = true, QuickPass = state }).OffersQuickPass.Should().BeFalse();
+        (_store.Day with { PlanFinished = true }).OffersQuickPass.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ko")]
+    public void EveryTextTheRulesCanAskForExists(string culture)
+    {
+        var keys = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly)
+            .GetResourceSet(CultureInfo.GetCultureInfo(culture), true, false)!.Cast<DictionaryEntry>()
+            .ToDictionary(entry => (string)entry.Key, entry => entry.Value as string);
+        var asked = new List<string>();
+        var text = new DailyReviewText(key => { asked.Add(key); return keys.GetValueOrDefault(key) ?? string.Empty; });
+        foreach (var kind in Enum.GetValues<DailyReviewStepKind>())
+        {
+            var step = new DailyReviewStep { Kind = kind, Word = "듣다", Meaning = "to listen", Prompt = "들었어요", Answers = ["듣다"], Ending = "(으)면", LookAlike = "들다" };
+            _ = text.Instruction(step, "Korean") + text.Hint(step) + text.Hint(step with { LookAlike = null }) + text.Hint(step with { LookAlikeMeaning = "to lift" });
+            foreach (var verdict in Enum.GetValues<DailyReviewVerdict>())
+                foreach (var overridden in new[] { true, false })
+                    text.Feedback(step, new() { Verdict = verdict, Overridden = overridden, MustRetype = overridden });
+        }
+        _ = text.Instruction(new() { Kind = DailyReviewStepKind.Offer }, "Korean");
+        foreach (var form in Enum.GetValues<KoreanForm>())
+            text.Hint(new() { Kind = DailyReviewStepKind.TypeForm, Form = form });
+        foreach (var stem in Enum.GetValues<KoreanStemClass>().Where(stem => stem != KoreanStemClass.Regular))
+            text.WhatChanged(new() { Word = "듣다", StemClass = stem });
+        foreach (var stage in Enum.GetValues<DailyReviewStage>())
+            text.Stage(stage);
+        text.Returns(new() { Day = "2030-03-10", Outcomes = [.. Enum.GetValues<DailyReviewOutcomeKind>().SelectMany(kind =>
+            new[] { "2030-03-11", "2030-03-13", "2030-03-17", null }.Select(day => new DailyReviewOutcome("w", "듣다", "to listen", kind, day)))] });
+        foreach (var finished in new[] { true, false })
+            foreach (var pick in new[] { true, false })
+                for (var words = 0; words < 3; words++)
+                {
+                    var day = Day(words, pick) with { PlanFinished = finished };
+                    _ = text.Tile(day) + text.Guided(day) + text.Tile(day with { Session = new() { Started = true } });
+                }
+        asked.Distinct().Where(key => !keys.ContainsKey(key)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheStudyPageSaysHowMany_AndNeverWhich()
+    {
+        using var _ = new CultureScope("en");
+        var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
+        var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        text.Guided(Day(3, true)).Should().Be("3 words returning, 1 to work on");
+        text.Guided(Day(1, false)).Should().Be("1 word returning");
+        text.Guided(Day(0, true)).Should().Be("1 word to work on");
+        text.Guided(Day(0, false)).Should().BeNull();
+        text.Tile(Day(3, true)).Should().Be("3 returning");
+        text.Tile(Day(0, true)).Should().BeNull();
+        text.Tile(Day(3, true) with { Session = new() { Started = true } }).Should().Be("Resume");
+        text.Guided(Day(3, true) with { PlanFinished = true }).Should().Be("1 word saved for tomorrow");
+        text.Tile(Day(0, true) with { PlanFinished = true }).Should().Be("1 for tomorrow");
+    }
+
+    private static DailyReviewDay Day(int returning, bool pick)
+    {
+        DailyReviewWordInfo listen = new("listen", "듣다", "to listen", "verb", Misses: 2);
+        return new(new("me", "Korean", "English", Today, Today.AddDays(-1),
+            [.. Enumerable.Range(0, returning).Select(i => new DailyReviewWordInfo(i == 0 ? "back" : "back" + i, "쓰다", "to write", "verb")
+                { Row = new() { Id = "r" + i, VocabularyWordId = "back" } })],
+            pick ? [listen] : [],
+            [
+                listen, new("back", "쓰다", "to write", "verb"), new("read", "읽다", "to read", "verb"), new("win", "이기다", "to win", "verb"),
+                new("speak", "말하다", "to speak", "verb"), new("eat", "먹다", "to eat", "verb"), new("make", "만들다", "to make", "verb"),
+                new("cup", "컵", "cup", "noun"), new("borrow", "빌리다", "to borrow", "verb"),
+            ], [listen]), null, null, false, [], new HashSet<string>());
+    }
+
+    private sealed class Store : IDailyReviewStore
+    {
+        public DailyReviewDay Day { get; } = DailyReviewRunnerTests.Day(1, true) with { };
+        public bool Fails { get; set; }
+        public List<DailyReviewSave> Saved { get; } = [];
+
+        public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default) =>
+            Task.FromResult<DailyReviewDay?>(Day with { Material = Day.Material with { Returning = [] } });
+
+        public Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)
+        {
+            if (Fails)
+                throw new Microsoft.Data.Sqlite.SqliteException("busy", 5);
+            Saved.Add(save);
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class Help : IDailyReviewLanguageHelp
+    {
+        public bool Throws { get; set; }
+        public string? Phrase { get; set; }
+
+        public Task<DailyReviewSentenceGrade> GradeAsync(string owner, string sentence, VocabularyWord word, string targetLanguage,
+            string nativeLanguage, CancellationToken cancellationToken) =>
+            Throws ? throw new HttpRequestException("offline") : Task.FromResult(new DailyReviewSentenceGrade(true, null, null));
+
+        public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Phrase);
+    }
+
+    private sealed class Clock : IPlanDateContext
+    {
+        public DateTime UtcNow => Now;
+        public TimeZoneInfo TimeZone => TimeZoneInfo.Utc;
+        public DateOnly UserLocalDate => Today;
+        public DateOnly ToUserLocal(DateTime utc) => DateOnly.FromDateTime(utc);
+        public DateTime ToUtcMidnight(DateOnly userLocal) => userLocal.ToDateTime(default, DateTimeKind.Utc);
+    }
+
+    private sealed class CultureScope : IDisposable
+    {
+        private readonly CultureInfo _before = CultureInfo.CurrentCulture;
+        public CultureScope(string name) => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(name);
+        public void Dispose() => CultureInfo.CurrentCulture = _before;
+    }
+}

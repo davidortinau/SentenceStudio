@@ -440,5 +440,7 @@ public enum CoachPlanActivityType
     SceneDescription,
     Conversation,
     VocabularyGame,
-    NumberDrill
+    NumberDrill,
+    DailyReview,
+    Conjugation
 }

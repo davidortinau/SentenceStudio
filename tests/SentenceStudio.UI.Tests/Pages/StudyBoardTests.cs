@@ -28,10 +28,10 @@ public sealed class StudyBoardTests
     // ---- The shared rules ----------------------------------------------------------------------
 
     [Fact]
-    public void Rules_FifteenTilesInOneOrder_WithVideoWatching()
+    public void Rules_SeventeenTilesInOneOrder_WithVideoWatching()
     {
         StudyBoardRules.Tiles.Select(tile => tile.Route).Should().Equal(
-            "vocab-quiz", "vocab-matching", "minimal-pairs", "reading", "video-watching", "cloze",
+            "daily-review", "vocab-quiz", "vocab-matching", "minimal-pairs", "reading", "video-watching", "conjugation", "cloze",
             "translation", "how-do-you-say", "word-association", "writing", "diary", "shadowing",
             "conversation", "scene", "numberdrill");
         // Every plan step's tile is one the web can open.
@@ -64,7 +64,7 @@ public sealed class StudyBoardTests
         StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.Guided, marks.Keys)
             .Select(tile => tile.Route).Should().Equal("vocab-quiz", "reading", "shadowing");
         StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.SelfStudy, marks.Keys)
-            .Should().HaveCount(15, "Today's plan means nothing in Self study");
+            .Should().HaveCount(17, "Today's plan means nothing in Self study");
         StudyBoardRules.Filters(StudyFocus.SelfStudy).Should().NotContain(StudyActivityFilter.TodaysPlan);
     }
 
@@ -416,7 +416,7 @@ public sealed class StudyBoardTests
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
         Members.Get<StudyActivityFilter>(page, "studyFilter").Should().Be(StudyActivityFilter.All);
         Has(fixture, id, "study-filter-option-todaysplan").Should().BeFalse();
-        Tiles(fixture, id).Should().HaveCount(15);
+        Tiles(fixture, id).Should().HaveCount(17);
     }
 
     [Fact]

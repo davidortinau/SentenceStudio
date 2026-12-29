@@ -76,6 +76,7 @@ public class PlanGenerationTestFixture : IDisposable
 
         // The builder under test
         services.AddScoped<DeterministicPlanBuilder>();
+        services.AddSingleton<SentenceStudio.Data.Stores.IDailyReviewStore>(DailyReview);
         services.AddScoped<GeneratedPlanValidator>();
 
         if (registerSmartResourceService)
@@ -295,7 +296,8 @@ public class PlanGenerationTestFixture : IDisposable
         string activityType,
         string? resourceId = null,
         string? skillId = null,
-        bool isCompleted = true)
+        bool isCompleted = true,
+        string? language = null)
     {
         using var scope = ServiceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -304,6 +306,7 @@ public class PlanGenerationTestFixture : IDisposable
         {
             Id = Guid.NewGuid().ToString(),
             UserProfileId = TestUserId,
+            Language = language,
             Date = date.Date,
             PlanItemId = Guid.NewGuid().ToString(),
             ActivityType = activityType,
@@ -328,6 +331,7 @@ public class PlanGenerationTestFixture : IDisposable
     /// <summary>Clears all test data for a fresh test run.</summary>
     public void ClearAllData()
     {
+        DailyReview.Day = null;
         using var scope = ServiceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
@@ -360,6 +364,20 @@ public class PlanGenerationTestFixture : IDisposable
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         if (!saved)
             throw new InvalidOperationException("The session length was not accepted.");
+    }
+
+    /// <summary>What the builder's Daily Review store answers; null, as for a learner with nothing missed, unless a test sets it.</summary>
+    public FixedDailyReview DailyReview { get; } = new();
+
+    public sealed class FixedDailyReview : SentenceStudio.Data.Stores.IDailyReviewStore
+    {
+        public SentenceStudio.Services.DailyReview.DailyReviewDay? Day { get; set; }
+
+        public Task<SentenceStudio.Services.DailyReview.DailyReviewDay?> ReadDayAsync(string owner,
+            SentenceStudio.Services.Plans.IPlanDateContext date, CancellationToken cancellationToken = default) => Task.FromResult(Day);
+
+        public Task<bool> SaveAsync(string owner, SentenceStudio.Services.DailyReview.DailyReviewSave save, DateTime nowUtc,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     /// <summary>Creates a DeterministicPlanBuilder from a fresh scope.</summary>

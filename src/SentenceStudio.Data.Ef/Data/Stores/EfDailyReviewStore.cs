@@ -35,7 +35,7 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
         var source = await steps.Where(row => row.IsCompleted && row.Date < dayKey).OrderByDescending(row => row.Date)
             .Select(row => (DateTime?)row.Date).FirstOrDefaultAsync(cancellationToken);
         var sourceDay = source is { } found ? DateOnly.FromDateTime(found) : (DateOnly?)null;
-        var todaysSteps = await steps.Where(row => row.Date == dayKey && !row.IsArchived)
+        var todaysSteps = await steps.Where(row => row.Date == dayKey && !row.IsArchived && row.Priority < PlanStepTypes.FirstExtraPriority)
             .Select(row => new { row.ActivityType, row.IsCompleted }).ToListAsync(cancellationToken);
         var shown = todaysSteps.Where(row => PlanStepTypes.IsKnown(row.ActivityType)).ToList();
 
@@ -89,7 +89,7 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
             .Select(row => new { row.VocabularyWordId, row.SessionDay, row.Step, row.WasCorrect }).ToListAsync(cancellationToken);
         var logged = await db.DailyPlanCompletions.AsNoTracking()
             .Where(row => row.UserProfileId == owner && row.ActivityType == ActivitySessionTypes.DailyReview && row.IsCompleted
-                && row.MinutesSpent > 0 && row.EstimatedMinutes > 0)
+                && row.MinutesSpent > 0 && row.EstimatedMinutes > 0 && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix))
             .OrderByDescending(row => row.Date).Take(10).Select(row => new { row.MinutesSpent, row.EstimatedMinutes }).ToListAsync(cancellationToken);
 
         return new DailyReviewFacts
@@ -157,6 +157,15 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
             foreach (var other in await db.DailyReviewWords.Where(existing => existing.UserProfileId == owner && existing.Id != word.Id
                          && existing.VocabularyWordId == word.VocabularyWordId && existing.CompletedAt == null).ToListAsync(cancellationToken))
                 (other.CompletedAt, other.UpdatedAt) = (nowUtc, nowUtc);
+        }
+        // The step ends when the words are done, however long that took and wherever it was opened from.
+        if (state is { Finished: true, IsQuickPass: false } && DailyReviewRules.ParseDay(state.Day) is { } day)
+        {
+            var dayKey = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            foreach (var step in await db.DailyPlanCompletions.Where(row => row.UserProfileId == owner && row.Language == state.Language
+                         && row.Date == dayKey && row.ActivityType == ActivitySessionTypes.DailyReview && !row.IsArchived && !row.IsCompleted
+                         && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix)).ToListAsync(cancellationToken))
+                (step.IsCompleted, step.CompletedAt, step.UpdatedAt) = (true, nowUtc, nowUtc);
         }
         await db.SaveChangesAsync(cancellationToken);
         return true;

@@ -185,7 +185,7 @@ public class GeneratedPlanValidator
     {
         // Invariant 8: Total minutes should not exceed session budget
         // (We compare against TotalMinutes which is set by the builder)
-        var actualTotal = plan.Activities.Sum(a => a.EstimatedMinutes);
+        var actualTotal = plan.Activities.Where(a => !PlanStepTypes.IsExtra(a.Priority)).Sum(a => a.EstimatedMinutes);
         if (actualTotal != plan.TotalMinutes)
         {
             result.Warnings.Add(

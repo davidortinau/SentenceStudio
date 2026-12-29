@@ -1,0 +1,134 @@
+using System.Collections.Immutable;
+using System.Globalization;
+
+namespace SentenceStudio.Services.DailyReview;
+
+/// <summary>Feedback on an answer: a line, what follows it, and whether it is good news.</summary>
+public sealed record DailyReviewFeedback(string Title, string? Body, bool IsRight, string? Model = null);
+
+/// <summary>Words under one "Back tomorrow" heading of the finish screen.</summary>
+public sealed record DailyReviewReturnGroup(string Title, ImmutableArray<(string Word, string Meaning, string Note)> Words);
+
+/// <summary>
+/// What Daily Review and Conjugation say, the same on every client. Built with a client's own
+/// lookup of a text key. Nothing here names a returning word before it is recalled.
+/// </summary>
+public sealed class DailyReviewText(Func<string, string> text)
+{
+    public string this[string key] => text(key);
+
+    public string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, this[key], args);
+
+    /// <summary>A counted text; its "One" form for one.</summary>
+    public string Count(string key, int count) => count == 1 ? this[key + "One"] : Format(key, count);
+
+    /// <summary>The short line on the Study tile, which its accessible name also carries; null for none.</summary>
+    public string? Tile(DailyReviewDay? day) => day switch
+    {
+        null => null,
+        { InProgress: true } => this["DailyReview_TileResume"],
+        { ReturningCount: > 0 } => Format("DailyReview_TileReturning", day.ReturningCount),
+        { PlanFinished: true, Material.TodaysMisses.Length: > 0 } => Format("DailyReview_TileTomorrow", day.Material.TodaysMisses.Length),
+        _ => null,
+    };
+
+    /// <summary>The Guided card's line; null when there is nothing to say.</summary>
+    public string? Guided(DailyReviewDay? day)
+    {
+        if (day is null)
+            return null;
+        if (day.PlanFinished)
+            return day.Material.TodaysMisses.Length > 0 ? Count("DailyReview_GuidedTomorrow", day.Material.TodaysMisses.Length) : null;
+        return (day.ReturningCount, day.HasPick) switch
+        {
+            (0, false) => null,
+            (0, true) => this["DailyReview_GuidedPick"],
+            (var words, true) => Count("DailyReview_GuidedReturningAndPick", words),
+            var (words, _) => Count("DailyReview_GuidedReturning", words),
+        };
+    }
+
+    public string Stage(DailyReviewStage stage) => this["DailyReview_Stage" + stage];
+
+    /// <summary>"Returning, word 1 of 3".</summary>
+    public string Progress(DailyReviewProgress progress) =>
+        Format("DailyReview_WordOf", Stage(progress.Current), Math.Max(1, progress.Word), Math.Max(1, progress.Words));
+
+    public string Instruction(DailyReviewStep step, string language) => step.Kind switch
+    {
+        DailyReviewStepKind.Meaning or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning => this["DailyReview_AskMeaning"],
+        DailyReviewStepKind.Recall => Format("DailyReview_AskRecall", language),
+        DailyReviewStepKind.MixWord => this["DailyReview_AskWord"],
+        DailyReviewStepKind.WhatChanged => Format("DailyReview_AskWhatChanged", step.Word),
+        DailyReviewStepKind.SpotForms => Format("DailyReview_AskSpot", step.Word, step.Meaning),
+        DailyReviewStepKind.TypeForm => Format("DailyReview_AskTypeForm", step.Word, step.Ending ?? string.Empty),
+        DailyReviewStepKind.Say => this["DailyReview_AskSay"],
+        DailyReviewStepKind.Sentence => this["DailyReview_AskSentence"],
+        _ => step.Word.Length > 0 ? Format("DailyReview_OfferTitle", step.Word) : this["DailyReview_OfferTitleReturning"],
+    };
+
+    /// <summary>A line under the prompt: what an ending means, what the other tiles are, a phrase's meaning.</summary>
+    public string? Hint(DailyReviewStep step) => step.Kind switch
+    {
+        DailyReviewStepKind.TypeForm when step.Form is { } form => this["DailyReview_Form" + form],
+        // The look-alike list has its meanings in English; the word alone is enough elsewhere.
+        DailyReviewStepKind.SpotForms => step.LookAlike is null ? this["DailyReview_SpotMisspelled"]
+            : step.LookAlikeMeaning is { Length: > 0 } meaning ? Format("DailyReview_SpotLookAlike", step.LookAlike, meaning)
+            : Format("DailyReview_SpotLookAlikeOnly", step.LookAlike),
+        DailyReviewStepKind.Say => step.PromptMeaning,
+        _ => null,
+    };
+
+    /// <summary>Why the stem looks different.</summary>
+    public string WhatChanged(DailyReviewStep step) => Format("DailyReview_Change" + step.StemClass, step.Word[..^1]);
+
+    /// <summary>What to say about the answer on screen; null while there is none.</summary>
+    public DailyReviewFeedback? Feedback(DailyReviewStep step, DailyReviewAnswerState answer)
+    {
+        var meaning = step.Kind switch
+        {
+            DailyReviewStepKind.MeaningForm => Format("DailyReview_ComesFrom", step.Prompt, step.Word, step.Meaning),
+            DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.Sentence => null,
+            _ => Format("DailyReview_Means", step.Word, step.Meaning),
+        };
+        switch (answer.Verdict)
+        {
+            case DailyReviewVerdict.None: return null;
+            case DailyReviewVerdict.NotJudged:
+                return new(Format("DailyReview_NotGraded", step.Word), this["DailyReview_NotGradedBody"], true, answer.Model);
+            case DailyReviewVerdict.Right:
+                return step.Kind switch
+                {
+                    DailyReviewStepKind.Sentence => new(Format("DailyReview_UsedWord", step.Word), answer.Feedback, true, answer.Model),
+                    DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotAll"], null, true),
+                    _ => new(this[answer.Overridden ? "DailyReview_MarkedCorrect" : "DailyReview_Correct"], meaning, true),
+                };
+        }
+        return step.Kind switch
+        {
+            DailyReviewStepKind.Sentence => new(Format("DailyReview_NotUsedRight", step.Word), answer.Feedback, false, answer.Model),
+            DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotLook"], null, false),
+            DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm => new(Format("DailyReview_AnswerIs", step.Answers[0]),
+                answer.MustRetype ? this["DailyReview_TypeOnce"] : meaning, false),
+            _ => new(this["DailyReview_NotYet"], meaning, false),
+        };
+    }
+
+    /// <summary>The finish screen's words by when they come back, soonest first.</summary>
+    public ImmutableArray<DailyReviewReturnGroup> Returns(DailyReviewState state)
+    {
+        var today = DailyReviewRules.ParseDay(state.Day) ?? default;
+        return
+        [
+            .. state.Outcomes.GroupBy(outcome => DailyReviewRules.ParseDay(outcome.NextVisitOn) is { } day ? day.DayNumber - today.DayNumber : int.MaxValue)
+                .OrderBy(group => group.Key)
+                .Select(group => new DailyReviewReturnGroup(group.Key switch
+                {
+                    1 => this["DailyReview_WhenTomorrow"],
+                    7 => this["DailyReview_WhenWeek"],
+                    int.MaxValue => this["DailyReview_WhenDone"],
+                    var days => Format("DailyReview_WhenDays", days),
+                }, [.. group.Select(outcome => (outcome.Target, outcome.Meaning, this["DailyReview_Note" + outcome.Kind]))])),
+        ];
+    }
+}

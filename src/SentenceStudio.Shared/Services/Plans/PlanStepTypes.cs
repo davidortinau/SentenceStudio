@@ -1,4 +1,5 @@
 using SentenceStudio.Services.Progress;
+using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Services.Plans;
 
@@ -18,4 +19,17 @@ public static class PlanStepTypes
         && string.Equals(Enum.GetName(activity), stored, StringComparison.Ordinal);
 
     public static bool IsKnown(string? stored) => TryRead(stored, out _);
+
+    /// <summary>
+    /// Priorities from here on are steps past the session length: what a longer study time would
+    /// add. They are shown muted, can be done, and are in no total and no "plan finished".
+    /// </summary>
+    public const int FirstExtraPriority = 100;
+
+    public static bool IsExtra(int priority) => priority >= FirstExtraPriority;
+
+    /// <summary>An extra step nobody did, which the activity log leaves out: the day's plan is complete without it.</summary>
+    public static bool IsUntouchedExtra(DailyPlanCompletion row) =>
+        IsExtra(row.Priority) && !row.IsCompleted && row.MinutesSpent == 0
+        && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix, StringComparison.Ordinal);
 }

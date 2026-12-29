@@ -80,6 +80,8 @@ internal sealed class ActivityLogReader(
                 var entries = new List<ActivityLogEntry>();
                 foreach (var completion in rows)
                 {
+                    if (SentenceStudio.Services.Plans.PlanStepTypes.IsUntouchedExtra(completion))
+                        continue;
                     if (!Enum.TryParse<PlanActivityType>(
                             completion.ActivityType, out var type)
                         || !Enum.IsDefined(type))

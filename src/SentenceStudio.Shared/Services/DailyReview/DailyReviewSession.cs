@@ -66,6 +66,27 @@ public sealed class DailyReviewSession
         Steps = [.. DailyReviewSteps.Mix(material, material.TodaysMisses.Take(DailyReviewRules.QuickPassWords), DailyReviewStage.QuickPass)],
     });
 
+    /// <summary>
+    /// Conjugation on its own: verbs and adjectives from the learner's words, their forms recognized
+    /// and then made. Words coming back in Daily Review are left out, so none is named before it is
+    /// recalled. Null when there is no word whose forms the rules are sure of.
+    /// </summary>
+    public static DailyReviewSession? CreateConjugation(DailyReviewMaterial material, int round)
+    {
+        var returning = material.Returning.Select(word => word.WordId).ToHashSet(StringComparer.Ordinal);
+        var steps = DailyReviewSteps.ConjugationRound(material,
+            [.. material.Pool.Where(word => !returning.Contains(word.WordId))], round).ToImmutableArray();
+        return steps.IsEmpty ? null : new(material, new()
+        {
+            UserId = material.UserId,
+            Day = DailyReviewRules.DayKey(material.Day),
+            Language = material.Language,
+            IsConjugation = true,
+            Started = true,
+            Steps = steps,
+        });
+    }
+
     /// <summary>A saved session taken up again, on this device or another.</summary>
     public static DailyReviewSession Resume(DailyReviewMaterial material, DailyReviewState state) => new(material, state);
 
@@ -91,6 +112,13 @@ public sealed class DailyReviewSession
         if (Current is null)
             State = State with { Steps = [.. State.Steps, .. MixSteps()] };
         return true;
+    }
+
+    /// <summary>Keeps what is being typed. Not a save on its own; it goes with the next one, or on leaving.</summary>
+    public void SetDraft(string? text)
+    {
+        if (Current is not null && Answer.Draft != (text ?? string.Empty))
+            State = State with { Answer = Answer with { Draft = text ?? string.Empty } };
     }
 
     /// <summary>A typed answer to <see cref="DailyReviewStepKind.Recall"/> or <see cref="DailyReviewStepKind.TypeForm"/>, or its retyping.</summary>
@@ -239,7 +267,7 @@ public sealed class DailyReviewSession
     {
         if (!CanGoOn || Current is not { } step)
             return null;
-        var answer = AnswerRow(step, nowUtc);
+        var answer = State.IsConjugation ? null : AnswerRow(step, nowUtc);
         var steps = State.Steps;
         if (step.Kind == DailyReviewStepKind.MeaningForm && Answer.Verdict == DailyReviewVerdict.Wrong && Word(step.WordId) is { } word)
             steps = steps.InsertRange(State.Index + 1, DailyReviewSteps.Forms(_material, word, step.Stage));
@@ -257,8 +285,9 @@ public sealed class DailyReviewSession
     {
         get
         {
-            var current = Current?.Stage ?? (State.IsQuickPass ? DailyReviewStage.QuickPass : DailyReviewStage.Mix);
-            DailyReviewStage[] order = State.IsQuickPass ? [DailyReviewStage.QuickPass]
+            DailyReviewStage? only = State.IsQuickPass ? DailyReviewStage.QuickPass : State.IsConjugation ? DailyReviewStage.Forms : null;
+            var current = Current?.Stage ?? only ?? DailyReviewStage.Mix;
+            DailyReviewStage[] order = only is { } single ? [single]
                 : [.. new[] { DailyReviewStage.Returning, DailyReviewStage.New }.Where(stage => State.Steps.Any(step => step.Stage == stage)), DailyReviewStage.Mix];
             double Share(DailyReviewStage stage)
             {

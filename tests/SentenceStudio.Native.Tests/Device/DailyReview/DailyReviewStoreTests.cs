@@ -248,6 +248,34 @@ public sealed class DailyReviewStoreTests : IDisposable
         Assert.Equal([("one", 2, true), ("two", 1, false)], rows);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Finishing_the_words_finishes_todays_step_and_no_other(bool device)
+    {
+        await SeedAsync(A);
+        await _h.SeedAsync(A, db =>
+        {
+            DailyPlanCompletion Row(string id, int day, string type, string language = "Korean", string? item = null, bool archived = false) => new()
+            {
+                Id = id, UserProfileId = A, Date = new DateTime(2030, 3, day, 0, 0, 0, DateTimeKind.Utc), PlanItemId = item ?? "item-" + id,
+                ActivityType = type, Language = language, EstimatedMinutes = 13, IsArchived = archived,
+            };
+            db.DailyPlanCompletions.AddRange(Row("review", 10, "DailyReview"), Row("reading", 10, "Reading"),
+                Row("german", 10, "DailyReview", "German"), Row("tile", 10, "DailyReview", item: "adhoc-2"), Row("old", 10, "DailyReview", archived: true));
+            return Task.CompletedTask;
+        });
+        IDailyReviewStore store = device ? Device : _h.EfDailyReviews(A);
+        Task<List<string>> Done() => _h.QueryAsync(A,
+            "SELECT \"Id\" FROM \"DailyPlanCompletion\" WHERE \"IsCompleted\" = 1 AND substr(\"Date\", 1, 10) = '2030-03-10' ORDER BY 1", r => r.Str("Id"));
+
+        var session = await WorkAsync(store, A, On(10));
+
+        Assert.True(session.State.Finished);
+        // The tile row the seed holds was done already.
+        Assert.Equal(["1adhoc-1", "review"], await Done());
+    }
+
     [Fact]
     public async Task Todays_misses_are_offered_once_the_plan_is_finished_and_a_quick_pass_changes_no_visit()
     {

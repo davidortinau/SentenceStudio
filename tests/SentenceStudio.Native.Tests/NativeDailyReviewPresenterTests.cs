@@ -1,0 +1,283 @@
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Services.Plans;
+using SentenceStudio.Services.Progress;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.Native.Tests;
+
+/// <summary>The presenter around the shared session: leaving, audio, recording, grading off the gate.</summary>
+public sealed class NativeDailyReviewPresenterTests
+{
+    private static readonly string A = NativeSliceFixture.UserA;
+    private readonly Store _store = new();
+    private readonly Help _help = new();
+    private readonly ScratchShadowingSpeech _speech = new();
+    private readonly ScratchShadowingPlayer _player = new();
+    private readonly Microphone _microphone = new();
+
+    private async Task<(NativeSliceFixture Fixture, NativeDailyReviewPresenter Presenter)> OpenAsync(
+        string route = NativeActivityCatalog.DailyReview, bool quick = false)
+    {
+        var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        Assert.Equal(NativePhase.Ready, (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        var presenter = ActivatorUtilities.CreateInstance<NativeDailyReviewPresenter>(fixture.Provider,
+            _store, _help, _speech, _player, _microphone, new PlanDateContext(TimeZoneInfo.Utc, () => new DateTime(2030, 3, 10, 15, 0, 0, DateTimeKind.Utc)));
+        await presenter.OpenAsync(new(route, A, new(2026, 9, 28), null, [], null, [], false, null,
+            NativeActivityCatalog.ForRoute(route)!.TimerType, QuickPass: quick));
+        return (fixture, presenter);
+    }
+
+    private static async Task<NativeDailyReviewState> ToAsync(NativeDailyReviewPresenter presenter, DailyReviewStepKind kind)
+    {
+        while (presenter.State.Step is { } step && step.Kind != kind)
+        {
+            if (!step.Options.IsEmpty)
+                await presenter.ChooseAsync(step.Options.ToList().FindIndex(option => option.IsRight));
+            else if (step.Kind == DailyReviewStepKind.Sentence || step.Kind == DailyReviewStepKind.Recall)
+            {
+                presenter.SetDraft(step.Kind == DailyReviewStepKind.Recall ? step.Answers[0] : "음악을 들었어요.");
+                await presenter.CheckAsync();
+            }
+            Assert.True(presenter.State.CanGoOn);
+            await presenter.NextAsync();
+        }
+        return presenter.State;
+    }
+
+    [Fact]
+    public async Task ASessionRunsToItsEnd_AndWhatIsShownIsWhatIsHeard()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            Assert.False(presenter.State.Review!.Started);
+            Assert.Equal((2, 7), (presenter.State.PickMisses, presenter.State.Minutes));
+            _help.Phrase = "음악을 들었어요\nI listened to music";
+            await presenter.BeginAsync();
+
+            await ToAsync(presenter, DailyReviewStepKind.Recall);
+            Assert.Null(presenter.State.Audible);
+            var say = await ToAsync(presenter, DailyReviewStepKind.Say);
+            await WaitAsync(presenter, state => !state.PhraseLoading);
+            say = presenter.State;
+            Assert.Equal(("음악을 들었어요", "I listened to music"), (say.Step!.Prompt, say.Step.PromptMeaning));
+            var playing = await presenter.HearAsync();
+            Assert.Equal((A, "음악을 들었어요", "Korean"), Assert.Single(_speech.Requests));
+            Assert.Equal(NativeDailyReviewSound.Example, playing.Sound);
+
+            await ToAsync(presenter, (DailyReviewStepKind)(-1));
+            Assert.True(presenter.State.Review!.Finished);
+            Assert.True(_store.Saved[^1].State.Finished);
+            Assert.Contains(_store.Saved, save => save.Word is { VisitsDone: 0 });
+            Assert.Equal(NativeDestination.TodaysPlan, (await presenter.ExitAsync()).Destination);
+        }
+    }
+
+    [Fact]
+    public async Task BackWorksAtOnceWhileASentenceIsGraded_AndKeepsWhatWasTyped()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            await ToAsync(presenter, DailyReviewStepKind.Sentence);
+            _help.Hang = new();
+            presenter.SetDraft("음악이 좋아요.");
+            Assert.True((await presenter.CheckAsync()).NotInThere);
+            Assert.Empty(_help.Graded);
+            presenter.SetDraft("매일 음악을 들어요.");
+            var grading = presenter.CheckAsync();
+            Assert.True(presenter.State.IsGrading);
+            Assert.False(presenter.State.CanGoOn);
+
+            var left = await presenter.ExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(NativeDestination.TodaysPlan, left.Destination);
+            Assert.Equal(NativeDestination.TodaysPlan, (await grading.WaitAsync(TimeSpan.FromSeconds(5))).Destination);
+            Assert.Equal("매일 음악을 들어요.", _store.Saved[^1].State.Answer.Draft);
+            Assert.Equal(DailyReviewVerdict.None, _store.Saved[^1].State.Answer.Verdict);
+        }
+    }
+
+    [Fact]
+    public async Task AGraderThatNeverAnswersLetsTheLearnerGoOn()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            await ToAsync(presenter, DailyReviewStepKind.Sentence);
+            presenter.HelpLimit = TimeSpan.FromMilliseconds(50);
+            _help.Hang = new();
+            presenter.SetDraft("매일 음악을 들어요.");
+
+            var state = await presenter.CheckAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(DailyReviewVerdict.NotJudged, state.Answer.Verdict);
+            Assert.True(state.CanGoOn);
+        }
+    }
+
+    [Fact]
+    public async Task ARecordingIsPlayedBack_KeptInMemory_AndGoneWithTheStep()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            await ToAsync(presenter, DailyReviewStepKind.Say);
+            await WaitAsync(presenter, state => !state.PhraseLoading);
+            Assert.True((await presenter.RecordAsync()).IsRecording);
+            _microphone.Capture!(new byte[4800]);
+            var stopped = await presenter.RecordAsync();
+            Assert.Equal((false, true), (stopped.IsRecording, stopped.HasRecording));
+            Assert.Equal(NativeDailyReviewSound.Mine, (await presenter.PlayMineAsync()).Sound);
+            _player.RaiseEnded();
+            await WaitAsync(presenter, state => state.Sound == NativeDailyReviewSound.None);
+
+            Assert.False((await presenter.NextAsync()).HasRecording);
+            Assert.DoesNotContain(_store.Saved, save => save.Answer?.Step == "Say");
+        }
+    }
+
+    [Fact]
+    public async Task WithoutAMicrophoneTheLearnerIsToldAndGoesOn()
+    {
+        _microphone.Allowed = false;
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            await ToAsync(presenter, DailyReviewStepKind.Say);
+            var state = await presenter.RecordAsync();
+            Assert.Equal("DailyReview_MicDenied", state.Notice?.Key);
+            Assert.False(state.IsRecording);
+            Assert.True(state.CanGoOn);
+        }
+    }
+
+    [Fact]
+    public async Task ADayThatCannotBeReadCanBeTriedAgain_AndNothingToReviewSaysSo()
+    {
+        _store.ReadFails = true;
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            Assert.Equal((NativePhase.Error, "DailyReview_LoadFailed"), (presenter.State.Phase, presenter.State.ErrorKey));
+            _store.ReadFails = false;
+            _store.Empty = true;
+            Assert.Equal(NativePhase.Empty, (await presenter.RetryAsync()).Phase);
+        }
+    }
+
+    [Fact]
+    public async Task ConjugationAndTheQuickPassOpenFromTheirOwnLaunches()
+    {
+        var (fixture, presenter) = await OpenAsync(NativeActivityCatalog.Conjugation);
+        using (fixture)
+        using (presenter)
+        {
+            Assert.Equal(DailyReviewStage.Forms, presenter.State.Step!.Stage);
+            Assert.Empty(_store.Saved);
+        }
+        (fixture, presenter) = await OpenAsync(quick: true);
+        using (fixture)
+        using (presenter)
+        {
+            Assert.Equal(DailyReviewStage.QuickPass, presenter.State.Step!.Stage);
+            Assert.True(fixture.Provider.GetRequiredService<NativeActivityLaunchService>().QuickPass() is
+                { QuickPass: true, IsPlanItem: false, ActivityType: PlanActivityType.DailyReview });
+        }
+    }
+
+    [Fact]
+    public void ARecordingIsAWavFileOfTheSamplesTaken()
+    {
+        var wav = NativeDailyReviewPresenter.Wav([1, 2, 3, 4]);
+        Assert.Equal(48, wav.Length);
+        Assert.Equal("RIFF"u8.ToArray(), wav[..4]);
+        Assert.Equal(24000, BitConverter.ToInt32(wav, 24));
+        Assert.Equal(4, BitConverter.ToInt32(wav, 40));
+        Assert.Equal([1, 2, 3, 4], wav[44..]);
+    }
+
+    private static async Task WaitAsync(NativeDailyReviewPresenter presenter, Func<NativeDailyReviewState, bool> until)
+    {
+        for (var i = 0; i < 200 && !until(presenter.State); i++)
+            await Task.Delay(25);
+        Assert.True(until(presenter.State));
+    }
+
+    private sealed class Store : IDailyReviewStore
+    {
+        public bool ReadFails { get; set; }
+        public bool Empty { get; set; }
+        public List<DailyReviewSave> Saved { get; } = [];
+
+        public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default)
+        {
+            if (ReadFails)
+                throw new InvalidOperationException("unreadable");
+            DailyReviewWordInfo listen = new("listen", "듣다", "to listen", "verb", Misses: 2);
+            return Task.FromResult<DailyReviewDay?>(new(new(owner, "Korean", "English", new(2030, 3, 10), new(2030, 3, 9), [],
+                Empty ? [] : [listen],
+                [
+                    listen, new("read", "읽다", "to read", "verb"), new("win", "이기다", "to win", "verb"), new("make", "만들다", "to make", "verb"),
+                    new("cup", "컵", "cup", "noun"),
+                ], [listen]), null, null, false, [], new HashSet<string>()));
+        }
+
+        public Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)
+        {
+            Saved.Add(save);
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class Help : IDailyReviewLanguageHelp
+    {
+        public string? Phrase { get; set; }
+        public List<string> Graded { get; } = [];
+
+        /// <summary>Hangs without watching the token, as a stuck socket can.</summary>
+        public TaskCompletionSource? Hang { get; set; }
+
+        public async Task<DailyReviewSentenceGrade> GradeAsync(string owner, string sentence, VocabularyWord word, string targetLanguage,
+            string nativeLanguage, CancellationToken cancellationToken)
+        {
+            Graded.Add(sentence);
+            if (Hang is { } hang)
+                await hang.Task;
+            return new(true, "Good.", null);
+        }
+
+        public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Phrase);
+    }
+
+    private sealed class Microphone : INativeVoiceAudio
+    {
+        public bool Allowed { get; set; } = true;
+        public Action<byte[]>? Capture { get; private set; }
+
+        public Task<bool> RequestMicrophoneAsync(CancellationToken cancellationToken) => Task.FromResult(Allowed);
+
+        public Task StartAsync(Action<byte[]> microphone, Action<double> level, Action playbackIdle)
+        {
+            Capture = microphone;
+            return Task.CompletedTask;
+        }
+
+        public void Play(byte[] pcm16) { }
+        public void ClearPlayback() { }
+        public void Stop() { }
+    }
+}

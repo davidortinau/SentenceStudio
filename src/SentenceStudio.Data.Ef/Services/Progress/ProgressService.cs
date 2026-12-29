@@ -380,9 +380,9 @@ public class ProgressService : IProgressService
             var enrichedPlan = new TodaysPlan(
                 GeneratedForDate: today,
                 Items: plan.Items,
-                EstimatedTotalMinutes: plan.Items.Sum(i => i.EstimatedMinutes),
+                EstimatedTotalMinutes: plan.EstimatedTotalMinutes,
                 CompletedCount: 0,
-                TotalCount: plan.Items.Count,
+                TotalCount: plan.TotalCount,
                 CompletionPercentage: 0.0,
                 Streak: streak,
                 ResourceTitles: uniqueResourceTitles.Any() ? string.Join(", ", uniqueResourceTitles) : null,
@@ -2092,8 +2092,9 @@ public class ProgressService : IProgressService
         }
 
         // Calculate overall plan statistics
-        var totalMinutesSpent = planItems.Sum(i => i.MinutesSpent);
-        var totalEstimatedMinutes = planItems.Sum(i => i.EstimatedMinutes);
+        var planned = planItems.Where(i => !PlanStepTypes.IsExtra(i.Priority)).ToList();
+        var totalMinutesSpent = planned.Sum(i => i.MinutesSpent);
+        var totalEstimatedMinutes = planned.Sum(i => i.EstimatedMinutes);
         var completionPercentage = totalEstimatedMinutes > 0
             ? Math.Min(100, (totalMinutesSpent / (double)totalEstimatedMinutes) * 100)
             : 0;
@@ -2111,8 +2112,8 @@ public class ProgressService : IProgressService
             GeneratedForDate: date,
             Items: planItems,
             EstimatedTotalMinutes: totalEstimatedMinutes,
-            CompletedCount: planItems.Count(i => i.IsCompleted),
-            TotalCount: planItems.Count,
+            CompletedCount: planned.Count(i => i.IsCompleted),
+            TotalCount: planned.Count,
             CompletionPercentage: completionPercentage,
             Streak: streak,
             ResourceTitles: uniqueResourceTitles.Count > 0 ? string.Join(", ", uniqueResourceTitles) : null,

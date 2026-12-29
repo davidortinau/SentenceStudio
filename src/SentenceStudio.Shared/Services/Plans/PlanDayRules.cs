@@ -321,9 +321,10 @@ public static class PlanDayRules
             .Select(c => MapItem(c, focusVocabularyIds, copy))
             .ToList();
 
-        var estimatedTotal = items.Sum(i => i.EstimatedMinutes);
-        var completedCount = items.Count(i => i.IsCompleted);
-        var totalCount = items.Count;
+        var planned = items.Where(i => !PlanStepTypes.IsExtra(i.Priority)).ToList();
+        var estimatedTotal = planned.Sum(i => i.EstimatedMinutes);
+        var completedCount = planned.Count(i => i.IsCompleted);
+        var totalCount = planned.Count;
         var percent = totalCount == 0 ? 0d : (completedCount * 100d) / totalCount;
 
         return new TodaysPlanDto

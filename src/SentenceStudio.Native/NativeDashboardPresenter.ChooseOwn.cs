@@ -21,7 +21,9 @@ public sealed partial class NativeDashboardPresenter
         new("how-do-you-say", "Activity_HowDoYouSay"),
         new("minimal-pairs", "Activity_MinimalPairs"),
         new("word-association", "Activity_WordAssociation"),
-        new("numberdrill", "Activity_NumberDrill")
+        new("numberdrill", "Activity_NumberDrill"),
+        new("daily-review", "Activity_DailyReview"),
+        new("conjugation", "Activity_Conjugation")
     ];
 
     /// <summary>

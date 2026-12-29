@@ -79,6 +79,7 @@ public sealed class DevicePlanBuildQueriesParityTests : IAsyncLifetime
             Show(Sorted(await q.GetActivityTypesAsync(A, Today.AddDays(-3), Today, ct))),
             Show(Sorted(await q.GetActivityTypesOnAsync(A, Today.AddDays(-1), ct))),
             Show(Sorted(await q.GetActivityTypesOnAsync(A, Today, ct))),
+            Show(Sorted(await q.GetLastPlanActivityTypesAsync(A, "Korean", Today, ct))),
             Show(Sorted(await q.GetOwnedWordIdsAsync(A, "Korean", wordIds, ct))),
             Show(Sorted(await q.GetOwnedWordIdsAsync(A, null, wordIds, ct))),
             Show(Sorted(await q.GetOwnedWordIdsAsync(A, "German", wordIds, ct))),
@@ -90,7 +91,7 @@ public sealed class DevicePlanBuildQueriesParityTests : IAsyncLifetime
         // Sanity: the rows exercise each filter.
         Assert.Equal("res-ko=3", expected[2].Split(';').First(x => x.StartsWith("res-ko=")));
         Assert.Equal("skill-today", expected[6]);
-        Assert.Equal("True", expected[16]);
+        Assert.Equal("True", expected[17]);
 
         await MakeDeviceFileAsync();
         var device = new DevicePlanBuildQueries(_devices, NullLogger<DevicePlanBuildQueries>.Instance);

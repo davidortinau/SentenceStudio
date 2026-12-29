@@ -30,6 +30,12 @@ public interface IPlanBuildQueries
     /// <summary>The activity types of the owner's practice rows dated exactly <paramref name="date"/>.</summary>
     Task<List<string>> GetActivityTypesOnAsync(string userId, DateTime date, CancellationToken ct);
 
+    /// <summary>
+    /// The step types of the owner's latest plan in <paramref name="language"/> before
+    /// <paramref name="before"/>, without steps past its length; empty when there was none.
+    /// </summary>
+    Task<List<string>> GetLastPlanActivityTypesAsync(string userId, string? language, DateTime before, CancellationToken ct);
+
     /// <summary>Which of <paramref name="wordIds"/> are the owner's words in <paramref name="language"/> (all languages when null).</summary>
     Task<List<string>> GetOwnedWordIdsAsync(
         string userId, string? language, IReadOnlyCollection<string> wordIds, CancellationToken ct);

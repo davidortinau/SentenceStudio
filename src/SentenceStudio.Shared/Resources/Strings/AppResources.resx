@@ -8882,4 +8882,454 @@ For example: {0} ...</value>
   <data name="Conversation_ResumeNamed" xml:space="preserve">
     <value>Continue {0}</value>
   </data>
+  <data name="Activity_DailyReview" xml:space="preserve">
+    <value>Daily Review</value>
+  </data>
+  <data name="Activity_Conjugation" xml:space="preserve">
+    <value>Conjugation</value>
+  </data>
+  <data name="plan_item_daily_review_title" xml:space="preserve">
+    <value>Daily Review</value>
+  </data>
+  <data name="plan_item_daily_review_desc" xml:space="preserve">
+    <value>Work on words you missed.</value>
+  </data>
+  <data name="plan_item_conjugation_title" xml:space="preserve">
+    <value>Conjugation</value>
+  </data>
+  <data name="plan_item_conjugation_desc" xml:space="preserve">
+    <value>Recognize and make the forms of verbs and adjectives.</value>
+  </data>
+  <data name="DailyReview_TileReturning" xml:space="preserve">
+    <value>{0} returning</value>
+  </data>
+  <data name="DailyReview_TileResume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="DailyReview_TileTomorrow" xml:space="preserve">
+    <value>{0} for tomorrow</value>
+  </data>
+  <data name="DailyReview_GuidedReturningAndPick" xml:space="preserve">
+    <value>{0} words returning, 1 to work on</value>
+  </data>
+  <data name="DailyReview_GuidedReturningAndPickOne" xml:space="preserve">
+    <value>1 word returning, 1 to work on</value>
+  </data>
+  <data name="DailyReview_GuidedReturning" xml:space="preserve">
+    <value>{0} words returning</value>
+  </data>
+  <data name="DailyReview_GuidedReturningOne" xml:space="preserve">
+    <value>1 word returning</value>
+  </data>
+  <data name="DailyReview_GuidedPick" xml:space="preserve">
+    <value>1 word to work on</value>
+  </data>
+  <data name="DailyReview_GuidedTomorrow" xml:space="preserve">
+    <value>{0} words saved for tomorrow</value>
+  </data>
+  <data name="DailyReview_GuidedTomorrowOne" xml:space="preserve">
+    <value>1 word saved for tomorrow</value>
+  </data>
+  <data name="DailyReview_QuickTitle" xml:space="preserve">
+    <value>{0} words gave you trouble today</value>
+  </data>
+  <data name="DailyReview_QuickTitleOne" xml:space="preserve">
+    <value>1 word gave you trouble today</value>
+  </data>
+  <data name="DailyReview_QuickBody" xml:space="preserve">
+    <value>Saved for tomorrow's Daily Review. A quick pass now is optional.</value>
+  </data>
+  <data name="DailyReview_QuickStart" xml:space="preserve">
+    <value>Quick pass, about 3 min</value>
+  </data>
+  <data name="DailyReview_NotToday" xml:space="preserve">
+    <value>Not today</value>
+  </data>
+  <data name="DailyReview_ComingBack" xml:space="preserve">
+    <value>{0} words coming back</value>
+  </data>
+  <data name="DailyReview_ComingBackOne" xml:space="preserve">
+    <value>1 word coming back</value>
+  </data>
+  <data name="DailyReview_ComingBackBody" xml:space="preserve">
+    <value>You worked on them before. Their names stay hidden so you can recall them yourself.</value>
+  </data>
+  <data name="DailyReview_NoScore" xml:space="preserve">
+    <value>Practice here never changes a word's score.</value>
+  </data>
+  <data name="DailyReview_PickTitle" xml:space="preserve">
+    <value>1 word to work on</value>
+  </data>
+  <data name="DailyReview_PickWhy" xml:space="preserve">
+    <value>You missed it {0} times in your last plan.</value>
+  </data>
+  <data name="DailyReview_PickWhyOne" xml:space="preserve">
+    <value>You missed it once in your last plan.</value>
+  </data>
+  <data name="DailyReview_ChooseDifferent" xml:space="preserve">
+    <value>Choose a different word</value>
+  </data>
+  <data name="DailyReview_Missed" xml:space="preserve">
+    <value>Missed {0} times</value>
+  </data>
+  <data name="DailyReview_MissedOne" xml:space="preserve">
+    <value>Missed once</value>
+  </data>
+  <data name="DailyReview_Start" xml:space="preserve">
+    <value>Start, about {0} minutes</value>
+  </data>
+  <data name="DailyReview_StartOne" xml:space="preserve">
+    <value>Start, about 1 minute</value>
+  </data>
+  <data name="DailyReview_EmptyTitle" xml:space="preserve">
+    <value>Nothing to review today</value>
+  </data>
+  <data name="DailyReview_EmptyBody" xml:space="preserve">
+    <value>Words you miss in a plan come here the next day.</value>
+  </data>
+  <data name="DailyReview_BackToStudy" xml:space="preserve">
+    <value>Back to Study</value>
+  </data>
+  <data name="DailyReview_StageReturning" xml:space="preserve">
+    <value>Returning</value>
+  </data>
+  <data name="DailyReview_StageNew" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="DailyReview_StageMix" xml:space="preserve">
+    <value>Mix</value>
+  </data>
+  <data name="DailyReview_StageQuickPass" xml:space="preserve">
+    <value>Today's misses</value>
+  </data>
+  <data name="DailyReview_StageForms" xml:space="preserve">
+    <value>Forms</value>
+  </data>
+  <data name="DailyReview_WordOf" xml:space="preserve">
+    <value>{0}, word {1} of {2}</value>
+  </data>
+  <data name="DailyReview_AskMeaning" xml:space="preserve">
+    <value>What does this mean?</value>
+  </data>
+  <data name="DailyReview_AskRecall" xml:space="preserve">
+    <value>How do you say this in {0}?</value>
+  </data>
+  <data name="DailyReview_AskWord" xml:space="preserve">
+    <value>Which one is it?</value>
+  </data>
+  <data name="DailyReview_AskTypeForm" xml:space="preserve">
+    <value>Type {0} with the ending {1}</value>
+  </data>
+  <data name="DailyReview_AskSpot" xml:space="preserve">
+    <value>Tap every form of {0}, {1}</value>
+  </data>
+  <data name="DailyReview_SpotLookAlike" xml:space="preserve">
+    <value>Some of these belong to {0}, {1}.</value>
+  </data>
+  <data name="DailyReview_SpotLookAlikeOnly" xml:space="preserve">
+    <value>Some of these belong to {0}.</value>
+  </data>
+  <data name="DailyReview_SpotMisspelled" xml:space="preserve">
+    <value>Some of these are misspelled.</value>
+  </data>
+  <data name="DailyReview_AskWhatChanged" xml:space="preserve">
+    <value>Why {0} looks different</value>
+  </data>
+  <data name="DailyReview_AskSay" xml:space="preserve">
+    <value>Listen, then say it aloud</value>
+  </data>
+  <data name="DailyReview_AskSentence" xml:space="preserve">
+    <value>Write your own sentence with this word</value>
+  </data>
+  <data name="DailyReview_OfferTitle" xml:space="preserve">
+    <value>{0} is done for today</value>
+  </data>
+  <data name="DailyReview_OfferTitleReturning" xml:space="preserve">
+    <value>Your returning words are done</value>
+  </data>
+  <data name="DailyReview_OfferBody" xml:space="preserve">
+    <value>It comes back tomorrow for a quick check. A short mix of every word finishes today.</value>
+  </data>
+  <data name="DailyReview_OfferBodyReturning" xml:space="preserve">
+    <value>A short mix of every word finishes today.</value>
+  </data>
+  <data name="DailyReview_OfferMore" xml:space="preserve">
+    <value>Have more time? Add a word, about 5 minutes each.</value>
+  </data>
+  <data name="DailyReview_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="DailyReview_AddWord" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="DailyReview_FinishWithMix" xml:space="preserve">
+    <value>Finish with a quick mix</value>
+  </data>
+  <data name="DailyReview_YourAnswer" xml:space="preserve">
+    <value>Your answer in {0}</value>
+  </data>
+  <data name="DailyReview_TypeTheAnswer" xml:space="preserve">
+    <value>Type the answer</value>
+  </data>
+  <data name="DailyReview_YourSentence" xml:space="preserve">
+    <value>Your sentence in {0}</value>
+  </data>
+  <data name="DailyReview_Check" xml:space="preserve">
+    <value>Check</value>
+  </data>
+  <data name="DailyReview_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="DailyReview_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="DailyReview_DontKnow" xml:space="preserve">
+    <value>I don't know</value>
+  </data>
+  <data name="DailyReview_CantSpeak" xml:space="preserve">
+    <value>I can't speak right now</value>
+  </data>
+  <data name="DailyReview_Correct" xml:space="preserve">
+    <value>Correct</value>
+  </data>
+  <data name="DailyReview_MarkedCorrect" xml:space="preserve">
+    <value>Marked as correct</value>
+  </data>
+  <data name="DailyReview_NotYet" xml:space="preserve">
+    <value>Not yet. Here's the answer.</value>
+  </data>
+  <data name="DailyReview_AnswerIs" xml:space="preserve">
+    <value>The answer is {0}</value>
+  </data>
+  <data name="DailyReview_TypeOnce" xml:space="preserve">
+    <value>Type it once to continue.</value>
+  </data>
+  <data name="DailyReview_Means" xml:space="preserve">
+    <value>{0} means {1}.</value>
+  </data>
+  <data name="DailyReview_ComesFrom" xml:space="preserve">
+    <value>{0} comes from {1}, {2}.</value>
+  </data>
+  <data name="DailyReview_SpotAll" xml:space="preserve">
+    <value>You found them all</value>
+  </data>
+  <data name="DailyReview_SpotLook" xml:space="preserve">
+    <value>Not all of them. The right ones are marked.</value>
+  </data>
+  <data name="DailyReview_UsedWord" xml:space="preserve">
+    <value>You used {0} well</value>
+  </data>
+  <data name="DailyReview_NotUsedRight" xml:space="preserve">
+    <value>{0} doesn't fit here yet</value>
+  </data>
+  <data name="DailyReview_NotInThere" xml:space="preserve">
+    <value>{0} isn't in there yet</value>
+  </data>
+  <data name="DailyReview_NotInThereBody" xml:space="preserve">
+    <value>Add the word in any form, then check again.</value>
+  </data>
+  <data name="DailyReview_NotGraded" xml:space="preserve">
+    <value>Your sentence uses {0}</value>
+  </data>
+  <data name="DailyReview_NotGradedBody" xml:space="preserve">
+    <value>It could not be graded right now, so it counts neither way.</value>
+  </data>
+  <data name="DailyReview_Example" xml:space="preserve">
+    <value>For example: {0}</value>
+  </data>
+  <data name="DailyReview_YourChoice" xml:space="preserve">
+    <value>Your answer</value>
+  </data>
+  <data name="DailyReview_Selected" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="DailyReview_Grading" xml:space="preserve">
+    <value>Checking your sentence</value>
+  </data>
+  <data name="DailyReview_ChangeHa" xml:space="preserve">
+    <value>하 and the ending 아/어 join as 해.</value>
+  </data>
+  <data name="DailyReview_ChangeEuDrops" xml:space="preserve">
+    <value>The ㅡ at the end of {0} drops before 아 or 어.</value>
+  </data>
+  <data name="DailyReview_ChangeRieulDrops" xml:space="preserve">
+    <value>The ㄹ at the end of {0} drops before ㄴ, ㅂ and ㅅ, and 면 follows it without 으.</value>
+  </data>
+  <data name="DailyReview_ChangeReu" xml:space="preserve">
+    <value>Before 아 or 어, 르 loses its ㅡ and a second ㄹ appears.</value>
+  </data>
+  <data name="DailyReview_ChangeBieup" xml:space="preserve">
+    <value>The ㅂ at the end of {0} becomes 우 (오 in 돕다) when the ending starts with a vowel.</value>
+  </data>
+  <data name="DailyReview_ChangeDigeut" xml:space="preserve">
+    <value>The ㄷ at the end of {0} becomes ㄹ when the ending starts with a vowel.</value>
+  </data>
+  <data name="DailyReview_ChangeSiot" xml:space="preserve">
+    <value>The ㅅ at the end of {0} drops when the ending starts with a vowel.</value>
+  </data>
+  <data name="DailyReview_ChangeHieut" xml:space="preserve">
+    <value>The ㅎ at the end of {0} drops when the ending starts with a vowel, and 아/어 becomes ㅐ.</value>
+  </data>
+  <data name="DailyReview_StemChanges" xml:space="preserve">
+    <value>The stem changes</value>
+  </data>
+  <data name="DailyReview_StemStays" xml:space="preserve">
+    <value>The stem stays</value>
+  </data>
+  <data name="DailyReview_FormPolitePresent" xml:space="preserve">
+    <value>polite, now</value>
+  </data>
+  <data name="DailyReview_FormPolitePast" xml:space="preserve">
+    <value>polite, past</value>
+  </data>
+  <data name="DailyReview_FormIf" xml:space="preserve">
+    <value>if, when</value>
+  </data>
+  <data name="DailyReview_FormAnd" xml:space="preserve">
+    <value>and</value>
+  </data>
+  <data name="DailyReview_FormSo" xml:space="preserve">
+    <value>so, because</value>
+  </data>
+  <data name="DailyReview_FormBut" xml:space="preserve">
+    <value>but</value>
+  </data>
+  <data name="DailyReview_FormAsYouKnow" xml:space="preserve">
+    <value>as you know</value>
+  </data>
+  <data name="DailyReview_FormModifierPresent" xml:space="preserve">
+    <value>before a noun, now</value>
+  </data>
+  <data name="DailyReview_FormModifierPast" xml:space="preserve">
+    <value>before a noun, past</value>
+  </data>
+  <data name="DailyReview_FormModifierFuture" xml:space="preserve">
+    <value>before a noun, future</value>
+  </data>
+  <data name="DailyReview_FormBecame" xml:space="preserve">
+    <value>became</value>
+  </data>
+  <data name="DailyReview_TapToRecord" xml:space="preserve">
+    <value>Tap to record yourself</value>
+  </data>
+  <data name="DailyReview_Recording" xml:space="preserve">
+    <value>Recording. Tap to stop.</value>
+  </data>
+  <data name="DailyReview_TapToRecordAgain" xml:space="preserve">
+    <value>Tap to record again</value>
+  </data>
+  <data name="DailyReview_PlayExample" xml:space="preserve">
+    <value>Play the example</value>
+  </data>
+  <data name="DailyReview_PlayMine" xml:space="preserve">
+    <value>Play mine</value>
+  </data>
+  <data name="DailyReview_SpeakingNotGraded" xml:space="preserve">
+    <value>Compare the two yourself. Speaking isn't graded.</value>
+  </data>
+  <data name="DailyReview_MicDenied" xml:space="preserve">
+    <value>SentenceStudio can't use the microphone. Allow it in the system settings, or go on without recording.</value>
+  </data>
+  <data name="DailyReview_RecordFailed" xml:space="preserve">
+    <value>Recording didn't work. Try again, or go on without it.</value>
+  </data>
+  <data name="DailyReview_AudioFailed" xml:space="preserve">
+    <value>The audio could not be played.</value>
+  </data>
+  <data name="DailyReview_AudioOffline" xml:space="preserve">
+    <value>The audio needs a connection the first time.</value>
+  </data>
+  <data name="DailyReview_Hear" xml:space="preserve">
+    <value>Play {0}</value>
+  </data>
+  <data name="DailyReview_FinishTitle" xml:space="preserve">
+    <value>Done for today</value>
+  </data>
+  <data name="DailyReview_FinishBody" xml:space="preserve">
+    <value>You practiced {0} words. Today counts toward your streak.</value>
+  </data>
+  <data name="DailyReview_FinishBodyOne" xml:space="preserve">
+    <value>You practiced 1 word. Today counts toward your streak.</value>
+  </data>
+  <data name="DailyReview_FinishFoot" xml:space="preserve">
+    <value>Once a word's return visits are done, the Vocabulary Quiz tests it for its score.</value>
+  </data>
+  <data name="DailyReview_QuickFinishBody" xml:space="preserve">
+    <value>The full practice comes tomorrow, after a night of sleep.</value>
+  </data>
+  <data name="DailyReview_QuickFinishFoot" xml:space="preserve">
+    <value>This pass didn't change any word's score.</value>
+  </data>
+  <data name="DailyReview_WhenTomorrow" xml:space="preserve">
+    <value>Back tomorrow</value>
+  </data>
+  <data name="DailyReview_WhenDays" xml:space="preserve">
+    <value>Back in {0} days</value>
+  </data>
+  <data name="DailyReview_WhenWeek" xml:space="preserve">
+    <value>Back in a week</value>
+  </data>
+  <data name="DailyReview_WhenDone" xml:space="preserve">
+    <value>Back in the Vocabulary Quiz</value>
+  </data>
+  <data name="DailyReview_NoteNewPick" xml:space="preserve">
+    <value>New today</value>
+  </data>
+  <data name="DailyReview_NoteExtraVisit" xml:space="preserve">
+    <value>One extra visit</value>
+  </data>
+  <data name="DailyReview_NoteNextVisit" xml:space="preserve">
+    <value>Next visit</value>
+  </data>
+  <data name="DailyReview_NoteLastVisit" xml:space="preserve">
+    <value>Last visit</value>
+  </data>
+  <data name="DailyReview_NoteDone" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="DailyReview_LoadFailed" xml:space="preserve">
+    <value>Daily Review could not be opened. Try again.</value>
+  </data>
+  <data name="DailyReview_SaveFailed" xml:space="preserve">
+    <value>Not saved yet. Your answers are kept and are saved with the next one.</value>
+  </data>
+  <data name="DailyReview_Unavailable" xml:space="preserve">
+    <value>Daily Review is not available for this account.</value>
+  </data>
+  <data name="Conjugation_Ready" xml:space="preserve">
+    <value>Recognize the forms of {0} words, then make them.</value>
+  </data>
+  <data name="Conjugation_ReadyOne" xml:space="preserve">
+    <value>Recognize the forms of 1 word, then make them.</value>
+  </data>
+  <data name="Conjugation_EmptyTitle" xml:space="preserve">
+    <value>No verbs or adjectives to practice yet</value>
+  </data>
+  <data name="Conjugation_EmptyBody" xml:space="preserve">
+    <value>Add Korean verbs or adjectives to your words, and their forms are practiced here.</value>
+  </data>
+  <data name="Conjugation_FinishBody" xml:space="preserve">
+    <value>You practiced the forms of {0} words.</value>
+  </data>
+  <data name="Conjugation_FinishBodyOne" xml:space="preserve">
+    <value>You practiced the forms of 1 word.</value>
+  </data>
+  <data name="Conjugation_More" xml:space="preserve">
+    <value>Practice more</value>
+  </data>
+  <data name="Study_ExtraStep" xml:space="preserve">
+    <value>Past your study time</value>
+  </data>
+  <data name="Study_ExtraStepSpoken" xml:space="preserve">
+    <value>step {0}, past your study time</value>
+  </data>
+  <data name="Study_UpgradeTitle" xml:space="preserve">
+    <value>Room for {0}?</value>
+  </data>
+  <data name="Study_UpgradeBody" xml:space="preserve">
+    <value>It doesn't fit in {0} minutes. Do it anyway, or study {1} minutes a day to plan it.</value>
+  </data>
+  <data name="Study_UpgradeAction" xml:space="preserve">
+    <value>Study {0} minutes a day</value>
+  </data>
 </root>

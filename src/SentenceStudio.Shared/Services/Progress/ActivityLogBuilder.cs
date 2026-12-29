@@ -93,6 +93,8 @@ public static class ActivityLogBuilder
 
         foreach (var completion in completions)
         {
+            if (SentenceStudio.Services.Plans.PlanStepTypes.IsUntouchedExtra(completion))
+                continue;
             // Parse ActivityType
             if (!Enum.TryParse<PlanActivityType>(completion.ActivityType, out var actType))
             {

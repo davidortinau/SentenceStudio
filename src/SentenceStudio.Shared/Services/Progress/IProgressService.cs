@@ -53,7 +53,9 @@ public enum PlanActivityType
     SceneDescription,
     Conversation,
     VocabularyGame,
-    NumberDrill
+    NumberDrill,
+    DailyReview,
+    Conjugation
 }
 
 public record DailyPlanItem

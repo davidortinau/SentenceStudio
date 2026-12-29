@@ -67,9 +67,9 @@ public static class PlanConverter
         return new TodaysPlan(
             GeneratedForDate: date,
             Items: planItems,
-            EstimatedTotalMinutes: planItems.Sum(i => i.EstimatedMinutes),
+            EstimatedTotalMinutes: planItems.Where(i => !PlanStepTypes.IsExtra(i.Priority)).Sum(i => i.EstimatedMinutes),
             CompletedCount: 0,
-            TotalCount: planItems.Count,
+            TotalCount: planItems.Count(i => !PlanStepTypes.IsExtra(i.Priority)),
             CompletionPercentage: 0.0,
             Streak: new StreakInfo(0, 0, null),
             ResourceTitles: null,
@@ -116,16 +116,17 @@ public static class PlanConverter
             })
             .ToList();
 
-        var spent = items.Sum(i => i.MinutesSpent);
-        var estimated = items.Sum(i => i.EstimatedMinutes);
+        var planned = items.Where(i => !PlanStepTypes.IsExtra(i.Priority)).ToList();
+        var spent = planned.Sum(i => i.MinutesSpent);
+        var estimated = planned.Sum(i => i.EstimatedMinutes);
         var narrative = ToNarrative(dto.Narrative);
 
         return new TodaysPlan(
             GeneratedForDate: SentenceStudio.Services.Plans.PlanDayRules.ToDateKey(dto.GeneratedForDate),
             Items: items,
             EstimatedTotalMinutes: estimated,
-            CompletedCount: items.Count(i => i.IsCompleted),
-            TotalCount: items.Count,
+            CompletedCount: planned.Count(i => i.IsCompleted),
+            TotalCount: planned.Count,
             CompletionPercentage: estimated > 0 ? Math.Min(100, spent / (double)estimated * 100) : 0,
             Streak: new StreakInfo(dto.Streak.CurrentStreak, dto.Streak.LongestStreak,
                 dto.Streak.LastPracticeDate is { } last ? SentenceStudio.Services.Plans.PlanDayRules.ToDateKey(last) : null),
@@ -175,6 +176,8 @@ public static class PlanConverter
             PlanActivityType.Conversation => "/conversation",
             PlanActivityType.VocabularyGame => "/vocabulary-matching",
             PlanActivityType.NumberDrill => "/numberdrill",
+            PlanActivityType.DailyReview => "/daily-review",
+            PlanActivityType.Conjugation => "/conjugation",
             _ => throw new ArgumentException($"Unknown activity type: {activityType}")
         };
     }
@@ -219,6 +222,10 @@ public static class PlanConverter
             // ResourceId is intentionally NOT passed to allow loading from full user vocab pool
             if (!string.IsNullOrEmpty(skillId))
                 parameters["SkillId"] = skillId;
+        }
+        else if (activityType is PlanActivityType.DailyReview or PlanActivityType.Conjugation)
+        {
+            // Both choose their own words.
         }
         else if (activityType == PlanActivityType.NumberDrill)
         {
@@ -281,6 +288,8 @@ public static class PlanConverter
             PlanActivityType.Conversation => "plan_item_conversation_title",
             PlanActivityType.VocabularyGame => "plan_item_vocab_game_title",
             PlanActivityType.NumberDrill => "PlanItemNumberDrillTitle",
+            PlanActivityType.DailyReview => "plan_item_daily_review_title",
+            PlanActivityType.Conjugation => "plan_item_conjugation_title",
             _ => "plan_item_unknown_title"
         };
     }
@@ -301,6 +310,8 @@ public static class PlanConverter
             PlanActivityType.Conversation => "plan_item_conversation_desc",
             PlanActivityType.VocabularyGame => "plan_item_vocab_game_desc",
             PlanActivityType.NumberDrill => "PlanItemNumberDrillDesc",
+            PlanActivityType.DailyReview => "plan_item_daily_review_desc",
+            PlanActivityType.Conjugation => "plan_item_conjugation_desc",
             _ => "plan_item_unknown_desc"
         };
     }

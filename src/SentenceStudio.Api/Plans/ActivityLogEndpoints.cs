@@ -236,7 +236,8 @@ public static class ActivityLogEndpoints
         Dictionary<string, string?> skillLookup,
         ActivityCategory? filter)
     {
-        if (!Enum.TryParse<PlanActivityType>(completion.ActivityType, ignoreCase: false, out var activityType))
+        if (SentenceStudio.Services.Plans.PlanStepTypes.IsUntouchedExtra(completion)
+            || !Enum.TryParse<PlanActivityType>(completion.ActivityType, ignoreCase: false, out var activityType))
         {
             return null;
         }
