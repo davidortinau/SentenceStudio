@@ -53,7 +53,7 @@ public sealed class NativePlanCreationAdapter(
 
         var existing = await lease.Service.GetTodayAsync(cancellationToken);
         RequireActiveOwner(userId);
-        if (existing is not null)
+        if (existing is { Items.Count: > 0 })
         {
             await transaction.CommitAsync(cancellationToken);
             return new NativePlanCreateResult(existing, Created: false);
@@ -67,7 +67,7 @@ public sealed class NativePlanCreationAdapter(
         // older client's rows with no language cannot collide: item IDs carry the language.
         var dateKey = localDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var language = await PlanLanguage.CurrentAsync(db, userId, cancellationToken);
-        if (await db.DailyPlanCompletions.AsNoTracking()
+        if (existing is null && await db.DailyPlanCompletions.AsNoTracking()
                 .AnyAsync(row => row.UserProfileId == userId && row.Date == dateKey
                     && row.Language == language
                     && !row.IsArchived && !row.PlanItemId.StartsWith("adhoc-"),

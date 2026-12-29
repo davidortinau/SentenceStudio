@@ -451,6 +451,33 @@ public sealed class NativeProductionPlanTests
             row => row.UserProfileId == NativeSliceFixture.UserB));
     }
 
+    // Every step of the day's plan is one this build does not know: opening Study changes nothing,
+    // Generate adds this build's steps and keeps the others.
+    [Fact]
+    public async Task GenerateOnAPlanWithNothingToShow_AddsSteps_OpeningDoesNot()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA);
+        fixture.Activate(NativeSliceFixture.UserA);
+        await NewAdapter(fixture).CreateIfAbsentAsync(NativeSliceFixture.UserA, LocalDate, CancellationToken.None);
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.DailyPlanCompletions.ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.ActivityType, "MoonWalk").SetProperty(row => row.PlanItemId, row => "moon-" + row.PlanItemId));
+        }
+        var dashboard = NewDashboard(fixture);
+
+        Assert.Equal(NativePhase.Empty, (await dashboard.LoadAsync()).Phase);
+        Assert.All((await ReadRowsAsync(fixture, NativeSliceFixture.UserA)).Items, row => Assert.Equal("MoonWalk", row.ActivityType));
+
+        var made = await dashboard.GenerateAsync();
+        Assert.Equal(NativePhase.Ready, made.Phase);
+        Assert.NotEmpty(made.Cards);
+        Assert.Contains((await ReadRowsAsync(fixture, NativeSliceFixture.UserA)).Items,
+            row => row.ActivityType == "MoonWalk" && !row.IsArchived);
+    }
+
     private static NativePlanCreationAdapter NewAdapter(NativeSliceFixture fixture)
     {
         using var scope = fixture.Scope();

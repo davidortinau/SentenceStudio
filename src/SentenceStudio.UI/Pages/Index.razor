@@ -772,7 +772,8 @@ else
         try
         {
             todaysPlan = await ProgressService.GenerateTodaysPlanAsync();
-            if (todaysPlan == null)
+            // A generation that failed inside comes back as a plan with no steps.
+            if (todaysPlan is not { Items.Count: > 0 })
             {
                 planError = Localize["Dashboard_UnableToGeneratePlan"];
             }
