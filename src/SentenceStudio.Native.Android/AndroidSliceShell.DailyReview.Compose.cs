@@ -171,7 +171,7 @@ internal sealed partial class AndroidSliceShell
             var subjectScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
             var actionScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
 
-            ComposableNode Column1(Modifier place) => DailyReviewPane(NativeDailyReviewAccess.Subject,
+            ComposableNode OneColumn(Modifier place) => DailyReviewPane(NativeDailyReviewAccess.Subject,
                 [.. parts.Subject, .. parts.Action], parts.Buttons, place, subjectScroll, spacing,
                 (int)NativeAdaptiveLayout.DailyReviewColumnWidth);
             ComposableNode Subject(Modifier place) => DailyReviewPane(NativeDailyReviewAccess.Subject,
@@ -188,7 +188,7 @@ internal sealed partial class AndroidSliceShell
                     book ? Modifier.Width((int)Math.Round(fold.FirstDp)).FillMaxHeight()
                         : Modifier.FillMaxWidth().Height((int)Math.Round(fold.FirstDp)),
                     header,
-                    alone ? Column1(Modifier.FillMaxWidth().Weight(1f)) : Subject(Modifier.FillMaxWidth().Weight(1f)),
+                    alone ? OneColumn(Modifier.FillMaxWidth().Weight(1f)) : Subject(Modifier.FillMaxWidth().Weight(1f)),
                 };
                 var gap = (int)Math.Round(fold.GapDp);
                 if (book)
@@ -207,12 +207,7 @@ internal sealed partial class AndroidSliceShell
                     alone ? new Spacer(Modifier.Weight(1f)) : ActionSide(Modifier.Weight(1f).FillMaxWidth()),
                 };
             }
-            var page = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
-            {
-                Modifier.FillMaxSize().TestTag(NativeDailyReviewAccess.Screen),
-                header,
-            };
-            page.Add(layout == NativeDailyReviewLayout.SideBySide && parts.Action.Count > 0
+            var body = layout == NativeDailyReviewLayout.SideBySide && parts.Action.Count > 0
                 ? new Row
                 {
                     Modifier.WidthIn(max: (int)NativeAdaptiveLayout.DailyReviewMaxWidth).FillMaxWidth().Weight(1f)
@@ -220,8 +215,22 @@ internal sealed partial class AndroidSliceShell
                     Subject(Modifier.Weight(1f).FillMaxHeight()),
                     ActionSide(Modifier.Weight(1f).FillMaxHeight()),
                 }
-                : Column1(Modifier.FillMaxWidth().Weight(1f)));
-            return page;
+                : OneColumn(Modifier.FillMaxWidth().Weight(1f));
+            // Over the keyboard of a phone on its side the bar gives its room to the field; the box in
+            // its place keeps the field the same one, so it does not lose the keyboard.
+            return new BoxWithConstraints(room => new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+            {
+                Modifier.FillMaxSize(),
+                new Box
+                {
+                    Modifier.FillMaxWidth(),
+                    NativeAdaptiveLayout.DailyReviewHidesBar(room.MaxHeight.Value, state.Types) ? new Box() : header,
+                },
+                body,
+            })
+            {
+                Modifier = Modifier.FillMaxSize().TestTag(NativeDailyReviewAccess.Screen),
+            };
         });
     }
 
@@ -477,10 +486,13 @@ internal sealed partial class AndroidSliceShell
         var answer = state.Answer;
         var feedback = DailyReviewWords.Feedback(step, answer);
         var subject = new List<ComposableNode>();
-        if (state.Progress is { } progress)
+        // On a phone on its side only the prompt, the right answer and the field fit over the keyboard.
+        var veryShort = answer.MustRetype && NativeAdaptiveLayout.DailyReviewIsShort(WindowHeightDp, WindowFontScale);
+        if (state.Progress is { } progress && !veryShort)
             subject.Add(DailyReviewProgressBars(progress, bare: tight && answer.MustRetype, palette));
-        subject.Add(DailyReviewHeading(DailyReviewWords.Instruction(step, LanguageName(state.Language)),
-            NativeDailyReviewAccess.Instruction, palette));
+        if (!veryShort)
+            subject.Add(DailyReviewHeading(DailyReviewWords.Instruction(step, LanguageName(state.Language)),
+                NativeDailyReviewAccess.Instruction, palette));
         if (step.Kind is DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms)
             subject.Add(DailyReviewPrompt(state, step.Word, tight, palette));
         else if (step.Prompt.Length > 0 && step.Kind != DailyReviewStepKind.WhatChanged)

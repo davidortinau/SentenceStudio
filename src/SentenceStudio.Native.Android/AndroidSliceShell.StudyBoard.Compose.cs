@@ -837,13 +837,11 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag(key + ".grid"),
         };
-        // A tile with a line of its own under its minutes needs more height, and its row goes with it.
-        var tallRoute = DailyReviewWords.Tile(state.DailyReview) is not null
-            && marks.TryGetValue(NativeActivityCatalog.DailyReview, out var reviewMark) && !reviewMark.IsDone
-            ? NativeActivityCatalog.DailyReview : null;
+        // Daily Review's own line needs more height, and its row goes with it.
+        var hasLine = DailyReviewWords.Tile(state.DailyReview) is not null;
         for (var start = 0; start < tiles.Length; start += columns)
         {
-            var tall = tiles.Skip(start).Take(columns).Any(tile => tile.Route == tallRoute);
+            var tall = hasLine && tiles.Skip(start).Take(columns).Any(tile => tile.Route == NativeActivityCatalog.DailyReview);
             var row = new Row(Arrangement.SpacedBy(8))
             {
                 Modifier.FillMaxWidth(),
@@ -1015,7 +1013,7 @@ internal sealed partial class AndroidSliceShell
         // One height for every tile, so a row lines up whether a tile carries a plan ring, a
         // one-line or two-line name, and a status line or none.
         var modifier = Modifier.Weight(1f)
-            .HeightIn(min: (int)Math.Ceiling((tall ? 128 : 120) * Math.Max(1f, WindowFontScale)))
+            .HeightIn(min: (int)Math.Ceiling((tall ? 138 : 120) * Math.Max(1f, WindowFontScale)))
             .TestTag(id)
             .Alpha(enabled ? 1f : 0.45f);
         modifier = enabled

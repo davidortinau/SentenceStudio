@@ -197,6 +197,15 @@ public static class NativeAdaptiveLayout
     public static bool DailyReviewIsTight(double heightDp, double textScale, bool types) =>
         types && heightDp / TextScale(textScale) < DailyReviewTightHeight;
 
+    /// <summary>A phone on its side.</summary>
+    public static bool DailyReviewIsShort(double heightDp, double textScale) => heightDp / TextScale(textScale) < 480;
+
+    /// <summary>
+    /// The app bar gives its room to a field that would otherwise have none over the keyboard;
+    /// <paramref name="roomDp"/> is the page's height above it. Back is the system's meanwhile.
+    /// </summary>
+    public static bool DailyReviewHidesBar(double roomDp, bool types) => types && roomDp < 280;
+
     // ---- Vocabulary on a wide page (iOS departures 61-65) -----------------------------------
 
     /// <summary>From this page width Vocabulary has a filter column beside the results.</summary>

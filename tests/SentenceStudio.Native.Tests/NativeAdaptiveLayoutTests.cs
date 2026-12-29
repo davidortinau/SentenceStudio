@@ -192,4 +192,16 @@ public sealed class NativeAdaptiveLayoutTests
     [InlineData(780, 1, false, false)]
     public void DailyReview_ShrinksThePromptOnlyWhileTypingOnAShortScreen(double height, double scale, bool types, bool tight) =>
         Assert.Equal(tight, NativeAdaptiveLayout.DailyReviewIsTight(height, scale, types));
+
+    [Fact]
+    public void DailyReview_OnAPhoneOnItsSide_TheFieldComesBeforeTheBar()
+    {
+        Assert.True(NativeAdaptiveLayout.DailyReviewIsShort(411, 1));
+        Assert.False(NativeAdaptiveLayout.DailyReviewIsShort(640, 1));
+        Assert.True(NativeAdaptiveLayout.DailyReviewHidesBar(200, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(200, types: false));
+        // The keyboard down again, or a small phone upright with it up.
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(363, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(320, types: true));
+    }
 }
