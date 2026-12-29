@@ -161,17 +161,27 @@ public sealed class DailyReviewRunner(
     public async Task<DailyReviewSentenceGrade> GradeAsync(DailyReviewStep step, string sentence, CancellationToken cancellationToken)
     {
         var material = Day!.Material;
-        try
+        var word = new VocabularyWord
         {
-            return await help.GradeAsync(owner, sentence, new VocabularyWord
+            Id = step.WordId, TargetLanguageTerm = step.Word, NativeLanguageTerm = step.Meaning, Language = material.Language, UserProfileId = owner,
+        };
+        for (var again = true; ; again = false)
+        {
+            try
             {
-                Id = step.WordId, TargetLanguageTerm = step.Word, NativeLanguageTerm = step.Meaning, Language = material.Language, UserProfileId = owner,
-            }, material.Language, material.NativeLanguage, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            GradeFailure = ex;
-            return DailyReviewSentenceGrade.Unavailable;
+                return await help.GradeAsync(owner, sentence, word, material.Language, material.NativeLanguage, cancellationToken).ConfigureAwait(false);
+            }
+            // The model now and then answers with JSON that cannot be read; asked again, it does not.
+            catch (Exception ex) when (again && ex is HttpRequestException { StatusCode: >= System.Net.HttpStatusCode.InternalServerError }
+                or System.Text.Json.JsonException)
+            {
+                GradeFailure = ex;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                GradeFailure = ex;
+                return DailyReviewSentenceGrade.Unavailable;
+            }
         }
     }
 

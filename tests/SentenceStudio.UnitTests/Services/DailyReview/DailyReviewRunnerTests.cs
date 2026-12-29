@@ -56,6 +56,7 @@ public sealed class DailyReviewRunnerTests
 
         grade.UsedRight.Should().BeNull();
         runner.GradeFailure.Should().NotBeNull();
+        _help.Asked.Should().Be(1, "asking again offline only makes the learner wait");
         await runner.ApplyAsync(session => session.Begin());
         (await runner.ApplyGradeAsync("x", "음악을 들었어요.", new(true, null, null), 10)).Should().BeFalse("that step is not on screen");
         runner.SendsBack(step, "음악을 들었어요.").Should().BeFalse();
@@ -96,6 +97,20 @@ public sealed class DailyReviewRunnerTests
         runner.SendsBack(german, "Das Wetter ist gut.").Should().BeTrue("the word may only have been forgotten");
         runner.SendsBack(german, "Das Wetter ist gut. ").Should().BeFalse("the same sentence again counts");
         german.UsedRight.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(1, true, 2)]
+    [InlineData(2, null, 2)]
+    public async Task AnAnswerThatCouldNotBeReadIsAskedForOnceMore(int failures, bool? right, int asked)
+    {
+        var runner = Runner();
+        await runner.LoadAsync();
+        _help.ServerErrors = failures;
+
+        var grade = await runner.GradeAsync(new() { Kind = DailyReviewStepKind.Sentence, Word = "잊다" }, "잊지 마세요", default);
+
+        (grade.UsedRight, _help.Asked).Should().Be((right, asked));
     }
 
     [Fact]
@@ -320,10 +335,17 @@ public sealed class DailyReviewRunnerTests
     {
         public bool Throws { get; set; }
         public string? Phrase { get; set; }
+        public int ServerErrors { get; set; }
+        public int Asked { get; private set; }
 
         public Task<DailyReviewSentenceGrade> GradeAsync(string owner, string sentence, VocabularyWord word, string targetLanguage,
-            string nativeLanguage, CancellationToken cancellationToken) =>
-            Throws ? throw new HttpRequestException("offline") : Task.FromResult(new DailyReviewSentenceGrade(true, null, null));
+            string nativeLanguage, CancellationToken cancellationToken)
+        {
+            Asked++;
+            if (ServerErrors-- > 0)
+                throw new HttpRequestException("unreadable", null, System.Net.HttpStatusCode.InternalServerError);
+            return Throws ? throw new HttpRequestException("offline") : Task.FromResult(new DailyReviewSentenceGrade(true, null, null));
+        }
 
         public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Phrase);
     }
