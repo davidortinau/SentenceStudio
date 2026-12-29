@@ -212,7 +212,7 @@ public sealed class DailyReviewRunnerTests
         foreach (var kind in Enum.GetValues<DailyReviewStepKind>())
         {
             var step = new DailyReviewStep { Kind = kind, Word = "듣다", Meaning = "to listen", Prompt = "들었어요", Answers = ["듣다"], Ending = "(으)면", LookAlike = "들다" };
-            _ = text.Instruction(step, "Korean") + text.Hint(step) + text.Hint(step with { LookAlike = null }) + text.Hint(step with { LookAlikeMeaning = "to lift" });
+            _ = text.Instruction(step, "Korean") + text.Hint(step) + text.Hint(step with { LookAlike = null }) + text.Hint(step with { LookAlikeMeaning = "to lift" }) + text.Hint(step with { PickedOn = "2030-03-09" });
             foreach (var verdict in Enum.GetValues<DailyReviewVerdict>())
                 foreach (var overridden in new[] { true, false })
                     text.Feedback(step, new() { Verdict = verdict, Overridden = overridden, MustRetype = overridden });
@@ -242,6 +242,10 @@ public sealed class DailyReviewRunnerTests
         using var _ = new CultureScope("en");
         var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
         var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        text.PickTitle(new() { ReturningCount = 3 }).Should().Be("Then: 1 new word to work on");
+        text.PickTitle(new()).Should().Be("1 word to work on", "it comes first when nothing returns");
+        text.Hint(new() { Kind = DailyReviewStepKind.Recall, PickedOn = "2030-03-09" }).Should().Be("You worked on this word on March 9.");
+        text.Hint(new() { Kind = DailyReviewStepKind.Recall }).Should().BeNull();
         text.Guided(Day(3, true)).Should().Be("3 words returning, 1 to work on");
         text.Guided(Day(1, false)).Should().Be("1 word returning");
         text.Guided(Day(0, true)).Should().Be("1 word to work on");

@@ -215,11 +215,10 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
             subject.Add(style.Text(NativeDailyReviewAccess.Returning, _text.Count("DailyReview_ComingBack", review.ReturningCount), TextRole.Body1Strong));
             subject.Add(style.Text(NativeDailyReviewAccess.Returning + ".why", _text["DailyReview_ComingBackBody"], TextRole.Body1, AppTextTone.Secondary));
         }
-        subject.Add(style.Text(NativeDailyReviewAccess.Start + ".score", _text["DailyReview_NoScore"], TextRole.Body1, AppTextTone.Secondary));
         var action = new List<Element>();
         if (review.Candidates.FirstOrDefault(word => word.WordId == review.PickWordId) is { } pick)
         {
-            action.Add(style.Text(NativeDailyReviewAccess.Pick + ".title", _text["DailyReview_PickTitle"], TextRole.Body1Strong, heading: true));
+            action.Add(style.Text(NativeDailyReviewAccess.Pick + ".title", _text.PickTitle(review), TextRole.Body1Strong, heading: true));
             var card = new List<Element>
             {
                 style.Text(NativeDailyReviewAccess.Pick + ".word", pick.Target, TextRole.Title1, AppTextTone.Primary, speechLanguage: Speech, weight: 700),
@@ -241,6 +240,10 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
                     Fire(token => _presenter.SwapAsync(word.WordId, token));
                 }, style)));
         }
+        // The three parts are said in the order they come, the last of them after the pick.
+        var end = action.Count > 0 ? action : subject;
+        end.Add(style.Text(NativeDailyReviewAccess.Start + ".mix", _text["DailyReview_LastMix"], TextRole.Body1Strong));
+        end.Add(style.Text(NativeDailyReviewAccess.Start + ".score", _text["DailyReview_NoScore"], TextRole.Body1, AppTextTone.Secondary));
         return (subject, action, [Primary(NativeDailyReviewAccess.Start, _text.Count("DailyReview_Start", state.Minutes),
             () => Fire(_presenter.BeginAsync), style)]);
     }

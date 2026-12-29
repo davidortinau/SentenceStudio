@@ -8946,13 +8946,13 @@ For example: {0} ...</value>
     <value>Not today</value>
   </data>
   <data name="DailyReview_ComingBack" xml:space="preserve">
-    <value>{0} words coming back</value>
+    <value>First: {0} returning words</value>
   </data>
   <data name="DailyReview_ComingBackOne" xml:space="preserve">
-    <value>1 word coming back</value>
+    <value>First: 1 returning word</value>
   </data>
   <data name="DailyReview_ComingBackBody" xml:space="preserve">
-    <value>You worked on them before. Their names stay hidden so you can recall them yourself.</value>
+    <value>You missed these before, worked on them, and they are due again. They stay hidden here because recalling them comes first.</value>
   </data>
   <data name="DailyReview_NoScore" xml:space="preserve">
     <value>Practice here never changes a word's score.</value>
@@ -9322,5 +9322,14 @@ For example: {0} ...</value>
   </data>
   <data name="Study_UpgradeAction" xml:space="preserve">
     <value>Study {0} minutes a day</value>
+  </data>
+  <data name="DailyReview_PickThen" xml:space="preserve">
+    <value>Then: 1 new word to work on</value>
+  </data>
+  <data name="DailyReview_LastMix" xml:space="preserve">
+    <value>Last: a short mix of every word</value>
+  </data>
+  <data name="DailyReview_ReturningFrom" xml:space="preserve">
+    <value>You worked on this word on {0}.</value>
   </data>
 </root>

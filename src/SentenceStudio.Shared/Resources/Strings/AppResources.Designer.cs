@@ -5881,7 +5881,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0} words coming back.
+        ///   Looks up a localized string similar to First: {0} returning words.
         /// </summary>
         internal static string DailyReview_ComingBack {
             get {
@@ -5890,7 +5890,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to You worked on them before. Their names stay hidden so you can recall them yourself..
+        ///   Looks up a localized string similar to You missed these before, worked on them, and they are due again. They stay hidden here because recalling them comes first..
         /// </summary>
         internal static string DailyReview_ComingBackBody {
             get {
@@ -5899,7 +5899,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to 1 word coming back.
+        ///   Looks up a localized string similar to First: 1 returning word.
         /// </summary>
         internal static string DailyReview_ComingBackOne {
             get {
@@ -6187,6 +6187,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Last: a short mix of every word.
+        /// </summary>
+        internal static string DailyReview_LastMix {
+            get {
+                return ResourceManager.GetString("DailyReview_LastMix", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Daily Review could not be opened. Try again..
         /// </summary>
         internal static string DailyReview_LoadFailed {
@@ -6412,6 +6421,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Then: 1 new word to work on.
+        /// </summary>
+        internal static string DailyReview_PickThen {
+            get {
+                return ResourceManager.GetString("DailyReview_PickThen", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to 1 word to work on.
         /// </summary>
         internal static string DailyReview_PickTitle {
@@ -6525,6 +6543,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_Recording {
             get {
                 return ResourceManager.GetString("DailyReview_Recording", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You worked on this word on {0}..
+        /// </summary>
+        internal static string DailyReview_ReturningFrom {
+            get {
+                return ResourceManager.GetString("DailyReview_ReturningFrom", resourceCulture);
             }
         }
 

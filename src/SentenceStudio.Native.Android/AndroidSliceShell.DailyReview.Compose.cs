@@ -342,12 +342,10 @@ internal sealed partial class AndroidSliceShell
             subject.Add(DailyReviewBody(DailyReviewWords["DailyReview_ComingBackBody"],
                 NativeDailyReviewAccess.Returning + ".why", palette, secondary: true));
         }
-        subject.Add(DailyReviewBody(DailyReviewWords["DailyReview_NoScore"],
-            NativeDailyReviewAccess.Start + ".score", palette, secondary: true));
         var action = new List<ComposableNode>();
         if (review.Candidates.FirstOrDefault(word => word.WordId == review.PickWordId) is { } pick)
         {
-            action.Add(DailyReviewHeading(DailyReviewWords["DailyReview_PickTitle"],
+            action.Add(DailyReviewHeading(DailyReviewWords.PickTitle(review),
                 NativeDailyReviewAccess.Pick + ".title", palette));
             var card = new List<ComposableNode>
             {
@@ -367,6 +365,11 @@ internal sealed partial class AndroidSliceShell
                     DailyReviewCommand((presenter, token) => presenter.SwapAsync(word.WordId, token));
                 }, palette)));
         }
+        // The three parts are said in the order they come, the last of them after the pick.
+        var end = action.Count > 0 ? action : subject;
+        end.Add(DailyReviewHeading(DailyReviewWords["DailyReview_LastMix"], NativeDailyReviewAccess.Start + ".mix", palette));
+        end.Add(DailyReviewBody(DailyReviewWords["DailyReview_NoScore"],
+            NativeDailyReviewAccess.Start + ".score", palette, secondary: true));
         return new(subject, action, [Action(DailyReviewWords.Count("DailyReview_Start", state.Minutes),
             NativeDailyReviewAccess.Start, () => DailyReviewCommand((presenter, token) => presenter.BeginAsync(token)), true)]);
     }

@@ -72,6 +72,9 @@ public sealed record DailyReviewStep
     /// <summary>The meaning of a phrase to say, when there is one.</summary>
     public string? PromptMeaning { get; init; }
 
+    /// <summary>For a word coming back: the day it was picked, so it does not seem to come from nowhere.</summary>
+    public string? PickedOn { get; init; }
+
     /// <summary>A step added because an earlier one was missed.</summary>
     public bool IsRepair { get; init; }
 }

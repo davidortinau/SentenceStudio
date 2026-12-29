@@ -48,6 +48,9 @@ public sealed class DailyReviewText(Func<string, string> text)
         };
     }
 
+    /// <summary>The start screen's heading for the pick: it says it comes second when words come back first.</summary>
+    public string PickTitle(DailyReviewState state) => this[state.ReturningCount > 0 ? "DailyReview_PickThen" : "DailyReview_PickTitle"];
+
     public string Stage(DailyReviewStage stage) => this["DailyReview_Stage" + stage];
 
     /// <summary>"Returning, word 1 of 3".</summary>
@@ -76,6 +79,8 @@ public sealed class DailyReviewText(Func<string, string> text)
             : step.LookAlikeMeaning is { Length: > 0 } meaning ? Format("DailyReview_SpotLookAlike", step.LookAlike, meaning)
             : Format("DailyReview_SpotLookAlikeOnly", step.LookAlike),
         DailyReviewStepKind.Say => step.PromptMeaning,
+        DailyReviewStepKind.Recall when DailyReviewRules.ParseDay(step.PickedOn) is { } day =>
+            Format("DailyReview_ReturningFrom", day.ToString("M", CultureInfo.CurrentCulture)),
         DailyReviewStepKind.Offer => this[step.Word.Length > 0 ? "DailyReview_OfferBody" : "DailyReview_OfferBodyReturning"],
         _ => null,
     };

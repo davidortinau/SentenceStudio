@@ -102,7 +102,11 @@ internal static class DailyReviewSteps
         var forms = Read(material, word) is { } read
             ? new[] { KoreanForm.PolitePresent, KoreanForm.PolitePast }.Select(form => KoreanFormRules.Make(read, form)).OfType<string>()
             : [];
-        return Base(word, DailyReviewStepKind.Recall, stage) with { Prompt = word.Meaning, Answers = [word.Target, .. forms] };
+        return Base(word, DailyReviewStepKind.Recall, stage) with
+        {
+            Prompt = word.Meaning, Answers = [word.Target, .. forms],
+            PickedOn = stage == DailyReviewStage.Returning ? word.Row?.PickedOn : null,
+        };
     }
 
     private static DailyReviewStep Sentence(DailyReviewWordInfo word, DailyReviewStage stage) =>

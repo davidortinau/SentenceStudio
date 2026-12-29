@@ -114,11 +114,10 @@
             <h2 class="ss-title3 mb-1" data-testid="daily-review-returning">@Text.Count("DailyReview_ComingBack", State.ReturningCount)</h2>
             <p class="text-secondary-ss">@Localize["DailyReview_ComingBackBody"]</p>
         }
-        <p class="text-secondary-ss" data-testid="daily-review-no-score">@Localize["DailyReview_NoScore"]</p>
         @if (State.Candidates.FirstOrDefault(word => word.WordId == State.PickWordId) is { } pick)
         {
             var others = State.Candidates.Where(word => word.WordId != State.PickWordId).ToArray();
-            <h2 class="ss-title3 mt-4" id="daily-review-pick-title">@Localize["DailyReview_PickTitle"]</h2>
+            <h2 class="ss-title3 mt-4" id="daily-review-pick-title">@Text.PickTitle(State)</h2>
             <section class="daily-review-card" aria-labelledby="daily-review-pick-title" data-testid="daily-review-pick">
                 <div class="daily-review-prompt" lang="@LanguageTag" data-testid="daily-review-pick-word">@pick.Target</div>
                 <div>@pick.Meaning</div>
@@ -139,6 +138,8 @@
                 }
             }
         }
+        <h2 class="ss-title3 mt-4 mb-1" data-testid="daily-review-last">@Localize["DailyReview_LastMix"]</h2>
+        <p class="text-secondary-ss" data-testid="daily-review-no-score">@Localize["DailyReview_NoScore"]</p>
     </text>;
 
     // A word to swap in, or to add: the word, its meaning and how often it was missed.
