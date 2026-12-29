@@ -17,7 +17,7 @@ no photo and no toggle that hides text: each step has one fixed prompt and one f
 |---|---|---|---|---|---|
 | Recall | native meaning | none until answered, then the word | typed, target | produced from memory | ship |
 | Meaning | target word | the word | choose, native | read or heard, meaning recognized | ship |
-| Meaning of a form | target conjugated form | the form | choose, native | form read back to its word | ship |
+| Which word is it a form of | target conjugated form | the form | choose, native (the word's dictionary meaning) | form read back to its word | ship |
 | What changed | target word and four of its forms | the word | none | explained exposure | ship: always followed by two steps that ask for the forms |
 | Spot the forms | target word | the word | choose, target forms | forms told apart from a look-alike's or from misspellings | ship |
 | Type a form | target word and target ending | the word; once answered, the form | typed, target | form produced | ship |
@@ -33,7 +33,7 @@ than two usable wrong choices a choice step is left out, or becomes Recall in th
 
 ## 3. What the learner does
 
-Recall and Type a form: production of a form from memory. Meaning, Meaning of a form and Mix:
+Recall and Type a form: production of a form from memory. Meaning, Which word is it a form of, and Mix:
 recognition. Spot the forms: discrimination of forms. Sentence: free production, graded for use of
 the word. Say it: spoken imitation of a heard model.
 

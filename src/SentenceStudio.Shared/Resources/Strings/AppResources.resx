@@ -9332,4 +9332,7 @@ For example: {0} ...</value>
   <data name="DailyReview_ReturningFrom" xml:space="preserve">
     <value>You worked on this word on {0}.</value>
   </data>
+  <data name="DailyReview_AskFormOf" xml:space="preserve">
+    <value>Which word is this a form of?</value>
+  </data>
 </root>

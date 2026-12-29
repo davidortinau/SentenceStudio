@@ -5674,6 +5674,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Which word is this a form of?.
+        /// </summary>
+        internal static string DailyReview_AskFormOf {
+            get {
+                return ResourceManager.GetString("DailyReview_AskFormOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to What does this mean?.
         /// </summary>
         internal static string DailyReview_AskMeaning {

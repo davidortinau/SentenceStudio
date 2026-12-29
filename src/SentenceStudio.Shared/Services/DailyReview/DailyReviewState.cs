@@ -10,7 +10,7 @@ public enum DailyReviewStepKind
 {
     /// <summary>The word as the learner saved it; choose what it means.</summary>
     Meaning,
-    /// <summary>A conjugated form; choose what the word means.</summary>
+    /// <summary>A conjugated form; choose the word it is a form of, by its dictionary meaning.</summary>
     MeaningForm,
     /// <summary>The meaning; type the word.</summary>
     Recall,

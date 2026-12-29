@@ -25,6 +25,8 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
    uses dictionary forms.
 5. **No English for conjugated forms.** Rules cannot write "if I listen" reliably, so a form is asked
    for by its ending, and meaning choices use dictionary meanings.
+   So a form is never asked with "What does this mean?" (골랐어요 means "chose", not "to choose"): the question
+   is which word it is a form of.
 6. **A missed visit answered right the next day counts as that planned visit**; the next gap starts there.
 7. **Milestone 5 adds microphone permission** to the web and the MAUI heads, which record nothing today
    (the MAUI heads already reference `Plugin.Maui.Audio`).

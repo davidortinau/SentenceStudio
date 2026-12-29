@@ -59,7 +59,9 @@ public sealed class DailyReviewText(Func<string, string> text)
 
     public string Instruction(DailyReviewStep step, string language) => step.Kind switch
     {
-        DailyReviewStepKind.Meaning or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning => this["DailyReview_AskMeaning"],
+        DailyReviewStepKind.Meaning or DailyReviewStepKind.MixMeaning => this["DailyReview_AskMeaning"],
+        // The choices are dictionary meanings: 골랐어요 is a form of "to choose" and means "chose".
+        DailyReviewStepKind.MeaningForm => this["DailyReview_AskFormOf"],
         DailyReviewStepKind.Recall => Format("DailyReview_AskRecall", language),
         DailyReviewStepKind.MixWord => this["DailyReview_AskWord"],
         DailyReviewStepKind.WhatChanged => Format("DailyReview_AskWhatChanged", step.Word),

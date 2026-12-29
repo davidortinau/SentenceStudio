@@ -242,6 +242,8 @@ public sealed class DailyReviewRunnerTests
         using var _ = new CultureScope("en");
         var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
         var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        text.Instruction(new() { Kind = DailyReviewStepKind.Meaning, Prompt = "고르다" }, "Korean").Should().Be("What does this mean?");
+        text.Instruction(new() { Kind = DailyReviewStepKind.MeaningForm, Prompt = "골랐어요" }, "Korean").Should().Be("Which word is this a form of?");
         text.PickTitle(new() { ReturningCount = 3 }).Should().Be("Then: 1 new word to work on");
         text.PickTitle(new()).Should().Be("1 word to work on", "it comes first when nothing returns");
         text.Hint(new() { Kind = DailyReviewStepKind.Recall, PickedOn = "2030-03-09" }).Should().Be("You worked on this word on March 9.");

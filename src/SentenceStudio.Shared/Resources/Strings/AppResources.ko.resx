@@ -8904,4 +8904,7 @@
   <data name="DailyReview_ReturningFrom" xml:space="preserve">
     <value>{0}에 연습한 단어예요.</value>
   </data>
+  <data name="DailyReview_AskFormOf" xml:space="preserve">
+    <value>어느 단어의 활용형이에요?</value>
+  </data>
 </root>
