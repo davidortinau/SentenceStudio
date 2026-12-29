@@ -121,8 +121,11 @@ public sealed record DailyReviewDay(
     public bool Finished => Session is { Finished: true };
 
     /// <summary>Words coming back that are still to be visited today.</summary>
-    public int ReturningCount => Finished ? 0 : Material.Returning.Length;
-    public bool HasPick => !Finished && Material.HasPlannedPick;
+    public int ReturningCount => Finished ? 0 : Material.Returning.Count(word => !IsSettled(word.WordId));
+    public bool HasPick => !Finished && (Session is { Started: true } begun
+        ? begun.PickWordId is { } pick && !IsSettled(pick) : Material.HasPlannedPick);
+
+    private bool IsSettled(string wordId) => Session?.Outcomes.Any(outcome => outcome.WordId == wordId) == true;
 
     /// <summary>Today's plan is done and there are misses to look at once more; "Not today" and a finished pass end it.</summary>
     public bool OffersQuickPass => PlanFinished && Material.TodaysMisses.Length > 0 && QuickPass is not { Finished: true };
