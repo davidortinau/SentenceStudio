@@ -515,6 +515,21 @@ public sealed class DailyReviewPageTests
         _help.Sentences.Should().Equal($"{word} 좋아요");
     }
 
+    [Fact]
+    public async Task WhatIsTyped_IsNeverWrittenBackIntoTheField_WhichWouldBreakTheSyllableBeingComposed()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        fixture.Renderer.WrittenValues.Clear();
+
+        foreach (var text in new[] { "ㅇ", "이", "익" })
+            await fixture.Renderer.TypeIntoAsync(id, "daily-review-input", text);
+
+        fixture.Renderer.WrittenValues.Should().BeEmpty("the field holds what was typed");
+        Runner(page).Session!.Answer.Draft.Should().Be("익");
+    }
+
     // ---- The finish -------------------------------------------------------------------------------
 
     [Fact]

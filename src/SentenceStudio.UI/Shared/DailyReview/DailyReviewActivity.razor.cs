@@ -567,19 +567,19 @@ public sealed partial class DailyReviewActivity
     // keyboard by itself (TypingLine).
     private async Task FocusAsync()
     {
-        var target = phase != Phase.Ready || !State.Started ? null
-            : isResuming ? "resume"
+        var target = phase != Phase.Ready ? null
+            : IsAtStart ? "start"
             : State.Finished ? $"finish|{finish is not null}"
             : Types ? $"{Step!.Id}|field"
             : IsAnswered ? $"{Step!.Id}|next" : $"{Step!.Id}|{isSwapping}";
         if (target == focusedFor || leaving)
             return;
         focusedFor = target;
-        if (target is null || isResuming || Types)
+        if (target is null || !IsAtStart && Types)
             return;
         try
         {
-            if (!State.Finished && IsAnswered)
+            if (!IsAtStart && !State.Finished && IsAnswered)
                 await next.FocusAsync(preventScroll: true);
             else
             {

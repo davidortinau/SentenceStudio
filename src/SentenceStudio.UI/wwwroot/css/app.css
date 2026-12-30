@@ -2670,7 +2670,9 @@ main.main-content:has(.matching-page-wrapper) {
    page-header 1030 | bootstrap modal ~1055 | scene gallery 1060/1070
    coach backdrop 1062 | coach panel 1064 | toasts 1080/1090 | quiz fullscreen 1100
    The coach sits below toasts on purpose — coach outcomes must never be toasts. */
-.modal.coach-modal { z-index: 1064; }
+.modal.coach-modal,
+/* Every dialog of CoachDialog is over the backdrop that this class lifts. */
+body.coach-open .modal.show { z-index: 1064; }
 body.coach-open .modal-backdrop { z-index: 1062; }
 
 .modal.coach-modal .modal-dialog.coach-dialog {
@@ -4647,6 +4649,8 @@ body:has(.sam-fab) .shared-ingest-toast {
    follow its own width (cqi) and the learner's text size. */
 .daily-review {
     --dr-scale: var(--ss-font-scale, 1);
+    /* A Korean word is not broken between its syllables while it fits on a line. */
+    word-break: keep-all;
 }
 
 .daily-review-column {
@@ -4858,7 +4862,7 @@ body:has(.sam-fab) .shared-ingest-toast {
 @container (min-width: 35rem) {
     .word-squares-prompt { --wanted: 72px; }
     .word-squares-option { --wanted: 56px; }
-    .word-squares-form { --wanted: 48px; }
+    .word-squares-form { --wanted: 42px; }
     .word-squares-change { --wanted: 60px; }
     .word-squares-answer { --wanted: 116px; }
 }
@@ -4994,6 +4998,7 @@ textarea.typing-line-field {
 
 .daily-review-option {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     width: 100%;
@@ -5004,7 +5009,7 @@ textarea.typing-line-field {
     background-color: var(--ss-surface-elevated, var(--bs-body-bg));
     color: inherit;
     text-align: start;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 button.daily-review-option:hover {
@@ -5016,9 +5021,11 @@ button.daily-review-option:hover {
     box-shadow: inset 0 0 0 2px var(--ss-primary-text, var(--bs-primary));
 }
 
+/* The text goes under its word's squares when a whole word of it does not fit beside them. */
 .daily-review-option-text {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 1 1 4rem;
+    min-width: min-content;
+    max-width: 100%;
     font-size: calc(1.375rem * var(--dr-scale));
     font-weight: 600;
     line-height: 1.3;
@@ -5033,8 +5040,9 @@ button.daily-review-option:hover {
 .daily-review-option-lines {
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 1 4rem;
+    min-width: min-content;
+    max-width: 100%;
 }
 
 .daily-review-mark {
@@ -5068,6 +5076,12 @@ button.daily-review-option:hover {
     }
 
     .daily-review-mark-short { display: none; }
+}
+
+/* Six rows and what they say fit under the question. */
+.daily-review-forms .daily-review-option {
+    min-height: 46px;
+    padding-block: 1px;
 }
 
 /* ---- Why it changes ---- */

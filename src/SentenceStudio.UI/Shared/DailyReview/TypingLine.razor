@@ -10,14 +10,14 @@
         <textarea @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" rows="1"
                   lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
                   autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-                  @bind:get="Draft" @bind:set="value => DraftChanged.InvokeAsync(value)" @bind:event="oninput"></textarea>
+                  @bind:get="typed" @bind:set="TypedAsync" @bind:event="oninput"></textarea>
     }
     else
     {
         <input @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" type="text"
                lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
                autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-               @bind:get="Draft" @bind:set="value => DraftChanged.InvokeAsync(value)" @bind:event="oninput" />
+               @bind:get="typed" @bind:set="TypedAsync" @bind:event="oninput" />
     }
 </form>
 
@@ -40,8 +40,19 @@
     [Parameter] public string FocusKey { get; set; } = string.Empty;
 
     private ElementReference field;
+    private string? typed;
     private IJSObjectReference? module;
     private string? focusedFor;
+
+    protected override void OnParametersSet() => typed = Draft;
+
+    // Held here too: this is drawn once before the page hands the letter back, and writing the earlier
+    // text into the field then would break the syllable being composed.
+    private Task TypedAsync(string? value)
+    {
+        typed = value;
+        return DraftChanged.InvokeAsync(value);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
