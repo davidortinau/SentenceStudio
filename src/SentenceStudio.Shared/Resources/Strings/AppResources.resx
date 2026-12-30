@@ -9224,6 +9224,12 @@ For example: {0} ...</value>
   <data name="Conjugation_EmptyBody" xml:space="preserve">
     <value>Add Korean verbs or adjectives to your words, and their forms are practiced here.</value>
   </data>
+  <data name="Conjugation_NoRulesTitle" xml:space="preserve">
+    <value>Conjugation is only for Korean so far</value>
+  </data>
+  <data name="Conjugation_NoRulesBody" xml:space="preserve">
+    <value>Its questions are made from written rules for Korean verbs and adjectives. The other activities work with the language you are studying.</value>
+  </data>
   <data name="Conjugation_FinishBodyOne" xml:space="preserve">
     <value>You practiced the forms of 1 word.</value>
   </data>

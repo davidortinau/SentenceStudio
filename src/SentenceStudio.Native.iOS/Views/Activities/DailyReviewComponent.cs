@@ -187,15 +187,15 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
     /// <summary>Loading, nothing to review, and what cannot be opened.</summary>
     private (List<Element> Items, Element[] Buttons) Content(NativeDailyReviewState state, AppStyle style)
     {
-        var conjugation = state.Mode == DailyReviewMode.Conjugation;
+        var empty = _text.Empty(state.Mode == DailyReviewMode.Conjugation, state.Language);
         return state.Phase switch
         {
             NativePhase.Idle or NativePhase.Loading => ([.. ActivityParts.Loading(NativeDailyReviewAccess.Loading, AppController.Text("Common_Loading"), style)], []),
             NativePhase.Empty => (
             [
                 Title(state, style),
-                style.Text(NativeDailyReviewAccess.Empty, _text[conjugation ? "Conjugation_EmptyTitle" : "DailyReview_EmptyTitle"], TextRole.Title2, heading: true),
-                style.Text(NativeDailyReviewAccess.Empty + ".why", _text[conjugation ? "Conjugation_EmptyBody" : "DailyReview_EmptyBody"], TextRole.Body1, AppTextTone.Secondary),
+                style.Text(NativeDailyReviewAccess.Empty, empty.Title, TextRole.Title2, heading: true),
+                style.Text(NativeDailyReviewAccess.Empty + ".why", empty.Body, TextRole.Body1, AppTextTone.Secondary),
             ], [BackToStudy(style)]),
             _ => ([style.InlineMessage(NativeDailyReviewAccess.Error, AppController.Text(state.ErrorKey ?? NativeText.UnexpectedError), NativeMessageKind.Error, AppController.Text)],
                 state.Phase == NativePhase.Error

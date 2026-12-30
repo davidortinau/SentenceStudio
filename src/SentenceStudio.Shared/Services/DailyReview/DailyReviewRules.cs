@@ -1,3 +1,4 @@
+using SentenceStudio.Data;
 using System.Collections.Immutable;
 using System.Globalization;
 using SentenceStudio.Shared.Models;
@@ -13,6 +14,9 @@ public sealed record DailyReviewMiss(string WordId, int Count, DateTime LastAt);
 /// </summary>
 public static class DailyReviewRules
 {
+    /// <summary>Whether a language has written form rules, which the form steps and Conjugation are made of.</summary>
+    public static bool HasForms(string? language) => TargetLanguageScope.Matches(language, "Korean");
+
     /// <summary>The planned pick and the two words that can be swapped in or added.</summary>
     public const int CandidateCount = 3;
 

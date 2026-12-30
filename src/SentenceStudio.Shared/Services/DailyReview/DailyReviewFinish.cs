@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SentenceStudio.Services.DailyReview;
 
@@ -251,7 +252,7 @@ public static class DailyReviewFinishing
 /// session's facts: feedback and encouragement. <see cref="Read"/> refuses lines that claim more than
 /// happened. They never explain grammar; <see cref="DailyReviewFinish.Next"/> does.
 /// </summary>
-public static class DailyReviewNotes
+public static partial class DailyReviewNotes
 {
     public const int Longest = 320;
 
@@ -261,6 +262,23 @@ public static class DailyReviewNotes
     // Said of an answer put right; false when none was.
     private static readonly string[] Righted = ["fixed", "fixing", "corrected", "caught", "catching", "바로잡", "고쳤", "고쳐", "고친"];
 
+    private const string KoreanExamples = """
+        You wrote 드러요 first, then got 들어요 on your own a few minutes later.
+        Catching your own slip like that is how it starts to stick.
+
+        도와요 came out right even though 돕다 gave you trouble at first.
+        That's the hard form of it, so tomorrow's review starts from a good place.
+        """;
+
+    // Without words of the language: one would be copied into the note.
+    private const string OtherExamples = """
+        You were one letter off the first time, then wrote it right on your own a few minutes later.
+        Catching your own slip like that is how it starts to stick.
+
+        You used it in a sentence about your own week, even though it gave you trouble at first.
+        That's the hard part of it, so tomorrow's review starts from a good place.
+        """;
+
     public static string Prompt(string facts, string targetLanguage, string noteLanguage) =>
         $"""
         You are a warm, exact {targetLanguage} tutor. A learner just finished a short review and reads your note on the last screen. Write it in {noteLanguage}{(noteLanguage == "Korean" ? ", in the polite 해요 style" : ", speaking to them as \"you\"")}.
@@ -269,14 +287,10 @@ public static class DailyReviewNotes
         Line 1: one sentence, 20 words at most, about the most telling thing they did, quoting their own answer. If something was missed and later answered right, that; else the best thing they got right; if nothing went right, what was close about their answer, kindly.
         Line 2: one sentence, 14 words at most, of encouragement that follows from line 1. Not general praise.
 
-        Never explain grammar, spelling rules or how a word changes: the screen explains that itself. Do not repeat the large text. Quote {targetLanguage} only as written in the facts. Say something was fixed or corrected only when the facts show a wrong answer and later a right one for it. Never say or suggest a word is learned, mastered or perfect. Say nothing about speed, scores or streaks. Sound like a person: plain words, no lists, no markdown, no emoji.
+        {(DailyReviewRules.HasForms(targetLanguage) ? string.Empty : $"Put every {targetLanguage} word in double quotation marks.\n")}Never explain grammar, spelling rules or how a word changes: the screen explains that itself. Do not repeat the large text. Quote {targetLanguage} only as written in the facts. Say something was fixed or corrected only when the facts show a wrong answer and later a right one for it. Never say or suggest a word is learned, mastered or perfect. Say nothing about speed, scores or streaks. Sound like a person: plain words, no lists, no markdown, no emoji.
 
         Examples of the tone:
-        You wrote 드러요 first, then got 들어요 on your own a few minutes later.
-        Catching your own slip like that is how it starts to stick.
-
-        도와요 came out right even though 돕다 gave you trouble at first.
-        That's the hard form of it, so tomorrow's review starts from a good place.
+        {(DailyReviewRules.HasForms(targetLanguage) ? KoreanExamples : OtherExamples)}
 
         Facts:
         {facts}
@@ -284,9 +298,9 @@ public static class DailyReviewNotes
 
     /// <summary>
     /// The lines, or null when they are too long, claim what did not happen or nobody can know yet, or
-    /// name Korean that is not in the facts.
+    /// name words of the language being learned that are not in the facts.
     /// </summary>
-    public static string? Read(string? answer, DailyReviewFinish finish, bool noteIsKorean)
+    public static string? Read(string? answer, DailyReviewFinish finish, bool noteIsKorean, string targetLanguage = "Korean")
     {
         var note = string.Join(" ", (answer ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim('*', '`', ' ');
         if (note.Length is < 20 or > Longest || note.Contains("**", StringComparison.Ordinal) || note.Any(c => c is '#' or '{' or '<' or 'ㅡ' or 'ㄹ' or 'ㅂ' or 'ㄷ' or 'ㅅ')
@@ -295,9 +309,43 @@ public static class DailyReviewNotes
         // Asked for in Korean, an answer in English is none.
         if (noteIsKorean && note.Count(c => c is >= '가' and <= '힣') < note.Count(char.IsAsciiLetter))
             return null;
+        if (!DailyReviewRules.HasForms(targetLanguage) && !NamesOnlyFacts(note, finish.Facts, noteIsKorean, targetLanguage))
+            return null;
         // Lines in Korean are Korean throughout, so there only what they quote can be checked.
         return (noteIsKorean ? Quoted(note) : Hangul(note)).All(word => finish.Facts.Contains(word, StringComparison.Ordinal)) ? note : null;
     }
+
+    /// <summary>
+    /// For a language in letters the note itself can be written in: what is quoted, and any word that
+    /// looks foreign to the note (a capital inside a sentence, a letter English lacks), is in the facts.
+    /// In a Korean note every such word is.
+    /// </summary>
+    private static bool NamesOnlyFacts(string note, string facts, bool noteIsKorean, string targetLanguage)
+    {
+        var known = Spelled().Matches(facts).Select(word => word.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        known.UnionWith([targetLanguage, "I", "Sam", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
+        return InQuotes().Matches(note).SelectMany(quote => Spelled().Matches(quote.Value)).All(IsKnown)
+            && Spelled().Matches(note).Where(word => noteIsKorean
+                    || word.Value.Any(letter => letter > '\u007f') || char.IsUpper(word.Value[0]) && !StartsSentence(note, word.Index))
+                .All(IsKnown);
+
+        // Chinese and Japanese have no spaces, so there a run of letters is looked for as it is.
+        bool IsKnown(Match word) => known.Contains(word.Value) || word.Value[0] > '\u2e7f' && facts.Contains(word.Value, StringComparison.Ordinal);
+    }
+
+    private static bool StartsSentence(string note, int at)
+    {
+        var before = note[..at].TrimEnd(' ', '"', '“', '„', '\'', '‘');
+        return before.Length == 0 || before[^1] is '.' or '!' or '?' or ':';
+    }
+
+    // Not Hangul: a Korean note writes its particles onto the word (Hund라고).
+    [GeneratedRegex(@"[\p{L}-[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]]+")]
+    private static partial Regex Spelled();
+
+    // An apostrophe inside a word (you're) opens no quotation.
+    [GeneratedRegex("[\"“„«][^\"“”„«»]*[\"”“»]|(?<!\\w)['‘‚][^'’‘]+['’‘](?!\\w)")]
+    private static partial Regex InQuotes();
 
     private static bool Says(string note, string[] words) => words.Any(word => note.Contains(word, StringComparison.OrdinalIgnoreCase));
 

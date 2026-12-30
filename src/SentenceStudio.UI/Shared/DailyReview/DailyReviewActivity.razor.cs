@@ -90,6 +90,8 @@ public sealed partial class DailyReviewActivity
     private string? focusedFor;
 
     private bool IsConjugation => Mode == DailyReviewMode.Conjugation;
+    private (string Title, string Body) Empty => Text.Empty(IsConjugation, runner?.Day?.Material.Language);
+
     private string TitleKey => IsConjugation ? "Activity_Conjugation" : "Activity_DailyReview";
     private DailyReviewText Text => text ??= new(key => Localize[key]);
     private DailyReviewState State => runner!.Session!.State;

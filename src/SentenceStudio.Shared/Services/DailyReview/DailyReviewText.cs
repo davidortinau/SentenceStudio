@@ -182,6 +182,16 @@ public sealed class DailyReviewText(Func<string, string> text)
         return compared is null || compared.Correct.Take(changes).Any(cell => cell.Differs) ? WhatChanged(step) : null;
     }
 
+    /// <summary>What the page of Conjugation or Daily Review says with nothing to ask.</summary>
+    public (string Title, string Body) Empty(bool conjugation, string? language) =>
+        !conjugation ? (this["DailyReview_EmptyTitle"], this["DailyReview_EmptyBody"])
+        : string.IsNullOrEmpty(language) || DailyReviewRules.HasForms(language) ? (this["Conjugation_EmptyTitle"], this["Conjugation_EmptyBody"])
+        : (this["Conjugation_NoRulesTitle"], this["Conjugation_NoRulesBody"]);
+
+    /// <summary>A right answer not written as the word is ("Hund", "Fahrad"). A Korean one can be another polite form.</summary>
+    private static bool ShowsFullForm(DailyReviewStep step, DailyReviewAnswerState answer) =>
+        !step.Word.Any(DailyReviewSentenceGrade.IsHangul) && AnswerComparison.Of(answer.Input, step.Answers[0]).Differences > 0;
+
     /// <summary>What to say about the answer on screen; null while there is none.</summary>
     public DailyReviewFeedback? Feedback(DailyReviewStep step, DailyReviewAnswerState answer)
     {
@@ -203,6 +213,7 @@ public sealed class DailyReviewText(Func<string, string> text)
                 {
                     DailyReviewStepKind.Sentence => new(Format("DailyReview_UsedWord", step.Word), answer.Feedback, true, Example("DailyReview_Better")),
                     DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotAll"], null, true),
+                    DailyReviewStepKind.Recall when !answer.Overridden && ShowsFullForm(step, answer) => new(Format("NativeVocabQuiz_FuzzyFeedback", step.Answers[0]), meaning, true),
                     _ => new(this[answer.Overridden ? "DailyReview_MarkedCorrect" : "DailyReview_Correct"], meaning, true),
                 };
         }

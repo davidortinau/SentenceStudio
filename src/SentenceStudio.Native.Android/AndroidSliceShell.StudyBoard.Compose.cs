@@ -801,7 +801,7 @@ internal sealed partial class AndroidSliceShell
             content.Add(StatusAlert(Localize(launchError), palette, automationId: key + ".launch-error"));
         var guidedContent = state.Phase == NativePhase.Ready
             ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
-        var tiles = NativeStudyBoard.Visible(_studyFilter, focus, marks);
+        var tiles = NativeStudyBoard.Visible(_studyFilter, focus, marks, state.TargetLanguage);
         // Alone across one of a foldable's halves, or beside the focus column on a wide window.
         var columns = aloneWidth is { } alone
             ? NativeAdaptiveLayout.StudyTileColumns(alone, WindowFontScale, besideFocus: false)

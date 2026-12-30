@@ -112,9 +112,9 @@ public static class NativeStudyBoard
 
     /// <summary>The tiles a filter keeps, in their fixed order.</summary>
     public static ImmutableArray<NativeStudyTile> Visible(
-        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks)
+        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks, string? language)
     {
-        var kept = StudyBoardRules.Visible((StudyActivityFilter)filter, Focus(focus), marks.Keys);
+        var kept = StudyBoardRules.Visible((StudyActivityFilter)filter, Focus(focus), marks.Keys, language);
         return [.. Tiles.Where(tile => kept.Any(shared => shared.Route == tile.Route))];
     }
 

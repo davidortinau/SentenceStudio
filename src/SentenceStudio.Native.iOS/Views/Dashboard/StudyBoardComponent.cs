@@ -980,7 +980,7 @@ internal static class StudyBoardComponent
         };
         if (controller.GuidedLaunchErrorKey is { } launchError)
             children.Add(style.Alert(key + ".launch-error", Text(launchError), NativeMessageKind.Warning, compact: true));
-        var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks);
+        var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks, state.TargetLanguage);
         children.Add(new VGrid(key + ".grid")
         {
             Columns = Columns(style),

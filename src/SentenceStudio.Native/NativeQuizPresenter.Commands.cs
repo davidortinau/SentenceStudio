@@ -515,7 +515,7 @@ public sealed partial class NativeQuizPresenter
             try
             {
                 grade = await grader.EvaluateAsync(
-                    _launch.UserId, _mode, answer, expected, cancellationToken)
+                    _launch.UserId, _mode, answer, expected, cancellationToken, AnswerLanguage, OtherTargetWords(word))
                     ?? throw new InvalidOperationException("Quiz grader returned no verdict.");
             }
             catch (NotSupportedException ex)
@@ -818,7 +818,7 @@ public sealed partial class NativeQuizPresenter
                 {
                     matches = (await grader.EvaluateAsync(
                         _launch.UserId, "Text", answer, _pending.ExpectedAnswer,
-                        cancellationToken))?.IsCorrect == true;
+                        cancellationToken, AnswerLanguage))?.IsCorrect == true;
                 }
                 catch (NotSupportedException ex)
                 {

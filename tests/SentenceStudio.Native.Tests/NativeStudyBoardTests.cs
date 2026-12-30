@@ -111,14 +111,19 @@ public sealed class NativeStudyBoardTests
             Card("a", PlanActivityType.Writing, 10),
             Card("b", PlanActivityType.VocabularyReview, 10)]);
 
-        var plan = NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.TodaysPlan, marks);
+        var plan = NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.TodaysPlan, marks, "Korean");
         // Fixed tile order, not the plan's order.
         Assert.Equal(["vocab-quiz", "writing"], plan.Select(tile => tile.Route));
         Assert.Equal(["conjugation", "cloze", "translation", "how-do-you-say", "word-association"],
-            NativeStudyBoard.Visible(NativeStudyFilter.Build, NativeDashboardMode.TodaysPlan, marks).Select(tile => tile.Route));
+            NativeStudyBoard.Visible(NativeStudyFilter.Build, NativeDashboardMode.TodaysPlan, marks, "Korean").Select(tile => tile.Route));
         // Today's plan is not a filter in Self study: it reads as All there.
         Assert.DoesNotContain(NativeStudyFilter.TodaysPlan, NativeStudyBoard.Filters(NativeDashboardMode.ChooseOwn));
-        Assert.Equal(17, NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.ChooseOwn, marks).Length);
+        Assert.Equal(17, NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.ChooseOwn, marks, "Korean").Length);
+        // Only Korean has the rules Conjugation asks about; an unknown language hides nothing.
+        var german = NativeStudyBoard.Visible(NativeStudyFilter.All, NativeDashboardMode.ChooseOwn, marks, "German");
+        Assert.Equal(16, german.Length);
+        Assert.DoesNotContain(german, tile => tile.Route == "conjugation");
+        Assert.Equal(17, NativeStudyBoard.Visible(NativeStudyFilter.All, NativeDashboardMode.ChooseOwn, marks, null).Length);
     }
 
     [Fact]

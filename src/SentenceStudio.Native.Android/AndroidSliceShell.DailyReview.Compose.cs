@@ -199,10 +199,10 @@ internal sealed partial class AndroidSliceShell
             case NativePhase.Idle or NativePhase.Loading:
                 return Plain([StudyLoading(NativeDailyReviewAccess.Loading, palette)], []);
             case NativePhase.Empty:
-                var key = state.Mode == DailyReviewMode.Conjugation ? "Conjugation_Empty" : "DailyReview_Empty";
-                var title = DailyReviewSized(NativeDailyReviewAccess.Empty, DailyReviewWords[key + "Title"], 22, palette.Text, FontWeight.SemiBold);
+                var empty = DailyReviewWords.Empty(state.Mode == DailyReviewMode.Conjugation, state.Language);
+                var title = DailyReviewSized(NativeDailyReviewAccess.Empty, empty.Title, 22, palette.Text, FontWeight.SemiBold);
                 title.Modifier = Modifier.TestTag(NativeDailyReviewAccess.Empty).Semantics(semantics => semantics.Heading());
-                return Plain([title, DailyReviewSmall(NativeDailyReviewAccess.Empty + ".why", DailyReviewWords[key + "Body"], palette)],
+                return Plain([title, DailyReviewSmall(NativeDailyReviewAccess.Empty + ".why", empty.Body, palette)],
                     [DailyReviewBackToStudy()]);
             case NativePhase.Ready when state.Review is { } review:
                 if (state.Start is { } start)

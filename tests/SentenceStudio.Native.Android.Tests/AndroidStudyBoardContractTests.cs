@@ -139,7 +139,7 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Equal(17, NativeStudyBoard.Tiles.Length);
         var card = SourceSlice.Between(Source(Board), "private ComposableNode StudyActivitiesCard(",
             "private static string FilterTitle(");
-        Assert.Contains("NativeStudyBoard.Visible(_studyFilter, focus, marks)", card);
+        Assert.Contains("NativeStudyBoard.Visible(_studyFilter, focus, marks, state.TargetLanguage)", card);
         Assert.Contains("NativeStudyBoard.Marks(state.Cards)", card);
         Assert.Contains("NativeStudyBoard.RemainingMinutes(state.Cards)", card);
         Assert.Contains("\"Study_PlanComplete\"", card);

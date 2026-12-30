@@ -48,7 +48,7 @@
     }
     @{ var marks = Marks; }
     <ul class="study-tiles list-unstyled mb-0">
-        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys))
+        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys, Language))
         {
             marks.TryGetValue(tile.Route, out var mark);
             var available = StudyBoardRules.IsAvailable(tile, Focus, mark is not null, PlanHasContent, SelfStudyHasChoice);
@@ -83,6 +83,9 @@
 
 @code {
     [Parameter] public StudyFocus Focus { get; set; }
+
+    /// <summary>The language being studied; null until it is known.</summary>
+    [Parameter] public string? Language { get; set; }
 
     /// <summary>Today's plan steps; empty without a plan.</summary>
     [Parameter] public IReadOnlyList<StudyPlanStep> Steps { get; set; } = [];

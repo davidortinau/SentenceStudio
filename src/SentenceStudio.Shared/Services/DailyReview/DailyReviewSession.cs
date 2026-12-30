@@ -167,7 +167,7 @@ public sealed class DailyReviewSession
         if (Current is not { Kind: DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm } step
             || string.IsNullOrWhiteSpace(input))
             return false;
-        var right = IsRight(step, input);
+        var right = IsRight(step, input, again: Answer.Verdict != DailyReviewVerdict.None);
         if (Answer.Verdict == DailyReviewVerdict.None)
         {
             Judge(right, input.Trim(), [], responseTimeMs, nowUtc);
@@ -353,10 +353,13 @@ public sealed class DailyReviewSession
         or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning or DailyReviewStepKind.MixWord;
 
     /// <summary>A word is graded as the quiz grades it; a form has to be exact.</summary>
-    private static bool IsRight(DailyReviewStep step, string input) => step.Kind == DailyReviewStepKind.TypeForm
+    private bool IsRight(DailyReviewStep step, string input, bool again) => step.Kind == DailyReviewStepKind.TypeForm
         ? step.Answers.Any(answer => Bare(answer) == Bare(input))
         : step.Answers.Any(answer => Bare(answer) == Bare(input))
-            || VocabQuizSourcePolicy.EvaluateAnswer("Text", input, step.Answers[0]).IsCorrect;
+            || VocabQuizSourcePolicy.EvaluateAnswer("Text", input, step.Answers[0], _material.Language,
+                _material.Pool.Where(word => word.WordId != step.WordId).Select(word => word.Target)) is { IsCorrect: true } graded
+                // Typed again after a miss, a German word needs its article: that may be what was missed.
+                && (!again || graded.CompleteForm is null || !GermanAnswerMatcher.Applies(_material.Language));
 
     private static string Bare(string text) =>
         string.Concat(text.Normalize(NormalizationForm.FormC).Where(char.IsLetterOrDigit)).ToLowerInvariant();

@@ -22,6 +22,9 @@ public static class VocabQuizSentenceUsagePolicy
         GradeResponse? grade, VocabularyWord word)
     {
         var candidates = TargetTermCandidates(word.TargetLanguageTerm);
+        // "der Hund" is analyzed as "Hund", and "sich freuen" often as "freuen".
+        if (GermanAnswerMatcher.Applies(word.Language))
+            candidates = [.. candidates.Concat(candidates.Select(GermanAnswerMatcher.WithoutArticle)).Distinct(StringComparer.Ordinal)];
         if (grade?.VocabularyAnalysis?.Any() != true || candidates.Count == 0)
             return null;
 
@@ -130,7 +133,7 @@ public static class VocabQuizSentenceUsagePolicy
                 return true;
         }
 
-        return false;
+        return GermanAnswerMatcher.Applies(targetLanguage) && GermanSplitVerb.IsUsed(text, targetTerm, form);
     }
 
     private static bool IsHangul(char value) =>

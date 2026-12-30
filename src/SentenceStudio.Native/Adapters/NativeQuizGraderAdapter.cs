@@ -11,10 +11,11 @@ public sealed class NativeQuizGraderAdapter(
 {
     public Task<FuzzyMatchResult> EvaluateAsync(
         string userId, string mode, string answer, string expectedAnswer,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? answerLanguage = null, IEnumerable<string>? otherWords = null)
     {
         NativeQuizOwnerGuard.RequireActiveOwner(userId, scope, preferences, cancellationToken);
-        var result = VocabQuizSourcePolicy.EvaluateAnswer(mode, answer, expectedAnswer);
+        var result = VocabQuizSourcePolicy.EvaluateAnswer(mode, answer, expectedAnswer, answerLanguage, otherWords);
         NativeQuizOwnerGuard.RequireActiveOwner(userId, scope, preferences, cancellationToken);
         return Task.FromResult(result);
     }

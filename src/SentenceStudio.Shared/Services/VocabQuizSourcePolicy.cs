@@ -106,8 +106,11 @@ public static class VocabQuizSourcePolicy
         return options;
     }
 
+    /// <param name="answerLanguage">The language typed in when it is the one being learned; null otherwise.</param>
+    /// <param name="otherWords">Other words the learner has in that language, which are never a slip.</param>
     public static FuzzyMatchResult EvaluateAnswer(
-        string mode, string answer, string expectedAnswer)
+        string mode, string answer, string expectedAnswer, string? answerLanguage = null,
+        IEnumerable<string>? otherWords = null)
     {
         if (mode is not ("Text" or "MultipleChoice"))
             throw new NotSupportedException(
@@ -121,7 +124,9 @@ public static class VocabQuizSourcePolicy
         return mode switch
         {
             "Text" => answer.Any(char.IsLetterOrDigit)
-                ? FuzzyMatcher.Evaluate(answer, expectedAnswer)
+                ? GermanAnswerMatcher.Applies(answerLanguage)
+                    ? GermanAnswerMatcher.Evaluate(answer, expectedAnswer, otherWords)
+                    : FuzzyMatcher.Evaluate(answer, expectedAnswer)
                 : new FuzzyMatchResult(),
             "MultipleChoice" => GradeMultipleChoice(answer, expectedAnswer),
             _ => throw new NotSupportedException("Unsupported quiz mode.")

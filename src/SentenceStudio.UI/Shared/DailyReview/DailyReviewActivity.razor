@@ -52,8 +52,8 @@
             break;
         case Phase.Empty:
             <div class="daily-review-column">
-                <h2 class="ss-title2" data-testid="daily-review-empty">@Localize[IsConjugation ? "Conjugation_EmptyTitle" : "DailyReview_EmptyTitle"]</h2>
-                <p class="text-secondary-ss">@Localize[IsConjugation ? "Conjugation_EmptyBody" : "DailyReview_EmptyBody"]</p>
+                <h2 class="ss-title2" data-testid="daily-review-empty">@Empty.Title</h2>
+                <p class="text-secondary-ss">@Empty.Body</p>
             </div>
             break;
         case Phase.Ready when IsAtStart:

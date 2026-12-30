@@ -5368,6 +5368,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Its questions are made from written rules for Korean verbs and adjectives. The other activities work with the language you are studying..
+        /// </summary>
+        internal static string Conjugation_NoRulesBody {
+            get {
+                return ResourceManager.GetString("Conjugation_NoRulesBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Conjugation is only for Korean so far.
+        /// </summary>
+        internal static string Conjugation_NoRulesTitle {
+            get {
+                return ResourceManager.GetString("Conjugation_NoRulesTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Conversation.
         /// </summary>
         internal static string Conversation {

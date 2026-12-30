@@ -250,7 +250,8 @@ internal sealed class ScratchQuizGrader : INativeQuizGrader
 {
     public Task<FuzzyMatchResult> EvaluateAsync(
         string userId, string mode, string answer,
-        string expectedAnswer, CancellationToken cancellationToken) =>
+        string expectedAnswer, CancellationToken cancellationToken,
+        string? answerLanguage = null, IEnumerable<string>? otherWords = null) =>
         Task.FromResult(mode switch
         {
             "Text" => FuzzyMatcher.Evaluate(answer, expectedAnswer),

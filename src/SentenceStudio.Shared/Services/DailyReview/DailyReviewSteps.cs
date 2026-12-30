@@ -241,7 +241,7 @@ internal static class DailyReviewSteps
     internal static KoreanPredicate? Read(DailyReviewMaterial material, DailyReviewWordInfo word) => Read(material.Language, word);
 
     private static KoreanPredicate? Read(string language, DailyReviewWordInfo word) =>
-        string.Equals(TargetLanguageScope.Normalize(language), "Korean", StringComparison.OrdinalIgnoreCase)
+        DailyReviewRules.HasForms(language)
             ? KoreanFormRules.Read(word.Target, word.Lemma, word.PartOfSpeech, word.Meaning) : null;
 
     private static bool SameKind(DailyReviewWordInfo word, DailyReviewWordInfo other) =>

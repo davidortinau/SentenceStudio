@@ -46,7 +46,21 @@ the word. Say it: spoken imitation of a heard model.
 - Nothing returning is named before it is recalled. The start screen, the tile, the Guided line and
   their accessible names give counts only.
 - Conjugation with no Korean verb or adjective it is sure of says so. Languages other than Korean
-  have no form rules, so Daily Review there has no form steps and Conjugation shows its empty state.
+  have no form rules (`DailyReviewRules.HasForms`), so Daily Review there has no form steps, Study has no
+  Conjugation tile, and the page, opened some other way, says that it is only for Korean so far.
+
+### Languages other than Korean
+
+The Korean review is not simplified for the others: what they lack is left out for them only. German has
+its own grading of a typed word, in Daily Review and in the Vocabulary Quiz (`GermanAnswerMatcher`):
+
+- Misses: the wrong article, an article alone, a changed ending, a lost umlaut, another word (sehen for gehen).
+- Right, with the full form shown: a missing article, ae/oe/ue/ss for ä/ö/ü/ß, and one slip that leaves the word
+  recognizable (Fahrad). A slip that makes another word the learner has, or a common look-alike, is a miss.
+- After a miss in Daily Review the word is typed again with its article.
+
+A sentence with a verb that comes apart ("Ich stehe um sieben auf") uses the verb (`GermanSplitVerb`). Still
+to be designed for German: articles and plurals, principal parts, and separable verbs as steps of their own.
 
 ## 5. Answer leakage
 
@@ -70,7 +84,7 @@ the word. Say it: spoken imitation of a heard model.
 - The finish names what this session's answers show (`DailyReviewFinishing`). What to do next is always the rules'
   own words. Up to two lines of feedback and encouragement are written by AI from the facts; they never explain grammar,
   and `DailyReviewNotes.Read` refuses lines that claim a correction that did not happen, that a word is learned, or that
-  name Korean that is not in the facts. Without usable lines the rules' own stand.
+  name words of the language that are not in the facts. Without usable lines the rules' own stand.
 - Time is said only for one word against its own last time, both right, and at least 20 percent faster. There is no
   praise for finishing quickly.
 

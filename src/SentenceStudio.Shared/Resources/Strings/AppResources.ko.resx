@@ -8796,6 +8796,12 @@
   <data name="Conjugation_EmptyBody" xml:space="preserve">
     <value>단어에 한국어 동사나 형용사를 추가하면 여기서 활용형을 연습해요.</value>
   </data>
+  <data name="Conjugation_NoRulesTitle" xml:space="preserve">
+    <value>활용 연습은 아직 한국어만 있어요</value>
+  </data>
+  <data name="Conjugation_NoRulesBody" xml:space="preserve">
+    <value>활용 문제는 한국어 동사와 형용사의 규칙으로 만들어요. 다른 활동은 지금 공부하는 언어로 할 수 있어요.</value>
+  </data>
   <data name="Conjugation_FinishBodyOne" xml:space="preserve">
     <value>단어 1개의 활용형을 연습했어요.</value>
   </data>

@@ -61,9 +61,9 @@ public sealed class StudyBoardTests
         StudyBoardRules.RemainingMinutes(steps).Should().Be(23);
         StudyBoardRules.StepCount(steps).Should().Be((1, 4));
         StudyBoardRules.GuidedContent(steps).Should().BeEquivalentTo(new StudyGuidedContent(["r1"], ["Story"], "k1"));
-        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.Guided, marks.Keys)
+        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.Guided, marks.Keys, "Korean")
             .Select(tile => tile.Route).Should().Equal("vocab-quiz", "reading", "shadowing");
-        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.SelfStudy, marks.Keys)
+        StudyBoardRules.Visible(StudyActivityFilter.TodaysPlan, StudyFocus.SelfStudy, marks.Keys, "Korean")
             .Should().HaveCount(17, "Today's plan means nothing in Self study");
         StudyBoardRules.Filters(StudyFocus.SelfStudy).Should().NotContain(StudyActivityFilter.TodaysPlan);
     }

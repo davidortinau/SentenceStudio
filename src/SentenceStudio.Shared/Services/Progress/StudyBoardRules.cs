@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Plans;
 
 namespace SentenceStudio.Services.Progress;
@@ -238,10 +239,15 @@ public static class StudyBoardRules
 
     /// <summary>
     /// The tiles a filter keeps, in their fixed order. <paramref name="plannedRoutes"/> are the
-    /// routes today's plan marks (the keys of <see cref="Marks"/>).
+    /// routes today's plan marks (the keys of <see cref="Marks"/>). Conjugation is left out for a
+    /// <paramref name="language"/> without form rules, where it could only say so.
     /// </summary>
     public static ImmutableArray<StudyTile> Visible(
-        StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes) =>
+        StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes, string? language) =>
+        [.. Kept(filter, focus, plannedRoutes).Where(tile => tile.Route != ConjugationRoute
+            || string.IsNullOrWhiteSpace(language) || DailyReviewRules.HasForms(language))];
+
+    private static ImmutableArray<StudyTile> Kept(StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes) =>
         Effective(filter, focus) switch
         {
             StudyActivityFilter.All => Tiles,

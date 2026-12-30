@@ -137,7 +137,7 @@ else
                                  OnChoose="SelectRecentAsync" />
             </div>
             <div class="study-activities-column">
-                <StudyActivitiesCard Focus="focus" Steps="Steps" Filter="studyFilter"
+                <StudyActivitiesCard Focus="focus" Language="@(studied?.Language ?? AppState.CurrentUserProfile?.TargetLanguage)" Steps="Steps" Filter="studyFilter"
                                      PlanHasContent="@(!GuidedContent.IsEmpty)" SelfStudyHasChoice="SelfStudyHasChoice"
                                      DailyReviewLine="@ReviewText.Tile(dailyReview)"
                                      Busy="Busy" LaunchError="@launchError" OnFilter="SetFilter" OnLaunch="LaunchTileAsync" />

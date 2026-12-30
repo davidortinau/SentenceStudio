@@ -227,7 +227,7 @@ A word picked on day D returns on D+1, then 3 days after that visit, then 7 days
 
 | Step | Returning word | New pick | Built from |
 |---|---|---|---|
-| Recall or meaning | Yes, first and unaided | Yes | Quiz grading: `INativeQuizGrader`, `FuzzyMatcher` |
+| Recall or meaning | Yes, first and unaided | Yes | Quiz grading: `INativeQuizGrader`, `FuzzyMatcher`; `GermanAnswerMatcher` for German |
 | What changed, spot the forms, type a form | Only if a form was missed | Verbs and adjectives, when the first answers show the form is the trouble | New form rules (section 6) |
 | Say it | No | Yes | Record and play back |
 | Write a sentence | Yes | Yes | Quiz sentence grading: `INativeQuizSentenceGrader`, never `INativeQuizSentenceCommitter`, which scores |

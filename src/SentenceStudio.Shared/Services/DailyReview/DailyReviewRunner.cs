@@ -287,7 +287,7 @@ public sealed class DailyReviewRunner(
         {
             var written = DailyReviewNotes.Read(await help.WriteNoteAsync(owner,
                 DailyReviewNotes.Prompt(finish.Facts, Day.Material.Language, language), cancellationToken).ConfigureAwait(false),
-                finish, noteIsKorean: language == "Korean");
+                finish, noteIsKorean: language == "Korean", Day.Material.Language);
             return written ?? finish.Feedback;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)

@@ -521,7 +521,7 @@ public sealed class NativeDailyReviewPresenter(
         var session = _runner?.Session;
         if (day is null || session is null || session.State is { Started: false } && !day.Material.HasWork
             || session.State is { IsQuickPass: true, Steps.IsEmpty: true })
-            return Publish(new(NativePhase.Empty, Mode: _mode));
+            return Publish(new(NativePhase.Empty, Mode: _mode, Language: day?.Material.Language ?? string.Empty));
         var step = session.Current;
         if (step?.Id != _shownStep)
         {
