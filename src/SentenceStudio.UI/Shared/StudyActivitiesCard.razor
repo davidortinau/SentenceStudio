@@ -1,4 +1,4 @@
-@* The Activities card: the fifteen tiles in their fixed order, today's plan steps marked with a
+@* The Activities card: the tiles in their fixed order, today's plan steps marked with a
    numbered ring (its fill says how far the step is), the plan's time left, and the group filter.
    A tile starts its activity with the content of the focus in use. *@
 @inject BlazorLocalizationService Localize
@@ -48,7 +48,7 @@
     }
     @{ var marks = Marks; }
     <ul class="study-tiles list-unstyled mb-0">
-        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys))
+        @foreach (var tile in StudyBoardRules.Visible(Filter, Focus, marks.Keys, Language))
         {
             marks.TryGetValue(tile.Route, out var mark);
             var available = StudyBoardRules.IsAvailable(tile, Focus, mark is not null, PlanHasContent, SelfStudyHasChoice);
@@ -63,13 +63,17 @@
                         <i class="bi @StudyBoardText.Icon(tile.Route) study-tile-icon" aria-hidden="true"></i>
                         @if (mark is not null)
                         {
-                            <StudyRing Fraction="mark.Fraction" Text="@mark.Number.ToString(Localize.Culture)" TestId="@($"study-tile-{tile.Route}-ring")" />
+                            <StudyRing Fraction="mark.Fraction" Text="@mark.Number.ToString(Localize.Culture)" Extra="mark.IsExtra" TestId="@($"study-tile-{tile.Route}-ring")" />
                         }
                     </span>
                     <span class="study-tile-title @(mark is null ? "" : "fw-semibold")">@name</span>
                     @if (mark is { IsDone: false })
                     {
                         <span class="small text-secondary-ss" data-testid="@($"study-tile-{tile.Route}-minutes")">@string.Format(Localize["Study_Minutes"], mark.Step.EstimatedMinutes)</span>
+                    }
+                    @if (LineOf(tile) is { } line)
+                    {
+                        <span class="small text-secondary-ss" data-testid="@($"study-tile-{tile.Route}-line")">@line</span>
                     }
                 </button>
             </li>
@@ -79,6 +83,9 @@
 
 @code {
     [Parameter] public StudyFocus Focus { get; set; }
+
+    /// <summary>The language being studied; null until it is known.</summary>
+    [Parameter] public string? Language { get; set; }
 
     /// <summary>Today's plan steps; empty without a plan.</summary>
     [Parameter] public IReadOnlyList<StudyPlanStep> Steps { get; set; } = [];
@@ -92,6 +99,9 @@
     [Parameter] public bool SelfStudyHasChoice { get; set; }
 
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Daily Review's own line: how many words come back, never which.</summary>
+    [Parameter] public string? DailyReviewLine { get; set; }
 
     /// <summary>Why the last tile did not start, until the next tap.</summary>
     [Parameter] public string? LaunchError { get; set; }
@@ -110,19 +120,25 @@
 
     private bool FilterOn => Current != StudyActivityFilter.All;
 
-    // The name, then the step ("Step 2 of 4, 50% done") with Next, Resume or Done, then
-    // "unavailable" for a Self study tile with nothing chosen.
+    private string? LineOf(StudyTile tile) => tile.Route == StudyBoardRules.DailyReviewRoute ? DailyReviewLine : null;
+
+    // The name, then the step ("Step 2 of 4, 50% done", or that it is past the study time) with
+    // Next, Resume or Done, then the tile's own line, then "unavailable" for a Self study tile with
+    // nothing chosen.
     private string Spoken(StudyTile tile, string name, StudyPlanMark? mark, bool available)
     {
         var spoken = new List<string> { name };
         if (mark is not null)
         {
-            spoken.Add(string.Format(Localize["Study_StepState"], mark.Number, Steps.Count, (int)Math.Round(mark.Fraction * 100)));
+            spoken.Add(mark.IsExtra ? string.Format(Localize["Study_ExtraStepSpoken"], mark.Number)
+                : string.Format(Localize["Study_StepState"], mark.Number, StudyBoardRules.StepCount(Steps).Total, (int)Math.Round(mark.Fraction * 100)));
             if (mark.IsNext)
                 spoken.Add(Localize[mark.IsResume ? "Study_Resume" : "Study_Next"]);
             if (mark.IsDone)
                 spoken.Add(Localize["Study_Done"]);
         }
+        if (LineOf(tile) is { } line)
+            spoken.Add(line);
         if (!available && Focus == StudyFocus.SelfStudy && tile.UsesFocusContent)
             spoken.Add(Localize["Study_Unavailable"]);
         return string.Join(", ", spoken);

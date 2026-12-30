@@ -94,11 +94,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Conjugation.
+        /// </summary>
+        internal static string Activity_Conjugation {
+            get {
+                return ResourceManager.GetString("Activity_Conjugation", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Conversation.
         /// </summary>
         internal static string Activity_Conversation {
             get {
                 return ResourceManager.GetString("Activity_Conversation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Daily Review.
+        /// </summary>
+        internal static string Activity_DailyReview {
+            get {
+                return ResourceManager.GetString("Activity_DailyReview", resourceCulture);
             }
         }
 
@@ -5314,6 +5332,60 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add Korean verbs or adjectives to your words, and their forms are practiced here..
+        /// </summary>
+        internal static string Conjugation_EmptyBody {
+            get {
+                return ResourceManager.GetString("Conjugation_EmptyBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No verbs or adjectives to practice yet.
+        /// </summary>
+        internal static string Conjugation_EmptyTitle {
+            get {
+                return ResourceManager.GetString("Conjugation_EmptyTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You practiced the forms of 1 word..
+        /// </summary>
+        internal static string Conjugation_FinishBodyOne {
+            get {
+                return ResourceManager.GetString("Conjugation_FinishBodyOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Practice more.
+        /// </summary>
+        internal static string Conjugation_More {
+            get {
+                return ResourceManager.GetString("Conjugation_More", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Its questions are made from written rules for Korean verbs and adjectives. The other activities work with the language you are studying..
+        /// </summary>
+        internal static string Conjugation_NoRulesBody {
+            get {
+                return ResourceManager.GetString("Conjugation_NoRulesBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Conjugation is only for Korean so far.
+        /// </summary>
+        internal static string Conjugation_NoRulesTitle {
+            get {
+                return ResourceManager.GetString("Conjugation_NoRulesTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Conversation.
         /// </summary>
         internal static string Conversation {
@@ -5580,6 +5652,1914 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Conversation_VoiceUnavailable {
             get {
                 return ResourceManager.GetString("Conversation_VoiceUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add.
+        /// </summary>
+        internal static string DailyReview_Add {
+            get {
+                return ResourceManager.GetString("DailyReview_Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a word from your last plan. About {0} minutes each..
+        /// </summary>
+        internal static string DailyReview_AddMore {
+            get {
+                return ResourceManager.GetString("DailyReview_AddMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add {0}.
+        /// </summary>
+        internal static string DailyReview_AddWord {
+            get {
+                return ResourceManager.GetString("DailyReview_AddWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You got all {0} this time.
+        /// </summary>
+        internal static string DailyReview_AllThisTime {
+            get {
+                return ResourceManager.GetString("DailyReview_AllThisTime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You got it this time.
+        /// </summary>
+        internal static string DailyReview_AllThisTimeOne {
+            get {
+                return ResourceManager.GetString("DailyReview_AllThisTimeOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to and {0} more.
+        /// </summary>
+        internal static string DailyReview_AndMore {
+            get {
+                return ResourceManager.GetString("DailyReview_AndMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words need another day.
+        /// </summary>
+        internal static string DailyReview_AnotherDay {
+            get {
+                return ResourceManager.GetString("DailyReview_AnotherDay", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Both words need another day.
+        /// </summary>
+        internal static string DailyReview_AnotherDayBoth {
+            get {
+                return ResourceManager.GetString("DailyReview_AnotherDayBoth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} needs another day.
+        /// </summary>
+        internal static string DailyReview_AnotherDayOne {
+            get {
+                return ResourceManager.GetString("DailyReview_AnotherDayOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The answer is {0}.
+        /// </summary>
+        internal static string DailyReview_AnswerIs {
+            get {
+                return ResourceManager.GetString("DailyReview_AnswerIs", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Which word is this a form of?.
+        /// </summary>
+        internal static string DailyReview_AskFormOf {
+            get {
+                return ResourceManager.GetString("DailyReview_AskFormOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What does this mean?.
+        /// </summary>
+        internal static string DailyReview_AskMeaning {
+            get {
+                return ResourceManager.GetString("DailyReview_AskMeaning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write it in {0}..
+        /// </summary>
+        internal static string DailyReview_AskRecall {
+            get {
+                return ResourceManager.GetString("DailyReview_AskRecall", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Listen, then say it aloud.
+        /// </summary>
+        internal static string DailyReview_AskSay {
+            get {
+                return ResourceManager.GetString("DailyReview_AskSay", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write your own sentence with this word.
+        /// </summary>
+        internal static string DailyReview_AskSentence {
+            get {
+                return ResourceManager.GetString("DailyReview_AskSentence", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap every form of {0}, {1}.
+        /// </summary>
+        internal static string DailyReview_AskSpot {
+            get {
+                return ResourceManager.GetString("DailyReview_AskSpot", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap every real form.
+        /// </summary>
+        internal static string DailyReview_AskSpotShort {
+            get {
+                return ResourceManager.GetString("DailyReview_AskSpotShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Type {0} with the ending {1}.
+        /// </summary>
+        internal static string DailyReview_AskTypeForm {
+            get {
+                return ResourceManager.GetString("DailyReview_AskTypeForm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Why {0} looks different.
+        /// </summary>
+        internal static string DailyReview_AskWhatChanged {
+            get {
+                return ResourceManager.GetString("DailyReview_AskWhatChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Which one is it?.
+        /// </summary>
+        internal static string DailyReview_AskWord {
+            get {
+                return ResourceManager.GetString("DailyReview_AskWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audio could not be played..
+        /// </summary>
+        internal static string DailyReview_AudioFailed {
+            get {
+                return ResourceManager.GetString("DailyReview_AudioFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audio needs a connection the first time..
+        /// </summary>
+        internal static string DailyReview_AudioOffline {
+            get {
+                return ResourceManager.GetString("DailyReview_AudioOffline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Back {0}.
+        /// </summary>
+        internal static string DailyReview_BackOn {
+            get {
+                return ResourceManager.GetString("DailyReview_BackOn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Back tomorrow.
+        /// </summary>
+        internal static string DailyReview_BackTomorrow {
+            get {
+                return ResourceManager.GetString("DailyReview_BackTomorrow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Back to Study.
+        /// </summary>
+        internal static string DailyReview_BackToStudy {
+            get {
+                return ResourceManager.GetString("DailyReview_BackToStudy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The sentence should be: {0}.
+        /// </summary>
+        internal static string DailyReview_Better {
+            get {
+                return ResourceManager.GetString("DailyReview_Better", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㅂ at the end of {0} becomes 우 (오 in 돕다) when the ending starts with a vowel..
+        /// </summary>
+        internal static string DailyReview_ChangeBieup {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeBieup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㄷ at the end of {0} becomes ㄹ when the ending starts with a vowel..
+        /// </summary>
+        internal static string DailyReview_ChangeDigeut {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeDigeut", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㅡ at the end of {0} drops before 아 or 어..
+        /// </summary>
+        internal static string DailyReview_ChangeEuDrops {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeEuDrops", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 하 and the ending 아/어 join as 해..
+        /// </summary>
+        internal static string DailyReview_ChangeHa {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeHa", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㅎ at the end of {0} drops when the ending starts with a vowel, and 아/어 becomes ㅐ..
+        /// </summary>
+        internal static string DailyReview_ChangeHieut {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeHieut", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Before 아 or 어, 르 loses its ㅡ and a second ㄹ appears..
+        /// </summary>
+        internal static string DailyReview_ChangeReu {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeReu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㄹ at the end of {0} drops before ㄴ, ㅂ and ㅅ, and 면 follows it without 으..
+        /// </summary>
+        internal static string DailyReview_ChangeRieulDrops {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeRieulDrops", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changes.
+        /// </summary>
+        internal static string DailyReview_Changes {
+            get {
+                return ResourceManager.GetString("DailyReview_Changes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The ㅅ at the end of {0} drops when the ending starts with a vowel..
+        /// </summary>
+        internal static string DailyReview_ChangeSiot {
+            get {
+                return ResourceManager.GetString("DailyReview_ChangeSiot", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check.
+        /// </summary>
+        internal static string DailyReview_Check {
+            get {
+                return ResourceManager.GetString("DailyReview_Check", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} comes from {1}, {2}..
+        /// </summary>
+        internal static string DailyReview_ComesFrom {
+            get {
+                return ResourceManager.GetString("DailyReview_ComesFrom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to comes from.
+        /// </summary>
+        internal static string DailyReview_ComesFromShort {
+            get {
+                return ResourceManager.GetString("DailyReview_ComesFromShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First: 1 returning word.
+        /// </summary>
+        internal static string DailyReview_ComingBackOne {
+            get {
+                return ResourceManager.GetString("DailyReview_ComingBackOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Listen to both, one after the other, and compare..
+        /// </summary>
+        internal static string DailyReview_CompareBoth {
+            get {
+                return ResourceManager.GetString("DailyReview_CompareBoth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Conjugation finished.
+        /// </summary>
+        internal static string DailyReview_ConjugationFinishLabel {
+            get {
+                return ResourceManager.GetString("DailyReview_ConjugationFinishLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Continue.
+        /// </summary>
+        internal static string DailyReview_Continue {
+            get {
+                return ResourceManager.GetString("DailyReview_Continue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct.
+        /// </summary>
+        internal static string DailyReview_Correct {
+            get {
+                return ResourceManager.GetString("DailyReview_Correct", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct.
+        /// </summary>
+        internal static string DailyReview_CorrectAnswer {
+            get {
+                return ResourceManager.GetString("DailyReview_CorrectAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct answer: {0}..
+        /// </summary>
+        internal static string DailyReview_CorrectAnswerSpoken {
+            get {
+                return ResourceManager.GetString("DailyReview_CorrectAnswerSpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Corrected.
+        /// </summary>
+        internal static string DailyReview_Corrected {
+            get {
+                return ResourceManager.GetString("DailyReview_Corrected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Dashed squares show where the others go wrong..
+        /// </summary>
+        internal static string DailyReview_DashedWrong {
+            get {
+                return ResourceManager.GetString("DailyReview_DashedWrong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Different word.
+        /// </summary>
+        internal static string DailyReview_DifferentWord {
+            get {
+                return ResourceManager.GetString("DailyReview_DifferentWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to I don&apos;t know.
+        /// </summary>
+        internal static string DailyReview_DontKnow {
+            get {
+                return ResourceManager.GetString("DailyReview_DontKnow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words you miss in a plan come here the next day..
+        /// </summary>
+        internal static string DailyReview_EmptyBody {
+            get {
+                return ResourceManager.GetString("DailyReview_EmptyBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing to review today.
+        /// </summary>
+        internal static string DailyReview_EmptyTitle {
+            get {
+                return ResourceManager.GetString("DailyReview_EmptyTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Ending.
+        /// </summary>
+        internal static string DailyReview_EndingPart {
+            get {
+                return ResourceManager.GetString("DailyReview_EndingPart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You got every form right.
+        /// </summary>
+        internal static string DailyReview_EveryForm {
+            get {
+                return ResourceManager.GetString("DailyReview_EveryForm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to For example: {0}.
+        /// </summary>
+        internal static string DailyReview_Example {
+            get {
+                return ResourceManager.GetString("DailyReview_Example", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An example.
+        /// </summary>
+        internal static string DailyReview_ExampleTitle {
+            get {
+                return ResourceManager.GetString("DailyReview_ExampleTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Filled squares are the part that changes..
+        /// </summary>
+        internal static string DailyReview_FilledChanges {
+            get {
+                return ResourceManager.GetString("DailyReview_FilledChanges", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You practiced 1 word. Today counts toward your streak..
+        /// </summary>
+        internal static string DailyReview_FinishBodyOne {
+            get {
+                return ResourceManager.GetString("DailyReview_FinishBodyOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Daily Review finished.
+        /// </summary>
+        internal static string DailyReview_FinishLabel {
+            get {
+                return ResourceManager.GetString("DailyReview_FinishLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Finish with a quick mix.
+        /// </summary>
+        internal static string DailyReview_FinishWithMix {
+            get {
+                return ResourceManager.GetString("DailyReview_FinishWithMix", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First try.
+        /// </summary>
+        internal static string DailyReview_FirstTry {
+            get {
+                return ResourceManager.GetString("DailyReview_FirstTry", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You fixed {0} today.
+        /// </summary>
+        internal static string DailyReview_Fixed {
+            get {
+                return ResourceManager.GetString("DailyReview_Fixed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote {0} first. A few minutes later, in the mix, you wrote {1} with no help..
+        /// </summary>
+        internal static string DailyReview_FixedBody {
+            get {
+                return ResourceManager.GetString("DailyReview_FixedBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You didn&apos;t know it at first. A few minutes later, in the mix, you wrote {0} with no help..
+        /// </summary>
+        internal static string DailyReview_FixedUnknown {
+            get {
+                return ResourceManager.GetString("DailyReview_FixedUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to and.
+        /// </summary>
+        internal static string DailyReview_FormAnd {
+            get {
+                return ResourceManager.GetString("DailyReview_FormAnd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to as you know.
+        /// </summary>
+        internal static string DailyReview_FormAsYouKnow {
+            get {
+                return ResourceManager.GetString("DailyReview_FormAsYouKnow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to became.
+        /// </summary>
+        internal static string DailyReview_FormBecame {
+            get {
+                return ResourceManager.GetString("DailyReview_FormBecame", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to but.
+        /// </summary>
+        internal static string DailyReview_FormBut {
+            get {
+                return ResourceManager.GetString("DailyReview_FormBut", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to if, when.
+        /// </summary>
+        internal static string DailyReview_FormIf {
+            get {
+                return ResourceManager.GetString("DailyReview_FormIf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to before a noun, future.
+        /// </summary>
+        internal static string DailyReview_FormModifierFuture {
+            get {
+                return ResourceManager.GetString("DailyReview_FormModifierFuture", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to before a noun, past.
+        /// </summary>
+        internal static string DailyReview_FormModifierPast {
+            get {
+                return ResourceManager.GetString("DailyReview_FormModifierPast", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to before a noun, now.
+        /// </summary>
+        internal static string DailyReview_FormModifierPresent {
+            get {
+                return ResourceManager.GetString("DailyReview_FormModifierPresent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A form of {0}.
+        /// </summary>
+        internal static string DailyReview_FormOfOther {
+            get {
+                return ResourceManager.GetString("DailyReview_FormOfOther", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to polite, past.
+        /// </summary>
+        internal static string DailyReview_FormPolitePast {
+            get {
+                return ResourceManager.GetString("DailyReview_FormPolitePast", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to polite, now.
+        /// </summary>
+        internal static string DailyReview_FormPolitePresent {
+            get {
+                return ResourceManager.GetString("DailyReview_FormPolitePresent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to so, because.
+        /// </summary>
+        internal static string DailyReview_FormSo {
+            get {
+                return ResourceManager.GetString("DailyReview_FormSo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You found all of them..
+        /// </summary>
+        internal static string DailyReview_FoundAll {
+            get {
+                return ResourceManager.GetString("DailyReview_FoundAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You found {0} of {1}..
+        /// </summary>
+        internal static string DailyReview_FoundSome {
+            get {
+                return ResourceManager.GetString("DailyReview_FoundSome", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Checking your sentence.
+        /// </summary>
+        internal static string DailyReview_Grading {
+            get {
+                return ResourceManager.GetString("DailyReview_Grading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word to work on.
+        /// </summary>
+        internal static string DailyReview_GuidedPick {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedPick", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words returning.
+        /// </summary>
+        internal static string DailyReview_GuidedReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words returning, 1 to work on.
+        /// </summary>
+        internal static string DailyReview_GuidedReturningAndPick {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedReturningAndPick", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word returning, 1 to work on.
+        /// </summary>
+        internal static string DailyReview_GuidedReturningAndPickOne {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedReturningAndPickOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word returning.
+        /// </summary>
+        internal static string DailyReview_GuidedReturningOne {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedReturningOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words saved for tomorrow.
+        /// </summary>
+        internal static string DailyReview_GuidedTomorrow {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedTomorrow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word saved for tomorrow.
+        /// </summary>
+        internal static string DailyReview_GuidedTomorrowOne {
+            get {
+                return ResourceManager.GetString("DailyReview_GuidedTomorrowOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Have more time?.
+        /// </summary>
+        internal static string DailyReview_HaveMoreTime {
+            get {
+                return ResourceManager.GetString("DailyReview_HaveMoreTime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Play {0}.
+        /// </summary>
+        internal static string DailyReview_Hear {
+            get {
+                return ResourceManager.GetString("DailyReview_Hear", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to In the mix.
+        /// </summary>
+        internal static string DailyReview_InTheMix {
+            get {
+                return ResourceManager.GetString("DailyReview_InTheMix", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to is done for today.
+        /// </summary>
+        internal static string DailyReview_IsDone {
+            get {
+                return ResourceManager.GetString("DailyReview_IsDone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep this word.
+        /// </summary>
+        internal static string DailyReview_KeepThisWord {
+            get {
+                return ResourceManager.GetString("DailyReview_KeepThisWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last.
+        /// </summary>
+        internal static string DailyReview_Last {
+            get {
+                return ResourceManager.GetString("DailyReview_Last", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The new word.
+        /// </summary>
+        internal static string DailyReview_LeftNew {
+            get {
+                return ResourceManager.GetString("DailyReview_LeftNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words you missed before.
+        /// </summary>
+        internal static string DailyReview_LeftReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_LeftReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word you missed before.
+        /// </summary>
+        internal static string DailyReview_LeftReturningOne {
+            get {
+                return ResourceManager.GetString("DailyReview_LeftReturningOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Daily Review could not be opened. Try again..
+        /// </summary>
+        internal static string DailyReview_LoadFailed {
+            get {
+                return ResourceManager.GetString("DailyReview_LoadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} needs another look.
+        /// </summary>
+        internal static string DailyReview_LookAgain {
+            get {
+                return ResourceManager.GetString("DailyReview_LookAgain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Marked as correct.
+        /// </summary>
+        internal static string DailyReview_MarkedCorrect {
+            get {
+                return ResourceManager.GetString("DailyReview_MarkedCorrect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} means {1}..
+        /// </summary>
+        internal static string DailyReview_Means {
+            get {
+                return ResourceManager.GetString("DailyReview_Means", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to SentenceStudio can&apos;t use the microphone. Allow it in the system settings, or go on without recording..
+        /// </summary>
+        internal static string DailyReview_MicDenied {
+            get {
+                return ResourceManager.GetString("DailyReview_MicDenied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Missed {0} times.
+        /// </summary>
+        internal static string DailyReview_Missed {
+            get {
+                return ResourceManager.GetString("DailyReview_Missed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Missed once.
+        /// </summary>
+        internal static string DailyReview_MissedOne {
+            get {
+                return ResourceManager.GetString("DailyReview_MissedOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You missed it {0} times..
+        /// </summary>
+        internal static string DailyReview_MissedTimes {
+            get {
+                return ResourceManager.GetString("DailyReview_MissedTimes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You missed it once..
+        /// </summary>
+        internal static string DailyReview_MissedTimesOne {
+            get {
+                return ResourceManager.GetString("DailyReview_MissedTimesOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to About {0} minutes.
+        /// </summary>
+        internal static string DailyReview_MixMinutes {
+            get {
+                return ResourceManager.GetString("DailyReview_MixMinutes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A quick mix of all {0} words.
+        /// </summary>
+        internal static string DailyReview_MixOf {
+            get {
+                return ResourceManager.GetString("DailyReview_MixOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A quick mix of both words.
+        /// </summary>
+        internal static string DailyReview_MixOfBoth {
+            get {
+                return ResourceManager.GetString("DailyReview_MixOfBoth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One quick question about it.
+        /// </summary>
+        internal static string DailyReview_MixOfOne {
+            get {
+                return ResourceManager.GetString("DailyReview_MixOfOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It comes back tomorrow, from its meaning..
+        /// </summary>
+        internal static string DailyReview_NewReturns {
+            get {
+                return ResourceManager.GetString("DailyReview_NewReturns", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It comes back tomorrow. You write the word first, then its forms..
+        /// </summary>
+        internal static string DailyReview_NewReturnsForms {
+            get {
+                return ResourceManager.GetString("DailyReview_NewReturnsForms", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to New word finished.
+        /// </summary>
+        internal static string DailyReview_NewWordFinished {
+            get {
+                return ResourceManager.GetString("DailyReview_NewWordFinished", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next.
+        /// </summary>
+        internal static string DailyReview_Next {
+            get {
+                return ResourceManager.GetString("DailyReview_Next", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next: {0}.
+        /// </summary>
+        internal static string DailyReview_NextStep {
+            get {
+                return ResourceManager.GetString("DailyReview_NextStep", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Practice here never changes a word&apos;s score..
+        /// </summary>
+        internal static string DailyReview_NoScore {
+            get {
+                return ResourceManager.GetString("DailyReview_NoScore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No sentence this time.
+        /// </summary>
+        internal static string DailyReview_NoSentence {
+            get {
+                return ResourceManager.GetString("DailyReview_NoSentence", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You get another chance with {0} next time..
+        /// </summary>
+        internal static string DailyReview_NoSentenceBody {
+            get {
+                return ResourceManager.GetString("DailyReview_NoSentenceBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to English.
+        /// </summary>
+        internal static string DailyReview_NoteLanguage {
+            get {
+                return ResourceManager.GetString("DailyReview_NoteLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not graded this time.
+        /// </summary>
+        internal static string DailyReview_NotGraded {
+            get {
+                return ResourceManager.GetString("DailyReview_NotGraded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It could not be graded right now, so it counts neither way..
+        /// </summary>
+        internal static string DailyReview_NotGradedBody {
+            get {
+                return ResourceManager.GetString("DailyReview_NotGradedBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} isn&apos;t in there yet.
+        /// </summary>
+        internal static string DailyReview_NotInThere {
+            get {
+                return ResourceManager.GetString("DailyReview_NotInThere", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add the word in any form, then check again..
+        /// </summary>
+        internal static string DailyReview_NotInThereBody {
+            get {
+                return ResourceManager.GetString("DailyReview_NotInThereBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not today.
+        /// </summary>
+        internal static string DailyReview_NotToday {
+            get {
+                return ResourceManager.GetString("DailyReview_NotToday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} doesn&apos;t fit here yet.
+        /// </summary>
+        internal static string DailyReview_NotUsedRight {
+            get {
+                return ResourceManager.GetString("DailyReview_NotUsedRight", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not yet. Here&apos;s the answer..
+        /// </summary>
+        internal static string DailyReview_NotYet {
+            get {
+                return ResourceManager.GetString("DailyReview_NotYet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It comes back tomorrow for a quick check. A short mix of every word finishes today..
+        /// </summary>
+        internal static string DailyReview_OfferBody {
+            get {
+                return ResourceManager.GetString("DailyReview_OfferBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A short mix of every word finishes today..
+        /// </summary>
+        internal static string DailyReview_OfferBodyReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_OfferBodyReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is done for today.
+        /// </summary>
+        internal static string DailyReview_OfferTitle {
+            get {
+                return ResourceManager.GetString("DailyReview_OfferTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your returning words are done.
+        /// </summary>
+        internal static string DailyReview_OfferTitleReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_OfferTitleReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One syllable is different: {1}, not {0}..
+        /// </summary>
+        internal static string DailyReview_OneChanged {
+            get {
+                return ResourceManager.GetString("DailyReview_OneChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is one syllable too many: {0}..
+        /// </summary>
+        internal static string DailyReview_OneExtra {
+            get {
+                return ResourceManager.GetString("DailyReview_OneExtra", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One syllable is missing: {0}..
+        /// </summary>
+        internal static string DailyReview_OneMissing {
+            get {
+                return ResourceManager.GetString("DailyReview_OneMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Work on one of these instead.
+        /// </summary>
+        internal static string DailyReview_PickAnother {
+            get {
+                return ResourceManager.GetString("DailyReview_PickAnother", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You missed it once in your last plan..
+        /// </summary>
+        internal static string DailyReview_PickWhyOne {
+            get {
+                return ResourceManager.GetString("DailyReview_PickWhyOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Play the example, then mine.
+        /// </summary>
+        internal static string DailyReview_PlayBoth {
+            get {
+                return ResourceManager.GetString("DailyReview_PlayBoth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You practiced {0} words.
+        /// </summary>
+        internal static string DailyReview_Practiced {
+            get {
+                return ResourceManager.GetString("DailyReview_Practiced", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You practiced 1 word.
+        /// </summary>
+        internal static string DailyReview_PracticedOne {
+            get {
+                return ResourceManager.GetString("DailyReview_PracticedOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saved for tomorrow&apos;s Daily Review. A quick pass now is optional..
+        /// </summary>
+        internal static string DailyReview_QuickBody {
+            get {
+                return ResourceManager.GetString("DailyReview_QuickBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Quick pass, about 3 min.
+        /// </summary>
+        internal static string DailyReview_QuickStart {
+            get {
+                return ResourceManager.GetString("DailyReview_QuickStart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words gave you trouble today.
+        /// </summary>
+        internal static string DailyReview_QuickTitle {
+            get {
+                return ResourceManager.GetString("DailyReview_QuickTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word gave you trouble today.
+        /// </summary>
+        internal static string DailyReview_QuickTitleOne {
+            get {
+                return ResourceManager.GetString("DailyReview_QuickTitleOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The Vocabulary Quiz takes over.
+        /// </summary>
+        internal static string DailyReview_QuizTakesOver {
+            get {
+                return ResourceManager.GetString("DailyReview_QuizTakesOver", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Real form.
+        /// </summary>
+        internal static string DailyReview_RealForm {
+            get {
+                return ResourceManager.GetString("DailyReview_RealForm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Recording didn&apos;t work. Try again, or go on without it..
+        /// </summary>
+        internal static string DailyReview_RecordFailed {
+            get {
+                return ResourceManager.GetString("DailyReview_RecordFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Recording. Tap to stop..
+        /// </summary>
+        internal static string DailyReview_Recording {
+            get {
+                return ResourceManager.GetString("DailyReview_Recording", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You remembered {0} after {1} days.
+        /// </summary>
+        internal static string DailyReview_Remembered {
+            get {
+                return ResourceManager.GetString("DailyReview_Remembered", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote it with no help..
+        /// </summary>
+        internal static string DailyReview_RememberedBody {
+            get {
+                return ResourceManager.GetString("DailyReview_RememberedBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote it with no help. {0} needs another look..
+        /// </summary>
+        internal static string DailyReview_RememberedBut {
+            get {
+                return ResourceManager.GetString("DailyReview_RememberedBut", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You remembered {0} after 1 day.
+        /// </summary>
+        internal static string DailyReview_RememberedOne {
+            get {
+                return ResourceManager.GetString("DailyReview_RememberedOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick up where you left off.
+        /// </summary>
+        internal static string DailyReview_ResumeTitle {
+            get {
+                return ResourceManager.GetString("DailyReview_ResumeTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You worked on it on {1}, {0}..
+        /// </summary>
+        internal static string DailyReview_ReturningFrom {
+            get {
+                return ResourceManager.GetString("DailyReview_ReturningFrom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Right this time.
+        /// </summary>
+        internal static string DailyReview_RightThisTime {
+            get {
+                return ResourceManager.GetString("DailyReview_RightThisTime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: {1}.
+        /// </summary>
+        internal static string DailyReview_RuleFor {
+            get {
+                return ResourceManager.GetString("DailyReview_RuleFor", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Watch for the same change in a word you already know:.
+        /// </summary>
+        internal static string DailyReview_SameChange {
+            get {
+                return ResourceManager.GetString("DailyReview_SameChange", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not saved yet. Your answers are kept and are saved with the next one..
+        /// </summary>
+        internal static string DailyReview_SaveFailed {
+            get {
+                return ResourceManager.GetString("DailyReview_SaveFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Say {0} aloud once more before you go..
+        /// </summary>
+        internal static string DailyReview_SayAloud {
+            get {
+                return ResourceManager.GetString("DailyReview_SayAloud", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Selected.
+        /// </summary>
+        internal static string DailyReview_Selected {
+            get {
+                return ResourceManager.GetString("DailyReview_Selected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Should be {0}.
+        /// </summary>
+        internal static string DailyReview_ShouldBe {
+            get {
+                return ResourceManager.GetString("DailyReview_ShouldBe", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skip.
+        /// </summary>
+        internal static string DailyReview_Skip {
+            get {
+                return ResourceManager.GetString("DailyReview_Skip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Compare the two yourself. Speaking isn&apos;t graded..
+        /// </summary>
+        internal static string DailyReview_SpeakingNotGraded {
+            get {
+                return ResourceManager.GetString("DailyReview_SpeakingNotGraded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} seconds. On {1} it took {2}..
+        /// </summary>
+        internal static string DailyReview_Speed {
+            get {
+                return ResourceManager.GetString("DailyReview_Speed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You found them all.
+        /// </summary>
+        internal static string DailyReview_SpotAll {
+            get {
+                return ResourceManager.GetString("DailyReview_SpotAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not all of them. The right ones are marked..
+        /// </summary>
+        internal static string DailyReview_SpotLook {
+            get {
+                return ResourceManager.GetString("DailyReview_SpotLook", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some of these belong to {0}, {1}..
+        /// </summary>
+        internal static string DailyReview_SpotLookAlike {
+            get {
+                return ResourceManager.GetString("DailyReview_SpotLookAlike", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some of these belong to {0}..
+        /// </summary>
+        internal static string DailyReview_SpotLookAlikeOnly {
+            get {
+                return ResourceManager.GetString("DailyReview_SpotLookAlikeOnly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some of these are misspelled..
+        /// </summary>
+        internal static string DailyReview_SpotMisspelled {
+            get {
+                return ResourceManager.GetString("DailyReview_SpotMisspelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Forms.
+        /// </summary>
+        internal static string DailyReview_StageForms {
+            get {
+                return ResourceManager.GetString("DailyReview_StageForms", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Quick mix.
+        /// </summary>
+        internal static string DailyReview_StageMix {
+            get {
+                return ResourceManager.GetString("DailyReview_StageMix", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to New word.
+        /// </summary>
+        internal static string DailyReview_StageNew {
+            get {
+                return ResourceManager.GetString("DailyReview_StageNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, {1} of {2}.
+        /// </summary>
+        internal static string DailyReview_StageOf {
+            get {
+                return ResourceManager.GetString("DailyReview_StageOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s misses.
+        /// </summary>
+        internal static string DailyReview_StageQuickPass {
+            get {
+                return ResourceManager.GetString("DailyReview_StageQuickPass", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Returning.
+        /// </summary>
+        internal static string DailyReview_StageReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_StageReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Start, about {0} minutes.
+        /// </summary>
+        internal static string DailyReview_Start {
+            get {
+                return ResourceManager.GetString("DailyReview_Start", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You see the meaning and type the {0}..
+        /// </summary>
+        internal static string DailyReview_StartHow {
+            get {
+                return ResourceManager.GetString("DailyReview_StartHow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You repeat only the part you missed..
+        /// </summary>
+        internal static string DailyReview_StartMissedPart {
+            get {
+                return ResourceManager.GetString("DailyReview_StartMissedPart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Work on 1 word you missed.
+        /// </summary>
+        internal static string DailyReview_StartNew {
+            get {
+                return ResourceManager.GetString("DailyReview_StartNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Start, about 1 minute.
+        /// </summary>
+        internal static string DailyReview_StartOne {
+            get {
+                return ResourceManager.GetString("DailyReview_StartOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check {0} words you missed before.
+        /// </summary>
+        internal static string DailyReview_StartOnlyReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_StartOnlyReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check 1 word you missed before.
+        /// </summary>
+        internal static string DailyReview_StartOnlyReturningOne {
+            get {
+                return ResourceManager.GetString("DailyReview_StartOnlyReturningOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First, check {0} words you missed before.
+        /// </summary>
+        internal static string DailyReview_StartReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_StartReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First, check 1 word you missed before.
+        /// </summary>
+        internal static string DailyReview_StartReturningOne {
+            get {
+                return ResourceManager.GetString("DailyReview_StartReturningOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Stays.
+        /// </summary>
+        internal static string DailyReview_Stays {
+            get {
+                return ResourceManager.GetString("DailyReview_Stays", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} stays as it is before {1}..
+        /// </summary>
+        internal static string DailyReview_StemKept {
+            get {
+                return ResourceManager.GetString("DailyReview_StemKept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Still to do.
+        /// </summary>
+        internal static string DailyReview_StillToDo {
+            get {
+                return ResourceManager.GetString("DailyReview_StillToDo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Look at it again.
+        /// </summary>
+        internal static string DailyReview_StillToLearn {
+            get {
+                return ResourceManager.GetString("DailyReview_StillToLearn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap to record yourself.
+        /// </summary>
+        internal static string DailyReview_TapToRecord {
+            get {
+                return ResourceManager.GetString("DailyReview_TapToRecord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap to record again.
+        /// </summary>
+        internal static string DailyReview_TapToRecordAgain {
+            get {
+                return ResourceManager.GetString("DailyReview_TapToRecordAgain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Then.
+        /// </summary>
+        internal static string DailyReview_Then {
+            get {
+                return ResourceManager.GetString("DailyReview_Then", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Work on 1 word from your last plan.
+        /// </summary>
+        internal static string DailyReview_ThenNew {
+            get {
+                return ResourceManager.GetString("DailyReview_ThenNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You got {0} this time.
+        /// </summary>
+        internal static string DailyReview_ThisTime {
+            get {
+                return ResourceManager.GetString("DailyReview_ThisTime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That is the part you missed last time..
+        /// </summary>
+        internal static string DailyReview_ThisTimeBody {
+            get {
+                return ResourceManager.GetString("DailyReview_ThisTimeBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Resume.
+        /// </summary>
+        internal static string DailyReview_TileResume {
+            get {
+                return ResourceManager.GetString("DailyReview_TileResume", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} returning.
+        /// </summary>
+        internal static string DailyReview_TileReturning {
+            get {
+                return ResourceManager.GetString("DailyReview_TileReturning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} for tomorrow.
+        /// </summary>
+        internal static string DailyReview_TileTomorrow {
+            get {
+                return ResourceManager.GetString("DailyReview_TileTomorrow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today.
+        /// </summary>
+        internal static string DailyReview_Today {
+            get {
+                return ResourceManager.GetString("DailyReview_Today", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Before it comes back, use {0} in one more sentence of your own..
+        /// </summary>
+        internal static string DailyReview_TryUsing {
+            get {
+                return ResourceManager.GetString("DailyReview_TryUsing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use {0} in one more sentence of your own today..
+        /// </summary>
+        internal static string DailyReview_TryUsingNow {
+            get {
+                return ResourceManager.GetString("DailyReview_TryUsingNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Type it once to continue..
+        /// </summary>
+        internal static string DailyReview_TypeOnce {
+            get {
+                return ResourceManager.GetString("DailyReview_TypeOnce", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Type the answer.
+        /// </summary>
+        internal static string DailyReview_TypeTheAnswer {
+            get {
+                return ResourceManager.GetString("DailyReview_TypeTheAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Daily Review is not available for this account..
+        /// </summary>
+        internal static string DailyReview_Unavailable {
+            get {
+                return ResourceManager.GetString("DailyReview_Unavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You used {0} well.
+        /// </summary>
+        internal static string DailyReview_UsedWord {
+            get {
+                return ResourceManager.GetString("DailyReview_UsedWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} went well today.
+        /// </summary>
+        internal static string DailyReview_WentWell {
+            get {
+                return ResourceManager.GetString("DailyReview_WentWell", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You got every step right..
+        /// </summary>
+        internal static string DailyReview_WentWellBody {
+            get {
+                return ResourceManager.GetString("DailyReview_WentWellBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to with the ending {0}.
+        /// </summary>
+        internal static string DailyReview_WithEnding {
+            get {
+                return ResourceManager.GetString("DailyReview_WithEnding", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} wasn&apos;t recognized in your sentence.
+        /// </summary>
+        internal static string DailyReview_WordNotFound {
+            get {
+                return ResourceManager.GetString("DailyReview_WordNotFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What you wrote may be a related word of its own, so this counts neither way..
+        /// </summary>
+        internal static string DailyReview_WordNotFoundBody {
+            get {
+                return ResourceManager.GetString("DailyReview_WordNotFoundBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Word.
+        /// </summary>
+        internal static string DailyReview_WordPart {
+            get {
+                return ResourceManager.GetString("DailyReview_WordPart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write it.
+        /// </summary>
+        internal static string DailyReview_WriteIt {
+            get {
+                return ResourceManager.GetString("DailyReview_WriteIt", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote {0}; the answer is {1}..
+        /// </summary>
+        internal static string DailyReview_WroteFor {
+            get {
+                return ResourceManager.GetString("DailyReview_WroteFor", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your answer in {0}.
+        /// </summary>
+        internal static string DailyReview_YourAnswer {
+            get {
+                return ResourceManager.GetString("DailyReview_YourAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your answer.
+        /// </summary>
+        internal static string DailyReview_YourChoice {
+            get {
+                return ResourceManager.GetString("DailyReview_YourChoice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your sentence in {0}.
+        /// </summary>
+        internal static string DailyReview_YourSentence {
+            get {
+                return ResourceManager.GetString("DailyReview_YourSentence", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote.
+        /// </summary>
+        internal static string DailyReview_YouWrote {
+            get {
+                return ResourceManager.GetString("DailyReview_YouWrote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote {0}..
+        /// </summary>
+        internal static string DailyReview_YouWroteSpoken {
+            get {
+                return ResourceManager.GetString("DailyReview_YouWroteSpoken", resourceCulture);
             }
         }
 
@@ -12514,6 +14494,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Recognize and make the forms of verbs and adjectives..
+        /// </summary>
+        internal static string plan_item_conjugation_desc {
+            get {
+                return ResourceManager.GetString("plan_item_conjugation_desc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Conjugation.
+        /// </summary>
+        internal static string plan_item_conjugation_title {
+            get {
+                return ResourceManager.GetString("plan_item_conjugation_title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Work on words you missed..
+        /// </summary>
+        internal static string plan_item_daily_review_desc {
+            get {
+                return ResourceManager.GetString("plan_item_daily_review_desc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Daily Review.
+        /// </summary>
+        internal static string plan_item_daily_review_title {
+            get {
+                return ResourceManager.GetString("plan_item_daily_review_title", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Build automaticity with Korean number systems.
         /// </summary>
         internal static string PlanItemNumberDrillDesc {
@@ -16492,6 +18508,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to step {0}, past your study time.
+        /// </summary>
+        internal static string Study_ExtraStepSpoken {
+            get {
+                return ResourceManager.GetString("Study_ExtraStepSpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Filter.
         /// </summary>
         internal static string Study_Filter {
@@ -16785,6 +18810,42 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_SwitchLanguage {
             get {
                 return ResourceManager.GetString("Study_SwitchLanguage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Plan {0} minutes a day.
+        /// </summary>
+        internal static string Study_TimeOfferAccept {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferAccept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0}-minute plan has no room for its {1} minutes. A {2}-minute plan does..
+        /// </summary>
+        internal static string Study_TimeOfferBody {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep {0} minutes.
+        /// </summary>
+        internal static string Study_TimeOfferKeep {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferKeep", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Want {0} in your daily plan?.
+        /// </summary>
+        internal static string Study_TimeOfferTitle {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferTitle", resourceCulture);
             }
         }
 

@@ -143,7 +143,7 @@ public sealed class CoachScreenContextCollector : IAsyncDisposable
     /// <summary>Activities by route template, so "this activity" names the one open.</summary>
     private static readonly HashSet<string> ActivityRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "cloze", "conversation", "flashcard-activity", "how-do-you-say", "numberdrill", "reading",
+        "cloze", "conjugation", "conversation", "daily-review", "flashcard-activity", "how-do-you-say", "numberdrill", "reading",
         "scene", "shadowing", "translation", "video-watching", "vocab-matching", "vocab-quiz",
         "word-association", "writing", "minimal-pairs/session/{Id}", "diary", "diary/{Id}", "diary/today"
     };

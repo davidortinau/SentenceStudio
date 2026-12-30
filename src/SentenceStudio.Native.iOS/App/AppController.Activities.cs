@@ -14,6 +14,12 @@ internal interface IActivityPage : IDisposable
     Task ExitAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>An activity with sound or a recording to stop when the app leaves the screen.</summary>
+internal interface IActivitySuspends
+{
+    void Suspend();
+}
+
 /// <summary>An activity with a second page on the Study stack (source HasChildPage/OnChildPopped).</summary>
 internal interface IActivityWithChildPage
 {
@@ -34,7 +40,10 @@ internal sealed record ActivityHost(
     Action Exit,
     ILogger? Logger,
     CancellationToken Lifetime,
-    Func<AppStyle> Style);
+    Func<AppStyle> Style,
+    Func<bool> HingePartlyOpen,
+    Func<NativePlanCard?> NextStep,
+    Action<NativePlanCard> OpenNextStep);
 
 internal static class ActivityPages
 {
@@ -49,6 +58,7 @@ internal static class ActivityPages
             or NativeActivityCatalog.Writing or NativeActivityCatalog.HowDoYouSay
             or NativeActivityCatalog.WordAssociation or NativeActivityCatalog.Conversation
             or NativeActivityCatalog.Diary or NativeActivityCatalog.FlashcardPreview
+            or NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation
             // Minimal Pairs opens the shared pair list on the Study stack (OpenStudyPairs).
             or NativeActivityCatalog.MinimalPairs;
 
@@ -68,6 +78,8 @@ internal static class ActivityPages
         NativeActivityCatalog.Conversation => new ConversationComponent(host),
         NativeActivityCatalog.Diary => new DiaryComponent(host),
         NativeActivityCatalog.FlashcardPreview => new FlashcardComponent(host),
+        NativeActivityCatalog.DailyReview => new DailyReviewComponent(host, conjugation: false),
+        NativeActivityCatalog.Conjugation => new DailyReviewComponent(host, conjugation: true),
         _ => null,
     };
 }
@@ -81,6 +93,7 @@ internal sealed partial class AppController
     private bool _activityOpenFailed;
     private bool _activityPopPending;
     private int _activitySequence;
+    private string? _activityRoute;
 
     internal bool IsActivityOpen => _activity is not null;
 
@@ -123,17 +136,48 @@ internal sealed partial class AppController
         // One DI scope per activity page, disposed with it.
         _activityScope = _services.Provider.CreateScope();
         _activity = ActivityPages.Create(launch.Route, new ActivityHost(
-            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token, () => Style));
+            _activityScope.ServiceProvider, PublishActivity, ExitActivity, _logger, _lifetime.Token, () => Style,
+            () => IsHingePartlyOpen, NextPlanStep, OpenNextPlanStep));
         if (_activity is null)
         {
             ReleaseActivity();
             return;
         }
+        BeginVisit(card);
+        _activityRoute = launch.Route;
         _activitySequence++;
         _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
         Publish();
         // Outside the busy gate, so Back stays available while the content (often AI) loads.
         _ = OpenActivityOutsideBusyAsync(_activity, launch, card, launchOwner);
+    }
+
+    private string? _nextStep;
+
+    /// <summary>The first step of today's plan still to do besides the one on screen; null with no plan or nothing left.</summary>
+    private NativePlanCard? NextPlanStep() => Dashboard.Cards.IsDefaultOrEmpty ? null : Dashboard.Cards.FirstOrDefault(card =>
+        !card.IsExtra && !card.IsCompleted && NativeActivityCatalog.ForPlanType(card.Activity)?.Route != _activityRoute);
+
+    /// <summary>Leaves the activity as Back does, and opens the step once its minutes are saved and the plan is read again.</summary>
+    private void OpenNextPlanStep(NativePlanCard card)
+    {
+        _nextStep = card.Id;
+        ExitActivity();
+    }
+
+    private void OpenNextStepIfPending()
+    {
+        if (_nextStep is not { } id || IsBusy || IsActivityOpen)
+            return;
+        _nextStep = null;
+        OpenPlanCard(id);
+    }
+
+    private void PublishActivity()
+    {
+        if (_activity is IActivityPractice practice)
+            NotePractice(practice.HasPracticed, practice.IsRoundOver);
+        Publish();
     }
 
     private async Task OpenActivityOutsideBusyAsync(

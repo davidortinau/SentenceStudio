@@ -1,0 +1,91 @@
+@* What a step asks, over the answer: the question and the word or phrase it is about, with its sound beside it.
+   For a typed step the meaning or the word is the largest, and the question stands under it. *@
+@using SentenceStudio.Services.DailyReview
+
+@if (IsTyped)
+{
+    <div class="daily-review-asked">
+        <div class="daily-review-asked-lines">
+            <div class="daily-review-prompt" id="daily-review-prompt" lang="@(IsForm ? LanguageTag : null)" data-testid="daily-review-prompt">@(IsForm ? Step.Word : Step.Prompt)</div>
+            <h2 class="daily-review-question" id="daily-review-instruction" data-testid="daily-review-instruction">@(Step.Kind == DailyReviewStepKind.TypeForm
+                ? Text.Format("DailyReview_WithEnding", Step.Ending ?? string.Empty) : Text.Instruction(Step, LanguageName))</h2>
+            @if (IsForm && (Step.Kind == DailyReviewStepKind.Sentence ? Step.Meaning : Text.Hint(Step)) is { Length: > 0 } hint)
+            {
+                <div class="daily-review-label" data-testid="daily-review-hint">@hint</div>
+            }
+        </div>
+        @Hear
+    </div>
+}
+else
+{
+    <h2 class="daily-review-instruction daily-review-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@(Step.Kind == DailyReviewStepKind.SpotForms
+        ? Text["DailyReview_AskSpotShort"] : Text.Instruction(Step, LanguageName))</h2>
+    <div class="daily-review-asked">
+        <div class="daily-review-asked-lines">
+            @switch (Step.Kind)
+            {
+                case DailyReviewStepKind.WhatChanged:
+                    <p class="daily-review-text mb-0" data-testid="daily-review-prompt">@Text.WhatChanged(Step)</p>
+                    break;
+                case DailyReviewStepKind.SpotForms:
+                    <div class="daily-review-word-line">
+                        <span class="daily-review-prompt" lang="@LanguageTag" data-testid="daily-review-prompt">@Step.Word</span>
+                        <span class="daily-review-label">@Step.Meaning</span>
+                    </div>
+                    @if (!IsAnswered && Text.Hint(Step) is { Length: > 0 } hint)
+                    {
+                        <div class="daily-review-label" data-testid="daily-review-hint">@hint</div>
+                    }
+                    break;
+                case DailyReviewStepKind.Say when PhraseLoading:
+                    <div class="spinner-border text-primary" role="status" data-testid="daily-review-prompt-loading"><span class="visually-hidden">@Text["Common_Loading"]</span></div>
+                    break;
+                case DailyReviewStepKind.Say:
+                    <div class="daily-review-prompt" lang="@LanguageTag" data-testid="daily-review-prompt">@Step.Prompt</div>
+                    @if (Step.PromptMeaning is { Length: > 0 } meaning)
+                    {
+                        <div class="daily-review-text text-secondary-ss" data-testid="daily-review-hint">@meaning</div>
+                    }
+                    break;
+                default:
+                    @if (Step.PromptIsTarget)
+                    {
+                        <WordSquares CssClass="word-squares-prompt" Word="@Step.Prompt" Language="@LanguageTag" TestId="daily-review-prompt" />
+                    }
+                    else
+                    {
+                        <div class="daily-review-prompt" data-testid="daily-review-prompt">@Step.Prompt</div>
+                    }
+                    @* The form stands over the word it comes from, so what became of the stem can be seen. *@
+                    @if (Step.Kind == DailyReviewStepKind.MeaningForm && IsAnswered)
+                    {
+                        <div class="daily-review-label"><i class="bi bi-arrow-down" aria-hidden="true"></i> @Text["DailyReview_ComesFromShort"]</div>
+                        <WordSquares CssClass="word-squares-prompt" Word="@Step.Word" Language="@LanguageTag" TestId="daily-review-from" />
+                    }
+                    break;
+            }
+        </div>
+        @Hear
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter] public bool IsAnswered { get; set; }
+
+    /// <summary>The phrase to say is still being written.</summary>
+    [Parameter] public bool PhraseLoading { get; set; }
+
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public string LanguageName { get; set; } = string.Empty;
+
+    /// <summary>The button that plays the word or phrase, when it may be heard.</summary>
+    [Parameter] public RenderFragment? Hear { get; set; }
+
+    private bool IsTyped => Step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence;
+
+    /// <summary>The word itself is shown, and a form of it or a sentence with it is typed.</summary>
+    private bool IsForm => Step.Kind is DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence;
+}

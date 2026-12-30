@@ -197,6 +197,7 @@ else
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
     private bool isBusy;
@@ -412,6 +413,7 @@ else
             sentences.Add(sentence);
 
             sessionGradedCount++;
+            StudyTime.Practiced(PlanItemId);
             sessionAccuracySum += grade.Accuracy;
             sessionFluencySum += grade.Fluency;
 
@@ -541,6 +543,7 @@ else
     private void ShowSummary()
     {
         showSessionSummary = true;
+        StudyTime.RoundOver(PlanItemId);
     }
 
     private async Task ContinueAfterSummary()

@@ -699,6 +699,7 @@ public sealed class NativeTranslationPresenter(
             Blocks: TranslationSentenceBlocks.Build(challenge.SentenceText,
                     (challenge.Vocabulary ?? []).Select(word => word.TargetLanguageTerm))
                 .ToImmutableArray(),
+            GradedCount: _gradedCount,
             HasPendingSync: HasPending());
     }
 

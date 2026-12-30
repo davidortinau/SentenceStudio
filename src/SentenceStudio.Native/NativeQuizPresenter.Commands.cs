@@ -515,7 +515,7 @@ public sealed partial class NativeQuizPresenter
             try
             {
                 grade = await grader.EvaluateAsync(
-                    _launch.UserId, _mode, answer, expected, cancellationToken)
+                    _launch.UserId, _mode, answer, expected, cancellationToken, AnswerLanguage, OtherTargetWords(word))
                     ?? throw new InvalidOperationException("Quiz grader returned no verdict.");
             }
             catch (NotSupportedException ex)
@@ -816,9 +816,12 @@ public sealed partial class NativeQuizPresenter
             {
                 try
                 {
-                    matches = (await grader.EvaluateAsync(
-                        _launch.UserId, "Text", answer, _pending.ExpectedAnswer,
-                        cancellationToken))?.IsCorrect == true;
+                    // In German the article may be what was missed, so it is written too.
+                    matches = GermanAnswerMatcher.Applies(AnswerLanguage)
+                        ? GermanAnswerMatcher.IsWrittenRight(answer, _pending.ExpectedAnswer)
+                        : (await grader.EvaluateAsync(
+                            _launch.UserId, "Text", answer, _pending.ExpectedAnswer,
+                            cancellationToken))?.IsCorrect == true;
                 }
                 catch (NotSupportedException ex)
                 {

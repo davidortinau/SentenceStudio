@@ -26,6 +26,7 @@ namespace SentenceStudio.Services.Plans;
 /// <item><description><c>SceneDescription</c> — <c>Scene.razor</c> exposes a single free-text field, no choice path.</description></item>
 /// <item><description><c>Conversation</c> — <c>Conversation.razor</c> takes typed learner turns; audio is text-to-speech playback only, so it is typing-required and not speech-required.</description></item>
 /// <item><description><c>Cloze</c>, <c>Translation</c> — both expose a MultipleChoice/blocks toggle alongside the text field, so neither is typing-required.</description></item>
+/// <item><description><c>DailyReview</c>, <c>Conjugation</c> — words and forms are typed; the speaking step can be skipped.</description></item>
 /// <item><description><c>VocabularyReview</c> — <c>VocabQuiz.razor</c> defaults to MultipleChoice.</description></item>
 /// <item><description><c>Reading</c>, <c>VocabularyGame</c>, <c>NumberDrill</c> — recognition/tap activities with no hard modality requirement.</description></item>
 /// </list>
@@ -49,7 +50,9 @@ public static class PlanActivityModality
     {
         PlanActivityType.Writing,
         PlanActivityType.SceneDescription,
-        PlanActivityType.Conversation
+        PlanActivityType.Conversation,
+        PlanActivityType.DailyReview,
+        PlanActivityType.Conjugation
     };
 
     public static bool RequiresAudio(PlanActivityType activityType) => AudioRequired.Contains(activityType);

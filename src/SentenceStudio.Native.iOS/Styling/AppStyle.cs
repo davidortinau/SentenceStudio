@@ -107,6 +107,15 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     }
 
     /// <summary>Source Views.Circle: a filled circle in the colour pair.</summary>
+    /// <summary>The theme's face at exact points, for text sized by the room it has and not by a role.</summary>
+    internal Font SizedFont(double points, int weight) =>
+        AppFont.Face(appearance.FontPostScriptName(weight) ?? string.Empty, points, appearance.FontWeight(weight));
+
+    /// <summary>Text at exact points; the caller has already taken the text size into account.</summary>
+    internal Element Sized(string key, string value, double points, int weight = 400, ColorPair? color = null, string speechLanguage = "") =>
+        new Text(key) { Value = value, SpeechLanguage = speechLanguage }
+            .Font(SizedFont(points, weight)).ForegroundStyle((color ?? AppColors.Text).ToColor());
+
     internal static AppCircle Dot(string key, ColorPair color, double size) => new(key)
     {
         Diameter = size,
@@ -351,7 +360,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         bool customAvailability = false, double? horizontalPadding = null, bool selected = false,
         TextRole textRole = TextRole.Button, double? verticalPadding = null,
         double minHeight = LayoutMetrics.MinimumTouchHeight, bool fixedWidth = false, int lineLimit = 0,
-        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0)
+        string imageScale = "", double? iconSpacing = null, double layoutPriority = 0,
+        string announcement = "", double announcementRequest = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = Typography.For(textRole, viewportWidth, 1,
@@ -404,6 +414,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             Symbol = symbol,
             ImageScale = imageScale,
             IconSpacing = iconSpacing,
+            Announcement = announcement,
+            AnnouncementRequest = announcementRequest,
             AccessibilityText = accessibilityText,
             AccessibilitySelected = selected,
             Style = "bootstrap",

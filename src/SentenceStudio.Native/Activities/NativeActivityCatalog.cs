@@ -82,6 +82,8 @@ public static class NativeActivityCatalog
     public const string FlashcardPreview = "flashcard-activity";
     public const string Scene = "scene";
     public const string MinimalPairs = "minimal-pairs";
+    public const string DailyReview = "daily-review";
+    public const string Conjugation = "conjugation";
 
     public static ImmutableArray<NativeActivityDefinition> Implemented { get; } =
     [
@@ -106,6 +108,9 @@ public static class NativeActivityCatalog
         // Minimal Pairs: Choose My Own tile (the source sidebar item has no native
         // counterpart); no plan type, timer or progress (activities.md 15).
         new(MinimalPairs, [], TimerRecordsSkill: false),
+        // Both choose their own words, so neither takes a resource or skill (docs/daily-review-plan.md).
+        new(DailyReview, [PlanActivityType.DailyReview], TimerRecordsSkill: false),
+        new(Conjugation, [PlanActivityType.Conjugation], TimerRecordsSkill: false),
     ];
 
     public static NativeActivityDefinition? ForRoute(string? route) =>
@@ -125,7 +130,8 @@ public static class NativeActivityCatalog
     /// </summary>
     public static bool IsVocabularyDriven(PlanActivityType type) => type is
         PlanActivityType.VocabularyReview or PlanActivityType.VocabularyGame
-        or PlanActivityType.Cloze or PlanActivityType.NumberDrill;
+        or PlanActivityType.Cloze or PlanActivityType.NumberDrill
+        or PlanActivityType.DailyReview or PlanActivityType.Conjugation;
 
     /// <summary>
     /// Source NavigateToActivity (Index.razor:1273-1320) passes every selected
@@ -143,7 +149,8 @@ public static class NativeActivityCatalog
 /// differ from ResourceIds because vocabulary-driven plan launches omit the
 /// resource for content selection. ActivityType is the plan card's own type
 /// (one route can serve several plan types, e.g. Shadowing and Listening); the
-/// owner-validated timer must start with it or the plan row is refused.
+/// owner-validated timer must start with it or the plan row is refused. QuickPass opens Daily
+/// Review's short pass over today's misses instead of the day's session.
 /// </summary>
 public sealed record NativeActivityLaunch(
     string Route,
@@ -157,7 +164,8 @@ public sealed record NativeActivityLaunch(
     string? TimerResourceId,
     PlanActivityType? ActivityType = null,
     string? ScenarioId = null,
-    string? Language = null)
+    string? Language = null,
+    bool QuickPass = false)
 {
     public bool IsPlanItem => !string.IsNullOrWhiteSpace(PlanItemId);
 }

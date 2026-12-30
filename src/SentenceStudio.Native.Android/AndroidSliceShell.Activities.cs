@@ -92,6 +92,7 @@ internal sealed partial class AndroidSliceShell
         _activityScope = scope;
         Publish(() =>
         {
+            BeginVisit(planCard);
             _activityRoute = launch.Route;
             _activityLaunch = launch;
             Destination = NativeDestination.Activity;
@@ -192,6 +193,9 @@ internal sealed partial class AndroidSliceShell
             case NativeActivityCatalog.MinimalPairs:
                 await OpenMinimalPairsAsync(launch, cancellationToken);
                 break;
+            case NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation:
+                await OpenDailyReviewAsync(launch, cancellationToken);
+                break;
         }
     }
 
@@ -214,6 +218,7 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.FlashcardPreview => RenderFlashcards(palette),
         NativeActivityCatalog.Scene => RenderScene(palette),
         NativeActivityCatalog.MinimalPairs => RenderMinimalPairs(palette),
+        NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation => RenderDailyReview(palette),
         _ => Body(Localize(NativeMatchingText.Unavailable), palette),
     };
 
@@ -256,6 +261,8 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.FlashcardPreview => NativeFlashcardText.Title,
         NativeActivityCatalog.Scene => NativeSceneText.Title,
         NativeActivityCatalog.MinimalPairs => NativeMinimalPairsText.Title,
+        NativeActivityCatalog.DailyReview => "Activity_DailyReview",
+        NativeActivityCatalog.Conjugation => "Activity_Conjugation",
         _ => NativeMatchingText.Unavailable,
     };
 
@@ -272,7 +279,8 @@ internal sealed partial class AndroidSliceShell
         ExitActivityToDashboard();
     }
 
-    private void ExitActivityToDashboard() => Execute(async cancellationToken =>
+    /// <param name="thenPlanStep">The plan card opened once Study is read again; null stays on Study.</param>
+    private void ExitActivityToDashboard(string? thenPlanStep = null) => Execute(async cancellationToken =>
     {
         try
         {
@@ -286,8 +294,10 @@ internal sealed partial class AndroidSliceShell
         }
         ReleaseActivity();
         Publish(() => Destination = NativeDestination.Dashboard);
-        if (_dashboard is not null)
-            await _dashboard.ReturnAsync(cancellationToken);
+        await ReturnToStudyAsync(cancellationToken);
+        if (thenPlanStep is not null)
+            // After the plan that was just read is on screen.
+            Post(() => OpenPlanCard(thenPlanStep));
     });
 
     private async Task ExitActivityPresenterAsync(CancellationToken cancellationToken)
@@ -339,6 +349,9 @@ internal sealed partial class AndroidSliceShell
             case NativeActivityCatalog.MinimalPairs:
                 await ExitMinimalPairsAsync(cancellationToken);
                 break;
+            case NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation:
+                await ExitDailyReviewAsync(cancellationToken);
+                break;
         }
     }
 
@@ -359,6 +372,7 @@ internal sealed partial class AndroidSliceShell
         ReleaseFlashcards();
         ReleaseScene();
         ReleaseMinimalPairs();
+        ReleaseDailyReview();
         _activityScope?.Dispose();
         _activityScope = null;
         _activityRoute = null;

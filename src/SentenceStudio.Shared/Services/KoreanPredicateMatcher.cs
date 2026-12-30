@@ -123,7 +123,7 @@ public static class KoreanPredicateMatcher
             && word.AsSpan(0, n - 2).SequenceEqual(stem.AsSpan(0, n - 2))
             && WithFinal(stem[n - 2], FinalRieul) is { } doubled && word[n - 2] == doubled
             && IsSyllable(word[n - 1]) && Initial(word[n - 1]) == Initial('르')
-            && EndsOrBeginsEnding(word.AsSpan(n)))
+            && (EndsOrBeginsEnding(word.AsSpan(n)) || BeginsBecame(word.AsSpan(n))))
             return true;
         if (word.Length < n || !word.AsSpan(0, n - 1).SequenceEqual(stem.AsSpan(0, n - 1)))
             return false;
@@ -227,12 +227,17 @@ public static class KoreanPredicateMatcher
     /// <summary>A syllable 아/어 merged into: alone or before an ending (봐, 봐요); with past ㅆ, before one (봤어요).</summary>
     private static bool MergedEnding(Syllable changed, ReadOnlySpan<char> rest) => changed.Final switch
     {
-        NoFinal => EndsOrBeginsEnding(rest),
+        NoFinal => EndsOrBeginsEnding(rest) || BeginsBecame(rest),
         FinalSsangSiot => BeginsEnding(rest),
         _ => false,
     };
 
     private static bool BeginsEnding(ReadOnlySpan<char> rest) => !rest.IsEmpty && EndingStarts.Contains(rest[0]);
+
+    /// <summary>
+    /// 지다 after a merged 아/어 (익숙해졌어요, 바빠져요, 달라졌어요). Only there: 가졌어요 is 가지다, not 가다.
+    /// </summary>
+    private static bool BeginsBecame(ReadOnlySpan<char> rest) => !rest.IsEmpty && rest[0] is ('졌' or '져' or '진' or '질');
 
     private static bool EndsOrBeginsEnding(ReadOnlySpan<char> rest) => rest.IsEmpty || EndingStarts.Contains(rest[0]);
 

@@ -1,0 +1,91 @@
+@* The end of a session, a quick pass or a Conjugation round: what this learner did in it, what to do next, and each word's
+   answers with when it comes back. *@
+@using SentenceStudio.Services.DailyReview
+
+<ChapterScreen Label="@Text[IsConjugation ? "DailyReview_ConjugationFinishLabel" : "DailyReview_FinishLabel"]">
+    <Message>
+        @if (Finish is null)
+        {
+            @Waiting
+        }
+        else
+        {
+            <h2 class="daily-review-headline daily-review-focus @(Finish.Headline.Length > 34 ? "daily-review-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-finish">@Finish.Headline</h2>
+            @* Announced when it has been written; nothing else here changes once it can be read. *@
+            <div aria-live="polite">
+                @if (Note is null)
+                {
+                    @Waiting
+                }
+                else if (Note.Length > 0)
+                {
+                    <p class="daily-review-under" data-testid="daily-review-note">@Note</p>
+                }
+            </div>
+            @if (Finish.Next is { } next)
+            {
+                <p class="daily-review-under" data-testid="daily-review-note-next">@next</p>
+            }
+        }
+    </Message>
+    <Foot>
+        @if (Finish is { SameWord: { } same, SameForm: { } form })
+        {
+            <div data-testid="daily-review-same-change">
+                <div class="daily-review-chapter-small">@Text["DailyReview_SameChange"]</div>
+                <div class="daily-review-same" lang="@LanguageTag">@same <i class="bi bi-arrow-right" aria-hidden="true"></i> @form</div>
+            </div>
+        }
+    </Foot>
+    <ChildContent>
+        @if (Finish is not null)
+        {
+            <ul class="list-unstyled mb-0">
+                @for (var i = 0; i < Finish.Words.Length; i++)
+                {
+                    var word = Finish.Words[i];
+                    <li class="daily-review-finish-word" data-testid="@($"daily-review-finish-word-{i}")">
+                        <div class="daily-review-finish-head">
+                            <span class="fw-semibold"><span lang="@LanguageTag">@word.Word</span>, @word.Meaning</span>
+                            <span class="daily-review-label">@word.When</span>
+                        </div>
+                        @foreach (var row in word.Rows)
+                        {
+                            <div class="daily-review-row" style="--count: @Math.Max(1, row.Cells.Length)">
+                                <span class="daily-review-label">@row.Label</span>
+                                <span class="daily-review-row-word">
+                                    <WordSquares CssClass="word-squares-finish" Cells="row.Cells" Tone="@(row.IsRight ? SquareTone.Right : SquareTone.Wrong)" Spoken="@row.Spoken" Language="@LanguageTag" />
+                                </span>
+                            </div>
+                        }
+                        @if (word.Speed is { } speed)
+                        {
+                            <div class="daily-review-label">@speed</div>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (Finish.More > 0)
+            {
+                <p class="daily-review-label mt-2 mb-0" data-testid="daily-review-finish-more">@Text.Format("DailyReview_AndMore", Finish.More)</p>
+            }
+        }
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+
+    /// <summary>Null for the moment it takes to make it.</summary>
+    [Parameter] public DailyReviewFinish? Finish { get; set; }
+
+    /// <summary>The lines about today; null while they are being written, empty when there are none.</summary>
+    [Parameter] public string? Note { get; set; }
+
+    [Parameter] public bool IsConjugation { get; set; }
+    [Parameter] public string? LanguageTag { get; set; }
+
+    private RenderFragment Waiting => @<div class="spinner-border spinner-border-sm" role="status" data-testid="daily-review-note-loading">
+        <span class="visually-hidden">@Text["Common_Loading"]</span>
+    </div>;
+}

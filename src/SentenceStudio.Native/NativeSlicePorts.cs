@@ -99,9 +99,11 @@ public sealed record NativeQuizEligibilityResult(
 /// <summary>Reuses the source Text and MC evaluation, never a native copy of the grading rule.</summary>
 public interface INativeQuizGrader
 {
+    /// <param name="answerLanguage">The language typed in when it is the one being learned; null otherwise.</param>
     Task<FuzzyMatchResult> EvaluateAsync(
         string userId, string mode, string answer,
-        string expectedAnswer, CancellationToken cancellationToken);
+        string expectedAnswer, CancellationToken cancellationToken,
+        string? answerLanguage = null, IEnumerable<string>? otherWords = null);
 }
 
 public interface INativeQuizSentenceGrader
@@ -293,7 +295,8 @@ internal sealed class UnavailableNativeQuizGrader : INativeQuizGrader
 {
     public Task<FuzzyMatchResult> EvaluateAsync(
         string userId, string mode, string answer,
-        string expectedAnswer, CancellationToken cancellationToken)
+        string expectedAnswer, CancellationToken cancellationToken,
+        string? answerLanguage = null, IEnumerable<string>? otherWords = null)
         => throw new NotSupportedException(
             "Shared Vocab Quiz MC/Text grading must be extracted from VocabQuiz.razor.");
 }

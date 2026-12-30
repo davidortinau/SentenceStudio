@@ -4,6 +4,8 @@
 @using SentenceStudio.Services.Progress
 @using SentenceStudio.Data
 @using SentenceStudio.Application.Vocabulary
+@using SentenceStudio.Contracts.Profiles
+@using SentenceStudio.Services.DailyReview
 @using Microsoft.AspNetCore.WebUtilities
 @implements IAsyncDisposable
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
@@ -118,9 +120,14 @@ else
                                  Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle" Skill="@GuidedSkill"
                                  Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
                                  DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
-                                 Explanation="Explanation"
+                                 Explanation="Explanation" DailyReviewLine="@ReviewText.Guided(dailyReview)"
                                  OnSelect="() => SelectFocus(StudyFocus.Guided)" OnPreview="OpenFlashcardActivity"
                                  OnGenerate="GeneratePlanAsync" />
+                @if (!isPlanLoading && Steps.Length > 0 && dailyReview is { OffersQuickPass: true } offered)
+                {
+                    <StudyQuickPassCard Title="@ReviewText.Count("DailyReview_QuickTitle", offered.Material.TodaysMisses.Length)" Busy="Busy"
+                                        OnStart="StartQuickPass" OnNotToday="DeclineQuickPassAsync" />
+                }
                 <StudySelfStudyCard Expanded="@(focus == StudyFocus.SelfStudy)" Busy="Busy" Chosen="ChosenResources"
                                     SelectedSkillTitle="@SkillTitle(selectedSkillId)" Stats="resourceStats"
                                     StatsError="@statsError" LoadError="@choicesError"
@@ -130,8 +137,9 @@ else
                                  OnChoose="SelectRecentAsync" />
             </div>
             <div class="study-activities-column">
-                <StudyActivitiesCard Focus="focus" Steps="Steps" Filter="studyFilter"
+                <StudyActivitiesCard Focus="focus" Language="@(studied?.Language ?? AppState.CurrentUserProfile?.TargetLanguage)" Steps="Steps" Filter="studyFilter"
                                      PlanHasContent="@(!GuidedContent.IsEmpty)" SelfStudyHasChoice="SelfStudyHasChoice"
+                                     DailyReviewLine="@ReviewText.Tile(dailyReview)"
                                      Busy="Busy" LaunchError="@launchError" OnFilter="SetFilter" OnLaunch="LaunchTileAsync" />
             </div>
         </div>
@@ -164,7 +172,10 @@ else
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private SentenceStudio.WebUI.Services.CoachPersona Persona { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IDailyReviewStore DailyReviews { get; set; } = default!;
+    [Inject] private IDailyReviewLanguageHelp ReviewHelp { get; set; } = default!;
     [Inject] private DisplayCultureApplier Culture { get; set; } = default!;
+    [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
 
     // A Library row's Study this (StudyThisLink): resources to choose in Self study.
     [SupplyParameterFromQuery(Name = StudyThisLink.Query)]
@@ -202,6 +213,12 @@ else
     private StudyDayCounts? studyToday;
     private ImmutableArray<SelfStudyRecentEntry> recentSelfStudy = [];
     private IReadOnlyDictionary<string, ResourceWordStats> resourceStats = new Dictionary<string, ResourceWordStats>();
+    // Daily Review today, and the language studied with its study time, which decides what is past the plan's length.
+    private DailyReviewDay? dailyReview;
+    private (string Language, int Minutes)? studied;
+    private DailyReviewText? reviewText;
+    private bool isChangingReview;
+    private bool isBoardLoading;
     private string? statsError;
     private string? choicesError;
     private string? launchError;
@@ -224,7 +241,7 @@ else
     private List<string> selectedResourceIds => chooseOwnSelection.ResourceIds;
     private string? selectedSkillId => chooseOwnSelection.SkillId;
 
-    private bool Busy => isSwitchingLanguage || isCreatingStarter || isLaunching;
+    private bool Busy => isSwitchingLanguage || isCreatingStarter || isLaunching || isChangingReview;
 
     private ImmutableArray<StudyPlanStep> Steps => StudyBoardRules.Steps(todaysPlan);
 
@@ -293,6 +310,7 @@ else
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+        StudyTime.Accepted += OnStudyTimeAccepted;
         coachState = Services.GetService<SentenceStudio.WebUI.Services.CoachWorkspaceState>();
         if (coachState is not null)
         {
@@ -351,6 +369,22 @@ else
     // the collapsed Guided card shows what it holds.
     private async Task LoadBoardAsync()
     {
+        isBoardLoading = true;
+        try
+        {
+            await ReadBoardAsync();
+        }
+        finally
+        {
+            isBoardLoading = false;
+        }
+        await StudyLongerIfAcceptedAsync();
+        // Only the live page: a prerender has a visit of its own, with nothing in it.
+        StudyTime.Returned();
+    }
+
+    private async Task ReadBoardAsync()
+    {
         var owner = ResolveActiveProfileId();
         focus = ReadFocus(owner);
         studyFilter = StudyBoardRules.Effective(studyFilter, focus);
@@ -358,6 +392,7 @@ else
         await LoadChoicesAsync(owner);
         await LoadStudyDayAsync(owner);
         await LoadPlanAsync();
+        await LoadDailyReviewAsync(owner);
         await LoadResourceStatsAsync(owner);
     }
 
@@ -407,6 +442,10 @@ else
             selectorsReady = true;
             await InitChooseOwnSelectorsAsync();
         }
+
+        // Whatever kept the page busy ends with a render.
+        if (await StudyLongerIfAcceptedAsync())
+            StateHasChanged();
     }
 
     // As on iOS, Study's toolbar always has History.
@@ -585,6 +624,7 @@ else
         allSkills = null;
         selectorsReady = false;
         studyToday = null;
+        (dailyReview, studied) = (null, null);
         recentSelfStudy = [];
         resourceStats = new Dictionary<string, ResourceWordStats>();
         await LoadDashboardAsync();
@@ -793,6 +833,7 @@ else
             isPlanLoading = false;
             StateHasChanged();
         }
+        await LoadDailyReviewAsync(ResolveActiveProfileId());
         await LoadResourceStatsAsync(ResolveActiveProfileId());
     }
 
@@ -820,51 +861,113 @@ else
             isPlanLoading = false;
             StateHasChanged();
         }
+        await LoadDailyReviewAsync(ResolveActiveProfileId());
         await LoadResourceStatsAsync(ResolveActiveProfileId());
     }
 
-    private void LaunchPlanItem(DailyPlanItem item)
+    // ---- Daily Review, and the steps past the study time ----
+
+    private DailyReviewText ReviewText => reviewText ??= new(key => Localize[key]);
+
+    /// <summary>What a longer study time would do for a step past it; null for any other step, and when none is long enough.</summary>
+    private StudyTimeUpgrade? UpgradeFor(StudyPlanStep step, string owner) => studied is not { Minutes: > 0 } now ? null
+        : StudyBoardRules.Upgrade(Steps, step, now.Minutes, LearnerProfileOptions.SessionMinutes) is { } longer
+            ? new(owner, now.Language, step.Id, step.Activity, step.EstimatedMinutes, now.Minutes, longer.Minutes) : null;
+
+    // A date context keeps the day it was made on, and the page can stay open past midnight.
+    private SentenceStudio.Services.Plans.IPlanDateContext DayNow() =>
+        Services.GetRequiredService<SentenceStudio.Services.Plans.IPlanDateContext>();
+
+    // Read after the plan, since a finished plan is what offers the quick pass. A failure leaves the
+    // lines out; the rest of the board still shows.
+    private async Task LoadDailyReviewAsync(string owner)
     {
-        var route = MapActivityRoute(item.ActivityType);
-        var query = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var multiResourceRoutes = new HashSet<string> { "vocab-quiz", "vocab-matching" };
-
-        if (item.ActivityType != PlanActivityType.VocabularyReview
-            && item.ActivityType != PlanActivityType.VocabularyGame
-            && item.ActivityType != PlanActivityType.Cloze
-            && item.ActivityType != PlanActivityType.NumberDrill
-            && !string.IsNullOrEmpty(item.ResourceId))
+        (dailyReview, studied) = (null, null);
+        if (string.IsNullOrWhiteSpace(owner))
+            return;
+        try
         {
-            if (multiResourceRoutes.Contains(route))
-                query["resourceIds"] = item.ResourceId;
-            else
-                query["resourceId"] = item.ResourceId;
+            var day = await DailyReviews.ReadDayAsync(owner, DayNow());
+            var settings = (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied;
+            if (ResolveActiveProfileId() == owner)
+                (dailyReview, studied) = (day, settings is null ? null : (settings.Language, settings.SessionMinutes));
         }
-        if (!string.IsNullOrEmpty(item.SkillId))
-            query["skillId"] = item.SkillId;
-        query["planItemId"] = item.Id;
-
-        if (item.FocusVocabularyIds?.Any() == true)
+        catch (Exception ex)
         {
-            query["FocusVocabularyIds"] = string.Join(",", item.FocusVocabularyIds.Where(id => !string.IsNullOrWhiteSpace(id)));
+            Logger.LogWarning(ex, "Study could not read Daily Review.");
         }
+    }
 
-        if (item.RouteParameters != null)
+    private void StartQuickPass() => NavManager.NavigateTo($"/{StudyBoardRules.DailyReviewRoute}?quick=true");
+
+    /// <summary>"Not today": the quick pass is not offered again until tomorrow.</summary>
+    private Task DeclineQuickPassAsync() => ChangeReviewAsync(async owner =>
+    {
+        var pass = new DailyReviewRunner(DailyReviews, ReviewHelp, DayNow(), owner, DailyReviewMode.QuickPass);
+        if (await pass.LoadAsync() && await pass.DeclineQuickPassAsync())
+            return true;
+        Logger.LogError(pass.SaveFailure, "The quick pass could not be put off.");
+        return false;
+    });
+
+    private void OnStudyTimeAccepted() => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>
+    /// A longer study time was accepted and saved: makes today's plan again for it. What is done stays
+    /// done. Asked after every render, so it waits for whatever the page is busy with.
+    /// </summary>
+    private async Task<bool> StudyLongerIfAcceptedAsync()
+    {
+        if (Busy || isLoading || isBoardLoading || isPlanLoading || StudyTime.TakeAccepted(ResolveActiveProfileId()) is not { } accepted)
+            return false;
+        await ChangeReviewAsync(async owner =>
         {
-            foreach (var kvp in item.RouteParameters)
+            if (!accepted.Saved)
+                return false;
+            try
             {
-                var key = kvp.Key;
-                if (key is "ResourceId" or "resourceId" or "resourceIds" or "SkillId" or "skillId")
-                    continue;
-                if (query.ContainsKey(key))
-                    continue;
-
-                query[key] = kvp.Value?.ToString() ?? string.Empty;
+                todaysPlan = await ProgressService.RemakeTodaysPlanAsync();
+                await LoadResourceStatsAsync(owner);
             }
-        }
+            catch (Exception ex)
+            {
+                // The plan stays as it was; kept, the longer time would hide the offer to try again.
+                Logger.LogError(ex, "Today's plan could not be made again for the longer study time.");
+                await StudyTime.PutBackAsync(accepted.Offer);
+                Toast.ShowError(Localize["Dashboard_UnableToGeneratePlanLater"]);
+            }
+            return true;
+        });
+        return true;
+    }
 
-        var url = QueryHelpers.AddQueryString($"/{route}", query);
-        NavManager.NavigateTo(url);
+    private async Task ChangeReviewAsync(Func<string, Task<bool>> change)
+    {
+        var owner = ResolveActiveProfileId();
+        if (Busy)
+            return;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("Daily Review was not changed: no signed-in learner.");
+            return;
+        }
+        isChangingReview = true;
+        var changed = false;
+        try
+        {
+            changed = await change(owner);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "A Daily Review change on the Study page failed.");
+        }
+        finally
+        {
+            isChangingReview = false;
+        }
+        if (!changed)
+            Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
+        await LoadDailyReviewAsync(owner);
     }
 
     private void OpenFlashcardActivity()
@@ -1121,9 +1224,9 @@ else
 
     /// <summary>
     /// A tile starts its activity with the content of the focus in use. Under Guided, a plan
-    /// step's tile opens that step (and records plan progress); any other tile takes the plan's
-    /// resources and skill. Under Self study it takes the learner's choice. Open practice takes
-    /// no content under either focus.
+    /// step's tile opens that step (and records plan progress), open practice and Daily Review
+    /// included; any other tile takes the plan's resources and skill. Under Self study it takes
+    /// the learner's choice. Outside the plan, open practice takes no content under either focus.
     /// </summary>
     private async Task LaunchTileAsync(string route)
     {
@@ -1140,6 +1243,13 @@ else
         isLaunching = true;
         try
         {
+            if (focus == StudyFocus.Guided
+                && StudyBoardRules.Marks(Steps).TryGetValue(route, out var mark) && todaysPlan is { } plan)
+            {
+                StudyTime.Open(UpgradeFor(mark.Step, owner));
+                NavManager.NavigateTo(PlanStepLink.Url(plan.Items[mark.Index]));
+                return;
+            }
             if (!tile.UsesFocusContent)
             {
                 NavManager.NavigateTo($"/{route}");
@@ -1147,11 +1257,6 @@ else
             }
             if (focus == StudyFocus.Guided)
             {
-                if (StudyBoardRules.Marks(Steps).TryGetValue(route, out var mark) && todaysPlan is { } plan)
-                {
-                    LaunchPlanItem(plan.Items[mark.Index]);
-                    return;
-                }
                 if (route == StudyBoardRules.VideoWatchingRoute)
                 {
                     await OpenVideoAsync(owner, GuidedContent.ResourceIds);
@@ -1388,8 +1493,6 @@ else
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
-    private static string MapActivityRoute(PlanActivityType type) => PlanActivityPresentation.Route(type);
-
     /// <summary>Sam made a new plan while this page was showing the old one: read it again.</summary>
     // Single flight: a regeneration raises the event twice (its receipt and its write), and two
     // concurrent syncs and reloads would race.
@@ -1417,6 +1520,7 @@ else
             // then the cached copy would be handed back with only its progress refreshed.
             ProgressService.InvalidateCachedPlan();
             await LoadPlanAsync();
+            await LoadDailyReviewAsync(ResolveActiveProfileId());
             await LoadResourceStatsAsync(ResolveActiveProfileId());
         }
         catch (Exception ex)
@@ -1426,6 +1530,7 @@ else
         finally
         {
             _reloadingForSam = false;
+            StateHasChanged();
         }
     });
 
@@ -1433,6 +1538,7 @@ else
     {
         _coachScreen?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;
+        StudyTime.Accepted -= OnStudyTimeAccepted;
         if (coachState is not null)
         {
             coachState.TodaysPlanReplaced -= OnTodaysPlanReplaced;

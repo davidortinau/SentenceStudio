@@ -17,10 +17,12 @@ public enum NativeActivityGroup { Recognize, Understand, Build, Express, OpenPra
 /// </summary>
 public enum NativeStudyFilter { All, TodaysPlan, Recognize, Understand, Build, Express }
 
-/// <summary>One activity tile. Open practice tiles do not take the focus's content.</summary>
+/// <summary>One activity tile. Which ones take the focus's content is <see cref="StudyTile"/>'s rule.</summary>
 public sealed record NativeStudyTile(string Route, string LabelKey, NativeActivityGroup Group)
 {
-    public bool UsesFocusContent => Group != NativeActivityGroup.OpenPractice;
+    public bool UsesFocusContent => Shared.UsesFocusContent;
+
+    private StudyTile Shared => new(Route, LabelKey, (StudyActivityGroup)Group);
 }
 
 /// <summary>
@@ -31,6 +33,9 @@ public sealed record NativeStudyTile(string Route, string LabelKey, NativeActivi
 public sealed record NativePlanMark(NativePlanCard Card, int Step, double Fraction, bool IsNext, bool IsDone)
 {
     public bool IsResume => IsNext && Card.MinutesSpent > 0;
+
+    /// <summary>Past the study time: shown muted, can be done, and in no total.</summary>
+    public bool IsExtra => Card.IsExtra;
 }
 
 /// <summary>
@@ -82,6 +87,21 @@ public static class NativeStudyBoard
     public static (int Done, int Total) StepCount(ImmutableArray<NativePlanCard> cards) =>
         cards.IsDefaultOrEmpty ? (0, 0) : StudyBoardRules.StepCount(Steps(cards));
 
+    /// <summary>The first step past the study time and the longer time that would plan it; null when there is none to offer.</summary>
+    public static NativeStudyUpgrade? Upgrade(NativeDashboardState state)
+    {
+        if (state.Phase != NativePhase.Ready || state.SessionMinutes <= 0 || state.Cards.IsDefaultOrEmpty)
+            return null;
+        return StudyBoardRules.Upgrade(Steps(state.Cards), state.SessionMinutes, LearnerProfileOptions.SessionMinutes) is { } upgrade
+            ? new(state.Cards.First(card => card.Id == upgrade.Step.Id), state.SessionMinutes, upgrade.Minutes) : null;
+    }
+
+    /// <summary>The same for one step: the shortest longer time that would plan it. Null for a step the plan holds.</summary>
+    public static NativeStudyUpgrade? Upgrade(NativeDashboardState state, NativePlanCard card) =>
+        state.Phase == NativePhase.Ready && state.SessionMinutes > 0 && !state.Cards.IsDefaultOrEmpty
+        && StudyBoardRules.Upgrade(Steps(state.Cards), Step(card), state.SessionMinutes, LearnerProfileOptions.SessionMinutes) is { } upgrade
+            ? new(card, state.SessionMinutes, upgrade.Minutes) : null;
+
     /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<NativeStudyFilter> Filters(NativeDashboardMode focus) =>
         [.. StudyBoardRules.Filters(Focus(focus)).Select(filter => (NativeStudyFilter)filter)];
@@ -92,9 +112,9 @@ public static class NativeStudyBoard
 
     /// <summary>The tiles a filter keeps, in their fixed order.</summary>
     public static ImmutableArray<NativeStudyTile> Visible(
-        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks)
+        NativeStudyFilter filter, NativeDashboardMode focus, ImmutableDictionary<string, NativePlanMark> marks, string? language)
     {
-        var kept = StudyBoardRules.Visible((StudyActivityFilter)filter, Focus(focus), marks.Keys);
+        var kept = StudyBoardRules.Visible((StudyActivityFilter)filter, Focus(focus), marks.Keys, language);
         return [.. Tiles.Where(tile => kept.Any(shared => shared.Route == tile.Route))];
     }
 
@@ -141,7 +161,7 @@ public static class NativeStudyBoard
         mode == NativeDashboardMode.ChooseOwn ? StudyFocus.SelfStudy : StudyFocus.Guided;
 
     private static StudyPlanStep Step(NativePlanCard card) => new(card.Id, card.Activity, card.EstimatedMinutes,
-        card.MinutesSpent, card.IsCompleted, card.ResourceId, card.ResourceTitle, card.SkillId);
+        card.MinutesSpent, card.IsCompleted, card.ResourceId, card.ResourceTitle, card.SkillId, card.IsExtra);
 
     private static StudyPlanStep[] Steps(ImmutableArray<NativePlanCard> cards) => [.. cards.Select(Step)];
 

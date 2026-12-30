@@ -40,6 +40,8 @@ internal static class DeviceLibraryWrites
             DELETE FROM "PhraseConstituent" WHERE "PhraseWordId" = @id OR "ConstituentWordId" = @id;
             DELETE FROM "MinimalPair" WHERE "UserId" = @owner AND (@id IN ("VocabularyWordAId", "VocabularyWordBId"));
             DELETE FROM "ExampleSentence" WHERE "VocabularyWordId" = @id AND "UserProfileId" = @owner;
+            DELETE FROM "DailyReviewWord" WHERE "VocabularyWordId" = @id AND "UserProfileId" = @owner;
+            DELETE FROM "DailyReviewAnswer" WHERE "VocabularyWordId" = @id AND "UserProfileId" = @owner;
             DELETE FROM "VocabularyProgress" WHERE "VocabularyWordId" = @id AND "UserId" = @owner;
             DELETE FROM "_sync_provisional" WHERE "TableName" = 'VocabularyProgress'
               AND "Id" NOT IN (SELECT "Id" FROM "VocabularyProgress");
@@ -275,6 +277,14 @@ internal static class DeviceLibraryWrites
         await connection.ExecuteAsync(transaction,
             $"UPDATE \"ExampleSentence\" SET \"VocabularyWordId\" = @keeper, \"UpdatedAt\" = @now WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
             cancellationToken, [("@keeper", keeperId), ("@now", now), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);
+
+        // The server's merge moves these too, so nothing is queued.
+        await connection.ExecuteAsync(transaction,
+            $"UPDATE \"DailyReviewWord\" SET \"VocabularyWordId\" = @keeper WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
+            cancellationToken, [("@keeper", keeperId), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);
+        await connection.ExecuteAsync(transaction,
+            $"UPDATE \"DailyReviewAnswer\" SET \"VocabularyWordId\" = @keeper WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
+            cancellationToken, [("@keeper", keeperId), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);
 
         await MoveMinimalPairsAsync(connection, transaction, owner, keeperId, copyIds, copyList, now, cancellationToken)
             .ConfigureAwait(false);

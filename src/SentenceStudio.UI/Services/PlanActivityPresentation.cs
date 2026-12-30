@@ -36,6 +36,8 @@ public static class PlanActivityPresentation
         PlanActivityType.VocabularyGame => "bi-grid-3x3-gap",
         PlanActivityType.VideoWatching => "bi-play-circle",
         PlanActivityType.NumberDrill => "bi-123",
+        PlanActivityType.DailyReview => "bi-arrow-repeat",
+        PlanActivityType.Conjugation => "bi-diagram-2",
         _ => "bi-check-circle"
     };
 
@@ -61,6 +63,8 @@ public static class PlanActivityPresentation
             PlanActivityType.VocabularyGame => localize["Activity_VocabMatching"],
             PlanActivityType.VideoWatching => localize["Activity_VideoWatching"],
             PlanActivityType.NumberDrill => localize["Activity_NumberDrill"],
+            PlanActivityType.DailyReview => localize["Activity_DailyReview"],
+            PlanActivityType.Conjugation => localize["Activity_Conjugation"],
             _ => localize["Activity_Generic"]
         };
     }
@@ -101,6 +105,8 @@ public static class PlanActivityPresentation
         PlanActivityType.VocabularyGame => "vocab-matching",
         PlanActivityType.VideoWatching => "video-watching",
         PlanActivityType.NumberDrill => "numberdrill",
+        PlanActivityType.DailyReview => "daily-review",
+        PlanActivityType.Conjugation => "conjugation",
         _ => "vocab-quiz"
     };
 
@@ -122,6 +128,8 @@ public static class PlanActivityPresentation
         CoachPlanActivityType.Conversation => PlanActivityType.Conversation,
         CoachPlanActivityType.VocabularyGame => PlanActivityType.VocabularyGame,
         CoachPlanActivityType.NumberDrill => PlanActivityType.NumberDrill,
+        CoachPlanActivityType.DailyReview => PlanActivityType.DailyReview,
+        CoachPlanActivityType.Conjugation => PlanActivityType.Conjugation,
         _ => PlanActivityType.VocabularyReview
     };
 }

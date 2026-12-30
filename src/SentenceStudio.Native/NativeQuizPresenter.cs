@@ -65,6 +65,13 @@ public sealed partial class NativeQuizPresenter(
     private HashSet<string> _sessionWordIds = new(StringComparer.Ordinal);
     private string? _displayDirection;
     private UserProfile? _profile;
+
+    // The language the learner types in, when the answer is the word itself and not its meaning.
+    private string? AnswerLanguage => _promptUsesNative ? _profile?.TargetLanguage : null;
+
+    private IEnumerable<string> OtherTargetWords(VocabularyWord word) =>
+        _reachableWords.Where(other => other.Id != word.Id).Select(other => other.TargetLanguageTerm ?? string.Empty);
+
     // The studied language's current level as a CEFR level; null when it has none.
     private string? _currentCefr;
     private List<VocabularyQuizItem> _batch = [];

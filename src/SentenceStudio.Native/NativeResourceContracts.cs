@@ -67,6 +67,11 @@ public interface IOwnerBoundNativeAiGateway
     Task<T?> SendPromptAsync<T>(string owner, string prompt,
         SentenceStudio.Services.AiTier tier, CancellationToken cancellationToken) =>
         SendPromptAsync<T>(owner, prompt, cancellationToken);
+
+    /// <summary>The same with a reasoning effort ("low"), for an answer somebody is waiting to read.</summary>
+    Task<T?> SendPromptAsync<T>(string owner, string prompt,
+        SentenceStudio.Services.AiTier tier, string reasoningEffort, CancellationToken cancellationToken) =>
+        SendPromptAsync<T>(owner, prompt, tier, cancellationToken);
 }
 
 public sealed record NativeResourceCreateResult(

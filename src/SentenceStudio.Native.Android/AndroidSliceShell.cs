@@ -359,6 +359,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     {
         if (_dashboard is null || _scope is null)
             throw new InvalidOperationException("The assigned plan is not available.");
+        Publish(() => BeginVisit(card));
         var result = await _dashboard.OpenQuizCardAsync(card,
             launch => OpenQuizPageAsync(launch, cancellationToken),
             () => Publish(() =>
@@ -395,8 +396,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await StartQuizAsync(launch, cancellationToken);
     });
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken) =>
+    private async Task StartQuizAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
+    {
+        Publish(() => BeginVisit(null));
         await ApplyQuizStateAsync(await OpenQuizPageAsync(launch, cancellationToken), cancellationToken);
+    }
 
     /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
     private Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch, CancellationToken cancellationToken)
@@ -713,8 +717,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             state = await RequiredQuiz().PhotoFailedAsync(turnId, cancellationToken);
         ApplyQuizState(state);
         if (state.Destination == NativeDestination.TodaysPlan
-            && state.Phase == NativePhase.Ready && _dashboard is not null)
-            await _dashboard.ReturnAsync(cancellationToken);
+            && state.Phase == NativePhase.Ready)
+            await ReturnToStudyAsync(cancellationToken);
     }
 
     private void ApplyQuizState(NativeQuizState state)
@@ -778,6 +782,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         }
         Quiz = state;
         ScheduleChoicesReveal(state);
+        NoteQuiz(state);
     }
 
     private void Execute(Func<CancellationToken, Task> action) => _ = ExecuteAsync(action);
@@ -842,6 +847,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         if (_photoDialog is not null
             && Destination != NativeDestination.VocabularyQuiz)
             ClosePhotoDialogWithoutRestore();
+        NoteActivityPractice();
         activity.UpdateBackHandling(IsMoreScreenOpen
             || HandlesTabRootBack
             || AndroidRoutePolicy.HandlesBack(Destination)

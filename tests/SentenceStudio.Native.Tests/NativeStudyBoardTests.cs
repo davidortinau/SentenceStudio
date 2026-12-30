@@ -23,14 +23,14 @@ public sealed class NativeStudyBoardTests
             ResourceTitle: title);
 
     [Fact]
-    public void TilesKeepOneFixedOrderOfFifteenWithNoPlanOnlyNames()
+    public void TilesKeepOneFixedOrderOfSeventeenWithNoPlanOnlyNames()
     {
         var routes = NativeStudyBoard.Tiles.Select(tile => tile.Route).ToArray();
-        Assert.Equal(15, routes.Length);
+        Assert.Equal(17, routes.Length);
         Assert.Equal(routes.Length, routes.Distinct().Count());
         Assert.Equal(
         [
-            "vocab-quiz", "vocab-matching", "minimal-pairs", "reading", "video-watching", "cloze",
+            "daily-review", "vocab-quiz", "vocab-matching", "minimal-pairs", "reading", "video-watching", "conjugation", "cloze",
             "translation", "how-do-you-say", "word-association", "writing", "diary", "shadowing",
             "conversation", "scene", "numberdrill",
         ], routes);
@@ -111,18 +111,23 @@ public sealed class NativeStudyBoardTests
             Card("a", PlanActivityType.Writing, 10),
             Card("b", PlanActivityType.VocabularyReview, 10)]);
 
-        var plan = NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.TodaysPlan, marks);
+        var plan = NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.TodaysPlan, marks, "Korean");
         // Fixed tile order, not the plan's order.
         Assert.Equal(["vocab-quiz", "writing"], plan.Select(tile => tile.Route));
-        Assert.Equal(["cloze", "translation", "how-do-you-say", "word-association"],
-            NativeStudyBoard.Visible(NativeStudyFilter.Build, NativeDashboardMode.TodaysPlan, marks).Select(tile => tile.Route));
+        Assert.Equal(["conjugation", "cloze", "translation", "how-do-you-say", "word-association"],
+            NativeStudyBoard.Visible(NativeStudyFilter.Build, NativeDashboardMode.TodaysPlan, marks, "Korean").Select(tile => tile.Route));
         // Today's plan is not a filter in Self study: it reads as All there.
         Assert.DoesNotContain(NativeStudyFilter.TodaysPlan, NativeStudyBoard.Filters(NativeDashboardMode.ChooseOwn));
-        Assert.Equal(15, NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.ChooseOwn, marks).Length);
+        Assert.Equal(17, NativeStudyBoard.Visible(NativeStudyFilter.TodaysPlan, NativeDashboardMode.ChooseOwn, marks, "Korean").Length);
+        // Only Korean has the rules Conjugation asks about; an unknown language hides nothing.
+        var german = NativeStudyBoard.Visible(NativeStudyFilter.All, NativeDashboardMode.ChooseOwn, marks, "German");
+        Assert.Equal(16, german.Length);
+        Assert.DoesNotContain(german, tile => tile.Route == "conjugation");
+        Assert.Equal(17, NativeStudyBoard.Visible(NativeStudyFilter.All, NativeDashboardMode.ChooseOwn, marks, null).Length);
     }
 
     [Fact]
-    public void SelfStudyWithNothingChosenLeavesOnlyOpenPracticeTilesOn()
+    public void SelfStudyWithNothingChosenLeavesOnlyTilesThatChooseTheirOwnWordsOn()
     {
         var nothing = new NativeChooseOwnState([], [], [], null);
         var skillOnly = nothing with { SelectedSkillId = "skill" };
@@ -134,7 +139,7 @@ public sealed class NativeStudyBoardTests
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, skillOnly));
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, resourceOnly));
         }
-        Assert.Equal(3, NativeStudyBoard.Tiles.Count(tile => !tile.UsesFocusContent));
+        Assert.Equal(5, NativeStudyBoard.Tiles.Count(tile => !tile.UsesFocusContent));
     }
 
     [Fact]

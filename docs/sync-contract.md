@@ -17,7 +17,7 @@ Each synced table is one of three kinds (`DeviceSyncTables.cs` lists them):
 | Kind | Tables | A device |
 |---|---|---|
 | History | `VocabularyLearningContext` (answers) | sends what happened (`vocabulary.attempt`); never edits |
-| Editable | `LearnerSetting`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup`, `Conversation`, `ConversationChunk` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
+| Editable | `LearnerSetting`, `DailyReviewWord`, `DailyPlan`, `DailyPlanCompletion`, `ActivitySession`, `SelfStudyRecent`, `StreamHistory`, `DiaryEntry`, `VocabularyLookup`, `Conversation`, `ConversationChunk` | sends the fields it changed (`row.upsert`), a removal (`row.delete`), time on a plan item (`plan.progress`) |
 | Media | `SceneImage` photos | uploads the photo (the server makes the row), removes with `sceneImage.delete` ("Scene photos" below) |
 | Calculated or server-owned | `VocabularyProgress`, `VocabularyStageChange`, words, resources, skills, profile, ... | only reads; a local copy made offline is provisional and replaced by the next pull |
 
@@ -152,7 +152,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
 | `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs; a pair linked or unlinked later than `at` keeps that later state (below) |
 | `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
-| `history.add` | `{ "table", "id", "fields" }` | keeps a `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
+| `history.add` | `{ "table", "id", "fields" }` | keeps a `DailyReviewAnswer`, `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
 | `history.correct` | `{ "table", "id" }` | a Number Drill answer the learner overrode as correct after it was sent: sets `IsCorrect` and refolds the bucket once; refused for a missing answer or another learner's, nothing changes when it is already correct |
 | `profile.update` | `{ "id", "fields", "base" }` | the learner's own profile, merged field by field; only the fields a learner edits (not `Email`, `Id`, `CreatedAt`) |
 | `sceneImage.delete` | `{ "id" }` | removes the learner's Describe a Scene image and, once the push is committed, its stored photo (below); a row already gone is done, another learner's is refused |
@@ -243,8 +243,9 @@ that were removed in phase 6.
 |---|---|---|
 | `LearnerSetting` | `UpdatedAt` | |
 | `SelfStudyRecent` | `LastStudiedAt` | |
+| `DailyReviewWord` | `UpdatedAt` | one row per learner, word and day picked (`SyncIds.DailyReviewWord`), the same on every device; the earliest `CreatedAt` is kept. A merge moves the rows to the word kept, a row sent later for the word merged away counts for the word kept, and a word with two open rows is visited as one |
 | `StreamHistory` | `UpdatedAt` | |
-| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress |
+| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress. Of two saves of one Daily Review session the further one is kept, however old |
 | `DailyPlan` | `UpdatedAt` | one per day: first creation wins; key (owner, `Date`, `Language`) |
 | `DailyPlanCompletion` | `UpdatedAt` | one per day and item: first creation wins; key (owner, `Date`, `PlanItemId`) among rows not archived; `MinutesSpent` only through `plan.progress` |
 | `DiaryEntry` | `UpdatedAt` | key (owner, `EntryDate`, `Language`); the later edit wins (Captain, 2026-12-19) |

@@ -1,0 +1,25 @@
+@* The screens between the steps: one large message on the theme's own colour in the upper half, and quietly under it
+   what comes with it. The colour grows with what it says. *@
+
+<div class="daily-review-chapter">
+    <section class="daily-review-chapter-color">
+        <div class="daily-review-column daily-review-chapter-lines">
+            @if (Label is not null)
+            {
+                <div class="daily-review-chapter-label">@Label</div>
+            }
+            <div class="daily-review-chapter-message">@Message</div>
+            @Foot
+        </div>
+    </section>
+    <section class="daily-review-chapter-rest">
+        <div class="daily-review-column">@ChildContent</div>
+    </section>
+</div>
+
+@code {
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public RenderFragment? Message { get; set; }
+    [Parameter] public RenderFragment? Foot { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -49,13 +49,18 @@ public sealed class DevicePlanService(
     /// Generates today's plan and merges it with the day's rows in one write transaction, so a
     /// regeneration is all or nothing without a transaction of the caller's.
     /// </summary>
-    public async Task<TodaysPlanDto> GenerateNativeTodayAsync(CancellationToken ct = default)
+    public Task<TodaysPlanDto> GenerateNativeTodayAsync(CancellationToken ct = default) => GenerateNativeTodayAsync(keepResource: false, ct);
+
+    /// <summary>Makes today's plan again on the resource it is built on, so the steps done on it stay.</summary>
+    public Task<TodaysPlanDto> RemakeTodayAsync(CancellationToken ct = default) => GenerateNativeTodayAsync(keepResource: true, ct);
+
+    private async Task<TodaysPlanDto> GenerateNativeTodayAsync(bool keepResource, CancellationToken ct)
     {
         var owner = scope.UserProfileId;
         var todayLocal = dateContext.UserLocalDate;
         var database = await databases.ForOwnerAsync(owner, ct).ConfigureAwait(false);
         return await database.WriteAsync(
-            (connection, transaction) => GenerateInAsync(connection, transaction, owner, todayLocal, ct), ct)
+            (connection, transaction) => GenerateInAsync(connection, transaction, owner, todayLocal, ct, keepResource), ct)
             .ConfigureAwait(false);
     }
 
@@ -254,21 +259,25 @@ public sealed class DevicePlanService(
         throw new NotSupportedException("Coach plan revisions are the server's on the device build.");
 
     private async Task<TodaysPlanDto> GenerateInAsync(SqliteConnection connection, SqliteTransaction transaction,
-        string owner, DateOnly todayLocal, CancellationToken ct)
+        string owner, DateOnly todayLocal, CancellationToken ct, bool keepResource = false)
     {
         var language = await LanguageInAsync(connection, transaction, owner, ct).ConfigureAwait(false);
         var todayKey = PlanDayRules.ToDateKey(todayLocal);
         var nowUtc = dateContext.UtcNow;
+        var existing = await CompletionsInAsync(connection, transaction, owner, todayKey, language, ct)
+            .ConfigureAwait(false);
 
         // The planner reads through its own connections; WAL lets them run beside this
         // transaction, which has written nothing yet.
         var skeleton = await deterministic.GenerateAsync(
-                new PlanBuildRequest { UserProfileId = owner, AllowWrites = false }, ct).ConfigureAwait(false)
+                new PlanBuildRequest
+                {
+                    UserProfileId = owner, AllowWrites = false,
+                    PinnedResourceId = keepResource ? PlanDayRules.KeptResource(existing) : null,
+                }, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Native plan generation produced no feasible plan.");
 
         var projected = PlanDayRules.ProjectSkeleton(skeleton, todayKey, language, priorityOffset: 0, logger);
-        var existing = await CompletionsInAsync(connection, transaction, owner, todayKey, language, ct)
-            .ConfigureAwait(false);
         var existingBefore = existing.Select(DevicePlanRows.Fields).ToList();
         var planRow = await PlanInAsync(connection, transaction, owner, todayKey, language, ct).ConfigureAwait(false);
         var planBefore = planRow is null ? null : DevicePlanRows.Fields(planRow);

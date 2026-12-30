@@ -497,6 +497,15 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<LearnerSetting>().Property(e => e.Id).ValueGeneratedNever();
         modelBuilder.Entity<LearnerSetting>().HasIndex(nameof(LearnerSetting.UserProfileId), nameof(LearnerSetting.UpdatedAt));
 
+        // Daily Review (docs/daily-review-plan.md): the words it is bringing back, and every answer
+        // given in it. Owner-scoped and synced; word IDs are plain references, like a stage change's.
+        modelBuilder.Entity<DailyReviewWord>().ToTable("DailyReviewWord").HasKey(e => e.Id);
+        modelBuilder.Entity<DailyReviewWord>().Property(e => e.Id).ValueGeneratedNever();
+        modelBuilder.Entity<DailyReviewWord>().HasIndex(nameof(DailyReviewWord.UserProfileId), nameof(DailyReviewWord.NextVisitOn));
+        modelBuilder.Entity<DailyReviewAnswer>().ToTable("DailyReviewAnswer").HasKey(e => e.Id);
+        modelBuilder.Entity<DailyReviewAnswer>().Property(e => e.Id).ValueGeneratedNever();
+        modelBuilder.Entity<DailyReviewAnswer>().HasIndex(nameof(DailyReviewAnswer.UserProfileId), nameof(DailyReviewAnswer.VocabularyWordId));
+
         // Ignore entities that shouldn't be in the database
         modelBuilder.Ignore<Reply>();
         modelBuilder.Ignore<GrammarNotes>();
@@ -593,5 +602,9 @@ public partial class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<VocabularyStageChange> VocabularyStageChanges => Set<VocabularyStageChange>();
 
     public DbSet<LearnerSetting> LearnerSettings => Set<LearnerSetting>();
+
+    public DbSet<DailyReviewWord> DailyReviewWords => Set<DailyReviewWord>();
+
+    public DbSet<DailyReviewAnswer> DailyReviewAnswers => Set<DailyReviewAnswer>();
 
 }

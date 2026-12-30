@@ -60,10 +60,15 @@ internal static class DeviceSyncTables
     /// <param name="HideOnDelete">
     /// A delete hides the row instead of removing it, so its history stays (<c>SyncHiddenRow</c>).
     /// </param>
+    /// <param name="FollowsMerges">
+    /// A row sent for a word merged away since counts for the word kept. Not for a table whose merge
+    /// does more than move the row (a minimal pair could become one word twice).
+    /// </param>
     internal sealed record WriteRule(string ChangedAt, IReadOnlyList<string>? KeepEarliest = null,
         bool FirstCreationWins = false, IReadOnlyList<string>? Key = null, string? KeyCondition = null,
         IReadOnlyList<string>? AddedTo = null, IReadOnlyList<Reference>? References = null,
-        IReadOnlyList<string>? Fixed = null, string? ReadOnlyWhen = null, bool HideOnDelete = false);
+        IReadOnlyList<string>? Fixed = null, string? ReadOnlyWhen = null, bool HideOnDelete = false,
+        bool FollowsMerges = false);
 
     private static Table Direct(string name, string column, WriteRule? write = null, HistoryRule? history = null) =>
         new(name, $"t.\"{column}\" = @owner", column, write, history);
@@ -81,10 +86,10 @@ internal static class DeviceSyncTables
     /// A table whose rows belong to a word: a row of a word the owner hid is not the owner's for
     /// devices either (a hidden word's progress and sentences stay on the server only).
     /// </summary>
-    private static Table OfWord(string name, string column, WriteRule? write = null) =>
+    private static Table OfWord(string name, string column, WriteRule? write = null, HistoryRule? history = null) =>
         new(name, $"t.\"{column}\" = @owner AND NOT EXISTS (SELECT 1 FROM \"SyncHiddenRow\" h "
             + $"WHERE h.\"TableName\" = 'VocabularyWord' AND h.\"RowId\" = t.\"VocabularyWordId\" AND h.\"OwnerId\" = t.\"{column}\")",
-            column, write);
+            column, write, history);
 
     private static readonly Reference Word = new("VocabularyWordId", "VocabularyWord");
 
@@ -118,6 +123,10 @@ internal static class DeviceSyncTables
             "EXISTS (SELECT 1 FROM \"VocabularyProgress\" p WHERE p.\"Id\" = t.\"VocabularyProgressId\" AND p.\"UserId\" = @owner)",
             null),
         Direct("VocabularyStageChange", "UserProfileId"),
+        // The pick an answer names may not be there yet: it is saved when the word's turn ends.
+        OfWord("DailyReviewWord", "UserProfileId", new WriteRule("UpdatedAt", KeepEarliest: ["CreatedAt"], References: [Word],
+            FollowsMerges: true)),
+        OfWord("DailyReviewAnswer", "UserProfileId", history: new HistoryRule([Word])),
         Direct("DailyPlan", "UserProfileId", new WriteRule("UpdatedAt", FirstCreationWins: true,
             Key: ["UserProfileId", "Date", "Language"])),
         Direct("DailyPlanCompletion", "UserProfileId", new WriteRule("UpdatedAt", FirstCreationWins: true,

@@ -11,7 +11,7 @@ of it: every client's tests read them. The C# implementation is
 tested by `VocabQuizSavedStateContractTests`. A client in another language (the
 Flutter port, Dart) implements this file and runs the same samples.
 
-Today only the Vocabulary Quiz saves a run. A later activity that saves runs in
+The Vocabulary Quiz and Daily Review save runs. A later activity that saves runs in
 `ActivitySession` uses this row shape and documents its own `stateJson` here.
 
 ## The row (`ActivitySession`)
@@ -170,3 +170,26 @@ client refuses a version it does not know.
   native apps saved the wrapper. Migration `20261103151517_SyncTextIdsPhase2b`
   wrapped every bare snapshot (with `displayDirection` `""` and today's `planDate`
   taken from `UpdatedAt`), so every database holds only this format.
+
+## The Daily Review state (`StateJson`)
+
+`ActivityType` is `DailyReview`. One row per learner, language and local day, and one more for a quick
+pass: `LaunchContextKey` is `day=<yyyy-MM-dd>|lang=<language>`, with `|quick` at the end for the pass.
+The C# implementation is `DailyReviewState` (`src/SentenceStudio.Shared/Services/DailyReview/`). JSON,
+camelCase, enum values by name, null fields left out. A client refuses a `version` it does not know, and a
+state for another learner or day.
+
+| Field | Meaning |
+|---|---|
+| `version` | `1`. |
+| `userId`, `day`, `language` | The learner, their local day, and the language studied. |
+| `sourceDay` | The day the misses are from. |
+| `isQuickPass`, `started`, `finished` | |
+| `returningCount` | How many words came back; they are not named before they are recalled. |
+| `pickWordId`, `candidates`, `addedWordIds` | The word worked on, what it could be swapped for (`wordId`, `target`, `meaning`, `misses`), and the words added. |
+| `steps`, `index` | Every step in order, each complete enough to show and grade without another read, and the one on screen. |
+| `answer` | The answer on screen: `verdict`, `input`, `chosen` (option indexes), `mustRetype`, `overridden`, `feedback`, `model`. It is written as a `DailyReviewAnswer` only when the learner goes on. |
+| `missed` | Word and step of each miss. |
+| `outcomes` | What became of each word, for the finish screen. |
+| `given` | Every answer as it was first given: `stepId`, `wordId`, `kind`, `stage`, `verdict`, `input`, `answer` (the right one shown for it), `responseTimeMs`, `overridden`. The mix and the finish screen are made from it; absent in a session begun before it existed, whose mix then has choices only. |
+| `note` | The finish screen's lines written for this session, once there are any. |

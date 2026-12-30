@@ -83,6 +83,23 @@ public sealed class NativeActivityLaunchService(
     }
 
     /// <summary>
+    /// Daily Review's quick pass, from the card under a finished plan. It chooses its own words, so
+    /// it takes nothing from the Study page. Null without an owner.
+    /// </summary>
+    public NativeActivityLaunch? QuickPass()
+    {
+        if (!owner.TryCurrent(out var userId))
+        {
+            logger.LogWarning("Native quick pass launch refused an absent owner.");
+            return null;
+        }
+        using var lease = plans.ForOwner(userId);
+        return new NativeActivityLaunch(NativeActivityCatalog.DailyReview, userId, lease.LocalDate, PlanItemId: null,
+            [], SkillId: null, [], DueOnly: false, TimerResourceId: null,
+            ActivityType: SentenceStudio.Services.Progress.PlanActivityType.DailyReview, QuickPass: true);
+    }
+
+    /// <summary>
     /// <paramref name="selection"/> is the dashboard's re-validated Choose My
     /// Own selection; every resource and the skill are validated again against
     /// the same owner, and the launch is refused if any is rejected.

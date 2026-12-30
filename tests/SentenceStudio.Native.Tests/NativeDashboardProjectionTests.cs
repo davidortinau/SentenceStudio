@@ -102,7 +102,7 @@ public sealed class NativeDashboardProjectionTests
         Assert.Equal("skill-a", Assert.Single(own.Skills).Id);
         Assert.Empty(own.SelectedResourceIds);
         Assert.Null(own.SelectedSkillId);
-        Assert.Equal(14, NativeDashboardPresenter.ChooseOwnActivities.Length);
+        Assert.Equal(16, NativeDashboardPresenter.ChooseOwnActivities.Length);
         Assert.Equal("conversation", NativeDashboardPresenter.ChooseOwnActivities[0].Route);
 
         var selected = dashboard.SelectChooseOwn(

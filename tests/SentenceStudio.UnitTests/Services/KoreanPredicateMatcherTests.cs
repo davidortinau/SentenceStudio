@@ -12,6 +12,8 @@ public class KoreanPredicateMatcherTests
 {
     [Theory]
     [InlineData("먹다", "밥을 먹었어요.")]
+    [InlineData("익숙하다", "새 일에 익숙해졌어요.")]
+    [InlineData("다르다", "많이 달라졌어요.")]
     [InlineData("만나다", "어제 친구를 만났어요.")]
     [InlineData("보다", "영화를 봤어요.")]
     [InlineData("가다", "학교에 갔어요.")]
@@ -71,6 +73,7 @@ public class KoreanPredicateMatcherTests
     [InlineData("공부하다", "공부방이 넓어요.")]
     [InlineData("먹다", "먹")]
     [InlineData("마시다", "마스크를 써요.")]
+    [InlineData("가다", "시간을 가졌어요.")]
     [InlineData("밥 먹다", "고기를 먹었어요.")]
     public void AWordThatOnlyBeginsLikeTheStem_IsNotThePredicate(string dictionaryForm, string sentence)
     {

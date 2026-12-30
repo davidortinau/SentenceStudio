@@ -143,6 +143,7 @@ internal sealed partial class AndroidSliceShell
         NativeActivityCatalog.FlashcardPreview => _flashcards,
         NativeActivityCatalog.Scene => _scene,
         NativeActivityCatalog.MinimalPairs => _minimalPairs,
+        NativeActivityCatalog.DailyReview or NativeActivityCatalog.Conjugation => _dailyReview,
         _ => null
     };
 

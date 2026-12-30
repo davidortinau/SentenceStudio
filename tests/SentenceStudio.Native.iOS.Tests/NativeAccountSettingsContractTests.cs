@@ -135,7 +135,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("FillLight = AppColors.Warning.Light,", board);
         Assert.Contains("completion: true, Format(\"Study_ResourceStats\"", board);
         Assert.Contains("AccessibilityText = string.Join(\", \", spoken),", board);
-        Assert.Contains("Format(\"Study_StepState\", mark.Step, state.Cards.Length", board);
+        Assert.Contains("Format(\"Study_StepState\", mark.Step, NativeStudyBoard.StepCount(state.Cards).Total", board);
     }
 
     [Fact]

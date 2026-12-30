@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
@@ -92,6 +93,24 @@ public sealed class DevicePlanBuildQueries(DeviceDatabases databases, ILogger<De
             """,
             reader => reader.Str("ActivityType"), ct,
             ("@owner", userId), ("@date", date)).ConfigureAwait(false);
+    }
+
+    public async Task<List<string>> GetLastPlanActivityTypesAsync(string userId, string? language, DateTime before, CancellationToken ct)
+    {
+        if (!HasOwner(userId, nameof(GetLastPlanActivityTypesAsync)))
+            return [];
+        await using var connection = await OpenAsync(userId, ct).ConfigureAwait(false);
+        // Stored days differ in width, so only the day part is compared.
+        return await connection.QueryAsync(
+            """
+            WITH steps AS (
+                SELECT "ActivityType", substr("Date", 1, 10) AS "Day" FROM "DailyPlanCompletion"
+                WHERE "UserProfileId" = @owner AND "Language" IS @language AND substr("Date", 1, 10) < @before AND "IsArchived" = 0
+                    AND "Priority" < @extra AND substr("PlanItemId", 1, 6) <> 'adhoc-')
+            SELECT "ActivityType" FROM steps WHERE "Day" = (SELECT MAX("Day") FROM steps)
+            """,
+            reader => reader.Str("ActivityType"), ct, ("@owner", userId), ("@language", language),
+            ("@before", DeviceValues.Date(DateOnly.FromDateTime(before))), ("@extra", PlanStepTypes.FirstExtraPriority)).ConfigureAwait(false);
     }
 
     public async Task<List<string>> GetOwnedWordIdsAsync(

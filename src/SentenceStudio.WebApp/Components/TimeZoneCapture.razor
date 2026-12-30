@@ -1,24 +1,51 @@
-@* 
-    TimeZoneCapture: headless component that captures the user's browser timezone
-    on first interactive circuit connect via JS interop and persists it to their
-    UserProfile.IanaTimeZoneId. No visible UI.
-    
-    FLAG FOR KAYLEE: This component needs to be placed inside the interactive render
-    tree (e.g. in Routes.razor or a layout that renders under InteractiveServer mode).
-    The JS interop call only works in an interactive circuit — NOT during SSR prerender.
-    Add <TimeZoneCapture /> inside the <CascadingAuthenticationState> in a layout
-    component that runs interactively.
+@*
+    Reads the browser's time zone when a circuit connects and keeps it in the learner's
+    UserProfile.IanaTimeZoneId, which says what day it is for them (WebAppPlanDateContext). A learner
+    whose zone is not known yet, on their first visit, waits for it: the pages inside would otherwise
+    make today's plan for the UTC day, which in an American evening is already tomorrow. JavaScript
+    does not run while prerendering, so that visit prerenders the wait. No other visit waits.
 *@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
 @using Microsoft.Extensions.Logging
 @inject IJSRuntime JS
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject ILogger<TimeZoneCapture> Logger
 @inject AuthenticationStateProvider AuthStateProvider
 @inject SentenceStudio.WebApp.Platform.TimeZoneCaptureService TimeZoneCaptureService
 
+@if (_ready)
+{
+    @ChildContent
+}
+else
+{
+    <div class="d-flex justify-content-center align-items-center vh-100" data-testid="time-zone-wait">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">@Localize["Common_Loading"]</span>
+        </div>
+    </div>
+}
+
 @code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
     private bool _captured;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Both answer at once, so a learner whose zone is known never sees the wait.
+            _ready = !TimeZoneCaptureService.IsMissing(await ProfileIdAsync());
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Whether the learner's time zone is known could not be read");
+            _ready = true;
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -29,12 +56,7 @@
 
         try
         {
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            var user = authState.User;
-            if (user?.Identity?.IsAuthenticated != true)
-                return;
-
-            var profileId = user.FindFirst(SentenceStudio.Contracts.AuthClaimTypes.UserProfileId)?.Value;
+            var profileId = await ProfileIdAsync();
             if (string.IsNullOrEmpty(profileId))
                 return;
 
@@ -60,5 +82,22 @@
             // Saving it is not worth the page: the next visit tries again.
             Logger.LogWarning(ex, "Saving the browser time zone failed");
         }
+        finally
+        {
+            // With no zone to be had the pages go on with UTC, as before.
+            if (!_ready)
+            {
+                _ready = true;
+                StateHasChanged();
+            }
+        }
+    }
+
+    // The signed-in learner's profile; null when nobody is signed in.
+    private async Task<string?> ProfileIdAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        return user?.Identity?.IsAuthenticated == true
+            ? user.FindFirst(SentenceStudio.Contracts.AuthClaimTypes.UserProfileId)?.Value : null;
     }
 }

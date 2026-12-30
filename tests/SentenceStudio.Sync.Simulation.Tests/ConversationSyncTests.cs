@@ -245,7 +245,8 @@ public sealed class ConversationSyncTests(SyncSimulationTests.Server server) : I
             {
                 await file.OpenAsync();
                 await using var command = file.CreateCommand();
-                command.CommandText = "DROP TABLE \"_sync_backfill\"; PRAGMA user_version = 2;";
+                command.CommandText = "DROP TABLE \"_sync_backfill\"; DROP TABLE \"DailyReviewWord\"; DROP TABLE \"DailyReviewAnswer\"; "
+                    + "DELETE FROM \"_sync_catchup\" WHERE \"TableName\" LIKE 'DailyReview%'; PRAGMA user_version = 2;";
                 await command.ExecuteNonQueryAsync();
             }
             Assert.Equal(0, await phone.PendingAsync());

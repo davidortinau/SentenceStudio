@@ -1,0 +1,37 @@
+@* Before the first question, or before going on with a session begun earlier: the first thing to do and Start, and quietly
+   what comes after. It names no word, and nothing on it looks like a field. *@
+@using SentenceStudio.Services.DailyReview
+
+<ChapterScreen>
+    <Message>
+        <h2 class="daily-review-headline daily-review-focus @(Start.Title.Length > 34 ? "daily-review-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-start-title">@Start.Title</h2>
+        @if (Start.Body is { Length: > 0 } body)
+        {
+            <p class="daily-review-under" data-testid="daily-review-start-body">@body</p>
+        }
+    </Message>
+    <Foot>
+        <button type="button" class="btn daily-review-chapter-button" data-testid="daily-review-start" @onclick="OnStart">@Start.Button</button>
+    </Foot>
+    <ChildContent>
+        @for (var i = 0; i < Start.After.Length; i++)
+        {
+            var part = Start.After[i];
+            <div class="daily-review-after" data-testid="@($"daily-review-after-{i}")">
+                <div class="daily-review-label">@part.Label</div>
+                <div class="daily-review-after-title">@part.Title</div>
+                @if (part.Body is { Length: > 0 } more)
+                {
+                    <div class="daily-review-label">@more</div>
+                }
+            </div>
+        }
+        <p class="daily-review-label mt-auto mb-0" data-testid="daily-review-no-score">@Text["DailyReview_NoScore"]</p>
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStart Start { get; set; } = default!;
+    [Parameter] public EventCallback OnStart { get; set; }
+}

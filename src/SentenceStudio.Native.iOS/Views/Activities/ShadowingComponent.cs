@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 
 // The Shadowing page. Texts and automation IDs match the old head's ShadowingScreen: a scroll of
 // cards on the page colour, the bar waveform, and the footer pinned above the bottom safe area.
-internal sealed class ShadowingComponent : Component, IActivityPage
+internal sealed class ShadowingComponent : Component, IActivityPage, IActivityPractice
 {
     private readonly ActivityHost _host;
     private readonly NativeShadowingPresenter _presenter;
@@ -25,6 +25,10 @@ internal sealed class ShadowingComponent : Component, IActivityPage
     public string TitleKey => NativeShadowingText.Title;
 
     Component IActivityPage.Component => this;
+
+    public bool HasPracticed => _state.IsPlaying;
+
+    public bool IsRoundOver => false;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
         _state = await _presenter.OpenAsync(launch, cancellationToken);

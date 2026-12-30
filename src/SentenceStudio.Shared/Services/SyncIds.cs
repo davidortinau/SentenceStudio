@@ -297,6 +297,19 @@ public static class SyncIds
     }
 
     /// <summary>
+    /// One Daily Review pick per learner, word and local day (<c>yyyy-MM-dd</c>). "dr:" and the
+    /// first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8 text
+    /// <c>owner U+001F word U+001F day</c>. Every client must build it the same way.
+    /// </summary>
+    public static string DailyReviewWord(string userId, string vocabularyWordId, string pickedOn)
+    {
+        Require(userId, nameof(userId));
+        Require(vocabularyWordId, nameof(vocabularyWordId));
+        Require(pickedOn, nameof(pickedOn));
+        return HashedId("dr:", userId, vocabularyWordId, pickedOn);
+    }
+
+    /// <summary>
     /// <paramref name="prefix"/> and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text of <paramref name="parts"/> joined with U+001F.
     /// </summary>

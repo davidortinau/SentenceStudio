@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 
 // The Cloze page (source ClozeScreen): the blanked sentence and its translation over the docked
 // answer bar (choices or the typed answer, the mode toggle, Go and the previous / next row).
-internal sealed class ClozeComponent : Component, IActivityPage
+internal sealed class ClozeComponent : Component, IActivityPage, IActivityPractice
 {
     private const string KoreanSpeech = "ko-KR";
     private readonly ActivityHost _host;
@@ -27,6 +27,10 @@ internal sealed class ClozeComponent : Component, IActivityPage
     public string TitleKey => NativeClozeText.Title;
 
     Component IActivityPage.Component => this;
+
+    public bool HasPracticed => _state.SessionTotal > 0;
+
+    public bool IsRoundOver => _state.Phase == NativePhase.Summary;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
         _state = await _presenter.OpenAsync(launch, cancellationToken);

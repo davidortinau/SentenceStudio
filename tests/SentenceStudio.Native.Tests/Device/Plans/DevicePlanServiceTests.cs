@@ -1,3 +1,4 @@
+using SentenceStudio.Shared.Models;
 using System.Text.Json;
 using SentenceStudio.Contracts.Sync;
 using SentenceStudio.DeviceData;
@@ -246,6 +247,31 @@ public sealed class DevicePlanServiceTests : IDisposable
         var planUpdate = outbox.Last(change => change.Table == "DailyPlan");
         Assert.False(planUpdate.Fields.TryGetProperty("UserProfileId", out _));
         Assert.True(planUpdate.Fields.TryGetProperty("GeneratedAtUtc", out _));
+    }
+
+    [Fact]
+    public async Task Remaking_the_plan_keeps_todays_resource_and_the_step_done_on_it()
+    {
+        await _host.SeedOwnerAsync(A);
+        using var lease = _host.Lease(A);
+        var first = await lease.GenerateNativeTodayAsync(CancellationToken.None);
+        var input = first.Items.First(item => item.ResourceId is not null);
+        // The day's resource is now one used today, and there is a fresh one beside it.
+        var used = _host.Stores.Resources[A].Single(resource => resource.Id == input.ResourceId);
+        _host.Stores.Resources[A] = [used, new LearningResource
+        {
+            Id = "fresh", UserProfileId = A, Title = "Fresh", Language = used.Language, MediaType = used.MediaType, MediaUrl = used.MediaUrl,
+            Transcript = used.Transcript, CreatedAt = used.CreatedAt, UpdatedAt = used.UpdatedAt,
+        }];
+        _host.NowUtc = _host.NowUtc.AddMinutes(1);
+        using (var progress = _host.Lease(A))
+            Assert.True(await progress.Service.UpdateProgressAsync(TodayLocal, input.Id, input.EstimatedMinutes));
+
+        using var again = _host.Lease(A);
+        var remade = await again.RemakeTodayAsync(CancellationToken.None);
+
+        Assert.Equal(input.EstimatedMinutes, remade.Items.Single(item => item.Id == input.Id).MinutesSpent);
+        Assert.DoesNotContain(remade.Items, item => item.ResourceId == "fresh");
     }
 
     [Fact]

@@ -1,0 +1,255 @@
+@* Daily Review, its quick pass and Conjugation (docs/daily-review-plan.md), after the iOS screen. The
+   rules, the saving and every sentence shown are the shared DailyReviewRunner's and DailyReviewText's;
+   this draws a step in one centered column (what is asked, the answer, what can be learned from it, and
+   the buttons at the bottom) and adds the timer, audio, recording and leaving. Nothing here changes a
+   word's score. *@
+@using SentenceStudio.Services.DailyReview
+@inject BlazorLocalizationService Localize
+@inject IServiceProvider CoachScreenServices
+@implements IAsyncDisposable
+
+<div class="activity-page-wrapper daily-review" data-testid="daily-review">
+
+<PageHeader Title="@Localize[TitleKey]" ShowBack="true" OnBack="GoBackAsync" />
+
+<div class="activity-content daily-review-content">
+    @* What the last answer was, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="daily-review-announcement">@Announcement</div>
+
+    @if (phase == Phase.Ready && (runner is { HasUnsaved: true } || noticeKey is not null))
+    {
+        <div class="daily-review-column">
+            @if (runner is { HasUnsaved: true })
+            {
+                <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3" role="alert" data-testid="daily-review-save-failed">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <span class="me-auto">@Localize["DailyReview_SaveFailed"]</span>
+                    <button type="button" class="btn btn-sm btn-ss-secondary" data-testid="daily-review-save-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
+                </div>
+            }
+            @if (noticeKey is not null)
+            {
+                <div class="alert alert-warning py-2 px-3" role="alert" data-testid="daily-review-notice">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[noticeKey]
+                </div>
+            }
+        </div>
+    }
+
+    @switch (phase)
+    {
+        case Phase.Loading:
+            <div class="text-center p-5" data-testid="daily-review-loading">
+                <div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div>
+            </div>
+            break;
+        case Phase.Blocked or Phase.Error:
+            <div class="daily-review-column">
+                <div class="alert alert-danger" role="alert" data-testid="daily-review-error">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[phase == Phase.Error ? "DailyReview_LoadFailed" : "DailyReview_Unavailable"]
+                </div>
+            </div>
+            break;
+        case Phase.Empty:
+            <div class="daily-review-column">
+                <h2 class="ss-title2" data-testid="daily-review-empty">@Empty.Title</h2>
+                <p class="text-secondary-ss">@Empty.Body</p>
+            </div>
+            break;
+        case Phase.Ready when IsAtStart:
+            <StartScreen Text="Text" Start="Text.Start(runner!.Session!, runner.Day!.EstimatedMinutes, LanguageName, isResuming)" OnStart="StartAsync" />
+            break;
+        case Phase.Ready when State.Finished:
+            <FinishScreen Text="Text" Finish="finish" Note="@note" IsConjugation="IsConjugation" LanguageTag="@LanguageTag" />
+            break;
+        case Phase.Ready when Step is { Kind: DailyReviewStepKind.Offer } step:
+            <OfferScreen Text="Text" Step="step" State="State" CanAdd="runner!.Session!.CanAdd" LanguageTag="@LanguageTag"
+                         OnNext="() => NextAsync(step.Id)" OnAdd="wordId => ApplyAsync(step.Id, session => session.Add(wordId))" />
+            break;
+        case Phase.Ready when Step is { } step:
+            <div class="daily-review-column daily-review-step">
+                @if (isSwapping)
+                {
+                    @ProgressView(runner!.Session!.Progress)
+                    <h2 class="daily-review-instruction daily-review-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Localize["DailyReview_PickAnother"]</h2>
+                    <div class="daily-review-middle" data-testid="daily-review-action">
+                        <div class="daily-review-choices" role="group" aria-labelledby="daily-review-instruction">
+                            @{ var others = State.Candidates.Where(word => word.WordId != State.PickWordId).ToArray(); }
+                            @for (var i = 0; i < others.Length; i++)
+                            {
+                                var word = others[i];
+                                <CandidateRow Text="Text" Word="word" Index="i" LanguageTag="@LanguageTag" OnChoose="() => SwapAsync(step.Id, word.WordId)" />
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @StepView(step)
+                }
+            </div>
+            break;
+    }
+</div>
+
+@if (Buttons is { } buttons)
+{
+    <div class="activity-footer">
+        <div class="daily-review-column daily-review-buttons">@buttons</div>
+    </div>
+}
+
+</div>
+
+@code {
+    private RenderFragment StepView(DailyReviewStep step) => @<text>
+        @ProgressView(runner!.Session!.Progress)
+        <StepAsked Text="Text" Step="step" IsAnswered="IsAnswered" PhraseLoading="@(phraseWriting == step.Id)" LanguageTag="@LanguageTag" LanguageName="@LanguageName" Hear="HearButton" />
+        <div class="daily-review-middle" data-testid="daily-review-action">
+            @switch (step.Kind)
+            {
+                case DailyReviewStepKind.SpotForms:
+                    <StepForms Text="Text" Step="step" Answer="Answer" LanguageTag="@LanguageTag" OnToggle="index => ApplyAsync(step.Id, session => session.Toggle(index))" />
+                    break;
+                case DailyReviewStepKind.WhatChanged:
+                    <StepChanges Text="Text" Step="step" LanguageTag="@LanguageTag" />
+                    break;
+                case DailyReviewStepKind.Say:
+                    <StepSay Text="Text" IsRecording="isRecording" HasRecording="hasRecording" Busy="@(isAskingForMicrophone || isEndingRecording)" IsPlaying="@(sound != Sound.None)"
+                             OnRecord="RecordAsync" OnPlayBoth="PlayBothAsync" />
+                    break;
+                case DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence:
+                    <TypedAnswer Text="Text" Step="step" Answer="Answer" Types="Types" IsGrading="isGrading" LanguageTag="@LanguageTag" LanguageName="@LanguageName"
+                                 DraftChanged="SetDraft" OnSubmit="() => CheckAsync(step.Id)" />
+                    break;
+                default:
+                    <StepChoices Text="Text" Step="step" Answer="Answer" LanguageTag="@LanguageTag" OnChoose="index => ApplyAsync(step.Id, session => session.Choose(index, Elapsed, runner!.UtcNow))" />
+                    break;
+            }
+        </div>
+        <StepExplained Text="Text" Step="step" Answer="Answer" NotInThere="@(notInThere && !IsAnswered)" Misses="@(CanSwap ? PickMisses : 0)" />
+    </text>;
+
+    // One bar for each stage with its share done, and a line under them that says where the learner is.
+    private RenderFragment ProgressView(DailyReviewProgress progress) => @<div class="daily-review-progress" role="img" aria-label="@Text.Progress(progress)" data-testid="daily-review-progress">
+        <div class="daily-review-stages">
+            @foreach (var (stage, fraction) in progress.Stages)
+            {
+                <div class="progress"><div class="progress-bar" style="width: @(Math.Round(fraction * 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+            }
+        </div>
+        <div class="daily-review-label">@Text.Progress(progress)</div>
+    </div>;
+
+    private RenderFragment? HearButton => Audible is not { } audible ? null : @<button type="button" class="daily-review-circle" data-testid="daily-review-hear" disabled="@isRecording"
+            aria-label="@Text.Format("DailyReview_Hear", audible)" title="@Text.Format("DailyReview_Hear", audible)"
+            aria-pressed="@(sound == Sound.Example ? "true" : "false")" @onclick="HearAsync">
+        <i class="bi @(sound switch { Sound.Example => "bi-stop-fill", Sound.Loading => "bi-three-dots", _ => "bi-volume-up-fill" })" aria-hidden="true"></i>
+    </button>;
+
+    // ---- The buttons under the step ----
+
+    /// <summary>Null where the screen's own colour holds its button: the start and a word finished.</summary>
+    private RenderFragment? Buttons => phase switch
+    {
+        Phase.Error => @<text>
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
+        </text>,
+        Phase.Blocked or Phase.Empty => BackButton("btn-ss-primary"),
+        Phase.Ready when !IsAtStart && State.Finished => FinishButtons,
+        Phase.Ready when !IsAtStart && Step is { Kind: not DailyReviewStepKind.Offer } step => StepButtons(step),
+        _ => null,
+    };
+
+    private RenderFragment FinishButtons => @<text>
+        @if (IsConjugation)
+        {
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-more" @onclick="MoreAsync">@Localize["Conjugation_More"]</button>
+        }
+        else if (nextStep is { } following)
+        {
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next-step" @onclick="() => LeaveForAsync(PlanStepLink.Url(following))">
+                @Text.Format("DailyReview_NextStep", PlanStepLink.Name(Localize, following.ActivityType))
+            </button>
+        }
+        else
+        {
+            @BackButton("btn-ss-primary")
+        }
+    </text>;
+
+    private RenderFragment BackButton(string style) => @<button type="button" class="btn @style" data-testid="daily-review-done" @onclick="GoBackAsync">
+        @Localize["DailyReview_BackToStudy"]
+    </button>;
+
+    private RenderFragment StepButtons(DailyReviewStep step) => __builder =>
+    {
+        var session = runner!.Session!;
+        if (isSwapping)
+        {
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-keep-word" @onclick="() => isSwapping = false">@Localize["DailyReview_KeepThisWord"]</button>
+            return;
+        }
+        if (step.Kind == DailyReviewStepKind.Say)
+        {
+            // Skip is always there, and goes on as Next does: nothing here is judged.
+            var compares = hasRecording || isRecording;
+            <button type="button" class="btn btn-ss-secondary" data-testid="@(compares ? "daily-review-skip" : "daily-review-next")" @onclick="() => NextAsync(step.Id)">@Localize["DailyReview_Skip"]</button>
+            if (compares)
+            {
+                <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next" disabled="@isRecording" @onclick="() => NextAsync(step.Id)">@Localize["DailyReview_Next"]</button>
+            }
+            return;
+        }
+        if (session.CanOverride)
+        {
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-override"
+                    @onclick="() => ApplyAsync(step.Id, current => current.Override())">@Localize["VocabQuiz_IWasCorrect"]</button>
+        }
+        if (step.Kind == DailyReviewStepKind.WhatChanged || IsAnswered && !Answer.MustRetype)
+        {
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next" @ref="next" disabled="@(!session.CanGoOn || isGrading)" @onclick="() => NextAsync(step.Id)">
+                @Localize[step.Kind == DailyReviewStepKind.WhatChanged ? "DailyReview_Next" : "DailyReview_Continue"]
+            </button>
+            return;
+        }
+        RenderFragment different = @<button type="button" class="btn btn-ss-secondary" data-testid="daily-review-different-word" @onclick="() => isSwapping = true">@Localize["DailyReview_DifferentWord"]</button>;
+        if (CanSwap && !Types)
+        {
+            @different
+        }
+        if (!IsAnswered)
+        {
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-dont-know" disabled="@isGrading"
+                    @onclick="() => ApplyAsync(step.Id, current => current.DontKnow(Elapsed, runner!.UtcNow))">@Localize["DailyReview_DontKnow"]</button>
+        }
+        if (step.Kind == DailyReviewStepKind.SpotForms)
+        {
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-check" disabled="@Answer.Chosen.IsEmpty"
+                    @onclick="() => ApplyAsync(step.Id, current => current.CheckForms(Elapsed, runner!.UtcNow))">@Localize["DailyReview_Check"]</button>
+        }
+        else if (Types)
+        {
+            // Only marked as off while the field is empty: a form with a disabled submit button ignores
+            // Enter, and on the web the button would come on a moment after a one-syllable answer.
+            // It does not take the focus when pressed, so a phone's keyboard stays up for the next try.
+            var empty = string.IsNullOrWhiteSpace(Answer.Draft);
+            <button type="submit" form="daily-review-form" class="btn btn-ss-primary @(empty ? "disabled" : "")" data-testid="daily-review-check"
+                    aria-disabled="@(empty ? "true" : null)" disabled="@isGrading" @onmousedown:preventDefault="true">
+                @if (isGrading)
+                {
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                }
+                @Localize[isGrading ? "DailyReview_Grading" : "DailyReview_Check"]
+            </button>
+            // With too few words to choose from, the new word's first question is a typed one.
+            if (CanSwap)
+            {
+                @different
+            }
+        }
+    };
+}

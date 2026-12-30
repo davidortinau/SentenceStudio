@@ -197,6 +197,7 @@ internal sealed partial class AppController
         }
         Run(async () =>
         {
+            BeginVisit(card);
             var result = await _dashboard.OpenQuizCardAsync(card, OpenQuizPageAsync, () =>
             {
                 CloseQuiz();
@@ -209,7 +210,11 @@ internal sealed partial class AppController
         });
     }
 
-    private async Task StartQuizAsync(NativeQuizLaunch launch) => SetQuiz(await OpenQuizPageAsync(launch));
+    private async Task StartQuizAsync(NativeQuizLaunch launch)
+    {
+        BeginVisit(null);
+        SetQuiz(await OpenQuizPageAsync(launch));
+    }
 
     /// <summary>Opens the quiz page and returns its first state; the caller decides whether to show it.</summary>
     private async Task<NativeQuizState> OpenQuizPageAsync(NativeQuizLaunch launch)
@@ -696,11 +701,14 @@ internal sealed partial class AppController
         Publish();
         if (_dashboard is not null)
             Dashboard = await _dashboard.RefreshAsync(_lifetime.Token);
+        await StudyLongerIfAcceptedAsync();
+        ShowStudyTimeOffer();
     }
 
     private void SetQuiz(NativeQuizState state)
     {
         Quiz = state;
+        NoteQuiz(state);
         ScheduleChoicesReveal(state);
         if (state.AutoPlayPending && state.TurnId is { } turn && _autoPlayTurnId != turn)
             // After the render that shows the prompt, as the old head waited for onAppear.

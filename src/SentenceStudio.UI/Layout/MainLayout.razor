@@ -69,6 +69,11 @@
 
     <ToastContainer />
 
+    @if (!isOnboarding && isAuthenticated && !isSyncing)
+    {
+        <StudyTimeOfferDialog />
+    }
+
     @* One coach surface for the whole app, and only for a learner who is entitled to one.
 
        The gate is the same three conditions the navigation uses — signed in, past onboarding,

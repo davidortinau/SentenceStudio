@@ -123,6 +123,8 @@ public sealed class NativeQuizProductionAdapterTests
         using var scope = fixture.Scope();
         var adapter = NewGrader(scope.ServiceProvider);
 
+        Assert.False((await adapter.EvaluateAsync(NativeSliceFixture.UserA, "Text", "die Hund", "der Hund", default, "German")).IsCorrect);
+        Assert.True((await adapter.EvaluateAsync(NativeSliceFixture.UserA, "Text", "die Hund", "der Hund", default)).IsCorrect);
         var text = await adapter.EvaluateAsync(
             NativeSliceFixture.UserA, "Text", "leftover", "remaining/leftover",
             CancellationToken.None);

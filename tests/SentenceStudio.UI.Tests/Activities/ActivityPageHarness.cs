@@ -117,6 +117,9 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
         services.AddScoped<DeviceSyncNow>();
+        // Which extra step was opened from Study and practiced, for the offer of a longer study time.
+        services.AddSingleton<StudyTimeVisit>();
+        services.AddScoped<SentenceStudio.Services.DailyReview.IDailyReviewLanguageHelp, DailyReviewLanguageHelp>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
@@ -224,7 +227,44 @@ internal sealed class ActivityTestRenderer : Renderer
 
     protected override void HandleException(Exception exception) => Unhandled.Add(exception);
 
-    protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
+    /// <summary>The values the page wrote into fields that were on screen already, in order: in a browser each replaces what is there.</summary>
+    public List<string?> WrittenValues { get; } = [];
+
+    protected override Task UpdateDisplayAsync(in RenderBatch renderBatch)
+    {
+        for (var i = 0; i < renderBatch.UpdatedComponents.Count; i++)
+            foreach (var edit in renderBatch.UpdatedComponents.Array[i].Edits)
+                if (edit.Type == RenderTreeEditType.SetAttribute && renderBatch.ReferenceFrames.Array[edit.ReferenceFrameIndex] is { AttributeName: "value" } frame)
+                    WrittenValues.Add(Convert.ToString(frame.AttributeValue));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Types into the field with <c>id</c> <paramref name="elementId"/> as a browser does: it says what the field
+    /// holds already, so the page writes a value back only when it wants another one there.
+    /// </summary>
+    public Task TypeIntoAsync(int componentId, string elementId, string text) =>
+        Dispatcher.InvokeAsync(async () =>
+        {
+            var owner = OwnerOf(componentId, elementId) ?? throw new InvalidOperationException($"No element with id '{elementId}'.");
+            await DispatchEventAsync(FindClickHandler(owner, "id", elementId, "oninput")!.Value,
+                new EventFieldInfo { ComponentId = owner, FieldValue = text }, new ChangeEventArgs { Value = text });
+        });
+
+    /// <summary>The component that draws an element itself, not through a child.</summary>
+    private int? OwnerOf(int componentId, string elementId)
+    {
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType == RenderTreeFrameType.Attribute && frame.AttributeName == "id" && Convert.ToString(frame.AttributeValue) == elementId)
+                return componentId;
+            if (frame.FrameType == RenderTreeFrameType.Component && OwnerOf(frame.ComponentId, elementId) is { } nested)
+                return nested;
+        }
+        return null;
+    }
 
     public async Task<(int Id, TComponent Component)> RenderAsync<TComponent>(ParameterView parameters)
         where TComponent : IComponent
@@ -243,6 +283,9 @@ internal sealed class ActivityTestRenderer : Renderer
 
     public Task<(int Id, TComponent Component)> RenderAsync<TComponent>() where TComponent : IComponent =>
         RenderAsync<TComponent>(ParameterView.Empty);
+
+    /// <summary>Leaves the page: takes it out and disposes it, as a navigation does.</summary>
+    public Task RemoveAsync(int componentId) => Dispatcher.InvokeAsync(() => RemoveRootComponent(componentId));
 
     /// <summary>Invokes a private page method on the renderer's dispatcher, as an event handler would.</summary>
     public Task InvokeAsync(object component, string method, params object?[] args) =>
@@ -280,6 +323,38 @@ internal sealed class ActivityTestRenderer : Renderer
         var builder = new StringBuilder();
         CollectText(componentId, builder);
         return builder.ToString();
+    }
+
+    /// <summary>Everything a component and its children put on the page: text, markup and every attribute's value.</summary>
+    public string Everything(int componentId)
+    {
+        var builder = new StringBuilder();
+        CollectEverything(componentId, builder);
+        return builder.ToString();
+    }
+
+    private void CollectEverything(int componentId, StringBuilder builder)
+    {
+        var frames = GetCurrentRenderTreeFrames(componentId);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            ref readonly var frame = ref frames.Array[i];
+            if (frame.FrameType == RenderTreeFrameType.Component)
+            {
+                CollectEverything(frame.ComponentId, builder);
+                // A child's own parameters are not on the page; what it draws from them is.
+                while (i + 1 < frames.Count && frames.Array[i + 1].FrameType == RenderTreeFrameType.Attribute)
+                    i++;
+                continue;
+            }
+            builder.AppendLine(frame.FrameType switch
+            {
+                RenderTreeFrameType.Text => frame.TextContent,
+                RenderTreeFrameType.Markup => frame.MarkupContent,
+                RenderTreeFrameType.Attribute => Convert.ToString(frame.AttributeValue),
+                _ => null,
+            });
+        }
     }
 
     private void CollectText(int componentId, StringBuilder builder)

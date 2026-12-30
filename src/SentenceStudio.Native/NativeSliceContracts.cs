@@ -210,7 +210,8 @@ public sealed record NativePlanCard(
     string? TitleKey = null,
     string? DescriptionKey = null,
     string? ResourceTitle = null,
-    int? VocabDueCount = null);
+    int? VocabDueCount = null,
+    bool IsExtra = false);
 
 public enum NativeDashboardMode { TodaysPlan, ChooseOwn }
 
@@ -308,6 +309,10 @@ public sealed record NativeDashboardState(
     public NativeStudyToday? StudyToday { get; init; }
     /// <summary>The Self study combinations studied in the current language, last used first.</summary>
     public ImmutableArray<NativeSelfStudyRecent> RecentSelfStudy { get; init; } = [];
+    /// <summary>Daily Review today: its counts for the tile and the Guided card, never its words. Null when it could not be read.</summary>
+    public SentenceStudio.Services.DailyReview.DailyReviewDay? DailyReview { get; init; }
+    /// <summary>The study time the plan was made for, in minutes; 0 when unknown.</summary>
+    public int SessionMinutes { get; init; }
     /// <summary>
     /// What a Regenerate Plan did, to be shown once as a toast: the plan is the same as before,
     /// or it changed. Null for every other load.

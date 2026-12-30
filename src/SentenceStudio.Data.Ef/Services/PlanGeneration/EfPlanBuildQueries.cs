@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
@@ -74,6 +75,15 @@ public sealed class EfPlanBuildQueries(IServiceProvider services) : IPlanBuildQu
                 && c.Date == date)
             .Select(c => c.ActivityType)
             .ToListAsync(ct);
+    }
+
+    public async Task<List<string>> GetLastPlanActivityTypesAsync(string userId, string? language, DateTime before, CancellationToken ct)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var steps = db.DailyPlanCompletions.AsNoTracking().Where(c => c.UserProfileId == userId && c.Language == language && c.Date < before
+            && !c.IsArchived && c.Priority < PlanStepTypes.FirstExtraPriority && !c.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix));
+        return await steps.Where(c => c.Date == steps.Max(step => step.Date)).Select(c => c.ActivityType).ToListAsync(ct);
     }
 
     public async Task<List<string>> GetOwnedWordIdsAsync(

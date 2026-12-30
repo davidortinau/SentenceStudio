@@ -373,6 +373,21 @@ public sealed class DeviceProgressService(
             ?? throw new InvalidOperationException("Today's plan was made but could not be read back.");
     }
 
+    /// <summary>Today's plan made again in one write: a step the new plan still has keeps its progress.</summary>
+    public async Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default)
+    {
+        if (ActiveOwner() is not { } owner)
+        {
+            logger.LogWarning("Today's plan remade with no signed-in learner: nothing made.");
+            throw new UnauthorizedAccessException("Today's plan needs a signed-in learner.");
+        }
+        using var scope = scopes.CreateScope();
+        var (plans, date) = Plans(scope);
+        await plans.RemakeTodayAsync(ct).ConfigureAwait(false);
+        return await ReadPlanAsync(plans, owner, date.UserLocalDate, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Today's plan was made but could not be read back.");
+    }
+
     /// <summary>The plan for a day (today when none is named), read from the database; null when there is none.</summary>
     public async Task<TodaysPlan?> GetCachedPlanAsync(DateTime? date = null, CancellationToken ct = default)
     {

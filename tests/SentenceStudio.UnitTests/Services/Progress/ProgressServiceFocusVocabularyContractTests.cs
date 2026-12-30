@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -170,6 +171,47 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         var plan = await NewService().GenerateTodaysPlanAsync();
 
         plan.Rationale.Should().BeNull("the fallback plan carries no rationale");
+    }
+
+    // A longer study time makes the plan again over the one there is; Regenerate starts the day over.
+    [Fact]
+    public async Task APlanMadeAgain_KeepsWhatIsDone_AndStaysAsItWasWhenNoneCanBeMade()
+    {
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        var made = await NewService().GenerateTodaysPlanAsync();
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var row = await db.DailyPlanCompletions.SingleAsync(row => row.PlanItemId == made.Items[0].Id);
+            (row.IsCompleted, row.CompletedAt, row.MinutesSpent) = (true, DateTime.UtcNow, 7);
+            await db.SaveChangesAsync();
+        }
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        _llmPlanService.Response.Activities[1].EstimatedMinutes = 25;
+
+        var again = await NewService().RemakeTodaysPlanAsync();
+
+        again.Items.Select(item => item.Id).Should().Equal(made.Items.Select(item => item.Id));
+        (again.Items[0].IsCompleted, again.Items[0].MinutesSpent, again.Items[1].EstimatedMinutes).Should().Be((true, 7, 25));
+
+        // A step one remake drops and the next has again comes back with its minutes.
+        var review = _llmPlanService.Response.Activities[0];
+        _llmPlanService.Response.Activities.RemoveAt(0);
+        (await NewService().RemakeTodaysPlanAsync()).Items.Should().NotContain(item => item.Id == made.Items[0].Id);
+        _llmPlanService.Response.Activities.Insert(0, review);
+        again = await NewService().RemakeTodaysPlanAsync();
+        (await NewService().GetCachedPlanAsync())!.Items.Single(item => item.Id == made.Items[0].Id).Should().Match<DailyPlanItem>(item => item.IsCompleted && item.MinutesSpent == 7);
+        _llmPlanService.Pinned.Should().HaveCount(3).And.OnlyContain(resource => resource == null, "these steps have no resource");
+        PlanDayRules.KeptResource([Row("b", 2, "r2"), Row("a", 1, "r1"), Row("old", 0, "r0", archived: true), Row("adhoc-x", 0, "r9")]).Should().Be("r1");
+
+        static DailyPlanCompletion Row(string item, int priority, string resource, bool archived = false) =>
+            new() { PlanItemId = item, Priority = priority, ResourceId = resource, IsArchived = archived };
+
+        _llmPlanService.ThrowOnNextCall = true;
+        var fails = () => NewService().RemakeTodaysPlanAsync();
+        await fails.Should().ThrowAsync<Exception>();
+        (await NewService().GetCachedPlanAsync())!.Items.Select(item => (item.Id, item.IsCompleted)).Should()
+            .Equal(again.Items.Select(item => (item.Id, item.IsCompleted)));
     }
 
     private ProgressService NewService()
@@ -729,6 +771,14 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         public DailyPlanResponse? Response { get; set; }
 
         public bool ThrowOnNextCall { get; set; }
+
+        public List<string?> Pinned { get; } = [];
+
+        public Task<DailyPlanResponse?> GeneratePlanAsync(string? resourceId, CancellationToken ct)
+        {
+            Pinned.Add(resourceId);
+            return GeneratePlanAsync(ct);
+        }
 
         public Task<DailyPlanResponse?> GeneratePlanAsync(CancellationToken ct = default)
         {

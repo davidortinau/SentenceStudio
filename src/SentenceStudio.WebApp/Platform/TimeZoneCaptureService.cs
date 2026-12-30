@@ -26,6 +26,20 @@ public sealed class TimeZoneCaptureService
     }
 
     /// <summary>
+    /// Whether the learner has a profile without a usable time zone, so the plan's day would be the
+    /// UTC one. False with no learner: nothing is read.
+    /// </summary>
+    public bool IsMissing(string? userProfileId)
+    {
+        if (string.IsNullOrWhiteSpace(userProfileId))
+            return false;
+        using var scope = _serviceProvider.CreateScope();
+        var zones = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserProfiles.AsNoTracking()
+            .Where(profile => profile.Id == userProfileId).Select(profile => profile.IanaTimeZoneId).Take(1).ToList();
+        return zones is [var zone] && !SentenceStudio.Services.Plans.TimeZoneResolver.TryResolve(zone ?? string.Empty, out _);
+    }
+
+    /// <summary>
     /// Persists the browser-reported IANA timezone to the user's profile.
     /// Returns <c>true</c> if the value was written (new or changed).
     /// Returns <c>false</c> if the value was already current or the input was invalid.

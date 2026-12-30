@@ -1,6 +1,6 @@
 @* A progress ring with a label in its middle: a plan step's number on a tile, or the steps done
    on the collapsed Guided card. Drawn in the theme's success colour. *@
-<span class="study-ring" style="width:@(Size)px;height:@(Size)px;" data-testid="@TestId"
+<span class="study-ring @(Muted ? "study-ring-muted" : "")" style="width:@(Size)px;height:@(Size)px;" data-testid="@TestId"
       aria-hidden="@(Label is null ? "true" : null)" role="@(Label is null ? null : "img")" aria-label="@Label"
       data-fraction="@Fraction.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
     <svg viewBox="0 0 36 36" width="@Size" height="@Size" focusable="false">
@@ -8,7 +8,7 @@
         @* A round cap on an empty arc would still draw a dot. *@
         @if (Fraction > 0)
         {
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--bs-success)" stroke-width="3"
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="@(Extra ? "var(--bs-tertiary-color)" : "var(--bs-success)")" stroke-width="3"
                     stroke-linecap="round" pathLength="100"
                     stroke-dasharray="@($"{Percent} 100")" transform="rotate(-90 18 18)" />
         }
@@ -29,6 +29,11 @@
     [Parameter] public string? Label { get; set; }
 
     [Parameter] public string? TestId { get; set; }
+
+    /// <summary>A step past the study time: not in the plan's success colour, and faded until it is done.</summary>
+    [Parameter] public bool Extra { get; set; }
+
+    private bool Muted => Extra && Fraction < 1;
 
     private string Percent => Math.Round(Math.Clamp(Fraction, 0, 1) * 100, 1)
         .ToString(System.Globalization.CultureInfo.InvariantCulture);

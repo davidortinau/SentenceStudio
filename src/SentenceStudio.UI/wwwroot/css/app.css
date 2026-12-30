@@ -2670,7 +2670,9 @@ main.main-content:has(.matching-page-wrapper) {
    page-header 1030 | bootstrap modal ~1055 | scene gallery 1060/1070
    coach backdrop 1062 | coach panel 1064 | toasts 1080/1090 | quiz fullscreen 1100
    The coach sits below toasts on purpose — coach outcomes must never be toasts. */
-.modal.coach-modal { z-index: 1064; }
+.modal.coach-modal,
+/* Every dialog of CoachDialog is over the backdrop that this class lifts. */
+body.coach-open .modal.show { z-index: 1064; }
 body.coach-open .modal-backdrop { z-index: 1062; }
 
 .modal.coach-modal .modal-dialog.coach-dialog {
@@ -4635,4 +4637,685 @@ body:has(.sam-fab) .shared-ingest-toast {
     font-size: 0.7rem;
     font-weight: 600;
     line-height: 1;
+}
+
+/* A step past the study time, until it is done. */
+.study-ring-muted {
+    opacity: 0.45;
+}
+
+/* ============ Daily Review and Conjugation (Shared/DailyReview) ============ */
+/* One centered column, 640 px at most, in the scrolling content and in the footer. Sizes inside it
+   follow its own width (cqi) and the learner's text size. */
+.daily-review {
+    --dr-scale: var(--ss-font-scale, 1);
+    /* A Korean word is not broken between its syllables while it fits on a line. */
+    word-break: keep-all;
+}
+
+.daily-review-column {
+    width: 100%;
+    /* 640 px of content, and room for a focus ring the scrolling content would cut off. */
+    max-width: calc(640px + 0.5rem);
+    margin-inline: auto;
+    padding-inline: 0.25rem;
+    container-type: inline-size;
+}
+
+.daily-review-content {
+    display: flex;
+    flex-direction: column;
+    container: daily-review-room / size;
+}
+
+/* What is asked at the top, the answer in the middle, what to take from it at the bottom. */
+.daily-review-step {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-block: 0.25rem 0.5rem;
+}
+
+.daily-review-middle {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: 0.5rem;
+}
+
+/* Two buttons side by side, one above the other when their words need it. */
+.daily-review-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.daily-review-buttons .btn {
+    flex: 1 1 9rem;
+    min-height: 48px;
+    font-size: calc(1rem * var(--dr-scale));
+}
+
+/* A heading takes the focus when a new step appears, so it is read out; it is not a control. */
+.daily-review-focus:focus {
+    outline: none;
+}
+
+.daily-review :is(button, .btn):focus-visible,
+#study-time-offer .btn:focus-visible {
+    outline: 3px solid var(--ss-primary-text, var(--bs-primary));
+    outline-offset: 2px;
+}
+
+/* ---- Text ---- */
+.daily-review-label {
+    font-size: calc(1.0625rem * var(--dr-scale));
+    line-height: 1.35;
+    color: var(--bs-secondary-color);
+}
+
+.daily-review-text {
+    font-size: calc(1.125rem * var(--dr-scale));
+    line-height: 1.4;
+}
+
+.daily-review-instruction {
+    margin: 0;
+    font-size: calc(1.3125rem * var(--dr-scale));
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.daily-review-question {
+    margin: 0;
+    font-size: calc(1.125rem * var(--dr-scale));
+    font-weight: 400;
+    line-height: 1.35;
+}
+
+.daily-review-prompt {
+    font-size: calc(clamp(1.75rem, 8.5cqi, 2.75rem) * min(var(--dr-scale), 1.5));
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.daily-review-asked {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.daily-review-asked-lines {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.daily-review-word-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+}
+
+.daily-review-changes-here {
+    font-weight: 600;
+    color: var(--ss-primary-text, var(--bs-primary));
+}
+
+/* ---- Progress ---- */
+.daily-review-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.daily-review-stages {
+    display: flex;
+    gap: 0.375rem;
+}
+
+.daily-review-stages .progress {
+    flex: 1 1 0;
+    height: 6px;
+    background-color: var(--bs-border-color);
+}
+
+.daily-review-stages .progress-bar {
+    background-color: var(--bs-primary);
+}
+
+/* ---- A word in squares ----
+   --wanted is the side a place asks for and --room the width it has; --count squares share it. */
+.word-squares {
+    --wanted: 54px;
+    --room: 100cqi;
+    --gap: 4px;
+    --side: min(calc(var(--wanted) * min(var(--dr-scale), 1.5)), calc((var(--room) - (var(--count) - 1) * var(--gap)) / var(--count)));
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: var(--gap);
+}
+
+.word-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--side);
+    height: var(--side);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 4px;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: calc(var(--side) * 0.6);
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* The line carries the meaning as well as the colour: dashed is wrong or missing, solid is right. */
+.word-wrong {
+    border: 2px dashed var(--bs-danger);
+    background-color: color-mix(in srgb, var(--bs-danger) 14%, transparent);
+}
+
+.word-right {
+    border: 2px solid var(--bs-success);
+    background-color: color-mix(in srgb, var(--bs-success) 14%, transparent);
+}
+
+.word-missing {
+    border-style: dashed;
+}
+
+.word-square.word-filled {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+}
+
+.word-squares-prompt {
+    --room: calc(100cqi - 60px);
+}
+
+.word-squares-option {
+    --wanted: 44px;
+    --room: 45cqi;
+}
+
+.word-squares-form {
+    --wanted: 38px;
+    --room: 52cqi;
+}
+
+.word-squares-change {
+    --wanted: 44px;
+    --room: calc(100cqi - 5.5rem * var(--dr-scale) - 12px);
+}
+
+.word-squares-answer {
+    --wanted: 81px;
+}
+
+@container (min-width: 35rem) {
+    .word-squares-prompt { --wanted: 72px; }
+    .word-squares-option { --wanted: 56px; }
+    .word-squares-form { --wanted: 42px; }
+    .word-squares-change { --wanted: 60px; }
+    .word-squares-answer { --wanted: 116px; }
+}
+
+/* The same word as text, where it is longer, has spaces or is in another language. */
+.word-text {
+    font-size: calc(1.5rem * min(var(--dr-scale), 1.5));
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.word-squares-prompt.word-text {
+    font-size: calc(clamp(1.75rem, 8.5cqi, 2.75rem) * min(var(--dr-scale), 1.5));
+}
+
+.word-line,
+.word-sentence {
+    font-size: calc(clamp(1.5rem, 7.5cqi, 2.25rem) * min(var(--dr-scale), 1.6));
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.word-sentence-example {
+    font-size: calc(clamp(1.25rem, 6cqi, 1.75rem) * min(var(--dr-scale), 1.6));
+}
+
+.word-part {
+    border-radius: 4px;
+}
+
+.word-part.word-wrong,
+.word-part.word-right {
+    padding-inline: 0.1em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.word-part.word-missing {
+    padding-inline: 0.4em;
+}
+
+/* ---- The answer ---- */
+.typing-line {
+    container-type: inline-size;
+    width: 100%;
+}
+
+.typing-line-field {
+    display: block;
+    width: 100%;
+    padding: 0 0 0.125rem;
+    border: 0;
+    border-bottom: 2px solid var(--ss-primary-text, var(--bs-primary));
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    line-height: 1.3;
+    font-size: min(calc(3.5rem * min(var(--dr-scale), 1.6)), 15cqi);
+}
+
+textarea.typing-line-field {
+    overflow: hidden;
+    resize: none;
+    field-sizing: content;
+    font-size: calc(clamp(1.625rem, 7.5cqi, 2.25rem) * min(var(--dr-scale), 1.6));
+}
+
+/* The rule grows; a field needs no ring around it as well. */
+.typing-line-field:focus {
+    outline: none;
+    border-bottom-width: 4px;
+    margin-bottom: -2px;
+}
+
+.typing-line-field:read-only {
+    opacity: 0.6;
+}
+
+/* Rows with the same columns, so a wrong syllable stands over the right one. A label goes above
+   its row when both do not fit beside each other. */
+.daily-review-compare {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.daily-review-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.125rem;
+}
+
+.daily-review-row > .daily-review-label {
+    flex: 0 0 calc(5.25rem * var(--dr-scale));
+}
+
+.daily-review-row-word {
+    flex: 1 1 calc(var(--count, 3) * 44px);
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.daily-review-compare .word-squares {
+    --wanted: min(58px, max(42px, 14cqh));
+}
+
+.daily-review-compare .typing-line-field {
+    font-size: min(calc(2.25rem * min(var(--dr-scale), 1.6)), 15cqi);
+}
+
+.word-squares-finish {
+    --wanted: 44px;
+}
+
+/* Measured by the row beside its label, which is narrower than the column. */
+@container (min-width: 28rem) {
+    .daily-review-compare .word-squares { --wanted: min(100px, max(42px, 14cqh)); }
+    .daily-review-compare .typing-line-field { font-size: min(calc(3rem * min(var(--dr-scale), 1.6)), 15cqi); }
+    .word-squares-finish { --wanted: 52px; }
+}
+
+/* ---- Choices, forms and words to add ---- */
+.daily-review-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.daily-review-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 52px;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    color: inherit;
+    text-align: start;
+    overflow-wrap: break-word;
+}
+
+button.daily-review-option:hover {
+    border-color: var(--bs-secondary-color);
+}
+
+.daily-review-option.daily-review-chosen {
+    border-color: var(--ss-primary-text, var(--bs-primary));
+    box-shadow: inset 0 0 0 2px var(--ss-primary-text, var(--bs-primary));
+}
+
+/* The text goes under its word's squares when a whole word of it does not fit beside them. */
+.daily-review-option-text {
+    flex: 1 1 4rem;
+    min-width: min-content;
+    max-width: 100%;
+    font-size: calc(1.375rem * var(--dr-scale));
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.daily-review-option-answered {
+    font-size: calc(1.125rem * var(--dr-scale));
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.daily-review-option-lines {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 4rem;
+    min-width: min-content;
+    max-width: 100%;
+}
+
+.daily-review-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 1 auto;
+    margin-inline-start: auto;
+    font-size: calc(1.0625rem * var(--dr-scale));
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+/* On a narrow screen the symbol says it, or a shorter form does; a screen reader always has the words. */
+.daily-review-mark-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@container (min-width: 30rem) {
+    .daily-review-mark-words {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+        white-space: normal;
+    }
+
+    .daily-review-mark-short { display: none; }
+}
+
+/* Six rows and what they say fit under the question. */
+.daily-review-forms .daily-review-option {
+    min-height: 46px;
+    padding-block: 1px;
+}
+
+/* ---- Why it changes ---- */
+.daily-review-changes ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.daily-review-change {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.daily-review-change-parts {
+    display: inline-flex;
+    gap: 12px;
+}
+
+/* Over the word's squares, so the other heading starts where the endings do. */
+.daily-review-change-word {
+    --side: min(calc(44px * min(var(--dr-scale), 1.5)), calc((100cqi - 5.5rem * var(--dr-scale) - 12px - (var(--count) - 1) * 4px) / var(--count)));
+    flex: 0 0 auto;
+    min-width: calc(var(--part) * (var(--side) + 4px) - 4px);
+}
+
+@container (min-width: 35rem) {
+    .daily-review-change-word {
+        --side: min(calc(60px * min(var(--dr-scale), 1.5)), calc((100cqi - 5.5rem * var(--dr-scale) - 12px - (var(--count) - 1) * 4px) / var(--count)));
+    }
+}
+
+/* ---- Sound ---- */
+.daily-review-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 50%;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    color: inherit;
+    font-size: 1.125rem;
+}
+
+.daily-review-circle:disabled {
+    opacity: 0.45;
+}
+
+.daily-review-recorder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.875rem;
+    text-align: center;
+}
+
+.daily-review-record {
+    width: 104px;
+    height: 104px;
+    border: none;
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+    font-size: 2.625rem;
+}
+
+/* ---- The screens between the steps ----
+   The colour fills the upper half, edge to edge, and grows with what it says. */
+.daily-review-chapter {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    margin: 0 -1rem -1rem;
+}
+
+.daily-review-content:has(.daily-review-chapter) {
+    margin: -0.5rem -1rem 0;
+    padding: 0 1rem 1rem;
+}
+
+.daily-review-chapter-color {
+    flex: 55 0 auto;
+    display: flex;
+    padding: 1rem 1rem 1.25rem;
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+}
+
+.daily-review-chapter-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.daily-review-chapter-message {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.625rem;
+    padding-block: 0.75rem;
+}
+
+.daily-review-chapter-rest {
+    flex: 45 0 auto;
+    display: flex;
+    padding: 1.25rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.daily-review-chapter-rest > .daily-review-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.daily-review-chapter-label,
+.daily-review-chapter-small {
+    font-size: calc(1.0625rem * var(--dr-scale));
+    line-height: 1.35;
+}
+
+.daily-review-chapter-label {
+    font-weight: 600;
+}
+
+.daily-review-headline {
+    margin: 0;
+    font-size: calc(clamp(2rem, 10cqi, 3.25rem) * min(var(--dr-scale), 1.5));
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+}
+
+.daily-review-headline-long {
+    font-size: calc(clamp(1.75rem, 8cqi, 2.625rem) * min(var(--dr-scale), 1.5));
+}
+
+.daily-review-under {
+    margin: 0;
+    font-size: calc(clamp(1.125rem, 3.4cqi, 1.25rem) * var(--dr-scale));
+    line-height: 1.4;
+}
+
+/* In the page's colours, so it stands out from the theme's in every theme. */
+.daily-review-chapter-button,
+.daily-review-chapter-button:is(:hover, :focus, :active) {
+    width: 100%;
+    min-height: 54px;
+    border: 1px solid var(--bs-border-color);
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: calc(1.125rem * var(--dr-scale));
+    font-weight: 600;
+}
+
+.daily-review .daily-review-chapter-button:focus-visible {
+    outline-color: var(--ss-on-primary);
+}
+
+.daily-review-done-word {
+    display: block;
+    font-size: min(7rem, calc(92cqi / var(--count)));
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.daily-review-done {
+    display: block;
+    font-size: calc(clamp(1.375rem, 4.5cqi, 1.75rem) * var(--dr-scale));
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.daily-review-same {
+    font-size: calc(clamp(1.5rem, 5cqi, 1.875rem) * var(--dr-scale));
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.daily-review-after {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin-bottom: 1.25rem;
+}
+
+.daily-review-after-title {
+    margin: 0;
+    font-size: calc(clamp(1.3125rem, 4.2cqi, 1.625rem) * var(--dr-scale));
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.daily-review-finish-word {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.daily-review-finish-word:first-child {
+    padding-top: 0;
+}
+
+.daily-review-finish-word:last-child {
+    border-bottom: 0;
+}
+
+.daily-review-finish-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 1rem;
+    font-size: calc(1.125rem * var(--dr-scale));
+}
+
+/* Little height, as over a phone's keyboard: the rows, the line, the reason and Check stay in view. */
+@container daily-review-room (max-height: 440px) {
+    .daily-review-step { gap: 0.375rem; padding-block: 0; }
+    .daily-review-middle { padding-block: 0; }
+    .daily-review-progress .daily-review-label { display: none; }
+    .daily-review-asked-lines:has(.daily-review-question) { flex-flow: row wrap; align-items: baseline; column-gap: 0.5rem; }
+    .daily-review-compare { gap: 0.25rem; }
+    /* The rule goes before what the marked squares show already. */
+    .daily-review-difference:has(+ .daily-review-reason) { display: none; }
+}
+
+.daily-review[data-keyboard] .activity-footer {
+    padding-block: 0.5rem;
+    margin-bottom: -1rem;
 }

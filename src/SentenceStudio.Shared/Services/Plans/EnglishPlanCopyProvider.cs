@@ -51,6 +51,12 @@ public sealed class EnglishPlanCopyProvider : IPlanCopyProvider
             PlanActivityType.SceneDescription => (
                 Title: resourceTitle is not null ? $"Describe scene: {resourceTitle}" : "Scene description",
                 Description: "Describe what you see using target language."),
+            PlanActivityType.DailyReview => (
+                Title: "Daily Review",
+                Description: "Work on words you missed."),
+            PlanActivityType.Conjugation => (
+                Title: "Conjugation",
+                Description: "Recognize and make the forms of verbs and adjectives."),
             PlanActivityType.NumberDrill => (
                 Title: "Number drill",
                 Description: "Reinforce numeric recall."),

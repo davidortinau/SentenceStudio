@@ -54,16 +54,16 @@ internal sealed partial class AppController
         if (_dashboard is null || IsBusy || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen)
             return;
         GuidedLaunchErrorKey = null;
-        // Open practice takes no focus content, so it starts the same under either focus.
-        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
-        {
-            Run(() => OpenOpenPracticeAsync(route));
-            return;
-        }
         var guided = Dashboard.Mode != NativeDashboardMode.ChooseOwn;
         if (guided && NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark))
         {
             OpenPlanCard(mark.Card.Id);
+            return;
+        }
+        // A tile that takes no focus content starts the same under either focus.
+        if (NativeStudyBoard.Tiles.FirstOrDefault(tile => tile.Route == route) is { UsesFocusContent: false })
+        {
+            Run(() => OpenOpenPracticeAsync(route));
             return;
         }
         if (route == NativeActivityCatalog.VideoWatching)
@@ -81,6 +81,22 @@ internal sealed partial class AppController
         else if (CanLaunchOutsidePlan(route))
             Run(() => OpenGuidedActivityAsync(route));
     }
+
+    internal void StartQuickPass()
+    {
+        if (_services is null || IsBusy || IsQuizOpen || IsActivityOpen || IsStudyPairsOpen
+            || _services.Provider.GetRequiredService<NativeActivityLaunchService>().QuickPass() is not { } launch)
+            return;
+        StartActivity(launch);
+    }
+
+    internal void DeclineQuickPass() => Run(async () =>
+    {
+        if (_dashboard is null)
+            return;
+        Dashboard = await _dashboard.DeclineQuickPassAsync(_lifetime.Token);
+        _dashboardPlanToast = Dashboard.PlanNotice;
+    });
 
     /// <summary>
     /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's

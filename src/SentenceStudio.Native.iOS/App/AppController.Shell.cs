@@ -73,6 +73,7 @@ internal sealed partial class AppController
                     SelectedTab, Dashboard.Phase, IsBusy);
                 // A suspended app sends nothing: the waiting warnings and errors go now.
                 NativeTelemetry.FlushOnLeavingForeground();
+                (_activity as IActivitySuspends)?.Suspend();
             }
             _awayFromForeground = true;
             return;

@@ -1,3 +1,4 @@
+using SentenceStudio.Services.DailyReview;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
@@ -178,7 +179,10 @@ public class DeterministicPlanBuilder
         var today = userLocalDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         // Step 1: Determine vocabulary review needs (SRS algorithm)
-        var vocabReview = await DetermineVocabularyReviewAsync(dateContext.DueCutoffUtc(), scopedUserId, ct);
+        // Words still in Daily Review, and today's pick, are worked on there and not in the quiz.
+        var dailyReview = await DetermineDailyReviewAsync(scopedUserId, language, today, dateContext, constraints, ct);
+        var vocabReview = await DetermineVocabularyReviewAsync(dateContext.DueCutoffUtc(), scopedUserId,
+            dailyReview?.NotForTheQuiz ?? new HashSet<string>(), ct);
 
         // Step 1b: A trusted, pre-resolved vocabulary focus replaces the focus
         // set the SRS pass derived, so every vocabulary-driven activity carries
@@ -230,6 +234,8 @@ public class DeterministicPlanBuilder
         {
             _logger.LogWarning("No suitable resource found");
             // Fallback: vocab review only if available
+            if (vocabReview == null && dailyReview is not null)
+                return DailyReviewAlone(dailyReview);
             if (vocabReview != null)
             {
                 var fallbackActivities = new List<PlannedActivity>
@@ -245,6 +251,11 @@ public class DeterministicPlanBuilder
                         FocusVocabularyIds = vocabReview.FocusVocabularyIds
                     }
                 };
+                if (dailyReview is not null)
+                {
+                    fallbackActivities[0].Priority = 2;
+                    fallbackActivities.Insert(0, dailyReview.Step(priority: 1));
+                }
 
                 // Build narrative for vocab-only plan
                 var fallbackNarrative = BuildNarrative(null, vocabReview, fallbackActivities);
@@ -254,7 +265,7 @@ public class DeterministicPlanBuilder
                     Activities = fallbackActivities,
                     PrimaryResource = null,
                     VocabularyReview = vocabReview,
-                    TotalMinutes = Math.Min(vocabReview.EstimatedMinutes, sessionMinutes),
+                    TotalMinutes = fallbackActivities.Sum(a => a.EstimatedMinutes),
                     Narrative = fallbackNarrative,
                     FocusVocabularyIds = vocabReview.FocusVocabularyIds
                 };
@@ -286,9 +297,10 @@ public class DeterministicPlanBuilder
             scopedUserId,
             language,
             constraints,
+            dailyReview,
             ct);
 
-        var totalMinutes = activities.Sum(a => a.EstimatedMinutes);
+        var totalMinutes = activities.Where(a => !PlanStepTypes.IsExtra(a.Priority)).Sum(a => a.EstimatedMinutes);
 
         if (activities.Count == 0 && constraints is not null)
         {
@@ -304,7 +316,8 @@ public class DeterministicPlanBuilder
             activities.Count, totalMinutes);
 
         // Build narrative for the plan
-        var narrative = BuildNarrative(primaryResource, vocabReview, activities);
+        var narrative = BuildNarrative(primaryResource, vocabReview,
+            activities.Where(a => !PlanStepTypes.IsExtra(a.Priority)).ToList());
 
         return new PlanSkeleton
         {
@@ -326,9 +339,12 @@ public class DeterministicPlanBuilder
     private async Task<VocabularyReviewBlock?> DetermineVocabularyReviewAsync(
         DateTime dueCutoffUtc,
         string userProfileId,
+        IReadOnlySet<string> excludedWordIds,
         CancellationToken ct)
     {
         var dueWords = await _vocabProgressRepo.GetDueVocabularyAsync(dueCutoffUtc, userProfileId);
+        if (excludedWordIds.Count > 0)
+            dueWords = dueWords.Where(word => !excludedWordIds.Contains(word.VocabularyWordId)).ToList();
         var useBootstrap = false;
         var unseenWords = new List<VocabularyProgress>();
 
@@ -336,6 +352,8 @@ public class DeterministicPlanBuilder
         {
             var unseenLimit = Math.Max(0, BootstrapVocabularyTarget - dueWords.Count);
             unseenWords = await _vocabProgressRepo.GetUnseenMappedVocabularyAsync(userProfileId, unseenLimit, ct);
+            if (excludedWordIds.Count > 0)
+                unseenWords = unseenWords.Where(word => !excludedWordIds.Contains(word.VocabularyWordId)).ToList();
 
             if (unseenWords.Count == 0)
             {
@@ -669,6 +687,7 @@ public class DeterministicPlanBuilder
         string userProfileId,
         string? language,
         PlanConstraints? constraints,
+        DailyReviewBlock? dailyReview,
         CancellationToken ct)
     {
         var activities = new List<PlannedActivity>();
@@ -690,10 +709,34 @@ public class DeterministicPlanBuilder
         var yesterdayActivityList = await _queries.GetActivityTypesOnAsync(userProfileId, today.AddDays(-1), ct);
         var yesterdayActivities = yesterdayActivityList.ToHashSet();
 
-        // STEP 1: Vocab review (if needed)
-        if (vocabReview != null && remainingMinutes > 0)
+        // With Daily Review the input step keeps its minutes even past the session length, and is
+        // chosen first so the quiz is given what is left.
+        var plannedInput = dailyReview is null ? null
+            : SelectInputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints);
+        var extraPriority = PlanStepTypes.FirstExtraPriority;
+        PlannedActivity? extraQuiz = null;
+
+        // STEP 0: Daily Review: the words missed in the last plan, before anything else.
+        if (dailyReview is not null)
         {
-            var vocabMinutes = Math.Min(vocabReview.EstimatedMinutes, remainingMinutes);
+            activities.Add(dailyReview.Step(priority++));
+            remainingMinutes -= dailyReview.Minutes;
+        }
+
+        // STEP 1: Vocab review (if needed)
+        var quizMinutes = vocabReview is null ? 0 : dailyReview is null
+            ? Math.Min(vocabReview.EstimatedMinutes, remainingMinutes)
+            : QuizMinutesBesideDailyReview(vocabReview.EstimatedMinutes,
+                remainingMinutes - (string.IsNullOrEmpty(plannedInput) ? 0 : LeastInputMinutes), dailyReview.QuizWasLeftOut);
+        if (vocabReview is not null && dailyReview is not null && quizMinutes == 0)
+            extraQuiz = new PlannedActivity
+            {
+                ActivityType = "VocabularyReview", EstimatedMinutes = vocabReview.EstimatedMinutes,
+                Rationale = GetVocabularyReviewRationale(vocabReview), FocusVocabularyIds = focusVocabularyIds,
+            };
+        if (vocabReview != null && quizMinutes > 0)
+        {
+            var vocabMinutes = quizMinutes;
             activities.Add(new PlannedActivity
             {
                 ActivityType = "VocabularyReview",
@@ -714,15 +757,16 @@ public class DeterministicPlanBuilder
         }
 
         // STEP 2: Input activity (lower cognitive load, comprehensible input)
-        if (remainingMinutes >= 8)
+        if (remainingMinutes >= LeastInputMinutes || dailyReview is not null)
         {
-            var inputActivity = SelectInputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints);
+            var inputActivity = dailyReview is not null ? plannedInput
+                : SelectInputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints);
 
             // Only add input activity if resource supports at least one (has transcript, audio, or video)
             // that also survives the learner's modality constraints.
             if (!string.IsNullOrEmpty(inputActivity))
             {
-                var inputMinutes = Math.Min(blockMinutes, remainingMinutes);
+                var inputMinutes = Math.Max(Math.Min(blockMinutes, remainingMinutes), dailyReview is null ? 0 : LeastInputMinutes);
 
                 activities.Add(new PlannedActivity
                 {
@@ -745,7 +789,8 @@ public class DeterministicPlanBuilder
         // STEP 3: Output activity (higher cognitive load, production practice)
         if (remainingMinutes >= 8)
         {
-            var outputActivity = SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints);
+            var outputActivity = SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints,
+                besides: dailyReview is null ? null : plannedInput);
 
             if (!string.IsNullOrEmpty(outputActivity))
             {
@@ -767,6 +812,29 @@ public class DeterministicPlanBuilder
             {
                 _logger.LogWarning("No compatible output activities remain for the primary resource under the supplied constraints.");
             }
+        }
+
+        else if (dailyReview is not null
+            && SelectOutputActivity(resource, yesterdayActivities, recentActivityTypes, today, constraints,
+                besides: dailyReview is null ? null : plannedInput) is { Length: > 0 } missedOutput)
+        {
+            // What a longer study time would add stays in the plan, past its length, so the
+            // learner sees what they are missing and can still do it.
+            activities.Add(new PlannedActivity
+            {
+                ActivityType = missedOutput,
+                ResourceId = missedOutput == "Cloze" ? null : resource.Id,
+                SkillId = skill?.Id,
+                EstimatedMinutes = blockMinutes,
+                Priority = extraPriority++,
+                Rationale = GetActivityRationale(missedOutput, "output"),
+                FocusVocabularyIds = GetFocusVocabularyIdsForActivity(missedOutput, focusVocabularyIds)
+            });
+        }
+        if (extraQuiz is not null)
+        {
+            extraQuiz.Priority = extraPriority++;
+            activities.Add(extraQuiz);
         }
 
         // STEP 4: Light closer (if time remains). Skipped entirely on low
@@ -798,11 +866,52 @@ public class DeterministicPlanBuilder
         // before. Above it every block but the review grows to a longer block, then one more
         // production activity of a different kind joins (a second Writing would repeat the same
         // plan item).
-        if (sessionMinutes > StandardSessionCeilingMinutes)
+        if (sessionMinutes > StandardSessionCeilingMinutes && activities.TrueForAll(a => !PlanStepTypes.IsExtra(a.Priority)))
             FillLongSession(activities, sessionMinutes, resource, skill, focusVocabularyIds,
                 yesterdayActivities, recentActivityTypes, today, constraints, lowEnergy, ref priority);
 
         return activities;
+    }
+
+    /// <summary>The input step's floor beside Daily Review, and the least any graded block gets.</summary>
+    private const int LeastInputMinutes = 8;
+
+    /// <summary>
+    /// The quiz gets what Daily Review and the input step leave. Under three minutes it is left out
+    /// that day, but never on two plan days running: then it is planned and the plan runs over,
+    /// or due words would never be scored.
+    /// </summary>
+    private static int QuizMinutesBesideDailyReview(int wanted, int left, bool quizWasLeftOut) =>
+        left >= StudyBoardRules.LeastQuizMinutes ? Math.Min(wanted, left) : quizWasLeftOut ? wanted : 0;
+
+    /// <summary>Today's Daily Review step: null with nothing coming back and nothing missed, or when typing is off.</summary>
+    private async Task<DailyReviewBlock?> DetermineDailyReviewAsync(string userProfileId, string? language, DateTime today,
+        IPlanDateContext dateContext, PlanConstraints? constraints, CancellationToken ct)
+    {
+        if (_serviceProvider.GetService<IDailyReviewStore>() is not { } store
+            || !PlanActivityModality.IsAllowed("DailyReview", constraints)
+            || await store.ReadDayAsync(userProfileId, dateContext, ct) is not { IsPlanned: true } day)
+            return null;
+        var lastPlan = await _queries.GetLastPlanActivityTypesAsync(userProfileId, PlanLanguageRules.Normalize(language), today, ct);
+        return new DailyReviewBlock(day.PlannedMinutes, day.NotForTheQuiz,
+            QuizWasLeftOut: lastPlan.Count > 0 && !lastPlan.Contains("VocabularyReview"));
+    }
+
+    private static PlanSkeleton DailyReviewAlone(DailyReviewBlock dailyReview) => new()
+    {
+        Activities = [dailyReview.Step(priority: 1)],
+        TotalMinutes = dailyReview.Minutes,
+    };
+
+    private sealed record DailyReviewBlock(int Minutes, IReadOnlySet<string> NotForTheQuiz, bool QuizWasLeftOut)
+    {
+        public PlannedActivity Step(int priority) => new()
+        {
+            ActivityType = "DailyReview",
+            EstimatedMinutes = Minutes,
+            Priority = priority,
+            Rationale = "Words missed in the last plan, worked on until they hold",
+        };
     }
 
     /// <summary>The named words the learner owns in the target language, in the order given, at most a review's worth.</summary>
@@ -842,7 +951,7 @@ public class DeterministicPlanBuilder
 
         // Grow the blocks first: more time with the same material before adding more. The review
         // keeps its length, which is set by how many words are due.
-        foreach (var block in activities.Where(a => a.ActivityType != "VocabularyReview"))
+        foreach (var block in activities.Where(a => a.ActivityType is not ("VocabularyReview" or "DailyReview")))
         {
             if (remaining <= 0)
                 break;
@@ -1198,7 +1307,8 @@ public class DeterministicPlanBuilder
         HashSet<string> yesterdayActivities,
         List<string> recentActivities,
         DateTime today,
-        PlanConstraints? constraints = null)
+        PlanConstraints? constraints = null,
+        string? besides = null)
     {
         var outputActivities = new List<string> { "Translation", "Cloze", "Writing" };
 
@@ -1208,6 +1318,11 @@ public class DeterministicPlanBuilder
 
         // Drop anything the learner's modality constraints exclude.
         outputActivities = ApplyModalityConstraints(outputActivities, constraints);
+
+        // Listening and Shadowing open one tile, which shows one number: a second step there would
+        // be missing from the page until the first is done.
+        if (PlanStepTypes.TryRead(besides, out var shown) && StudyBoardRules.TileRoute(shown) is { } route)
+            outputActivities.RemoveAll(a => PlanStepTypes.TryRead(a, out var type) && StudyBoardRules.TileRoute(type) == route);
 
         if (!outputActivities.Any())
         {

@@ -368,7 +368,7 @@ public sealed partial class NativeQuizPresenter
         var completeForm = correctFeedback && _mode == "Text"
             ? VocabQuizSourcePolicy.EvaluateAnswer(
                 "Text", _pending!.UserInput ?? string.Empty,
-                _pending.ExpectedAnswer ?? string.Empty).CompleteForm
+                _pending.ExpectedAnswer ?? string.Empty, AnswerLanguage).CompleteForm
             : null;
         var hints = CurrentSentenceHints();
         return new NativeQuizState(

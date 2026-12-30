@@ -89,6 +89,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
         private readonly Dictionary<string, LibrarySteps.Model> _library = [];
         private readonly Dictionary<string, HashSet<string>> _pool = [];
         private readonly Dictionary<string, ConversationSteps> _conversations = [];
+        private readonly Dictionary<string, DailyReviewSteps> _dailyReviews = [];
 
         public List<string> Log { get; } = [];
 
@@ -105,6 +106,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 _tableSteps[learner] = new ActivityTableSteps(learner, _words[learner]);
                 _library[learner] = new LibrarySteps.Model();
                 _conversations[learner] = new ConversationSteps(learner);
+                _dailyReviews[learner] = new DailyReviewSteps(learner, _words[learner]);
             }
             for (var i = 1; i <= 3; i++)
                 _devices.Add(server.Device($"learner1-device{i}", _learner1, _folder));
@@ -232,6 +234,9 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 case < 78:
                     what = await _activitySteps[device.Owner].StepAsync(device);
                     break;
+                case < 82:
+                    what = await _dailyReviews[device.Owner].StepAsync(device, _random);
+                    break;
                 case < 87:
                     what = await _tableSteps[device.Owner].StepAsync(device, _random, step);
                     break;
@@ -330,6 +335,7 @@ public sealed class SyncSimulationTests(SyncSimulationTests.Server server, ITest
                 await _tableSteps[owner].CheckAsync(server);
                 // Conversations from the devices and the web: every one not deleted, with its messages.
                 await _conversations[owner].CheckAsync(server);
+                await _dailyReviews[owner].CheckAsync(db);
                 // Every skill a device saved is on the server, as the learner's.
                 var skills = await db.SkillProfiles.AsNoTracking().Where(k => k.UserProfileId == owner)
                     .Select(k => k.Id).ToListAsync();

@@ -53,7 +53,9 @@ public enum PlanActivityType
     SceneDescription,
     Conversation,
     VocabularyGame,
-    NumberDrill
+    NumberDrill,
+    DailyReview,
+    Conjugation
 }
 
 public record DailyPlanItem
@@ -153,7 +155,8 @@ public record ActivityLogEntry(
     string? ResourceTitle,
     string? SkillName,
     string TitleKey,
-    string DescriptionKey
+    string DescriptionKey,
+    bool IsUnfinishedExtra = false
 );
 
 public record ActivityLogPlan(
@@ -229,6 +232,13 @@ public interface IProgressService
     /// for tests; production callers should pass <c>null</c> (see <see cref="GetCachedPlanAsync"/>).
     /// </summary>
     Task ClearCachedPlanAsync(DateTime? date = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Makes today's plan again over the one there is, after a longer study time: a step the new
+    /// plan still has keeps its minutes and stays done, unlike <see cref="ClearCachedPlanAsync"/>,
+    /// which starts the day over. Throws, leaving the plan as it was, when no plan can be made.
+    /// </summary>
+    Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Forgets the plan held in memory and touches nothing stored, so the next

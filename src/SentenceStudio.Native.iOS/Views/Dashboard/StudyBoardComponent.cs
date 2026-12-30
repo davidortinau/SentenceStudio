@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.iOS.Views.Dashboard;
@@ -233,9 +234,25 @@ internal static class StudyBoardComponent
     {
         var guided = state.Mode == NativeDashboardMode.TodaysPlan;
         yield return guided ? GuidedExpanded(controller, style, state) : GuidedCollapsed(controller, style, state);
+        if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
+            yield return QuickPass(controller, style, state.DailyReview.Material.TodaysMisses.Length);
         yield return guided ? SelfStudyCollapsed(controller, style, state) : SelfStudyExpanded(controller, style, state);
         if (Recent(controller, style, state) is { } recent)
             yield return recent;
+    }
+
+    // The plan is done and some of its words were missed: a short pass now, or not today.
+    private static Element QuickPass(AppController controller, AppStyle style, int words)
+    {
+        var text = new DailyReviewText(Text);
+        return InUse(NativeDailyReviewAccess.QuickCard,
+        [
+            style.Text(NativeDailyReviewAccess.QuickCard + ".title", text.Count("DailyReview_QuickTitle", words), TextRole.Body1Strong, heading: true),
+            style.Text(NativeDailyReviewAccess.QuickCard + ".body", text["DailyReview_QuickBody"], TextRole.Body2, AppTextTone.Secondary),
+            style.Button(NativeDailyReviewAccess.QuickStart, text["DailyReview_QuickStart"], controller.StartQuickPass, enabled: !controller.IsBusy, fullWidth: true),
+            style.Button(NativeDailyReviewAccess.QuickNotToday, text["DailyReview_NotToday"], controller.DeclineQuickPass, AppButtonRole.Secondary,
+                !controller.IsBusy, fullWidth: true),
+        ]);
     }
 
     // ---- Recent list --------------------------------------------------------------------------
@@ -563,6 +580,9 @@ internal static class StudyBoardComponent
                     var skillTitle = style.Text(key + ".skill.title", skill, TextRole.Body2Strong);
                     children.Add(SkillRow(controller, key + ".skill", Text("Study_Skill"), skill, skillTitle));
                 }
+                if (new DailyReviewText(Text).Guided(state.DailyReview) is { } reviewLine)
+                    children.Add(Captioned(style, key + ".daily-review", Text("Activity_DailyReview"),
+                        style.Text(key + ".daily-review.line", reviewLine, TextRole.Body2Strong)));
                 if (state.RefusedCard is { } refused)
                     children.Add(style.Alert(key + ".refused", Format(NativeText.CardRefused,
                         refused.TitleKey is { } refusedKey ? Text(refusedKey) : refused.Title), NativeMessageKind.Warning, compact: true));
@@ -960,7 +980,7 @@ internal static class StudyBoardComponent
         };
         if (controller.GuidedLaunchErrorKey is { } launchError)
             children.Add(style.Alert(key + ".launch-error", Text(launchError), NativeMessageKind.Warning, compact: true));
-        var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks);
+        var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks, state.TargetLanguage);
         children.Add(new VGrid(key + ".grid")
         {
             Columns = Columns(style),
@@ -1056,6 +1076,8 @@ internal static class StudyBoardComponent
         NativeActivityCatalog.Conversation => "bubble.left.and.bubble.right",
         NativeActivityCatalog.Scene => "photo",
         NativeActivityCatalog.NumberDrill => "number",
+        NativeActivityCatalog.DailyReview => "arrow.triangle.2.circlepath",
+        NativeActivityCatalog.Conjugation => "arrow.triangle.branch",
         _ => "circle",
     };
 
@@ -1088,10 +1110,10 @@ internal static class StudyBoardComponent
                 Size = 26,
                 LineWidth = 3,
                 ValueLabel = mark.Step.ToString(CultureInfo.CurrentCulture),
-                TintLight = AppColors.Success.Light,
-                TintDark = AppColors.Success.Dark,
+                TintLight = (mark.IsExtra ? AppColors.Tertiary : AppColors.Success).Light,
+                TintDark = (mark.IsExtra ? AppColors.Tertiary : AppColors.Success).Dark,
                 AccessibilityHidden = true,
-            });
+            }.Opacity(mark is { IsExtra: true, IsDone: false } ? 0.45 : 1));
         var body = new List<Element>
         {
             new Surface(id + ".top")
@@ -1106,17 +1128,26 @@ internal static class StudyBoardComponent
         };
         // A plan step not yet done shows its planned minutes. (An if, not a conditional
         // expression: a null StyledText would go through its implicit conversion to Element.)
-        if (mark is { IsDone: false })
+        // A tile's own line: how many words come back, never which. It takes the minutes' place, so the
+        // tile stays as tall as the others in its row.
+        var line = tile.Route == NativeActivityCatalog.DailyReview ? new DailyReviewText(Text).Tile(state.DailyReview) : null;
+        if (line is not null)
+            body.Add(style.Text(id + ".line", line, TextRole.Small, AppTextTone.Secondary));
+        else if (mark is { IsDone: false })
             body.Add(style.Text(id + ".status", Format("Study_Minutes", mark.Card.EstimatedMinutes), TextRole.Small, AppTextTone.Secondary));
         var spoken = new List<string> { name };
         if (mark is not null)
         {
-            spoken.Add(Format("Study_StepState", mark.Step, state.Cards.Length, (int)Math.Round(mark.Fraction * 100)));
+            spoken.Add(mark.IsExtra ? Format("Study_ExtraStepSpoken", mark.Step)
+                : Format("Study_StepState", mark.Step, NativeStudyBoard.StepCount(state.Cards).Total, (int)Math.Round(mark.Fraction * 100)));
             if (mark.IsNext)
-                spoken.Add(Text(mark.IsResume ? "Study_Resume" : "Study_Next"));
+                // A tile whose own line says Resume does not say it twice.
+                spoken.Add(Text(mark.IsResume && line is null ? "Study_Resume" : "Study_Next"));
             if (mark.IsDone)
                 spoken.Add(Text("Study_Done"));
         }
+        if (line is not null)
+            spoken.Add(line);
         if (!available && state.Mode == NativeDashboardMode.ChooseOwn && tile.UsesFocusContent)
             spoken.Add(Text("Study_Unavailable"));
         return new ActionButton(id)

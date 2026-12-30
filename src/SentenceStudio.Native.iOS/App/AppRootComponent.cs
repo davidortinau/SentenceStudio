@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
@@ -264,7 +265,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                 if (!DismissReason.ByApp(reason))
                     _controller.DismissSamSlotNotice();
             },
-            Children = [sheet],
+            Children = [StudyTimeOffer(sheet)],
         };
         // Source StarterBlockingOverlay: starter creation or the slow slot check. Cancel shows
         // only for Sam's check (starter creation cannot be cancelled).
@@ -276,6 +277,39 @@ internal sealed class AppRootComponent : Component, IDisposable
             CancelIdentifier = "native.tab.sam.checking.cancel",
             Cancelled = _ => _controller.CancelSamSlotCheck(),
             Children = [notice],
+        };
+    }
+
+    // The system alert that offers a longer study time after extra practice, over the round's
+    // summary or over Study. It is always there, so the pages under it stay the same elements.
+    private Alert StudyTimeOffer(Element page)
+    {
+        var text = AppController.Text;
+        string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, text(key), args);
+        var offer = _controller.StudyTimeOffer;
+        return new Alert("native.study.time-offer")
+        {
+            Title = offer is null ? string.Empty : Format("Study_TimeOfferTitle", offer.Card.TitleKey is { } key ? text(key) : offer.Card.Title),
+            Message = offer is null ? string.Empty : Format("Study_TimeOfferBody", offer.Minutes, offer.Card.EstimatedMinutes, offer.LongerMinutes),
+            IsPresented = offer is not null,
+            Actions = offer is null ? [] :
+            [
+                new DialogAction { Identifier = "keep", Title = Format("Study_TimeOfferKeep", offer.Minutes), Role = "cancel" },
+                new DialogAction { Identifier = "longer", Title = Format("Study_TimeOfferAccept", offer.LongerMinutes) },
+            ],
+            Selected = id =>
+            {
+                if (id == "longer")
+                    _controller.AcceptStudyTime();
+                else
+                    _controller.KeepStudyTime();
+            },
+            Dismissed = reason =>
+            {
+                if (!DismissReason.ByApp(reason))
+                    _controller.KeepStudyTime();
+            },
+            Children = [page],
         };
     }
 

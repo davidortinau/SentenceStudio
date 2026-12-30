@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Services.Plans;
 
 namespace SentenceStudio.Services.Progress;
 
@@ -12,10 +14,10 @@ public enum StudyActivityFilter { All, TodaysPlan, Recognize, Understand, Build,
 /// <summary>The focus in use on the Study page: today's plan (Guided) or the learner's own choice.</summary>
 public enum StudyFocus { Guided, SelfStudy }
 
-/// <summary>One activity tile. Open practice tiles do not take the focus's content.</summary>
+/// <summary>One activity tile. Open practice and Conjugation choose their own words, so they take no content.</summary>
 public sealed record StudyTile(string Route, string LabelKey, StudyActivityGroup Group)
 {
-    public bool UsesFocusContent => Group != StudyActivityGroup.OpenPractice;
+    public bool UsesFocusContent => Group != StudyActivityGroup.OpenPractice && Route != StudyBoardRules.ConjugationRoute;
 }
 
 /// <summary>A step of today's plan, as the Study page's rules need it.</summary>
@@ -27,7 +29,8 @@ public sealed record StudyPlanStep(
     bool IsCompleted,
     string? ResourceId = null,
     string? ResourceTitle = null,
-    string? SkillId = null);
+    string? SkillId = null,
+    bool IsExtra = false);
 
 /// <summary>
 /// A plan step as its tile shows it: the step (its index in the plan), its number in the plan's
@@ -37,6 +40,9 @@ public sealed record StudyPlanStep(
 public sealed record StudyPlanMark(int Index, StudyPlanStep Step, int Number, double Fraction, bool IsNext, bool IsDone)
 {
     public bool IsResume => IsNext && Step.MinutesSpent > 0;
+
+    /// <summary>Past the session length: its number is muted, and a longer study time would plan it.</summary>
+    public bool IsExtra => Step.IsExtra;
 }
 
 /// <summary>
@@ -78,13 +84,18 @@ public static class StudyBoardRules
     /// <summary>How many Recent Self study rows the page shows.</summary>
     public const int RecentShown = 3;
 
+    public const string DailyReviewRoute = "daily-review";
+    public const string ConjugationRoute = "conjugation";
+
     public static ImmutableArray<StudyTile> Tiles { get; } =
     [
+        new(DailyReviewRoute, "Activity_DailyReview", StudyActivityGroup.OpenPractice),
         new(QuizRoute, "Activity_VocabQuiz", StudyActivityGroup.Recognize),
         new("vocab-matching", "Activity_VocabMatching", StudyActivityGroup.Recognize),
         new("minimal-pairs", "Activity_MinimalPairs", StudyActivityGroup.Recognize),
         new("reading", "Activity_Reading", StudyActivityGroup.Understand),
         new(VideoWatchingRoute, "Activity_VideoWatching", StudyActivityGroup.Understand),
+        new(ConjugationRoute, "Activity_Conjugation", StudyActivityGroup.Build),
         new("cloze", "Activity_Cloze", StudyActivityGroup.Build),
         new("translation", "Activity_Translate", StudyActivityGroup.Build),
         new("how-do-you-say", "Activity_HowDoYouSay", StudyActivityGroup.Build),
@@ -118,6 +129,8 @@ public static class StudyBoardRules
         PlanActivityType.Conversation => "conversation",
         PlanActivityType.SceneDescription => "scene",
         PlanActivityType.NumberDrill => "numberdrill",
+        PlanActivityType.DailyReview => DailyReviewRoute,
+        PlanActivityType.Conjugation => ConjugationRoute,
         _ => null,
     };
 
@@ -132,7 +145,8 @@ public static class StudyBoardRules
         var marks = ImmutableDictionary.CreateBuilder<string, StudyPlanMark>(StringComparer.Ordinal);
         if (steps is null || steps.Count == 0)
             return marks.ToImmutable();
-        var next = steps.FirstOrDefault(step => !step.IsCompleted)?.Id;
+        // A step past the session length is never the next one: the plan is done without it.
+        var next = steps.FirstOrDefault(step => !step.IsCompleted && !step.IsExtra)?.Id;
         for (var index = 0; index < steps.Count; index++)
         {
             var step = steps[index];
@@ -158,11 +172,55 @@ public static class StudyBoardRules
 
     /// <summary>The planned minutes of the steps not yet done.</summary>
     public static int RemainingMinutes(IReadOnlyList<StudyPlanStep>? steps) =>
-        steps is null ? 0 : steps.Where(step => !step.IsCompleted).Sum(step => Math.Max(0, step.EstimatedMinutes));
+        steps is null ? 0 : steps.Where(step => !step.IsCompleted && !step.IsExtra).Sum(step => Math.Max(0, step.EstimatedMinutes));
 
     /// <summary>The steps done over all steps, as the collapsed Guided card shows them.</summary>
     public static (int Done, int Total) StepCount(IReadOnlyList<StudyPlanStep>? steps) =>
-        steps is null ? (0, 0) : (steps.Count(step => step.IsCompleted), steps.Count);
+        steps is null ? (0, 0) : (steps.Count(step => step.IsCompleted && !step.IsExtra), steps.Count(step => !step.IsExtra));
+
+    /// <summary>
+    /// The step past the study time that the shortest longer time would plan, and that time. The
+    /// quiz takes whatever is left, so it fits before a step with a fixed length does. Null when
+    /// there is no such step or no longer time is offered.
+    /// </summary>
+    public static (StudyPlanStep Step, int Minutes)? Upgrade(IReadOnlyList<StudyPlanStep>? steps, int sessionMinutes, IEnumerable<int> offered)
+    {
+        var longer = offered.Where(minutes => minutes > sessionMinutes).Order().ToArray();
+        if (steps is null || longer.Length == 0)
+            return null;
+        return steps.Where(step => step.IsExtra && !step.IsCompleted)
+            .Select(step => (Step: step, Needs: Needs(steps, step, LeastQuizMinutes)))
+            .Select(extra => ((StudyPlanStep Step, int Minutes)?)(extra.Step, longer.FirstOrDefault(minutes => minutes >= extra.Needs)))
+            .Where(extra => extra!.Value.Minutes > 0)
+            .MinBy(extra => extra!.Value.Item2);
+    }
+
+    /// <summary>The same for one of them with all its minutes, whether or not another would fit sooner. Null too when no time offered is long enough.</summary>
+    public static (StudyPlanStep Step, int Minutes)? Upgrade(IReadOnlyList<StudyPlanStep> steps, StudyPlanStep step, int sessionMinutes,
+        IEnumerable<int> offered) => step.IsExtra && offered.Where(minutes => minutes > sessionMinutes && minutes >= Needs(steps, step, step.EstimatedMinutes))
+            .Order().FirstOrDefault() is > 0 and var longer ? (step, longer) : null;
+
+    /// <summary>
+    /// The study time at which the planner has room for a step past it. With more time the steps
+    /// before it take more first: the quiz all the minutes it wants, and the others a full block.
+    /// </summary>
+    private static int Needs(IReadOnlyList<StudyPlanStep> steps, StudyPlanStep extra, int quizMinutes)
+    {
+        var planned = steps.Where(step => !step.IsExtra).Sum(step => step.EstimatedMinutes);
+        if (extra.Activity == PlanActivityType.VocabularyReview)
+            return planned + quizMinutes;
+        var quiz = steps.Where(step => step.IsExtra && step.Activity == PlanActivityType.VocabularyReview).Sum(step => step.EstimatedMinutes);
+        var grows = steps.Where(step => !step.IsExtra && step.Activity is not (PlanActivityType.VocabularyReview or PlanActivityType.DailyReview))
+            .Sum(step => Math.Max(0, BlockMinutes - step.EstimatedMinutes));
+        return planned + quiz + grows + extra.EstimatedMinutes;
+    }
+
+    /// <summary>A step's minutes when nothing limits them (DeterministicPlanBuilder's block).</summary>
+    private const int BlockMinutes = 10;
+
+    /// <summary>Fewer minutes than this is no quiz.</summary>
+    public const int LeastQuizMinutes = 3;
+
 
     /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<StudyActivityFilter> Filters(StudyFocus focus) =>
@@ -181,10 +239,15 @@ public static class StudyBoardRules
 
     /// <summary>
     /// The tiles a filter keeps, in their fixed order. <paramref name="plannedRoutes"/> are the
-    /// routes today's plan marks (the keys of <see cref="Marks"/>).
+    /// routes today's plan marks (the keys of <see cref="Marks"/>). Conjugation is left out for a
+    /// <paramref name="language"/> without form rules, where it could only say so.
     /// </summary>
     public static ImmutableArray<StudyTile> Visible(
-        StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes) =>
+        StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes, string? language) =>
+        [.. Kept(filter, focus, plannedRoutes).Where(tile => tile.Route != ConjugationRoute
+            || string.IsNullOrWhiteSpace(language) || DailyReviewRules.HasForms(language))];
+
+    private static ImmutableArray<StudyTile> Kept(StudyActivityFilter filter, StudyFocus focus, IEnumerable<string> plannedRoutes) =>
         Effective(filter, focus) switch
         {
             StudyActivityFilter.All => Tiles,
@@ -269,7 +332,7 @@ public static class StudyBoardRules
     public static ImmutableArray<StudyPlanStep> Steps(TodaysPlan? plan) =>
         plan?.Items is not { } items ? []
         : [.. items.Select(item => new StudyPlanStep(item.Id, item.ActivityType, item.EstimatedMinutes,
-            item.MinutesSpent, item.IsCompleted, item.ResourceId, item.ResourceTitle, item.SkillId))];
+            item.MinutesSpent, item.IsCompleted, item.ResourceId, item.ResourceTitle, item.SkillId, PlanStepTypes.IsExtra(item.Priority)))];
 
     /// <summary>
     /// Days between when a Recent combination was last used and today, on the learner's

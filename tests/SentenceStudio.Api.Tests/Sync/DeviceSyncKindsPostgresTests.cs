@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Api.Sync.V2;
 using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.Contracts.Sync;
@@ -529,6 +530,85 @@ public sealed class DeviceSyncKindsPostgresTests
         SentenceStudio.Services.Numbers.NumberMasteryFold.Apply(expected, true, 2000, Monday.AddMinutes(1));
         mastery.Should().Match<NumberMasteryProgress>(row => row.TotalCount == 2 && row.CorrectCount == 2
             && row.Interval == expected.Interval && row.Repetitions == expected.Repetitions);
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task Daily_Review_rows_follow_a_merged_word_leave_with_a_deleted_one_and_never_cross_learners()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_dailyreview");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (keeper, copy, gone) = (await SeedWordAsync(harness, a, "사과", "apple"), await SeedWordAsync(harness, a, "사과", "apple"),
+            await SeedWordAsync(harness, a, "컵", "cup"));
+        var wordB = await SeedWordAsync(harness, b, "배", "pear");
+        SyncPushedChange Pick(string id, string word, string owner, int visits = 0, DateTime? at = null) => Change(id, SyncChangeKinds.RowUpsert,
+            new SyncRowUpsert("DailyReviewWord", SyncIds.DailyReviewWord(owner, word, "2026-11-09"), Fields(new
+            {
+                VocabularyWordId = word, Language = "Korean", SourceDay = "2026-11-08", PickedOn = "2026-11-09", VisitsDone = visits,
+                NextVisitOn = "2026-11-10", CreatedAt = Monday, UpdatedAt = at ?? Monday,
+            })), at);
+        SyncPushedChange Answered(string id, string row, string word) => Change(id, SyncChangeKinds.HistoryAdd,
+            new SyncHistoryAdd("DailyReviewAnswer", row, Fields(new
+            {
+                VocabularyWordId = word, DailyReviewWordId = "not here yet", SessionDay = "2026-11-09", Kind = "new", Step = "Recall", Prompt = "apple",
+                ExpectedAnswer = "사과", UserInput = (string?)null, WasCorrect = (bool?)null, ResponseTimeMs = 900, AnsweredAt = Monday,
+            })));
+
+        var made = await PushAsync(harness, a, Pick("1", copy, a), Pick("2", gone, a), Answered("3", "answer-copy", copy),
+            Answered("4", "answer-copy", copy), Answered("5", "answer-gone", gone), Pick("6", wordB, a), Answered("7", "answer-b", wordB));
+        made.Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Applied,
+            SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused, SyncPushStatus.Refused);
+        (await PushAsync(harness, a, Pick("8", copy, a, visits: 2, at: Monday.AddHours(2)), Pick("9", copy, a, visits: 1, at: Monday.AddHours(1))))
+            .Results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Refused);
+        var before = (await PullAllAsync(harness, a, 0)).Position;
+
+        (await PushAsync(harness, a, Change("10", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy])),
+            Change("11", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(gone)), Answered("12", "answer-late", copy),
+            Pick("13", copy, a, visits: 3, at: Monday.AddHours(3))))
+            .Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+
+        await using var check = harness.NewContext();
+        var row = await check.DailyReviewWords.AsNoTracking().SingleAsync(review => review.VocabularyWordId == keeper);
+        (row.UserProfileId, row.VisitsDone).Should().Be((a, 3), "a visit made offline before the merge arrived still counts");
+        (await check.DailyReviewAnswers.AsNoTracking().Where(answer => answer.VocabularyWordId == keeper).Select(answer => answer.Id).ToListAsync())
+            .Should().BeEquivalentTo("answer-copy", "answer-late");
+        (await check.DailyReviewWords.CountAsync(review => review.VocabularyWordId == gone)).Should().Be(1, "a deleted word's rows stay on the server");
+        (await check.VocabularyProgresses.CountAsync()).Should().Be(0, "nothing here scores");
+        var changes = await PullAllAsync(harness, a, before);
+        changes.Rows.Should().ContainEquivalentOf(new SyncPulledRow("DailyReviewWord", SyncIds.DailyReviewWord(a, gone, "2026-11-09"), null));
+        changes.Rows.Should().ContainEquivalentOf(new SyncPulledRow("DailyReviewAnswer", "answer-gone", null));
+        (await PullAllAsync(harness, b, 0)).Rows.Should().NotContain(pulled => pulled.Table.StartsWith("DailyReview"));
+
+        // A deleted row reaches the learner's other devices: the table has the deletion triggers.
+        await check.DailyReviewAnswers.Where(answer => answer.Id == "answer-late").ExecuteDeleteAsync();
+        (await PullAllAsync(harness, a, changes.Position)).Rows.Should()
+            .ContainEquivalentOf(new SyncPulledRow("DailyReviewAnswer", "answer-late", null));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task The_further_save_of_a_Daily_Review_session_is_kept_even_when_it_is_the_older_one()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_dailysession");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var begun = new DailyReviewState { UserId = a, Day = "2026-11-09", Language = "Korean", Started = true, Steps = [new() { Id = "1" }, new() { Id = "2" }] };
+        SyncPushedChange Save(string id, DailyReviewState state, DateTime at)
+        {
+            var row = DailyReviewSessionRows.Row(state, Monday, at);
+            return Change(id, SyncChangeKinds.RowUpsert, new SyncRowUpsert("ActivitySession", row.Id, Fields(new
+            {
+                row.ActivityType, row.LaunchContextKey, row.StateJson, row.Status, row.StartedAt, row.UpdatedAt, row.CompletedAt,
+            })), at);
+        }
+
+        // One device goes on writing in its open page; the other had finished before that, and syncs later.
+        var results = (await PushAsync(harness, a, Save("1", begun with { Index = 1 }, Monday.AddMinutes(5)),
+            Save("2", begun with { Index = 2, Finished = true }, Monday.AddMinutes(1)),
+            Save("3", begun with { Index = 1 }, Monday.AddMinutes(9)))).Results;
+
+        results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused);
+        await using var check = harness.NewContext();
+        DailyReviewState.Read((await check.ActivitySessions.AsNoTracking().SingleAsync()).StateJson, a, "2026-11-09")!.Finished.Should().BeTrue();
     }
 
     [ApplicationOperationPostgresFact]

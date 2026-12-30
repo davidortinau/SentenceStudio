@@ -322,6 +322,7 @@ internal sealed partial class AppController : IDisposable
             Publish();
             LeaveQuizIfPending();
             LeaveActivityIfPending();
+            FollowUpIfPending();
             // The load in flight when the app came back has ended.
             ReloadStudyIfDue();
         }

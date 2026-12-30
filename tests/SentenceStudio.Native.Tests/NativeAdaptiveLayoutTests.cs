@@ -142,4 +142,58 @@ public sealed class NativeAdaptiveLayoutTests
     [InlineData(600, 0.85, 5)]
     public void StudyTilesTakeTheirColumnsFromTheWidthAndTheTextSize(double width, double textScale, int columns) =>
         Assert.Equal(columns, NativeAdaptiveLayout.StudyTileColumns(width, textScale));
+
+    [Theory]
+    // Phones upright, and a small tablet or an unfolded foldable narrower than two columns need.
+    [InlineData(412, 915, 1, NativeDailyReviewLayout.Column)]
+    [InlineData(699, 951, 1, NativeDailyReviewLayout.Column)]
+    [InlineData(700, 951, 1, NativeDailyReviewLayout.SideBySide)]
+    [InlineData(1280, 800, 1, NativeDailyReviewLayout.SideBySide)]
+    [InlineData(915, 412, 1, NativeDailyReviewLayout.SideBySide)]
+    // Half a window no longer holds a word at a very large text size.
+    [InlineData(1280, 800, 1.6, NativeDailyReviewLayout.SideBySide)]
+    [InlineData(1280, 800, 1.7, NativeDailyReviewLayout.Column)]
+    [InlineData(1280, 800, 0, NativeDailyReviewLayout.SideBySide)]
+    public void DailyReviewLayout_FollowsWidthAndTextSize(double width, double height, double scale, NativeDailyReviewLayout expected) =>
+        Assert.Equal(expected, NativeAdaptiveLayout.DailyReviewLayout(new(width, height, Math.Min(width, height)), scale));
+
+    [Theory]
+    [InlineData(NativeHingeOrientation.Vertical)]
+    [InlineData(NativeHingeOrientation.Horizontal)]
+    public void DailyReviewLayout_PartlyFolded_IsTwoEqualHalvesAtTheHinge(NativeHingeOrientation hinge)
+    {
+        var bounds = hinge == NativeHingeOrientation.Vertical
+            ? new NativeWindowRect(330, 0, 330, 900) : new NativeWindowRect(0, 450, 660, 450);
+        // Narrower than two columns need, and at any text size: nothing may sit on the hinge.
+        var folded = new NativeWindowPosture(660, 900, 660, NativeFoldState.HalfOpen, hinge, bounds);
+        Assert.Equal(NativeDailyReviewLayout.Halves, NativeAdaptiveLayout.DailyReviewLayout(folded, 1));
+        Assert.Equal(NativeDailyReviewLayout.Halves, NativeAdaptiveLayout.DailyReviewLayout(folded, 2));
+        var length = hinge == NativeHingeOrientation.Vertical ? 660 : 900;
+        var split = NativeAdaptiveLayout.HalfSplit(folded, 0, length)!.Value;
+        Assert.Equal(split.FirstDp, length - split.FirstDp - split.GapDp);
+        Assert.Equal(NativeDailyReviewLayout.Column,
+            NativeAdaptiveLayout.DailyReviewLayout(folded with { Fold = NativeFoldState.Flat }, 1));
+    }
+
+    [Fact]
+    public void DailyReview_TypesInTheHalfThatStandsUp_OnATabletopOnly()
+    {
+        var tabletop = new NativeWindowPosture(660, 900, 660, NativeFoldState.HalfOpen, NativeHingeOrientation.Horizontal, new(0, 450, 660, 450));
+        Assert.True(NativeAdaptiveLayout.DailyReviewTypesAboveHinge(tabletop, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewTypesAboveHinge(tabletop, types: false));
+        Assert.False(NativeAdaptiveLayout.DailyReviewTypesAboveHinge(tabletop with { Hinge = NativeHingeOrientation.Vertical }, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewTypesAboveHinge(tabletop with { Fold = NativeFoldState.Flat }, types: true));
+    }
+
+    [Fact]
+    public void DailyReview_OnAPhoneOnItsSide_TheFieldComesBeforeTheBar()
+    {
+        Assert.True(NativeAdaptiveLayout.DailyReviewIsShort(411, 1));
+        Assert.False(NativeAdaptiveLayout.DailyReviewIsShort(640, 1));
+        Assert.True(NativeAdaptiveLayout.DailyReviewHidesBar(200, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(200, types: false));
+        // The keyboard down again, or a small phone upright with it up.
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(363, types: true));
+        Assert.False(NativeAdaptiveLayout.DailyReviewHidesBar(320, types: true));
+    }
 }

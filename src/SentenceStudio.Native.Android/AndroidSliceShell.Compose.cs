@@ -138,6 +138,8 @@ internal sealed partial class AndroidSliceShell
             content.Add(screen);
         if (SamSlotDialog(palette) is { } samSlot)
             content.Add(samSlot);
+        if (StudyTimeDialog() is { } studyTime)
+            content.Add(studyTime);
         if (!string.IsNullOrWhiteSpace(Error.Value)
             && _accountEntry == AccountEntry.SignIn
             && Destination is not (NativeDestination.Dashboard

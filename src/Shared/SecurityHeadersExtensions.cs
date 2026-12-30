@@ -8,7 +8,8 @@ namespace SentenceStudio.Infrastructure;
 /// </summary>
 public static class SecurityHeadersExtensions
 {
-    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+    /// <param name="allowMicrophone">The site's own pages may ask for the microphone; no embedded one may.</param>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, bool allowMicrophone = false)
     {
         return app.Use(async (context, next) =>
         {
@@ -16,7 +17,7 @@ public static class SecurityHeadersExtensions
             headers["X-Content-Type-Options"] = "nosniff";
             headers["X-Frame-Options"] = "DENY";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+            headers["Permissions-Policy"] = $"camera=(), microphone=({(allowMicrophone ? "self" : string.Empty)}), geolocation=()";
             await next();
         });
     }

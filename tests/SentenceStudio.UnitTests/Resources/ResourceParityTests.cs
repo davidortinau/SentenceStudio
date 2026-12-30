@@ -185,6 +185,10 @@ public class ResourceParityTests
         ("Vocabulary_DuplicateDifference", typeof(VocabularyDuplicateDifference)),
         // VocabularyWordEdit.razor: $"VocabWordEdit_{currentLearningStatus}"
         ("VocabWordEdit_", typeof(LearningStatus)),
+        // DailyReviewText.cs, each of the next four: "DailyReview_Stage" + stage, and so on
+        ("DailyReview_Stage", typeof(SentenceStudio.Services.DailyReview.DailyReviewStage)),
+        ("DailyReview_Form", typeof(SentenceStudio.Services.DailyReview.KoreanForm)),
+        ("DailyReview_Change", typeof(SentenceStudio.Services.DailyReview.KoreanStemClass)),
     };
 
     /// <summary>
@@ -199,6 +203,8 @@ public class ResourceParityTests
         new(@"^Activity_\w+$", RegexOptions.Compiled),
         // AndroidSliceShell.YouTubeImport.Compose.cs: $"ChannelDetail_Every{hours}Hours"
         new(@"^ChannelDetail_Every\d+Hours$", RegexOptions.Compiled),
+        // DailyReviewText.Count: the counted text's key + "One"
+        new(@"^(DailyReview|Conjugation)_\w+One$", RegexOptions.Compiled),
     };
 
     /// <summary>Whatever stands between two double quotes on one line, whichever pair they are.</summary>

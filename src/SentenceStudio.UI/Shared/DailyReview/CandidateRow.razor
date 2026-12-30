@@ -1,0 +1,29 @@
+@* A word to add, or to work on instead: in squares, with its meaning and how often it was missed. The whole row is the button. *@
+@using SentenceStudio.Services.DailyReview
+
+<button type="button" class="daily-review-option" data-testid="@($"daily-review-word-{Index}")" aria-label="@Spoken" @onclick="OnChoose">
+    <WordSquares CssClass="word-squares-option" Word="@Word.Target" Language="@LanguageTag" />
+    <span class="daily-review-option-lines">
+        <span class="daily-review-option-answered">@Word.Meaning</span>
+        <span class="daily-review-label">@Missed</span>
+    </span>
+    @if (Adds)
+    {
+        <span class="daily-review-label daily-review-changes-here">@Text["DailyReview_Add"]</span>
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewCandidate Word { get; set; } = default!;
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>The word is added to the session, rather than taking the new word's place.</summary>
+    [Parameter] public bool Adds { get; set; }
+
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public EventCallback OnChoose { get; set; }
+
+    private string Missed => Text.Count("DailyReview_Missed", Word.Misses);
+    private string Spoken => $"{(Adds ? Text.Format("DailyReview_AddWord", Word.Target) : Word.Target)}, {Word.Meaning}, {Missed}";
+}

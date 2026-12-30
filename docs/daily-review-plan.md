@@ -25,6 +25,8 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
    uses dictionary forms.
 5. **No English for conjugated forms.** Rules cannot write "if I listen" reliably, so a form is asked
    for by its ending, and meaning choices use dictionary meanings.
+   So a form is never asked with "What does this mean?" (골랐어요 means "chose", not "to choose"): the question
+   is which word it is a form of.
 6. **A missed visit answered right the next day counts as that planned visit**; the next gap starts there.
 7. **Milestone 5 adds microphone permission** to the web and the MAUI heads, which record nothing today
    (the MAUI heads already reference `Plugin.Maui.Audio`).
@@ -34,12 +36,88 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
    through Sam, an undo) keeps the hidden step; clearing the day's plan, which Regenerate does on the web and MAUI, clears all of it. Generate on a day
    with nothing to show adds steps beside the hidden ones.
 
+### The design revision
+
+A second plan (`~/work/sstudio-daily-review-2026-12/design/plan.md`, with pictures) replaces the look and
+wording of every screen, the start and finish screens and the study-time offer. It wins over this plan on
+those. The Captain's answers to it:
+
+1. **Typing is never in squares.** Every answer, a word, a form or a sentence, is typed in one line of large text
+   on a rule; a sentence wraps. Squares, one syllable each, only show a word: what was typed over what is right.
+2. **The mix asks for a form that was missed.** A word whose typed form was missed earlier in the session
+   comes back in the mix as that form, typed (of several, one whose stem changes). Everything else in the mix
+   stays multiple choice.
+3. **The finish screen is not a fixed sentence.** "You fixed 골라요 today" is an example: what the learner
+   reads is made from what they did, and holds feedback, what to do next and encouragement.
+4. **The study-time card is gone** from every Study screen; the offer is a dialog after the extra practice.
+
+What reading the code changed: a new word's first visit starts by recalling the word, so "starting with the form
+you missed" is said only of a missed visit, which repeats just that; a wrong tile that is a form of a look-alike says
+which word it belongs to; a word whose visits are done has no return date; theme colors are never corrected for
+contrast, only reported. iOS keeps the size of a field that is being typed in, so the room decides it and a very long
+answer scrolls. The keyboard still suggests words with autocorrection off.
+
+How the finish is written: the headline, the words and the instruction come from rules
+(`DailyReviewFinishing`). The lines that speak to the learner are asked of the reasoning model at low effort
+(6 to 8 seconds; the rest of the screen does not wait) and refused when they claim more than the facts. The first
+version let AI write the instruction too, and it explained the ㄹ of 고르다 wrongly; grammar stays with the rules. The
+faster models claimed corrections that had not happened.
+
+The offer of a longer study time counts what the planner gives the quiz and the other steps first, so the time it names
+does plan the step (`StudyBoardRules.Upgrade`). Its limits (once a day, 14 days after a no) are kept on the device.
+
+Built on every client, not released. What ran (2026-12-29): whole sessions on simulators and an emulator (closed
+Duo, iPhone, iPad, Android phone and tablet widths) with the real model and speech, in the web app with stand-in AI,
+and in the MAUI iOS app; light and dark, English and Korean, large text. Not seen: the opened and partly
+folded Duo, a real recording on iPhone, a screen reader, and MAUI on Android, Mac or Windows.
+
+Not confirmed by the Captain yet: those limits, the order of the finish headlines, and Next as the finish screen's main
+button.
+
 ## Status
 
 - Milestone 1: built, not released. What ran (2026-12-28), isolated stack: a made-up step ("MoonWalk") added
   to today's plan in the database reached the native iOS, native Android and MAUI iOS apps, and the web;
   each showed the other three steps and their 20 minutes. On Android, Regenerate replaced a step and
   kept the hidden one, and the quiz opened from the plan.
+
+- Milestones 2 to 6: built for iPhone and iPad, not released. The learning review is in
+  `docs/daily-review-learning.md`. What ran (2026-12-28), isolated stacks: whole sessions, the word swap,
+  Conjugation, the quick pass and the longer study time on an iPhone Duo simulator (closed) and an iPad
+  simulator (two columns, Korean); one session with the real model grading sentences and writing a phrase,
+  and real speech. After a session no score, attempt count or review date had changed.
+  Not seen: the opened and partly folded Duo (the simulator needs Device Hub, which needs the Accessibility
+  permission) and recording (this Mac has no microphone; the message for that case was seen).
+
+- Android: built, not released. What ran (2026-12-28), emulator and isolated stack, Debug: whole sessions,
+  Conjugation, the quick pass, leaving and coming back in the middle of a step, recording and playing it back,
+  Korean, light and dark, large text, tablet widths and both folded postures (simulated); one whole session in a
+  Release/R8 build. Not seen: TalkBack, offline, a real phone, audio that plays (the stack has no speech).
+  Where it differs from iPhone: the title is only in the app bar; standing half-folded on a table, a typed step
+  is whole in the upper half, because the keyboard covers the lower one; TalkBack does not announce feedback,
+  because the Compose package has no live region.
+
+- Web and MAUI: built, not released. What ran (2026-12-28), isolated stack with stand-in AI and no speech: whole
+  sessions, Conjugation, the quick pass, "Not today", the longer study time, a reload in the middle of a typed
+  answer, light and dark, Korean, 360 to 1900 pixels wide; and a whole session in the MAUI iOS app on a
+  simulator, synced and unscored. Not seen: a real voice recorded in MAUI, MAUI on Android, Mac or Windows,
+  a screen reader. On the web a recording never leaves the browser.
+  Two things there reach further: the web app's `Permissions-Policy` now allows its own pages the microphone,
+  and a learner whose time zone is not known yet waits for the browser's before a plan is made, which settles
+  the evening problem below.
+
+More that was decided while building:
+
+- **A step is finished when its words are**, on whichever client and from wherever it was opened: saving a
+  finished session completes the day's step. Like every step it is also marked done when its minutes are used up.
+- **Steps past the study time** keep the plan order from 100 on (`PlanStepTypes.FirstExtraPriority`), are in no
+  total and never "next". The offer is the shortest longer time that would plan one more step, for the
+  language being studied only.
+- **A grade that did not find the word is no verdict**, because the quiz's check does not know every form.
+- **Conjugation saves nothing but its minutes.** It leaves out words that are coming back.
+- **"Due Words"** is the title of newly made lists. Lists already stored keep "Daily Review" until this runs
+  on the server, with the Captain's go:
+  `update "LearningResource" set "Title"='Due Words', "UpdatedAt"=now() where "IsSmartResource" and "SmartResourceType"='DailyReview' and "Title"='Daily Review';`
 
 Known limits of an older build, left as they are:
 
@@ -149,7 +227,7 @@ A word picked on day D returns on D+1, then 3 days after that visit, then 7 days
 
 | Step | Returning word | New pick | Built from |
 |---|---|---|---|
-| Recall or meaning | Yes, first and unaided | Yes | Quiz grading: `INativeQuizGrader`, `FuzzyMatcher` |
+| Recall or meaning | Yes, first and unaided | Yes | Quiz grading: `INativeQuizGrader`, `FuzzyMatcher`; `GermanAnswerMatcher` for German |
 | What changed, spot the forms, type a form | Only if a form was missed | Verbs and adjectives, when the first answers show the form is the trouble | New form rules (section 6) |
 | Say it | No | Yes | Record and play back |
 | Write a sentence | Yes | Yes | Quiz sentence grading: `INativeQuizSentenceGrader`, never `INativeQuizSentenceCommitter`, which scores |

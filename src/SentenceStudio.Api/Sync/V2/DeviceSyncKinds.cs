@@ -844,6 +844,8 @@ public static partial class DeviceSyncEndpoints
             Word(word),
             new(T("ResourceVocabularyMapping"), null, [("VocabularyWordId", word)]),
             new(T("ExampleSentence"), null, [("VocabularyWordId", word)]),
+            new(T("DailyReviewWord"), null, [("VocabularyWordId", word)]),
+            new(T("DailyReviewAnswer"), null, [("VocabularyWordId", word)]),
             new(T("MinimalPair"), null, [("VocabularyWordAId", word)]),
             new(T("MinimalPair"), null, [("VocabularyWordBId", word)]),
             new(T("MinimalPairAttempt"), null, Within: ("PairId", "MinimalPair", "VocabularyWordAId", word)),
@@ -870,7 +872,7 @@ public static partial class DeviceSyncEndpoints
                         ? [Word(updated)] : null;
                 case SyncChangeKinds.VocabularyDelete:
                     // A refused delete gives the device back the word and what its delete removed or hid
-                    // there: its resource links, minimal pairs, phrase parts, progress and sentences.
+                    // there: its resource links, minimal pairs, phrase parts, progress, sentences and Daily Review rows.
                     return change.Data.Deserialize<SyncVocabularyDelete>(Json) is { Id: { Length: > 0 } deleted }
                         ?
                         [
@@ -882,6 +884,8 @@ public static partial class DeviceSyncEndpoints
                             new RowsTarget(T("PhraseConstituent"), null, [("ConstituentWordId", deleted)]),
                             new RowsTarget(T("VocabularyProgress"), null, [("VocabularyWordId", deleted)]),
                             new RowsTarget(T("ExampleSentence"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("DailyReviewWord"), null, [("VocabularyWordId", deleted)]),
+                            new RowsTarget(T("DailyReviewAnswer"), null, [("VocabularyWordId", deleted)]),
                         ]
                         : null;
                 case SyncChangeKinds.VocabularyMerge:

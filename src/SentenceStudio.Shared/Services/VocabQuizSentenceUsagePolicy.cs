@@ -18,8 +18,9 @@ public static class VocabQuizSentenceUsagePolicy
             .ToList();
     }
 
+    /// <param name="targetLanguage">The learner's language, for a word that names none of its own.</param>
     public static VocabularyAnalysis? GetTargetWordAnalysis(
-        GradeResponse? grade, VocabularyWord word)
+        GradeResponse? grade, VocabularyWord word, string? targetLanguage = null)
     {
         var candidates = TargetTermCandidates(word.TargetLanguageTerm);
         if (grade?.VocabularyAnalysis?.Any() != true || candidates.Count == 0)
@@ -46,7 +47,14 @@ public static class VocabQuizSentenceUsagePolicy
             }
         }
 
-        return null;
+        if (!GermanAnswerMatcher.Applies(string.IsNullOrWhiteSpace(word.Language) ? targetLanguage : word.Language))
+            return null;
+        // "der Hund, die Hunde" is analyzed as "Hund", and "sich freuen auf" as "freuen". Written small,
+        // "essen" is the verb and not das Essen.
+        return GermanAnswerMatcher.Headwords(word.TargetLanguageTerm)
+            .Select(entry => grade.VocabularyAnalysis.FirstOrDefault(item => GermanAnswerMatcher.Headword(item.DictionaryForm ?? string.Empty) == entry.Word
+                && (!entry.IsNoun || item.DictionaryForm!.Trim().Split(' ')[^1] is [var first, ..] && char.IsUpper(first))))
+            .FirstOrDefault(item => item is not null);
     }
 
     /// <summary>
@@ -130,7 +138,7 @@ public static class VocabQuizSentenceUsagePolicy
                 return true;
         }
 
-        return false;
+        return GermanAnswerMatcher.Applies(targetLanguage) && GermanAnswerMatcher.Headwords(targetTerm).Any(entry => GermanSplitVerb.IsUsed(text, entry.Word, form));
     }
 
     private static bool IsHangul(char value) =>

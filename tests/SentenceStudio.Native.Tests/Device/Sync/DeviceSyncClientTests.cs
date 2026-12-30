@@ -360,11 +360,11 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
     [Fact]
     public async Task A_device_that_pulled_before_copies_the_added_tables_and_keeps_its_position()
     {
-        // A device that synced on schema 1 (position 40); schema 2 added tables it had skipped.
+        // A device that synced on schema 1 (position 40); schemas 2 and 4 added tables it had skipped.
         await _database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
             """INSERT INTO "_sync_state" ("OwnerId", "Position", "Cursor") VALUES (@owner, 40, NULL)""",
             CancellationToken.None, ("@owner", Owner)), CancellationToken.None);
-        Assert.Equal(["16"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
+        Assert.Equal(["18"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_catchup\""));
         var lookup = new JsonObject
         {
             ["Id"] = "l1", ["UserProfileId"] = Owner, ["Text"] = "사과", ["Translation"] = "apple",
@@ -384,7 +384,7 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
         var first = _server.PullRequests[0];
         Assert.Equal(0, first.Position);
         Assert.Null(first.Cursor);
-        Assert.Equal(16, first.Tables!.Count);
+        Assert.Equal(18, first.Tables!.Count);
         Assert.Contains("VocabularyLookup", first.Tables);
         Assert.Equal("copy1:41:20:bA==", _server.PullRequests[1].Cursor);
         Assert.Equal(first.Tables, _server.PullRequests[1].Tables);

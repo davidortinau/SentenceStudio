@@ -52,6 +52,10 @@ internal sealed class StudyDeviceHarness : IDisposable
     public ActivitySessionService EfSessions(string owner) =>
         new(Provider(owner), NullLogger<ActivitySessionService>.Instance);
 
+    /// <summary>Daily Review's EF store over the owner's file.</summary>
+    public SentenceStudio.Data.Stores.EfDailyReviewStore EfDailyReviews(string owner) =>
+        new(Provider(owner).GetRequiredService<IServiceScopeFactory>(), NullLogger<SentenceStudio.Data.Stores.EfDailyReviewStore>.Instance);
+
     public NativeStudyScope DeviceScope() => new(null!);
 
     /// <summary>Runs EF work on the owner's file, creating the device file first.</summary>

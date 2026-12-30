@@ -289,15 +289,49 @@ public class ProgressService : IProgressService
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _planGenGates = new();
 
-    private async Task<TodaysPlan> GenerateTodaysPlanCoreAsync(DateTime today, CancellationToken ct)
+    public async Task<TodaysPlan> RemakeTodaysPlanAsync(CancellationToken ct = default)
+    {
+        if (await _userProfileRepo.GetAsync() is not { } profile)
+            throw new UnauthorizedAccessException("Today's plan needs a signed-in learner.");
+        var gate = _planGenGates.GetOrAdd(profile.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await GenerateTodaysPlanCoreAsync(ResolveTodayKey(), ct, remake: true);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>The resource of today's plan in the language being studied (<see cref="PlanDayRules.KeptResource"/>).</summary>
+    private async Task<string?> KeptResourceAsync(DateTime today, CancellationToken ct)
+    {
+        if (await _userProfileRepo.GetAsync() is not { } profile)
+            return null;
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var language = await PlanLanguage.CurrentAsync(db, profile.Id, ct);
+        return PlanDayRules.KeptResource(await db.DailyPlanCompletions.AsNoTracking()
+            .Where(c => c.UserProfileId == profile.Id && c.Date == today.Date && c.Language == language).ToListAsync(ct));
+    }
+
+    /// <param name="remake">
+    /// Make the plan again on the resource it has, and fail instead of writing the basic plan over it.
+    /// </param>
+    private async Task<TodaysPlan> GenerateTodaysPlanCoreAsync(DateTime today, CancellationToken ct, bool remake = false)
     {
         try
         {
             // Use LLM to generate the plan
-            var llmResponse = await _llmPlanService.GeneratePlanAsync(ct);
+            var llmResponse = remake ? await _llmPlanService.GeneratePlanAsync(await KeptResourceAsync(today, ct), ct)
+                : await _llmPlanService.GeneratePlanAsync(ct);
 
             if (llmResponse == null || !llmResponse.Activities.Any())
             {
+                if (remake)
+                    throw new InvalidOperationException("No plan could be made for today.");
                 _logger.LogDebug("LLM returned no activities, falling back to basic plan");
                 return await GenerateFallbackPlanAsync(today, ct);
             }
@@ -353,7 +387,8 @@ public class ProgressService : IProgressService
                 _logger.LogWarning("Skipping unknown activity type '{ActivityType}' returned by generator.",
                     skipped.ActivityType);
             if (plan.Items.Count == 0)
-                return await GenerateFallbackPlanAsync(today, ct);
+                return remake ? throw new InvalidOperationException("No plan could be made for today.")
+                    : await GenerateFallbackPlanAsync(today, ct);
 
             // NumberDrill telemetry (Phase 2)
             var numberDrillItem = plan.Items.FirstOrDefault(i => i.ActivityType == PlanActivityType.NumberDrill);
@@ -380,9 +415,9 @@ public class ProgressService : IProgressService
             var enrichedPlan = new TodaysPlan(
                 GeneratedForDate: today,
                 Items: plan.Items,
-                EstimatedTotalMinutes: plan.Items.Sum(i => i.EstimatedMinutes),
+                EstimatedTotalMinutes: plan.EstimatedTotalMinutes,
                 CompletedCount: 0,
-                TotalCount: plan.Items.Count,
+                TotalCount: plan.TotalCount,
                 CompletionPercentage: 0.0,
                 Streak: streak,
                 ResourceTitles: uniqueResourceTitles.Any() ? string.Join(", ", uniqueResourceTitles) : null,
@@ -397,12 +432,15 @@ public class ProgressService : IProgressService
 
             // CRITICAL: Pre-create DailyPlanCompletion records for all plan items
             // This ensures progress can be saved even if cache is lost
-            await InitializePlanCompletionRecordsAsync(enrichedPlan, ct);
+            await InitializePlanCompletionRecordsAsync(enrichedPlan, ct, restoreArchived: remake);
+            // A step that came back brings its minutes.
+            if (remake)
+                enrichedPlan = await EnrichPlanWithCompletionDataAsync(enrichedPlan, ct);
 
             await CachePlanAsync(enrichedPlan, ct);
             return enrichedPlan;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!remake)
         {
             _logger.LogError(ex, "LLM plan generation failed");
             _logger.LogDebug("Falling back to basic plan");
@@ -1762,7 +1800,11 @@ public class ProgressService : IProgressService
     /// Pre-create DailyPlanCompletion records for all plan items.
     /// This ensures progress can be saved even if cache is lost during the day.
     /// </summary>
-    private async Task InitializePlanCompletionRecordsAsync(TodaysPlan plan, CancellationToken ct)
+    /// <param name="restoreArchived">
+    /// A step an earlier remake dropped and this plan has again comes back with its minutes, as on a
+    /// device. Not when the learner started the day over.
+    /// </param>
+    private async Task InitializePlanCompletionRecordsAsync(TodaysPlan plan, CancellationToken ct, bool restoreArchived = false)
     {
         _logger.LogDebug("Initializing DailyPlanCompletion records for {Count} plan items", plan.Items.Count);
 
@@ -1841,6 +1883,15 @@ public class ProgressService : IProgressService
                 .FirstOrDefaultAsync(c => c.Date == plan.GeneratedForDate.Date
                     && c.PlanItemId == item.Id && c.UserProfileId == userProfile.Id
                     && !c.IsArchived, ct);
+
+            if (existing is null && restoreArchived)
+            {
+                existing = await db.DailyPlanCompletions
+                    .Where(c => c.Date == plan.GeneratedForDate.Date && c.PlanItemId == item.Id && c.UserProfileId == userProfile.Id && c.IsArchived)
+                    .OrderByDescending(c => c.MinutesSpent).ThenByDescending(c => c.UpdatedAt).FirstOrDefaultAsync(ct);
+                if (existing is not null)
+                    existing.IsArchived = false;
+            }
 
             // Serialize narrative to JSON once per loop
             string? narrativeJson = null;
@@ -2092,8 +2143,9 @@ public class ProgressService : IProgressService
         }
 
         // Calculate overall plan statistics
-        var totalMinutesSpent = planItems.Sum(i => i.MinutesSpent);
-        var totalEstimatedMinutes = planItems.Sum(i => i.EstimatedMinutes);
+        var planned = planItems.Where(i => !PlanStepTypes.IsExtra(i.Priority)).ToList();
+        var totalMinutesSpent = planned.Sum(i => i.MinutesSpent);
+        var totalEstimatedMinutes = planned.Sum(i => i.EstimatedMinutes);
         var completionPercentage = totalEstimatedMinutes > 0
             ? Math.Min(100, (totalMinutesSpent / (double)totalEstimatedMinutes) * 100)
             : 0;
@@ -2111,8 +2163,8 @@ public class ProgressService : IProgressService
             GeneratedForDate: date,
             Items: planItems,
             EstimatedTotalMinutes: totalEstimatedMinutes,
-            CompletedCount: planItems.Count(i => i.IsCompleted),
-            TotalCount: planItems.Count,
+            CompletedCount: planned.Count(i => i.IsCompleted),
+            TotalCount: planned.Count,
             CompletionPercentage: completionPercentage,
             Streak: streak,
             ResourceTitles: uniqueResourceTitles.Count > 0 ? string.Join(", ", uniqueResourceTitles) : null,

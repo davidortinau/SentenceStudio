@@ -19,4 +19,6 @@ public static class PlanActivityTypes
     public const string Conversation      = "Conversation";
     public const string VocabularyGame    = "VocabularyGame";
     public const string NumberDrill       = "NumberDrill";
+    public const string DailyReview       = "DailyReview";
+    public const string Conjugation       = "Conjugation";
 }

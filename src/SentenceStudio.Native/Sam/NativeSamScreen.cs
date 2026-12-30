@@ -1,3 +1,4 @@
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Native.Features.Skills;
 using SentenceStudio.Native.Features.Vocabulary;
@@ -93,6 +94,7 @@ public static class NativeSamScreen
         NativeMinimalPairsPresenter pairs => MinimalPairs(pairs.State),
         NativeNumberDrillPresenter numbers => NumberDrill(numbers.State),
         NativeDiaryPresenter diary => Diary(diary.State),
+        NativeDailyReviewPresenter review => DailyReview(review.State),
         NativeDashboardPresenter dashboard => Dashboard(dashboard.State),
         NativeResourcePresenter resources => Resource(resources.Detail),
         VocabularyBrowser vocabulary => VocabularyForm(vocabulary),
@@ -221,6 +223,20 @@ public static class NativeSamScreen
             : new([Item(Text, null, item.DisplayPrompt, focus: true)],
                 AnswerHidden: state.Feedback is null,
                 Facts: [("context", item.ContextCode), ("mode", item.SubModeCode), ("system", item.System)]);
+
+    /// <summary>
+    /// What is asked, and that its answer is hidden until it is given. Before the start only how
+    /// many words come back: which ones is the first thing the learner has to recall.
+    /// </summary>
+    internal static NativeSamScreenSnapshot DailyReview(NativeDailyReviewState state)
+    {
+        if (state.Step is not { Kind: not DailyReviewStepKind.Offer } step)
+            return new([], AnswerHidden: state.Review is { Started: false, ReturningCount: > 0 },
+                Facts: [("returning", state.Review?.ReturningCount.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+        return new([Item(Vocab, step.WordId, step.Prompt.Length > 0 ? step.Prompt : step.Word, focus: true)],
+            AnswerHidden: !state.IsAnswered && step.Kind is not (DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Say),
+            Facts: [("step", step.Kind.ToString()), ("stage", step.Stage.ToString())]);
+    }
 
     private static NativeSamScreenSnapshot Diary(NativeDiaryState state) =>
         state.Editor is { } editor

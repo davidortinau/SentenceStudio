@@ -20,6 +20,8 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<DeviceSyncNow>();
         services.AddSingleton<BlazorNavigationService>();
         services.AddScoped<NavigationMemoryService>();
+        // One learner's visit to an activity; scoped, so it outlives the pages it goes between.
+        services.AddScoped<StudyTimeVisit>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
         // server never share a coach session, and so the wide overlay and the /coach route are
         // compositions over the same instance.
@@ -54,6 +56,9 @@ public static class BlazorUIServiceExtensions
         {
             services.AddSingleton<SentenceStudio.Services.Timer.IActivityTimerService, SentenceStudio.Services.Timer.ActivityTimerService>();
         }
+        services.AddScoped<SentenceStudio.Services.DailyReview.IDailyReviewLanguageHelp, DailyReviewLanguageHelp>();
+        // The MAUI heads bring their own recorder; one for each page that records.
+        services.TryAddTransient<SentenceStudio.Abstractions.IVoiceRecorder, BrowserVoiceRecorder>();
         services.AddSingleton<IImportResultStore, ImportResultStore>();
         return services;
     }

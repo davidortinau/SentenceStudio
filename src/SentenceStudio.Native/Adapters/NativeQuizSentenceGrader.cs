@@ -63,7 +63,7 @@ public sealed class NativeQuizSentenceGrader(
             ?? throw new InvalidOperationException("The sentence grader returned no verdict.");
         NativeQuizOwnerGuard.RequireActiveOwner(
             userId, scope, preferences, cancellationToken);
-        var analysis = VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, word);
+        var analysis = VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, word, targetLanguage);
         var formVerified = analysis is not null
             && VocabQuizSentenceUsagePolicy.HasVerifiedTargetUse(
                 sentence, word, targetLanguage, analysis.UsedForm);
