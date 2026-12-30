@@ -562,12 +562,13 @@ public sealed class DeviceSyncKindsPostgresTests
         var before = (await PullAllAsync(harness, a, 0)).Position;
 
         (await PushAsync(harness, a, Change("10", SyncChangeKinds.VocabularyMerge, new SyncVocabularyMerge(keeper, [copy])),
-            Change("11", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(gone)), Answered("12", "answer-late", copy)))
+            Change("11", SyncChangeKinds.VocabularyDelete, new SyncVocabularyDelete(gone)), Answered("12", "answer-late", copy),
+            Pick("13", copy, a, visits: 3, at: Monday.AddHours(3))))
             .Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
 
         await using var check = harness.NewContext();
         var row = await check.DailyReviewWords.AsNoTracking().SingleAsync(review => review.VocabularyWordId == keeper);
-        (row.UserProfileId, row.VisitsDone).Should().Be((a, 2), "the later visit stands");
+        (row.UserProfileId, row.VisitsDone).Should().Be((a, 3), "a visit made offline before the merge arrived still counts");
         (await check.DailyReviewAnswers.AsNoTracking().Where(answer => answer.VocabularyWordId == keeper).Select(answer => answer.Id).ToListAsync())
             .Should().BeEquivalentTo("answer-copy", "answer-late");
         (await check.DailyReviewWords.CountAsync(review => review.VocabularyWordId == gone)).Should().Be(1, "a deleted word's rows stay on the server");

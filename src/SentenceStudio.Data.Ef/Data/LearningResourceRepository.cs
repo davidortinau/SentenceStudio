@@ -2991,12 +2991,12 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         }
 
         // Daily Review rows follow the word; two rows of one word are visited as one
-        // (DailyReviewRules.OnePerWord).
+        // (DailyReviewRules.OnePerWord). The time stays that of the last visit: moving a row is no
+        // edit, and a visit made offline before this has to win over it.
         foreach (var review in await db.DailyReviewWords
                      .Where(row => row.UserProfileId == userId && deleteWordIds.Contains(row.VocabularyWordId)).ToListAsync(ct))
         {
             review.VocabularyWordId = keeperWordId;
-            review.UpdatedAt = DateTime.UtcNow;
             changed = true;
         }
         foreach (var answer in await db.DailyReviewAnswers

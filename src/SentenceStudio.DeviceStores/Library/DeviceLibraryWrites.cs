@@ -280,8 +280,8 @@ internal static class DeviceLibraryWrites
 
         // The server's merge moves these too, so nothing is queued.
         await connection.ExecuteAsync(transaction,
-            $"UPDATE \"DailyReviewWord\" SET \"VocabularyWordId\" = @keeper, \"UpdatedAt\" = @now WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
-            cancellationToken, [("@keeper", keeperId), ("@now", now), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);
+            $"UPDATE \"DailyReviewWord\" SET \"VocabularyWordId\" = @keeper WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
+            cancellationToken, [("@keeper", keeperId), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);
         await connection.ExecuteAsync(transaction,
             $"UPDATE \"DailyReviewAnswer\" SET \"VocabularyWordId\" = @keeper WHERE \"UserProfileId\" = @owner AND \"VocabularyWordId\" IN ({copyList.Placeholders})",
             cancellationToken, [("@keeper", keeperId), ("@owner", owner), .. copyArgs]).ConfigureAwait(false);

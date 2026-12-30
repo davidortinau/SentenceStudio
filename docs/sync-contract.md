@@ -243,7 +243,7 @@ that were removed in phase 6.
 |---|---|---|
 | `LearnerSetting` | `UpdatedAt` | |
 | `SelfStudyRecent` | `LastStudiedAt` | |
-| `DailyReviewWord` | `UpdatedAt` | one row per learner, word and day picked (`SyncIds.DailyReviewWord`), the same on every device; the earliest `CreatedAt` is kept. A merge moves the rows to the word kept, and a word with two open rows is visited as one |
+| `DailyReviewWord` | `UpdatedAt` | one row per learner, word and day picked (`SyncIds.DailyReviewWord`), the same on every device; the earliest `CreatedAt` is kept. A merge moves the rows to the word kept, a row sent later for the word merged away counts for the word kept, and a word with two open rows is visited as one |
 | `StreamHistory` | `UpdatedAt` | |
 | `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress |
 | `DailyPlan` | `UpdatedAt` | one per day: first creation wins; key (owner, `Date`, `Language`) |

@@ -643,6 +643,11 @@ public static partial class DeviceSyncEndpoints
         var (rule, ownerColumn) = (table.Write!, table.OwnerColumn!);
         if (string.IsNullOrWhiteSpace(upsert.Id) || upsert.Fields.ValueKind != JsonValueKind.Object)
             return new Refusal("A row change needs the row's ID and its fields.");
+        // Made offline on a word that was merged away since: it counts for the word kept, as a late answer does.
+        upsert = upsert with
+        {
+            Fields = await FollowWordMergesAsync(connection, transaction, owner, rule.References, upsert.Fields, cancellationToken),
+        };
 
         var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
         var names = new List<string> { "Id", ownerColumn };
