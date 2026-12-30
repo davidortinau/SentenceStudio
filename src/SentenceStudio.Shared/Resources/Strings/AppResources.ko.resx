@@ -9154,7 +9154,7 @@
     <value>다음: {0}</value>
   </data>
   <data name="DailyReview_ShouldBe" xml:space="preserve">
-    <value>{0}(이)가 맞아요</value>
+    <value>{0}이(가) 맞아요</value>
   </data>
   <data name="DailyReview_FormOfOther" xml:space="preserve">
     <value>{0}의 형태예요</value>
@@ -9222,5 +9222,8 @@
   </data>
   <data name="DailyReview_StillToDo" xml:space="preserve">
     <value>남은 것</value>
+  </data>
+  <data name="DailyReview_TryUsingNow" xml:space="preserve">
+    <value>오늘 {0}(으)로 문장을 하나 더 만들어 보세요.</value>
   </data>
 </root>

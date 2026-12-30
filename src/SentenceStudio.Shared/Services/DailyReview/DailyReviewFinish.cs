@@ -70,7 +70,10 @@ public static class DailyReviewFinishing
         public (DailyReviewGiven First, DailyReviewGiven Then)? Fixed =>
             Given.FirstOrDefault(given => given is { Kind: DailyReviewStepKind.TypeForm, Stage: DailyReviewStage.Mix, Verdict: DailyReviewVerdict.Right }) is { } then
             && Given.FirstOrDefault(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong } && given.Stage != DailyReviewStage.Mix
-                && given.Answer == then.Answer) is { } first ? (first, then) : null;
+                && FormOf(given) == FormOf(then)) is { } first ? (first, then) : null;
+
+        // A form can be right in two spellings (봤어요, 보았어요), so it is told by the step's own form.
+        private static string FormOf(DailyReviewGiven given) => given.StepId[(given.StepId.LastIndexOf(':') + 1)..];
 
         public DailyReviewGiven? Recalled => Given.FirstOrDefault(given =>
             given is { Kind: DailyReviewStepKind.Recall, Stage: DailyReviewStage.Returning, Verdict: DailyReviewVerdict.Right, Overridden: false });
@@ -95,9 +98,9 @@ public static class DailyReviewFinishing
             return (remembered, today.DayNumber - remembered.LastWorked!.Value.DayNumber is > 1 and var days
                 ? text.Format("DailyReview_Remembered", remembered.Name, days) : text.Format("DailyReview_RememberedOne", remembered.Name),
                 missed.FirstOrDefault(word => word != remembered) is { } other ? text.Format("DailyReview_RememberedBut", other.Name) : text["DailyReview_RememberedBody"]);
-        if (words.FirstOrDefault(word => word.Info.Row?.MissedStep is not null && word.AllRight(DailyReviewStage.Returning)) is { } righted)
+        if (words.FirstOrDefault(word => word is { Outcome.MissedBefore: true, Missed: null } && word.AllRight(DailyReviewStage.Returning)) is { } righted)
             return (righted, text.Format("DailyReview_ThisTime", righted.Name), text["DailyReview_ThisTimeBody"]);
-        if (words.FirstOrDefault(word => word.IsNew && word.AllRight(DailyReviewStage.New)) is { } well)
+        if (words.FirstOrDefault(word => word is { IsNew: true, Missed: null } && word.AllRight(DailyReviewStage.New)) is { } well)
             return (well, text.Format("DailyReview_WentWell", well.Name), text["DailyReview_WentWellBody"]);
         if (missed.Count == 0)
             return (words.FirstOrDefault(), text.Count("DailyReview_Practiced", words.Count), null);
@@ -112,7 +115,12 @@ public static class DailyReviewFinishing
     /// <summary>The miss that teaches the most: a form with a rule behind it, else the first.</summary>
     private static DailyReviewGiven? Telling(DailyReviewText text, DailyReviewState state, Told word) =>
         word.Given.FirstOrDefault(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong } && given.Stage != DailyReviewStage.Mix
-            && state.Steps.FirstOrDefault(step => step.Id == given.StepId) is { } step && text.Reason(step, null) is not null) ?? word.Missed;
+            && Rule(text, state, given) is not null) ?? word.Missed;
+
+    /// <summary>The rule behind a missed form; null when the stem was typed right and the mistake is elsewhere.</summary>
+    private static string? Rule(DailyReviewText text, DailyReviewState state, DailyReviewGiven given) =>
+        state.Steps.FirstOrDefault(step => step.Id == given.StepId) is { } step
+            ? text.Reason(step, given.Input.Length > 0 ? AnswerComparison.Of(given.Input, given.Answer) : null) : null;
 
     private static string? Wrote(DailyReviewText text, DailyReviewGiven missed) =>
         Typed.Contains(missed.Kind) && missed.Input.Length > 0 ? text.Format("DailyReview_WroteFor", missed.Input, missed.Answer) : null;
@@ -123,15 +131,15 @@ public static class DailyReviewFinishing
         // A form missed for a rule teaches the most; said of another word than the large text, it is named.
         foreach (var other in words.OrderBy(word => word == lead ? 0 : 1))
             if (other.Given.Where(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong })
-                    .Select(given => state.Steps.FirstOrDefault(step => step.Id == given.StepId)).OfType<DailyReviewStep>()
-                    .Select(step => text.Reason(step, null)).FirstOrDefault(rule => rule is not null) is { } rule)
+                    .Select(given => Rule(text, state, given)).FirstOrDefault(rule => rule is not null) is { } rule)
                 return other == lead ? rule : text.Format("DailyReview_RuleFor", other.Name, rule);
         var word = lead?.Missed is not null ? lead : words.FirstOrDefault(word => word.Missed is not null) ?? lead;
         if (word is null)
             return null;
+        var use = state.IsConjugation || state.IsQuickPass || word.Outcome is not { NextVisitOn: not null } ? "DailyReview_TryUsingNow" : "DailyReview_TryUsing";
         if (word.Missed is not { } missed)
-            return text.Format("DailyReview_TryUsing", word.Name);
-        return missed.Kind == DailyReviewStepKind.Sentence ? text.Format("DailyReview_TryUsing", word.Name) : text.Format("DailyReview_SayAloud", missed.Kind == DailyReviewStepKind.TypeForm ? missed.Answer : word.Name);
+            return text.Format(use, word.Name);
+        return missed.Kind == DailyReviewStepKind.Sentence ? text.Format(use, word.Name) : text.Format("DailyReview_SayAloud", missed.Kind == DailyReviewStepKind.TypeForm ? missed.Answer : word.Name);
     }
 
     private static DailyReviewFinishWord Word(DailyReviewText text, DailyReviewState state, Told word, DateOnly today)

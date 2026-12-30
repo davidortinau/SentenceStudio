@@ -273,7 +273,8 @@ public sealed class DailyReviewRunner(
 
     /// <summary>
     /// The finish screen's lines about today: those kept with the session, or ones AI writes now from its
-    /// facts, which are then kept. The rules' own (null when they have none) when AI has nothing usable.
+    /// facts. The rules' own (null when they have none) when AI has nothing usable. Saves nothing, so it can
+    /// run beside a save; the caller hands the lines to <see cref="KeepNoteAsync"/>.
     /// </summary>
     public async Task<string?> WriteNoteAsync(DailyReviewFinish finish, DailyReviewText text, CancellationToken cancellationToken)
     {
@@ -287,10 +288,7 @@ public sealed class DailyReviewRunner(
             var written = DailyReviewNotes.Read(await help.WriteNoteAsync(owner,
                 DailyReviewNotes.Prompt(finish.Facts, Day.Material.Language, language), cancellationToken).ConfigureAwait(false),
                 finish, noteIsKorean: language == "Korean");
-            if (written is null)
-                return finish.Feedback;
-            await ApplyAsync(changed => ReferenceEquals(changed, session) && changed.SetNote(written), cancellationToken).ConfigureAwait(false);
-            return written;
+            return written ?? finish.Feedback;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -298,6 +296,10 @@ public sealed class DailyReviewRunner(
             return finish.Feedback;
         }
     }
+
+    /// <summary>Keeps the lines AI wrote with the session, so they are the same when it is opened again. False when there is nothing to keep.</summary>
+    public async Task<bool> KeepNoteAsync(DailyReviewFinish finish, string? note, CancellationToken cancellationToken) =>
+        note is { Length: > 0 } && note != finish.Feedback && await ApplyAsync(session => session.SetNote(note), cancellationToken).ConfigureAwait(false);
 
     private async Task SaveAsync(DailyReviewSave save, CancellationToken cancellationToken)
     {

@@ -156,7 +156,9 @@ public sealed class DailyReviewFinishTests : IDisposable
     {
         var word = Returning("trip", "여행", "trip");
         word.Row!.VisitsDone = 2;
-        Finish(Through(Begin([word]), _ => null)).Words.Single().When.Should().Be("The Vocabulary Quiz takes over");
+        var finish = Finish(Through(Begin([word]), _ => null));
+        finish.Words.Single().When.Should().Be("The Vocabulary Quiz takes over");
+        finish.Next.Should().Be("Use 여행 in one more sentence of your own today.", "it does not come back");
     }
 
     [Fact]
@@ -210,6 +212,63 @@ public sealed class DailyReviewFinishTests : IDisposable
     }
 
     [Fact]
+    public void AWordMissedInTheMixDidNotGoWell()
+    {
+        var finish = Finish(Through(Begin([], Choose), step => step.Stage == DailyReviewStage.Mix ? "x" : null));
+        finish.Headline.Should().Be("고르다 needs another day");
+    }
+
+    [Fact]
+    public void AFormPutRightInItsOtherSpellingIsStillFixed()
+    {
+        var session = Begin([], new DailyReviewWordInfo("see", "보다", "to see", "verb"));
+        var mixed = false;
+        while (session.Current is { } step)
+        {
+            if (step is { Kind: DailyReviewStepKind.TypeForm, Form: KoreanForm.PolitePast })
+            {
+                mixed |= step.Stage == DailyReviewStage.Mix;
+                session.Type(step.Stage == DailyReviewStage.Mix ? "봤어요" : "보았서요", 1, Now);
+                session.Type("보았어요", 1, Now);
+            }
+            else if (step.Kind == DailyReviewStepKind.MeaningForm)
+                session.DontKnow(1, Now);
+            else if (step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm)
+                session.Type(step.Answers[0], 1, Now);
+            else if (step.Kind == DailyReviewStepKind.Sentence)
+                session.Sentence("영화를 봤어요", true, null, null, 1, Now);
+            else if (step.Kind == DailyReviewStepKind.SpotForms || !step.Options.IsEmpty)
+                session.DontKnow(1, Now);
+            session.Next(Now).Should().NotBeNull();
+        }
+        mixed.Should().BeTrue();
+        Finish(session).Headline.Should().Be("You fixed 봤어요 today");
+    }
+
+    [Fact]
+    public void ARuleIsNotGivenForAMistakeItDoesNotExplain()
+    {
+        var finish = Finish(Through(Begin([], Choose), step => step switch
+        {
+            { Kind: DailyReviewStepKind.MeaningForm } => "x",
+            { Kind: DailyReviewStepKind.TypeForm, Form: KoreanForm.PolitePast, Stage: DailyReviewStage.New } => "골랐요",
+            _ => null,
+        }));
+        finish.Next.Should().NotContain("loses its");
+    }
+
+    [Fact]
+    public void TheHeadlineIsTheSameWhenTheFinishedSessionIsOpenedAgain()
+    {
+        var word = Returning("trip", "여행", "trip", missed: "Sentence");
+        var session = Through(Begin([word]), _ => null);
+        var settled = word.Row!;
+        DailyReviewRules.SettleVisit(settled, Today, [], Now);
+        var again = DailyReviewSession.Resume(new("me", "Korean", "English", Today, null, [word with { Row = settled }], [], [], []), session.State);
+        Finish(again).Headline.Should().Be("You got 여행 this time");
+    }
+
+    [Fact]
     public void WithSeveralFormsMissed_TheOneThatChangesLeadsAndIsAskedAgain()
     {
         static string? Forms(DailyReviewStep step) => step.Kind == DailyReviewStepKind.MeaningForm ? "x" : step.Kind == DailyReviewStepKind.TypeForm && step.Stage != DailyReviewStage.Mix ? "" : null;
@@ -225,6 +284,7 @@ public sealed class DailyReviewFinishTests : IDisposable
     [InlineData("DailyReview_WentWell", "계획", "오늘 계획은 잘했어요")]
     [InlineData("DailyReview_TryUsing", "길", "다시 나오기 전에 길로 문장을 하나 더 만들어 보세요.")]
     [InlineData("DailyReview_TryUsing", "계획", "다시 나오기 전에 계획으로 문장을 하나 더 만들어 보세요.")]
+    [InlineData("DailyReview_ShouldBe", "골라요", "골라요가 맞아요")]
     [InlineData("DailyReview_Fixed", "coffee", "오늘 coffee을(를) 바로잡았어요")]
     public void KoreanTextSettlesItsParticles(string key, string word, string expected) =>
         new DailyReviewText(name => Resources.GetString(name, CultureInfo.GetCultureInfo("ko"))!).Format(key, word).Should().Be(expected);

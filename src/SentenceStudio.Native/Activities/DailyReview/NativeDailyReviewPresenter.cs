@@ -28,8 +28,11 @@ public sealed class NativeDailyReviewPresenter(
     public const int RecordingRate = 24000;
     private const int LongestRecordingBytes = RecordingRate * 2 * 30;
 
-    /// <summary>The head's own lookup of texts: the start and finish screens are made with it.</summary>
-    public DailyReviewText Text { get; set; } = new(key => key);
+    /// <summary>
+    /// The head's own lookup of texts: the start and finish screens are made with it. A head that sets
+    /// none has neither, and nothing is asked of AI for it.
+    /// </summary>
+    public DailyReviewText? Text { get; set; }
 
     /// <summary>The finish screen is there at once; its lines about today are waited for this long.</summary>
     internal TimeSpan NoteLimit { get; set; } = TimeSpan.FromSeconds(15);
@@ -312,7 +315,9 @@ public sealed class NativeDailyReviewPresenter(
         {
             _gate.Release();
         }
-        return await HearAsync(thenMine: true, cancellationToken);
+        await HearAsync(thenMine: true, cancellationToken);
+        // Without the example (offline) the learner still hears their own.
+        return _mineAfter == _soundRequest && _sound == NativeDailyReviewSound.None ? await PlayMineAsync(cancellationToken) : State;
     }
 
     /// <summary>Starts recording, or stops it and keeps what was said, in memory only, until the next step.</summary>
@@ -536,7 +541,7 @@ public sealed class NativeDailyReviewPresenter(
             NotInThere: _notInThere && session.Answer.Verdict == DailyReviewVerdict.None, PhraseLoading: phraseLoading,
             Audible: phraseLoading ? null : AudibleText(step, session.Answer), Sound: _sound, IsRecording: _recordingOn,
             HasRecording: _recording is not null, SaveFailed: _runner!.HasUnsaved, Notice: _notice,
-            Start: _resuming || !session.State.Started ? Text.Start(session, day.EstimatedMinutes, LanguageName(day.Material.Language), _resuming) : null,
+            Start: Text is { } words && (_resuming || !session.State.Started) ? words.Start(session, day.EstimatedMinutes, LanguageName(day.Material.Language), _resuming) : null,
             IsResuming: _resuming, CanSwap: session.CanSwap && !_resuming, Finish: _finish, Note: _note));
     }
 
@@ -578,18 +583,18 @@ public sealed class NativeDailyReviewPresenter(
             (_finished, _finish, _note) = (null, null, null);
             return;
         }
-        if (ReferenceEquals(_finished, session) || _exit.HasBegun)
+        if (ReferenceEquals(_finished, session) || _exit.HasBegun || Text is not { } text)
             return;
         (_finished, _finish, _note) = (session, null, null);
-        _ = FinishAsync(_runner!, session);
+        _ = FinishAsync(_runner!, session, text);
     }
 
-    private async Task FinishAsync(DailyReviewRunner runner, DailyReviewSession session)
+    private async Task FinishAsync(DailyReviewRunner runner, DailyReviewSession session, DailyReviewText text)
     {
         DailyReviewFinish? finish = null;
         try
         {
-            finish = await Task.Run(() => runner.FinishAsync(Text, _lifetime.Token), _lifetime.Token);
+            finish = await Task.Run(() => runner.FinishAsync(text, _lifetime.Token), _lifetime.Token);
             await ShowAsync(() => _finish = finish);
             if (finish is null)
                 return;
@@ -598,7 +603,7 @@ public sealed class NativeDailyReviewPresenter(
             {
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
                 limit.CancelAfter(NoteLimit);
-                note = await Task.Run(() => runner.WriteNoteAsync(finish, Text, limit.Token), limit.Token).WaitAsync(limit.Token);
+                note = await Task.Run(() => runner.WriteNoteAsync(finish, text, limit.Token), limit.Token).WaitAsync(limit.Token);
                 if (note == finish.Feedback)
                     logger.LogInformation(runner.GradeFailure, "Daily Review's finish has the rules' own words only.");
             }
@@ -607,6 +612,8 @@ public sealed class NativeDailyReviewPresenter(
                 // It took too long: the rules' own words stand.
             }
             await ShowAsync(() => _note = note ?? string.Empty);
+            // Kept under the gate, where nothing else is saving.
+            await ShowAfterAsync(async () => { if (await runner.KeepNoteAsync(finish, note, _lifetime.Token)) Saved(); });
         }
         catch (OperationCanceledException)
         {
@@ -618,14 +625,16 @@ public sealed class NativeDailyReviewPresenter(
             await ShowAsync(() => _note ??= finish?.Feedback ?? string.Empty);
         }
 
-        async Task ShowAsync(Action change)
+        Task ShowAsync(Action change) => ShowAfterAsync(() => { change(); return Task.CompletedTask; });
+
+        async Task ShowAfterAsync(Func<Task> change)
         {
             var proceed = await _exit.EnterAsync(_gate);
             try
             {
                 if (!proceed || !CanAct || !ReferenceEquals(_finished, session))
                     return;
-                change();
+                await change();
                 PublishReview();
             }
             finally

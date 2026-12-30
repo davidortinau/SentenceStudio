@@ -7591,6 +7591,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Use {0} in one more sentence of your own today..
+        /// </summary>
+        internal static string DailyReview_TryUsingNow {
+            get {
+                return ResourceManager.GetString("DailyReview_TryUsingNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Type it once to continue..
         /// </summary>
         internal static string DailyReview_TypeOnce {

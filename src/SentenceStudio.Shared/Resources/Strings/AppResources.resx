@@ -9651,4 +9651,7 @@ For example: {0} ...</value>
   <data name="DailyReview_StillToDo" xml:space="preserve">
     <value>Still to do</value>
   </data>
+  <data name="DailyReview_TryUsingNow" xml:space="preserve">
+    <value>Use {0} in one more sentence of your own today.</value>
+  </data>
 </root>
