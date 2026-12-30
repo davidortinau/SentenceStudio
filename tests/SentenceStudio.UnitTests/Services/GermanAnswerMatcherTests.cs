@@ -33,6 +33,14 @@ public sealed class GermanAnswerMatcherTests
     [InlineData("die Geschwintigkeit", "die Geschwindigkeit")]
     [InlineData("ging", "gehen, ging, gegangen")]
     [InlineData("die Hunde", "der Hund, die Hunde")]
+    [InlineData("der", "Hund, der")]
+    [InlineData("die Hund", "Hund, der")]
+    [InlineData("die Eier", "das Ei, die Eier")]
+    [InlineData("besser", "gut, besser, am besten")]
+    [InlineData("die Rate", "die Ratte")]
+    [InlineData("die Hüte", "die Hütte")]
+    [InlineData("jdn", "jdn. anrufen")]
+    [InlineData("auf", "warten auf")]
     [InlineData("Morgen", "Guten Morgen")]
     [InlineData("die Haus/Wohnung", "das Haus")]
     public void AnotherWordTheWrongGenderAndAChangedEnding_AreMisses(string typed, string word) => Grade(typed, word).IsCorrect.Should().BeFalse();
@@ -64,6 +72,17 @@ public sealed class GermanAnswerMatcherTests
     [InlineData("die Geshcwindigkeit", "die Geschwindigkeit")]
     [InlineData("Sonnabend", "Samstag, Sonnabend")]
     [InlineData("super", "toll, super")]
+    [InlineData("anschauen", "ansehen, anschauen")]
+    [InlineData("das Fernsehgerät", "der Fernseher, das Fernsehgerät")]
+    [InlineData("anrufen", "jdn. anrufen")]
+    [InlineData("kaufen", "etw. kaufen")]
+    [InlineData("warten", "warten auf")]
+    [InlineData("der Hund", "Hund, der")]
+    [InlineData("gut", "gut, besser, am besten")]
+    [InlineData("gehen", "gehen, ging, ist gegangen")]
+    [InlineData("die E Mail", "die E-Mail")]
+    [InlineData("radfahren", "Rad fahren")]
+    [InlineData("die Lehrerin", "die Lehrerin, die Lehrerinnen")]
     [InlineData("der Hund", "der Hund, -e")]
     [InlineData("verlieren", "verlieren, verlor, verloren")]
     [InlineData("gehen", "gehen, ging, gegangen")]
@@ -83,8 +102,8 @@ public sealed class GermanAnswerMatcherTests
     [Fact]
     public void AWordTheLearnerHas_IsNoSlip()
     {
-        Grade("die Rose", "die Rosse").IsCorrect.Should().BeTrue();
-        Grade("die Rose", "die Rosse", "German", "die Rose").IsCorrect.Should().BeFalse();
+        Grade("die Roben", "die Robben").IsCorrect.Should().BeTrue();
+        Grade("die Roben", "die Robben", "German", "die Roben").IsCorrect.Should().BeFalse();
         Grade("die Masse", "die Maße").IsCorrect.Should().BeTrue();
         Grade("die Masse", "die Maße", "German", "die Masse").IsCorrect.Should().BeFalse();
     }
@@ -120,6 +139,12 @@ public sealed class GermanAnswerMatcherTests
     [InlineData("Ich kaufe Brot und Milch ein.", "einkaufen", "kaufe ein", true)]
     [InlineData("Ich lerne dich morgen kennen.", "kennenlernen", "lerne kennen", true)]
     [InlineData("Er läuft im Park herum.", "herumlaufen", "läuft herum", true)]
+    [InlineData("Ich fange morgen an zu arbeiten.", "anfangen", "fange an", true)]
+    [InlineData("Ich lese das Buch durch.", "durchlesen", "lese durch", true)]
+    [InlineData("Wir setzen das Gespräch morgen fort.", "fortsetzen", "setzen fort", true)]
+    [InlineData("Ich rufe dich morgen an.", "anrufen (+ Akk.)", "rufe an", true)]
+    [InlineData("Ich rufe dich morgen an.", "anrufen, rief an, angerufen", "rufe an", true)]
+    [InlineData("Ich stehe früher auf als mein Bruder.", "aufstehen", "stehe auf", true)]
     [InlineData("Ich freue mich sehr.", "sich freuen", "freue mich", true)]
     [InlineData("Ich lege das Buch auf den Tisch.", "aufstehen", "stehe auf", false)]
     [InlineData("Ich gehe nach Hause.", "aufstehen", "stehe auf", false)]
@@ -136,6 +161,7 @@ public sealed class GermanAnswerMatcherTests
     {
         var grade = new GradeResponse { VocabularyAnalysis = [new() { UsedForm = "Hunde", DictionaryForm = "Hund", UsageCorrect = true }] };
         VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, new() { TargetLanguageTerm = "der Hund", Language = "German" }).Should().NotBeNull();
+        VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, new() { TargetLanguageTerm = "der Hund, die Hunde", Language = "German" }).Should().NotBeNull();
         VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, new() { TargetLanguageTerm = "der Hund" }, "German").Should().NotBeNull("the word has no language of its own");
         VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, new() { TargetLanguageTerm = "der Hund", Language = "Dutch" }, "German").Should().BeNull();
         grade.VocabularyAnalysis = [new() { UsedForm = "essen", DictionaryForm = "essen", UsageCorrect = true }];

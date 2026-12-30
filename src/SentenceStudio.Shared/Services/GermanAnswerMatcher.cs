@@ -16,16 +16,23 @@ public static partial class GermanAnswerMatcher
     // One letter of a pair away from another common word, so the slip cannot be told from the word. As folded.
     private static readonly HashSet<string> Confusable = new(StringComparer.Ordinal)
     {
-        "beten", "betten", "fliesen", "fliessen", "hasen", "hassen", "kamen", "kaemen", "kaemmen", "lasen", "lassen", "ofen", "offen",
-        "polen", "pollen", "rasen", "rassen", "raten", "ratte", "ratten", "reisen", "reissen", "schafe", "schafen", "schaffe", "schaffen",
-        "schal", "schall", "still", "wesen", "wessen", "weise", "weisse", "weisen", "weissen",
+        "beten", "betten", "fliesen", "fliessen", "hasen", "hassen", "kamen", "kaemen", "kaemmen", "huete", "huette", "hueten", "huetten",
+        "lasen", "lassen", "polen", "pollen", "rasen", "rassen", "raten", "ratten", "reisen", "reissen", "schafe", "schafen", "schaffe", "schaffen",
+        "schote", "schoten", "wesen", "wessen", "weise", "weisse", "weisen", "weissen",
     };
 
     private static readonly HashSet<string> Definite = new(StringComparer.Ordinal) { "der", "die", "das" };
     private static readonly HashSet<string> Articles = new(StringComparer.Ordinal)
         { "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines" };
 
-    private const int LeastForASlip = 5;
+    // Dictionaries write these beside a verb; nobody types them for it.
+    private static readonly HashSet<string> Placeholders = new(StringComparer.Ordinal)
+        { "jdn", "jdm", "jds", "jd", "jmdn", "jmdm", "jmd", "jemand", "jemanden", "jemandem", "etw", "etwas" };
+    private static readonly HashSet<string> Prepositions = new(StringComparer.Ordinal)
+        { "an", "auf", "aus", "bei", "durch", "für", "gegen", "in", "mit", "nach", "über", "um", "unter", "von", "vor", "zu", "zwischen" };
+
+    // Shorter ones have too many neighbours: Rate and Ratte, Ofen and offen.
+    private const int LeastForASlip = 6;
     private const int Beginning = 3;
     private const int Ending = 2;
 
@@ -61,10 +68,36 @@ public static partial class GermanAnswerMatcher
             ? string.Join(' ', words[1..]) : term;
     }
 
+    /// <summary>The words a sentence may use for an entry, without what a dictionary puts around them, and whether each is a noun with its article.</summary>
+    internal static IEnumerable<(string Word, bool IsNoun)> Headwords(string? term) =>
+        Entries(term ?? string.Empty).Select(entry => (Word: Headword(entry), IsNoun: Words(entry) is [var first, _, ..] && Definite.Contains(first)))
+            .Where(entry => entry.Word.Length > 0);
+
+    /// <summary>"freuen" for "sich freuen auf", "anrufen" for "jdn. anrufen". In lower case.</summary>
+    internal static string Headword(string entry)
+    {
+        var words = Bare(Words(entry));
+        if (words.Length > 1 && (Definite.Contains(words[0]) || words[0] == "sich"))
+            words = words[1..];
+        return string.Join(' ', words.Length > 1 && IsInfinitive(words[0]) && Prepositions.Contains(words[^1]) ? words[..^1] : words);
+    }
+
+    private static string[] Bare(string[] words) =>
+        words.Length > 1 && words.Any(Placeholders.Contains) && words.Where(word => !Placeholders.Contains(word)).ToArray() is { Length: > 0 } rest ? rest : words;
+
+    private static bool IsInfinitive(string word) =>
+        word is "sein" or "tun" || word.EndsWith("en", StringComparison.Ordinal) || word.EndsWith("eln", StringComparison.Ordinal) || word.EndsWith("ern", StringComparison.Ordinal);
+
     private static bool Matches(string[] typed, string[] wanted, string[] others, bool again)
     {
         if (wanted.Length == 0)
             return false;
+        // E-Mail and E Mail, radfahren and Rad fahren.
+        if (string.Concat(typed) == string.Concat(wanted))
+            return true;
+        (typed, wanted) = (Bare(typed), Bare(wanted));
+        if (!again && wanted.Length > 1 && typed[^1] != wanted[^1] && Prepositions.Contains(wanted[^1]) && IsInfinitive(wanted[^2]))
+            wanted = wanted[..^1];
         if (wanted.Length > 1 && Definite.Contains(wanted[0]))
         {
             var hasArticle = typed.Length > 1 && Articles.Contains(typed[0]);
@@ -130,6 +163,8 @@ public static partial class GermanAnswerMatcher
                 yield return $"{head[0]} {string.Join(' ', last[1..])}";
             else if (parts.Length == 1 || head.Length != 1 && !(head.Length == 2 && (Definite.Contains(head[0]) || head[0] == "sich")))
                 yield return side;
+            else if (parts.Length == 2 && head.Length == 1 && Words(parts[1]) is [var after] && Definite.Contains(after))
+                yield return $"{after} {parts[0]}"; // "Hund, der", as a dictionary lists it
             else if (AreForms(parts))
                 yield return parts[0];
             else
@@ -138,13 +173,23 @@ public static partial class GermanAnswerMatcher
         }
     }
 
-    /// <summary>Whether what follows the word are its own forms: "-e", "die Hunde", "ging, gegangen".</summary>
+    /// <summary>
+    /// Whether what follows the word are its own forms: "-e", "die Hunde", "ging, gegangen", "besser, am
+    /// besten". Otherwise they are other words for the same: "ansehen, anschauen".
+    /// </summary>
     private static bool AreForms(string[] parts)
     {
-        static string Start(string part) => Undotted(WithoutArticle(string.Join(' ', Words(part)))) is var word && word.Length > 3 ? word[..3] : word;
-        var start = Start(parts[0]);
-        return parts[1..].All(part => part[0] is '-' or '–' || Start(part) == start)
-            || parts.Length > 2 && Words(parts[0])[^1].EndsWith('n') && Words(parts[^1]) is { Length: > 0 } participle && participle[^1].Contains("ge", StringComparison.Ordinal);
+        static string Word(string part) => Undotted(WithoutArticle(string.Join(' ', Words(part))));
+        var (word, rest) = (Word(parts[0]), parts[1..]);
+        if (rest.All(part => part[0] is '-' or '–') || Words(parts[^1]) is ["am", _, ..])
+            return true;
+        if (Definite.Contains(Words(parts[0])[0]) || char.IsUpper(parts[0][0]))
+            return rest.All(part => part[0] is '-' or '–' || Word(part) is var other && other.StartsWith(word[..Math.Max(2, word.Length - 2)], StringComparison.Ordinal)
+                && (other.Length - word.Length <= 2 || other.EndsWith("nen", StringComparison.Ordinal)));
+        // The past tense that follows a verb is no infinitive, and its participle has a "ge".
+        if (IsInfinitive(word))
+            return !IsInfinitive(Word(parts[1])) || parts.Length == 2 && Word(parts[1]).StartsWith("ge", StringComparison.Ordinal);
+        return rest.All(part => Word(part).StartsWith(word, StringComparison.Ordinal));
     }
 
     private static string[] Words(string text) => Plain(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
