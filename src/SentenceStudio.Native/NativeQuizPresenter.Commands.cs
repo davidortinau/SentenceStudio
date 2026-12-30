@@ -816,9 +816,12 @@ public sealed partial class NativeQuizPresenter
             {
                 try
                 {
-                    matches = (await grader.EvaluateAsync(
-                        _launch.UserId, "Text", answer, _pending.ExpectedAnswer,
-                        cancellationToken, AnswerLanguage))?.IsCorrect == true;
+                    // In German the article may be what was missed, so it is written too.
+                    matches = GermanAnswerMatcher.Applies(AnswerLanguage)
+                        ? GermanAnswerMatcher.IsWrittenRight(answer, _pending.ExpectedAnswer)
+                        : (await grader.EvaluateAsync(
+                            _launch.UserId, "Text", answer, _pending.ExpectedAnswer,
+                            cancellationToken))?.IsCorrect == true;
                 }
                 catch (NotSupportedException ex)
                 {

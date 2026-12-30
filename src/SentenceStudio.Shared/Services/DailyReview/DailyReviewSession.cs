@@ -356,10 +356,9 @@ public sealed class DailyReviewSession
     private bool IsRight(DailyReviewStep step, string input, bool again) => step.Kind == DailyReviewStepKind.TypeForm
         ? step.Answers.Any(answer => Bare(answer) == Bare(input))
         : step.Answers.Any(answer => Bare(answer) == Bare(input))
-            || VocabQuizSourcePolicy.EvaluateAnswer("Text", input, step.Answers[0], _material.Language,
-                _material.Pool.Where(word => word.WordId != step.WordId).Select(word => word.Target)) is { IsCorrect: true } graded
-                // Typed again after a miss, a German word needs its article: that may be what was missed.
-                && (!again || graded.CompleteForm is null || !GermanAnswerMatcher.Applies(_material.Language));
+            // Written again after a miss, a German word needs its article: that may be what was missed.
+            || (again && GermanAnswerMatcher.Applies(_material.Language) ? GermanAnswerMatcher.IsWrittenRight(input, step.Answers[0]) : VocabQuizSourcePolicy.EvaluateAnswer("Text", input, step.Answers[0], _material.Language,
+                _material.Pool.Where(word => word.WordId != step.WordId).Select(word => word.Target)).IsCorrect);
 
     private static string Bare(string text) =>
         string.Concat(text.Normalize(NormalizationForm.FormC).Where(char.IsLetterOrDigit)).ToLowerInvariant();

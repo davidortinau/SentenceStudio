@@ -18,13 +18,11 @@ public static class VocabQuizSentenceUsagePolicy
             .ToList();
     }
 
+    /// <param name="targetLanguage">The learner's language, for a word that names none of its own.</param>
     public static VocabularyAnalysis? GetTargetWordAnalysis(
-        GradeResponse? grade, VocabularyWord word)
+        GradeResponse? grade, VocabularyWord word, string? targetLanguage = null)
     {
         var candidates = TargetTermCandidates(word.TargetLanguageTerm);
-        // "der Hund" is analyzed as "Hund", and "sich freuen" often as "freuen".
-        if (GermanAnswerMatcher.Applies(word.Language))
-            candidates = [.. candidates.Concat(candidates.Select(GermanAnswerMatcher.WithoutArticle)).Distinct(StringComparer.Ordinal)];
         if (grade?.VocabularyAnalysis?.Any() != true || candidates.Count == 0)
             return null;
 
@@ -49,7 +47,14 @@ public static class VocabQuizSentenceUsagePolicy
             }
         }
 
-        return null;
+        if (!GermanAnswerMatcher.Applies(string.IsNullOrWhiteSpace(word.Language) ? targetLanguage : word.Language))
+            return null;
+        // "der Hund" is analyzed as "Hund", and "sich freuen" as "freuen". Written small, "essen" is
+        // the verb and not das Essen.
+        return candidates.Select(term => (Term: term, Bare: GermanAnswerMatcher.WithoutArticle(term))).Where(term => term.Bare != term.Term)
+            .Select(term => grade.VocabularyAnalysis.FirstOrDefault(item => NormalizeTargetWordValue(item.DictionaryForm) == term.Bare
+                && (term.Term.StartsWith("sich ", StringComparison.Ordinal) || item.DictionaryForm.Trim() is [var first, ..] && char.IsUpper(first))))
+            .FirstOrDefault(item => item is not null);
     }
 
     /// <summary>

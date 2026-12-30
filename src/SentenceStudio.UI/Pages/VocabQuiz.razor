@@ -2358,7 +2358,7 @@ else
                 try
                 {
                     var grade = await TeacherSvc.GradeTargetWordSentence(sentenceText, currentItem.Word, targetLanguage, nativeLanguage);
-                    var targetAnalysis = SentenceStudio.Shared.Services.VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, currentItem.Word);
+                    var targetAnalysis = SentenceStudio.Shared.Services.VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, currentItem.Word, targetLanguage);
 
                     if (targetAnalysis == null)
                     {

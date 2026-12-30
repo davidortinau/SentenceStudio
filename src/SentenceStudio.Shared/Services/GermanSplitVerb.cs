@@ -11,8 +11,8 @@ internal static partial class GermanSplitVerb
     // Longest first: "zurück" before "zu".
     private static readonly string[] Prefixes =
     [
-        "zusammen", "entgegen", "herunter", "hinunter", "zurück", "vorbei", "weiter", "wieder", "herauf", "heraus", "herein", "hinauf",
-        "hinaus", "hinein", "statt", "nach", "fest", "teil", "fern", "frei", "heim", "hoch", "los", "mit", "weg", "auf", "aus", "bei",
+        "zusammen", "entgegen", "herunter", "hinunter", "spazieren", "vorüber", "zurück", "vorbei", "voraus", "weiter", "wieder", "herauf",
+        "heraus", "herein", "hinauf", "hinaus", "hinein", "kennen", "herab", "heran", "herum", "hinzu", "voran", "statt", "nach", "fest", "teil", "fern", "frei", "heim", "hoch", "los", "mit", "weg", "auf", "aus", "bei",
         "dar", "ein", "her", "hin", "vor", "ab", "an", "da", "um", "zu",
     ];
 
@@ -24,14 +24,19 @@ internal static partial class GermanSplitVerb
             return false;
         var named = Spelled().Matches(usedForm).Select(word => word.Value).Where(word => word != prefix).ToArray();
         // The part that comes off stands at the end of its clause; "auf den Tisch" is another word.
-        return Clauses().Split(sentence).Select(clause => Spelled().Matches(clause).Select(word => word.Value).ToArray())
-            .Any(words => words.Length > 1 && words[^1] == prefix && words[..^1].Any(word =>
-                named.Contains(word, StringComparer.Ordinal) || word.StartsWith(verb.AsSpan(prefix.Length, 3), StringComparison.Ordinal)));
+        // The verb is anywhere before it: "Ich kaufe Brot und Milch ein".
+        return Sentences().Split(sentence).Any(part => Spelled().Matches(part) is var words && words.Index().Any(end =>
+            end.Item.Value == prefix && EndsClause().IsMatch(part[(end.Item.Index + prefix.Length)..])
+            && words.Take(end.Index).Any(word => named.Contains(word.Value, StringComparer.Ordinal)
+                || word.Value.StartsWith(verb.AsSpan(prefix.Length, 3), StringComparison.Ordinal))));
     }
 
     [GeneratedRegex(@"\p{L}+")]
     private static partial Regex Spelled();
 
-    [GeneratedRegex(@"[.,;:!?\n]|\b(?:und|oder|aber|denn|sondern)\b")]
-    private static partial Regex Clauses();
+    [GeneratedRegex(@"[.;:!?\n]")]
+    private static partial Regex Sentences();
+
+    [GeneratedRegex(@"^(?:\P{L}*$|\s*,|\s+(?:und|oder|aber|denn|sondern)\b)")]
+    private static partial Regex EndsClause();
 }

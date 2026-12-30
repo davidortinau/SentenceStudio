@@ -55,9 +55,10 @@ The Korean review is not simplified for the others: what they lack is left out f
 its own grading of a typed word, in Daily Review and in the Vocabulary Quiz (`GermanAnswerMatcher`):
 
 - Misses: the wrong article, an article alone, a changed ending, a lost umlaut, another word (sehen for gehen).
-- Right, with the full form shown: a missing article, ae/oe/ue/ss for ä/ö/ü/ß, and one slip that leaves the word
-  recognizable (Fahrad). A slip that makes another word the learner has, or a common look-alike, is a miss.
-- After a miss in Daily Review the word is typed again with its article.
+- Right, with the full form shown: a missing article, ae/oe/ue/ss for ä/ö/ü/ß, and one
+  plain typing slip: a letter of a pair (Fahrad) or two neighbours swapped. Any other wrong letter is a miss, and
+  so is a slip that makes another word the learner has or a common one (reisen for reißen).
+- After a miss, Daily Review and the native quiz ask for the word again with its article.
 
 A sentence with a verb that comes apart ("Ich stehe um sieben auf") uses the verb (`GermanSplitVerb`). Still
 to be designed for German: articles and plurals, principal parts, and separable verbs as steps of their own.

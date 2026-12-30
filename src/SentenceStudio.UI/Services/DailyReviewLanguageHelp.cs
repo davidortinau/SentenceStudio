@@ -17,7 +17,7 @@ public sealed class DailyReviewLanguageHelp(
     {
         var grade = await teacher.GradeTargetWordSentence(sentence, word, targetLanguage, nativeLanguage);
         cancellationToken.ThrowIfCancellationRequested();
-        var analysis = VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, word);
+        var analysis = VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, word, targetLanguage);
         var right = analysis is { UsageCorrect: true };
         return DailyReviewSentenceGrade.From(new VocabQuizSentenceGrade(sentence, right,
             string.IsNullOrWhiteSpace(analysis?.UsageExplanation)

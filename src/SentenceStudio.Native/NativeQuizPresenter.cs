@@ -70,7 +70,7 @@ public sealed partial class NativeQuizPresenter(
     private string? AnswerLanguage => _promptUsesNative ? _profile?.TargetLanguage : null;
 
     private IEnumerable<string> OtherTargetWords(VocabularyWord word) =>
-        _round.Where(item => item.Word.Id != word.Id).Select(item => item.Word.TargetLanguageTerm ?? string.Empty);
+        _batch.Where(item => item.Word.Id != word.Id).Select(item => item.Word.TargetLanguageTerm ?? string.Empty);
 
     // The studied language's current level as a CEFR level; null when it has none.
     private string? _currentCefr;

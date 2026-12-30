@@ -190,7 +190,8 @@ public sealed class DailyReviewText(Func<string, string> text)
 
     /// <summary>A right answer not written as the word is ("Hund", "Fahrad"). A Korean one can be another polite form.</summary>
     private static bool ShowsFullForm(DailyReviewStep step, DailyReviewAnswerState answer) =>
-        !step.Word.Any(DailyReviewSentenceGrade.IsHangul) && AnswerComparison.Of(answer.Input, step.Answers[0]).Differences > 0;
+        !step.Word.Any(DailyReviewSentenceGrade.IsHangul) && AnswerComparison.Of(answer.Input, step.Answers[0]).Differences > 0
+        && !answer.Input.EndsWith(' ' + step.Answers[0], StringComparison.OrdinalIgnoreCase);
 
     /// <summary>What to say about the answer on screen; null while there is none.</summary>
     public DailyReviewFeedback? Feedback(DailyReviewStep step, DailyReviewAnswerState answer)
