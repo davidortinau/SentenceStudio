@@ -219,12 +219,12 @@ internal sealed partial class AndroidSliceShell
         var scale = WindowFontScale;
         var (longest, wanted) = (step.Options.Max(option => option.Text.Length), (two ? 58 : 38) * Math.Min(scale, 1.4));
         var alone = room.Width - 60 * Math.Max(1, scale) - 24;
-        // What a row says goes under its squares when the longest form and the longest note do not fit in one line.
+        // With a form and a note too long for one line, what such a row says goes under its squares.
         var noted = alone - (state.IsAnswered ? step.Options.Max(option => NoteWidth(FormNote(step, option, two))) * scale + 12 : 0);
         var beside = !DailyReviewStacks && SquareSide(longest, wanted, noted, SmallestFormSquare) is not null;
         // Every row has the same columns, so the forms can be compared down the list.
         var side = SquareSide(longest, wanted, beside ? noted : alone, SmallestFormSquare) ?? SmallestFormSquare;
-        return [.. step.Options.Select((option, index) =>
+        List<ComposableNode> rows = [.. step.Options.Select((option, index) =>
         {
             var id = $"{NativeDailyReviewAccess.Option}.{index}";
             var chosen = state.Answer.Chosen.Contains(index);
@@ -246,20 +246,28 @@ internal sealed partial class AndroidSliceShell
             {
                 var note = DailyReviewSized(id + ".note", FormNote(step, option, two)!, DailyReviewLabelSize, palette.Text,
                     option.IsRight ? null : FontWeight.SemiBold);
-                if (beside)
+                var taken = cells.Count * (side + SquareGap) + (row.Count > 1 ? 48 : 12) + NoteWidth(FormNote(step, option, two)) * scale;
+                if (beside || !DailyReviewStacks && taken <= room.Width - 24)
                     row.Add(note);
                 else
                 {
                     var marks = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth() };
                     foreach (var part in row)
                         marks.Add(part);
-                    row = [new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), marks, note }];
+                    row = [new Column { Modifier.Weight(1f), marks, note }];
                 }
             }
             var spoken = DailyReviewJoin(", ", option.Text, state.IsAnswered && chosen ? DailyReviewWords["DailyReview_YourChoice"] : null, said);
             return DailyReviewChoice(id, row, spoken, () => DailyReviewCommand((presenter, token) => presenter.ToggleAsync(index, token)),
                 palette, !state.IsAnswered, chosen, AndroidVisualTheme.ControlHeight);
         })];
+        if (beside || DailyReviewStacks)
+            return rows;
+        // Some are two lines: closer together, so what the marks mean still has room under them.
+        var list = new Column(Arrangement.SpacedBy(6)) { Modifier.FillMaxWidth() };
+        foreach (var row in rows)
+            list.Add(row);
+        return [list];
     }
 
     /// <summary>The smallest square of a form in the list, where the rows are compared and not studied.</summary>
@@ -272,9 +280,9 @@ internal sealed partial class AndroidSliceShell
             : step.LookAlike is not null ? DailyReviewWords.Format("DailyReview_FormOfOther", note)
             : two ? DailyReviewWords.Format("DailyReview_ShouldBe", note) : $"→ {note}";
 
-    /// <summary>About how wide a note is at normal text size: a syllable is square, a Latin letter a little over half.</summary>
+    /// <summary>About how wide a note is at normal text size: a syllable is nearly square, a Latin letter about half that.</summary>
     private static double NoteWidth(string? note) =>
-        note is null ? 0 : note.Sum(letter => letter >= '\u1100' ? 1.0 : 0.6) * DailyReviewLabelSize;
+        note is null ? 0 : note.Sum(letter => letter >= '\u1100' ? 0.95 : letter == ' ' ? 0.3 : 0.52) * DailyReviewLabelSize;
 
     // ---- Saying it ----------------------------------------------------------------------------
 
