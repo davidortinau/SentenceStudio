@@ -1,0 +1,39 @@
+@* A longer study time, offered after extra practice (StudyTimeVisit). Closing it any other way than accepting keeps
+   the time the learner has. It is always there, so it opens and closes as the app's other dialogs do. *@
+@inject BlazorLocalizationService Localize
+@inject StudyTimeVisit Visit
+@implements IDisposable
+
+<CoachDialog Id="study-time-offer" LabelledBy="study-time-offer-title" IsVisible="@(Visit.Offer is not null)"
+             DialogCssClass="modal-dialog-centered" OnClosed="Visit.Keep">
+    @if (shown is { } offer)
+    {
+        <div class="modal-body p-4" data-testid="study-time-offer">
+            <h2 id="study-time-offer-title" class="ss-title3 mb-2">@string.Format(Localize["Study_TimeOfferTitle"], PlanStepLink.Name(Localize, offer.Activity))</h2>
+            <p class="ss-body2 mb-0" data-testid="study-time-offer-body">@string.Format(Localize["Study_TimeOfferBody"], offer.Minutes, offer.StepMinutes, offer.LongerMinutes)</p>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-ss-secondary" data-testid="study-time-offer-keep" @onclick="Visit.Keep">@string.Format(Localize["Study_TimeOfferKeep"], offer.Minutes)</button>
+            <button type="button" class="btn btn-ss-primary" data-testid="study-time-offer-accept" @onclick="Visit.AcceptAsync">@string.Format(Localize["Study_TimeOfferAccept"], offer.LongerMinutes)</button>
+        </div>
+    }
+</CoachDialog>
+
+@code {
+    // Kept while the dialog fades out, so its words do not go first.
+    private StudyTimeUpgrade? shown;
+
+    protected override void OnInitialized()
+    {
+        shown = Visit.Offer;
+        Visit.Changed += OnChanged;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        shown = Visit.Offer ?? shown;
+        StateHasChanged();
+    });
+
+    public void Dispose() => Visit.Changed -= OnChanged;
+}

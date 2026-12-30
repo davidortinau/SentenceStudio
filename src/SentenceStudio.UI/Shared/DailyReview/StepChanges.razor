@@ -1,0 +1,36 @@
+@* Why a stem looks different: each form as its word and its ending, with the part that changes filled. *@
+@using SentenceStudio.Services.DailyReview
+
+<div class="daily-review-changes">
+    <div class="daily-review-change" aria-hidden="true">
+        <span class="daily-review-label daily-review-change-word" style="--count: @Columns; --part: @WordColumns">@Text["DailyReview_WordPart"]</span>
+        <span class="daily-review-label">@Text["DailyReview_EndingPart"]</span>
+    </div>
+    <ul class="list-unstyled mb-0">
+        @for (var i = 0; i < Step.Rows.Length; i++)
+        {
+            var row = Step.Rows[i];
+            var word = row.Word.Length > 0 ? row.Word : row.Text;
+            <li class="daily-review-change" data-testid="@($"daily-review-row-{i}")">
+                <span class="visually-hidden" lang="@LanguageTag">@row.Text</span>
+                <span class="daily-review-change-parts" aria-hidden="true">
+                    <WordSquares CssClass="word-squares-change" Word="@word" Columns="Columns" Tone="@(row.Changes ? SquareTone.Filled : SquareTone.Plain)" Language="@LanguageTag" />
+                    @if (row.Text.Length > word.Length)
+                    {
+                        <WordSquares CssClass="word-squares-change" Word="@row.Text[word.Length..]" Columns="Columns" Language="@LanguageTag" />
+                    }
+                </span>
+                <span class="@(row.Changes ? "daily-review-label daily-review-changes-here" : "daily-review-label") ms-auto">@Text[row.Changes ? "DailyReview_Changes" : "DailyReview_Stays"]</span>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter] public string? LanguageTag { get; set; }
+
+    private int Columns => Step.Rows.Max(row => Math.Max(1, row.Text.Length));
+    private int WordColumns => Step.Rows.Max(row => Math.Max(1, row.Word.Length));
+}

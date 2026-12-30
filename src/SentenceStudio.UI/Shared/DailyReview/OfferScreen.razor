@@ -1,0 +1,46 @@
+@* A new word finished: what becomes of it, the mix as the thing to do, and words to add for a learner with more time. *@
+@using SentenceStudio.Services.DailyReview
+
+<ChapterScreen Label="@(Step.Word.Length > 0 ? Text["DailyReview_NewWordFinished"] : null)">
+    <Message>
+        @if (Step.Word.Length > 0)
+        {
+            <h2 class="daily-review-focus mb-0" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">
+                <span class="daily-review-done-word" lang="@LanguageTag" style="--count: @Math.Max(2, Step.Word.Length)">@Step.Word</span>
+                <span class="daily-review-done">@Text["DailyReview_IsDone"]</span>
+            </h2>
+            <p class="daily-review-under" data-testid="daily-review-hint">@Text.NewWordReturns(State, WordId)</p>
+        }
+        else
+        {
+            <h2 class="daily-review-headline daily-review-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Text["DailyReview_OfferTitleReturning"]</h2>
+        }
+    </Message>
+    <Foot>
+        <button type="button" class="btn daily-review-chapter-button" data-testid="daily-review-next" @onclick="OnNext">@Text["DailyReview_FinishWithMix"]</button>
+        <div class="daily-review-chapter-small text-center">@Text.Format("DailyReview_MixMinutes", DailyReviewRules.MinutesForMix)</div>
+    </Foot>
+    <ChildContent>
+        <h3 class="daily-review-after-title">@Text["DailyReview_HaveMoreTime"]</h3>
+        <p class="daily-review-label">@Text.Format("DailyReview_AddMore", DailyReviewRules.MinutesPerPick)</p>
+        <div class="daily-review-choices">
+            @for (var i = 0; i < CanAdd.Count; i++)
+            {
+                var word = CanAdd[i];
+                <CandidateRow Text="Text" Word="word" Index="i" Adds="true" LanguageTag="@LanguageTag" OnChoose="() => OnAdd.InvokeAsync(word.WordId)" />
+            }
+        </div>
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewState State { get; set; } = default!;
+    [Parameter] public IReadOnlyList<DailyReviewCandidate> CanAdd { get; set; } = [];
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public EventCallback OnNext { get; set; }
+    [Parameter] public EventCallback<string> OnAdd { get; set; }
+
+    private string WordId => State.Outcomes.LastOrDefault(outcome => outcome.Target == Step.Word)?.WordId ?? string.Empty;
+}

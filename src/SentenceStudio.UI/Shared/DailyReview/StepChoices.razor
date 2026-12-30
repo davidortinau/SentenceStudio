@@ -1,0 +1,55 @@
+@* A meaning or a word to choose. The choices show one language until one is taken; then each says what it was in
+   both, which is where a mix-up shows. An answered one is no longer a button: a disabled one would fade what
+   the learner now has to read. *@
+@using SentenceStudio.Services.DailyReview
+
+<div class="daily-review-choices" role="group" aria-labelledby="daily-review-instruction">
+    @for (var i = 0; i < Step.Options.Length; i++)
+    {
+        var index = i;
+        var option = Step.Options[i];
+        var asksWord = !Step.PromptIsTarget;
+        var (word, meaning) = asksWord ? (option.Text, option.Note) : (option.Note, option.Text);
+        if (!IsAnswered)
+        {
+            <button type="button" class="daily-review-option" data-testid="@($"daily-review-option-{index}")" @onclick="() => OnChoose.InvokeAsync(index)">
+                @if (asksWord)
+                {
+                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" />
+                }
+                else
+                {
+                    <span class="daily-review-option-text">@meaning</span>
+                }
+            </button>
+        }
+        else
+        {
+            var chosen = Answer.Chosen.Contains(index);
+            var (state, icon, said) = option.IsRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
+                : chosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
+            <div class="daily-review-option" data-testid="@($"daily-review-option-{index}")" data-state="@state">
+                @if (word is { Length: > 0 })
+                {
+                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" TestId="@($"daily-review-option-{index}-word")"
+                                 Tone="@(option.IsRight ? SquareTone.Right : chosen ? SquareTone.Wrong : SquareTone.Plain)" />
+                }
+                <span class="daily-review-option-text daily-review-option-answered">@meaning</span>
+                @if (said is not null)
+                {
+                    <span class="daily-review-mark"><span class="daily-review-mark-words">@said</span><i class="bi @icon" aria-hidden="true"></i></span>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewAnswerState Answer { get; set; } = default!;
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public EventCallback<int> OnChoose { get; set; }
+
+    private bool IsAnswered => Answer.Verdict != DailyReviewVerdict.None;
+}

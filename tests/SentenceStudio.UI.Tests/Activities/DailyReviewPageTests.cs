@@ -40,15 +40,18 @@ public sealed class DailyReviewPageTests
         var before = await fixture.RowsAsync<VocabularyProgress>();
         var (id, page) = await OpenAsync(fixture);
 
-        Shows(fixture, id, Format("DailyReview_ComingBack", 2));
-        Shows(fixture, id, "듣다");
+        Shows(fixture, id, Format("DailyReview_StartReturning", 2));
+        Shows(fixture, id, Text["DailyReview_ThenNew"]);
+        Shows(fixture, id, Format("DailyReview_MixOf", 3));
+        Shows(fixture, id, Text["DailyReview_NoScore"]);
         await ClickAsync(fixture, id, "daily-review-start");
         var steps = await FinishAsync(fixture, id, page);
 
         steps.Should().StartWith([DailyReviewStepKind.Recall, DailyReviewStepKind.Sentence])
             .And.Contain([DailyReviewStepKind.Meaning, DailyReviewStepKind.Say, DailyReviewStepKind.Offer]);
-        Shows(fixture, id, Text["DailyReview_FinishTitle"]);
-        Shows(fixture, id, Text["DailyReview_WhenTomorrow"]);
+        Shows(fixture, id, Text["DailyReview_FinishLabel"]);
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-finish-word-2")));
+        Shows(fixture, id, Text["DailyReview_BackTomorrow"]);
         var answers = await fixture.RowsAsync<DailyReviewAnswer>();
         answers.Should().OnlyContain(answer => answer.UserProfileId == Owner).And.Contain(answer => answer.Kind == "mix");
         (await fixture.RowsAsync<DailyReviewWord>()).Where(row => row.UserProfileId == Owner).Should().HaveCount(3, "the new pick is a row now");
@@ -66,7 +69,7 @@ public sealed class DailyReviewPageTests
         var (id, page) = await OpenAsync(fixture);
         string[] returning = ["익숙", "날씨"];
 
-        fixture.Renderer.Everything(id).Should().NotContainAny(returning);
+        fixture.Renderer.Everything(id).Should().NotContainAny([.. returning, "듣다", "to listen"], "a word named here would answer a question about to be asked");
         await ClickAsync(fixture, id, "daily-review-start");
 
         while (Runner(page).Session!.Current is { Stage: DailyReviewStage.Returning, Kind: DailyReviewStepKind.Recall } step)
@@ -75,7 +78,7 @@ public sealed class DailyReviewPageTests
             fixture.Renderer.Everything(id).Should().NotContain(hidden, "its meaning is asked with");
             Has(fixture, id, "daily-review-hear").Should().BeFalse("hearing it would answer the question");
             await TypeAsync(fixture, id, step.Answers[0]);
-            Shows(fixture, id, step.Word);
+            Label(fixture, id, "daily-review-answer").Should().Be(Format("DailyReview_YouWroteSpoken", step.Answers[0]));
             await ClickAsync(fixture, id, "daily-review-next");
             await TypeAsync(fixture, id, step.Answers[0] + " 좋아요");
             await ClickAsync(fixture, id, "daily-review-next");
@@ -92,8 +95,10 @@ public sealed class DailyReviewPageTests
 
         await TypeAsync(fixture, id, "가방");
 
-        Shows(fixture, id, Format("DailyReview_AnswerIs", step.Answers[0]));
-        Shows(fixture, id, Text["DailyReview_TypeTheAnswer"]);
+        Label(fixture, id, "daily-review-wrote").Should().Be(Format("DailyReview_YouWroteSpoken", "가방"));
+        Label(fixture, id, "daily-review-correct").Should().Be(Format("DailyReview_CorrectAnswerSpoken", step.Answers[0]));
+        Shows(fixture, id, Text["DailyReview_WriteIt"]);
+        Attribute(fixture, id, "daily-review-input", "value").Should().BeNullOrEmpty("the right one is typed from the start");
         Has(fixture, id, "daily-review-next").Should().BeFalse();
         Has(fixture, id, "daily-review-override").Should().BeTrue();
         await TypeAsync(fixture, id, "가방");
@@ -182,6 +187,9 @@ public sealed class DailyReviewPageTests
         fixture.Toasts.Should().BeEmpty();
         var (again, reopened) = await OpenAsync(fixture);
         Runner(reopened).Session!.Current!.Kind.Should().Be(DailyReviewStepKind.Sentence);
+        Shows(fixture, again, Text["DailyReview_ResumeTitle"]);
+        fixture.Renderer.Everything(again).Should().NotContain(word, "the way back in names no word either");
+        await ClickAsync(fixture, again, "daily-review-start");
         Attribute(fixture, again, "daily-review-input", "value").Should().Be(word + " 좋아요", "what was typed is kept");
     }
 
@@ -239,7 +247,9 @@ public sealed class DailyReviewPageTests
         Attribute(fixture, id, $"daily-review-option-{wrong}", "data-state").Should().Be("wrong");
         Attribute(fixture, id, $"daily-review-option-{right}", "data-state").Should().Be("right");
         fixture.Renderer.ElementTexts(id, "div", "data-testid", value => value == $"daily-review-option-{wrong}").Single()
-            .Should().Contain(Text["DailyReview_YourChoice"]).And.Contain(step.Options[wrong].Note);
+            .Should().Contain(Text["DailyReview_YourChoice"]).And.Contain(step.Options[wrong].Text);
+        (Label(fixture, id, $"daily-review-option-{wrong}-word"), Attribute(fixture, id, $"daily-review-option-{wrong}-word", "data-tone")).Should().Be((step.Options[wrong].Note, "wrong"));
+        (Label(fixture, id, $"daily-review-option-{right}-word"), Attribute(fixture, id, $"daily-review-option-{right}-word", "data-tone")).Should().Be(("듣다", "right"));
         fixture.Renderer.ElementTexts(id, "div", "data-testid", value => value == $"daily-review-option-{right}").Single()
             .Should().Contain(Text["DailyReview_Correct"]);
         fixture.Renderer.ElementTexts(id, "button", "data-testid", value => value.StartsWith("daily-review-option", StringComparison.Ordinal))
@@ -257,15 +267,21 @@ public sealed class DailyReviewPageTests
         _recorder.Start = VoiceRecordingStart.Denied;
         await ClickAsync(fixture, id, "daily-review-record");
         Shows(fixture, id, Text["DailyReview_MicDenied"]);
-        Shows(fixture, id, Text["DailyReview_CantSpeak"]);
+        Shows(fixture, id, Text["DailyReview_Skip"]);
+        Has(fixture, id, "daily-review-play-both").Should().BeFalse("there is nothing to compare yet");
 
         _recorder.Start = VoiceRecordingStart.Started;
         await ClickAsync(fixture, id, "daily-review-record");
         Shows(fixture, id, Text["DailyReview_Recording"]);
         Attribute(fixture, id, "daily-review-next", "disabled").Should().Be("True", "the recording is still going on");
         await ClickAsync(fixture, id, "daily-review-record");
-        await ClickAsync(fixture, id, "daily-review-play-mine");
-        Attribute(fixture, id, "daily-review-play-mine", "aria-pressed").Should().Be("true");
+        Has(fixture, id, "daily-review-skip").Should().BeTrue("skipping is always possible");
+        await ClickAsync(fixture, id, "daily-review-play-both");
+        // This fixture has no speech: the example's failure is said, and the learner still hears their own.
+        await UntilAsync(() => Task.FromResult(Attribute(fixture, id, "daily-review-play-both", "aria-pressed") == "true" && _recorder.Played == 1));
+        Shows(fixture, id, Text["DailyReview_AudioFailed"]);
+        await ClickAsync(fixture, id, "daily-review-play-both");
+        (Attribute(fixture, id, "daily-review-play-both", "aria-pressed"), _recorder.Played).Should().Be(("false", 1), "pressed again it stops");
         _recorder.Discarded = 0;
 
         await ClickAsync(fixture, id, "daily-review-next");
@@ -284,7 +300,10 @@ public sealed class DailyReviewPageTests
 
         await FinishAsync(fixture, id, page);
 
-        Shows(fixture, id, Text["DailyReview_QuickFinishBody"]);
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-finish")));
+        Shows(fixture, id, Text["DailyReview_AllThisTimeOne"]);
+        Shows(fixture, id, Text["DailyReview_RightThisTime"]);
+        Has(fixture, id, "daily-review-next-step").Should().BeFalse("a quick pass is no step of the plan");
         (await fixture.RowsAsync<DailyReviewAnswer>()).Should().OnlyContain(answer => answer.Kind == "quick").And.NotBeEmpty();
         (await fixture.RowsAsync<DailyReviewWord>()).Should().BeEquivalentTo(visits);
     }
@@ -300,8 +319,12 @@ public sealed class DailyReviewPageTests
         steps.Should().OnlyContain(kind => kind == DailyReviewStepKind.WhatChanged || kind == DailyReviewStepKind.SpotForms || kind == DailyReviewStepKind.TypeForm);
         (await fixture.RowsAsync<ActivitySession>()).Should().BeEmpty();
         _rows.Started.Should().Equal((Owner, PlanActivityType.Conjugation, null));
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-finish")));
+        Shows(fixture, id, Text["DailyReview_ConjugationFinishLabel"]);
+        Shows(fixture, id, Text["DailyReview_EveryForm"]);
         await ClickAsync(fixture, id, "daily-review-more");
         Runner(page).Session!.Current.Should().NotBeNull();
+        Has(fixture, id, "daily-review-finish").Should().BeFalse("the next round has begun");
     }
 
     [Fact]
@@ -363,6 +386,240 @@ public sealed class DailyReviewPageTests
         fixture.Renderer.Everything(id).Should().NotContain("듣다");
     }
 
+    // ---- The start, the swap and the resume -----------------------------------------------------
+
+    [Fact]
+    public async Task TheNewWord_CanBeAnotherOne_AtItsFirstQuestionOnly()
+    {
+        await using var fixture = await CreateAsync(returning: false);
+        var (id, page) = await OpenAsync(fixture);
+        Has(fixture, id, "daily-review-different-word").Should().BeFalse("the start names no word");
+        await ClickAsync(fixture, id, "daily-review-start");
+        Runner(page).Session!.Current!.Word.Should().Be("듣다");
+        Shows(fixture, id, Format("DailyReview_MissedTimes", 2));
+
+        await ClickAsync(fixture, id, "daily-review-different-word");
+        Shows(fixture, id, Text["DailyReview_PickAnother"]);
+        Has(fixture, id, "daily-review-option-0").Should().BeFalse("one or the other is asked");
+        await ClickAsync(fixture, id, "daily-review-keep-word");
+        Has(fixture, id, "daily-review-option-0").Should().BeTrue();
+        await ClickAsync(fixture, id, "daily-review-different-word");
+        Label(fixture, id, "daily-review-word-0").Should().Be($"읽다, to read, {Text["DailyReview_MissedOne"]}");
+        await ClickAsync(fixture, id, "daily-review-word-0");
+
+        var step = Runner(page).Session!.Current!;
+        (step.Word, step.Kind).Should().Be(("읽다", DailyReviewStepKind.Meaning));
+        Label(fixture, id, "daily-review-prompt").Should().Be("읽다");
+        await ClickAsync(fixture, id, "daily-review-option-0");
+        Has(fixture, id, "daily-review-different-word").Should().BeFalse("it is answered now");
+        await ClickAsync(fixture, id, "daily-review-next");
+        Has(fixture, id, "daily-review-different-word").Should().BeFalse();
+        (await fixture.RowsAsync<DailyReviewAnswer>()).Should().ContainSingle().Which.VocabularyWordId.Should().Be(step.WordId);
+    }
+
+    [Fact]
+    public async Task WithTooFewWordsForChoices_TheFirstQuestionIsTyped_AndTheWordCanStillBeAnother()
+    {
+        await using var fixture = await CreateAsync(returning: false, fewWords: true);
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        (Runner(page).Session!.Current!.Word, Has(fixture, id, "daily-review-input")).Should().Be(("듣다", true));
+
+        await ClickAsync(fixture, id, "daily-review-different-word");
+        Has(fixture, id, "daily-review-input").Should().BeFalse();
+        await ClickAsync(fixture, id, "daily-review-word-0");
+
+        (Runner(page).Session!.Current!.Word, Has(fixture, id, "daily-review-input")).Should().Be(("읽다", true));
+        await TypeAsync(fixture, id, Runner(page).Session!.Current!.Answers[0]);
+        Has(fixture, id, "daily-review-different-word").Should().BeFalse("it is answered now");
+    }
+
+    [Fact]
+    public async Task ASessionBegunBefore_IsGoneOnWithFromAStartOfItsOwn_WithWhatWasTyped()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        await fixture.Renderer.ChangeElementAsync(id, "daily-review-input", "익", "oninput");
+        await fixture.Renderer.InvokeAsync(page, "GoBackAsync");
+
+        var (again, _) = await OpenAsync(fixture);
+
+        Shows(fixture, again, Text["DailyReview_ResumeTitle"]);
+        Shows(fixture, again, Text["DailyReview_StillToDo"]);
+        Shows(fixture, again, Format("DailyReview_LeftReturning", 2));
+        Shows(fixture, again, Text["DailyReview_LeftNew"]);
+        Has(fixture, again, "daily-review-input").Should().BeFalse();
+        await ClickAsync(fixture, again, "daily-review-start");
+        Attribute(fixture, again, "daily-review-input", "value").Should().Be("익");
+    }
+
+    // ---- What an answer shows ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task AMissedForm_StandsOverTheRightOne_WithTheReason_AndIsAskedForAgainInTheMix()
+    {
+        await using var fixture = await CreateAsync(returning: false);
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        await FinishAsync(fixture, id, page, until: DailyReviewStepKind.MeaningForm);
+        // Not known, so its forms are worked on.
+        await ClickAsync(fixture, id, "daily-review-dont-know");
+        await ClickAsync(fixture, id, "daily-review-next");
+        while (Runner(page).Session!.Current is { } waiting && waiting is not { Kind: DailyReviewStepKind.TypeForm, Form: KoreanForm.PolitePresent })
+            await StepAsync(fixture, id, page);
+
+        await TypeAsync(fixture, id, "듣어요");
+
+        Label(fixture, id, "daily-review-wrote").Should().Be(Format("DailyReview_YouWroteSpoken", "듣어요"));
+        Label(fixture, id, "daily-review-correct").Should().Be(Format("DailyReview_CorrectAnswerSpoken", "들어요"));
+        Shows(fixture, id, Format("DailyReview_OneChanged", "듣", "들"));
+        fixture.Renderer.ElementTexts(id, "div", "data-testid", value => value == "daily-review-reason").Should().Equal(Format("DailyReview_ChangeDigeut", "듣"));
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-wrong")).Should().Equal("듣");
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-right")).Should().Equal("들");
+        await TypeAsync(fixture, id, "들어요");
+        await ClickAsync(fixture, id, "daily-review-next");
+
+        var steps = await FinishAsync(fixture, id, page);
+
+        steps[^1].Should().Be(DailyReviewStepKind.TypeForm, "the form that was missed comes back in the mix");
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-note") || Has(fixture, id, "daily-review-finish")));
+        Shows(fixture, id, Format("DailyReview_Fixed", "들어요"));
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASentenceThatNeedsCorrecting_StandsOverTheCorrectedOne_WithTheChangedWordsMarked()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        var word = Runner(page).Session!.Current!.Answers[0];
+        await TypeAsync(fixture, id, word);
+        await ClickAsync(fixture, id, "daily-review-next");
+        _help.Grade = new(true, "The past does not go with tomorrow.", $"내일 {word} 갈 거예요.");
+
+        await TypeAsync(fixture, id, $"어제 {word} 갈 거예요.");
+
+        Shows(fixture, id, Format("DailyReview_UsedWord", word));
+        Shows(fixture, id, "The past does not go with tomorrow.");
+        Label(fixture, id, "daily-review-answer").Should().Be($"어제 {word} 갈 거예요.");
+        Label(fixture, id, "daily-review-corrected").Should().Be($"내일 {word} 갈 거예요.");
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-wrong")).Should().Equal("어제");
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-right")).Should().Equal("내일");
+    }
+
+    [Fact]
+    public async Task ASentence_WrapsInItsField_AndAWordStaysOnALine_WithoutTheKeyboardsHelp()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        void Plain()
+        {
+            foreach (var (attribute, value) in new[] { ("autocorrect", "off"), ("autocapitalize", "none"), ("spellcheck", "false"), ("autocomplete", "off"), ("lang", "ko-KR") })
+                Attribute(fixture, id, "daily-review-input", attribute).Should().Be(value);
+        }
+
+        Attribute(fixture, id, "daily-review-input", "type").Should().Be("text");
+        Plain();
+        var word = Runner(page).Session!.Current!.Answers[0];
+        await TypeAsync(fixture, id, word);
+        await ClickAsync(fixture, id, "daily-review-next");
+
+        Attribute(fixture, id, "daily-review-input", "rows").Should().Be("1", "a field that wraps");
+        Plain();
+        await TypeAsync(fixture, id, $"{word}\n좋아요");
+        _help.Sentences.Should().Equal($"{word} 좋아요");
+    }
+
+    [Fact]
+    public async Task WhatIsTyped_IsNeverWrittenBackIntoTheField_WhichWouldBreakTheSyllableBeingComposed()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        fixture.Renderer.WrittenValues.Clear();
+
+        foreach (var text in new[] { "ㅇ", "이", "익" })
+            await fixture.Renderer.TypeIntoAsync(id, "daily-review-input", text);
+
+        fixture.Renderer.WrittenValues.Should().BeEmpty("the field holds what was typed");
+        Runner(page).Session!.Answer.Draft.Should().Be("익");
+    }
+
+    // ---- The finish -------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task TheFinish_IsThereAtOnce_AndItsNoteWhenItIsWritten_AndKept()
+    {
+        await using var fixture = await CreateAsync(returning: false);
+        _help.HoldNote = new();
+        _help.Note = "You wrote 듣다 on your own today. That is a good place to start tomorrow.";
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        await FinishAsync(fixture, id, page);
+
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-finish")));
+        Shows(fixture, id, Format("DailyReview_WentWell", "듣다"));
+        Has(fixture, id, "daily-review-note-loading").Should().BeTrue();
+        Has(fixture, id, "daily-review-note").Should().BeFalse();
+        _help.HoldNote.SetResult();
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-note")));
+        Shows(fixture, id, _help.Note);
+        Has(fixture, id, "daily-review-note-loading").Should().BeFalse();
+
+        _help.Note = "Something else.";
+        var (again, _) = await OpenAsync(fixture);
+        await UntilAsync(() => Task.FromResult(Has(fixture, again, "daily-review-note")));
+        Shows(fixture, again, "That is a good place to start tomorrow.");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("You have mastered 듣다 and will never forget it again.")]
+    public async Task WithoutAUsableNote_OrAfterWaiting_TheRulesOwnWordsStand(string? written)
+    {
+        await using var fixture = await CreateAsync(returning: false);
+        _help.Note = written;
+        if (written is null)
+            _help.HoldNote = new();
+        var (id, page) = await OpenAsync(fixture);
+        Members.Set(page, "NoteLimit", TimeSpan.FromMilliseconds(50));
+        await ClickAsync(fixture, id, "daily-review-start");
+        await FinishAsync(fixture, id, page);
+
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-note")));
+
+        fixture.Renderer.ElementTexts(id, "p", "data-testid", value => value == "daily-review-note").Should().Equal(Text["DailyReview_WentWellBody"]);
+        fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TheFinish_GoesOnToThePlansNextStep_OrBackToStudyWhenNothingIsLeft()
+    {
+        await using var fixture = await CreateAsync(returning: false);
+        DailyPlanItem Item(string id, PlanActivityType activity, bool done, int priority = 1) => new(id, "t", "d", activity, 10, priority, done, null, "", null, "res", null,
+            "skill", null, null, null);
+        TodaysPlan Plan(params DailyPlanItem[] items) => new(DateTime.UtcNow.Date, [.. items], 20, 0, items.Length, 0, new StreakInfo(0, 0, null));
+        _rows.Plan = Plan(Item("dr", PlanActivityType.DailyReview, false), Item("quiz", PlanActivityType.VocabularyReview, true),
+            Item("reading", PlanActivityType.Reading, false), Item("extra", PlanActivityType.Cloze, false, PlanStepTypes.FirstExtraPriority));
+        var (id, page) = await OpenAsync(fixture, planItemId: "dr");
+        await ClickAsync(fixture, id, "daily-review-start");
+        await FinishAsync(fixture, id, page);
+        await UntilAsync(() => Task.FromResult(Has(fixture, id, "daily-review-finish")));
+
+        fixture.Renderer.ElementTexts(id, "button", "data-testid", value => value == "daily-review-next-step").Should().Equal(Format("DailyReview_NextStep", Text["Activity_Reading"]));
+        Has(fixture, id, "daily-review-done").Should().BeTrue();
+        await ClickAsync(fixture, id, "daily-review-next-step");
+        fixture.Navigation.Visited.Should().Equal("/reading?resourceId=res&skillId=skill&planItemId=reading");
+
+        _rows.Plan = Plan(Item("reading", PlanActivityType.Reading, true), Item("extra", PlanActivityType.Cloze, false, PlanStepTypes.FirstExtraPriority));
+        var (again, _) = await OpenAsync(fixture);
+        await UntilAsync(() => Task.FromResult(Has(fixture, again, "daily-review-finish")));
+        Has(fixture, again, "daily-review-next-step").Should().BeFalse("a step past the study time is never next");
+    }
+
     // ---- The grader ----------------------------------------------------------------------------
 
     [Theory]
@@ -387,7 +644,7 @@ public sealed class DailyReviewPageTests
 
     // ---- Fixture -------------------------------------------------------------------------------
 
-    private async Task<ActivityPageFixture> CreateAsync(bool returning = true)
+    private async Task<ActivityPageFixture> CreateAsync(bool returning = true, bool fewWords = false)
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
@@ -400,7 +657,7 @@ public sealed class DailyReviewPageTests
             services.AddSingleton<IVoiceRecorder>(_recorder);
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(_saves));
         });
-        var (_, words) = await fixture.SeedResourceAsync(Owner,
+        var (_, words) = fewWords ? await fixture.SeedResourceAsync(Owner, ("듣다", "to listen"), ("읽다", "to read")) : await fixture.SeedResourceAsync(Owner,
             ("듣다", "to listen"), ("익숙하다", "to be used to"), ("날씨", "weather"), ("바쁘다", "to be busy"), ("돕다", "to help"),
             ("읽다", "to read"), ("이기다", "to win"), ("만들다", "to make"), ("빌리다", "to borrow"), ("약속", "promise"));
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -418,7 +675,7 @@ public sealed class DailyReviewPageTests
         });
         await db.SaveChangesAsync();
         await MissAsync(db, words[0].Id, now.Date.AddDays(-1).AddHours(12), 2);
-        await MissAsync(db, words[5].Id, now.Date.AddDays(-1).AddHours(12), 1);
+        await MissAsync(db, words.Single(word => word.TargetLanguageTerm == "읽다").Id, now.Date.AddDays(-1).AddHours(12), 1);
         if (returning)
             foreach (var word in words.Skip(1).Take(2))
                 db.DailyReviewWords.Add(new DailyReviewWord
@@ -469,28 +726,34 @@ public sealed class DailyReviewPageTests
         {
             steps.Add(step.Kind);
             steps.Count.Should().BeLessThan(80);
-            switch (step.Kind)
-            {
-                case DailyReviewStepKind.Meaning or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning or DailyReviewStepKind.MixWord:
-                    await ClickAsync(fixture, id, $"daily-review-option-{step.Options.ToList().FindIndex(option => option.IsRight)}");
-                    break;
-                case DailyReviewStepKind.SpotForms:
-                    for (var i = 0; i < step.Options.Length; i++)
-                        if (step.Options[i].IsRight)
-                            await ClickAsync(fixture, id, $"daily-review-option-{i}");
-                    await ClickAsync(fixture, id, "daily-review-check");
-                    break;
-                case DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm:
-                    await TypeAsync(fixture, id, step.Answers[0]);
-                    break;
-                case DailyReviewStepKind.Sentence:
-                    await TypeAsync(fixture, id, step.Word + " 좋아요");
-                    break;
-            }
-            await ClickAsync(fixture, id, "daily-review-next");
-            Runner(page).Session!.Current?.Id.Should().NotBe(step.Id);
+            await StepAsync(fixture, id, page);
         }
         return steps;
+    }
+
+    private static async Task StepAsync(ActivityPageFixture fixture, int id, DailyReviewActivity page)
+    {
+        var step = Runner(page).Session!.Current!;
+        switch (step.Kind)
+        {
+            case DailyReviewStepKind.Meaning or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning or DailyReviewStepKind.MixWord:
+                await ClickAsync(fixture, id, $"daily-review-option-{step.Options.ToList().FindIndex(option => option.IsRight)}");
+                break;
+            case DailyReviewStepKind.SpotForms:
+                for (var i = 0; i < step.Options.Length; i++)
+                    if (step.Options[i].IsRight)
+                        await ClickAsync(fixture, id, $"daily-review-option-{i}");
+                await ClickAsync(fixture, id, "daily-review-check");
+                break;
+            case DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm:
+                await TypeAsync(fixture, id, step.Answers[0]);
+                break;
+            case DailyReviewStepKind.Sentence:
+                await TypeAsync(fixture, id, step.Word + " 좋아요");
+                break;
+        }
+        await ClickAsync(fixture, id, "daily-review-next");
+        Runner(page).Session!.Current?.Id.Should().NotBe(step.Id);
     }
 
     private static DailyReviewRunner Runner(DailyReviewActivity page) => Members.Get<DailyReviewRunner>(page, "runner");
@@ -511,6 +774,9 @@ public sealed class DailyReviewPageTests
 
     private static bool Has(ActivityPageFixture fixture, int id, string testId) =>
         fixture.Renderer.TryGetAttribute(id, "data-testid", testId, "data-testid", out _);
+
+    /// <summary>What a screen reader says for a word in squares.</summary>
+    private static string? Label(ActivityPageFixture fixture, int id, string testId) => Attribute(fixture, id, testId, "aria-label");
 
     private static string? Attribute(ActivityPageFixture fixture, int id, string testId, string attribute)
     {
@@ -545,7 +811,14 @@ public sealed class DailyReviewPageTests
         }
 
         public string? Note { get; set; }
-        public Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Note);
+        public TaskCompletionSource? HoldNote { get; set; }
+
+        public async Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken)
+        {
+            if (HoldNote is { } hold)
+                await hold.Task;
+            return Note;
+        }
 
         public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
@@ -559,7 +832,14 @@ public sealed class DailyReviewPageTests
 
         public Task<VoiceRecordingStart> StartAsync(CancellationToken cancellationToken = default) => Task.FromResult(Start);
         public Task<bool> StopAsync() => Task.FromResult(true);
-        public Task<bool> PlayAsync() => Task.FromResult(true);
+        public int Played { get; private set; }
+
+        public Task<bool> PlayAsync()
+        {
+            Played++;
+            return Task.FromResult(true);
+        }
+
         public Task StopPlaybackAsync() => Task.CompletedTask;
 
         public Task DiscardAsync()
@@ -583,6 +863,7 @@ public sealed class DailyReviewPageTests
     public class Rows : DispatchProxy
     {
         public List<(string Owner, PlanActivityType Activity, string? PlanItemId)> Started { get; } = [];
+        public TodaysPlan? Plan { get; set; }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -596,6 +877,8 @@ public sealed class DailyReviewPageTests
                 case nameof(IProgressService.ValidatePlanItemAsync):
                     Started.Add(((string)args![0]!, (PlanActivityType)args[2]!, (string)args[1]!));
                     return Task.FromResult<ValidatedPlanItemProgress?>(new((string)args[1]!, 0, 8));
+                case nameof(IProgressService.GetCachedPlanAsync):
+                    return Task.FromResult(Plan);
                 default:
                     throw new NotSupportedException(targetMethod.Name);
             }

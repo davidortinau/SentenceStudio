@@ -20,6 +20,8 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<DeviceSyncNow>();
         services.AddSingleton<BlazorNavigationService>();
         services.AddScoped<NavigationMemoryService>();
+        // One learner's visit to an activity; scoped, so it outlives the pages it goes between.
+        services.AddScoped<StudyTimeVisit>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
         // server never share a coach session, and so the wide overlay and the /coach route are
         // compositions over the same instance.
