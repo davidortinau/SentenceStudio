@@ -510,6 +510,24 @@ public sealed class DailyReviewPageTests
     }
 
     [Fact]
+    public async Task OnlyTheParticleThatChangedIsMarked_AndItStaysWithItsWord()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        var word = Runner(page).Session!.Current!.Answers[0];
+        await TypeAsync(fixture, id, word);
+        await ClickAsync(fixture, id, "daily-review-next");
+        _help.Grade = new(true, "Being late takes 에.", $"약속에 {word}");
+
+        await TypeAsync(fixture, id, $"약속을 {word}");
+
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-wrong")).Should().Equal("을");
+        fixture.Renderer.ElementTexts(id, "span", "class", value => value.Contains("word-right")).Should().Equal("에");
+        fixture.Renderer.ElementTexts(id, "span", "data-testid", value => value == "daily-review-corrected").Single().Trim().Should().Be($"약속에 {word}");
+    }
+
+    [Fact]
     public async Task ASentence_WrapsInItsField_AndAWordStaysOnALine_WithoutTheKeyboardsHelp()
     {
         await using var fixture = await CreateAsync();

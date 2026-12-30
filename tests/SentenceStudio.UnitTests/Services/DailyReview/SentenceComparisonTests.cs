@@ -28,7 +28,7 @@ public sealed class SentenceComparisonTests
     [InlineData("커피를 마셔요", "책을 읽어요", "[커피를] [마셔요]", "[책을] [읽어요]", 1)]
     [InlineData("날씨가 춥어요", "날씨가 추워요", "날씨가 [춥어요]", "날씨가 [추워요]", 1)]
     // Only the spacing.
-    [InlineData("같이 여행가요", "같이 여행 가요", "같이 [여행]가요", "같이 [여행] 가요", 1)]
+    [InlineData("같이 여행가요", "같이 여행 가요", "같이 여행[가요]", "같이 여행 [가요]", 1)]
     // Nothing, and only the full stop.
     [InlineData("책을 읽어요", "책을 읽어요", "책을 읽어요", "책을 읽어요", 0)]
     [InlineData("책을 읽어요", "책을 읽어요.", "책을 읽어요", "책을 읽어요.", 0)]

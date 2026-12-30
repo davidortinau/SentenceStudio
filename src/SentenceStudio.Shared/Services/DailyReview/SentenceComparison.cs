@@ -40,7 +40,12 @@ public sealed record SentenceComparison(ImmutableArray<SentenceWord> Wrote, Immu
             left.Add(Word(wroteParts, from.Text[wroteWord.Length..]));
             right.Add(Word(correctParts, to.Text[correctWord.Length..]));
         }
+        // Words written together or apart are one thing to change, however many marks that takes.
+        if (places > 1 && Joined(words.Wrote) == Joined(words.Correct))
+            places = 1;
         return new([.. left], [.. right], places, newWords);
+
+        static string Joined(ImmutableArray<AnswerCell> cells) => string.Concat(cells.Select(cell => AnswerComparison.Bare(cell.Text)));
     }
 
     private static int Length(ImmutableArray<AnswerCell> cells) => cells.Count(cell => cell.Text.Length > 0);

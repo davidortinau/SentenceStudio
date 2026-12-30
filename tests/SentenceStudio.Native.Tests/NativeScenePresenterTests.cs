@@ -523,7 +523,7 @@ public sealed class NativeScenePresenterTests
         Assert.Contains("I'm learning Korean and have written this to describe", prompt);
         Assert.Contains("\"공원이에요\"", prompt);
         Assert.Contains("generated the following description: \"A sunny park\"", prompt);
-        Assert.Contains("English meaning", prompt);
+        Assert.Contains("every meaning in English", prompt);
     }
 
     private static NativeScenePresenter Presenter(NativeSliceFixture fixture,

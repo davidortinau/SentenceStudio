@@ -46,7 +46,10 @@ public class GradeResponse
     [Description("corrected_sentence translated into the learner's own language.")]
     public string? SentenceMeaning { get; set; }
 
-    /// <summary>One of <see cref="GradeLookAt"/>; only for a description of a picture.</summary>
+    /// <summary>
+    /// "language", "picture" or "nothing"; only for a description of a picture. The grader often says
+    /// "nothing" beside a corrected sentence, so a correction counts before this does.
+    /// </summary>
     [NotMapped]
     [JsonPropertyName("look_at")]
     [Description("Only for a description of a picture, otherwise null: 'language', 'picture' or 'nothing'.")]
@@ -64,14 +67,6 @@ public class GradeResponse
 
     public DateTime CreatedAt { get; set; }
     public string ChallengeID { get; set; } = string.Empty;
-}
-
-/// <summary>The words <see cref="GradeResponse.LookAt"/> is answered with.</summary>
-public static class GradeLookAt
-{
-    public const string Nothing = "nothing";
-    public const string Language = "language";
-    public const string Picture = "picture";
 }
 
 public class VocabularyAnalysis

@@ -33,6 +33,7 @@ Then put my own sentence right in corrected_sentence. It is not the recommended 
 - Change only what is a mistake in grammar, spelling or word choice. Keep every other word, the word order, the politeness level and the punctuation, even where another way sounds more natural.
 - Leaving out what speakers leave out is not a mistake, so do not add it. In Korean, 밥 먹었어요 needs no 를.
 - Write a word from another language, which may well be understood, in {{ target_language }}.
+- Before you call a word right, check its spelling and its ending against its dictionary form. Irregular forms, and endings that differ between verbs and adjectives, are easy to miss even when the sentence is understood.
 - When nothing is wrong, repeat my sentence exactly.
 
 Write every explanation and every meaning in {{ native_language }}.
