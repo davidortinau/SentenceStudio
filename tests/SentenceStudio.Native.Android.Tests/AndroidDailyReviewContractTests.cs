@@ -8,7 +8,12 @@ namespace SentenceStudio.Native.Android.Tests;
 /// </summary>
 public sealed class AndroidDailyReviewContractTests
 {
-    private const string Screen = "AndroidSliceShell.DailyReview.Compose.cs";
+    private const string Commands = "AndroidSliceShell.DailyReview.cs";
+    private const string Layout = "AndroidSliceShell.DailyReview.Compose.cs";
+    private const string Typed = "AndroidSliceShell.DailyReview.Typed.Compose.cs";
+    private const string Shown = "AndroidSliceShell.DailyReview.Shown.Compose.cs";
+    private const string Chapters = "AndroidSliceShell.DailyReview.Chapters.Compose.cs";
+    private const string Squares = "AndroidSliceShell.WordSquares.Compose.cs";
 
     [Fact]
     public void BothRoutesOpenDrawExitAndRelease_AndSamReadsThem()
@@ -29,46 +34,103 @@ public sealed class AndroidDailyReviewContractTests
     {
         Assert.Contains("SuspendDailyReview();", SourceSlice.Between(Source("AndroidSliceShell.Foreground.cs"),
             "public void OnLeftForeground()", "public void OnReturnedToForeground()"));
-        Assert.Contains("presenter.SuspendAsync(token)", Source(Screen));
+        Assert.Contains("presenter.SuspendAsync(token)", Source(Commands));
     }
 
     [Fact]
     public void TypingNeverGoesThroughAPublish_AndTheDraftIsHandedOverBeforeACommand()
     {
-        var screen = Source(Screen);
-        Assert.Contains("new OutlinedTextField(DailyReviewDraft, enabled: enabled, singleLine: true)", screen);
+        var typed = Source(Typed);
+        Assert.Contains("new BasicTextField(draft.Value, value => TypeDailyReview(draft, value), enabled: enabled, singleLine: !sentence)", typed);
         // The field's text is replaced only for another field, so a phrase that arrives while typing never cuts a syllable.
-        var publish = SourceSlice.Between(screen, "private void PublishDailyReview(", "private bool SyncDailyReviewDraft()");
+        var commands = Source(Commands);
+        var publish = SourceSlice.Between(commands, "private void PublishDailyReview(", "private bool SyncDailyReviewDraft()");
         Assert.True(publish.IndexOf("if (field == _dailyReviewField)\n            return;", StringComparison.Ordinal)
             is > 0 and var kept && kept < publish.IndexOf("DailyReviewDraft = new(", StringComparison.Ordinal));
-        // A syllable the keyboard ends after the answer is sent stays out of the field for retyping it.
-        Assert.DoesNotContain("DailyReviewDraft.Value =", screen);
-        Assert.Contains("? new Column { Modifier.FillMaxWidth(), input } : new Box { Modifier.FillMaxWidth(), input };", screen);
-        var command = SourceSlice.Between(screen, "private void DailyReviewCommand(", "private async Task RunDailyReviewAsync(");
+        // A syllable the keyboard ends after the answer is sent goes to the text of the field it was typed in, not to the next field's.
+        Assert.Contains("var (field, draft) = (_dailyReviewField, DailyReviewDraft);", typed);
+        Assert.DoesNotContain("DailyReviewDraft.Value =", commands + typed);
+        Assert.Contains("? new Column { Modifier.FillMaxWidth(), line } : new Box { Modifier.FillMaxWidth(), line };", typed);
+        var command = SourceSlice.Between(commands, "private void DailyReviewCommand(", "private async Task RunDailyReviewAsync(");
         Assert.Contains("SyncDailyReviewDraft();", command);
         // Back stays available while a sentence is graded.
         Assert.DoesNotContain("Execute(", command);
     }
 
     [Fact]
+    public void EveryAnswerIsTypedOnOneLargeLine_WithoutAutocorrect_AndReturnSendsIt()
+    {
+        var line = SourceSlice.Between(Source(Typed), "private ComposableNode DailyReviewTypingLine(", "return state.Answer.MustRetype ?");
+        Assert.Contains("Java.Lang.Boolean.False", line);
+        Assert.Contains("AndroidX.Compose.ImeAction.Done", line);
+        Assert.Contains("KeyboardActionsHelper.Create(onDone: CheckDailyReview)", line);
+        Assert.Contains("NativeDailyReviewAccess.Input + \".rule\"", line);
+        // The one field there is; squares only show a word.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            string.Concat(new[] { Commands, Layout, Typed, Shown, Chapters, Squares }.Select(Source)), "new (Basic|Outlined)?TextField\\("));
+        // In a sentence, which wraps, a hardware Return is a line break: it sends, and never stays in the text.
+        var typing = SourceSlice.Between(Source(Commands), "private void TypeDailyReview(", "private void CheckDailyReview()");
+        Assert.Contains("CheckDailyReview();", typing);
+        Assert.Contains("ReplaceLineEndings(\" \")", typing);
+    }
+
+    [Fact]
     public void AnAnsweredChoiceKeepsItsColours_AndSaysRightOrWrongInWords()
     {
-        var screen = Source(Screen);
-        var choice = SourceSlice.Between(screen, "private static ComposableNode DailyReviewChoice(", "private DailyReviewParts DailyReviewFinish(");
-        Assert.Contains("disabledContainerColor: fill, disabledContentColor: palette.Text", choice);
-        var mark = SourceSlice.Between(screen, "DailyReviewMark(NativeDailyReviewState state,", "private static Icon DailyReviewMarkIcon(");
-        Assert.Contains("DailyReview_Correct", mark);
-        Assert.Contains("DailyReview_YourChoice", mark);
-        Assert.Equal(2, screen.Split("DailyReviewJoin(\" · \", mark?.Word").Length - 1);
+        var choice = SourceSlice.Between(Source(Layout), "private static ComposableNode DailyReviewChoice(", "// ---- Buttons");
+        Assert.Contains("disabledContainerColor: palette.Elevated, disabledContentColor: palette.Text", choice);
+        var option = SourceSlice.Between(Source(Shown), "private ComposableNode DailyReviewOptionRow(", "// ---- Why it changes");
+        Assert.Contains("\"DailyReview_Correct\"", option);
+        Assert.Contains("\"DailyReview_YourChoice\"", option);
+        Assert.Contains("DailyReviewJoin(\", \", option.Text, state.IsAnswered ? option.Note : null, mark)", option);
+        var forms = SourceSlice.Between(Source(Shown), "private List<ComposableNode> DailyReviewForms(", "// ---- Saying it");
+        foreach (var key in new[] { "DailyReview_Selected", "DailyReview_RealForm", "DailyReview_ShouldBe", "DailyReview_FormOfOther", "DailyReview_YourChoice" })
+            Assert.Contains($"\"{key}\"", forms);
+    }
+
+    [Fact]
+    public void AMissedAnswerStandsOverTheRightOne_AndSquaresAreMarkedByTheirLineToo()
+    {
+        var answered = SourceSlice.Between(Source(Typed), "private List<ComposableNode> DailyReviewAnswered(", "private ComposableNode DailyReviewTypingLine(");
+        var rows = new[] { "\"DailyReview_YouWrote\", Wrote(wanted, width)", "\"DailyReview_CorrectAnswer\", Correct(wanted, width)", "\"DailyReview_WriteIt\"" }
+            .Select(row => answered.IndexOf(row, StringComparison.Ordinal)).ToArray();
+        Assert.All(rows, position => Assert.True(position >= 0));
+        Assert.Equal(rows.Order().ToArray(), rows);
+        var squares = Source(Squares);
+        Assert.Contains("dashed: marked && !filled && (tone == SquareTone.Wrong || cell.Text.Length == 0)", squares);
+        // A row is one element that says the whole word; squares are never read one by one.
+        Assert.Equal(3, squares.Split("ClearAndSetSemantics(spoken)").Length - 1);
+    }
+
+    [Fact]
+    public void AChapterIsOnTheThemesOwnColours_AndTheFinishLeadsToTheNextStep()
+    {
+        Assert.Contains("page.Chapter ? place.Background(palette.Primary) : place", Source(Layout));
+        var chapters = Source(Chapters);
+        Assert.Contains("palette.Primary", SourceSlice.Between(chapters, "private static ComposableNode DailyReviewChapterColumn(", "private ComposableNode DailyReviewChapterButton("));
+        Assert.Contains("palette.OnPrimary", SourceSlice.Between(chapters, "private ComposableNode DailyReviewMessage(", "// ---- Start"));
+        // The start screen names no word: that would answer its first question.
+        var start = SourceSlice.Between(chapters, "private DailyReviewPage DailyReviewStartPage(", "private ComposableNode DailyReviewAfter(");
+        Assert.DoesNotContain("Candidates", start);
+        Assert.Contains("state.IsResuming", start);
+        var finish = SourceSlice.Between(chapters, "private DailyReviewPage DailyReviewFinishPage(", "private ComposableNode DailyReviewFinishWord(");
+        Assert.Contains("state.Mode == DailyReviewMode.Session && NextPlanStep() is { } following", finish);
+        Assert.Contains("OpenNextPlanStep(following)", finish);
+        Assert.Contains("DailyReviewBackToStudy(primary: false)", finish);
     }
 
     [Fact]
     public void EveryControlHasTheSharedAutomationId()
     {
-        var screen = Source(Screen);
+        var screen = string.Concat(new[] { Layout, Typed, Shown, Chapters }.Select(Source));
+        // The design revision took these off the screen: the returning words' card, the pick's, and playing the recording alone.
+        string[] gone = [nameof(NativeDailyReviewAccess.Returning), nameof(NativeDailyReviewAccess.Pick), nameof(NativeDailyReviewAccess.PlayMine)];
         foreach (var field in typeof(NativeDailyReviewAccess).GetFields(BindingFlags.Public | BindingFlags.Static)
                      .Where(field => !field.Name.StartsWith("Quick", StringComparison.Ordinal)))
-            Assert.Contains($"NativeDailyReviewAccess.{field.Name}", screen);
+            if (gone.Contains(field.Name))
+                Assert.DoesNotMatch($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
+            else
+                Assert.Matches($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
     }
 
     private static string Root => typeof(AndroidDailyReviewContractTests).Assembly
