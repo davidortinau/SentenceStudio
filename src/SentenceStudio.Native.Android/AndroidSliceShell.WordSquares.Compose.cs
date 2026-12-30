@@ -51,7 +51,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.Size((float)side).DrawBehind(SquareBox(filled ? line : marked ? line.WithOpacity(0.14f) : palette.Background,
                 line, marked ? side >= 80 ? 3 : 2 : 1, dashed: marked && !filled && (tone == SquareTone.Wrong || cell.Text.Length == 0))),
-            DailyReviewFixed(key + ".text", cell.Text, side * 0.6, filled ? palette.OnPrimary : palette.Text, FontWeight.SemiBold),
+            ActivityFixed(key + ".text", cell.Text, side * 0.6, filled ? palette.OnPrimary : palette.Text, FontWeight.SemiBold),
         };
     }
 
@@ -103,7 +103,7 @@ internal sealed partial class AndroidSliceShell
 
     private Text Boxed(string key, string value, double dp, bool differs, SquareTone tone, bool dashed, AndroidVisualPalette palette)
     {
-        var text = DailyReviewFixed(key, value, dp, palette.Text, FontWeight.SemiBold);
+        var text = ActivityFixed(key, value, dp, palette.Text, FontWeight.SemiBold);
         if (!differs || tone == SquareTone.Plain)
             return text;
         var line = tone == SquareTone.Wrong ? palette.Danger : palette.Success;
@@ -117,7 +117,7 @@ internal sealed partial class AndroidSliceShell
         SquareTone tone, string spoken, AndroidVisualPalette palette) =>
         squares && SquareSide(cells.Count, wanted, width) is { } side
             ? SquareRow(key, cells, side, tone, spoken, palette)
-            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, cells.Count), 20, DailyReviewDp(40)), tone, spoken, palette);
+            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, cells.Count), 20, ActivityDp(40)), tone, spoken, palette);
 
     /// <summary>A word to look at, in squares, or as text when it has spaces, is long or is not Korean.</summary>
     private ComposableNode SquaresOrText(string key, string word, double wanted, double width, SquareTone tone, string spoken, AndroidVisualPalette palette)
@@ -125,6 +125,6 @@ internal sealed partial class AndroidSliceShell
         var grown = wanted * Math.Min(WindowFontScale, 1.5);
         return AnswerComparison.InSquares(word) && SquareSide(AnswerComparison.Cells(word).Length, grown, width) is { } side
             ? SquareWord(key, word, side, tone, spoken, palette)
-            : DailyReviewFixed(key, word, grown * (word.Length > 14 ? 0.4 : 0.6), palette.Text, FontWeight.Bold);
+            : ActivityFixed(key, word, grown * (word.Length > 14 ? 0.4 : 0.6), palette.Text, FontWeight.Bold);
     }
 }

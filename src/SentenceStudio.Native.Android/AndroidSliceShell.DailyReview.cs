@@ -87,7 +87,7 @@ internal sealed partial class AndroidSliceShell
         if (field == _dailyReviewField)
             return;
         _dailyReviewField = field;
-        DailyReviewDraft = new(DailyReviewTyped(field is null ? string.Empty : state.Answer.Draft));
+        DailyReviewDraft = new(TypedOnLine(field is null ? string.Empty : state.Answer.Draft));
     });
 
     /// <summary>Hands the field's text to the presenter. True when a message about the last text has to go.</summary>
@@ -102,6 +102,12 @@ internal sealed partial class AndroidSliceShell
             return false;
         presenter.SetDraft(typed);
         return state.NotInThere;
+    }
+
+    private void DailyReviewTextChanged()
+    {
+        if (SyncDailyReviewDraft() && _dailyReview is { } presenter)
+            PublishDailyReview(presenter);
     }
 
     /// <summary>Commands bypass the shell's busy gate, so Back stays available while a sentence is graded; the presenter serializes them.</summary>
@@ -130,28 +136,6 @@ internal sealed partial class AndroidSliceShell
             ShowFailure(ex);
         }
     }
-
-    /// <summary>
-    /// What the keyboard did to <paramref name="draft"/>. A sentence wraps, and in a field that wraps
-    /// a hardware Return types a line break: it sends the answer, as elsewhere.
-    /// </summary>
-    private void TypeDailyReview(MutableState<TextFieldValue> draft, TextFieldValue value)
-    {
-        var text = value.Text ?? string.Empty;
-        if (!text.Contains('\n'))
-        {
-            draft.Value = value;
-            return;
-        }
-        var before = draft.Value.Text ?? string.Empty;
-        if (text.Length == before.Length + 1 && text.Replace("\n", string.Empty, StringComparison.Ordinal) == before)
-            CheckDailyReview();
-        else
-            draft.Value = DailyReviewTyped(text.ReplaceLineEndings(" ").TrimEnd());
-    }
-
-    /// <summary>Text that is typed on: the cursor stands after it.</summary>
-    private static TextFieldValue DailyReviewTyped(string text) => ComposeExtensions.NewTextFieldValue(text, text.Length);
 
     private void CheckDailyReview()
     {

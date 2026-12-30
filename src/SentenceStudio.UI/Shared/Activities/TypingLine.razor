@@ -4,24 +4,33 @@
 @implements IAsyncDisposable
 
 @* The form sends on Enter as the browser does: not while a syllable is still being composed. *@
-<form id="daily-review-form" class="typing-line" @onsubmit="OnSubmit">
+<form id="@FormId" class="typing-line" @onsubmit="OnSubmit">
     @if (Wraps)
     {
-        <textarea @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" rows="1"
-                  lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
+        <textarea @ref="field" id="@InputId" data-testid="@InputId" class="typing-line-field" rows="1"
+                  lang="@Language" aria-label="@Label" aria-describedby="@DescribedBy" readonly="@ReadOnly" enterkeyhint="done"
                   autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
                   @bind:get="typed" @bind:set="TypedAsync" @bind:event="oninput"></textarea>
     }
     else
     {
-        <input @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" type="text"
-               lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
+        <input @ref="field" id="@InputId" data-testid="@InputId" class="typing-line-field" type="text"
+               lang="@Language" aria-label="@Label" aria-describedby="@DescribedBy" readonly="@ReadOnly" enterkeyhint="done"
                autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
                @bind:get="typed" @bind:set="TypedAsync" @bind:event="oninput" />
     }
 </form>
 
 @code {
+    /// <summary>The element ID of the form, which a Check button outside it names to send the answer.</summary>
+    [Parameter, EditorRequired] public string FormId { get; set; } = string.Empty;
+
+    /// <summary>The element and test ID of the field.</summary>
+    [Parameter, EditorRequired] public string InputId { get; set; } = string.Empty;
+
+    /// <summary>The element IDs of what is asked.</summary>
+    [Parameter] public string? DescribedBy { get; set; }
+
     [Parameter] public string Draft { get; set; } = string.Empty;
 
     [Parameter] public EventCallback<string?> DraftChanged { get; set; }

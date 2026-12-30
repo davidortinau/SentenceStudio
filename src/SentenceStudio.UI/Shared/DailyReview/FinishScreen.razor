@@ -10,7 +10,7 @@
         }
         else
         {
-            <h2 class="daily-review-headline daily-review-focus @(Finish.Headline.Length > 34 ? "daily-review-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-finish">@Finish.Headline</h2>
+            <h2 class="practice-headline practice-focus @(Finish.Headline.Length > 34 ? "practice-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-finish">@Finish.Headline</h2>
             @* Announced when it has been written; nothing else here changes once it can be read. *@
             <div aria-live="polite">
                 @if (Note is null)
@@ -19,12 +19,12 @@
                 }
                 else if (Note.Length > 0)
                 {
-                    <p class="daily-review-under" data-testid="daily-review-note">@Note</p>
+                    <p class="practice-under" data-testid="daily-review-note">@Note</p>
                 }
             </div>
             @if (Finish.Next is { } next)
             {
-                <p class="daily-review-under" data-testid="daily-review-note-next">@next</p>
+                <p class="practice-under" data-testid="daily-review-note-next">@next</p>
             }
         }
     </Message>
@@ -32,7 +32,7 @@
         @if (Finish is { SameWord: { } same, SameForm: { } form })
         {
             <div data-testid="daily-review-same-change">
-                <div class="daily-review-chapter-small">@Text["DailyReview_SameChange"]</div>
+                <div class="practice-chapter-small">@Text["DailyReview_SameChange"]</div>
                 <div class="daily-review-same" lang="@LanguageTag">@same <i class="bi bi-arrow-right" aria-hidden="true"></i> @form</div>
             </div>
         }
@@ -47,27 +47,27 @@
                     <li class="daily-review-finish-word" data-testid="@($"daily-review-finish-word-{i}")">
                         <div class="daily-review-finish-head">
                             <span class="fw-semibold"><span lang="@LanguageTag">@word.Word</span>, @word.Meaning</span>
-                            <span class="daily-review-label">@word.When</span>
+                            <span class="practice-label">@word.When</span>
                         </div>
                         @foreach (var row in word.Rows)
                         {
-                            <div class="daily-review-row" style="--count: @Math.Max(1, row.Cells.Length)">
-                                <span class="daily-review-label">@row.Label</span>
-                                <span class="daily-review-row-word">
+                            <div class="practice-row" style="--count: @Math.Max(1, row.Cells.Length)">
+                                <span class="practice-label">@row.Label</span>
+                                <span class="practice-row-word">
                                     <WordSquares CssClass="word-squares-finish" Cells="row.Cells" Tone="@(row.IsRight ? SquareTone.Right : SquareTone.Wrong)" Spoken="@row.Spoken" Language="@LanguageTag" />
                                 </span>
                             </div>
                         }
                         @if (word.Speed is { } speed)
                         {
-                            <div class="daily-review-label">@speed</div>
+                            <div class="practice-label">@speed</div>
                         }
                     </li>
                 }
             </ul>
             @if (Finish.More > 0)
             {
-                <p class="daily-review-label mt-2 mb-0" data-testid="daily-review-finish-more">@Text.Format("DailyReview_AndMore", Finish.More)</p>
+                <p class="practice-label mt-2 mb-0" data-testid="daily-review-finish-more">@Text.Format("DailyReview_AndMore", Finish.More)</p>
             }
         }
     </ChildContent>

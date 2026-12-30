@@ -14,13 +14,13 @@
 }
 else if (Step.Kind is DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Say)
 {
-    <p class="daily-review-label mb-0">@Text[Step.Kind == DailyReviewStepKind.Say ? "DailyReview_SpeakingNotGraded" : "DailyReview_FilledChanges"]</p>
+    <p class="practice-label mb-0">@Text[Step.Kind == DailyReviewStepKind.Say ? "DailyReview_SpeakingNotGraded" : "DailyReview_FilledChanges"]</p>
 }
 else if (Text.Feedback(Step, Answer) is not { } feedback)
 {
     @if ((Misses > 0 ? Text.Count("DailyReview_MissedTimes", Misses) : Step.Kind == DailyReviewStepKind.Recall ? Text.Hint(Step) : null) is { Length: > 0 } hint)
     {
-        <p class="daily-review-label mb-0" data-testid="daily-review-hint">@hint</p>
+        <p class="practice-label mb-0" data-testid="daily-review-hint">@hint</p>
     }
 }
 else if (Step.Kind == DailyReviewStepKind.SpotForms)
@@ -28,10 +28,10 @@ else if (Step.Kind == DailyReviewStepKind.SpotForms)
     var real = Step.Options.Count(option => option.IsRight);
     var found = Answer.Chosen.Count(index => Step.Options[index].IsRight);
     <div data-testid="daily-review-feedback">
-        <div class="daily-review-text fw-semibold">@(found == real && feedback.IsRight ? Text["DailyReview_FoundAll"] : Text.Format("DailyReview_FoundSome", found, real))</div>
+        <div class="practice-text fw-semibold">@(found == real && feedback.IsRight ? Text["DailyReview_FoundAll"] : Text.Format("DailyReview_FoundSome", found, real))</div>
         @if (Step.LookAlike is null)
         {
-            <div class="daily-review-label">@Text["DailyReview_DashedWrong"]</div>
+            <div class="practice-label">@Text["DailyReview_DashedWrong"]</div>
         }
     </div>
 }
@@ -41,11 +41,11 @@ else if (Step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm
     <div data-testid="daily-review-feedback">
         @if (Text.Difference(compared) is { } difference)
         {
-            <div class="daily-review-text daily-review-difference fw-semibold">@difference</div>
+            <div class="practice-text practice-difference fw-semibold">@difference</div>
         }
         @if (Text.Reason(Step, compared) is { } reason)
         {
-            <div class="daily-review-text daily-review-reason" data-testid="daily-review-reason">@reason</div>
+            <div class="practice-text practice-reason" data-testid="daily-review-reason">@reason</div>
         }
     </div>
 }
@@ -54,10 +54,10 @@ else
     var (icon, tone) = Answer.Verdict == DailyReviewVerdict.NotJudged ? ("bi-info-circle-fill", "text-secondary-ss")
         : feedback.IsRight ? ("bi-check-circle-fill", "text-success") : ("bi-x-circle-fill", "text-danger");
     <div data-testid="daily-review-feedback">
-        <div class="daily-review-text fw-semibold"><i class="bi @icon @tone me-2" aria-hidden="true"></i>@feedback.Title</div>
+        <div class="practice-text fw-semibold"><i class="bi @icon @tone me-2" aria-hidden="true"></i>@feedback.Title</div>
         @if (feedback.Body is { Length: > 0 } body)
         {
-            <div class="daily-review-text">@body</div>
+            <div class="practice-text">@body</div>
         }
     </div>
 }

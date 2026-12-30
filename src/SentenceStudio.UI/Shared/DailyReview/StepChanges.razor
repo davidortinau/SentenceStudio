@@ -3,8 +3,8 @@
 
 <div class="daily-review-changes">
     <div class="daily-review-change" aria-hidden="true">
-        <span class="daily-review-label daily-review-change-word" style="--count: @Columns; --part: @WordColumns">@Text["DailyReview_WordPart"]</span>
-        <span class="daily-review-label">@Text["DailyReview_EndingPart"]</span>
+        <span class="practice-label daily-review-change-word" style="--count: @Columns; --part: @WordColumns">@Text["DailyReview_WordPart"]</span>
+        <span class="practice-label">@Text["DailyReview_EndingPart"]</span>
     </div>
     <ul class="list-unstyled mb-0">
         @for (var i = 0; i < Step.Rows.Length; i++)
@@ -20,7 +20,7 @@
                         <WordSquares CssClass="word-squares-change" Word="@row.Text[word.Length..]" Columns="Columns" Language="@LanguageTag" />
                     }
                 </span>
-                <span class="@(row.Changes ? "daily-review-label daily-review-changes-here" : "daily-review-label") ms-auto">@Text[row.Changes ? "DailyReview_Changes" : "DailyReview_Stays"]</span>
+                <span class="@(row.Changes ? "practice-label daily-review-changes-here" : "practice-label") ms-auto">@Text[row.Changes ? "DailyReview_Changes" : "DailyReview_Stays"]</span>
             </li>
         }
     </ul>

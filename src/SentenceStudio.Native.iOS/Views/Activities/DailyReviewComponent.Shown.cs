@@ -14,7 +14,7 @@ internal sealed partial class DailyReviewComponent
 {
     private Element ShownLayout(NativeDailyReviewState state, DailyReviewStep step, AppStyle style)
     {
-        var two = TwoPanes(style);
+        var two = _screen.TwoPanes(style);
         var feedback = _text.Feedback(step, state.Answer);
         List<Element> top =
         [
@@ -22,8 +22,7 @@ internal sealed partial class DailyReviewComponent
             Progress(state, style, bare: false),
             style.Sized(NativeDailyReviewAccess.Instruction, _swapping ? _text["DailyReview_PickAnother"] : Question(step), (two ? 26 : 21) * style.TextScale, 600),
         ];
-        var pane = two ? NativeDailyReviewAccess.Action : NativeDailyReviewAccess.Subject;
-        var width = ContentWidth(pane, style);
+        var width = _screen.AnswerWidth(style);
         var about = _swapping ? [] : About(state, step, two, style);
         var explained = _swapping ? [] : ExplainedShown(state, step, feedback, two, style);
         List<Element> action = _swapping
@@ -37,15 +36,14 @@ internal sealed partial class DailyReviewComponent
                 DailyReviewStepKind.WhatChanged => Changes(step, width, two, style),
                 DailyReviewStepKind.SpotForms => Forms(state, step, width, two, style),
                 DailyReviewStepKind.Say => Recorder(state, two, style),
-                _ => [.. step.Options.Select((_, index) => Option(state, step, index, width, two, style))],
+                _ => Parts(style).Choices(NativeDailyReviewAccess.Option,
+                    [.. step.Options.Select((option, index) => new AnswerChoice(step.PromptIsTarget ? option.Note : option.Text, step.PromptIsTarget ? option.Text : option.Note, option.IsRight, state.Answer.Chosen.Contains(index)))],
+                    asksWord: !step.PromptIsTarget, state.IsAnswered, width, two, index => Fire(token => _presenter.ChooseAsync(index, token))),
             };
         Element[] buttons = _swapping
             ? [style.Button(NativeDailyReviewAccess.KeepWord, _text["DailyReview_KeepThisWord"], () => Swapping(false), AppButtonRole.Secondary, fullWidth: true)]
             : Buttons(state, step, feedback, style);
-        return two
-            ? Panes(Spread(NativeDailyReviewAccess.Subject, top, about, explained, [], style),
-                Spread(NativeDailyReviewAccess.Action, [], action, [], buttons, style), SubjectShare)
-            : Spread(NativeDailyReviewAccess.Subject, [.. top, .. about], action, explained, buttons, style, OneColumnMaxWidth);
+        return _screen.Practice(top, about, action, explained, buttons, style);
     }
 
     private void Swapping(bool on)
@@ -57,20 +55,11 @@ internal sealed partial class DailyReviewComponent
     /// <summary>The question, short: the word it is about stands under it.</summary>
     private string Question(DailyReviewStep step) => step.Kind == DailyReviewStepKind.SpotForms ? _text["DailyReview_AskSpotShort"] : _text.Instruction(step, LanguageName);
 
-    /// <summary>A word in squares, or as text when it has spaces, is long or is not Korean.</summary>
-    private Element Shown(string id, string word, double side, double width, SquareTone tone, string spoken, AppStyle style) =>
-        AnswerComparison.InSquares(word) && WordSquares.Side(AnswerComparison.Cells(word).Length, side * Math.Min(style.TextScale, 1.5), width) is { } fits
-            ? WordSquares.Word(id, word, fits, tone, spoken, style)
-            : style.Sized(id, word, (word.Length > 14 ? side * 0.4 : side * 0.6) * Math.Min(style.TextScale, 1.5), 700, speechLanguage: word.Any(c => c > 0x2E80) ? Speech : string.Empty);
-
-    private static Element Beside(string id, double spacing, AppStyle style, params Element[] parts) => Stacks(style)
-        ? new VStack(id) { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = parts } : new HStack(id) { Spacing = spacing, Children = parts };
-
     // ---- What it is about ---------------------------------------------------------------------
 
     private List<Element> About(NativeDailyReviewState state, DailyReviewStep step, bool two, AppStyle style)
     {
-        var width = ContentWidth(NativeDailyReviewAccess.Subject, style);
+        var width = _screen.SubjectWidth(style);
         var side = two ? 76 : 54;
         var lines = new List<Element>();
         switch (step.Kind)
@@ -80,14 +69,14 @@ internal sealed partial class DailyReviewComponent
                 break;
             // In one column the list needs the height: the word and its meaning are one line.
             case DailyReviewStepKind.SpotForms when !two:
-                lines.Add(Beside(NativeDailyReviewAccess.Prompt + ".line", 10, style,
+                lines.Add(AnswerParts.Beside(NativeDailyReviewAccess.Prompt + ".line", 10, style,
                     style.Sized(NativeDailyReviewAccess.Prompt, step.Word, 30 * style.TextScale, 700, speechLanguage: Speech),
                     style.Sized(NativeDailyReviewAccess.Prompt + ".meaning", step.Meaning, LabelSize * style.TextScale, color: AppColors.Secondary)));
                 if (!state.IsAnswered && _text.Hint(step) is { } other)
                     lines.Add(style.Sized(NativeDailyReviewAccess.Hint, other, LabelSize * style.TextScale, color: AppColors.Secondary));
                 break;
             case DailyReviewStepKind.SpotForms:
-                lines.Add(Shown(NativeDailyReviewAccess.Prompt, step.Word, side, width, SquareTone.Plain, step.Word, style));
+                lines.Add(Parts(style).Word(NativeDailyReviewAccess.Prompt, step.Word, side, width, SquareTone.Plain, step.Word));
                 lines.Add(style.Sized(NativeDailyReviewAccess.Prompt + ".meaning", step.Meaning, (two ? 22 : 18) * style.TextScale));
                 if (!state.IsAnswered && _text.Hint(step) is { } hint)
                     lines.Add(style.Sized(NativeDailyReviewAccess.Hint, hint, LabelSize * style.TextScale, color: AppColors.Secondary));
@@ -101,22 +90,22 @@ internal sealed partial class DailyReviewComponent
                     lines.Add(style.Sized(NativeDailyReviewAccess.Hint, meaning, (two ? 20 : 18) * style.TextScale, color: AppColors.Secondary));
                 break;
             default:
-                lines.Add(step.PromptIsTarget ? Shown(NativeDailyReviewAccess.Prompt, step.Prompt, side, width - (two ? 0 : 52), SquareTone.Plain, step.Prompt, style)
+                lines.Add(step.PromptIsTarget ? Parts(style).Word(NativeDailyReviewAccess.Prompt, step.Prompt, side, width - (two ? 0 : 52), SquareTone.Plain, step.Prompt)
                     : style.Sized(NativeDailyReviewAccess.Prompt, step.Prompt, (two ? step.Prompt.Length > 24 ? 34 : 48 : 32) * style.TextScale, 700));
                 // The form stands over the word it comes from, so what became of the stem can be seen.
                 if (step.Kind == DailyReviewStepKind.MeaningForm && state.IsAnswered)
                 {
                     lines.Add(style.Sized(NativeDailyReviewAccess.Prompt + ".from", $"↓ {_text["DailyReview_ComesFromShort"]}", LabelSize * style.TextScale, color: AppColors.Secondary));
-                    lines.Add(Shown(NativeDailyReviewAccess.Prompt + ".word", step.Word, side, width, SquareTone.Plain, $"{_text["DailyReview_ComesFromShort"]} {step.Word}", style));
+                    lines.Add(Parts(style).Word(NativeDailyReviewAccess.Prompt + ".word", step.Word, side, width, SquareTone.Plain, $"{_text["DailyReview_ComesFromShort"]} {step.Word}"));
                 }
                 break;
         }
         if (state.Audible is not { } audible)
             return lines;
-        var hear = Circle(NativeDailyReviewAccess.Hear, state.Sound switch
+        var hear = AnswerParts.Circle(NativeDailyReviewAccess.Hear, state.Sound switch
         {
             NativeDailyReviewSound.Example => "stop.fill", NativeDailyReviewSound.Loading => "ellipsis", _ => "speaker.wave.2.fill",
-        }, _text.Format("DailyReview_Hear", audible), () => Fire(_presenter.HearAsync), style, !state.IsRecording);
+        }, _text.Format("DailyReview_Hear", audible), () => Fire(_presenter.HearAsync), !state.IsRecording);
         if (two)
             return [.. lines, hear];
         return [new HStack(NativeDailyReviewAccess.Prompt + ".row")
@@ -151,64 +140,7 @@ internal sealed partial class DailyReviewComponent
                 said.Add(Small(_text["DailyReview_DashedWrong"]));
             return said;
         }
-        List<Element> lines =
-        [
-            new HStack(NativeDailyReviewAccess.Feedback + ".row")
-            {
-                Spacing = 6,
-                Children =
-                [
-                    AppStyle.Glyph(NativeDailyReviewAccess.Feedback + ".mark", feedback.IsRight ? "checkmark.circle.fill" : "xmark.circle.fill", feedback.IsRight ? AppColors.Success : AppColors.Danger, size: size),
-                    style.Sized(NativeDailyReviewAccess.Feedback + ".title", feedback.Title, size, 600),
-                ],
-            },
-        ];
-        if (feedback.Body is { Length: > 0 } body)
-            lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".body", body, size * 0.9));
-        return lines;
-    }
-
-    // ---- The choices --------------------------------------------------------------------------
-
-    /// <summary>A row that is a button until it is answered; then it only says what it was. Its line marks a choice, and rows share the height.</summary>
-    private static Element Choice(string id, List<Element> row, string spoken, Action action, bool enabled, bool selected, bool fills, AppStyle style)
-    {
-        var line = (selected ? AppColors.Primary : AppColors.Border).ToColor();
-        var shape = Shape.RoundedRectangle(8);
-        Element label = new HStack(id + ".row") { Spacing = 12, Children = [.. row] }
-            .Padding(new EdgeInsets(4, 12, 4, 12))
-            .Frame(maxWidth: double.PositiveInfinity, minHeight: LayoutMetrics.MinimumTouchHeight, maxHeight: fills ? double.PositiveInfinity : null, alignment: Alignment.Leading)
-            .Background(shape.Fill(AppColors.Elevated.ToColor())).Overlay(shape.StrokeBorder(line, selected ? 3 : 1)).ContentShape(shape);
-        return enabled
-            ? new ActionButton(id) { Style = "plain", FlexibleWidth = true, AccessibilityText = spoken, AccessibilitySelected = selected, Action = action, Children = [label] }
-            : label.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(spoken).AccessibilityIdentifier(id);
-    }
-
-    private Element Option(NativeDailyReviewState state, DailyReviewStep step, int index, double width, bool two, AppStyle style)
-    {
-        var option = step.Options[index];
-        var id = $"{NativeDailyReviewAccess.Option}.{index}";
-        var chosen = state.Answer.Chosen.Contains(index);
-        var asksWord = !step.PromptIsTarget;
-        var (word, meaning) = asksWord ? (option.Text, option.Note) : (option.Note, option.Text);
-        var tone = !state.IsAnswered ? SquareTone.Plain : option.IsRight ? SquareTone.Right : chosen ? SquareTone.Wrong : SquareTone.Plain;
-        var said = new List<Element>();
-        // The choices show one language until one is taken; then each says what it was, which is where a mix-up shows.
-        if (word is { Length: > 0 } && (asksWord || state.IsAnswered))
-            said.Add(Shown(id + ".word", word, two ? 56 : 44, width * 0.5, tone, word, style));
-        if (!asksWord || state.IsAnswered)
-            said.Add(style.Sized(id + ".text", meaning ?? string.Empty, (state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22) * style.TextScale, 600));
-        List<Element> row = [Beside(id + ".said", 12, style, [.. said]), new Spacer(id + ".space") { MinLength = 0 }];
-        var mark = !state.IsAnswered ? null : option.IsRight ? _text["DailyReview_Correct"] : chosen ? _text["DailyReview_YourChoice"] : null;
-        if (mark is not null)
-        {
-            var color = option.IsRight ? AppColors.Success : AppColors.Danger;
-            if (two)
-                row.Add(style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600));
-            row.Add(AppStyle.Glyph(id + ".mark", option.IsRight ? "checkmark.circle.fill" : "xmark.circle.fill", color, size: 20));
-        }
-        var spoken = string.Join(", ", new[] { option.Text, state.IsAnswered ? option.Note : null, mark }.Where(part => !string.IsNullOrEmpty(part)));
-        return Choice(id, row, spoken, () => Fire(token => _presenter.ChooseAsync(index, token)), !state.IsAnswered, chosen && !state.IsAnswered, fills: two, style);
+        return Parts(style).Verdict(NativeDailyReviewAccess.Feedback, feedback.IsRight, feedback.Title, feedback.Body, size);
     }
 
     // ---- Why it changes -----------------------------------------------------------------------
@@ -275,7 +207,7 @@ internal sealed partial class DailyReviewComponent
             if (state.IsAnswered && said is not null)
                 row.Add(style.Sized(id + ".note", !two && meant is not null ? $"→ {meant}" : said, LabelSize * style.TextScale, option.IsRight ? 400 : 600));
             var spoken = string.Join(", ", new[] { option.Text, state.IsAnswered && chosen ? _text["DailyReview_YourChoice"] : null, said }.Where(part => !string.IsNullOrEmpty(part)));
-            return Choice(id, row, spoken, () => Fire(token => _presenter.ToggleAsync(index, token)), !state.IsAnswered, chosen, fills: false, style);
+            return AnswerParts.Choice(id, row, spoken, () => Fire(token => _presenter.ToggleAsync(index, token)), !state.IsAnswered, chosen, fills: false);
         })];
     }
 
@@ -286,7 +218,7 @@ internal sealed partial class DailyReviewComponent
         var label = _text[state.IsRecording ? "DailyReview_Recording" : state.HasRecording ? "DailyReview_TapToRecordAgain" : "DailyReview_TapToRecord"];
         List<Element> rows =
         [
-            Circle(NativeDailyReviewAccess.Record, state.IsRecording ? "stop.fill" : "mic.fill", label, () => Fire(_presenter.RecordAsync), style, prominent: two ? 116 : 96),
+            AnswerParts.Circle(NativeDailyReviewAccess.Record, state.IsRecording ? "stop.fill" : "mic.fill", label, () => Fire(_presenter.RecordAsync), prominent: two ? 116 : 96),
             style.Sized(NativeDailyReviewAccess.Record + ".label", label, 20 * style.TextScale, 600),
         ];
         if (state.HasRecording && !state.IsRecording)

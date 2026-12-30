@@ -1,19 +1,19 @@
 @* The screens between the steps: one large message on the theme's own colour in the upper half, and quietly under it
    what comes with it. The colour grows with what it says. *@
 
-<div class="daily-review-chapter">
-    <section class="daily-review-chapter-color">
-        <div class="daily-review-column daily-review-chapter-lines">
+<div class="practice-chapter">
+    <section class="practice-chapter-color">
+        <div class="practice-column practice-chapter-lines">
             @if (Label is not null)
             {
-                <div class="daily-review-chapter-label">@Label</div>
+                <div class="practice-chapter-label">@Label</div>
             }
-            <div class="daily-review-chapter-message">@Message</div>
+            <div class="practice-chapter-message">@Message</div>
             @Foot
         </div>
     </section>
-    <section class="daily-review-chapter-rest">
-        <div class="daily-review-column">@ChildContent</div>
+    <section class="practice-chapter-rest">
+        <div class="practice-column">@ChildContent</div>
     </section>
 </div>
 

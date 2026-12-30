@@ -1,31 +1,10 @@
-@* The answer to a step that is typed. A missed word stands over the right one, in the same columns, and the right
-   one is typed under them. A sentence stands over its corrected one, with the words that changed marked. *@
+@* The answer to a step that is typed: the line, and what became of the answer. *@
 @using SentenceStudio.Services.DailyReview
 
 @if (Step.Kind == DailyReviewStepKind.Sentence && !Types)
 {
-    <div class="daily-review-sentences">
-        @if (DailyReviewText.Corrected(Step, Answer) is { } corrected)
-        {
-            <div class="daily-review-label">@Text["DailyReview_YouWrote"]</div>
-            <WordSquares IsSentence="true" Cells="corrected.Wrote" Tone="SquareTone.Wrong" Spoken="@Answer.Input" Language="@LanguageTag" TestId="daily-review-answer" />
-            <div class="daily-review-label mt-3">@Text["DailyReview_Corrected"]</div>
-            <WordSquares IsSentence="true" Cells="corrected.Correct" Tone="SquareTone.Right" Spoken="@Answer.Model" Language="@LanguageTag" TestId="daily-review-corrected" />
-        }
-        else
-        {
-            @if (Answer.Input.Length > 0)
-            {
-                <div class="daily-review-label">@Text["DailyReview_YouWrote"]</div>
-                <div class="word-sentence" lang="@LanguageTag" data-testid="daily-review-answer">@Answer.Input</div>
-            }
-            @if (Answer is { Verdict: DailyReviewVerdict.Wrong, Model: { Length: > 0 } example })
-            {
-                <div class="daily-review-label mt-3">@Text["DailyReview_ExampleTitle"]</div>
-                <div class="word-sentence word-sentence-example" lang="@LanguageTag" data-testid="daily-review-example">@example</div>
-            }
-        }
-    </div>
+    <SentenceRows Text="Text" TestId="daily-review" LanguageTag="@LanguageTag" Wrote="@Answer.Input" Correct="@Answer.Model"
+                  Compared="DailyReviewText.Corrected(Step, Answer)" Example="@(Answer.Verdict == DailyReviewVerdict.Wrong ? Answer.Model : null)" />
 }
 else if (!Types && Answer.Verdict == DailyReviewVerdict.Right)
 {
@@ -35,52 +14,14 @@ else if (!Types && Answer.Verdict == DailyReviewVerdict.Right)
 else
 {
     var missed = Step.Kind != DailyReviewStepKind.Sentence && Answer.Verdict == DailyReviewVerdict.Wrong;
-    var compared = DailyReviewText.Compare(Step, Answer);
-    var correct = missed ? DailyReviewText.Nearest(Step, Answer.Input) : string.Empty;
-    IReadOnlyList<AnswerCell> right = compared?.Correct ?? [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))];
-    var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(correct);
-    <div class="@(missed ? "daily-review-compare" : null)" style="--count: @Math.Max(1, right.Count)">
-        @if (compared is not null)
-        {
-            <div class="daily-review-row">
-                <span class="daily-review-label" aria-hidden="true">@Text["DailyReview_YouWrote"]</span>
-                <span class="daily-review-row-word">
-                    <WordSquares Cells="compared.Wrote" Squares="squares" Tone="SquareTone.Wrong" Language="@LanguageTag"
-                                 Spoken="@Text.Format("DailyReview_YouWroteSpoken", Answer.Input)" TestId="daily-review-wrote" />
-                </span>
-            </div>
-        }
-        @if (missed)
-        {
-            <div class="daily-review-row">
-                <span class="daily-review-label" aria-hidden="true">@Text["DailyReview_CorrectAnswer"]</span>
-                <span class="daily-review-row-word">
-                    <WordSquares Cells="right" Squares="squares" Tone="SquareTone.Right" Language="@LanguageTag"
-                                 Spoken="@Text.Format("DailyReview_CorrectAnswerSpoken", correct)" TestId="daily-review-correct" />
-                </span>
-            </div>
-        }
-        <div class="@(missed ? "daily-review-row" : null)">
-            @if (missed)
-            {
-                <span class="daily-review-label">@Text["DailyReview_WriteIt"]</span>
-            }
-            <div class="@(missed ? "daily-review-row-word" : null)">
-                @if (Types)
-                {
-                    @* The same field from the first try to writing the right answer, so a phone's keyboard stays up. *@
-                    <TypingLine @key="Step.Id" Draft="@Answer.Draft" DraftChanged="DraftChanged" OnSubmit="OnSubmit" ReadOnly="IsGrading"
-                                Wraps="@(Step.Kind == DailyReviewStepKind.Sentence)" Language="@LanguageTag" FocusKey="@($"{Step.Id}|{Answer.MustRetype}")"
-                                Label="@Text.Format(Step.Kind == DailyReviewStepKind.Sentence ? "DailyReview_YourSentence" : "DailyReview_YourAnswer", LanguageName)" />
-                }
-                else
-                {
-                    <WordSquares Cells="[.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })]" Columns="right.Count" Squares="squares"
-                                 Tone="SquareTone.Right" Spoken="@Text["DailyReview_Correct"]" Language="@LanguageTag" TestId="daily-review-answer" />
-                }
-            </div>
-        </div>
-    </div>
+    <AnswerRows Text="Text" TestId="daily-review" LanguageTag="@LanguageTag" IsMissed="missed" Compared="DailyReviewText.Compare(Step, Answer)"
+                Input="@Answer.Input" Correct="@(missed ? DailyReviewText.Nearest(Step, Answer.Input) : string.Empty)" Types="Types">
+        @* The same field from the first try to writing the right answer, so a phone's keyboard stays up. *@
+        <TypingLine @key="Step.Id" FormId="daily-review-form" InputId="daily-review-input" DescribedBy="daily-review-prompt daily-review-instruction"
+                    Draft="@Answer.Draft" DraftChanged="DraftChanged" OnSubmit="OnSubmit" ReadOnly="IsGrading"
+                    Wraps="@(Step.Kind == DailyReviewStepKind.Sentence)" Language="@LanguageTag" FocusKey="@($"{Step.Id}|{Answer.MustRetype}")"
+                    Label="@Text.Format(Step.Kind == DailyReviewStepKind.Sentence ? "DailyReview_YourSentence" : "DailyReview_YourAnswer", LanguageName)" />
+    </AnswerRows>
 }
 
 @code {

@@ -15,26 +15,20 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 /// </summary>
 internal sealed partial class DailyReviewComponent : Component, IActivityPage, IActivitySuspends
 {
-    private const double SideBySideMinWidth = 700;
-    private const double SideBySidePhoneMinHeight = 500;
-    private const double ColumnMaxWidth = 560;
-    private const double DesktopColumnMaxWidth = 640;
-    private const double TabletMaxWidth = 960;
-    /// <summary>From this text size a half no longer holds a whole word of the prompt.</summary>
-    private const double SideBySideMaxTextScale = 1.6;
-
     private readonly ActivityHost _host;
     private readonly NativeDailyReviewPresenter _presenter;
     private readonly DailyReviewText _text = new(AppController.Text);
     private readonly Announcer _announcer = new();
+    private readonly ActivityScreen _screen;
+    private readonly TypingLine _line;
     private NativeDailyReviewState _state = new(NativePhase.Loading);
     private bool _swapping;
-    private bool _focused;
-    private string? _focusedFor;
 
     internal DailyReviewComponent(ActivityHost host, bool conjugation)
     {
         _host = host;
+        _screen = new(host, new(NativeDailyReviewAccess.Screen, NativeDailyReviewAccess.Subject, NativeDailyReviewAccess.Action, NativeDailyReviewAccess.Title));
+        _line = new(host, NativeDailyReviewAccess.Input, () => _state.Answer.Draft, Typed, Check);
         TitleKey = conjugation ? "Activity_Conjugation" : "Activity_DailyReview";
         _presenter = host.Services.GetRequiredService<NativeDailyReviewPresenter>();
         _presenter.StateChanged += OnStateChanged;
@@ -58,13 +52,8 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
     {
         _state = state;
         _swapping &= state.CanSwap;
-        // The field takes the keyboard once when it appears, and again when the answer has to be typed.
-        var focusFor = state.Types ? $"{state.Step!.Id}:{state.Answer.MustRetype}" : null;
-        if (focusFor != _focusedFor)
-        {
-            _focusedFor = focusFor;
-            _focused = focusFor is not null;
-        }
+        // The keyboard comes with the field, and again when the answer has to be typed.
+        _line.FocusFor(state.Types ? $"{state.Step!.Id}:{state.Answer.MustRetype}" : null);
         _host.Publish();
     }
 
@@ -94,8 +83,9 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
 
     // ---- Layout -------------------------------------------------------------------------------
 
-    // A component's root has to stay the same element while the layout inside it changes with a fold.
-    protected override Element Body() => new VStack(NativeDailyReviewAccess.Screen) { Spacing = 0, Children = [Layout(_state, _host.Style())] };
+    protected override Element Body() => _screen.Root(Layout(_state, _host.Style()));
+
+    private AnswerParts Parts(AppStyle style) => new(_text, Speech, style);
 
     private Element Layout(NativeDailyReviewState state, AppStyle style)
     {
@@ -113,7 +103,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             };
         }
         var (items, buttons) = Content(state, style);
-        return Pane(NativeDailyReviewAccess.Subject, items, buttons, style, OneColumnMaxWidth);
+        return _screen.Plain(items, buttons);
     }
 
     /// <summary>What went wrong with saving or sound, over whatever is on screen.</summary>
@@ -126,61 +116,6 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             notices.Add(style.InlineMessage(NativeDailyReviewAccess.Notice, notice.Format(AppController.Text), notice.Kind, AppController.Text, compact: true));
         return notices;
     }
-
-    private static double OneColumnMaxWidth => OperatingSystem.IsMacOS() ? DesktopColumnMaxWidth : ColumnMaxWidth;
-
-    // A partly folded phone comes first: held upright it is narrower than two columns need.
-    private bool TwoPanes(AppStyle style) => _host.HingePartlyOpen()
-        || !OperatingSystem.IsMacOS() && style.TextScale <= SideBySideMaxTextScale && style.ViewportWidth >= SideBySideMinWidth
-        && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
-
-    /// <summary>The two groups beside each other, or on both sides of a fold, where they are always halves. A coloured one goes to the edge of a wide screen.</summary>
-    private Element Panes(Element subject, Element action, double subjectShare, double maxWidth = TabletMaxWidth) => NativeDeviceIdiom.IsPhone || _host.HingePartlyOpen()
-        ? new ArrangementView(NativeDailyReviewAccess.Screen + ".halves")
-        {
-            Style = "split",
-            Children = [subject.SplitArrangementLayoutRatio(_host.HingePartlyOpen() ? 0.5 : subjectShare), action],
-        }.Background(AppColors.Page.ToColor())
-        : new HStack(NativeDailyReviewAccess.Screen + ".columns")
-        {
-            Alignment = VerticalAlignment.Top,
-            Spacing = 0,
-            Children = [subject, action],
-        }.Frame(maxWidth: maxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-            .Background(AppColors.Page.ToColor());
-
-    // One scrolling group with its buttons over the bottom, above the keyboard when it is up.
-    private Element Pane(string key, IEnumerable<Element> items, Element[] buttons, AppStyle style, double maxWidth = 0)
-    {
-        Element pane = new Scroll(key)
-        {
-            TitleDisplayMode = "inline",
-            TabBarHidden = true,
-            Title = string.Empty,
-            Padding = 0,
-            ScrollDismissesKeyboard = "interactively",
-            BackgroundLight = AppColors.Page.Light,
-            BackgroundDark = AppColors.Page.Dark,
-            Children = [Column(key + ".content", [.. items], maxWidth, 8, LayoutMetrics.PageGap)],
-        };
-        return buttons.Length == 0 ? pane
-            : pane.SafeAreaInset(VerticalEdge.Bottom, 0, [Column(key + ".buttons", buttons, maxWidth, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
-    }
-
-    private static Surface Column(string key, Element[] items, double maxWidth, double vertical, double spacing, ColorPair? fill = null) => new(key)
-    {
-        Spacing = spacing,
-        FlexibleWidth = true,
-        MaxWidth = maxWidth,
-        FrameAlignment = maxWidth > 0 ? "center" : "leading",
-        PaddingTop = vertical,
-        PaddingBottom = vertical,
-        PaddingLeading = 16,
-        PaddingTrailing = 16,
-        FillLight = fill?.Light ?? string.Empty,
-        FillDark = fill?.Dark ?? string.Empty,
-        Children = items,
-    };
 
     // ---- Content ------------------------------------------------------------------------------
 
@@ -241,33 +176,6 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
         };
     }
 
-    private static ActionButton Circle(string id, string symbol, string label, Action action, AppStyle style, bool enabled = true, double prominent = 0)
-    {
-        var fill = prominent > 0 ? AppColors.Primary : AppColors.Elevated;
-        var ink = prominent > 0 ? AppColors.OnPrimary : AppColors.Text;
-        return new(id)
-        {
-            Style = "plain",
-            AccessibilityText = label,
-            IsEnabled = enabled,
-            DisabledOpacity = 0.45,
-            Action = action,
-            Children =
-            [
-                new AppCircle(id + ".circle")
-                {
-                    Diameter = prominent > 0 ? prominent : LayoutMetrics.MinimumTouchHeight,
-                    FillLight = fill.Light,
-                    FillDark = fill.Dark,
-                    BorderLight = AppColors.Border.Light,
-                    BorderDark = AppColors.Border.Dark,
-                    BorderWidth = prominent > 0 ? 0 : 1,
-                    Children = [new AppSymbol(id + ".symbol") { Name = symbol, ColorLight = ink.Light, ColorDark = ink.Dark, Size = prominent > 0 ? prominent * 0.4 : 16, AccessibilityHidden = true }],
-                },
-            ],
-        };
-    }
-
     private static Element Panel(string title, string body, NativeMessageKind kind, AppStyle style)
     {
         List<Element> rows = [style.Text(NativeDailyReviewAccess.Feedback + ".title", title, TextRole.Body1Strong, color: style.AlertColors(kind).Text)];
@@ -296,7 +204,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             // Skip is always there, and goes on as Next does: nothing here is judged.
             case DailyReviewStepKind.Say:
                 return state.HasRecording || state.IsRecording
-                    ? [Pair(style, Secondary("DailyReview_Skip", NativeDailyReviewAccess.Next + ".skip", () => Fire(_presenter.NextAsync)), Next("DailyReview_Next", !state.IsRecording))]
+                    ? [_screen.Pair(style, Secondary("DailyReview_Skip", NativeDailyReviewAccess.Next + ".skip", () => Fire(_presenter.NextAsync)), Next("DailyReview_Next", !state.IsRecording))]
                     : [Secondary("DailyReview_Skip", NativeDailyReviewAccess.Next, () => Fire(_presenter.NextAsync))];
         }
         if (state.IsAnswered)
@@ -306,29 +214,20 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
                 ? Primary(NativeDailyReviewAccess.Check, _text["DailyReview_Check"], Check, style, !string.IsNullOrWhiteSpace(state.Answer.Draft), announcement)
                 : Next("DailyReview_Continue", state.CanGoOn);
             return state.CanOverride
-                ? [Pair(style, Secondary("VocabQuiz_IWasCorrect", NativeDailyReviewAccess.Override, () => Fire(_presenter.OverrideAsync)), forward)] : [forward];
+                ? [_screen.Pair(style, Secondary("VocabQuiz_IWasCorrect", NativeDailyReviewAccess.Override, () => Fire(_presenter.OverrideAsync)), forward)] : [forward];
         }
         var dontKnow = Secondary("DailyReview_DontKnow", NativeDailyReviewAccess.DontKnow, () => Fire(_presenter.DontKnowAsync));
         if (!state.Types && step.Kind != DailyReviewStepKind.SpotForms)
-            return state.CanSwap ? [Pair(style, Secondary("DailyReview_DifferentWord", NativeDailyReviewAccess.Different, () => Swapping(true)), dontKnow)] : [dontKnow];
+            return state.CanSwap ? [_screen.Pair(style, Secondary("DailyReview_DifferentWord", NativeDailyReviewAccess.Different, () => Swapping(true)), dontKnow)] : [dontKnow];
         var ready = step.Kind == DailyReviewStepKind.SpotForms ? !state.Answer.Chosen.IsEmpty : !string.IsNullOrWhiteSpace(state.Answer.Draft);
         Element check = state.IsGrading ? ActivityParts.BusyButton(NativeDailyReviewAccess.Check, _text["DailyReview_Grading"], style)
             : Primary(NativeDailyReviewAccess.Check, _text["DailyReview_Check"], Check, style, ready, announcement);
         if (step.Kind == DailyReviewStepKind.SpotForms)
             check = Primary(NativeDailyReviewAccess.Check, _text["DailyReview_Check"], () => Fire(_presenter.CheckAsync), style, ready);
         // With too few words to choose from, the new word's first question is a typed one.
-        return state.CanSwap ? [Pair(style, dontKnow, check), Secondary("DailyReview_DifferentWord", NativeDailyReviewAccess.Different, () => Swapping(true))]
-            : [Pair(style, dontKnow, check)];
+        return state.CanSwap ? [_screen.Pair(style, dontKnow, check), Secondary("DailyReview_DifferentWord", NativeDailyReviewAccess.Different, () => Swapping(true))]
+            : [_screen.Pair(style, dontKnow, check)];
     }
-
-    // Two buttons side by side, or one above the other when the text is too large for that.
-    private static Element Pair(AppStyle style, Element first, Element second) => new Surface(NativeDailyReviewAccess.Action + ".pair")
-    {
-        Axis = style.TextScale > SideBySideMaxTextScale ? "vertical" : "horizontal",
-        Spacing = LayoutMetrics.ItemGap,
-        FlexibleWidth = true,
-        Children = [first, second],
-    };
 
     public void Dispose()
     {

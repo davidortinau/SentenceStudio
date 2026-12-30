@@ -1,0 +1,42 @@
+@* A sentence the learner wrote: over its corrected one, with what changed marked in both, or on its own with an example
+   when there is one to show. *@
+@using SentenceStudio.Services.DailyReview
+
+<div>
+    @if (Compared is not null)
+    {
+        <div class="practice-label">@Text["DailyReview_YouWrote"]</div>
+        <WordSquares IsSentence="true" Cells="Compared.Wrote" Tone="SquareTone.Wrong" Spoken="@Wrote" Language="@LanguageTag" TestId="@($"{TestId}-answer")" />
+        <div class="practice-label mt-3">@Text["DailyReview_Corrected"]</div>
+        <WordSquares IsSentence="true" Cells="Compared.Correct" Tone="SquareTone.Right" Spoken="@Correct" Language="@LanguageTag" TestId="@($"{TestId}-corrected")" />
+    }
+    else
+    {
+        @if (Wrote.Length > 0)
+        {
+            <div class="practice-label">@Text["DailyReview_YouWrote"]</div>
+            <div class="word-sentence" lang="@LanguageTag" data-testid="@($"{TestId}-answer")">@Wrote</div>
+        }
+        @if (Example is { Length: > 0 })
+        {
+            <div class="practice-label mt-3">@Text["DailyReview_ExampleTitle"]</div>
+            <div class="word-sentence word-sentence-example" lang="@LanguageTag" data-testid="@($"{TestId}-example")">@Example</div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter] public string Wrote { get; set; } = string.Empty;
+
+    /// <summary>The two sentences side by side; null when there is no corrected one.</summary>
+    [Parameter] public AnswerComparison? Compared { get; set; }
+
+    [Parameter] public string? Correct { get; set; }
+    [Parameter] public string? Example { get; set; }
+
+    /// <summary>The sentences are "{TestId}-answer", "-corrected" and "-example".</summary>
+    [Parameter, EditorRequired] public string TestId { get; set; } = string.Empty;
+
+    [Parameter] public string? LanguageTag { get; set; }
+}

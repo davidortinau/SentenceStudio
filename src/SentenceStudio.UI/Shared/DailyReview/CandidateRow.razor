@@ -1,15 +1,15 @@
 @* A word to add, or to work on instead: in squares, with its meaning and how often it was missed. The whole row is the button. *@
 @using SentenceStudio.Services.DailyReview
 
-<button type="button" class="daily-review-option" data-testid="@($"daily-review-word-{Index}")" aria-label="@Spoken" @onclick="OnChoose">
+<button type="button" class="practice-option" data-testid="@($"daily-review-word-{Index}")" aria-label="@Spoken" @onclick="OnChoose">
     <WordSquares CssClass="word-squares-option" Word="@Word.Target" Language="@LanguageTag" />
-    <span class="daily-review-option-lines">
-        <span class="daily-review-option-answered">@Word.Meaning</span>
-        <span class="daily-review-label">@Missed</span>
+    <span class="practice-option-lines">
+        <span class="practice-option-answered">@Word.Meaning</span>
+        <span class="practice-label">@Missed</span>
     </span>
     @if (Adds)
     {
-        <span class="daily-review-label daily-review-changes-here">@Text["DailyReview_Add"]</span>
+        <span class="practice-label daily-review-changes-here">@Text["DailyReview_Add"]</span>
     }
 </button>
 

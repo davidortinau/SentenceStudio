@@ -1,0 +1,184 @@
+using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Native.iOS.Styling;
+
+namespace SentenceStudio.Native.iOS.Views.Activities;
+
+/// <summary>The automation IDs one activity gives the parts of its screen.</summary>
+internal sealed record ActivityScreenIds(string Screen, string Subject, string Action, string Title);
+
+/// <summary>
+/// The screen the activities share. Every step is two groups, what to look at (the subject) and what to
+/// do about it (the action, with its buttons at the bottom); only where they go changes with the window.
+/// A chapter, which starts or finishes something, has its message on the theme's own colour. The words
+/// and what is typed are the activity's, so a fold or a rotation loses nothing.
+/// </summary>
+internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenIds ids)
+{
+    private const double SideBySidePhoneMinHeight = 500;
+    private const double DesktopColumnMaxWidth = 640;
+    private const double SubjectShare = 0.39;
+    private const double PaneInset = 16;
+    private const double ShortPane = 400;
+
+    /// <summary>The smallest text on these screens.</summary>
+    internal const double LabelSize = 17;
+
+    // The room each pane has: the screen's size alone does not say what the keyboard and buttons leave.
+    private readonly Dictionary<string, (double Width, double Height)> _room = [];
+
+    private static double OneColumnMaxWidth => OperatingSystem.IsMacOS() ? DesktopColumnMaxWidth : NativeAdaptiveLayout.ActivityColumnWidth;
+
+    /// <summary>From this text size a word and what is said of it go over each other, not beside.</summary>
+    internal static bool Stacks(AppStyle style) => style.TextScale > 1.3;
+
+    /// <summary>The root of the page: a component's root has to stay the same element while the layout inside it changes with a fold.</summary>
+    internal Element Root(Element layout) => new VStack(ids.Screen) { Spacing = 0, Children = [layout] };
+
+    // A partly folded phone comes first: held upright it is narrower than two columns need.
+    internal bool TwoPanes(AppStyle style) => host.HingePartlyOpen()
+        || !OperatingSystem.IsMacOS() && style.TextScale <= NativeAdaptiveLayout.ActivitySideBySideMaxTextScale && style.ViewportWidth >= NativeAdaptiveLayout.ActivitySideBySideWidth
+        && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
+
+    /// <summary>One column with little height, as over the keyboard; false until it was measured.</summary>
+    internal bool IsShort(AppStyle style) => !TwoPanes(style) && Height(ids.Subject) is > 0 and var height && height < ShortPane * style.TextScale;
+
+    /// <summary>The height the pane with the answer has; 0 until it was measured.</summary>
+    internal double AnswerHeight(AppStyle style) => Height(TwoPanes(style) ? ids.Action : ids.Subject);
+
+    /// <summary>The width what is asked has.</summary>
+    internal double SubjectWidth(AppStyle style) => ContentWidth(ids.Subject, style);
+
+    /// <summary>The width the answer has: beside what is asked, or under it.</summary>
+    internal double AnswerWidth(AppStyle style) => ContentWidth(TwoPanes(style) ? ids.Action : ids.Subject, style);
+
+    private double Height(string key) => _room.TryGetValue(key, out var room) ? room.Height : 0;
+
+    // Before a pane was measured, what the screen's own size suggests.
+    private double ContentWidth(string key, AppStyle style)
+    {
+        var width = _room.TryGetValue(key, out var room) ? room.Width
+            : key == ids.Action ? style.ViewportWidth * (1 - SubjectShare) : style.ViewportWidth;
+        return Math.Max(0, (key == ids.Action ? width : Math.Min(width, OneColumnMaxWidth)) - 2 * PaneInset);
+    }
+
+    private void Measured(string key, double width, double height)
+    {
+        if (_room.TryGetValue(key, out var room) && Math.Abs(room.Width - width) < 1 && Math.Abs(room.Height - height) < 1)
+            return;
+        _room[key] = (width, height);
+        host.Publish();
+    }
+
+    /// <summary>
+    /// A step: <paramref name="top"/>, what it is <paramref name="about"/> and what is
+    /// <paramref name="explained"/> on one side, the <paramref name="answer"/> and the buttons on the
+    /// other; or all of it in one column, with the answer in the middle.
+    /// </summary>
+    internal Element Practice(List<Element> top, List<Element> about, List<Element> answer, List<Element> explained, Element[] buttons, AppStyle style) =>
+        TwoPanes(style)
+            ? Panes(Spread(ids.Subject, top, about, explained, [], style), Spread(ids.Action, [], answer, [], buttons, style), SubjectShare, NativeAdaptiveLayout.ActivityMaxWidth)
+            : Spread(ids.Subject, [.. top, .. about], answer, explained, buttons, style, OneColumnMaxWidth);
+
+    /// <summary>The two groups beside each other, or on both sides of a fold, where they are always halves. A coloured one goes to the edge of a wide screen.</summary>
+    private Element Panes(Element subject, Element action, double subjectShare, double maxWidth) => NativeDeviceIdiom.IsPhone || host.HingePartlyOpen()
+        ? new ArrangementView(ids.Screen + ".halves")
+        {
+            Style = "split",
+            Children = [subject.SplitArrangementLayoutRatio(host.HingePartlyOpen() ? 0.5 : subjectShare), action],
+        }.Background(AppColors.Page.ToColor())
+        : new HStack(ids.Screen + ".columns")
+        {
+            Alignment = VerticalAlignment.Top,
+            Spacing = 0,
+            Children = [subject, action],
+        }.Frame(maxWidth: maxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .Background(AppColors.Page.ToColor());
+
+    /// <summary>One scrolling group from the top, as for a message, with its buttons over the bottom.</summary>
+    internal Element Plain(IEnumerable<Element> items, Element[] buttons)
+    {
+        Element pane = new Scroll(ids.Subject)
+        {
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = string.Empty,
+            Padding = 0,
+            ScrollDismissesKeyboard = "interactively",
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children = [Column(ids.Subject + ".content", [.. items], OneColumnMaxWidth, 8, LayoutMetrics.PageGap)],
+        };
+        return buttons.Length == 0 ? pane
+            : pane.SafeAreaInset(VerticalEdge.Bottom, 0, [Column(ids.Subject + ".buttons", buttons, OneColumnMaxWidth, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
+    }
+
+    /// <summary>
+    /// A pane with something at its top, in its middle and at its bottom, spread over the room it has
+    /// above the keyboard. With more than fits, as at a large text size, it scrolls. The field stays the
+    /// same element whatever is around it, so it keeps the keyboard.
+    /// </summary>
+    private Element Spread(string key, List<Element> top, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style, double maxWidth = 0,
+        ColorPair? fill = null)
+    {
+        Element pane = new Scroll(key)
+        {
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = string.Empty,
+            Padding = 0,
+            ScrollDismissesKeyboard = "interactively",
+            BackgroundLight = (fill ?? AppColors.Page).Light,
+            BackgroundDark = (fill ?? AppColors.Page).Dark,
+            Children =
+            [
+                new VStack(key + ".spread")
+                {
+                    Spacing = 0,
+                    Alignment = HorizontalAlignment.Leading,
+                    Children =
+                    [
+                        Group(".top", top), new Spacer(key + ".above") { MinLength = 8 },
+                        Group(".middle", middle), new Spacer(key + ".below") { MinLength = 8 },
+                        Group(".bottom", bottom),
+                    ],
+                }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset))
+                    .Frame(maxWidth: maxWidth > 0 ? maxWidth : double.PositiveInfinity, minHeight: Height(key))
+                    .Frame(maxWidth: double.PositiveInfinity),
+            ],
+        }.OnGeometryChange(size => Measured(key, size.Width, size.Height));
+        return buttons.Length == 0 ? pane
+            : pane.SafeAreaInset(VerticalEdge.Bottom, 0, [Column(key + ".buttons", buttons, maxWidth, 8, LayoutMetrics.ItemGap, fill ?? AppColors.Page)]);
+
+        Element Group(string name, List<Element> items) => new VStack(key + name)
+        {
+            Spacing = LayoutMetrics.ItemGap,
+            Alignment = HorizontalAlignment.Leading,
+            Children = [.. items],
+        }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
+    }
+
+    // Buttons stay over the bottom, above the keyboard when it is up.
+    private static Surface Column(string key, Element[] items, double maxWidth, double vertical, double spacing, ColorPair? fill = null) => new(key)
+    {
+        Spacing = spacing,
+        FlexibleWidth = true,
+        MaxWidth = maxWidth,
+        FrameAlignment = maxWidth > 0 ? "center" : "leading",
+        PaddingTop = vertical,
+        PaddingBottom = vertical,
+        PaddingLeading = PaneInset,
+        PaddingTrailing = PaneInset,
+        FillLight = fill?.Light ?? string.Empty,
+        FillDark = fill?.Dark ?? string.Empty,
+        Children = items,
+    };
+
+    /// <summary>Two buttons side by side, or one above the other when the text is too large for that.</summary>
+    internal Element Pair(AppStyle style, Element first, Element second) => new Surface(ids.Action + ".pair")
+    {
+        Axis = style.TextScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale ? "vertical" : "horizontal",
+        Spacing = LayoutMetrics.ItemGap,
+        FlexibleWidth = true,
+        Children = [first, second],
+    };
+}

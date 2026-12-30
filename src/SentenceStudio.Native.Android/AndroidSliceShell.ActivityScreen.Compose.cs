@@ -1,0 +1,325 @@
+using Android.Util;
+using AndroidX.Compose;
+using AndroidX.Compose.Runtime;
+using SentenceStudio.Native;
+using ComposeButton = AndroidX.Compose.Button;
+using ComposeScrollState = AndroidX.Compose.ScrollState;
+
+namespace SentenceStudio.Native.Android;
+
+/// <summary>
+/// The screen the activities share (iOS ActivityScreen): where the parts of a step go, the screens that
+/// start or finish something, and text that is sized to its room. What the parts say is the activity's.
+/// </summary>
+internal sealed partial class AndroidSliceShell
+{
+    /// <summary>What is asked takes this share of two panes; a screen between the steps, and a fold, has halves.</summary>
+    private const float ActivitySubjectShare = 0.39f;
+    private const int ActivityLabelSize = 17;
+
+    /// <summary>The room a pane's content has, in dp: its width inside the edges, and its height above the buttons and the keyboard.</summary>
+    private sealed record ActivityRoom(double Width, double Height);
+
+    /// <summary>The automation IDs one activity gives the parts of its screen.</summary>
+    private sealed record ActivityScreenIds(string Screen, string Subject, string Action);
+
+    /// <summary>What stands at the top of a pane, in its middle and at its bottom.</summary>
+    private sealed record ActivityGroups(List<ComposableNode> Top, List<ComposableNode> Middle, List<ComposableNode> Bottom);
+
+    /// <summary>
+    /// A screen: its groups are made for the room they get. Without <see cref="Action"/> the subject holds
+    /// everything, in one column. <see cref="Chapter"/>: the subject is on the theme's own colour.
+    /// <see cref="Flat"/>: every dp of the height is needed.
+    /// </summary>
+    private sealed record ActivityPage(Func<ActivityRoom, ActivityGroups> Subject,
+        Func<ActivityRoom, ActivityGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false,
+        bool Flat = false);
+
+    /// <summary>
+    /// The screen of an activity under its app bar. Every step is two groups, what to look at (the subject)
+    /// and what to do about it (the action, with its buttons at the bottom); only where they go changes with
+    /// the window (<see cref="NativeAdaptiveLayout.ActivityLayout"/>).
+    /// </summary>
+    /// <param name="content">The page, for two groups beside each other or for one column.</param>
+    /// <param name="types">A field is on screen and takes text.</param>
+    /// <param name="scrollKey">Another key starts at the top of its own scroll, as each step and its answer do.</param>
+    private ComposableNode RenderActivityScreen(ActivityScreenIds ids, ComposableNode header, Func<bool, ActivityPage> content, bool types,
+        string scrollKey, AndroidVisualPalette palette)
+    {
+        var window = WindowPosture;
+        var layout = NativeAdaptiveLayout.ActivityLayout(window, WindowFontScale);
+        var split = layout == NativeActivityLayout.Halves ? ContentFoldSplit() : null;
+        // A step typed on a tabletop is one column in the half that stands up.
+        var two = (layout == NativeActivityLayout.SideBySide || split is not null)
+            && !NativeAdaptiveLayout.ActivityTypesAboveHinge(window, types);
+        var page = content(two);
+
+        return new Composed(composer =>
+        {
+            var subjectScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
+            var actionScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
+
+            ComposableNode OneColumn(Modifier place) => page.Chapter
+                ? ActivityChapterColumn(ids, page, place, subjectScroll, palette)
+                : ActivityPane(ids.Subject, page.Subject, page.Buttons, place, subjectScroll,
+                    (int)NativeAdaptiveLayout.ActivityColumnWidth);
+            ComposableNode Subject(Modifier place) => ActivityPane(ids.Subject, page.Subject, [],
+                page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8);
+            ComposableNode ActionSide(Modifier place) =>
+                ActivityPane(ids.Action, page.Action!, page.Buttons, place, actionScroll,
+                    vertical: page.Flat ? 2 : 8);
+
+            if (split is { } fold)
+            {
+                var book = fold.Axis == NativeHingeOrientation.Vertical;
+                var alone = page.Action is null || !two;
+                var first = new Column
+                {
+                    book ? Modifier.Width((int)Math.Round(fold.FirstDp)).FillMaxHeight()
+                        : Modifier.FillMaxWidth().Height((int)Math.Round(fold.FirstDp)),
+                    header,
+                    alone ? OneColumn(Modifier.FillMaxWidth().Weight(1f)) : Subject(Modifier.FillMaxWidth().Weight(1f)),
+                };
+                var gap = (int)Math.Round(fold.GapDp);
+                if (book)
+                    return new Row
+                    {
+                        Modifier.FillMaxSize().TestTag(ids.Screen),
+                        first,
+                        gap >= 1 ? new Spacer(Modifier.Width(gap).FillMaxHeight()) : new VerticalDivider { Color = palette.Border },
+                        alone ? new Spacer(Modifier.Weight(1f)) : ActionSide(Modifier.Weight(1f).FillMaxHeight()),
+                    };
+                return new Column
+                {
+                    Modifier.FillMaxSize().TestTag(ids.Screen),
+                    first,
+                    gap >= 1 ? new Spacer(Modifier.Height(gap).FillMaxWidth()) : new HorizontalDivider { Color = palette.Border },
+                    alone ? new Spacer(Modifier.Weight(1f)) : ActionSide(Modifier.Weight(1f).FillMaxWidth()),
+                };
+            }
+            var share = page.Chapter ? 0.5f : ActivitySubjectShare;
+            var wide = Modifier.FillMaxWidth().Weight(1f).TestTag(ids.Screen + ".columns");
+            var body = two && page.Action is not null
+                ? new Row
+                {
+                    // The colour of a chapter goes to the edge of a wide window.
+                    page.Chapter ? wide : Modifier.WidthIn(max: (int)NativeAdaptiveLayout.ActivityMaxWidth).FillMaxWidth()
+                        .Weight(1f).TestTag(ids.Screen + ".columns"),
+                    Subject(Modifier.Weight(share).FillMaxHeight()),
+                    ActionSide(Modifier.Weight(1f - share).FillMaxHeight()),
+                }
+                : OneColumn(Modifier.FillMaxWidth().Weight(1f));
+            // Over the keyboard of a phone on its side the bar gives its room to the field; the box in
+            // its place keeps the field the same one, so it does not lose the keyboard.
+            return new BoxWithConstraints(room => new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+            {
+                Modifier.FillMaxSize(),
+                new Box
+                {
+                    Modifier.FillMaxWidth(),
+                    NativeAdaptiveLayout.ActivityHidesBar(room.MaxHeight.Value, types) ? new Box() : header,
+                },
+                body,
+            })
+            {
+                Modifier = Modifier.FillMaxSize().TestTag(ids.Screen),
+            };
+        });
+    }
+
+    /// <summary>
+    /// A pane with something at its top, in its middle and at its bottom, and its buttons under it, over
+    /// the keyboard when that is up. With more than fits, as at a large text size, it scrolls. The groups
+    /// are always there, so the field stays the same element whatever is around it.
+    /// </summary>
+    private static ComposableNode ActivityPane(string key, Func<ActivityRoom, ActivityGroups> content,
+        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8)
+    {
+        var pane = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+        {
+            place,
+            new BoxWithConstraints(room =>
+            {
+                var groups = content(ActivityRoomOf(room, maxWidth));
+                return new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+                {
+                    Modifier.FillMaxSize().VerticalScroll(scroll),
+                    new Column(Arrangement.SpaceBetween)
+                    {
+                        ActivityWidth(maxWidth).HeightIn(min: room.MaxHeight)
+                            .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: vertical).TestTag(key),
+                        ActivityGroup(groups.Top),
+                        ActivityGroup(groups.Middle, vertical),
+                        ActivityGroup(groups.Bottom),
+                    },
+                };
+            })
+            {
+                Modifier = Modifier.FillMaxWidth().Weight(1f),
+            },
+        };
+        if (buttons.Count > 0)
+            pane.Add(ActivityButtonBar(key, buttons, maxWidth));
+        return pane;
+    }
+
+    private static Modifier ActivityWidth(int? maxWidth) =>
+        maxWidth is { } max ? Modifier.WidthIn(max: max).FillMaxWidth() : Modifier.FillMaxWidth();
+
+    private static ActivityRoom ActivityRoomOf(BoxConstraints room, int? maxWidth) =>
+        new(Math.Min(room.MaxWidth.Value, maxWidth ?? float.MaxValue) - 2 * AndroidVisualTheme.PagePadding, room.MaxHeight.Value);
+
+    private static Column ActivityGroup(List<ComposableNode> items, int vertical = 0)
+    {
+        var group = new Column(Arrangement.SpacedBy(12)) { Modifier.FillMaxWidth().Padding(vertical: vertical) };
+        foreach (var item in items)
+            group.Add(item);
+        return group;
+    }
+
+    private static Column ActivityButtonBar(string key, List<ComposableNode> buttons, int? maxWidth)
+    {
+        var bar = new Column(Arrangement.SpacedBy(8))
+        {
+            ActivityWidth(maxWidth).Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8).TestTag(key + ".buttons"),
+        };
+        foreach (var button in buttons)
+            bar.Add(button);
+        return bar;
+    }
+
+    /// <summary>Two buttons side by side, or one above the other when the text is too large for that.</summary>
+    private List<ComposableNode> ActivityPair(ActivityScreenIds ids, ComposableNode first, ComposableNode second) =>
+        WindowFontScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale ? [first, second]
+        :
+        [
+            new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().TestTag(ids.Action + ".pair"),
+                new Box { Modifier.Weight(1f), first },
+                new Box { Modifier.Weight(1f), second },
+            },
+        ];
+
+    // ---- Chapters: the screens that start or finish something ---------------------------------
+
+    /// <summary>
+    /// In one column the coloured part takes the upper half and grows with what it says; the rest is
+    /// under it. Both scroll together.
+    /// </summary>
+    private static ComposableNode ActivityChapterColumn(ActivityScreenIds ids, ActivityPage page, Modifier place, ComposeScrollState scroll, AndroidVisualPalette palette)
+    {
+        const int widest = (int)NativeAdaptiveLayout.ActivityColumnWidth;
+        ComposableNode Part(string key, ActivityGroups groups, double height, int top, int bottom, Color fill) =>
+            new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+            {
+                Modifier.FillMaxWidth().Background(fill),
+                new Column(Arrangement.SpaceBetween)
+                {
+                    ActivityWidth(widest).HeightIn(min: (float)height)
+                        .Padding(start: AndroidVisualTheme.PagePadding, top: top, end: AndroidVisualTheme.PagePadding, bottom: bottom).TestTag(key),
+                    ActivityGroup(groups.Top),
+                    ActivityGroup(groups.Middle, 12),
+                    ActivityGroup(groups.Bottom),
+                },
+            };
+        var pane = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
+        {
+            place,
+            new BoxWithConstraints(room =>
+            {
+                var inside = ActivityRoomOf(room, widest);
+                return new Column
+                {
+                    Modifier.FillMaxSize().VerticalScroll(scroll),
+                    Part(ids.Subject, page.Subject(inside), inside.Height * 0.55, 12, 20, palette.Primary),
+                    Part(ids.Action, page.Action!(inside), inside.Height * 0.45, 8, 12, palette.Background),
+                };
+            })
+            {
+                Modifier = Modifier.FillMaxWidth().Weight(1f),
+            },
+        };
+        if (page.Buttons.Count > 0)
+            pane.Add(ActivityButtonBar(ids.Subject, page.Buttons, widest));
+        return pane;
+    }
+
+    /// <summary>The one thing to do on the coloured pane: a button in the page's colours, so it stands out from it in every theme.</summary>
+    private ComposableNode ActivityChapterButton(string key, string title, Action action, AndroidVisualPalette palette) => new Composed(composer =>
+        {
+            var button = new ComposeButton(action, enabled: true)
+            {
+                Modifier = Modifier.FillMaxWidth().HeightIn(min: 54).TestTag(key).Semantics(semantics => semantics.ContentDescription(title)),
+                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Colors = composer.ButtonColors(containerColor: palette.Background, contentColor: palette.Text,
+                    disabledContainerColor: palette.Background, disabledContentColor: palette.Text),
+            };
+            var label = ActivitySized(key + ".title", title, 18, palette.Text, FontWeight.SemiBold);
+            label.Align = TextAlign.Center;
+            button.Add(label);
+            return button;
+        });
+
+    /// <summary>The message: large, and smaller for a longer one, so it does not push the button out.</summary>
+    private ComposableNode ActivityMessage(string key, string value, bool two, AndroidVisualPalette palette)
+    {
+        // Android breaks a line inside a Korean word; at this size its words stay whole.
+        var whole = string.Concat(value.Select((letter, i) => i > 0 && !char.IsWhiteSpace(letter) && !char.IsWhiteSpace(value[i - 1])
+            ? "\u2060" + letter : letter.ToString()));
+        var text = ActivitySized(key, whole, two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
+        text.Modifier = Modifier.TestTag(key).ClearAndSetSemantics(semantics => semantics.Heading().ContentDescription(value));
+        return text;
+    }
+
+    private Text ActivityUnder(string key, string value, bool two, AndroidVisualPalette palette) =>
+        ActivitySized(key, value, two ? 20 : 18, palette.OnPrimary);
+
+    // ---- Text ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A size in sp as the dp it is drawn at. Android makes large text grow less than small text, so a
+    /// size that is computed to fit goes through here and <see cref="ActivityFixed"/>.
+    /// </summary>
+    private double ActivityDp(double sp) => activity.Resources?.DisplayMetrics is { } metrics
+        ? TypedValue.ApplyDimension(ComplexUnitType.Sp, (float)sp, metrics) / WindowDensity : sp;
+
+    private Sp ActivitySp(double dp) => new(activity.Resources?.DisplayMetrics is { } metrics
+        ? TypedValue.DeriveDimension(ComplexUnitType.Sp, (float)dp * WindowDensity, metrics) : (float)dp);
+
+    /// <summary>
+    /// Text of its own size, which grows with the learner's text size. The theme's line height is
+    /// shorter than a large size, so wrapped lines would overlap without one of its own.
+    /// </summary>
+    private Text ActivitySized(string tag, string value, double sp, Color color, FontWeight? weight = null) =>
+        ActivityFixed(tag, value, ActivityDp(sp), color, weight);
+
+    /// <summary>
+    /// Text drawn at exactly this many dp: its room was measured with the learner's text size in it. The
+    /// theme spaces letters out for small text, which would pull a large word apart.
+    /// </summary>
+    private Text ActivityFixed(string tag, string value, double dp, Color color, FontWeight? weight = null) => new(value)
+    {
+        Modifier = Modifier.TestTag(tag),
+        Color = color,
+        FontSize = ActivitySp(dp),
+        LineHeight = ActivitySp(dp * 1.25),
+        LetterSpacing = new Sp(0),
+        FontWeight = weight ?? FontWeight.Normal,
+    };
+
+    private Text ActivitySmall(string tag, string value, AndroidVisualPalette palette) =>
+        ActivitySized(tag, value, ActivityLabelSize, palette.SecondaryText);
+
+    /// <summary>From this text size a word and what is said of it go over each other, not beside.</summary>
+    private bool ActivityStacks => WindowFontScale > 1.3f;
+
+    private ComposableNode ActivityBeside(Modifier place, int spacing, params ComposableNode[] parts)
+    {
+        ComposableContainer said = ActivityStacks ? new Column(Arrangement.SpacedBy(4)) { place }
+            : new Row(Arrangement.SpacedBy(spacing), Alignment.Vertical.CenterVertically) { place };
+        foreach (var part in parts)
+            said.Add(part);
+        return said;
+    }
+}

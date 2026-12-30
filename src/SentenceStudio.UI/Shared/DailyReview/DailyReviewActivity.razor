@@ -8,17 +8,17 @@
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<div class="activity-page-wrapper daily-review" data-testid="daily-review">
+<div class="activity-page-wrapper practice" data-testid="daily-review">
 
 <PageHeader Title="@Localize[TitleKey]" ShowBack="true" OnBack="GoBackAsync" />
 
-<div class="activity-content daily-review-content">
+<div class="activity-content practice-content">
     @* What the last answer was, said once when it changes. *@
     <div class="visually-hidden" role="status" aria-live="polite" data-testid="daily-review-announcement">@Announcement</div>
 
     @if (phase == Phase.Ready && (runner is { HasUnsaved: true } || noticeKey is not null))
     {
-        <div class="daily-review-column">
+        <div class="practice-column">
             @if (runner is { HasUnsaved: true })
             {
                 <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3" role="alert" data-testid="daily-review-save-failed">
@@ -44,14 +44,14 @@
             </div>
             break;
         case Phase.Blocked or Phase.Error:
-            <div class="daily-review-column">
+            <div class="practice-column">
                 <div class="alert alert-danger" role="alert" data-testid="daily-review-error">
                     <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[phase == Phase.Error ? "DailyReview_LoadFailed" : "DailyReview_Unavailable"]
                 </div>
             </div>
             break;
         case Phase.Empty:
-            <div class="daily-review-column">
+            <div class="practice-column">
                 <h2 class="ss-title2" data-testid="daily-review-empty">@Empty.Title</h2>
                 <p class="text-secondary-ss">@Empty.Body</p>
             </div>
@@ -67,13 +67,13 @@
                          OnNext="() => NextAsync(step.Id)" OnAdd="wordId => ApplyAsync(step.Id, session => session.Add(wordId))" />
             break;
         case Phase.Ready when Step is { } step:
-            <div class="daily-review-column daily-review-step">
+            <div class="practice-column practice-step">
                 @if (isSwapping)
                 {
                     @ProgressView(runner!.Session!.Progress)
-                    <h2 class="daily-review-instruction daily-review-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Localize["DailyReview_PickAnother"]</h2>
-                    <div class="daily-review-middle" data-testid="daily-review-action">
-                        <div class="daily-review-choices" role="group" aria-labelledby="daily-review-instruction">
+                    <h2 class="practice-instruction practice-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Localize["DailyReview_PickAnother"]</h2>
+                    <div class="practice-middle" data-testid="daily-review-action">
+                        <div class="practice-choices" role="group" aria-labelledby="daily-review-instruction">
                             @{ var others = State.Candidates.Where(word => word.WordId != State.PickWordId).ToArray(); }
                             @for (var i = 0; i < others.Length; i++)
                             {
@@ -95,7 +95,7 @@
 @if (Buttons is { } buttons)
 {
     <div class="activity-footer">
-        <div class="daily-review-column daily-review-buttons">@buttons</div>
+        <div class="practice-column practice-buttons">@buttons</div>
     </div>
 }
 
@@ -105,7 +105,7 @@
     private RenderFragment StepView(DailyReviewStep step) => @<text>
         @ProgressView(runner!.Session!.Progress)
         <StepAsked Text="Text" Step="step" IsAnswered="IsAnswered" PhraseLoading="@(phraseWriting == step.Id)" LanguageTag="@LanguageTag" LanguageName="@LanguageName" Hear="HearButton" />
-        <div class="daily-review-middle" data-testid="daily-review-action">
+        <div class="practice-middle" data-testid="daily-review-action">
             @switch (step.Kind)
             {
                 case DailyReviewStepKind.SpotForms:
@@ -131,17 +131,17 @@
     </text>;
 
     // One bar for each stage with its share done, and a line under them that says where the learner is.
-    private RenderFragment ProgressView(DailyReviewProgress progress) => @<div class="daily-review-progress" role="img" aria-label="@Text.Progress(progress)" data-testid="daily-review-progress">
-        <div class="daily-review-stages">
+    private RenderFragment ProgressView(DailyReviewProgress progress) => @<div class="practice-progress" role="img" aria-label="@Text.Progress(progress)" data-testid="daily-review-progress">
+        <div class="practice-stages">
             @foreach (var (stage, fraction) in progress.Stages)
             {
                 <div class="progress"><div class="progress-bar" style="width: @(Math.Round(fraction * 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
             }
         </div>
-        <div class="daily-review-label">@Text.Progress(progress)</div>
+        <div class="practice-label">@Text.Progress(progress)</div>
     </div>;
 
-    private RenderFragment? HearButton => Audible is not { } audible ? null : @<button type="button" class="daily-review-circle" data-testid="daily-review-hear" disabled="@isRecording"
+    private RenderFragment? HearButton => Audible is not { } audible ? null : @<button type="button" class="practice-circle" data-testid="daily-review-hear" disabled="@isRecording"
             aria-label="@Text.Format("DailyReview_Hear", audible)" title="@Text.Format("DailyReview_Hear", audible)"
             aria-pressed="@(sound == Sound.Example ? "true" : "false")" @onclick="HearAsync">
         <i class="bi @(sound switch { Sound.Example => "bi-stop-fill", Sound.Loading => "bi-three-dots", _ => "bi-volume-up-fill" })" aria-hidden="true"></i>

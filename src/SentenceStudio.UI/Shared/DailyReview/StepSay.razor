@@ -3,13 +3,13 @@
 @using SentenceStudio.Services.DailyReview
 
 <div class="daily-review-recorder" data-testid="daily-review-recorder">
-    <button type="button" class="daily-review-circle daily-review-record" data-testid="daily-review-record" aria-label="@Label" disabled="@Busy" @onclick="OnRecord">
+    <button type="button" class="practice-circle daily-review-record" data-testid="daily-review-record" aria-label="@Label" disabled="@Busy" @onclick="OnRecord">
         <i class="bi @(IsRecording ? "bi-stop-fill" : "bi-mic-fill")" aria-hidden="true"></i>
     </button>
-    <div class="daily-review-text fw-semibold" aria-hidden="true">@Label</div>
+    <div class="practice-text fw-semibold" aria-hidden="true">@Label</div>
     @if (HasRecording && !IsRecording)
     {
-        <div class="daily-review-label">@Text["DailyReview_CompareBoth"]</div>
+        <div class="practice-label">@Text["DailyReview_CompareBoth"]</div>
         <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-play-both" aria-pressed="@(IsPlaying ? "true" : "false")" @onclick="OnPlayBoth">
             <i class="bi @(IsPlaying ? "bi-stop-fill" : "bi-play-fill") me-1" aria-hidden="true"></i>@Text["DailyReview_PlayBoth"]
         </button>

@@ -1,0 +1,70 @@
+@* An answer that is typed. A missed word stands over the right one, in the same columns, and the right one is typed
+   under them. The line is in the same place before and after a miss, so a phone's keyboard stays up. *@
+@using SentenceStudio.Services.DailyReview
+
+@{
+    IReadOnlyList<AnswerCell> right = Compared?.Correct ?? [.. AnswerComparison.Cells(Correct).Select(cell => new AnswerCell(cell, true))];
+    var squares = Compared?.FitsSquares ?? AnswerComparison.InSquares(Correct);
+}
+<div class="@(IsMissed ? "practice-compare" : null)" style="--count: @Math.Max(1, right.Count)">
+    @if (Compared is not null)
+    {
+        <div class="practice-row">
+            <span class="practice-label" aria-hidden="true">@Text["DailyReview_YouWrote"]</span>
+            <span class="practice-row-word">
+                <WordSquares Cells="Compared.Wrote" Squares="squares" Tone="SquareTone.Wrong" Language="@LanguageTag"
+                             Spoken="@Text.Format("DailyReview_YouWroteSpoken", Input)" TestId="@($"{TestId}-wrote")" />
+            </span>
+        </div>
+    }
+    @if (IsMissed)
+    {
+        <div class="practice-row">
+            <span class="practice-label" aria-hidden="true">@Text["DailyReview_CorrectAnswer"]</span>
+            <span class="practice-row-word">
+                <WordSquares Cells="right" Squares="squares" Tone="SquareTone.Right" Language="@LanguageTag"
+                             Spoken="@Text.Format("DailyReview_CorrectAnswerSpoken", Correct)" TestId="@($"{TestId}-correct")" />
+            </span>
+        </div>
+    }
+    <div class="@(IsMissed ? "practice-row" : null)">
+        @if (IsMissed)
+        {
+            <span class="practice-label">@Text["DailyReview_WriteIt"]</span>
+        }
+        <div class="@(IsMissed ? "practice-row-word" : null)">
+            @if (Types)
+            {
+                @ChildContent
+            }
+            else
+            {
+                <WordSquares Cells="[.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })]" Columns="right.Count" Squares="squares"
+                             Tone="SquareTone.Right" Spoken="@Text["DailyReview_Correct"]" Language="@LanguageTag" TestId="@($"{TestId}-answer")" />
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+
+    [Parameter] public bool IsMissed { get; set; }
+
+    /// <summary>What was written beside what is correct; null when nothing was written.</summary>
+    [Parameter] public AnswerComparison? Compared { get; set; }
+
+    [Parameter] public string Input { get; set; } = string.Empty;
+    [Parameter] public string Correct { get; set; } = string.Empty;
+
+    /// <summary>The line is on screen; otherwise the right answer was typed, and stands there.</summary>
+    [Parameter] public bool Types { get; set; }
+
+    /// <summary>The rows are "{TestId}-wrote", "-correct" and "-answer".</summary>
+    [Parameter, EditorRequired] public string TestId { get; set; } = string.Empty;
+
+    [Parameter] public string? LanguageTag { get; set; }
+
+    /// <summary>The line the answer is typed on.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

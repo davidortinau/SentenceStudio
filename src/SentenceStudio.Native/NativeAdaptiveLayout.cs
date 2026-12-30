@@ -1,7 +1,7 @@
 namespace SentenceStudio.Native;
 
-/// <summary>A Daily Review step: one column, two side by side, or one half on each side of a hinge.</summary>
-public enum NativeDailyReviewLayout { Column, SideBySide, Halves }
+/// <summary>A step of an activity: one column, two side by side, or one half on each side of a hinge.</summary>
+public enum NativeActivityLayout { Column, SideBySide, Halves }
 
 /// <summary>
 /// Platform-neutral adaptive layout rules shared by the iOS and Android heads.
@@ -163,42 +163,43 @@ public static class NativeAdaptiveLayout
     /// </summary>
     public static bool ReadingSplitsAtHinge(NativeWindowPosture window) => window.IsHalfOpen;
 
-    // ---- Daily Review and Conjugation ---------------------------------------------------------
+    // ---- A step of an activity --------------------------------------------------------------
 
     /// <summary>From this window width what is asked sits beside what is done about it.</summary>
-    public const double DailyReviewSideBySideWidth = 700;
+    public const double ActivitySideBySideWidth = 700;
 
-    /// <summary>The two side by side are at most this wide together; one column is at most <see cref="DailyReviewColumnWidth"/>.</summary>
-    public const double DailyReviewMaxWidth = 960;
+    /// <summary>The two side by side are at most this wide together; one column is at most <see cref="ActivityColumnWidth"/>.</summary>
+    public const double ActivityMaxWidth = 960;
 
-    public const double DailyReviewColumnWidth = 560;
+    public const double ActivityColumnWidth = 560;
 
     /// <summary>Above this text size half a window no longer holds a whole word of the prompt.</summary>
-    public const double DailyReviewSideBySideMaxTextScale = 1.6;
+    public const double ActivitySideBySideMaxTextScale = 1.6;
 
     /// <summary>
-    /// Where a Daily Review step's two groups go. A partly folded hinge comes first: held upright, the
-    /// window is narrower than two columns need, and at any text size nothing may sit on the hinge.
+    /// Where a step's two groups go, what is asked and what is done about it. A partly folded hinge
+    /// comes first: held upright, the window is narrower than two columns need, and at any text size
+    /// nothing may sit on the hinge.
     /// </summary>
-    public static NativeDailyReviewLayout DailyReviewLayout(NativeWindowPosture window, double textScale) =>
-        window.IsHalfOpen ? NativeDailyReviewLayout.Halves
-        : window.WidthDp >= DailyReviewSideBySideWidth && TextScale(textScale) <= DailyReviewSideBySideMaxTextScale
-            ? NativeDailyReviewLayout.SideBySide : NativeDailyReviewLayout.Column;
+    public static NativeActivityLayout ActivityLayout(NativeWindowPosture window, double textScale) =>
+        window.IsHalfOpen ? NativeActivityLayout.Halves
+        : window.WidthDp >= ActivitySideBySideWidth && TextScale(textScale) <= ActivitySideBySideMaxTextScale
+            ? NativeActivityLayout.SideBySide : NativeActivityLayout.Column;
 
     /// <summary>
     /// On a tabletop the keyboard covers the half that lies flat, so a step that is typed is whole
     /// in the half that stands up.
     /// </summary>
-    public static bool DailyReviewTypesAboveHinge(NativeWindowPosture window, bool types) => window.IsTabletop && types;
+    public static bool ActivityTypesAboveHinge(NativeWindowPosture window, bool types) => window.IsTabletop && types;
 
     /// <summary>A phone on its side.</summary>
-    public static bool DailyReviewIsShort(double heightDp, double textScale) => heightDp / TextScale(textScale) < 480;
+    public static bool ActivityIsShort(double heightDp, double textScale) => heightDp / TextScale(textScale) < 480;
 
     /// <summary>
     /// The app bar gives its room to a field that would otherwise have none over the keyboard;
     /// <paramref name="roomDp"/> is the page's height above it. Back is the system's meanwhile.
     /// </summary>
-    public static bool DailyReviewHidesBar(double roomDp, bool types) => types && roomDp < 280;
+    public static bool ActivityHidesBar(double roomDp, bool types) => types && roomDp < 280;
 
     // ---- Vocabulary on a wide page (iOS departures 61-65) -----------------------------------
 

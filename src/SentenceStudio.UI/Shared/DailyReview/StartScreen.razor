@@ -4,29 +4,29 @@
 
 <ChapterScreen>
     <Message>
-        <h2 class="daily-review-headline daily-review-focus @(Start.Title.Length > 34 ? "daily-review-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-start-title">@Start.Title</h2>
+        <h2 class="practice-headline practice-focus @(Start.Title.Length > 34 ? "practice-headline-long" : null)" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-start-title">@Start.Title</h2>
         @if (Start.Body is { Length: > 0 } body)
         {
-            <p class="daily-review-under" data-testid="daily-review-start-body">@body</p>
+            <p class="practice-under" data-testid="daily-review-start-body">@body</p>
         }
     </Message>
     <Foot>
-        <button type="button" class="btn daily-review-chapter-button" data-testid="daily-review-start" @onclick="OnStart">@Start.Button</button>
+        <button type="button" class="btn practice-chapter-button" data-testid="daily-review-start" @onclick="OnStart">@Start.Button</button>
     </Foot>
     <ChildContent>
         @for (var i = 0; i < Start.After.Length; i++)
         {
             var part = Start.After[i];
             <div class="daily-review-after" data-testid="@($"daily-review-after-{i}")">
-                <div class="daily-review-label">@part.Label</div>
+                <div class="practice-label">@part.Label</div>
                 <div class="daily-review-after-title">@part.Title</div>
                 @if (part.Body is { Length: > 0 } more)
                 {
-                    <div class="daily-review-label">@more</div>
+                    <div class="practice-label">@more</div>
                 }
             </div>
         }
-        <p class="daily-review-label mt-auto mb-0" data-testid="daily-review-no-score">@Text["DailyReview_NoScore"]</p>
+        <p class="practice-label mt-auto mb-0" data-testid="daily-review-no-score">@Text["DailyReview_NoScore"]</p>
     </ChildContent>
 </ChapterScreen>
 
