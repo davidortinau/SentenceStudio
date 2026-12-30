@@ -74,8 +74,11 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The message: large, and smaller for a longer one, so it does not push the button out.</summary>
     private ComposableNode DailyReviewMessage(string key, string value, bool two, AndroidVisualPalette palette)
     {
-        var text = DailyReviewSized(key, value, two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
-        text.Modifier = Modifier.TestTag(key).Semantics(semantics => semantics.Heading());
+        // Android breaks a line inside a Korean word; at this size its words stay whole.
+        var whole = string.Concat(value.Select((letter, i) => i > 0 && !char.IsWhiteSpace(letter) && !char.IsWhiteSpace(value[i - 1])
+            ? "\u2060" + letter : letter.ToString()));
+        var text = DailyReviewSized(key, whole, two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
+        text.Modifier = Modifier.TestTag(key).ClearAndSetSemantics(semantics => semantics.Heading().ContentDescription(value));
         return text;
     }
 
@@ -165,7 +168,7 @@ internal sealed partial class AndroidSliceShell
         List<ComposableNode> row =
         [
             DailyReviewBeside(Modifier.Weight(1f), 12,
-                SquaresOrText(id + ".word", word.Target, two ? 56 : 44, (two ? 0.5 : 0.45) * room.Width, SquareTone.Plain, word.Target, palette),
+                SquaresOrText(id + ".word", word.Target, two ? 56 : 44, (DailyReviewStacks ? 0.75 : two ? 0.5 : 0.45) * room.Width, SquareTone.Plain, word.Target, palette),
                 new Column(Arrangement.SpacedBy(2))
                 {
                     DailyReviewSized(id + ".meaning", word.Meaning, 19, palette.Text, FontWeight.SemiBold),

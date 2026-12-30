@@ -148,7 +148,7 @@ internal sealed partial class AndroidSliceShell
         var said = new List<ComposableNode>();
         // The choices show one language until one is taken; then each says what it was, which is where a mix-up shows.
         if (word is { Length: > 0 } && (asksWord || state.IsAnswered))
-            said.Add(SquaresOrText(id + ".word", word, two ? 56 : 44, room.Width * 0.5, tone, word, palette));
+            said.Add(SquaresOrText(id + ".word", word, two ? 56 : 44, room.Width * (DailyReviewStacks ? 0.8 : 0.5), tone, word, palette));
         if (!asksWord || state.IsAnswered)
             said.Add(DailyReviewSized(id + ".text", meaning ?? string.Empty, state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22,
                 palette.Text, FontWeight.SemiBold));

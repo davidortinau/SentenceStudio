@@ -152,6 +152,7 @@ internal sealed partial class AndroidSliceShell
         var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(correct);
         var flat = room.Height < FlatDailyReview;
         var stacked = !flat && DailyReviewStacks;
+        var bare = stacked && answer.MustRetype && room.Height < ShortDailyReview * scale;
         var labelWidth = stacked ? 0 : (int)(84 * Math.Max(1, scale));
         var width = room.Width - labelWidth - (stacked ? 0 : 12);
         // Two rows and the line under them stay in view over the keyboard, down to the smallest square.
@@ -175,6 +176,13 @@ internal sealed partial class AndroidSliceShell
             both.Add(Correct(SmallestSquare, across));
             lines.Add(both);
         }
+        else if (bare)
+        {
+            // Large text over the keyboard: the rows and the line need the room of their labels.
+            if (compared is not null)
+                lines.Add(Wrote(wanted, width));
+            lines.Add(Correct(wanted, width));
+        }
         else
         {
             if (compared is not null)
@@ -190,6 +198,8 @@ internal sealed partial class AndroidSliceShell
         ComposableNode Labelled(string name, string key, ComposableNode row)
         {
             var label = DailyReviewSmall($"{id}.{name}.label", DailyReviewWords[key], palette);
+            if (bare)
+                return row;
             if (stacked)
                 return new Column(Arrangement.SpacedBy(4)) { Modifier.FillMaxWidth().TestTag($"{id}.{name}.row"), label, row };
             return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
