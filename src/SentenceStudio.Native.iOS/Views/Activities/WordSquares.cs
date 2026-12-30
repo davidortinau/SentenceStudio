@@ -80,6 +80,9 @@ internal static class WordSquares
             var word = words[i];
             if (word.Parts.Length == 0)
                 continue;
+            // Parts wrap each on its own, so a word longer than the line is marked whole.
+            if (word.Parts.Length > 1 && Wide(word.Text) > width)
+                word = new([new(word.Text, true)]);
             var parts = word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part)).ToArray();
             var wide = Wide(word.Text) + word.Parts.Count(part => part.Differs) * 6;
             if (used > 0 && used + space + wide > width)

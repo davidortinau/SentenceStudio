@@ -134,7 +134,8 @@ public sealed class DailyReviewRunnerTests
         var corrected = Grade(100, "여행을 재미있어요", "여행은 참 즐거웠어요.") with { CorrectedSentence = "여행이 재미있어요" };
         DailyReviewSentenceGrade.From(corrected, "여행").Model.Should().Be("여행이 재미있어요", "the learner's own sentence, put right, comes before another one");
         DailyReviewSentenceGrade.From(corrected with { Accuracy = 90, CorrectedSentence = "여행을 재미있어요." }, "여행").Model.Should().BeNull("the grader changed nothing");
-        DailyReviewSentenceGrade.From(corrected with { UsageCorrect = false }, "여행").Model.Should().Be("여행이 재미있어요", "the example is the learner's own sentence too");
+        DailyReviewSentenceGrade.From(corrected with { UsageCorrect = false, TargetUsedForm = "여행을" }, "여행").Model.Should().Be("여행이 재미있어요", "the word itself was put right");
+        DailyReviewSentenceGrade.From(corrected with { UsageCorrect = false, TargetUsedForm = "여행" }, "여행").Model.Should().Be("여행은 참 즐거웠어요.", "the misuse is still in it");
         DailyReviewSentenceGrade.From(corrected with { UsageCorrect = false, CorrectedSentence = null }, "여행").Model.Should().Be("여행은 참 즐거웠어요.");
 
         text.Feedback(step with { Word = "부르다" }, new() { Verdict = DailyReviewVerdict.NotJudged, Unrecognized = true })!.Title

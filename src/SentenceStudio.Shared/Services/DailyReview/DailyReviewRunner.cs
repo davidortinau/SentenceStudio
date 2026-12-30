@@ -25,11 +25,19 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
         grade.GradeUnavailable ? Unavailable
             : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable with { Unrecognized = true } : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
             : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation),
-                Correction(grade) ?? (grade.UsageCorrect ? null : SentenceCorrection.Recommended(grade.Sentence, grade.RecommendedSentence)));
+                grade.UsageCorrect ? Correction(grade) : Example(grade));
 
     /// <summary>
-    /// What the sentence should have been; null when nothing is wrong with it. A
-    /// server that sends no corrected sentence still recommends one.
+    /// A sentence that uses the word rightly. The learner's own, put right, only when that changed the word:
+    /// a correction elsewhere in it leaves the misuse in.
+    /// </summary>
+    private static string? Example(VocabQuizSentenceGrade grade) =>
+        grade.TargetUsedForm is { Length: > 0 } used && Correction(grade) is { } corrected && !corrected.Contains(used, StringComparison.Ordinal)
+            ? corrected : SentenceCorrection.Recommended(grade.Sentence, grade.RecommendedSentence);
+
+    /// <summary>
+    /// What the sentence should have been; null when nothing is wrong with it. A server that sends no
+    /// corrected sentence still recommends one.
     /// </summary>
     private static string? Correction(VocabQuizSentenceGrade grade) =>
         SentenceCorrection.Of(grade.Sentence, grade.CorrectedSentence, null) is { Compared: not null } correction

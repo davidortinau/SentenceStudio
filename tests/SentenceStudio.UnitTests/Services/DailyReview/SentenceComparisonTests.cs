@@ -36,6 +36,9 @@ public sealed class SentenceComparisonTests
     // Several, each its own place.
     [InlineData("어제 친구을 만나서 밥이 먹었어요", "어제 친구를 만나서 밥을 먹었어요", "어제 친구[을] 만나서 밥[이] 먹었어요", "어제 친구[를] 만나서 밥[을] 먹었어요", 2)]
     [InlineData("Ich gehe mit der Hund spazieren.", "Ich gehe mit dem Hund spazieren.", "Ich gehe mit de[r] Hund spazieren.", "Ich gehe mit de[m] Hund spazieren.", 1)]
+    // A German capital counts, but not the one at the start.
+    [InlineData("ich habe einen hund", "Ich habe einen Hund.", "ich habe einen [h]und", "Ich habe einen [H]und.", 1)]
+    [InlineData("本を読みます", "本を読みます。", "本を読みます", "本を読みます。", 0)]
     public void OnlyWhatChangedIsMarked(string wrote, string correct, string wroteRow, string correctRow, int places)
     {
         var compared = SentenceComparison.Of(wrote, correct);
@@ -66,6 +69,8 @@ public sealed class SentenceComparisonTests
     [InlineData(null)]
     [InlineData(" ")]
     [InlineData("주말마다 가까운 산에 올라가서 사진을 찍습니다")]
+    [InlineData("저는 토요일에 등산하고 사진을 찍어요 (particle added)")]
+    [InlineData("저는 토요일에 등산하고 사진을 찍어요 / 저는 토요일에 등산해요")]
     public void ACorrectionThatIsMissing_OrIsAnotherSentence_IsOnlyASuggestion(string? corrected)
     {
         var correction = SentenceCorrection.Of("저는 토요일에 등산하고 사진 찍어요", corrected, "저는 토요일에 등산하면서 사진을 찍어요.");
@@ -73,6 +78,15 @@ public sealed class SentenceComparisonTests
         (correction.Compared, correction.Corrected, correction.NeedsChange, correction.Suggested).Should()
             .Be((null, null, false, "저는 토요일에 등산하면서 사진을 찍어요."));
     }
+
+    [Theory]
+    [InlineData("저는학교에가요", "저는 학교에 가요", true)]
+    [InlineData("춥어요", "추워요", true)]
+    [InlineData("저는 weekend에 hiking을 했어요", "저는 주말에 등산을 했어요", true)]
+    [InlineData("土曜日に山に登ります", "土曜日は山に登ります", true)]
+    [InlineData("土曜日に山に登ります", "週末はよく友達と写真を撮ります", false)]
+    public void SpacesAndShortSentencesAreStillCorrections(string wrote, string corrected, bool usable) =>
+        SentenceCorrection.Of(wrote, corrected, null).NeedsChange.Should().Be(usable);
 
     [Theory]
     [InlineData("남자가 개와 산책하고 있어요 (more idiomatic)", null)]

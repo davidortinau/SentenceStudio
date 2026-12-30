@@ -95,7 +95,8 @@ internal sealed partial class AndroidSliceShell
         {
             if (words[i].Parts.Length == 0)
                 continue;
-            var word = new Row { Modifier.Padding(end: (int)(dp * 0.28), bottom: 4) };
+            // Not a row, where a word longer than the line would leave no room for a part marked at its end.
+            var word = new FlowRow { Modifier.Padding(end: (int)(dp * 0.28), bottom: 4) };
             for (var at = 0; at < words[i].Parts.Length; at++)
                 word.Add(Boxed($"{key}.{i}.{at}", words[i].Parts[at].Text, dp, words[i].Parts[at].Differs, tone, dashed: false, palette));
             flow.Add(word);

@@ -25,24 +25,22 @@ public sealed record SentenceCorrection(SentenceComparison? Compared, string? Co
         recommended = Recommended(wrote, recommended);
         if (SentenceComparison.Of(wrote, recommended).Places == 0)
             recommended = null;
-        if (string.IsNullOrWhiteSpace(corrected))
-            return new(null, null, recommended, null);
-        var compared = SentenceComparison.Of(wrote, corrected);
-        // Most of the words are others, so it is another sentence. In a short one two may have to change.
-        if (compared.NewWords > Math.Max(2, compared.Wrote.Length / 2))
+        if (string.IsNullOrWhiteSpace(corrected) || corrected.Contains(" / ") && !wrote.Contains(" / ") || HasNote(wrote, corrected)
+            || SentenceComparison.Of(wrote, corrected) is not { IsAnother: false } compared)
             return new(null, null, recommended, null);
         return new(compared, corrected.Trim(), null, compared.Places == 0 ? recommended : null);
     }
 
     /// <summary>
     /// The one sentence of a recommendation. The grader may offer several ("A / B"): the nearest to what the
-    /// learner wrote. One with a note in it, or in the learner's own language, is nothing to learn from.
+    /// learner wrote.
     /// </summary>
-    public static string? Recommended(string wrote, string? recommended)
-    {
-        var plainKorean = wrote.Any(DailyReviewSentenceGrade.IsHangul) && !wrote.Any(char.IsAsciiLetter);
-        return (recommended ?? string.Empty).Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(sentence => !sentence.Contains('(') && !(plainKorean && sentence.Any(char.IsAsciiLetter)))
+    public static string? Recommended(string wrote, string? recommended) =>
+        (recommended ?? string.Empty).Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(sentence => !HasNote(wrote, sentence))
             .MinBy(sentence => AnswerComparison.OfSentences(wrote, sentence).Differences);
-    }
+
+    /// <summary>A note beside the sentence, or a sentence in the learner's own language, is nothing to learn from.</summary>
+    private static bool HasNote(string wrote, string sentence) => sentence.Contains('(') && !wrote.Contains('(')
+        || wrote.Any(DailyReviewSentenceGrade.IsHangul) && !wrote.Any(char.IsAsciiLetter) && sentence.Any(char.IsAsciiLetter);
 }

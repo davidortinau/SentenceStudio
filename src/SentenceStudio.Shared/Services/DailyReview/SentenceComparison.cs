@@ -14,8 +14,8 @@ public sealed record SentenceWord(ImmutableArray<AnswerCell> Parts)
 /// corrects is marked by this.
 /// </summary>
 /// <param name="Places">How many separate places are marked. Whole words that changed side by side are one.</param>
-/// <param name="NewWords">How many words are another word altogether, or are only in one of the two.</param>
-public sealed record SentenceComparison(ImmutableArray<SentenceWord> Wrote, ImmutableArray<SentenceWord> Correct, int Places, int NewWords)
+/// <param name="IsAnother">Most of it differs, so it is not the learner's sentence put right but another one.</param>
+public sealed record SentenceComparison(ImmutableArray<SentenceWord> Wrote, ImmutableArray<SentenceWord> Correct, int Places, bool IsAnother)
 {
     public static SentenceComparison Of(string? wrote, string? correct)
     {
@@ -26,7 +26,7 @@ public sealed record SentenceComparison(ImmutableArray<SentenceWord> Wrote, Immu
         foreach (var (from, to) in words.Wrote.Zip(words.Correct))
         {
             var (wroteWord, correctWord) = (AnswerComparison.Bare(from.Text), AnswerComparison.Bare(to.Text));
-            var inside = from.Differs && from.Text.Length > 0 && to.Text.Length > 0 ? AnswerComparison.Of(wroteWord, correctWord) : null;
+            var inside = from.Differs && from.Text.Length > 0 && to.Text.Length > 0 ? AnswerComparison.Of(wroteWord, correctWord, StringComparison.Ordinal) : null;
             // Marks all over a word are harder to read than a marked word.
             if (inside is not null && inside.Differences * 2 > Math.Max(Length(inside.Wrote), Length(inside.Correct)))
                 inside = null;
@@ -40,10 +40,14 @@ public sealed record SentenceComparison(ImmutableArray<SentenceWord> Wrote, Immu
             left.Add(Word(wroteParts, from.Text[wroteWord.Length..]));
             right.Add(Word(correctParts, to.Text[correctWord.Length..]));
         }
-        // Words written together or apart are one thing to change, however many marks that takes.
-        if (places > 1 && Joined(words.Wrote) == Joined(words.Correct))
-            places = 1;
-        return new([.. left], [.. right], places, newWords);
+        // Without its spaces: words written together or apart are one thing to change, however many marks that takes.
+        var letters = AnswerComparison.Of(Joined(words.Wrote), Joined(words.Correct));
+        if (letters.Differences == 0)
+            places = Math.Min(places, 1);
+        // In a short sentence two words may have to change. One written without spaces is a single word, however long.
+        var another = letters.Differences * 2 > letters.Correct.Length
+            && (newWords > Math.Max(2, left.Count / 2) || left.Count == 1 && letters.Correct.Length > AnswerComparison.MostSquares);
+        return new([.. left], [.. right], places, another);
 
         static string Joined(ImmutableArray<AnswerCell> cells) => string.Concat(cells.Select(cell => AnswerComparison.Bare(cell.Text)));
     }
