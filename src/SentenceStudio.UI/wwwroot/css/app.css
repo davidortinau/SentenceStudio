@@ -5307,6 +5307,9 @@ button.daily-review-option:hover {
     .daily-review-step { gap: 0.375rem; }
     .daily-review-middle { padding-block: 0.25rem; }
     .daily-review-progress .daily-review-label { display: none; }
+    .daily-review-asked-lines:has(.daily-review-question) { flex-flow: row wrap; align-items: baseline; column-gap: 0.5rem; }
+    /* The rule goes before what the marked squares show already. */
+    .daily-review-difference:has(+ .daily-review-reason) { display: none; }
     .daily-review-compare { gap: 0.25rem; }
     .daily-review .page-header { margin-bottom: 0; }
 }

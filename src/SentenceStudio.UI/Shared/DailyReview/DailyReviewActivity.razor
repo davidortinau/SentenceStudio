@@ -216,9 +216,10 @@
             </button>
             return;
         }
-        if (CanSwap)
+        RenderFragment different = @<button type="button" class="btn btn-ss-secondary" data-testid="daily-review-different-word" @onclick="() => isSwapping = true">@Localize["DailyReview_DifferentWord"]</button>;
+        if (CanSwap && !Types)
         {
-            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-different-word" @onclick="() => isSwapping = true">@Localize["DailyReview_DifferentWord"]</button>
+            @different
         }
         if (!IsAnswered)
         {
@@ -244,6 +245,11 @@
                 }
                 @Localize[isGrading ? "DailyReview_Grading" : "DailyReview_Check"]
             </button>
+            // With too few words to choose from, the new word's first question is a typed one.
+            if (CanSwap)
+            {
+                @different
+            }
         }
     };
 }

@@ -418,6 +418,23 @@ public sealed class DailyReviewPageTests
     }
 
     [Fact]
+    public async Task WithTooFewWordsForChoices_TheFirstQuestionIsTyped_AndTheWordCanStillBeAnother()
+    {
+        await using var fixture = await CreateAsync(returning: false, fewWords: true);
+        var (id, page) = await OpenAsync(fixture);
+        await ClickAsync(fixture, id, "daily-review-start");
+        (Runner(page).Session!.Current!.Word, Has(fixture, id, "daily-review-input")).Should().Be(("듣다", true));
+
+        await ClickAsync(fixture, id, "daily-review-different-word");
+        Has(fixture, id, "daily-review-input").Should().BeFalse();
+        await ClickAsync(fixture, id, "daily-review-word-0");
+
+        (Runner(page).Session!.Current!.Word, Has(fixture, id, "daily-review-input")).Should().Be(("읽다", true));
+        await TypeAsync(fixture, id, Runner(page).Session!.Current!.Answers[0]);
+        Has(fixture, id, "daily-review-different-word").Should().BeFalse("it is answered now");
+    }
+
+    [Fact]
     public async Task ASessionBegunBefore_IsGoneOnWithFromAStartOfItsOwn_WithWhatWasTyped()
     {
         await using var fixture = await CreateAsync();
@@ -429,6 +446,7 @@ public sealed class DailyReviewPageTests
         var (again, _) = await OpenAsync(fixture);
 
         Shows(fixture, again, Text["DailyReview_ResumeTitle"]);
+        Shows(fixture, again, Text["DailyReview_StillToDo"]);
         Shows(fixture, again, Format("DailyReview_LeftReturning", 2));
         Shows(fixture, again, Text["DailyReview_LeftNew"]);
         Has(fixture, again, "daily-review-input").Should().BeFalse();
@@ -626,7 +644,7 @@ public sealed class DailyReviewPageTests
 
     // ---- Fixture -------------------------------------------------------------------------------
 
-    private async Task<ActivityPageFixture> CreateAsync(bool returning = true)
+    private async Task<ActivityPageFixture> CreateAsync(bool returning = true, bool fewWords = false)
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
@@ -639,7 +657,7 @@ public sealed class DailyReviewPageTests
             services.AddSingleton<IVoiceRecorder>(_recorder);
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(_saves));
         });
-        var (_, words) = await fixture.SeedResourceAsync(Owner,
+        var (_, words) = fewWords ? await fixture.SeedResourceAsync(Owner, ("듣다", "to listen"), ("읽다", "to read")) : await fixture.SeedResourceAsync(Owner,
             ("듣다", "to listen"), ("익숙하다", "to be used to"), ("날씨", "weather"), ("바쁘다", "to be busy"), ("돕다", "to help"),
             ("읽다", "to read"), ("이기다", "to win"), ("만들다", "to make"), ("빌리다", "to borrow"), ("약속", "promise"));
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -657,7 +675,7 @@ public sealed class DailyReviewPageTests
         });
         await db.SaveChangesAsync();
         await MissAsync(db, words[0].Id, now.Date.AddDays(-1).AddHours(12), 2);
-        await MissAsync(db, words[5].Id, now.Date.AddDays(-1).AddHours(12), 1);
+        await MissAsync(db, words.Single(word => word.TargetLanguageTerm == "읽다").Id, now.Date.AddDays(-1).AddHours(12), 1);
         if (returning)
             foreach (var word in words.Skip(1).Take(2))
                 db.DailyReviewWords.Add(new DailyReviewWord

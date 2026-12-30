@@ -61,7 +61,9 @@ public sealed partial class DailyReviewActivity
             if (Gone())
                 return;
             note = written ?? string.Empty;
-            LogUnsaved();
+            StateHasChanged();
+            // Kept under the gate, where nothing else is saving.
+            await RunAsync(null, current => current.KeepNoteAsync(made, written, CancellationToken.None));
         }
         catch (OperationCanceledException) when (leaving)
         {

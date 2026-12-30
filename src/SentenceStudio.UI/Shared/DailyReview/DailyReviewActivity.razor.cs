@@ -570,12 +570,13 @@ public sealed partial class DailyReviewActivity
         var target = phase != Phase.Ready ? null
             : IsAtStart ? "start"
             : State.Finished ? $"finish|{finish is not null}"
+            : isSwapping ? $"{Step!.Id}|swap"
             : Types ? $"{Step!.Id}|field"
-            : IsAnswered ? $"{Step!.Id}|next" : $"{Step!.Id}|{isSwapping}";
+            : IsAnswered ? $"{Step!.Id}|next" : Step!.Id;
         if (target == focusedFor || leaving)
             return;
         focusedFor = target;
-        if (target is null || !IsAtStart && Types)
+        if (target is null || !IsAtStart && Types && !isSwapping)
             return;
         try
         {

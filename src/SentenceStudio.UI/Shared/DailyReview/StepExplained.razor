@@ -41,11 +41,11 @@ else if (Step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm
     <div data-testid="daily-review-feedback">
         @if (Text.Difference(compared) is { } difference)
         {
-            <div class="daily-review-text fw-semibold">@difference</div>
+            <div class="daily-review-text daily-review-difference fw-semibold">@difference</div>
         }
         @if (Text.Reason(Step, compared) is { } reason)
         {
-            <div class="daily-review-text" data-testid="daily-review-reason">@reason</div>
+            <div class="daily-review-text daily-review-reason" data-testid="daily-review-reason">@reason</div>
         }
     </div>
 }
