@@ -130,14 +130,9 @@ public sealed class AndroidDailyReviewContractTests
     public void EveryControlHasTheSharedAutomationId()
     {
         var screen = string.Concat(new[] { Layout, Typed, Shown, Chapters }.Select(Source));
-        // The design revision took these off the screen: the returning words' card, the pick's, and playing the recording alone.
-        string[] gone = [nameof(NativeDailyReviewAccess.Returning), nameof(NativeDailyReviewAccess.Pick), nameof(NativeDailyReviewAccess.PlayMine)];
         foreach (var field in typeof(NativeDailyReviewAccess).GetFields(BindingFlags.Public | BindingFlags.Static)
                      .Where(field => !field.Name.StartsWith("Quick", StringComparison.Ordinal)))
-            if (gone.Contains(field.Name))
-                Assert.DoesNotMatch($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
-            else
-                Assert.Matches($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
+            Assert.Matches($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
     }
 
     private static string Root => typeof(AndroidDailyReviewContractTests).Assembly

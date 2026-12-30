@@ -16,8 +16,6 @@ public static class NativeDailyReviewAccess
     public const string Progress = "native.daily-review.progress";
     public const string Title = "native.daily-review.title";
     public const string Start = "native.daily-review.start";
-    public const string Returning = "native.daily-review.returning";
-    public const string Pick = "native.daily-review.pick";
     public const string Different = "native.daily-review.pick.different";
     /// <summary>Words that can be the pick or be added are "native.daily-review.word.{index}".</summary>
     public const string Word = "native.daily-review.word";
@@ -36,7 +34,6 @@ public static class NativeDailyReviewAccess
     public const string Next = "native.daily-review.next";
     public const string Feedback = "native.daily-review.feedback";
     public const string Record = "native.daily-review.record";
-    public const string PlayMine = "native.daily-review.play-mine";
     public const string Finish = "native.daily-review.finish";
     /// <summary>The finish screen's words are "native.daily-review.finish.word.{index}".</summary>
     public const string FinishWord = "native.daily-review.finish.word";

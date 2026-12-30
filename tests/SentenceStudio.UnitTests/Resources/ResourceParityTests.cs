@@ -189,7 +189,6 @@ public class ResourceParityTests
         ("DailyReview_Stage", typeof(SentenceStudio.Services.DailyReview.DailyReviewStage)),
         ("DailyReview_Form", typeof(SentenceStudio.Services.DailyReview.KoreanForm)),
         ("DailyReview_Change", typeof(SentenceStudio.Services.DailyReview.KoreanStemClass)),
-        ("DailyReview_Note", typeof(SentenceStudio.Services.DailyReview.DailyReviewOutcomeKind)),
     };
 
     /// <summary>

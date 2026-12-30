@@ -185,14 +185,6 @@ public sealed class NativeAdaptiveLayoutTests
         Assert.False(NativeAdaptiveLayout.DailyReviewTypesAboveHinge(tabletop with { Fold = NativeFoldState.Flat }, types: true));
     }
 
-    [Theory]
-    [InlineData(915, 1, true, false)]
-    [InlineData(780, 1, true, true)]
-    [InlineData(915, 1.3, true, true)]
-    [InlineData(780, 1, false, false)]
-    public void DailyReview_ShrinksThePromptOnlyWhileTypingOnAShortScreen(double height, double scale, bool types, bool tight) =>
-        Assert.Equal(tight, NativeAdaptiveLayout.DailyReviewIsTight(height, scale, types));
-
     [Fact]
     public void DailyReview_OnAPhoneOnItsSide_TheFieldComesBeforeTheBar()
     {

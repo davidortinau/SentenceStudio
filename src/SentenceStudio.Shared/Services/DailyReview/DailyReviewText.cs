@@ -6,9 +6,6 @@ namespace SentenceStudio.Services.DailyReview;
 /// <summary>Feedback on an answer: a line, what follows it, whether it is good news, and a sentence to learn from.</summary>
 public sealed record DailyReviewFeedback(string Title, string? Body, bool IsRight, string? Example = null);
 
-/// <summary>Words under one "Back tomorrow" heading of the finish screen.</summary>
-public sealed record DailyReviewReturnGroup(string Title, ImmutableArray<(string Word, string Meaning, string Note)> Words);
-
 /// <summary>
 /// What Daily Review and Conjugation say, the same on every client. Built with a client's own
 /// lookup of a text key. Nothing here names a returning word before it is recalled.
@@ -94,9 +91,6 @@ public sealed class DailyReviewText(Func<string, string> text)
         state.Given.Any(given => given.WordId == wordId && given is { Verdict: DailyReviewVerdict.Wrong, Kind: DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.MeaningForm })
             ? this["DailyReview_NewReturnsForms"] : this["DailyReview_NewReturns"];
 
-    /// <summary>The start screen's heading for the pick: it says it comes second when words come back first.</summary>
-    public string PickTitle(DailyReviewState state) => this[state.ReturningCount > 0 ? "DailyReview_PickThen" : "DailyReview_PickTitle"];
-
     public string Stage(DailyReviewStage stage) => this["DailyReview_Stage" + stage];
 
     /// <summary>"Returning, 1 of 3"; the one new word has no count.</summary>
@@ -169,7 +163,8 @@ public sealed class DailyReviewText(Func<string, string> text)
     }
 
     /// <summary>
-    /// The rule behind a missed form. Null when the form keeps the stem as it is, and when the stem
+    /// The rule behind a missed form. Where the stem does not change and the learner
+    /// changed it, that. Null when it was kept, and when a changed stem
     /// was typed right, because the rule then explains something else than the mistake.
     /// </summary>
     public string? Reason(DailyReviewStep step, AnswerComparison? compared)
@@ -178,7 +173,9 @@ public sealed class DailyReviewText(Func<string, string> text)
             return null;
         var stem = step.Word[..^1];
         if (stemClass == KoreanStemClass.RieulDrops ? step.Form != KoreanForm.If : step.Answers[0].StartsWith(stem, StringComparison.Ordinal))
-            return null;
+            // Changed where it does not change: 불러면 for 부르면.
+            return stemClass != KoreanStemClass.RieulDrops && step.Ending is { } ending && compared?.Correct.Take(stem.Length).Any(cell => cell.Differs) == true
+                ? Format("DailyReview_StemKept", stem, ending) : null;
         // ㅂ turns into a syllable of its own past the stem (추워요), and ㄹ takes no 으 there (만들면).
         var changes = stem.Length + (stemClass is KoreanStemClass.Bieup or KoreanStemClass.RieulDrops ? 1 : 0);
         return compared is null || compared.Correct.Take(changes).Any(cell => cell.Differs) ? WhatChanged(step) : null;
@@ -220,23 +217,5 @@ public sealed class DailyReviewText(Func<string, string> text)
         };
 
         string? Example(string key) => answer.Model is { Length: > 0 } model ? Format(key, model) : null;
-    }
-
-    /// <summary>The finish screen's words by when they come back, soonest first.</summary>
-    public ImmutableArray<DailyReviewReturnGroup> Returns(DailyReviewState state)
-    {
-        var today = DailyReviewRules.ParseDay(state.Day) ?? default;
-        return
-        [
-            .. state.Outcomes.GroupBy(outcome => DailyReviewRules.ParseDay(outcome.NextVisitOn) is { } day ? day.DayNumber - today.DayNumber : int.MaxValue)
-                .OrderBy(group => group.Key)
-                .Select(group => new DailyReviewReturnGroup(group.Key switch
-                {
-                    1 => this["DailyReview_WhenTomorrow"],
-                    7 => this["DailyReview_WhenWeek"],
-                    int.MaxValue => this["DailyReview_WhenDone"],
-                    var days => Format("DailyReview_WhenDays", days),
-                }, [.. group.Select(outcome => (outcome.Target, outcome.Meaning, this["DailyReview_Note" + outcome.Kind]))])),
-        ];
     }
 }

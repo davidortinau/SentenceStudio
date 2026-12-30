@@ -30,6 +30,9 @@ internal sealed partial class AppController
     // A quiz taken up again counts the turns of earlier visits too.
     private void NoteQuiz(NativeQuizState state)
     {
+        // A quiz taken up again counts the turns of earlier visits too, and says none while it opens.
+        if (state.Phase is not (NativePhase.Ready or NativePhase.Feedback or NativePhase.Summary))
+            return;
         _turnsBefore = Math.Min(_turnsBefore ?? state.TotalTurns, state.TotalTurns);
         NotePractice(state.TotalTurns > _turnsBefore, state.Phase == NativePhase.Summary);
     }

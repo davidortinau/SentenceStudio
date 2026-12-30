@@ -123,12 +123,12 @@ public class ResourcePrefixedUnreadKeyTests
             yield return $"VocabWordEdit_{status}";
         }
 
-        // DailyReviewText in src/SentenceStudio.Shared/Services/DailyReview: a stage, a form, a stem
-        // change and an outcome by name, and Count, which adds "One" to a counted text's key.
+        // DailyReviewText in src/SentenceStudio.Shared/Services/DailyReview: a stage, a form and a
+        // stem change by name, and Count, which adds "One" to a counted text's key.
         foreach (var (prefix, members) in new[]
                  {
                      ("DailyReview_Stage", Enum.GetNames<DailyReviewStage>()), ("DailyReview_Form", Enum.GetNames<KoreanForm>()),
-                     ("DailyReview_Change", Enum.GetNames<KoreanStemClass>()), ("DailyReview_Note", Enum.GetNames<DailyReviewOutcomeKind>()),
+                     ("DailyReview_Change", Enum.GetNames<KoreanStemClass>()),
                  })
             foreach (var member in members)
                 yield return prefix + member;

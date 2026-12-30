@@ -176,9 +176,6 @@ public static class NativeAdaptiveLayout
     /// <summary>Above this text size half a window no longer holds a whole word of the prompt.</summary>
     public const double DailyReviewSideBySideMaxTextScale = 1.6;
 
-    /// <summary>Under this text-scaled height the prompt is smaller while a field is up, so it, the field and Check stay over the keyboard.</summary>
-    public const double DailyReviewTightHeight = 800;
-
     /// <summary>
     /// Where a Daily Review step's two groups go. A partly folded hinge comes first: held upright, the
     /// window is narrower than two columns need, and at any text size nothing may sit on the hinge.
@@ -193,9 +190,6 @@ public static class NativeAdaptiveLayout
     /// in the half that stands up.
     /// </summary>
     public static bool DailyReviewTypesAboveHinge(NativeWindowPosture window, bool types) => window.IsTabletop && types;
-
-    public static bool DailyReviewIsTight(double heightDp, double textScale, bool types) =>
-        types && heightDp / TextScale(textScale) < DailyReviewTightHeight;
 
     /// <summary>A phone on its side.</summary>
     public static bool DailyReviewIsShort(double heightDp, double textScale) => heightDp / TextScale(textScale) < 480;

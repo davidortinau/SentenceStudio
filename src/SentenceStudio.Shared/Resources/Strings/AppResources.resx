@@ -8945,29 +8945,14 @@ For example: {0} ...</value>
   <data name="DailyReview_NotToday" xml:space="preserve">
     <value>Not today</value>
   </data>
-  <data name="DailyReview_ComingBack" xml:space="preserve">
-    <value>First: {0} returning words</value>
-  </data>
   <data name="DailyReview_ComingBackOne" xml:space="preserve">
     <value>First: 1 returning word</value>
-  </data>
-  <data name="DailyReview_ComingBackBody" xml:space="preserve">
-    <value>You missed these before, worked on them, and they are due again. They stay hidden here because recalling them comes first.</value>
   </data>
   <data name="DailyReview_NoScore" xml:space="preserve">
     <value>Practice here never changes a word's score.</value>
   </data>
-  <data name="DailyReview_PickTitle" xml:space="preserve">
-    <value>1 word to work on</value>
-  </data>
-  <data name="DailyReview_PickWhy" xml:space="preserve">
-    <value>You missed it {0} times in your last plan.</value>
-  </data>
   <data name="DailyReview_PickWhyOne" xml:space="preserve">
     <value>You missed it once in your last plan.</value>
-  </data>
-  <data name="DailyReview_ChooseDifferent" xml:space="preserve">
-    <value>Choose a different word</value>
   </data>
   <data name="DailyReview_Missed" xml:space="preserve">
     <value>Missed {0} times</value>
@@ -9050,9 +9035,6 @@ For example: {0} ...</value>
   <data name="DailyReview_OfferBodyReturning" xml:space="preserve">
     <value>A short mix of every word finishes today.</value>
   </data>
-  <data name="DailyReview_OfferMore" xml:space="preserve">
-    <value>Have more time? Add a word, about 5 minutes each.</value>
-  </data>
   <data name="DailyReview_Add" xml:space="preserve">
     <value>Add</value>
   </data>
@@ -9082,9 +9064,6 @@ For example: {0} ...</value>
   </data>
   <data name="DailyReview_DontKnow" xml:space="preserve">
     <value>I don't know</value>
-  </data>
-  <data name="DailyReview_CantSpeak" xml:space="preserve">
-    <value>I can't speak right now</value>
   </data>
   <data name="DailyReview_Correct" xml:space="preserve">
     <value>Correct</value>
@@ -9167,12 +9146,6 @@ For example: {0} ...</value>
   <data name="DailyReview_ChangeHieut" xml:space="preserve">
     <value>The ㅎ at the end of {0} drops when the ending starts with a vowel, and 아/어 becomes ㅐ.</value>
   </data>
-  <data name="DailyReview_StemChanges" xml:space="preserve">
-    <value>The stem changes</value>
-  </data>
-  <data name="DailyReview_StemStays" xml:space="preserve">
-    <value>The stem stays</value>
-  </data>
   <data name="DailyReview_FormPolitePresent" xml:space="preserve">
     <value>polite, now</value>
   </data>
@@ -9215,12 +9188,6 @@ For example: {0} ...</value>
   <data name="DailyReview_TapToRecordAgain" xml:space="preserve">
     <value>Tap to record again</value>
   </data>
-  <data name="DailyReview_PlayExample" xml:space="preserve">
-    <value>Play the example</value>
-  </data>
-  <data name="DailyReview_PlayMine" xml:space="preserve">
-    <value>Play mine</value>
-  </data>
   <data name="DailyReview_SpeakingNotGraded" xml:space="preserve">
     <value>Compare the two yourself. Speaking isn't graded.</value>
   </data>
@@ -9239,50 +9206,8 @@ For example: {0} ...</value>
   <data name="DailyReview_Hear" xml:space="preserve">
     <value>Play {0}</value>
   </data>
-  <data name="DailyReview_FinishTitle" xml:space="preserve">
-    <value>Done for today</value>
-  </data>
-  <data name="DailyReview_FinishBody" xml:space="preserve">
-    <value>You practiced {0} words. Today counts toward your streak.</value>
-  </data>
   <data name="DailyReview_FinishBodyOne" xml:space="preserve">
     <value>You practiced 1 word. Today counts toward your streak.</value>
-  </data>
-  <data name="DailyReview_FinishFoot" xml:space="preserve">
-    <value>Once a word's return visits are done, the Vocabulary Quiz tests it for its score.</value>
-  </data>
-  <data name="DailyReview_QuickFinishBody" xml:space="preserve">
-    <value>The full practice comes tomorrow, after a night of sleep.</value>
-  </data>
-  <data name="DailyReview_QuickFinishFoot" xml:space="preserve">
-    <value>This pass didn't change any word's score.</value>
-  </data>
-  <data name="DailyReview_WhenTomorrow" xml:space="preserve">
-    <value>Back tomorrow</value>
-  </data>
-  <data name="DailyReview_WhenDays" xml:space="preserve">
-    <value>Back in {0} days</value>
-  </data>
-  <data name="DailyReview_WhenWeek" xml:space="preserve">
-    <value>Back in a week</value>
-  </data>
-  <data name="DailyReview_WhenDone" xml:space="preserve">
-    <value>Back in the Vocabulary Quiz</value>
-  </data>
-  <data name="DailyReview_NoteNewPick" xml:space="preserve">
-    <value>New today</value>
-  </data>
-  <data name="DailyReview_NoteExtraVisit" xml:space="preserve">
-    <value>One extra visit</value>
-  </data>
-  <data name="DailyReview_NoteNextVisit" xml:space="preserve">
-    <value>Next visit</value>
-  </data>
-  <data name="DailyReview_NoteLastVisit" xml:space="preserve">
-    <value>Last visit</value>
-  </data>
-  <data name="DailyReview_NoteDone" xml:space="preserve">
-    <value>Finished</value>
   </data>
   <data name="DailyReview_LoadFailed" xml:space="preserve">
     <value>Daily Review could not be opened. Try again.</value>
@@ -9299,9 +9224,6 @@ For example: {0} ...</value>
   <data name="Conjugation_EmptyBody" xml:space="preserve">
     <value>Add Korean verbs or adjectives to your words, and their forms are practiced here.</value>
   </data>
-  <data name="Conjugation_FinishBody" xml:space="preserve">
-    <value>You practiced the forms of {0} words.</value>
-  </data>
   <data name="Conjugation_FinishBodyOne" xml:space="preserve">
     <value>You practiced the forms of 1 word.</value>
   </data>
@@ -9310,21 +9232,6 @@ For example: {0} ...</value>
   </data>
   <data name="Study_ExtraStepSpoken" xml:space="preserve">
     <value>step {0}, past your study time</value>
-  </data>
-  <data name="Study_UpgradeTitle" xml:space="preserve">
-    <value>Room for {0}?</value>
-  </data>
-  <data name="Study_UpgradeBody" xml:space="preserve">
-    <value>It doesn't fit in {0} minutes. Do it anyway, or study {1} minutes a day to plan it.</value>
-  </data>
-  <data name="Study_UpgradeAction" xml:space="preserve">
-    <value>Study {0} minutes a day</value>
-  </data>
-  <data name="DailyReview_PickThen" xml:space="preserve">
-    <value>Then: 1 new word to work on</value>
-  </data>
-  <data name="DailyReview_LastMix" xml:space="preserve">
-    <value>Last: a short mix of every word</value>
   </data>
   <data name="DailyReview_ReturningFrom" xml:space="preserve">
     <value>You worked on it on {1}, {0}.</value>
@@ -9653,5 +9560,8 @@ For example: {0} ...</value>
   </data>
   <data name="DailyReview_TryUsingNow" xml:space="preserve">
     <value>Use {0} in one more sentence of your own today.</value>
+  </data>
+  <data name="DailyReview_StemKept" xml:space="preserve">
+    <value>{0} stays as it is before {1}.</value>
   </data>
 </root>

@@ -672,7 +672,7 @@ public sealed class StudyBoardTests
             $"{Text["Activity_Writing"]}, {string.Format(Text["Study_ExtraStepSpoken"], 3)}");
         Attribute(fixture, id, "study-tile-writing-ring", "class").Should().Contain("study-ring-muted");
         Attribute(fixture, id, "study-tile-reading", "aria-label").Should().Contain(string.Format(Text["Study_StepState"], 2, 2, 0));
-        fixture.Renderer.Everything(id).Should().NotContain("study-upgrade").And.NotContain(string.Format(Text["Study_UpgradeTitle"], Text["Activity_Writing"]));
+        fixture.Renderer.Everything(id).Should().NotContain("study-upgrade");
         Has(fixture, dialog, "study-time-offer").Should().BeFalse();
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-writing");

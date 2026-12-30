@@ -262,8 +262,6 @@ public sealed class DailyReviewRunnerTests
             text.WhatChanged(new() { Word = "듣다", StemClass = stem });
         foreach (var stage in Enum.GetValues<DailyReviewStage>())
             text.Stage(stage);
-        text.Returns(new() { Day = "2030-03-10", Outcomes = [.. Enum.GetValues<DailyReviewOutcomeKind>().SelectMany(kind =>
-            new[] { "2030-03-11", "2030-03-13", "2030-03-17", null }.Select(day => new DailyReviewOutcome("w", "듣다", "to listen", kind, day)))] });
         foreach (var finished in new[] { true, false })
             foreach (var pick in new[] { true, false })
                 for (var words = 0; words < 3; words++)
@@ -304,6 +302,16 @@ public sealed class DailyReviewRunnerTests
         DailyReviewText.Nearest(new() { Kind = DailyReviewStepKind.Recall, Answers = ["고르다", "골라요", "골랐어요"] }, typed).Should().Be(shown);
 
     [Fact]
+    public void AStemChangedWhereItStaysIsSaidSo()
+    {
+        var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
+        var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        var step = new DailyReviewStep { Kind = DailyReviewStepKind.TypeForm, Word = "부르다", StemClass = KoreanStemClass.Reu, Form = KoreanForm.If, Ending = "(으)면", Answers = ["부르면"] };
+        text.Reason(step, AnswerComparison.Of("불러면", "부르면")).Should().Be("부르 stays as it is before (으)면.");
+        text.Reason(step, AnswerComparison.Of("부르으면", "부르면")).Should().BeNull("the stem was kept");
+    }
+
+    [Fact]
     public void TheOneNewWordHasNoCount()
     {
         var text = new DailyReviewText(key => key == "DailyReview_StageOf" ? "{0}, {1} of {2}" : key);
@@ -320,8 +328,6 @@ public sealed class DailyReviewRunnerTests
         var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
         text.Instruction(new() { Kind = DailyReviewStepKind.Meaning, Prompt = "고르다" }, "Korean").Should().Be("What does this mean?");
         text.Instruction(new() { Kind = DailyReviewStepKind.MeaningForm, Prompt = "골랐어요" }, "Korean").Should().Be("Which word is this a form of?");
-        text.PickTitle(new() { ReturningCount = 3 }).Should().Be("Then: 1 new word to work on");
-        text.PickTitle(new()).Should().Be("1 word to work on", "it comes first when nothing returns");
         text.Hint(new() { Kind = DailyReviewStepKind.Recall, PickedOn = "2030-03-09" }).Should().Be("You worked on it on Saturday, March 9.");
         text.Hint(new() { Kind = DailyReviewStepKind.Recall }).Should().BeNull();
         text.Guided(Day(3, true)).Should().Be("3 words returning, 1 to work on");
