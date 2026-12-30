@@ -132,11 +132,6 @@ else
                                     SelectedSkillTitle="@SkillTitle(selectedSkillId)" Stats="resourceStats"
                                     StatsError="@statsError" LoadError="@choicesError"
                                     OnSelect="() => SelectFocus(StudyFocus.SelfStudy)" OnRetry="RetryChoicesAsync" />
-                @if (Upgrade is { } upgrade)
-                {
-                    <StudyUpgradeCard Activity="@StepName(upgrade.Step)" Minutes="sessionMinutes" LongerMinutes="upgrade.Minutes"
-                                      Busy="Busy" OnAccept="() => StudyLongerAsync(upgrade.Minutes)" />
-                }
                 <StudyRecentList Rows="RecentRows" ResourceTitles="ResourceTitles" SkillTitles="SkillTitles"
                                  Today="Today()" LocalDay="DateContext.ToUserLocal" Busy="Busy"
                                  OnChoose="SelectRecentAsync" />
@@ -180,6 +175,7 @@ else
     [Inject] private SentenceStudio.Data.Stores.IDailyReviewStore DailyReviews { get; set; } = default!;
     [Inject] private IDailyReviewLanguageHelp ReviewHelp { get; set; } = default!;
     [Inject] private DisplayCultureApplier Culture { get; set; } = default!;
+    [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
 
     // A Library row's Study this (StudyThisLink): resources to choose in Self study.
     [SupplyParameterFromQuery(Name = StudyThisLink.Query)]
@@ -217,9 +213,9 @@ else
     private StudyDayCounts? studyToday;
     private ImmutableArray<SelfStudyRecentEntry> recentSelfStudy = [];
     private IReadOnlyDictionary<string, ResourceWordStats> resourceStats = new Dictionary<string, ResourceWordStats>();
-    // Daily Review today, and the study time that decides what is past the plan's length.
+    // Daily Review today, and the language studied with its study time, which decides what is past the plan's length.
     private DailyReviewDay? dailyReview;
-    private int sessionMinutes;
+    private (string Language, int Minutes)? studied;
     private DailyReviewText? reviewText;
     private bool isChangingReview;
     private string? statsError;
@@ -313,6 +309,7 @@ else
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+        StudyTime.Accepted += OnStudyTimeAccepted;
         coachState = Services.GetService<SentenceStudio.WebUI.Services.CoachWorkspaceState>();
         if (coachState is not null)
         {
@@ -380,6 +377,9 @@ else
         await LoadPlanAsync();
         await LoadDailyReviewAsync(owner);
         await LoadResourceStatsAsync(owner);
+        await StudyLongerIfAcceptedAsync();
+        // Only the live page: a prerender has a visit of its own, with nothing in it.
+        StudyTime.Returned();
     }
 
     private void OnInitialSyncCompleted()
@@ -606,7 +606,7 @@ else
         allSkills = null;
         selectorsReady = false;
         studyToday = null;
-        (dailyReview, sessionMinutes) = (null, 0);
+        (dailyReview, studied) = (null, null);
         recentSelfStudy = [];
         resourceStats = new Dictionary<string, ResourceWordStats>();
         await LoadDashboardAsync();
@@ -851,13 +851,10 @@ else
 
     private DailyReviewText ReviewText => reviewText ??= new(key => Localize[key]);
 
-    /// <summary>The first step past the study time and the longer time that would plan it, while Guided is in use.</summary>
-    private (StudyPlanStep Step, int Minutes)? Upgrade => focus != StudyFocus.Guided || isPlanLoading || sessionMinutes <= 0 ? null
-        : StudyBoardRules.Upgrade(Steps, sessionMinutes, LearnerProfileOptions.SessionMinutes);
-
-    private string StepName(StudyPlanStep step) =>
-        StudyBoardRules.Tile(StudyBoardRules.TileRoute(step.Activity)) is { } tile
-            ? Localize[tile.LabelKey] : PlanActivityPresentation.Label(Localize, step.Activity);
+    /// <summary>What a longer study time would do for a step past it; null for any other step, and when none is long enough.</summary>
+    private StudyTimeUpgrade? UpgradeFor(StudyPlanStep step, string owner) => studied is not { Minutes: > 0 } now ? null
+        : StudyBoardRules.Upgrade(Steps, step, now.Minutes, LearnerProfileOptions.SessionMinutes) is { } longer
+            ? new(owner, now.Language, step.Id, step.Activity, step.EstimatedMinutes, now.Minutes, longer.Minutes) : null;
 
     // A date context keeps the day it was made on, and the page can stay open past midnight.
     private SentenceStudio.Services.Plans.IPlanDateContext DayNow() =>
@@ -867,15 +864,15 @@ else
     // lines out; the rest of the board still shows.
     private async Task LoadDailyReviewAsync(string owner)
     {
-        (dailyReview, sessionMinutes) = (null, 0);
+        (dailyReview, studied) = (null, null);
         if (string.IsNullOrWhiteSpace(owner))
             return;
         try
         {
             var day = await DailyReviews.ReadDayAsync(owner, DayNow());
-            var minutes = (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied?.SessionMinutes ?? 0;
+            var settings = (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied;
             if (ResolveActiveProfileId() == owner)
-                (dailyReview, sessionMinutes) = (day, minutes);
+                (dailyReview, studied) = (day, settings is null ? null : (settings.Language, settings.SessionMinutes));
         }
         catch (Exception ex)
         {
@@ -895,36 +892,38 @@ else
         return false;
     });
 
-    /// <summary>
-    /// Sets the longer study time a step past the plan needs, for the language being studied, then
-    /// makes today's plan again: what is done stays done.
-    /// </summary>
-    private Task StudyLongerAsync(int minutes) => ChangeReviewAsync(async owner =>
+    private void OnStudyTimeAccepted() => _ = InvokeAsync(async () =>
     {
-        var before = sessionMinutes;
-        if (Upgrade?.Minutes != minutes
-            || (await ProfileRepo.GetLanguageSettingsAsync(owner))?.Studied?.Language is not { Length: > 0 } language
-            || !await ProfileRepo.SetLanguageSettingAsync(owner, language, LearnerSettings.SessionMinutes,
-                minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)))
-            return false;
-        if (ResolveActiveProfileId() != owner)
-            return false;
-        try
-        {
-            todaysPlan = await ProgressService.RemakeTodaysPlanAsync();
-            await LoadResourceStatsAsync(owner);
-        }
-        catch (Exception ex)
-        {
-            // The plan stays as it was; kept, the longer time would hide the offer to try again.
-            Logger.LogError(ex, "Today's plan could not be made again for the longer study time.");
-            if (!await ProfileRepo.SetLanguageSettingAsync(owner, language, LearnerSettings.SessionMinutes,
-                    before.ToString(System.Globalization.CultureInfo.InvariantCulture)))
-                Logger.LogError("The earlier study time could not be put back.");
-            Toast.ShowError(Localize["Dashboard_UnableToGeneratePlanLater"]);
-        }
-        return true;
+        // While the page is loading, the load takes it up at its end.
+        if (!isLoading && !isPlanLoading)
+            await StudyLongerIfAcceptedAsync();
+        StateHasChanged();
     });
+
+    /// <summary>A longer study time was accepted and saved: makes today's plan again for it. What is done stays done.</summary>
+    private async Task StudyLongerIfAcceptedAsync()
+    {
+        if (await StudyTime.TakeAcceptedAsync(ResolveActiveProfileId()) is not { } accepted)
+            return;
+        await ChangeReviewAsync(async owner =>
+        {
+            if (!accepted.Saved)
+                return false;
+            try
+            {
+                todaysPlan = await ProgressService.RemakeTodaysPlanAsync();
+                await LoadResourceStatsAsync(owner);
+            }
+            catch (Exception ex)
+            {
+                // The plan stays as it was; kept, the longer time would hide the offer to try again.
+                Logger.LogError(ex, "Today's plan could not be made again for the longer study time.");
+                await StudyTime.PutBackAsync(accepted.Offer);
+                Toast.ShowError(Localize["Dashboard_UnableToGeneratePlanLater"]);
+            }
+            return true;
+        });
+    }
 
     private async Task ChangeReviewAsync(Func<string, Task<bool>> change)
     {
@@ -953,50 +952,6 @@ else
         if (!changed)
             Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
         await LoadDailyReviewAsync(owner);
-    }
-
-    private void LaunchPlanItem(DailyPlanItem item)
-    {
-        var route = MapActivityRoute(item.ActivityType);
-        var query = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var multiResourceRoutes = new HashSet<string> { "vocab-quiz", "vocab-matching" };
-
-        if (item.ActivityType != PlanActivityType.VocabularyReview
-            && item.ActivityType != PlanActivityType.VocabularyGame
-            && item.ActivityType != PlanActivityType.Cloze
-            && item.ActivityType != PlanActivityType.NumberDrill
-            && !string.IsNullOrEmpty(item.ResourceId))
-        {
-            if (multiResourceRoutes.Contains(route))
-                query["resourceIds"] = item.ResourceId;
-            else
-                query["resourceId"] = item.ResourceId;
-        }
-        if (!string.IsNullOrEmpty(item.SkillId))
-            query["skillId"] = item.SkillId;
-        query["planItemId"] = item.Id;
-
-        if (item.FocusVocabularyIds?.Any() == true)
-        {
-            query["FocusVocabularyIds"] = string.Join(",", item.FocusVocabularyIds.Where(id => !string.IsNullOrWhiteSpace(id)));
-        }
-
-        if (item.RouteParameters != null)
-        {
-            foreach (var kvp in item.RouteParameters)
-            {
-                var key = kvp.Key;
-                if (key is "ResourceId" or "resourceId" or "resourceIds" or "SkillId" or "skillId")
-                    continue;
-                if (query.ContainsKey(key))
-                    continue;
-
-                query[key] = kvp.Value?.ToString() ?? string.Empty;
-            }
-        }
-
-        var url = QueryHelpers.AddQueryString($"/{route}", query);
-        NavManager.NavigateTo(url);
     }
 
     private void OpenFlashcardActivity()
@@ -1275,7 +1230,8 @@ else
             if (focus == StudyFocus.Guided
                 && StudyBoardRules.Marks(Steps).TryGetValue(route, out var mark) && todaysPlan is { } plan)
             {
-                LaunchPlanItem(plan.Items[mark.Index]);
+                StudyTime.Open(UpgradeFor(mark.Step, owner));
+                NavManager.NavigateTo(PlanStepLink.Url(plan.Items[mark.Index]));
                 return;
             }
             if (!tile.UsesFocusContent)
@@ -1521,8 +1477,6 @@ else
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
-    private static string MapActivityRoute(PlanActivityType type) => PlanActivityPresentation.Route(type);
-
     /// <summary>Sam made a new plan while this page was showing the old one: read it again.</summary>
     // Single flight: a regeneration raises the event twice (its receipt and its write), and two
     // concurrent syncs and reloads would race.
@@ -1568,6 +1522,7 @@ else
     {
         _coachScreen?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;
+        StudyTime.Accepted -= OnStudyTimeAccepted;
         if (coachState is not null)
         {
             coachState.TodaysPlanReplaced -= OnTodaysPlanReplaced;

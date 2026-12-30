@@ -117,6 +117,8 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         services.AddSingleton<DeviceStudySettings>();
         services.AddScoped<LearnerDeviceSettings>();
         services.AddScoped<DeviceSyncNow>();
+        // Which extra step was opened from Study and practiced, for the offer of a longer study time.
+        services.AddSingleton<StudyTimeVisit>();
         services.AddScoped<SentenceStudio.Services.DailyReview.IDailyReviewLanguageHelp, DailyReviewLanguageHelp>();
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
@@ -244,6 +246,9 @@ internal sealed class ActivityTestRenderer : Renderer
 
     public Task<(int Id, TComponent Component)> RenderAsync<TComponent>() where TComponent : IComponent =>
         RenderAsync<TComponent>(ParameterView.Empty);
+
+    /// <summary>Leaves the page: takes it out and disposes it, as a navigation does.</summary>
+    public Task RemoveAsync(int componentId) => Dispatcher.InvokeAsync(() => RemoveRootComponent(componentId));
 
     /// <summary>Invokes a private page method on the renderer's dispatcher, as an event handler would.</summary>
     public Task InvokeAsync(object component, string method, params object?[] args) =>

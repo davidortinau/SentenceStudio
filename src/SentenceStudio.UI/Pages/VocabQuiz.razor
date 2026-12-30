@@ -760,6 +760,7 @@ else
     [Inject] private SentenceStudio.Abstractions.PhotoViewerCoordinator PhotoViewer { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IExampleSentenceStore ExampleSentenceRepo { get; set; } = default!;
     [Inject] private VocabularyExampleGenerationService ExampleGeneration { get; set; } = default!;
+    [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     [Inject] private SentenceStudio.Services.LanguageSegmentation.LanguageSegmenterFactory LanguageSegmenters { get; set; } = default!;
 
     private const int BatchSize = VocabQuizSourcePolicy.BatchSize;
@@ -2221,6 +2222,7 @@ else
 
             sessionItems = vocabItems.ToList();
             showSessionSummary = true;
+            StudyTime.RoundOver(PlanItemId);
             return false;
         }
 
@@ -2448,6 +2450,8 @@ else
             // back, it counts once. One whose target word was unconfirmed was graded and is a
             // turn, as the native heads count it (NativeQuizPresenter.ApplySentenceReceipt, #437).
             totalTurns += gradedResults.Count(result => !result.GradeUnavailable);
+            if (gradedResults.Any(result => !result.GradeUnavailable))
+                StudyTime.Practiced(PlanItemId);
             correctCount += sentenceShortcutSuccessCount;
             CacheService.InvalidateVocabSummary();
             // Issue 649: a submission with nothing graded keeps the learner's text, so Retry sends
@@ -2622,6 +2626,7 @@ else
         };
 
         totalTurns++;
+        StudyTime.Practiced(PlanItemId);
         if (isCorrect) correctCount++;
 
         if (!isCorrect && userMode == "Text")
@@ -2725,6 +2730,7 @@ else
                 roundsCompleted++;
                 sessionItems = vocabItems.ToList();
                 showSessionSummary = true;
+                StudyTime.RoundOver(PlanItemId);
                 requireCorrectTyping = false;
                 showMnemonicImage = false;
                 showInfoPanel = false;

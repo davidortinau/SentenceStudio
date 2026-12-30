@@ -84,13 +84,13 @@ else
 {
     <div class="activity-footer">
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <button class="btn btn-sm btn-ss-secondary" @onclick="PreviousSentence" disabled="@(currentIndex <= 0)">
+            <button class="btn btn-sm btn-ss-secondary" @onclick="() => PlayAsync(PreviousSentence)" disabled="@(currentIndex <= 0)">
                 <i class="bi bi-chevron-left me-1"></i> @Localize["Shadowing_Prev"]
             </button>
             <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm @(playbackSpeed == 0.6f ? "btn-ss-primary" : "btn-ss-secondary")" @onclick="() => SetPlaybackSpeed(0.6f)"
+                <button class="btn btn-sm @(playbackSpeed == 0.6f ? "btn-ss-primary" : "btn-ss-secondary")" @onclick="() => PlayAsync(() => SetPlaybackSpeed(0.6f))"
                         disabled="@isBuffering">@Localize["Shadowing_Slow"]</button>
-                <button class="btn btn-ss-primary px-4" @onclick="TogglePlayback"
+                <button class="btn btn-ss-primary px-4" @onclick="() => PlayAsync(TogglePlayback)"
                         disabled="@isBuffering">
                     @if (isBuffering)
                     {
@@ -101,10 +101,10 @@ else
                         <i class="bi @(isAudioPlaying ? "bi-pause-fill" : "bi-play-fill")"></i>
                     }
                 </button>
-                <button class="btn btn-sm @(playbackSpeed == 1.0f ? "btn-ss-primary" : "btn-ss-secondary")" @onclick="() => SetPlaybackSpeed(1.0f)"
+                <button class="btn btn-sm @(playbackSpeed == 1.0f ? "btn-ss-primary" : "btn-ss-secondary")" @onclick="() => PlayAsync(() => SetPlaybackSpeed(1.0f))"
                         disabled="@isBuffering">@Localize["Shadowing_Normal"]</button>
             </div>
-            <button class="btn btn-sm btn-ss-secondary" @onclick="NextSentence" disabled="@(currentIndex >= sentences.Count - 1)">
+            <button class="btn btn-sm btn-ss-secondary" @onclick="() => PlayAsync(NextSentence)" disabled="@(currentIndex >= sentences.Count - 1)">
                 @Localize["Shadowing_Next"] <i class="bi bi-chevron-right ms-1"></i>
             </button>
         </div>
@@ -145,6 +145,7 @@ else
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
     private bool isBusy;
@@ -393,6 +394,14 @@ else
         for (int i = 0; i < data.Length; i++)
             data[i] = (float)(0.3 + rng.NextDouble() * 0.7);
         return data;
+    }
+
+    // The first clip can start by itself as the page opens; a sentence the learner had played is practice.
+    private async Task PlayAsync(Func<Task> action)
+    {
+        await action();
+        if (isAudioPlaying)
+            StudyTime.Practiced(PlanItemId);
     }
 
     private async Task TogglePlayback()
