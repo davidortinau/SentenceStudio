@@ -93,6 +93,19 @@ public sealed class AdminPagePrerenderTests : IAsyncLifetime
     }
 
     [WebAppPostgresFact]
+    public async Task A_first_visit_waits_for_the_time_zone_and_holds_no_admin_content_either()
+    {
+        var learner = await _factory.SeedLearnerAsync("admin-first-visit@sentencestudio.test", Password, timeZone: null);
+        var client = _factory.CreateBrowserClient();
+        await _factory.SignInAsync(client, learner);
+
+        var body = await (await client.GetAsync("/admin")).Content.ReadAsStringAsync();
+
+        body.Should().Contain("data-testid=\"time-zone-wait\"").And.NotContain("admin-");
+        _factory.Operator.Requests.Should().NotContain(r => r.Path.StartsWith("/api/admin", StringComparison.Ordinal));
+    }
+
+    [WebAppPostgresFact]
     public void The_admin_client_and_the_sidebar_provider_are_registered_in_Production()
     {
         using var scope = _factory.Services.CreateScope();

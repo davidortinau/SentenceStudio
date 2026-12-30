@@ -233,7 +233,8 @@ public sealed class OperatorWebAppFactory : WebApplicationFactory<Program>, IAsy
     });
 
     /// <summary>Creates an Identity account with a linked profile, and returns the profile id.</summary>
-    public async Task<SeededLearner> SeedLearnerAsync(string email, string password)
+    /// <param name="timeZone">Null for a learner on a first visit, whose pages wait for the browser's zone.</param>
+    public async Task<SeededLearner> SeedLearnerAsync(string email, string password, string? timeZone = "America/Chicago")
     {
         using var scope = Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -249,6 +250,7 @@ public sealed class OperatorWebAppFactory : WebApplicationFactory<Program>, IAsy
             Email = email,
             NativeLanguage = "English",
             TargetLanguage = "Korean",
+            IanaTimeZoneId = timeZone,
             CreatedAt = DateTime.UtcNow
         };
 
