@@ -38,7 +38,7 @@ public class GradeResponse
     /// <summary>The learner's own sentence, put right. Read it through <c>SentenceCorrection</c>.</summary>
     [NotMapped]
     [JsonPropertyName("corrected_sentence")]
-    [Description("The learner's sentence with only its mistakes put right; the same sentence when it has none.")]
+    [Description("The learner's sentence with only its mistakes put right; the same sentence when it has none. The scores do not depend on it.")]
     public string? CorrectedSentence { get; set; }
 
     [NotMapped]
