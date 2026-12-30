@@ -26,3 +26,5 @@ IMPORTANT FOR THIS RESPONSE:
 - Mistakes elsewhere in the sentence should still be explained, but they should not make usage_correct false unless they make the target word usage unclear, unnatural in meaning, or wrong.
 - In the accuracy explanation, explicitly mention whether the target word usage counts as a successful demonstration.
 {{ end }}
+
+Write every explanation and every meaning in {{ native_language }}.

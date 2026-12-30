@@ -3,3 +3,5 @@ I am a student that speaks {{ native_language }}, and I'm learning {{ target_lan
 Use a scale of 0 to 100 where higher is better. If the vocabulary and grammar are accurate, then score 100. Any improvements for vocabulary, grammar, or fluency should not deduct from the score but only be included in the explanations.
 
 IMPORTANT: Also analyze the vocabulary words used in my {{ target_language }} translation. For each {{ target_language }} word or phrase I used, identify its dictionary form (base form) and indicate whether it was used correctly in context. This will help track my vocabulary progress.
+
+Write every explanation and every meaning in {{ native_language }}.

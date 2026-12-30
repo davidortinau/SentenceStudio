@@ -11,19 +11,15 @@ public class GradeResponse
     public int Id { get; set; }
     
     [JsonPropertyName("fluency_score")]
-    [Description("0 to 100: how naturally a native speaker would say it this way.")]
     public double Fluency { get; set; }
     
     [JsonPropertyName("fluency_explanation")]
-    [Description("Why the fluency score, in the learner's own language.")]
     public string? FluencyExplanation { get; set; }
     
     [JsonPropertyName("accuracy_score")]
-    [Description("0 to 100: whether a native speaker would understand what is meant.")]
     public double Accuracy { get; set; }
     
     [JsonPropertyName("accuracy_explanation")]
-    [Description("Why the accuracy score, in the learner's own language.")]
     public string? AccuracyExplanation { get; set; }
     
     public string? RecommendedTranslation { get; set; }
@@ -43,28 +39,28 @@ public class GradeResponse
     /// <summary>The learner's own sentence, put right. Read it through <c>SentenceCorrection</c>.</summary>
     [NotMapped]
     [JsonPropertyName("corrected_sentence")]
-    [Description("The learner's own sentence with the fewest changes that make its grammar, spelling and word choice right. Keep every word, the word order, the politeness level and the punctuation that are not wrong, even where another way sounds more natural. A word from another language is replaced. When nothing is wrong, repeat the learner's sentence exactly. Never answer a mistake in what is claimed here, only in how it is said.")]
+    [Description("The learner's own sentence with only its mistakes in grammar, spelling and word choice put right. It has no part in the scores. Keep every word, the word order, the politeness level and the punctuation that are not wrong, even where another way sounds more natural, and do not add a particle or word that speakers leave out. A word from another language is replaced. When nothing is wrong, repeat the learner's sentence exactly.")]
     public string? CorrectedSentence { get; set; }
 
     [NotMapped]
     [JsonPropertyName("sentence_meaning")]
-    [Description("What corrected_sentence says, as one natural sentence in the learner's own language.")]
+    [Description("What corrected_sentence says, as one natural sentence translated into the learner's own language. Only the translation.")]
     public string? SentenceMeaning { get; set; }
 
     /// <summary>One of <see cref="GradeLookAt"/>; only for a description of a picture.</summary>
     [NotMapped]
     [JsonPropertyName("look_at")]
-    [Description("Only when the sentence describes a picture, otherwise null. What the learner should look at again: 'language' when the sentence has a mistake in the language; 'picture' when the language is right but the picture clearly shows something else; 'nothing' when neither, or when the picture's description does not say.")]
+    [Description("Only when the sentence describes a picture, otherwise null. 'language' when corrected_sentence differs from the learner's sentence. Otherwise 'picture' when the sentence cannot be true of the picture; a general word for a more exact one (clothes for a shirt) is true. Otherwise 'nothing', also when the picture's description does not say.")]
     public string? LookAt { get; set; }
 
     [NotMapped]
     [JsonPropertyName("true_sentence")]
-    [Description("Only when look_at is 'picture', otherwise null. The learner's sentence with the fewest changes that make it true of the picture.")]
+    [Description("Only when look_at is 'picture', otherwise null. The learner's sentence with only the untrue words changed, so that it is true of the picture. Add nothing that the learner did not write about.")]
     public string? TrueSentence { get; set; }
 
     [NotMapped]
     [JsonPropertyName("true_sentence_meaning")]
-    [Description("Only when look_at is 'picture', otherwise null. What true_sentence says, in the learner's own language.")]
+    [Description("Only when look_at is 'picture', otherwise null. true_sentence translated into the learner's own language.")]
     public string? TrueSentenceMeaning { get; set; }
 
     public DateTime CreatedAt { get; set; }
