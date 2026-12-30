@@ -11,7 +11,7 @@ the app's or the package's folders, namespaces or types.
 | `App/` | `SentenceStudio.Native.iOS.App` | `AppController` (the app's state and actions, one partial file per area), `AppRootComponent` (tabs, navigation stacks, sheets), the page state the Library keeps (`AppResourcesBrowser`, `AppVocabularyBrowser`), and the rules they share: `SplitLayout`, `ActivityPages`, `DismissReason`, `Announcer` (`NoticeRules` moved to `src/SentenceStudio.Native/Notices/` when Android took the notices) |
 | `Views/Account/` | `…Views.Account` | Sign in, register, password recovery, onboarding, the sync wait |
 | `Views/Dashboard/` | `…Views.Dashboard` | The Study tab's dashboard, statistics, Choose My Own, the activity log |
-| `Views/Activities/` | `…Views.Activities` | One component per learning activity, and `ActivityParts`, the pieces they share |
+| `Views/Activities/` | `…Views.Activities` | One component per learning activity, and the pieces they share: `ActivityParts`, and for the redesigned ones `ActivityScreen`, `TypingLine`, `AnswerParts` and `WordSquares` (`docs/activities-redesign.md`) |
 | `Views/Library/` | `…Views.Library` | Resources, vocabulary, skills, recent lookups, import |
 | `Views/Settings/` | `…Views.Settings` | Profile, appearance, voice and quiz, Sam settings, about |
 | `Views/Sam/` | `…Views.Sam` | Sam's panel and the notices |
