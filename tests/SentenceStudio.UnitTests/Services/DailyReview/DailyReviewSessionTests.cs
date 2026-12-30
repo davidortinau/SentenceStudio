@@ -68,6 +68,40 @@ public sealed class DailyReviewSessionTests
     private static List<DailyReviewStepKind> Kinds(DailyReviewSession session) => [.. session.State.Steps.Select(step => step.Kind)];
 
     [Fact]
+    public void AWordVisitedAlreadyTodayIsNotVisitedTwice_WhenAnOlderSaveIsTakenUpAgain()
+    {
+        var word = Returning("weather", "날씨", "weather");
+        var begun = DailyReviewSession.Create(Material([word]));
+        begun.Begin();
+        var older = begun.State;
+        var visited = word.Row!;
+        DailyReviewRules.SettleVisit(visited, Today, [], Now);
+
+        var again = DailyReviewSession.Resume(Material([word with { Row = visited }]), older);
+        DailyReviewSave? settled = null;
+        while (!again.State.Finished && settled?.State.Outcomes.Length is not 1)
+            settled = Answer(again);
+
+        settled!.Word.Should().BeNull();
+        settled.State.Outcomes.Single().NextVisitOn.Should().Be("2030-03-13", "the visit made on the other device stands");
+    }
+
+    [Fact]
+    public void TheFurtherSaveOfASessionIsKept_WhicheverWasLater()
+    {
+        var session = DailyReviewSession.Create(Material([Returning("weather", "날씨", "weather")], [Listen]));
+        session.Begin();
+        var begun = session.State;
+        var further = Answer(session).State;
+        var key = DailyReviewSessionRows.LaunchKey("Korean", further.Day, quickPass: false);
+
+        DailyReviewSessionRows.SentIsFurther(begun.ToJson(), further.ToJson(), "me", key).Should().BeTrue();
+        DailyReviewSessionRows.SentIsFurther(further.ToJson(), begun.ToJson(), "me", key).Should().BeFalse();
+        DailyReviewSessionRows.SentIsFurther(begun.ToJson(), begun.ToJson(), "me", key).Should().BeNull();
+        DailyReviewSessionRows.SentIsFurther(begun.ToJson(), "{}", "me", key).Should().BeNull();
+    }
+
+    [Fact]
     public void ReturningWordsComeFirst_ThenThePick_ThenTheOffer_ThenAMixOfEveryWord()
     {
         var session = DailyReviewSession.Create(Material([Returning("weather", "날씨", "weather")], [Listen, Promise, Borrow]));
@@ -132,12 +166,12 @@ public sealed class DailyReviewSessionTests
         word.Row!.MissedStep.Should().BeNull("the row that was read is not changed");
         session.State.Outcomes[0].Kind.Should().Be(DailyReviewOutcomeKind.ExtraVisit);
 
-        var tomorrow = DailyReviewSession.Create(Material([word with { Row = saved }]));
+        var tomorrow = DailyReviewSession.Create(Material([word with { Row = saved }]) with { Day = Today.AddDays(1) });
         tomorrow.Begin();
         Kinds(tomorrow).First().Should().Be(DailyReviewStepKind.Sentence);
         tomorrow.State.Steps.Count(step => step.Stage == DailyReviewStage.Returning).Should().Be(1);
         var again = Answer(tomorrow).Word!;
-        (again.VisitsDone, again.MissedStep, again.NextVisitOn).Should().Be((2, null, "2030-03-17"), "a week after the second visit");
+        (again.VisitsDone, again.MissedStep, again.NextVisitOn).Should().Be((2, null, "2030-03-18"), "a week after the second visit");
     }
 
     [Theory]

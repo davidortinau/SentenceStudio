@@ -155,7 +155,8 @@ public record ActivityLogEntry(
     string? ResourceTitle,
     string? SkillName,
     string TitleKey,
-    string DescriptionKey
+    string DescriptionKey,
+    bool IsUnfinishedExtra = false
 );
 
 public record ActivityLogPlan(

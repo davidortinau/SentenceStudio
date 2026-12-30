@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 
 // The Writing page (source WritingScreen): the graded sentence cards and the vocabulary blocks
 // over the docked input bar (sentence field, translate, grade, count and End session).
-internal sealed class WritingComponent : Component, IActivityPage
+internal sealed class WritingComponent : Component, IActivityPage, IActivityPractice
 {
     private readonly ActivityHost _host;
     private readonly NativeWritingPresenter _presenter;
@@ -27,6 +27,10 @@ internal sealed class WritingComponent : Component, IActivityPage
     public string TitleKey => NativeWritingText.Title;
 
     Component IActivityPage.Component => this;
+
+    public bool HasPracticed => _state.GradedCount > 0;
+
+    public bool IsRoundOver => _state.Phase == NativePhase.Summary;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
         _state = await _presenter.OpenAsync(launch, cancellationToken);

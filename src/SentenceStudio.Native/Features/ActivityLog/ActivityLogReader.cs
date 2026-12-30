@@ -101,14 +101,15 @@ internal sealed class ActivityLogReader(
                         completion.MinutesSpent, completion.EstimatedMinutes,
                         completion.IsCompleted, completion.CompletedAt,
                         resource, skill, completion.TitleKey,
-                        completion.DescriptionKey));
+                        completion.DescriptionKey,
+                        SentenceStudio.Services.Plans.PlanStepTypes.IsUnfinishedExtra(completion)));
                 }
                 if (entries.Count == 0)
                     return;
                 plans.Add(new ActivityLogPlan(
                     rows[0].CreatedAt, entries,
-                    entries.Count(entry => entry.IsCompleted), entries.Count,
-                    entries.All(entry => entry.IsCompleted),
+                    entries.Count(entry => entry.IsCompleted), entries.Count(entry => !entry.IsUnfinishedExtra),
+                    entries.Any(entry => entry.IsCompleted) && entries.All(entry => entry.IsCompleted || entry.IsUnfinishedExtra),
                     entries.Sum(entry => entry.MinutesSpent),
                     entries.Sum(entry => entry.EstimatedMinutes),
 #pragma warning disable CS0618 // Source history still projects legacy plan copy.

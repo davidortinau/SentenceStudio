@@ -8,7 +8,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 
 // The Translation page (source TranslationScreen): the intro, then the feedback card over the
 // docked prompt bar (prompt, word blocks, the answer row and the previous / next row).
-internal sealed class TranslationComponent : Component, IActivityPage
+internal sealed class TranslationComponent : Component, IActivityPage, IActivityPractice
 {
     private readonly ActivityHost _host;
     private readonly NativeTranslationPresenter _presenter;
@@ -25,6 +25,10 @@ internal sealed class TranslationComponent : Component, IActivityPage
     public string TitleKey => NativeTranslationText.Title;
 
     Component IActivityPage.Component => this;
+
+    public bool HasPracticed => _presenter.State.GradedCount > 0;
+
+    public bool IsRoundOver => _presenter.State.Phase == NativePhase.Summary;
 
     public Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
         _presenter.OpenAsync(launch, cancellationToken);

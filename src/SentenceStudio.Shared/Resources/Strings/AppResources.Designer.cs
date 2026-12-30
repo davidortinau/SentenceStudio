@@ -18229,6 +18229,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Plan {0} minutes a day.
+        /// </summary>
+        internal static string Study_TimeOfferAccept {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferAccept", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0}-minute plan has no room for its {1} minutes. A {2}-minute plan does..
+        /// </summary>
+        internal static string Study_TimeOfferBody {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep {0} minutes.
+        /// </summary>
+        internal static string Study_TimeOfferKeep {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferKeep", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Want {0} in your daily plan?.
+        /// </summary>
+        internal static string Study_TimeOfferTitle {
+            get {
+                return ResourceManager.GetString("Study_TimeOfferTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Today.
         /// </summary>
         internal static string Study_Today {

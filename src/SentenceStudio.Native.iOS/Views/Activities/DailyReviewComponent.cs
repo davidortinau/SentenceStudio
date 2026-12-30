@@ -96,7 +96,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
 
     private Element Layout(NativeDailyReviewState state, AppStyle style)
     {
-        if (state is { Phase: NativePhase.Ready, Review: { Started: true, Finished: false }, Step.Kind: DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm })
+        if (state is { Phase: NativePhase.Ready, Review: { Started: true, Finished: false }, Step.Kind: DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence })
             return TypedLayout(state, state.Step, style);
         var (subject, action, buttons) = Content(state, style);
         if (state.SaveFailed && state.Phase == NativePhase.Ready)
@@ -365,23 +365,18 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
         var answer = state.Answer;
         var answered = state.IsAnswered;
         var feedback = _text.Feedback(step, answer);
-        // Typing on a short screen: the prompt, field and Check all have to stay in view over the keyboard.
-        var tight = state.Types && style.ViewportHeight < 800;
         var subject = new List<Element>
         {
-            Progress(state, style, bare: tight && state.Answer.MustRetype),
+            Progress(state, style, bare: false),
             style.Text(NativeDailyReviewAccess.Instruction, _text.Instruction(step, LanguageName), TextRole.Body1Strong, heading: true),
         };
-        if (step.Prompt.Length > 0 && step.Kind is not (DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.WhatChanged))
-            subject.Add(Prompt(state, step.Prompt, step.PromptIsTarget, tight, style));
-        else if (step.Kind is DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms)
-            subject.Add(Prompt(state, step.Word, true, tight, style));
-        // After a miss the answer and the field matter most: they push the hint out on a short screen.
-        if (_text.Hint(step) is { Length: > 0 } hint && !state.PhraseLoading && !(tight && state.Answer.MustRetype))
+        if (step.Prompt.Length > 0 && step.Kind is not (DailyReviewStepKind.SpotForms or DailyReviewStepKind.WhatChanged))
+            subject.Add(Prompt(state, step.Prompt, step.PromptIsTarget, style));
+        else if (step.Kind == DailyReviewStepKind.SpotForms)
+            subject.Add(Prompt(state, step.Word, true, style));
+        if (_text.Hint(step) is { Length: > 0 } hint && !state.PhraseLoading)
             subject.Add(style.Text(NativeDailyReviewAccess.Hint, hint, TextRole.Body1, AppTextTone.Secondary));
-        if (state.NotInThere)
-            subject.Add(Panel(_text.Format("DailyReview_NotInThere", step.Word), _text["DailyReview_NotInThereBody"], NativeMessageKind.Warning, style));
-        else if (feedback is not null)
+        if (feedback is not null)
             subject.Add(Panel(feedback.Title, string.Join("\n", new[] { feedback.Body, feedback.Example }.Where(line => !string.IsNullOrWhiteSpace(line))),
                 answer.Verdict == DailyReviewVerdict.NotJudged ? NativeMessageKind.Info : feedback.IsRight ? NativeMessageKind.Success : NativeMessageKind.Error, style));
 
@@ -418,9 +413,6 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
                 action.AddRange((state.CanAdd.IsDefault ? [] : state.CanAdd).Select((word, index) => WordRow(word, index, _text["DailyReview_Add"],
                     () => Fire(token => _presenter.AddAsync(word.WordId, token)), style)));
                 break;
-            case DailyReviewStepKind.Sentence:
-                action.Add(Field(state, step, style));
-                break;
         }
         return (subject, action, Buttons(state, step, feedback, style));
     }
@@ -451,12 +443,12 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
         };
     }
 
-    private Element Prompt(NativeDailyReviewState state, string prompt, bool target, bool tight, AppStyle style)
+    private Element Prompt(NativeDailyReviewState state, string prompt, bool target, AppStyle style)
     {
         if (state.PhraseLoading)
             return new Progress(NativeDailyReviewAccess.Prompt + ".loading") { Title = string.Empty, AccessibilityText = AppController.Text("Common_Loading") };
-        // A sentence to say is smaller than a word, and a word is smaller while the keyboard is up.
-        var text = style.Text(NativeDailyReviewAccess.Prompt, prompt, tight || prompt.Length > 14 ? TextRole.Title2 : TextRole.LargeTitle,
+        // A sentence to say is smaller than a word.
+        var text = style.Text(NativeDailyReviewAccess.Prompt, prompt, prompt.Length > 14 ? TextRole.Title2 : TextRole.LargeTitle,
             AppTextTone.Primary, speechLanguage: target ? Speech : string.Empty, weight: 700);
         List<Element> row = [new Surface(NativeDailyReviewAccess.Prompt + ".frame") { FlexibleWidth = true, Children = [text] }];
         if (state.Audible is { } audible)
@@ -529,7 +521,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
         // The second line is always there, so choosing a tile never moves the others.
         var second = mark?.Spoken ?? (chosen ? _text["DailyReview_Selected"] : " ");
         if (state.IsAnswered && !option.IsRight && option.Note is { Length: > 0 } note)
-            second = note;
+            second = mark is { } own ? $"{own.Spoken}, {note}" : note;
         return Boxed(id, new Surface(id + ".lines")
         {
             Alignment = "center",
@@ -580,18 +572,6 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             Children = [.. rows],
         }]);
     }
-
-    /// <summary>The learner's sentence: typed on a rule like every answer, and readable once it was sent.</summary>
-    private Element Field(NativeDailyReviewState state, DailyReviewStep step, AppStyle style) =>
-        Labelled(style, _text.Format("DailyReview_YourSentence", LanguageName), state.Types ? TypingLine(state, step, 28, double.PositiveInfinity, style)
-            : style.Sized(NativeDailyReviewAccess.Input, state.Answer.Input.Length > 0 ? state.Answer.Input : "–", 28 * style.TextScale, speechLanguage: Speech));
-
-    private static Element Labelled(AppStyle style, string caption, Element value) => new Surface(NativeDailyReviewAccess.Input + ".answered")
-    {
-        Spacing = 2,
-        FlexibleWidth = true,
-        Children = [style.Text(NativeDailyReviewAccess.Input + ".caption", caption, TextRole.Small, AppTextTone.Secondary), value],
-    };
 
     private void Check()
     {

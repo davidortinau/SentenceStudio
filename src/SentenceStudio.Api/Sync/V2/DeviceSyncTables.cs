@@ -60,10 +60,15 @@ internal static class DeviceSyncTables
     /// <param name="HideOnDelete">
     /// A delete hides the row instead of removing it, so its history stays (<c>SyncHiddenRow</c>).
     /// </param>
+    /// <param name="FollowsMerges">
+    /// A row sent for a word merged away since counts for the word kept. Not for a table whose merge
+    /// does more than move the row (a minimal pair could become one word twice).
+    /// </param>
     internal sealed record WriteRule(string ChangedAt, IReadOnlyList<string>? KeepEarliest = null,
         bool FirstCreationWins = false, IReadOnlyList<string>? Key = null, string? KeyCondition = null,
         IReadOnlyList<string>? AddedTo = null, IReadOnlyList<Reference>? References = null,
-        IReadOnlyList<string>? Fixed = null, string? ReadOnlyWhen = null, bool HideOnDelete = false);
+        IReadOnlyList<string>? Fixed = null, string? ReadOnlyWhen = null, bool HideOnDelete = false,
+        bool FollowsMerges = false);
 
     private static Table Direct(string name, string column, WriteRule? write = null, HistoryRule? history = null) =>
         new(name, $"t.\"{column}\" = @owner", column, write, history);
@@ -119,7 +124,8 @@ internal static class DeviceSyncTables
             null),
         Direct("VocabularyStageChange", "UserProfileId"),
         // The pick an answer names may not be there yet: it is saved when the word's turn ends.
-        OfWord("DailyReviewWord", "UserProfileId", new WriteRule("UpdatedAt", KeepEarliest: ["CreatedAt"], References: [Word])),
+        OfWord("DailyReviewWord", "UserProfileId", new WriteRule("UpdatedAt", KeepEarliest: ["CreatedAt"], References: [Word],
+            FollowsMerges: true)),
         OfWord("DailyReviewAnswer", "UserProfileId", history: new HistoryRule([Word])),
         Direct("DailyPlan", "UserProfileId", new WriteRule("UpdatedAt", FirstCreationWins: true,
             Key: ["UserProfileId", "Date", "Language"])),

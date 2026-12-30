@@ -9371,4 +9371,16 @@ For example: {0} ...</value>
   <data name="DailyReview_StageOf" xml:space="preserve">
     <value>{0}, {1} of {2}</value>
   </data>
+  <data name="Study_TimeOfferTitle" xml:space="preserve">
+    <value>Want {0} in your daily plan?</value>
+  </data>
+  <data name="Study_TimeOfferBody" xml:space="preserve">
+    <value>Your {0}-minute plan has no room for its {1} minutes. A {2}-minute plan does.</value>
+  </data>
+  <data name="Study_TimeOfferKeep" xml:space="preserve">
+    <value>Keep {0} minutes</value>
+  </data>
+  <data name="Study_TimeOfferAccept" xml:space="preserve">
+    <value>Plan {0} minutes a day</value>
+  </data>
 </root>

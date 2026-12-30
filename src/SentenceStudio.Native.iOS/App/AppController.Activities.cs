@@ -133,18 +133,26 @@ internal sealed partial class AppController
         // One DI scope per activity page, disposed with it.
         _activityScope = _services.Provider.CreateScope();
         _activity = ActivityPages.Create(launch.Route, new ActivityHost(
-            _activityScope.ServiceProvider, Publish, ExitActivity, _logger, _lifetime.Token, () => Style,
+            _activityScope.ServiceProvider, PublishActivity, ExitActivity, _logger, _lifetime.Token, () => Style,
             () => IsHingePartlyOpen));
         if (_activity is null)
         {
             ReleaseActivity();
             return;
         }
+        BeginVisit(card);
         _activitySequence++;
         _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
         Publish();
         // Outside the busy gate, so Back stays available while the content (often AI) loads.
         _ = OpenActivityOutsideBusyAsync(_activity, launch, card, launchOwner);
+    }
+
+    private void PublishActivity()
+    {
+        if (_activity is IActivityPractice practice)
+            NotePractice(practice.HasPracticed, practice.IsRoundOver);
+        Publish();
     }
 
     private async Task OpenActivityOutsideBusyAsync(

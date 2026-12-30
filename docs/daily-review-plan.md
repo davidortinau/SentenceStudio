@@ -42,7 +42,8 @@ A second plan (`~/work/sstudio-daily-review-2026-12/design/plan.md`, with pictur
 wording of every screen, the start and finish screens and the study-time offer. It wins over this plan on
 those. The Captain's answers to it:
 
-1. **Typing is never in squares.** An answer is typed in one line of large text on a rule. Squares, one
+1. **Typing is never in squares.** An answer is typed in one line of large text on a rule. A
+   sentence is typed the same way and wraps. Squares, one
    syllable each, only show a word: what was typed over what is right.
 2. **The mix asks for a form that was missed.** A word whose typed form was missed earlier in the session
    comes back in the mix as that form, typed. Everything else in the mix stays multiple choice.
@@ -55,8 +56,10 @@ which word it belongs to; a word whose visits are done has no return date; theme
 contrast, only reported. iOS keeps the size of a field that is being typed in, so the room decides
 it and a very long answer scrolls. The keyboard still suggests words with autocorrection off.
 
-Order of work: typing and wrong answers on iOS (built), start and finish, the other steps, the study-time
-dialog, then Android, web, tablet and desktop. After the first the Captain looks at it.
+Order of work: typing and wrong answers on iOS (built; the Captain approved the typing line), the study-time dialog
+on iOS (built), start and finish, the other steps, then Android, web, tablet and desktop, which still show the
+study-time card. The offer counts what the planner gives the quiz and the other steps first, so the time it
+names does plan the step (`StudyBoardRules.Upgrade`).
 
 ## Status
 

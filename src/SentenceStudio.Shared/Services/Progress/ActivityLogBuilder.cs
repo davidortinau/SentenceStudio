@@ -127,7 +127,8 @@ public static class ActivityLogBuilder
                 ResourceTitle: resourceTitle,
                 SkillName: skillName,
                 TitleKey: completion.TitleKey,
-                DescriptionKey: completion.DescriptionKey
+                DescriptionKey: completion.DescriptionKey,
+                IsUnfinishedExtra: SentenceStudio.Services.Plans.PlanStepTypes.IsUnfinishedExtra(completion)
             ));
         }
 
@@ -139,8 +140,8 @@ public static class ActivityLogBuilder
             GeneratedAt: generatedAt,
             Items: entries,
             CompletedCount: entries.Count(e => e.IsCompleted),
-            TotalCount: entries.Count,
-            IsFullyCompleted: entries.Any() && entries.All(e => e.IsCompleted),
+            TotalCount: entries.Count(e => !e.IsUnfinishedExtra),
+            IsFullyCompleted: entries.Any(e => e.IsCompleted) && entries.All(e => e.IsCompleted || e.IsUnfinishedExtra),
             TotalMinutesSpent: entries.Sum(e => e.MinutesSpent),
             TotalEstimatedMinutes: entries.Sum(e => e.EstimatedMinutes),
             Rationale: rationale,

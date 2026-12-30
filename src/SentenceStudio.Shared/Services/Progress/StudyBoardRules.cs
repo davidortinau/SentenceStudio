@@ -187,12 +187,35 @@ public static class StudyBoardRules
         var longer = offered.Where(minutes => minutes > sessionMinutes).Order().ToArray();
         if (steps is null || longer.Length == 0)
             return null;
-        var planned = steps.Where(step => !step.IsExtra).Sum(step => step.EstimatedMinutes);
         return steps.Where(step => step.IsExtra && !step.IsCompleted)
-            .Select(step => (Step: step, Needs: planned + (step.Activity == PlanActivityType.VocabularyReview ? LeastQuizMinutes : step.EstimatedMinutes)))
-            .Select(extra => ((StudyPlanStep, int)?)(extra.Step, longer.FirstOrDefault(minutes => minutes >= extra.Needs, longer[^1])))
+            .Select(step => (Step: step, Needs: Needs(steps, step, LeastQuizMinutes)))
+            .Select(extra => ((StudyPlanStep Step, int Minutes)?)(extra.Step, longer.FirstOrDefault(minutes => minutes >= extra.Needs)))
+            .Where(extra => extra!.Value.Minutes > 0)
             .MinBy(extra => extra!.Value.Item2);
     }
+
+    /// <summary>The same for one of them with all its minutes, whether or not another would fit sooner. Null too when no time offered is long enough.</summary>
+    public static (StudyPlanStep Step, int Minutes)? Upgrade(IReadOnlyList<StudyPlanStep> steps, StudyPlanStep step, int sessionMinutes,
+        IEnumerable<int> offered) => step.IsExtra && offered.Where(minutes => minutes > sessionMinutes && minutes >= Needs(steps, step, step.EstimatedMinutes))
+            .Order().FirstOrDefault() is > 0 and var longer ? (step, longer) : null;
+
+    /// <summary>
+    /// The study time at which the planner has room for a step past it. With more time the steps
+    /// before it take more first: the quiz all the minutes it wants, and the others a full block.
+    /// </summary>
+    private static int Needs(IReadOnlyList<StudyPlanStep> steps, StudyPlanStep extra, int quizMinutes)
+    {
+        var planned = steps.Where(step => !step.IsExtra).Sum(step => step.EstimatedMinutes);
+        if (extra.Activity == PlanActivityType.VocabularyReview)
+            return planned + quizMinutes;
+        var quiz = steps.Where(step => step.IsExtra && step.Activity == PlanActivityType.VocabularyReview).Sum(step => step.EstimatedMinutes);
+        var grows = steps.Where(step => !step.IsExtra && step.Activity is not (PlanActivityType.VocabularyReview or PlanActivityType.DailyReview))
+            .Sum(step => Math.Max(0, BlockMinutes - step.EstimatedMinutes));
+        return planned + quiz + grows + extra.EstimatedMinutes;
+    }
+
+    /// <summary>A step's minutes when nothing limits them (DeterministicPlanBuilder's block).</summary>
+    private const int BlockMinutes = 10;
 
     /// <summary>Fewer minutes than this is no quiz.</summary>
     public const int LeastQuizMinutes = 3;

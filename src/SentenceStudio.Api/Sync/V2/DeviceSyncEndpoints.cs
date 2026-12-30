@@ -644,10 +644,11 @@ public static partial class DeviceSyncEndpoints
         if (string.IsNullOrWhiteSpace(upsert.Id) || upsert.Fields.ValueKind != JsonValueKind.Object)
             return new Refusal("A row change needs the row's ID and its fields.");
         // Made offline on a word that was merged away since: it counts for the word kept, as a late answer does.
-        upsert = upsert with
-        {
-            Fields = await FollowWordMergesAsync(connection, transaction, owner, rule.References, upsert.Fields, cancellationToken),
-        };
+        if (rule.FollowsMerges)
+            upsert = upsert with
+            {
+                Fields = await FollowWordMergesAsync(connection, transaction, owner, rule.References, upsert.Fields, cancellationToken),
+            };
 
         var types = await ColumnTypesAsync(connection, transaction, table.Name, cancellationToken);
         var names = new List<string> { "Id", ownerColumn };
@@ -726,6 +727,9 @@ public static partial class DeviceSyncEndpoints
             }
         }
 
+        if (exists && table.Name == "ActivitySession"
+            && await DailyReviewSentIsFurtherAsync(connection, transaction, owner, upsert, cancellationToken) is { } further)
+            newer = further;
         if (exists)
         {
             if (readOnly)
@@ -834,6 +838,26 @@ public static partial class DeviceSyncEndpoints
             update.Parameters.Add(values[column.index].Clone());
         await update.ExecuteNonQueryAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Whether a Daily Review session as sent is further along than the one stored; null for another
+    /// activity, or when neither is. A page left open on one device never undoes what another finished.
+    /// </summary>
+    private static async Task<bool?> DailyReviewSentIsFurtherAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, SyncRowUpsert upsert, CancellationToken cancellationToken)
+    {
+        if (!upsert.Fields.TryGetProperty("StateJson", out var sent) || sent.ValueKind != JsonValueKind.String)
+            return null;
+        await using var select = new NpgsqlCommand(
+            "SELECT \"StateJson\", \"LaunchContextKey\" FROM \"ActivitySession\" WHERE \"Id\" = @id AND \"UserId\" = @owner AND \"ActivityType\" = @type",
+            connection, transaction);
+        select.Parameters.AddWithValue("id", upsert.Id);
+        select.Parameters.AddWithValue("owner", owner);
+        select.Parameters.AddWithValue("type", ActivitySessionTypes.DailyReview);
+        await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) && !reader.IsDBNull(0) && !reader.IsDBNull(1)
+            ? SentenceStudio.Services.DailyReview.DailyReviewSessionRows.SentIsFurther(reader.GetString(0), sent.GetString(), owner, reader.GetString(1)) : null;
     }
 
     /// <summary>

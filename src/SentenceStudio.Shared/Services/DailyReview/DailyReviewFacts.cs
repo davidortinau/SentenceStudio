@@ -182,6 +182,18 @@ public static class DailyReviewSessionRows
         && (stored.Finished && !next.Finished || !next.Finished && stored.Index > next.Index);
 
     /// <summary>
+    /// Which of two saves of one session is kept when they meet on the server: the further one, however
+    /// old. Null when neither is further, or one cannot be read; the later save is kept then.
+    /// </summary>
+    public static bool? SentIsFurther(string? storedJson, string? sentJson, string owner, string? launchKey)
+    {
+        var day = launchKey?.Split('|').FirstOrDefault(part => part.StartsWith("day=", StringComparison.Ordinal))?[4..] ?? string.Empty;
+        if (DailyReviewState.Read(storedJson, owner, day) is not { } stored || DailyReviewState.Read(sentJson, owner, day) is not { } sent)
+            return null;
+        return IsFurther(sentJson, stored) ? true : IsFurther(storedJson, sent) ? false : null;
+    }
+
+    /// <summary>
     /// The learner's finished sessions of other days with the minutes their plan steps took, for
     /// <see cref="DailyReviewRules.EstimateMinutes"/>.
     /// </summary>

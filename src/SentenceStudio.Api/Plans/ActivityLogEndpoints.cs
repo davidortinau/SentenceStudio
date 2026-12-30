@@ -198,7 +198,7 @@ public static class ActivityLogEndpoints
                     PlanItemId: g.PlanItemId,
                     DisplayName: displayName,
                     TotalMinutes: g.Entries.Sum(e => e.MinutesSpent),
-                    Completed: g.Entries.Count > 0 && g.Entries.All(e => e.IsCompleted),
+                    Completed: g.Entries.Any(e => e.IsCompleted) && g.Entries.All(e => e.IsCompleted || e.IsUnfinishedExtra),
                     Entries: g.Entries);
             })
             .ToList();
@@ -270,7 +270,8 @@ public static class ActivityLogEndpoints
             ResourceTitle: resourceTitle,
             SkillName: skillName,
             Title: completion.TitleKey,
-            Description: completion.DescriptionKey);
+            Description: completion.DescriptionKey,
+            IsUnfinishedExtra: SentenceStudio.Services.Plans.PlanStepTypes.IsUnfinishedExtra(completion));
     }
 
     private static List<ActivityLogWeekResponse> BuildWeeks(
@@ -405,4 +406,5 @@ public sealed record ActivityLogEntryResponse(
     string? ResourceTitle,
     string? SkillName,
     string Title,
-    string Description);
+    string Description,
+    bool IsUnfinishedExtra = false);

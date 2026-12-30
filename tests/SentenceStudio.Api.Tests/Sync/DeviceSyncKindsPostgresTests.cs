@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Api.Sync.V2;
 using SentenceStudio.Api.Tests.AppOperations;
 using SentenceStudio.Contracts.Sync;
@@ -582,6 +583,32 @@ public sealed class DeviceSyncKindsPostgresTests
         await check.DailyReviewAnswers.Where(answer => answer.Id == "answer-late").ExecuteDeleteAsync();
         (await PullAllAsync(harness, a, changes.Position)).Rows.Should()
             .ContainEquivalentOf(new SyncPulledRow("DailyReviewAnswer", "answer-late", null));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task The_further_save_of_a_Daily_Review_session_is_kept_even_when_it_is_the_older_one()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_dailysession");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var begun = new DailyReviewState { UserId = a, Day = "2026-11-09", Language = "Korean", Started = true, Steps = [new() { Id = "1" }, new() { Id = "2" }] };
+        SyncPushedChange Save(string id, DailyReviewState state, DateTime at)
+        {
+            var row = DailyReviewSessionRows.Row(state, Monday, at);
+            return Change(id, SyncChangeKinds.RowUpsert, new SyncRowUpsert("ActivitySession", row.Id, Fields(new
+            {
+                row.ActivityType, row.LaunchContextKey, row.StateJson, row.Status, row.StartedAt, row.UpdatedAt, row.CompletedAt,
+            })), at);
+        }
+
+        // One device goes on writing in its open page; the other had finished before that, and syncs later.
+        var results = (await PushAsync(harness, a, Save("1", begun with { Index = 1 }, Monday.AddMinutes(5)),
+            Save("2", begun with { Index = 2, Finished = true }, Monday.AddMinutes(1)),
+            Save("3", begun with { Index = 1 }, Monday.AddMinutes(9)))).Results;
+
+        results.Select(result => result.Status).Should().Equal(SyncPushStatus.Applied, SyncPushStatus.Applied, SyncPushStatus.Refused);
+        await using var check = harness.NewContext();
+        DailyReviewState.Read((await check.ActivitySessions.AsNoTracking().SingleAsync()).StateJson, a, "2026-11-09")!.Finished.Should().BeTrue();
     }
 
     [ApplicationOperationPostgresFact]

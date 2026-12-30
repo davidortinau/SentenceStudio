@@ -237,8 +237,6 @@ internal static class StudyBoardComponent
         if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
             yield return QuickPass(controller, style, state.DailyReview.Material.TodaysMisses.Length);
         yield return guided ? SelfStudyCollapsed(controller, style, state) : SelfStudyExpanded(controller, style, state);
-        if (guided && NativeStudyBoard.Upgrade(state) is { } upgrade)
-            yield return Upgrade(controller, style, upgrade);
         if (Recent(controller, style, state) is { } recent)
             yield return recent;
     }
@@ -255,32 +253,6 @@ internal static class StudyBoardComponent
             style.Button(NativeDailyReviewAccess.QuickNotToday, text["DailyReview_NotToday"], controller.DeclineQuickPass, AppButtonRole.Secondary,
                 !controller.IsBusy, fullWidth: true),
         ]);
-    }
-
-    // What does not fit in the study time, and the time that would hold it.
-    private static Element Upgrade(AppController controller, AppStyle style, NativeStudyUpgrade upgrade)
-    {
-        const string key = Prefix + ".upgrade";
-        var activity = upgrade.Card.TitleKey is { } titleKey ? Text(titleKey) : upgrade.Card.Title;
-        return new Surface(key)
-        {
-            Spacing = LayoutMetrics.ItemGap,
-            FlexibleWidth = true,
-            PaddingTop = 12,
-            PaddingBottom = 12,
-            PaddingLeading = LayoutMetrics.CardInset,
-            PaddingTrailing = LayoutMetrics.CardInset,
-            CornerRadius = CardRadius,
-            FillLight = AppColors.Card.Light,
-            FillDark = AppColors.Card.Dark,
-            Children =
-            [
-                style.Text(key + ".title", Format("Study_UpgradeTitle", activity), TextRole.Body2Strong, heading: true),
-                style.Text(key + ".body", Format("Study_UpgradeBody", upgrade.Minutes, upgrade.LongerMinutes), TextRole.Small, AppTextTone.Secondary),
-                style.Button(key + ".action", Format("Study_UpgradeAction", upgrade.LongerMinutes), () => controller.StudyLonger(upgrade.LongerMinutes),
-                    AppButtonRole.Secondary, !controller.IsBusy, fullWidth: true, compact: true),
-            ],
-        };
     }
 
     // ---- Recent list --------------------------------------------------------------------------

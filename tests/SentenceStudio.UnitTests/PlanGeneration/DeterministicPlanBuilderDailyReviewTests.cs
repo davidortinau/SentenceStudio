@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
 using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.PlanGeneration;
 using SentenceStudio.Services.Plans;
@@ -122,6 +125,43 @@ public sealed class DeterministicPlanBuilderDailyReviewTests : IClassFixture<Pla
         constrained!.Activities.Should().NotContain(step => step.ActivityType == "DailyReview");
     }
 
+    [Theory]
+    [InlineData(1, false, 1)]
+    [InlineData(1, true, 1)]
+    [InlineData(2, true, 3)]
+    [InlineData(3, true, 0)]
+    [InlineData(3, true, 1)]
+    [InlineData(3, true, 6)]
+    [InlineData(3, true, 11)]
+    [InlineData(5, false, 4)]
+    public async Task TheLongerTimeOfferedForAStepPlansIt(int returning, bool pick, int settled)
+    {
+        // Settled words are in Daily Review, so the quiz has fewer and wants less time.
+        Review(returning, pick, [.. _words.Take(settled)]);
+        _fixture.SeedUserProfile();
+        async Task<List<PlannedActivity>> At(int time)
+        {
+            using var scope = _fixture.ServiceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserProfiles.Single(profile => profile.Id == PlanGenerationTestFixture.TestUserId).PreferredSessionMinutes = time;
+            await db.SaveChangesAsync();
+            return (await _fixture.CreateBuilder().BuildPlanAsync(new PlanBuildRequest { UserProfileId = PlanGenerationTestFixture.TestUserId }))!.Activities;
+        }
+        foreach (var minutes in new[] { 10, 15, 20, 25, 30 })
+        {
+            var plan = (await At(minutes)).Select(step => new StudyPlanStep(step.ActivityType, Enum.Parse<PlanActivityType>(step.ActivityType),
+                step.EstimatedMinutes, 0, false, IsExtra: step.Priority >= 100)).ToList();
+            foreach (var extra in plan.Where(step => step.IsExtra))
+            {
+                if (StudyBoardRules.Upgrade(plan, extra, minutes, LearnerProfileOptions.SessionMinutes) is not { } offer)
+                    continue;
+                (await At(offer.Minutes)).Should().Contain(step => step.ActivityType == extra.Id && step.Priority < 100
+                        && (extra.Activity != PlanActivityType.VocabularyReview || step.EstimatedMinutes >= extra.EstimatedMinutes),
+                    $"{extra.Id} was offered at {offer.Minutes} from {minutes} minutes");
+            }
+        }
+    }
+
     [Fact]
     public void ExtraStepsAreInNoTotal_AndTheShortestLongerTimeThatPlansOneIsOffered()
     {
@@ -135,9 +175,12 @@ public sealed class DeterministicPlanBuilderDailyReviewTests : IClassFixture<Pla
         var mark = StudyBoardRules.Marks(steps)["writing"];
         (mark.IsExtra, mark.IsNext, mark.Number).Should().Be((true, false, 3));
         StudyBoardRules.Upgrade(steps, 20, [5, 10, 15, 20, 25, 30, 45]).Should().Be((steps[2], 45));
-        StudyBoardRules.Upgrade(steps, 20, [20, 25, 30]).Should().Be((steps[2], 30), "the longest there is");
+        StudyBoardRules.Upgrade(steps, 20, [20, 25, 30]).Should().BeNull("no time offered holds it");
         StudyBoardRules.Upgrade(steps, 45, [20, 45]).Should().BeNull();
         StudyBoardRules.Upgrade(steps[..2], 20, [30]).Should().BeNull();
+        StudyBoardRules.Upgrade(steps, steps[2], 20, [20, 30, 45]).Should().Be((steps[2], 45));
+        StudyBoardRules.Upgrade(steps, steps[2], 20, [20, 30]).Should().BeNull("a time that does not fit it is no offer");
+        StudyBoardRules.Upgrade(steps, steps[1], 20, [45]).Should().BeNull("the plan holds it already");
         var quiz = new StudyPlanStep("d", PlanActivityType.VocabularyReview, 12, 0, false, IsExtra: true);
         StudyBoardRules.Upgrade([.. steps, quiz], 20, [20, 30, 45]).Should().Be((quiz, 30), "the quiz takes what is left");
     }

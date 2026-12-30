@@ -245,7 +245,7 @@ that were removed in phase 6.
 | `SelfStudyRecent` | `LastStudiedAt` | |
 | `DailyReviewWord` | `UpdatedAt` | one row per learner, word and day picked (`SyncIds.DailyReviewWord`), the same on every device; the earliest `CreatedAt` is kept. A merge moves the rows to the word kept, a row sent later for the word merged away counts for the word kept, and a word with two open rows is visited as one |
 | `StreamHistory` | `UpdatedAt` | |
-| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress |
+| `ActivitySession` | `UpdatedAt` | another run of the same launch (another `StartedAt` second) that loses is kept as its own record (`SyncIds.ActivitySessionRecord`), abandoned if it was in progress. Of two saves of one Daily Review session the further one is kept, however old |
 | `DailyPlan` | `UpdatedAt` | one per day: first creation wins; key (owner, `Date`, `Language`) |
 | `DailyPlanCompletion` | `UpdatedAt` | one per day and item: first creation wins; key (owner, `Date`, `PlanItemId`) among rows not archived; `MinutesSpent` only through `plan.progress` |
 | `DiaryEntry` | `UpdatedAt` | key (owner, `EntryDate`, `Language`); the later edit wins (Captain, 2026-12-19) |

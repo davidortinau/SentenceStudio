@@ -31,8 +31,14 @@ public static class PlanStepTypes
     /// <summary>A new step's priority behind <paramref name="offset"/>; an extra one keeps its place past the study time.</summary>
     public static int Behind(int offset, int priority) => IsExtra(priority) ? priority : offset + priority;
 
+    /// <summary>
+    /// A step past the study time that was not finished. The activity log shows its minutes, and does not
+    /// count it: the day's plan is complete without it.
+    /// </summary>
+    public static bool IsUnfinishedExtra(DailyPlanCompletion row) =>
+        IsExtra(row.Priority) && !row.IsCompleted && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix, StringComparison.Ordinal);
+
     /// <summary>An extra step nobody did, which the activity log leaves out: the day's plan is complete without it.</summary>
     public static bool IsUntouchedExtra(DailyPlanCompletion row) =>
-        IsExtra(row.Priority) && !row.IsCompleted && row.MinutesSpent == 0
-        && !row.PlanItemId.StartsWith(PlanDayRules.AdHocPlanItemPrefix, StringComparison.Ordinal);
+        IsUnfinishedExtra(row) && row.MinutesSpent == 0;
 }

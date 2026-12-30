@@ -244,6 +244,32 @@ public sealed class NativeDailyReviewPresenterTests
     }
 
     [Fact]
+    public async Task ALongerStudyTimeIsOfferedOncePerDay_AndItCanBeTakenAfterTheStepIsDone()
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            fixture.SetPlanActivities(A, (nameof(PlanActivityType.Reading), fixture.ResourceId(A), null, 8, 1),
+                (nameof(PlanActivityType.Writing), fixture.ResourceId(A), null, 10, PlanStepTypes.FirstExtraPriority));
+            var dashboard = fixture.Dashboard;
+            var plan = await dashboard.GenerateAsync();
+            Assert.Null(NativeStudyBoard.Upgrade(plan, plan.Cards.Single(card => card.Activity == PlanActivityType.Reading)));
+            Assert.Null(dashboard.OfferStudyTime(null));
+            var opened = NativeStudyBoard.Upgrade(plan, plan.Cards.Single(card => card.Activity == PlanActivityType.Writing) with { IsCompleted = true });
+            Assert.NotNull(opened);
+
+            Assert.Equal(opened, dashboard.OfferStudyTime(opened));
+            Assert.Null(dashboard.OfferStudyTime(opened));
+            // Accepted over a round's summary: saved at once, and planned on the way back to Study.
+            Assert.False(await dashboard.SaveStudyTimeAsync(opened.LongerMinutes + 1));
+            Assert.True(await dashboard.SaveStudyTimeAsync(opened.LongerMinutes));
+            Assert.Equal(opened.LongerMinutes, (await dashboard.RefreshAsync()).SessionMinutes);
+            Assert.Equal(opened.LongerMinutes, (await dashboard.StudyLongerAsync(opened.LongerMinutes)).SessionMinutes);
+        }
+    }
+
+    [Fact]
     public async Task TheStudyScreenReadsTheDayItIsNow_NotTheDayTheAppWasOpened()
     {
         var now = new DateTime(2030, 3, 10, 23, 0, 0, DateTimeKind.Utc);

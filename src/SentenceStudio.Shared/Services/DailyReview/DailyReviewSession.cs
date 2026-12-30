@@ -358,6 +358,7 @@ public sealed class DailyReviewSession
             return null;
         DailyReviewWord row;
         DailyReviewOutcomeKind kind;
+        var visited = false;
         if (step.Stage == DailyReviewStage.New)
         {
             row = DailyReviewRules.Pick(State.UserId, step.WordId, State.Language,
@@ -370,8 +371,11 @@ public sealed class DailyReviewSession
             if (Word(step.WordId)?.Row is not { } stored || State.Outcomes.Any(outcome => outcome.WordId == step.WordId))
                 return null;
             row = Copy(stored);
-            DailyReviewRules.SettleVisit(row, _material.Day,
-                [.. State.Missed.Where(missed => missed.WordId == step.WordId).Select(missed => missed.Step)], nowUtc);
+            // Visited already, in this session on another device: the word has had its visit of the day.
+            visited = !DailyReviewRules.IsDue(stored, _material.Day);
+            if (!visited)
+                DailyReviewRules.SettleVisit(row, _material.Day,
+                    [.. State.Missed.Where(missed => missed.WordId == step.WordId).Select(missed => missed.Step)], nowUtc);
             kind = row.CompletedAt is not null ? DailyReviewOutcomeKind.Done
                 : row.MissedStep is not null ? DailyReviewOutcomeKind.ExtraVisit
                 : row.VisitsDone == 2 ? DailyReviewOutcomeKind.LastVisit : DailyReviewOutcomeKind.NextVisit;
@@ -381,7 +385,7 @@ public sealed class DailyReviewSession
             Outcomes = State.Outcomes.Add(new(step.WordId, step.Word is { Length: > 0 } && Word(step.WordId) is { } word ? word.Target : step.Word,
                 step.Meaning, kind, row.CompletedAt is null ? row.NextVisitOn : null)),
         };
-        return row;
+        return visited ? null : row;
     }
 
     private DailyReviewAnswer? AnswerRow(DailyReviewStep step, DateTime nowUtc)

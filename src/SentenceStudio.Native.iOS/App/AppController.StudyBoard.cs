@@ -98,15 +98,6 @@ internal sealed partial class AppController
         _dashboardPlanToast = Dashboard.PlanNotice;
     });
 
-    /// <summary>The longer study time a step past the plan needs; today's plan is made again with it.</summary>
-    internal void StudyLonger(int minutes) => Run(async () =>
-    {
-        if (_dashboard is null)
-            return;
-        Dashboard = await _dashboard.StudyLongerAsync(minutes, _lifetime.Token);
-        _dashboardPlanToast = Dashboard.PlanNotice;
-    });
-
     /// <summary>
     /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
     /// video, or lets the learner pick one (<see cref="NativeVideoChooser"/>).

@@ -5,8 +5,8 @@ using SentenceStudio.Services.DailyReview;
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
 /// <summary>
-/// The steps whose answer is one word, typed: what is asked on one side, the answer large on the
-/// other. A missed answer stands over the right one, and the right one is typed under them. Each
+/// The steps whose answer is typed, a word or a sentence: what is asked on one side, the answer large
+/// on the other. A missed word stands over the right one, and the right one is typed under them. Each
 /// group is spread over the room it has above the keyboard.
 /// </summary>
 internal sealed partial class DailyReviewComponent
@@ -26,8 +26,9 @@ internal sealed partial class DailyReviewComponent
     {
         var two = TwoPanes(style);
         var buttons = Buttons(state, step, _text.Feedback(step, state.Answer), style);
-        // One column over the keyboard: the rows, the line, the reason and Check all have to stay in view.
-        var tight = !two && state.Answer.MustRetype && _room.TryGetValue(NativeDailyReviewAccess.Subject, out var room) && room.Height < ShortPane * style.TextScale;
+        // One column over the keyboard: the rows, the line, the reason and Check all have to stay in view,
+        // and a sentence needs the lines once it is begun.
+        var tight = !two && (state.Answer.MustRetype || step.Kind == DailyReviewStepKind.Sentence && state.Types && state.Answer.Draft.Length > 0) && _room.TryGetValue(NativeDailyReviewAccess.Subject, out var room) && room.Height < ShortPane * style.TextScale;
         List<Element> top = [Progress(state, style, bare: tight)];
         if (state.SaveFailed)
             top.Insert(0, style.Alert(NativeDailyReviewAccess.Notice + ".save", _text["DailyReview_SaveFailed"], NativeMessageKind.Warning, compact: true));
@@ -110,7 +111,7 @@ internal sealed partial class DailyReviewComponent
 
     private List<Element> Asked(NativeDailyReviewState state, DailyReviewStep step, bool two, bool tight, AppStyle style)
     {
-        var form = step.Kind == DailyReviewStepKind.TypeForm;
+        var form = step.Kind is DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence;
         var asked = form ? step.Word : step.Prompt;
         // As large as its longest word allows, and smaller in one column, where the answer is under it.
         var longest = asked.Split(' ').Max(word => word.Length);
@@ -119,12 +120,13 @@ internal sealed partial class DailyReviewComponent
         List<Element> lines =
         [
             style.Sized(NativeDailyReviewAccess.Prompt, asked, size * style.TextScale, 700, speechLanguage: form ? Speech : string.Empty),
-            style.Sized(NativeDailyReviewAccess.Instruction, form ? _text.Format("DailyReview_WithEnding", step.Ending ?? string.Empty) : _text.Instruction(step, LanguageName),
+            style.Sized(NativeDailyReviewAccess.Instruction, step.Kind == DailyReviewStepKind.TypeForm ? _text.Format("DailyReview_WithEnding", step.Ending ?? string.Empty) : _text.Instruction(step, LanguageName),
                 (two ? 22 : 18) * style.TextScale),
         ];
-        if (tight && !form)
+        var sentence = step.Kind == DailyReviewStepKind.Sentence;
+        if (tight && (!form || sentence))
             lines.RemoveAt(1);
-        if (!tight && form && _text.Hint(step) is { Length: > 0 } hint)
+        if ((!tight || sentence) && form && (sentence ? step.Meaning : _text.Hint(step)) is { Length: > 0 } hint)
             lines.Add(style.Sized(NativeDailyReviewAccess.Hint, hint, LabelSize * style.TextScale, color: AppColors.Secondary));
         Element text = tight && style.TextScale <= 1.3 ? new HStack(NativeDailyReviewAccess.Prompt + ".lines") { Spacing = 8, Children = [.. lines] }
             : new VStack(NativeDailyReviewAccess.Prompt + ".lines") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [.. lines] };
@@ -144,6 +146,8 @@ internal sealed partial class DailyReviewComponent
     private List<Element> Explained(NativeDailyReviewState state, DailyReviewStep step, bool two, AppStyle style)
     {
         var size = (two ? 20 : 18) * style.TextScale;
+        if (step.Kind == DailyReviewStepKind.Sentence)
+            return SentenceFeedback(state, step, size, style);
         if (!state.IsAnswered)
             return step.Kind == DailyReviewStepKind.Recall && _text.Hint(step) is { Length: > 0 } hint
                 ? [style.Sized(NativeDailyReviewAccess.Hint, hint, LabelSize * style.TextScale, color: AppColors.Secondary)] : [];
@@ -172,12 +176,49 @@ internal sealed partial class DailyReviewComponent
         return lines;
     }
 
+    private List<Element> SentenceFeedback(NativeDailyReviewState state, DailyReviewStep step, double size, AppStyle style)
+    {
+        if (state.NotInThere)
+            return [Panel(_text.Format("DailyReview_NotInThere", step.Word), _text["DailyReview_NotInThereBody"], NativeMessageKind.Warning, style)];
+        if (_text.Feedback(step, state.Answer) is not { } feedback)
+            return [];
+        var (symbol, color) = state.Answer.Verdict switch
+        {
+            DailyReviewVerdict.Right => ("checkmark.circle.fill", AppColors.Success),
+            DailyReviewVerdict.Wrong => ("xmark.circle.fill", AppColors.Danger),
+            _ => ("info.circle.fill", AppColors.Secondary),
+        };
+        List<Element> lines =
+        [
+            new HStack(NativeDailyReviewAccess.Feedback + ".row")
+            {
+                Spacing = 6,
+                Children =
+                [
+                    AppStyle.Glyph(NativeDailyReviewAccess.Feedback + ".mark", symbol, color, size: size),
+                    style.Sized(NativeDailyReviewAccess.Feedback + ".title", feedback.Title, size, 600),
+                ],
+            },
+        ];
+        if (feedback.Body is { Length: > 0 } body)
+            lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".body", body, size * 0.9));
+        if (feedback.Example is { Length: > 0 } example)
+            lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".example", example, size, 600));
+        return lines;
+    }
+
     // ---- The answer ---------------------------------------------------------------------------
 
     private List<Element> Answered(NativeDailyReviewState state, DailyReviewStep step, string pane, double wanted, AppStyle style)
     {
         var width = ContentWidth(pane, style);
         var answer = state.Answer;
+        if (step.Kind == DailyReviewStepKind.Sentence)
+        {
+            var size = pane == NativeDailyReviewAccess.Action ? 40 : 30;
+            return [state.Types ? TypingLine(state, step, size, width, style)
+                : style.Sized(NativeDailyReviewAccess.Input, answer.Input.Length > 0 ? answer.Input : "–", size * Math.Min(style.TextScale, SideBySideMaxTextScale), 600, speechLanguage: Speech)];
+        }
         if (answer.Verdict == DailyReviewVerdict.None)
             return [TypingLine(state, step, 56, width, style)];
         if (answer.Verdict == DailyReviewVerdict.Right)
@@ -237,7 +278,8 @@ internal sealed partial class DailyReviewComponent
     private Element TypingLine(NativeDailyReviewState state, DailyReviewStep step, double size, double width, AppStyle style)
     {
         var sentence = step.Kind == DailyReviewStepKind.Sentence;
-        var points = Math.Min(size * Math.Min(style.TextScale, SideBySideMaxTextScale), width / SyllablesOnALine);
+        // A word shrinks to stay on the line; a sentence goes on to the next one.
+        var points = Math.Min(size * Math.Min(style.TextScale, SideBySideMaxTextScale), sentence ? double.PositiveInfinity : width / SyllablesOnALine);
         return new VStack(NativeDailyReviewAccess.Input + ".line")
         {
             Spacing = 4,

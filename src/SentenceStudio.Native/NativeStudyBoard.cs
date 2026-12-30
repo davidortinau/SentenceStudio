@@ -96,6 +96,12 @@ public static class NativeStudyBoard
             ? new(state.Cards.First(card => card.Id == upgrade.Step.Id), state.SessionMinutes, upgrade.Minutes) : null;
     }
 
+    /// <summary>The same for one step: the shortest longer time that would plan it. Null for a step the plan holds.</summary>
+    public static NativeStudyUpgrade? Upgrade(NativeDashboardState state, NativePlanCard card) =>
+        state.Phase == NativePhase.Ready && state.SessionMinutes > 0 && !state.Cards.IsDefaultOrEmpty
+        && StudyBoardRules.Upgrade(Steps(state.Cards), Step(card), state.SessionMinutes, LearnerProfileOptions.SessionMinutes) is { } upgrade
+            ? new(card, state.SessionMinutes, upgrade.Minutes) : null;
+
     /// <summary>The filters offered: Today's plan only while Guided is in use.</summary>
     public static ImmutableArray<NativeStudyFilter> Filters(NativeDashboardMode focus) =>
         [.. StudyBoardRules.Filters(Focus(focus)).Select(filter => (NativeStudyFilter)filter)];
