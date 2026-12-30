@@ -32,7 +32,7 @@ internal sealed partial class DailyReviewComponent
         List<Element> top = [Progress(state, style, bare: tight)];
         top.InsertRange(0, Notices(state, style));
         var asked = Asked(state, step, two, tight, style);
-        var explained = Explained(state, step, two, style);
+        var explained = Explained(state, step, two, tight, style);
         if (two)
             return Panes(
                 Spread(NativeDailyReviewAccess.Subject, top, asked, explained, [], style),
@@ -141,7 +141,7 @@ internal sealed partial class DailyReviewComponent
     }
 
     /// <summary>What the learner can take from the answer: where it differs, the rule when that is the reason, or that it is right.</summary>
-    private List<Element> Explained(NativeDailyReviewState state, DailyReviewStep step, bool two, AppStyle style)
+    private List<Element> Explained(NativeDailyReviewState state, DailyReviewStep step, bool two, bool tight, AppStyle style)
     {
         var size = (two ? 20 : 18) * style.TextScale;
         if (step.Kind == DailyReviewStepKind.Sentence)
@@ -167,9 +167,11 @@ internal sealed partial class DailyReviewComponent
             return lines;
         }
         var compared = DailyReviewText.Compare(step, state.Answer);
-        if (_text.Difference(compared) is { } difference)
+        var why = _text.Reason(step, compared);
+        // Short of room the rule goes before what the marked squares show already.
+        if (_text.Difference(compared) is { } difference && (!tight || why is null))
             lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".title", difference, size, 600));
-        if (_text.Reason(step, compared) is { } reason)
+        if (why is { } reason)
             lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".body", reason, size));
         return lines;
     }

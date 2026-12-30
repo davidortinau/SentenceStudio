@@ -126,6 +126,8 @@ public sealed class DailyReviewRunnerTests
         wrongTime.UsedRight.Should().BeTrue();
         text.Feedback(step, new() { Verdict = DailyReviewVerdict.Right, Feedback = wrongTime.Feedback, Model = wrongTime.Model })
             .Should().Be(new DailyReviewFeedback("You used 여행 well", "Natural.", true, "The sentence should be: 다음 주에 여행 갈 거예요."));
+        DailyReviewSentenceGrade.From(Grade(75, "지난 주에 여행 갈 거예요", "지난주에 여행 갔어요. / 다음 주에 여행 갈 거예요."), "여행").Model
+            .Should().Be("다음 주에 여행 갈 거예요.", "of two offered, the nearest to what was written");
         DailyReviewSentenceGrade.From(Grade(100, "여행이 재미있어요", "여행은 재미있어요."), "여행").Model.Should().BeNull("style alone is not corrected");
         DailyReviewSentenceGrade.From(Grade(90, "여행이 재미있어요", "여행이 재미있어요."), "여행").Model.Should().BeNull("it is the same sentence");
 

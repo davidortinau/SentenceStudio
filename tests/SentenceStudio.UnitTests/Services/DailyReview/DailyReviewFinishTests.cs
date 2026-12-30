@@ -210,6 +210,26 @@ public sealed class DailyReviewFinishTests : IDisposable
     }
 
     [Fact]
+    public void WithSeveralFormsMissed_TheOneThatChangesLeadsAndIsAskedAgain()
+    {
+        static string? Forms(DailyReviewStep step) => step.Kind == DailyReviewStepKind.MeaningForm ? "x" : step.Kind == DailyReviewStepKind.TypeForm && step.Stage != DailyReviewStage.Mix ? "" : null;
+        var session = Through(Begin([], Choose), Forms);
+        session.State.Steps[^1].Form.Should().Be(KoreanForm.PolitePresent, "고르면 keeps the stem and 골라요 does not");
+        Finish(session).Headline.Should().Be("You fixed 골라요 today");
+        var round = Through(DailyReviewSession.CreateConjugation(new("me", "Korean", "English", Today, null, [], [], [Choose], []), 0)!, Forms);
+        Finish(round).Headline.Should().Be("골라요 needs another look");
+    }
+
+    [Theory]
+    [InlineData("DailyReview_Fixed", "골라요", "오늘 골라요를 바로잡았어요")]
+    [InlineData("DailyReview_WentWell", "계획", "오늘 계획은 잘했어요")]
+    [InlineData("DailyReview_TryUsing", "길", "다시 나오기 전에 길로 문장을 하나 더 만들어 보세요.")]
+    [InlineData("DailyReview_TryUsing", "계획", "다시 나오기 전에 계획으로 문장을 하나 더 만들어 보세요.")]
+    [InlineData("DailyReview_Fixed", "coffee", "오늘 coffee을(를) 바로잡았어요")]
+    public void KoreanTextSettlesItsParticles(string key, string word, string expected) =>
+        new DailyReviewText(name => Resources.GetString(name, CultureInfo.GetCultureInfo("ko"))!).Format(key, word).Should().Be(expected);
+
+    [Fact]
     public void TheStartNamesNoWord_AndSaysWhatComesFirst()
     {
         DailyReviewStart Start(DailyReviewWordInfo[] returning, params DailyReviewWordInfo[] candidates) => _text.Start(DailyReviewSession.Create(new("me", "Korean", "English",
@@ -224,6 +244,7 @@ public sealed class DailyReviewFinishTests : IDisposable
         var begun = Begin([Returning("trip", "여행", "trip")], Choose);
         var resume = _text.Start(begun, 9, "Korean", resuming: true);
         (resume.Title, resume.Button).Should().Be(("Pick up where you left off", "Continue"));
+        resume.After.Select(part => part.Label).Should().Equal("Still to do", "Then", "Last");
         resume.After.Select(part => part.Title).Should().Equal("1 word you missed before", "The new word", "A quick mix of both words");
     }
 }

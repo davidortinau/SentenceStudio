@@ -388,11 +388,11 @@ public sealed class DailyReviewSession
             : DailyReviewSteps.Mix(_material, State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
                 .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix, MissedForms());
 
-    /// <summary>The first form of each word typed wrong in this session, or not known.</summary>
+    /// <summary>A form of each word typed wrong in this session, or not known: the first whose stem changes, else the first.</summary>
     private Dictionary<string, DailyReviewStep> MissedForms() =>
         State.Given.Where(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong })
             .Select(given => State.Steps.FirstOrDefault(step => step.Id == given.StepId)).OfType<DailyReviewStep>()
-            .DistinctBy(step => step.WordId).ToDictionary(step => step.WordId, StringComparer.Ordinal);
+            .OrderBy(step => step.Answers[0].StartsWith(step.Word[..^1], StringComparison.Ordinal)).DistinctBy(step => step.WordId).ToDictionary(step => step.WordId, StringComparer.Ordinal);
 
     private DailyReviewWordInfo? Word(string? wordId) => wordId is null ? null
         : _material.Returning.Concat(_material.Candidates).FirstOrDefault(word => word.WordId == wordId);

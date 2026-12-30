@@ -17,7 +17,7 @@ public sealed class DailyReviewText(Func<string, string> text)
 {
     public string this[string key] => text(key);
 
-    public string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, this[key], args);
+    public string Format(string key, params object[] args) => KoreanParticles.Settle(string.Format(CultureInfo.CurrentCulture, this[key], args));
 
     /// <summary>A counted text; its "One" form for one. More arguments follow the count.</summary>
     public string Count(string key, int count, params object[] args) =>
@@ -54,7 +54,7 @@ public sealed class DailyReviewText(Func<string, string> text)
     {
         var state = session.State;
         var after = ImmutableArray.CreateBuilder<DailyReviewStartPart>();
-        void Then(string title, string? body = null) => after.Add(new(this[after.Count == 0 ? "DailyReview_Then" : "DailyReview_After"], title, body));
+        void Then(string title, string? body = null) => after.Add(new(this[resuming && after.Count == 0 ? "DailyReview_StillToDo" : "DailyReview_Then"], title, body));
         void Last(int words) => after.Add(new(this["DailyReview_Last"], words switch
         {
             1 => this["DailyReview_MixOfOne"], 2 => this["DailyReview_MixOfBoth"], _ => Format("DailyReview_MixOf", words),

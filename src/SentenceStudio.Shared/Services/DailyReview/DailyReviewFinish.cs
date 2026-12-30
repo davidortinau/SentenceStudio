@@ -84,8 +84,9 @@ public static class DailyReviewFinishing
     {
         var missed = words.Where(word => word.Missed is not null).ToList();
         if (state.IsConjugation || state.IsQuickPass)
-            return missed.FirstOrDefault() is { } again
-                ? (again, text.Format("DailyReview_LookAgain", again.Missed!.Kind == DailyReviewStepKind.TypeForm ? again.Missed.Answer : again.Name), Wrote(text, again.Missed))
+            return missed.FirstOrDefault(word => Telling(text, state, word) is { Kind: DailyReviewStepKind.TypeForm }) is { } form && Telling(text, state, form) is { } told
+                ? (form, text.Format("DailyReview_LookAgain", told.Answer), Wrote(text, told))
+                : missed.FirstOrDefault() is { } again ? (again, text.Format("DailyReview_LookAgain", again.Name), Wrote(text, again.Missed!))
                 : (words.FirstOrDefault(), state.IsConjugation ? text["DailyReview_EveryForm"] : text.Count("DailyReview_AllThisTime", words.Count), null);
         if (words.FirstOrDefault(word => word.Fixed is not null) is { Fixed: { } fix } better)
             return (better, text.Format("DailyReview_Fixed", fix.Then.Answer), fix.First.Input.Length > 0
@@ -105,8 +106,13 @@ public static class DailyReviewFinishing
             1 => text.Format("DailyReview_AnotherDayOne", missed[0].Name),
             2 when words.Count == 2 => text["DailyReview_AnotherDayBoth"],
             var count => text.Format("DailyReview_AnotherDay", count),
-        }, Wrote(text, missed[0].Missed!));
+        }, Wrote(text, Telling(text, state, missed[0])!));
     }
+
+    /// <summary>The miss that teaches the most: a form with a rule behind it, else the first.</summary>
+    private static DailyReviewGiven? Telling(DailyReviewText text, DailyReviewState state, Told word) =>
+        word.Given.FirstOrDefault(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong } && given.Stage != DailyReviewStage.Mix
+            && state.Steps.FirstOrDefault(step => step.Id == given.StepId) is { } step && text.Reason(step, null) is not null) ?? word.Missed;
 
     private static string? Wrote(DailyReviewText text, DailyReviewGiven missed) =>
         Typed.Contains(missed.Kind) && missed.Input.Length > 0 ? text.Format("DailyReview_WroteFor", missed.Input, missed.Answer) : null;
@@ -131,7 +137,7 @@ public static class DailyReviewFinishing
     private static DailyReviewFinishWord Word(DailyReviewText text, DailyReviewState state, Told word, DateOnly today)
     {
         var rows = ImmutableArray.CreateBuilder<DailyReviewFinishRow>();
-        var missed = word.Given.FirstOrDefault(given => Typed.Contains(given.Kind) && given.Verdict == DailyReviewVerdict.Wrong);
+        var missed = word.Fixed is { } righted ? righted.First : Telling(text, state, word) is { } told && Typed.Contains(told.Kind) ? told : null;
         if (missed is not null)
         {
             var compared = AnswerComparison.Of(missed.Input, missed.Answer);

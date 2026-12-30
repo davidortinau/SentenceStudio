@@ -8958,9 +8958,6 @@
   <data name="DailyReview_Then" xml:space="preserve">
     <value>다음</value>
   </data>
-  <data name="DailyReview_After" xml:space="preserve">
-    <value>그다음</value>
-  </data>
   <data name="DailyReview_Last" xml:space="preserve">
     <value>마지막</value>
   </data>
@@ -9112,7 +9109,7 @@
     <value>이번에는 맞혔어요</value>
   </data>
   <data name="DailyReview_WroteFor" xml:space="preserve">
-    <value>{0}(이)라고 썼어요. 정답은 {1}이에요.</value>
+    <value>{0}(이)라고 썼어요. 정답은 {1}(이)에요.</value>
   </data>
   <data name="DailyReview_TryUsing" xml:space="preserve">
     <value>다시 나오기 전에 {0}(으)로 문장을 하나 더 만들어 보세요.</value>
@@ -9222,5 +9219,8 @@
   </data>
   <data name="DailyReview_RuleFor" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="DailyReview_StillToDo" xml:space="preserve">
+    <value>남은 것</value>
   </data>
 </root>
