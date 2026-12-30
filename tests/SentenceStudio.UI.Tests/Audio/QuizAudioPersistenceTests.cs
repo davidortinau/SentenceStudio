@@ -254,6 +254,8 @@ public class QuizAudioPersistenceTests
             SetMember(quiz, "JS", js);
             SetMember(quiz, "Logger", logger);
             SetMember(quiz, "ActivityTimer", new NoopTimer());
+            SetMember(quiz, "StudyTime", new StudyTimeVisit(_preferences, SentenceStudio.UI.Tests.Activities.ThrowingStub<SentenceStudio.Data.Stores.IUserProfileAppStore>.Create(), _provider,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<StudyTimeVisit>.Instance));
             SetMember(quiz, "Preferences", _preferences);
             SetMember(quiz, "ProgressService", _provider.GetRequiredService<VocabularyProgressService>());
             SetMember(quiz, "CacheService", _provider.GetRequiredService<ProgressCacheService>());

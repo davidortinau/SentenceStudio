@@ -63,10 +63,12 @@
                 focusedFor = FocusKey;
                 await field.FocusAsync();
             }
-            if (firstRender && Wraps)
+            if (firstRender)
             {
                 module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
-                await module.InvokeVoidAsync("bindWrappingLine", field);
+                await module.InvokeVoidAsync("fitAboveKeyboard", field);
+                if (Wraps)
+                    await module.InvokeVoidAsync("bindWrappingLine", field);
             }
         }
         catch (Exception ex) when (JsInteropFailure.IsExpected(ex))

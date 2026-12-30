@@ -495,6 +495,38 @@ export async function copyTextToClipboard(text) {
 }
 
 /**
+ * Keeps an activity page in the room above a phone's keyboard while a field in it is typed in: its
+ * question, the field and the buttons all stay in view. iOS lays the keyboard over the page and
+ * scrolls the page up instead, which takes the question away and leaves the buttons covered.
+ */
+export function fitAboveKeyboard(field) {
+    const page = field?.closest('.activity-page-wrapper');
+    const view = window.visualViewport;
+    if (!page || !view) return;
+
+    const fit = () => {
+        const bottom = page.parentElement ? page.parentElement.getBoundingClientRect().bottom + window.scrollY : 0;
+        const covered = field.isConnected && view.scale < 1.05 ? Math.round(bottom - view.height) : 0;
+        // Less than this is a browser's bar coming and going, not a keyboard.
+        if (covered > 100) {
+            page.style.height = `calc(100% + 2rem - ${covered}px)`;
+            page.dataset.keyboard = 'true';
+            if (window.scrollY > 0) window.scrollTo(0, 0);
+        } else {
+            page.style.removeProperty('height');
+            delete page.dataset.keyboard;
+        }
+        if (!field.isConnected) {
+            view.removeEventListener('resize', fit);
+            view.removeEventListener('scroll', fit);
+        }
+    };
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    fit();
+}
+
+/**
  * A sentence is typed on a line that wraps, but it is one line: Enter sends it as it does in a
  * one-line field, and never adds a line break. Not while a syllable is being composed, when the
  * Enter belongs to the keyboard (see bindComposerEnter).
