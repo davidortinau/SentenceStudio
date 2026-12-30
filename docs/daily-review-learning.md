@@ -1,6 +1,6 @@
 # Daily Review and Conjugation: what the learner learns
 
-The six items of `.squad/skills/learning-value-gate/SKILL.md`. The rules are in
+The items of `.squad/skills/learning-value-gate/SKILL.md`. The rules are in
 `src/SentenceStudio.Shared/Services/DailyReview/`; every client runs the same ones.
 
 ## 1. Learning objective
@@ -18,12 +18,13 @@ no photo and no toggle that hides text: each step has one fixed prompt and one f
 | Recall | native meaning | none until answered, then the word | typed, target | produced from memory | ship |
 | Meaning | target word | the word | choose, native | read or heard, meaning recognized | ship |
 | Which word is it a form of | target conjugated form | the form | choose, native (the word's dictionary meaning) | form read back to its word | ship |
-| What changed | target word and four of its forms | the word | none | explained exposure | ship: always followed by two steps that ask for the forms |
+| What changed | target word and five of its forms | the word | none | explained exposure | ship: always followed by two steps that ask for the forms |
 | Spot the forms | target word | the word | choose, target forms | forms told apart from a look-alike's or from misspellings | ship |
 | Type a form | target word and target ending | the word; once answered, the form | typed, target | form produced | ship |
 | Say it | target phrase, with its meaning | exactly the phrase shown | spoken aloud, target | spoken, compared by the learner | ship; can be skipped, never graded |
 | Sentence | target word | the word | typed, target | used in a new sentence | ship |
-| Mix, verb or adjective | target word | the word | choose, native | meaning recognized | ship |
+| Mix, a form missed earlier in the session | target word and target ending | the word; once answered, the form | typed, target | the missed form produced without help | ship |
+| Mix, another verb or adjective | target word | the word | choose, native | meaning recognized | ship |
 | Mix, other words | native meaning | none until answered | choose, target | word recognized among target words | ship |
 | Offer | no question | | | | not a question |
 
@@ -57,7 +58,23 @@ the word. Say it: spoken imitation of a heard model.
 - Forms come from written rules, never from AI. AI writes a phrase around a rule-made form, and it
   is used only when it holds that form unchanged.
 
-## 6. Acceptance cases
+- The start screen names no word: the new one is seen first in its first question, which is also where another
+  word can be taken instead of it.
+- After an answer each choice shows both languages, and a wrong form shows the right one, so nothing is
+  shown before the learner has tried.
+
+## 6. Feedback
+
+- A wrong typed answer stays on screen over the right one, with the syllables that differ marked, while the right
+  one is typed. The rule behind it is shown only when it explains that mistake (`DailyReviewText.Reason`).
+- The finish names what this session's answers show (`DailyReviewFinishing`). What to do next is always the rules'
+  own words. Up to two lines of feedback and encouragement are written by AI from the facts; they never explain grammar,
+  and `DailyReviewNotes.Read` refuses lines that claim a correction that did not happen, that a word is learned, or that
+  name Korean that is not in the facts. Without usable lines the rules' own stand.
+- Time is said only for one word against its own last time, both right, and at least 20 percent faster. There is no
+  praise for finishing quickly.
+
+## 7. Acceptance cases
 
 `.claude/skills/e2e-testing/references/daily-review.md`.
 

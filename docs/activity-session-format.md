@@ -191,3 +191,5 @@ state for another learner or day.
 | `answer` | The answer on screen: `verdict`, `input`, `chosen` (option indexes), `mustRetype`, `overridden`, `feedback`, `model`. It is written as a `DailyReviewAnswer` only when the learner goes on. |
 | `missed` | Word and step of each miss. |
 | `outcomes` | What became of each word, for the finish screen. |
+| `given` | Every answer as it was first given: `stepId`, `wordId`, `kind`, `stage`, `verdict`, `input`, `answer` (the right one shown for it), `responseTimeMs`, `overridden`. The mix and the finish screen are made from it; absent in a session begun before it existed, whose mix then has choices only. |
+| `note` | The finish screen's lines written for this session, once there are any. |
