@@ -290,6 +290,9 @@ public static class DailyReviewNotes
         if (note.Length is < 20 or > Longest || note.Contains("**", StringComparison.Ordinal) || note.Any(c => c is '#' or '{' or '<' or 'ㅡ' or 'ㄹ' or 'ㅂ' or 'ㄷ' or 'ㅅ')
             || Says(note, Never) || !finish.PutRight && Says(note, Righted))
             return null;
+        // Asked for in Korean, an answer in English is none.
+        if (noteIsKorean && note.Count(c => c is >= '가' and <= '힣') < note.Count(char.IsAsciiLetter))
+            return null;
         // Lines in Korean are Korean throughout, so there only what they quote can be checked.
         return (noteIsKorean ? Quoted(note) : Hangul(note)).All(word => finish.Facts.Contains(word, StringComparison.Ordinal)) ? note : null;
     }

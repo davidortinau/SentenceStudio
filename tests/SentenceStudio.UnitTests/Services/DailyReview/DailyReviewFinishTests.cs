@@ -186,6 +186,7 @@ public sealed class DailyReviewFinishTests : IDisposable
 
     [Theory]
     [InlineData("처음엔 \"고라요\"라고 썼다가 끝에서 \"골라요\"로 스스로 고쳤어요. 그 감각으로 내일도 이어 가요.", true)]
+    [InlineData("You wrote 고라요 first, then got 골라요 on your own.", false)]
     [InlineData("오늘 \"골라서\"를 잘 썼어요. 그 감각으로 내일도 이어 가요.", false)]
     public void KoreanLinesAreCheckedByWhatTheyQuote(string answer, bool used) =>
         (DailyReviewNotes.Read(answer, new("", null, null, [], 0, null, null, "고라요 골라요", true), noteIsKorean: true) is not null).Should().Be(used);
