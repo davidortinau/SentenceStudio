@@ -217,10 +217,13 @@ internal sealed partial class AndroidSliceShell
         AndroidVisualPalette palette)
     {
         var scale = WindowFontScale;
-        var beside = !DailyReviewStacks;
+        var (longest, wanted) = (step.Options.Max(option => option.Text.Length), (two ? 58 : 38) * Math.Min(scale, 1.4));
+        var alone = room.Width - 60 * Math.Max(1, scale) - 24;
+        // What a row says goes under its squares when the longest form and the longest note do not fit in one line.
+        var noted = alone - (state.IsAnswered ? step.Options.Max(option => NoteWidth(FormNote(step, option, two))) * scale + 12 : 0);
+        var beside = !DailyReviewStacks && SquareSide(longest, wanted, noted, SmallestFormSquare) is not null;
         // Every row has the same columns, so the forms can be compared down the list.
-        var side = SquareSide(step.Options.Max(option => option.Text.Length), (two ? 58 : 38) * Math.Min(scale, 1.4),
-            room.Width - (!beside || !state.IsAnswered ? 60 : two ? 170 : 120) * Math.Max(1, scale) - 24) ?? 36;
+        var side = SquareSide(longest, wanted, beside ? noted : alone, SmallestFormSquare) ?? SmallestFormSquare;
         return [.. step.Options.Select((option, index) =>
         {
             var id = $"{NativeDailyReviewAccess.Option}.{index}";
@@ -229,10 +232,7 @@ internal sealed partial class AndroidSliceShell
             IReadOnlyList<AnswerCell> cells = state.IsAnswered && meant is not null ? AnswerComparison.Of(option.Text, meant).Wrote
                 : [.. AnswerComparison.Cells(option.Text).Select(cell => new AnswerCell(cell, state.IsAnswered && (option.IsRight || chosen)))];
             var tone = !state.IsAnswered ? SquareTone.Plain : option.IsRight ? SquareTone.Right : SquareTone.Wrong;
-            var said = !state.IsAnswered ? chosen ? DailyReviewWords["DailyReview_Selected"] : null
-                : option.IsRight ? DailyReviewWords["DailyReview_RealForm"]
-                : meant is not null ? DailyReviewWords.Format("DailyReview_ShouldBe", meant)
-                : option.Note is { } other ? DailyReviewWords.Format("DailyReview_FormOfOther", other) : null;
+            var said = state.IsAnswered ? FormNote(step, option, two: true) : chosen ? DailyReviewWords["DailyReview_Selected"] : null;
             var squares = new Row { Modifier.Weight(1f), SquareRow(id + ".text", cells, side, tone, option.Text, palette) };
             var row = new List<ComposableNode> { squares };
             // A chosen row keeps its mark after checking: which ones were the learner's is half of what it says.
@@ -244,7 +244,7 @@ internal sealed partial class AndroidSliceShell
             }
             if (state.IsAnswered && said is not null)
             {
-                var note = DailyReviewSized(id + ".note", !two && meant is not null ? $"→ {meant}" : said, DailyReviewLabelSize, palette.Text,
+                var note = DailyReviewSized(id + ".note", FormNote(step, option, two)!, DailyReviewLabelSize, palette.Text,
                     option.IsRight ? null : FontWeight.SemiBold);
                 if (beside)
                     row.Add(note);
@@ -261,6 +261,20 @@ internal sealed partial class AndroidSliceShell
                 palette, !state.IsAnswered, chosen, AndroidVisualTheme.ControlHeight);
         })];
     }
+
+    /// <summary>The smallest square of a form in the list, where the rows are compared and not studied.</summary>
+    private const double SmallestFormSquare = 32;
+
+    /// <summary>What a checked form was; on a phone the form it should have been stands behind an arrow.</summary>
+    private string? FormNote(DailyReviewStep step, DailyReviewOption option, bool two) =>
+        option.IsRight ? DailyReviewWords["DailyReview_RealForm"]
+            : option.Note is not { } note ? null
+            : step.LookAlike is not null ? DailyReviewWords.Format("DailyReview_FormOfOther", note)
+            : two ? DailyReviewWords.Format("DailyReview_ShouldBe", note) : $"→ {note}";
+
+    /// <summary>About how wide a note is at normal text size: a syllable is square, a Latin letter a little over half.</summary>
+    private static double NoteWidth(string? note) =>
+        note is null ? 0 : note.Sum(letter => letter >= '\u1100' ? 1.0 : 0.6) * DailyReviewLabelSize;
 
     // ---- Saying it ----------------------------------------------------------------------------
 

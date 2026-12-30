@@ -151,9 +151,11 @@ public static class DailyReviewFinishing
             var compared = AnswerComparison.Of(missed.Input, missed.Answer);
             if (missed.Input.Length > 0)
                 rows.Add(new(text["DailyReview_FirstTry"], compared.Wrote, false, text.Format("DailyReview_YouWroteSpoken", missed.Input)));
-            var then = word.Fixed is { } fix && fix.First == missed;
-            rows.Add(new(text[then ? "DailyReview_InTheMix" : "DailyReview_CorrectAnswer"], missed.Input.Length > 0 ? compared.Correct : Marked(missed.Answer), true,
-                text.Format(then ? "DailyReview_YouWroteSpoken" : "DailyReview_CorrectAnswerSpoken", missed.Answer)));
+            // Put right in the mix, it is what was written there: a form can be right in two spellings.
+            var then = word.Fixed?.Then.Answer;
+            rows.Add(new(text[then is null ? "DailyReview_CorrectAnswer" : "DailyReview_InTheMix"],
+                missed.Input.Length > 0 && (then ?? missed.Answer) == missed.Answer ? compared.Correct : Marked(then ?? missed.Answer), true,
+                text.Format(then is null ? "DailyReview_CorrectAnswerSpoken" : "DailyReview_YouWroteSpoken", then ?? missed.Answer)));
         }
         else if (word.Given.FirstOrDefault(given => Typed.Contains(given.Kind) && given is { Verdict: DailyReviewVerdict.Right, Input.Length: > 0 }) is { } right)
             rows.Add(new(text["DailyReview_Today"], Marked(right.Input), true, text.Format("DailyReview_YouWroteSpoken", right.Input)));

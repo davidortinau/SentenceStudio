@@ -135,8 +135,9 @@ public sealed class DailyReviewText(Func<string, string> text)
     /// syllable away from 골라요, which is right too, and is nothing like 고르다.
     /// </summary>
     public static string Nearest(DailyReviewStep step, string input) =>
-        AnswerComparison.Of(input, step.Answers[0]).Differences <= 1 ? step.Answers[0]
-            : step.Answers.FirstOrDefault(answer => AnswerComparison.Of(input, answer).Differences == 1) ?? step.Answers[0];
+        // The spelling that was typed comes before one that is a syllable away from it.
+        step.Answers.FirstOrDefault(answer => AnswerComparison.Of(input, answer).Differences == 0)
+            ?? step.Answers.FirstOrDefault(answer => AnswerComparison.Of(input, answer).Differences == 1) ?? step.Answers[0];
 
     /// <summary>
     /// What was typed beside the right answer; null while it is not marked wrong, and with nothing

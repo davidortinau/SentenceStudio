@@ -218,6 +218,7 @@ else
     private (string Language, int Minutes)? studied;
     private DailyReviewText? reviewText;
     private bool isChangingReview;
+    private bool isBoardLoading;
     private string? statsError;
     private string? choicesError;
     private string? launchError;
@@ -368,6 +369,22 @@ else
     // the collapsed Guided card shows what it holds.
     private async Task LoadBoardAsync()
     {
+        isBoardLoading = true;
+        try
+        {
+            await ReadBoardAsync();
+        }
+        finally
+        {
+            isBoardLoading = false;
+        }
+        await StudyLongerIfAcceptedAsync();
+        // Only the live page: a prerender has a visit of its own, with nothing in it.
+        StudyTime.Returned();
+    }
+
+    private async Task ReadBoardAsync()
+    {
         var owner = ResolveActiveProfileId();
         focus = ReadFocus(owner);
         studyFilter = StudyBoardRules.Effective(studyFilter, focus);
@@ -377,9 +394,6 @@ else
         await LoadPlanAsync();
         await LoadDailyReviewAsync(owner);
         await LoadResourceStatsAsync(owner);
-        await StudyLongerIfAcceptedAsync();
-        // Only the live page: a prerender has a visit of its own, with nothing in it.
-        StudyTime.Returned();
     }
 
     private void OnInitialSyncCompleted()
@@ -428,6 +442,10 @@ else
             selectorsReady = true;
             await InitChooseOwnSelectorsAsync();
         }
+
+        // Whatever kept the page busy ends with a render.
+        if (await StudyLongerIfAcceptedAsync())
+            StateHasChanged();
     }
 
     // As on iOS, Study's toolbar always has History.
@@ -892,19 +910,16 @@ else
         return false;
     });
 
-    private void OnStudyTimeAccepted() => _ = InvokeAsync(async () =>
-    {
-        // While the page is loading, the load takes it up at its end.
-        if (!isLoading && !isPlanLoading)
-            await StudyLongerIfAcceptedAsync();
-        StateHasChanged();
-    });
+    private void OnStudyTimeAccepted() => _ = InvokeAsync(StateHasChanged);
 
-    /// <summary>A longer study time was accepted and saved: makes today's plan again for it. What is done stays done.</summary>
-    private async Task StudyLongerIfAcceptedAsync()
+    /// <summary>
+    /// A longer study time was accepted and saved: makes today's plan again for it. What is done stays
+    /// done. Asked after every render, so it waits for whatever the page is busy with.
+    /// </summary>
+    private async Task<bool> StudyLongerIfAcceptedAsync()
     {
-        if (await StudyTime.TakeAcceptedAsync(ResolveActiveProfileId()) is not { } accepted)
-            return;
+        if (Busy || isLoading || isBoardLoading || isPlanLoading || StudyTime.TakeAccepted(ResolveActiveProfileId()) is not { } accepted)
+            return false;
         await ChangeReviewAsync(async owner =>
         {
             if (!accepted.Saved)
@@ -923,6 +938,7 @@ else
             }
             return true;
         });
+        return true;
     }
 
     private async Task ChangeReviewAsync(Func<string, Task<bool>> change)

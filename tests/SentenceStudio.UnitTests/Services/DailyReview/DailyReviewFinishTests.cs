@@ -219,8 +219,10 @@ public sealed class DailyReviewFinishTests : IDisposable
         finish.Headline.Should().Be("고르다 needs another day");
     }
 
-    [Fact]
-    public void AFormPutRightInItsOtherSpellingIsStillFixed()
+    [Theory]
+    [InlineData("봤어요")]
+    [InlineData("보았어요")]
+    public void AFormPutRightInEitherSpellingIsFixed_AsItWasWritten(string mix)
     {
         var session = Begin([], new DailyReviewWordInfo("see", "보다", "to see", "verb"));
         var mixed = false;
@@ -229,7 +231,7 @@ public sealed class DailyReviewFinishTests : IDisposable
             if (step is { Kind: DailyReviewStepKind.TypeForm, Form: KoreanForm.PolitePast })
             {
                 mixed |= step.Stage == DailyReviewStage.Mix;
-                session.Type(step.Stage == DailyReviewStage.Mix ? "봤어요" : "보았서요", 1, Now);
+                session.Type(step.Stage == DailyReviewStage.Mix ? mix : "보았서요", 1, Now);
                 session.Type("보았어요", 1, Now);
             }
             else if (step.Kind == DailyReviewStepKind.MeaningForm)
@@ -243,7 +245,11 @@ public sealed class DailyReviewFinishTests : IDisposable
             session.Next(Now).Should().NotBeNull();
         }
         mixed.Should().BeTrue();
-        Finish(session).Headline.Should().Be("You fixed 봤어요 today");
+        var finish = Finish(session);
+        finish.Headline.Should().Be($"You fixed {mix} today");
+        var row = finish.Words.Single(word => word.Word == "보다").Rows.Single(row => row.Label == "In the mix");
+        string.Concat(row.Cells.Select(cell => cell.Text)).Should().Be(mix);
+        row.Spoken.Should().Be($"You wrote {mix}.");
     }
 
     [Fact]

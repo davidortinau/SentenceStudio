@@ -800,6 +800,44 @@ public sealed class StudyBoardTests
         visit.Offer.Should().BeNull();
     }
 
+    [Fact]
+    public async Task AcceptedWhileThePageIsBusy_ThePlanIsMadeAgainWhenItIsNot()
+    {
+        await using var fixture = await CreateAsync();
+        AddExtraStep(fixture);
+        var visit = await PracticeExtraStepAsync(fixture);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+        visit.Offer.Should().NotBeNull();
+        var letGo = new TaskCompletionSource();
+        Progress(fixture).Hold = letGo.Task;
+        var again = fixture.Renderer.ClickElementAsync(id, "data-testid", "study-regenerate");
+
+        await visit.AcceptAsync();
+        await Task.Delay(100);
+        Progress(fixture).RemadeCount.Should().Be(0, "the plan is being read");
+        letGo.SetResult();
+        await again;
+
+        await UntilAsync(() => Progress(fixture).RemadeCount == 1);
+        fixture.Renderer.RenderedText(id).Should().Contain(string.Format(Text["Study_MinutesToGo"], 18));
+    }
+
+    [Fact]
+    public async Task AnOfferOnScreen_IsNotShownToTheNextLearner()
+    {
+        await using var fixture = await CreateAsync();
+        AddExtraStep(fixture);
+        var visit = await PracticeExtraStepAsync(fixture);
+        visit.RoundOver("step-3");
+        visit.Offer.Should().NotBeNull();
+
+        fixture.Preferences.ActiveId = Other;
+        var dialog = await OfferDialogAsync(fixture);
+
+        Has(fixture, dialog, "study-time-offer").Should().BeFalse();
+        visit.Offer.Should().BeNull();
+    }
+
     private static void AddExtraStep(ActivityPageFixture fixture)
     {
         var progress = Progress(fixture);
@@ -933,6 +971,15 @@ public sealed class StudyBoardTests
         public TodaysPlan? Plan { get; set; }
         public int RemadeCount { get; private set; }
 
+        /// <summary>Keeps a plan being generated until it is let go.</summary>
+        public Task Hold { get; set; } = Task.CompletedTask;
+
+        private async Task<TodaysPlan?> GenerateAsync()
+        {
+            await Hold;
+            return Plan;
+        }
+
         private TodaysPlan Remake()
         {
             RemadeCount++;
@@ -943,7 +990,9 @@ public sealed class StudyBoardTests
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.Name switch
         {
-            nameof(IProgressService.GetCachedPlanAsync) or nameof(IProgressService.GenerateTodaysPlanAsync) => Task.FromResult(Plan),
+            nameof(IProgressService.GetCachedPlanAsync) => Task.FromResult(Plan),
+            nameof(IProgressService.GenerateTodaysPlanAsync) => GenerateAsync(),
+            nameof(IProgressService.ClearCachedPlanAsync) => Task.CompletedTask,
             nameof(IProgressService.RemakeTodaysPlanAsync) => Task.FromResult(Remake()),
             nameof(IProgressService.GetVocabSummaryAsync) => Task.FromResult(new VocabProgressSummary(1, 1, 0, 0, 0, 0.5)),
             nameof(IProgressService.InvalidateCachedPlan) => null,

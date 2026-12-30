@@ -23,10 +23,14 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
 {
     private StudyTimeUpgrade? _opened;
     private bool _hasPracticed;
+    private StudyTimeUpgrade? _offer;
     private (StudyTimeUpgrade Offer, Task<bool> Saved)? _accepted;
 
-    /// <summary>The offer on screen; null while there is none.</summary>
-    public StudyTimeUpgrade? Offer { get; private set; }
+    /// <summary>
+    /// The offer on screen; null while there is none. In the MAUI apps this outlives a sign-out, and
+    /// one learner's offer is nothing to the next.
+    /// </summary>
+    public StudyTimeUpgrade? Offer => _offer is { } offer && IsSignedIn(offer.Owner) ? offer : null;
 
     /// <summary>The offer came or went.</summary>
     public event Action? Changed;
@@ -66,7 +70,7 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
         if (!kept.MayShow(today))
             return;
         preferences.Set(key, (kept with { ShownOn = today }).ToString());
-        Offer = opened;
+        _offer = opened;
         Changed?.Invoke();
     }
 
@@ -75,7 +79,7 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
     {
         if (Offer is not { } offer)
             return;
-        Offer = null;
+        _offer = null;
         if (IsActive(offer.Owner))
         {
             var key = StudyTimeOffer.Key(offer.Owner, offer.Language);
@@ -92,7 +96,7 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
     {
         if (Offer is not { } offer)
             return;
-        Offer = null;
+        _offer = null;
         var saving = SaveAsync(offer, offer.LongerMinutes);
         _accepted = (offer, saving);
         Changed?.Invoke();
@@ -100,13 +104,16 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
         Accepted?.Invoke();
     }
 
-    /// <summary>The accepted time that today's plan does not have yet, and whether it was saved; null when there is none. Answers once.</summary>
-    public async Task<(StudyTimeUpgrade Offer, bool Saved)?> TakeAcceptedAsync(string owner)
+    /// <summary>
+    /// The accepted time that today's plan does not have yet, and whether it was saved; null when there
+    /// is none, or while it is being saved (<see cref="Accepted"/> follows). Answers once.
+    /// </summary>
+    public (StudyTimeUpgrade Offer, bool Saved)? TakeAccepted(string owner)
     {
-        if (_accepted is not { } accepted || accepted.Offer.Owner != owner)
+        if (_accepted is not { Saved.IsCompletedSuccessfully: true } accepted || accepted.Offer.Owner != owner)
             return null;
         _accepted = null;
-        return (accepted.Offer, await accepted.Saved);
+        return (accepted.Offer, accepted.Saved.Result);
     }
 
     /// <summary>Puts the earlier time back when the plan could not be made for the longer one; kept, it would hide the offer.</summary>
@@ -128,9 +135,12 @@ public sealed class StudyTimeVisit(IPreferencesService preferences, IUserProfile
         return false;
     }
 
+    private bool IsSignedIn(string owner) =>
+        string.Equals(preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty), owner, StringComparison.Ordinal);
+
     private bool IsActive(string owner)
     {
-        if (string.Equals(preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty), owner, StringComparison.Ordinal))
+        if (IsSignedIn(owner))
             return true;
         logger.LogWarning("The study time offer was dropped: its learner is no longer signed in.");
         return false;

@@ -23,10 +23,10 @@ internal sealed partial class AndroidSliceShell
     /// The side of <paramref name="count"/> squares across <paramref name="width"/>: the wanted side,
     /// made smaller to fit. Null when they would be too small; the word is then a line of text.
     /// </summary>
-    private static double? SquareSide(int count, double wanted, double width)
+    private static double? SquareSide(int count, double wanted, double width, double smallest = SmallestSquare)
     {
         var side = Math.Floor(Math.Min(wanted, (width - SquareGap * (count - 1)) / Math.Max(1, count)));
-        return side >= Math.Floor(Math.Min(SmallestSquare, wanted)) ? side : null;
+        return side >= Math.Floor(Math.Min(smallest, wanted)) ? side : null;
     }
 
     /// <summary>A whole word in one tone.</summary>
