@@ -95,8 +95,8 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             r => (Id: r.Str("Id"), WordId: r.Str("VocabularyWordId"), Text: r.Str("TargetSentence"), Meaning: r.StrOrNull("NativeSentence"), Core: r.Bool("IsCore")),
             ids.Args).ConfigureAwait(false);
         var answers = await Query(
-            $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"SessionDay\" <> @day AND \"Kind\" <> 'quick' AND \"VocabularyWordId\" IN ({ids.Placeholders})",
-            r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect")),
+            $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\", \"ResponseTimeMs\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"SessionDay\" <> @day AND \"Kind\" <> 'quick' AND \"VocabularyWordId\" IN ({ids.Placeholders})",
+            r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect"), Ms: r.Int("ResponseTimeMs")),
             [("@day", key), .. ids.Args]).ConfigureAwait(false);
         var loggedSteps = (await Query(
             $"SELECT \"Date\", \"MinutesSpent\" {steps} AND \"ActivityType\" = @type AND \"IsCompleted\" = 1 AND \"MinutesSpent\" > 0 AND substr(\"Date\", 1, 10) < @today ORDER BY \"Date\" DESC LIMIT 10",
@@ -122,6 +122,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
                 .Where(word => word.Where(row => row.Day == word.Max(other => other.Day)).Any(row => row.Right == false && row.Step
                     is nameof(DailyReviewStepKind.MeaningForm) or nameof(DailyReviewStepKind.SpotForms) or nameof(DailyReviewStepKind.TypeForm)))
                 .Select(word => word.Key).ToHashSet(StringComparer.Ordinal),
+            Earlier = DailyReviewFacts.EarlierOf(answers),
             Examples = examples.GroupBy(row => row.WordId, StringComparer.Ordinal)
                 .Select(word => word.OrderByDescending(row => row.Core).ThenBy(row => row.Text.Length).ThenBy(row => row.Id, StringComparer.Ordinal).First())
                 .ToDictionary(row => row.WordId, row => (row.Text, row.Meaning), StringComparer.Ordinal),
@@ -131,6 +132,26 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             PlanFinished = todaysSteps.Count > 0 && todaysSteps.TrueForAll(step => step.Done),
             Logged = DailyReviewSessionRows.Logged(owner, loggedSessions, loggedSteps),
         }.Compose();
+    }
+
+    public async Task<IReadOnlyList<DailyReviewWordFacts>> ReadKnownVerbsAsync(string owner, string language, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _access.OpenAsync(owner, "Daily Review", cancellationToken).ConfigureAwait(false);
+        if (connection is null)
+            return [];
+        var mode = await DeviceQuizRows.LearningModeAsync(connection, null, owner, cancellationToken).ConfigureAwait(false);
+        var rows = await connection.QueryAsync(
+            $"""
+            SELECT w."Id", w."TargetLanguageTerm", w."NativeLanguageTerm", w."PartOfSpeech", w."Lemma", w."LexicalUnitType",
+                   p."VerificationState", p."MasteryScore", p."ProductionInStreak", p."TotalAttempts"
+            FROM "VocabularyWord" w JOIN "VocabularyProgress" p ON p."VocabularyWordId" = w."Id" AND p."UserId" = @owner
+            WHERE w."UserProfileId" = @owner AND {DeviceStoreAccess.WordInLanguage("w")} AND w."TargetLanguageTerm" LIKE '%다' ORDER BY w."Id"
+            """, r => (Word: new DailyReviewWordFacts(r.Str("Id"), r.Str("TargetLanguageTerm"), r.StrOrNull("NativeLanguageTerm") ?? string.Empty,
+                    r.StrOrNull("PartOfSpeech"), r.StrOrNull("Lemma"), (LexicalUnitType)r.Int("LexicalUnitType"), true),
+                Stage: VocabularyKnownRule.StageOf(mode, (VerificationStatus)r.Int("VerificationState"), r.Float("MasteryScore"),
+                    r.Int("ProductionInStreak"), r.Int("TotalAttempts"))),
+            cancellationToken, ("@owner", owner), ("@key", DeviceStoreAccess.LanguageKey(language))).ConfigureAwait(false);
+        return [.. rows.Where(row => row.Stage == VocabularyStage.Known).Select(row => row.Word)];
     }
 
     public async Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)

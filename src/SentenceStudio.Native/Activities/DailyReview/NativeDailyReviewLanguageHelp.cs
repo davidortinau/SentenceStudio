@@ -21,6 +21,10 @@ internal sealed class NativeDailyReviewLanguageHelp(
 
     public async Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) =>
         ai is null ? null : await ai.SendPromptAsync<string>(owner, prompt, cancellationToken);
+
+    // The fast models said things of the learner's answers that had not happened.
+    public async Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken) =>
+        ai is null ? null : await ai.SendPromptAsync<string>(owner, prompt, SentenceStudio.Services.AiTier.Reasoning, "low", cancellationToken);
 }
 
 /// <summary>A head without a microphone: the learner goes on without recording.</summary>

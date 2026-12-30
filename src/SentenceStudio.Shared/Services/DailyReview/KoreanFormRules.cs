@@ -228,6 +228,32 @@ public static class KoreanFormRules
         return [.. wrong];
     }
 
+    /// <summary>The form a misspelling from <see cref="Misspelled"/> stands for, told by its ending.</summary>
+    public static string? Meant(KoreanPredicate word, string misspelled)
+    {
+        if (misspelled.Length < 2)
+            return null;
+        var past = misspelled.EndsWith("어요", StringComparison.Ordinal) && misspelled.Length > 2
+            && Decompose(misspelled[^3]).Final == SsangSiot;
+        return misspelled[^1] switch
+        {
+            '면' => Make(word, KoreanForm.If),
+            '서' => Make(word, KoreanForm.So),
+            '요' => Make(word, past ? KoreanForm.PolitePast : KoreanForm.PolitePresent),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The part of a form that is the word, where the ending begins: 골라|요, 들|어요. A stem in ㅂ grows
+    /// by a syllable (추워|요).
+    /// </summary>
+    public static string WordPart(KoreanPredicate word, string form)
+    {
+        var length = word.Leading.Length + word.Stem.Length + (word.Class == KoreanStemClass.Bieup && !KeepsStem(word, form) ? 1 : 0);
+        return form[..Math.Min(length, form.Length)];
+    }
+
     /// <summary>
     /// Every spelling that counts as a form of the word: what <see cref="All"/> makes, and the
     /// uncontracted spellings the standard also allows (보아요, 주어요, 하여요).

@@ -15,6 +15,13 @@ public interface IDailyReviewStore
     Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The learner's Known words that end in 다, for naming one that changes as today's word did. Read when
+    /// a session is finished, not with the day: Study reads the day each time it opens.
+    /// </summary>
+    Task<IReadOnlyList<DailyReviewWordFacts>> ReadKnownVerbsAsync(string owner, string language, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DailyReviewWordFacts>>([]);
+
+    /// <summary>
     /// Saves everything in <paramref name="save"/> in one transaction. False when
     /// <paramref name="owner"/> is not the session's learner or is absent.
     /// </summary>

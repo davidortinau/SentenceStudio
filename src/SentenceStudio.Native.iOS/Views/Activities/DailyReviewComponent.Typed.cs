@@ -30,10 +30,7 @@ internal sealed partial class DailyReviewComponent
         // and a sentence needs the lines once it is begun.
         var tight = !two && (state.Answer.MustRetype || step.Kind == DailyReviewStepKind.Sentence && state.Types && state.Answer.Draft.Length > 0) && _room.TryGetValue(NativeDailyReviewAccess.Subject, out var room) && room.Height < ShortPane * style.TextScale;
         List<Element> top = [Progress(state, style, bare: tight)];
-        if (state.SaveFailed)
-            top.Insert(0, style.Alert(NativeDailyReviewAccess.Notice + ".save", _text["DailyReview_SaveFailed"], NativeMessageKind.Warning, compact: true));
-        if (state.Notice is { } notice)
-            top.Insert(0, style.InlineMessage(NativeDailyReviewAccess.Notice, notice.Format(AppController.Text), notice.Kind, AppController.Text, compact: true));
+        top.InsertRange(0, Notices(state, style));
         var asked = Asked(state, step, two, tight, style);
         var explained = Explained(state, step, two, style);
         if (two)
@@ -51,7 +48,8 @@ internal sealed partial class DailyReviewComponent
     /// a large text size, it scrolls. The field stays the same element whatever is around it, so it
     /// keeps the keyboard.
     /// </summary>
-    private Element Spread(string key, List<Element> top, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style, double maxWidth = 0)
+    private Element Spread(string key, List<Element> top, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style, double maxWidth = 0,
+        ColorPair? fill = null)
     {
         var height = _room.TryGetValue(key, out var room) ? room.Height : 0;
         Element pane = new Scroll(key)
@@ -61,8 +59,8 @@ internal sealed partial class DailyReviewComponent
             Title = string.Empty,
             Padding = 0,
             ScrollDismissesKeyboard = "interactively",
-            BackgroundLight = AppColors.Page.Light,
-            BackgroundDark = AppColors.Page.Dark,
+            BackgroundLight = (fill ?? AppColors.Page).Light,
+            BackgroundDark = (fill ?? AppColors.Page).Dark,
             Children =
             [
                 new VStack(key + ".spread")
@@ -81,7 +79,7 @@ internal sealed partial class DailyReviewComponent
             ],
         }.OnGeometryChange(size => Measured(key, size.Width, size.Height));
         return buttons.Length == 0 ? pane
-            : pane.SafeAreaInset(VerticalEdge.Bottom, 0, [Column(key + ".buttons", buttons, maxWidth, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
+            : pane.SafeAreaInset(VerticalEdge.Bottom, 0, [Column(key + ".buttons", buttons, maxWidth, 8, LayoutMetrics.ItemGap, fill ?? AppColors.Page)]);
 
         Element Group(string name, List<Element> items) => new VStack(key + name)
         {
@@ -202,8 +200,6 @@ internal sealed partial class DailyReviewComponent
         ];
         if (feedback.Body is { Length: > 0 } body)
             lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".body", body, size * 0.9));
-        if (feedback.Example is { Length: > 0 } example)
-            lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".example", example, size, 600));
         return lines;
     }
 
@@ -216,8 +212,24 @@ internal sealed partial class DailyReviewComponent
         if (step.Kind == DailyReviewStepKind.Sentence)
         {
             var size = pane == NativeDailyReviewAccess.Action ? 40 : 30;
-            return [state.Types ? TypingLine(state, step, size, width, style)
-                : style.Sized(NativeDailyReviewAccess.Input, answer.Input.Length > 0 ? answer.Input : "–", size * Math.Min(style.TextScale, SideBySideMaxTextScale), 600, speechLanguage: Speech)];
+            var points = size * Math.Min(style.TextScale, SideBySideMaxTextScale);
+            // The corrected sentence stands under the learner's, with the words that changed marked in both.
+            if (DailyReviewText.Corrected(step, answer) is { } corrected)
+                return
+                [
+                    Caption("DailyReview_YouWrote"), WordSquares.Sentence(NativeDailyReviewAccess.Input, corrected.Wrote, points, width, SquareTone.Wrong, answer.Input, Speech, style),
+                    Caption("DailyReview_Corrected"), WordSquares.Sentence(NativeDailyReviewAccess.Input + ".corrected", corrected.Correct, points, width, SquareTone.Right, answer.Model!, Speech, style),
+                ];
+            if (!state.Types)
+                return
+                [
+                    .. answer.Input.Length > 0 ? new[] { style.Sized(NativeDailyReviewAccess.Input, answer.Input, points, 600, speechLanguage: Speech) } : [],
+                    .. answer is { Verdict: DailyReviewVerdict.Wrong, Model.Length: > 0 }
+                        ? new[] { Caption("DailyReview_ExampleTitle"), style.Sized(NativeDailyReviewAccess.Input + ".example", answer.Model, points * 0.8, 600, speechLanguage: Speech) } : [],
+                ];
+            return [TypingLine(state, step, size, width, style)];
+
+            Element Caption(string key) => style.Sized(NativeDailyReviewAccess.Input + key, _text[key], LabelSize * style.TextScale, color: AppColors.Secondary);
         }
         if (answer.Verdict == DailyReviewVerdict.None)
             return [TypingLine(state, step, 56, width, style)];

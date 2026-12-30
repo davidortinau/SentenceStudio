@@ -77,6 +77,54 @@ public sealed class NativeDailyReviewPresenterTests
         }
     }
 
+    [Theory]
+    [InlineData("You typed 듣다 from its meaning with no help. That is the harder direction, so it counts.", false, true)]
+    [InlineData("You have mastered 듣다 now, so there is nothing more to do.", false, false)]
+    [InlineData("You typed 듣다 from its meaning with no help. Say it once more.", true, false)]
+    public async Task TheFinishIsThereAtOnce_AndItsNoteWhenOneCanBeUsed(string written, bool hangs, bool used)
+    {
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            presenter.NoteLimit = TimeSpan.FromMilliseconds(hangs ? 50 : 10_000);
+            (_help.Note, _help.HangNote) = (written, hangs);
+            Assert.NotNull(presenter.State.Start);
+            await presenter.BeginAsync();
+            Assert.Null(presenter.State.Start);
+            await ToAsync(presenter, (DailyReviewStepKind)(-1));
+            await WaitAsync(presenter, state => state.Note is not null);
+
+            var finish = presenter.State.Finish!;
+            Assert.Equal("듣다", finish.Words.Single().Word);
+            Assert.Equal(used ? written : finish.Feedback, presenter.State.Note);
+            Assert.Equal(used ? written : null, _store.Saved[^1].State.Note);
+        }
+    }
+
+    [Fact]
+    public async Task ASessionBegunBeforeIsTakenUpFromAScreenOfItsOwn()
+    {
+        var (first, before) = await OpenAsync();
+        using (first)
+        using (before)
+        {
+            await before.BeginAsync();
+            await ToAsync(before, DailyReviewStepKind.Recall);
+        }
+        _store.Session = _store.Saved[^1].State;
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            Assert.True(presenter.State.IsResuming);
+            Assert.NotNull(presenter.State.Start);
+            var going = await presenter.ContinueAsync();
+            Assert.Null(going.Start);
+            Assert.Equal(DailyReviewStepKind.Recall, going.Step!.Kind);
+        }
+    }
+
     [Fact]
     public async Task BackWorksAtOnceWhileASentenceIsGraded_AndKeepsWhatWasTyped()
     {
@@ -142,6 +190,12 @@ public sealed class NativeDailyReviewPresenterTests
             Assert.Equal(NativeDailyReviewSound.Mine, (await presenter.PlayMineAsync()).Sound);
             _player.RaiseEnded();
             await WaitAsync(presenter, state => state.Sound == NativeDailyReviewSound.None);
+
+            // One after the other: the end of the example starts the learner's own.
+            Assert.Equal(NativeDailyReviewSound.Example, (await presenter.PlayBothAsync()).Sound);
+            _player.RaiseEnded();
+            await WaitAsync(presenter, state => state.Sound == NativeDailyReviewSound.Mine);
+            Assert.Equal(NativeDailyReviewSound.None, (await presenter.PlayBothAsync()).Sound);
 
             Assert.False((await presenter.NextAsync()).HasRecording);
             Assert.DoesNotContain(_store.Saved, save => save.Answer?.Step == "Say");
@@ -303,6 +357,7 @@ public sealed class NativeDailyReviewPresenterTests
         public bool ReadFails { get; set; }
         public bool Empty { get; set; }
         public List<DailyReviewSave> Saved { get; } = [];
+        public DailyReviewState? Session { get; set; }
         public List<DateOnly> Days { get; } = [];
 
         public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default)
@@ -316,7 +371,7 @@ public sealed class NativeDailyReviewPresenterTests
                 [
                     listen, new("read", "읽다", "to read", "verb"), new("win", "이기다", "to win", "verb"), new("make", "만들다", "to make", "verb"),
                     new("cup", "컵", "cup", "noun"),
-                ], [listen]), null, null, false, [], new HashSet<string>()));
+                ], [listen]), Session, null, false, [], new HashSet<string>()));
         }
 
         public Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)
@@ -330,6 +385,15 @@ public sealed class NativeDailyReviewPresenterTests
     {
         public string? Phrase { get; set; }
         public List<string> Graded { get; } = [];
+        public string? Note { get; set; }
+        public bool HangNote { get; set; }
+
+        public async Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken)
+        {
+            if (HangNote)
+                await new TaskCompletionSource().Task;
+            return Note;
+        }
 
         /// <summary>Hangs without watching the token, as a stuck socket can.</summary>
         public TaskCompletionSource? Hang { get; set; }

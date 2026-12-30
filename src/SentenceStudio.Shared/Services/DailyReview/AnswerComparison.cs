@@ -34,9 +34,16 @@ public sealed record AnswerComparison(ImmutableArray<AnswerCell> Wrote, Immutabl
         return cells.ToImmutable();
     }
 
-    public static AnswerComparison Of(string? wrote, string? correct)
+    public static AnswerComparison Of(string? wrote, string? correct) => Of(Cells(wrote), Cells(correct));
+
+    /// <summary>Two sentences, word by word: a place is a word.</summary>
+    public static AnswerComparison OfSentences(string? wrote, string? correct) => Of(Words(wrote), Words(correct));
+
+    private static ImmutableArray<string> Words(string? text) =>
+        [.. (text ?? string.Empty).Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)];
+
+    private static AnswerComparison Of(ImmutableArray<string> from, ImmutableArray<string> to)
     {
-        ImmutableArray<string> from = Cells(wrote), to = Cells(correct);
         // The fewest changes, and among those the fewest added or left out: replacing one is preferred.
         var cost = new (int Changes, int Gaps)[from.Length + 1, to.Length + 1];
         for (var i = 0; i <= from.Length; i++)
@@ -93,7 +100,10 @@ public sealed record AnswerComparison(ImmutableArray<AnswerCell> Wrote, Immutabl
         return least;
     }
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string a, string b) => string.Equals(Bare(a), Bare(b), StringComparison.OrdinalIgnoreCase);
+
+    // A full stop at the end of a word is no difference; a mark on its own is itself.
+    private static string Bare(string cell) => cell.TrimEnd('.', ',', '!', '?') is { Length: > 0 } bare ? bare : cell;
 
     private static bool IsSyllable(string cell) => cell is [>= '가' and <= '힣'];
 }

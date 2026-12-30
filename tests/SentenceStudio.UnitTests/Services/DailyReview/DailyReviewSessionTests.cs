@@ -142,7 +142,8 @@ public sealed class DailyReviewSessionTests
             DailyReviewStepKind.TypeForm, DailyReviewStepKind.TypeForm, DailyReviewStepKind.TypeForm, DailyReviewStepKind.Recall);
         var changed = session.Current!;
         changed.StemClass.Should().Be(KoreanStemClass.Digeut);
-        changed.Rows.Should().Contain(new DailyReviewFormRow("들어요", true)).And.Contain(new DailyReviewFormRow("듣고", false));
+        changed.Rows.Should().Equal(new("듣고", false, "듣"), new("듣는", false, "듣"), new("들으면", true, "들"), new("들어요", true, "들"),
+            new DailyReviewFormRow("들었어요", true, "들"));
         Answer(session);
         var spot = session.Current!;
         spot.LookAlike.Should().Be("들다");
@@ -233,7 +234,6 @@ public sealed class DailyReviewSessionTests
         var session = DailyReviewSession.Create(Material(candidates: [Listen, Promise, Borrow]));
         session.Swap("promise").Should().BeTrue();
         session.Begin();
-        session.Swap("listen").Should().BeFalse("it has started");
         session.Add("listen").Should().BeFalse("not on the offer yet");
         while (session.Current!.Kind != DailyReviewStepKind.Offer)
             Answer(session);

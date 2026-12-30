@@ -26,6 +26,14 @@ public sealed class AnswerComparisonTests
     }
 
     [Fact]
+    public void SentencesLineUpWordByWord_AndAFullStopIsNoDifference()
+    {
+        var compared = AnswerComparison.OfSentences("지난 주에 여행 갈 거예요", "지난 주에 여행 갔어요.");
+        (Row(compared.Wrote), Row(compared.Correct)).Should().Be(("지난주에여행[갈][거예요]", "지난주에여행[갔어요.][]"));
+        AnswerComparison.OfSentences("메뉴가 골라요", "메뉴를 골라요.").Differences.Should().Be(1);
+    }
+
+    [Fact]
     public void NothingTyped_LeavesEveryPlaceEmpty()
     {
         var compared = AnswerComparison.Of("", "잊다");

@@ -34,6 +34,20 @@ public sealed record DailyReviewFacts
     /// <summary>Words with a form step answered wrong on the last day they were worked on.</summary>
     public IReadOnlySet<string> MissedForms { get; init; } = ImmutableHashSet<string>.Empty;
 
+    /// <summary>What earlier days hold about each word (<see cref="EarlierOf"/>).</summary>
+    public IReadOnlyDictionary<string, DailyReviewEarlier> Earlier { get; init; } = ImmutableDictionary<string, DailyReviewEarlier>.Empty;
+
+    /// <summary>The words' answers of earlier days, as a store reads them, brought down to what a session needs.</summary>
+    public static IReadOnlyDictionary<string, DailyReviewEarlier> EarlierOf(
+        IEnumerable<(string WordId, string Day, string Step, bool? Right, int Ms)> answers) =>
+        answers.Select(row => (Row: row, Day: DailyReviewRules.ParseDay(row.Day))).Where(row => row.Day is not null)
+            .GroupBy(row => row.Row.WordId, StringComparer.Ordinal).ToDictionary(word => word.Key, word =>
+            {
+                var recalled = word.Where(row => row.Row is { Right: true, Step: nameof(DailyReviewStepKind.Recall), Ms: > 0 })
+                    .OrderBy(row => row.Day).ThenByDescending(row => row.Row.Ms).LastOrDefault();
+                return new DailyReviewEarlier(word.Max(row => row.Day)!.Value, recalled.Day, recalled.Row.Ms);
+            }, StringComparer.Ordinal);
+
     /// <summary>One kept example sentence for each word that has any, and its meaning.</summary>
     public IReadOnlyDictionary<string, (string Text, string? Meaning)> Examples { get; init; } =
         ImmutableDictionary<string, (string, string?)>.Empty;
@@ -109,6 +123,7 @@ public sealed record DailyReviewFacts
         {
             Row = row,
             MissedForm = MissedForms.Contains(word.WordId),
+            Earlier = Earlier.GetValueOrDefault(word.WordId),
         };
 }
 

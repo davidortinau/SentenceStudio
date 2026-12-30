@@ -35,8 +35,15 @@ public enum DailyReviewMode { Session, QuickPass, Conjugation }
 /// <summary>An option or a form tile; <see cref="Note"/> is shown once it is answered.</summary>
 public sealed record DailyReviewOption(string Text, bool IsRight, string? Note = null);
 
-/// <summary>A form and whether the stem changed in it.</summary>
-public sealed record DailyReviewFormRow(string Text, bool Changes);
+/// <summary>A form, whether the stem changed in it, and the part of it that is the word (the rest is the ending).</summary>
+public sealed record DailyReviewFormRow(string Text, bool Changes, string Word = "");
+
+/// <summary>
+/// An answer as it was first given, kept in the session for the mix and the finish screen.
+/// <see cref="Answer"/> is the right one to show for it.
+/// </summary>
+public sealed record DailyReviewGiven(string StepId, string WordId, DailyReviewStepKind Kind, DailyReviewStage Stage,
+    DailyReviewVerdict Verdict, string Input, string Answer, int ResponseTimeMs = 0, bool Overridden = false);
 
 /// <summary>
 /// One step, complete: it can be shown and answered from the saved session alone.
@@ -144,6 +151,10 @@ public sealed record DailyReviewState
     public DailyReviewAnswerState Answer { get; init; } = new();
     public ImmutableArray<DailyReviewMissed> Missed { get; init; } = [];
     public ImmutableArray<DailyReviewOutcome> Outcomes { get; init; } = [];
+    public ImmutableArray<DailyReviewGiven> Given { get; init; } = [];
+
+    /// <summary>The finish screen's note, once one was written for this session.</summary>
+    public string? Note { get; init; }
 
     public string ToJson() => JsonSerializer.Serialize(this, DailyReviewJsonContext.Default.DailyReviewState);
 
@@ -175,7 +186,13 @@ public sealed record DailyReviewWordInfo(
 
     /// <summary>A form step was missed the last time the word was worked on.</summary>
     public bool MissedForm { get; init; }
+
+    /// <summary>What earlier days hold about the word; null when it was never asked about.</summary>
+    public DailyReviewEarlier? Earlier { get; init; }
 }
+
+/// <summary>The last day a word was worked on, and the last time it was recalled right: the day and how long it took.</summary>
+public sealed record DailyReviewEarlier(DateOnly Day, DateOnly? RecalledOn = null, int RecallMs = 0);
 
 /// <summary>What a day's session is built from, read by each client's store.</summary>
 public sealed record DailyReviewMaterial(

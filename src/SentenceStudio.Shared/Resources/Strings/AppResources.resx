@@ -9383,4 +9383,272 @@ For example: {0} ...</value>
   <data name="Study_TimeOfferAccept" xml:space="preserve">
     <value>Plan {0} minutes a day</value>
   </data>
+  <data name="DailyReview_Then" xml:space="preserve">
+    <value>Then</value>
+  </data>
+  <data name="DailyReview_After" xml:space="preserve">
+    <value>After that</value>
+  </data>
+  <data name="DailyReview_Last" xml:space="preserve">
+    <value>Last</value>
+  </data>
+  <data name="DailyReview_MixOfOne" xml:space="preserve">
+    <value>One quick question about it</value>
+  </data>
+  <data name="DailyReview_MixOfBoth" xml:space="preserve">
+    <value>A quick mix of both words</value>
+  </data>
+  <data name="DailyReview_MixOf" xml:space="preserve">
+    <value>A quick mix of all {0} words</value>
+  </data>
+  <data name="DailyReview_LeftReturning" xml:space="preserve">
+    <value>{0} words you missed before</value>
+  </data>
+  <data name="DailyReview_LeftReturningOne" xml:space="preserve">
+    <value>1 word you missed before</value>
+  </data>
+  <data name="DailyReview_LeftNew" xml:space="preserve">
+    <value>The new word</value>
+  </data>
+  <data name="DailyReview_ResumeTitle" xml:space="preserve">
+    <value>Pick up where you left off</value>
+  </data>
+  <data name="DailyReview_StartNew" xml:space="preserve">
+    <value>Work on 1 word you missed</value>
+  </data>
+  <data name="DailyReview_StartHow" xml:space="preserve">
+    <value>You see the meaning and type the {0}.</value>
+  </data>
+  <data name="DailyReview_StartMissedPart" xml:space="preserve">
+    <value>You repeat only the part you missed.</value>
+  </data>
+  <data name="DailyReview_StartOnlyReturning" xml:space="preserve">
+    <value>Check {0} words you missed before</value>
+  </data>
+  <data name="DailyReview_StartOnlyReturningOne" xml:space="preserve">
+    <value>Check 1 word you missed before</value>
+  </data>
+  <data name="DailyReview_StartReturning" xml:space="preserve">
+    <value>First, check {0} words you missed before</value>
+  </data>
+  <data name="DailyReview_StartReturningOne" xml:space="preserve">
+    <value>First, check 1 word you missed before</value>
+  </data>
+  <data name="DailyReview_ThenNew" xml:space="preserve">
+    <value>Work on 1 word from your last plan</value>
+  </data>
+  <data name="DailyReview_MissedTimes" xml:space="preserve">
+    <value>You missed it {0} times.</value>
+  </data>
+  <data name="DailyReview_MissedTimesOne" xml:space="preserve">
+    <value>You missed it once.</value>
+  </data>
+  <data name="DailyReview_NewReturnsForms" xml:space="preserve">
+    <value>It comes back tomorrow. You write the word first, then its forms.</value>
+  </data>
+  <data name="DailyReview_NewReturns" xml:space="preserve">
+    <value>It comes back tomorrow, from its meaning.</value>
+  </data>
+  <data name="DailyReview_NewWordFinished" xml:space="preserve">
+    <value>New word finished</value>
+  </data>
+  <data name="DailyReview_IsDone" xml:space="preserve">
+    <value>is done for today</value>
+  </data>
+  <data name="DailyReview_FinishLabel" xml:space="preserve">
+    <value>Daily Review finished</value>
+  </data>
+  <data name="DailyReview_ConjugationFinishLabel" xml:space="preserve">
+    <value>Conjugation finished</value>
+  </data>
+  <data name="DailyReview_HaveMoreTime" xml:space="preserve">
+    <value>Have more time?</value>
+  </data>
+  <data name="DailyReview_AddMore" xml:space="preserve">
+    <value>Add a word from your last plan. About {0} minutes each.</value>
+  </data>
+  <data name="DailyReview_MixMinutes" xml:space="preserve">
+    <value>About {0} minutes</value>
+  </data>
+  <data name="DailyReview_DifferentWord" xml:space="preserve">
+    <value>Different word</value>
+  </data>
+  <data name="DailyReview_KeepThisWord" xml:space="preserve">
+    <value>Keep this word</value>
+  </data>
+  <data name="DailyReview_PickAnother" xml:space="preserve">
+    <value>Work on one of these instead</value>
+  </data>
+  <data name="DailyReview_Fixed" xml:space="preserve">
+    <value>You fixed {0} today</value>
+  </data>
+  <data name="DailyReview_FixedBody" xml:space="preserve">
+    <value>You wrote {0} first. A few minutes later, in the mix, you wrote {1} with no help.</value>
+  </data>
+  <data name="DailyReview_FixedUnknown" xml:space="preserve">
+    <value>You didn't know it at first. A few minutes later, in the mix, you wrote {0} with no help.</value>
+  </data>
+  <data name="DailyReview_Remembered" xml:space="preserve">
+    <value>You remembered {0} after {1} days</value>
+  </data>
+  <data name="DailyReview_RememberedOne" xml:space="preserve">
+    <value>You remembered {0} after 1 day</value>
+  </data>
+  <data name="DailyReview_RememberedBody" xml:space="preserve">
+    <value>You wrote it with no help.</value>
+  </data>
+  <data name="DailyReview_RememberedBut" xml:space="preserve">
+    <value>You wrote it with no help. {0} needs another look.</value>
+  </data>
+  <data name="DailyReview_ThisTime" xml:space="preserve">
+    <value>You got {0} this time</value>
+  </data>
+  <data name="DailyReview_ThisTimeBody" xml:space="preserve">
+    <value>That is the part you missed last time.</value>
+  </data>
+  <data name="DailyReview_WentWell" xml:space="preserve">
+    <value>{0} went well today</value>
+  </data>
+  <data name="DailyReview_WentWellBody" xml:space="preserve">
+    <value>You got every step right.</value>
+  </data>
+  <data name="DailyReview_Practiced" xml:space="preserve">
+    <value>You practiced {0} words</value>
+  </data>
+  <data name="DailyReview_PracticedOne" xml:space="preserve">
+    <value>You practiced 1 word</value>
+  </data>
+  <data name="DailyReview_AnotherDayOne" xml:space="preserve">
+    <value>{0} needs another day</value>
+  </data>
+  <data name="DailyReview_AnotherDayBoth" xml:space="preserve">
+    <value>Both words need another day</value>
+  </data>
+  <data name="DailyReview_AnotherDay" xml:space="preserve">
+    <value>{0} words need another day</value>
+  </data>
+  <data name="DailyReview_LookAgain" xml:space="preserve">
+    <value>{0} needs another look</value>
+  </data>
+  <data name="DailyReview_EveryForm" xml:space="preserve">
+    <value>You got every form right</value>
+  </data>
+  <data name="DailyReview_AllThisTime" xml:space="preserve">
+    <value>You got all {0} this time</value>
+  </data>
+  <data name="DailyReview_AllThisTimeOne" xml:space="preserve">
+    <value>You got it this time</value>
+  </data>
+  <data name="DailyReview_WroteFor" xml:space="preserve">
+    <value>You wrote {0}; the answer is {1}.</value>
+  </data>
+  <data name="DailyReview_TryUsing" xml:space="preserve">
+    <value>Before it comes back, use {0} in one more sentence of your own.</value>
+  </data>
+  <data name="DailyReview_SayAloud" xml:space="preserve">
+    <value>Say {0} aloud once more before you go.</value>
+  </data>
+  <data name="DailyReview_FirstTry" xml:space="preserve">
+    <value>First try</value>
+  </data>
+  <data name="DailyReview_InTheMix" xml:space="preserve">
+    <value>In the mix</value>
+  </data>
+  <data name="DailyReview_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="DailyReview_RightThisTime" xml:space="preserve">
+    <value>Right this time</value>
+  </data>
+  <data name="DailyReview_StillToLearn" xml:space="preserve">
+    <value>Look at it again</value>
+  </data>
+  <data name="DailyReview_QuizTakesOver" xml:space="preserve">
+    <value>The Vocabulary Quiz takes over</value>
+  </data>
+  <data name="DailyReview_BackTomorrow" xml:space="preserve">
+    <value>Back tomorrow</value>
+  </data>
+  <data name="DailyReview_BackOn" xml:space="preserve">
+    <value>Back {0}</value>
+  </data>
+  <data name="DailyReview_Speed" xml:space="preserve">
+    <value>{0} seconds. On {1} it took {2}.</value>
+  </data>
+  <data name="DailyReview_SameChange" xml:space="preserve">
+    <value>Watch for the same change in a word you already know:</value>
+  </data>
+  <data name="DailyReview_AndMore" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="DailyReview_NextStep" xml:space="preserve">
+    <value>Next: {0}</value>
+  </data>
+  <data name="DailyReview_ShouldBe" xml:space="preserve">
+    <value>Should be {0}</value>
+  </data>
+  <data name="DailyReview_FormOfOther" xml:space="preserve">
+    <value>A form of {0}</value>
+  </data>
+  <data name="DailyReview_RealForm" xml:space="preserve">
+    <value>Real form</value>
+  </data>
+  <data name="DailyReview_WordPart" xml:space="preserve">
+    <value>Word</value>
+  </data>
+  <data name="DailyReview_EndingPart" xml:space="preserve">
+    <value>Ending</value>
+  </data>
+  <data name="DailyReview_Stays" xml:space="preserve">
+    <value>Stays</value>
+  </data>
+  <data name="DailyReview_Changes" xml:space="preserve">
+    <value>Changes</value>
+  </data>
+  <data name="DailyReview_FilledChanges" xml:space="preserve">
+    <value>Filled squares are the part that changes.</value>
+  </data>
+  <data name="DailyReview_DashedWrong" xml:space="preserve">
+    <value>Dashed squares show where the others go wrong.</value>
+  </data>
+  <data name="DailyReview_FoundAll" xml:space="preserve">
+    <value>You found all of them.</value>
+  </data>
+  <data name="DailyReview_FoundSome" xml:space="preserve">
+    <value>You found {0} of {1}.</value>
+  </data>
+  <data name="DailyReview_ComesFromShort" xml:space="preserve">
+    <value>comes from</value>
+  </data>
+  <data name="DailyReview_PlayBoth" xml:space="preserve">
+    <value>Play the example, then mine</value>
+  </data>
+  <data name="DailyReview_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="DailyReview_CompareBoth" xml:space="preserve">
+    <value>Listen to both, one after the other, and compare.</value>
+  </data>
+  <data name="DailyReview_Corrected" xml:space="preserve">
+    <value>Corrected</value>
+  </data>
+  <data name="DailyReview_ExampleTitle" xml:space="preserve">
+    <value>An example</value>
+  </data>
+  <data name="DailyReview_NoteLanguage" xml:space="preserve">
+    <value>English</value>
+    <comment>The English name of this file's language: AI writes the finish note in it.</comment>
+  </data>
+  <data name="DailyReview_AskSpotShort" xml:space="preserve">
+    <value>Tap every real form</value>
+  </data>
+  <data name="DailyReview_NoSentence" xml:space="preserve">
+    <value>No sentence this time</value>
+  </data>
+  <data name="DailyReview_NoSentenceBody" xml:space="preserve">
+    <value>You get another chance with {0} next time.</value>
+  </data>
+  <data name="DailyReview_RuleFor" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
 </root>

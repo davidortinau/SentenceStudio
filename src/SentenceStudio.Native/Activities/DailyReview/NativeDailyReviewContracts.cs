@@ -41,6 +41,14 @@ public static class NativeDailyReviewAccess
     /// <summary>The finish screen's words are "native.daily-review.finish.word.{index}".</summary>
     public const string FinishWord = "native.daily-review.finish.word";
     public const string Done = "native.daily-review.done";
+    /// <summary>The next step of today's plan, from the finish screen.</summary>
+    public const string NextStep = "native.daily-review.next-step";
+    public const string Note = "native.daily-review.note";
+    public const string NoteNext = "native.daily-review.note.next";
+    public const string SameChange = "native.daily-review.same-change";
+    public const string After = "native.daily-review.after";
+    public const string KeepWord = "native.daily-review.pick.keep";
+    public const string PlayBoth = "native.daily-review.play-both";
     public const string More = "native.daily-review.more";
     public const string QuickCard = "native.study.quick-pass";
     public const string QuickStart = "native.study.quick-pass.start";
@@ -75,8 +83,19 @@ public sealed record NativeDailyReviewState(
     bool HasRecording = false,
     bool SaveFailed = false,
     NativeMessage? Notice = null,
-    string? ErrorKey = null)
+    string? ErrorKey = null,
+    DailyReviewStart? Start = null,
+    bool IsResuming = false,
+    bool CanSwap = false,
+    DailyReviewFinish? Finish = null,
+    string? Note = null)
 {
+    /// <summary>The finish screen's lines about today are still being written; empty once there are none.</summary>
+    public bool IsWritingNote => Finish is not null && Note is null;
+
+    /// <summary>The start screen is up: before the session begins, and when one begun before is opened again.</summary>
+    public bool IsStarting => Start is not null;
+
     public DailyReviewAnswerState Answer => Review?.Answer ?? new();
     public bool IsAnswered => Answer.Verdict != DailyReviewVerdict.None;
 

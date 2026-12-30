@@ -544,6 +544,9 @@ public sealed class DailyReviewPageTests
             return Grade;
         }
 
+        public string? Note { get; set; }
+        public Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Note);
+
         public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 

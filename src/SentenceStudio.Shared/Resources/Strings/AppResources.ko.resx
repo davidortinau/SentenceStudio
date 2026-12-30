@@ -8955,4 +8955,272 @@
   <data name="Study_TimeOfferAccept" xml:space="preserve">
     <value>하루 {0}분으로 늘리기</value>
   </data>
+  <data name="DailyReview_Then" xml:space="preserve">
+    <value>다음</value>
+  </data>
+  <data name="DailyReview_After" xml:space="preserve">
+    <value>그다음</value>
+  </data>
+  <data name="DailyReview_Last" xml:space="preserve">
+    <value>마지막</value>
+  </data>
+  <data name="DailyReview_MixOfOne" xml:space="preserve">
+    <value>그 단어로 짧은 질문 하나</value>
+  </data>
+  <data name="DailyReview_MixOfBoth" xml:space="preserve">
+    <value>두 단어 섞어 풀기</value>
+  </data>
+  <data name="DailyReview_MixOf" xml:space="preserve">
+    <value>단어 {0}개 섞어 풀기</value>
+  </data>
+  <data name="DailyReview_LeftReturning" xml:space="preserve">
+    <value>전에 틀린 단어 {0}개</value>
+  </data>
+  <data name="DailyReview_LeftReturningOne" xml:space="preserve">
+    <value>전에 틀린 단어 1개</value>
+  </data>
+  <data name="DailyReview_LeftNew" xml:space="preserve">
+    <value>새 단어</value>
+  </data>
+  <data name="DailyReview_ResumeTitle" xml:space="preserve">
+    <value>하던 곳부터 이어 하기</value>
+  </data>
+  <data name="DailyReview_StartNew" xml:space="preserve">
+    <value>틀린 단어 1개 연습하기</value>
+  </data>
+  <data name="DailyReview_StartHow" xml:space="preserve">
+    <value>뜻을 보고 {0}(으)로 써요.</value>
+  </data>
+  <data name="DailyReview_StartMissedPart" xml:space="preserve">
+    <value>틀린 부분만 다시 해요.</value>
+  </data>
+  <data name="DailyReview_StartOnlyReturning" xml:space="preserve">
+    <value>전에 틀린 단어 {0}개 확인하기</value>
+  </data>
+  <data name="DailyReview_StartOnlyReturningOne" xml:space="preserve">
+    <value>전에 틀린 단어 1개 확인하기</value>
+  </data>
+  <data name="DailyReview_StartReturning" xml:space="preserve">
+    <value>먼저 전에 틀린 단어 {0}개를 확인해요</value>
+  </data>
+  <data name="DailyReview_StartReturningOne" xml:space="preserve">
+    <value>먼저 전에 틀린 단어 1개를 확인해요</value>
+  </data>
+  <data name="DailyReview_ThenNew" xml:space="preserve">
+    <value>지난 계획에서 단어 1개 연습하기</value>
+  </data>
+  <data name="DailyReview_MissedTimes" xml:space="preserve">
+    <value>{0}번 틀렸어요.</value>
+  </data>
+  <data name="DailyReview_MissedTimesOne" xml:space="preserve">
+    <value>한 번 틀렸어요.</value>
+  </data>
+  <data name="DailyReview_NewReturnsForms" xml:space="preserve">
+    <value>내일 다시 나와요. 먼저 단어를 쓰고, 그다음 형태를 연습해요.</value>
+  </data>
+  <data name="DailyReview_NewReturns" xml:space="preserve">
+    <value>내일 뜻을 보고 쓰는 문제로 다시 나와요.</value>
+  </data>
+  <data name="DailyReview_NewWordFinished" xml:space="preserve">
+    <value>새 단어 끝</value>
+  </data>
+  <data name="DailyReview_IsDone" xml:space="preserve">
+    <value>오늘은 여기까지</value>
+  </data>
+  <data name="DailyReview_FinishLabel" xml:space="preserve">
+    <value>데일리 리뷰 끝</value>
+  </data>
+  <data name="DailyReview_ConjugationFinishLabel" xml:space="preserve">
+    <value>활용 연습 끝</value>
+  </data>
+  <data name="DailyReview_HaveMoreTime" xml:space="preserve">
+    <value>시간이 더 있나요?</value>
+  </data>
+  <data name="DailyReview_AddMore" xml:space="preserve">
+    <value>지난 계획에서 단어를 더할 수 있어요. 하나에 약 {0}분이에요.</value>
+  </data>
+  <data name="DailyReview_MixMinutes" xml:space="preserve">
+    <value>약 {0}분</value>
+  </data>
+  <data name="DailyReview_DifferentWord" xml:space="preserve">
+    <value>다른 단어</value>
+  </data>
+  <data name="DailyReview_KeepThisWord" xml:space="preserve">
+    <value>이 단어로 하기</value>
+  </data>
+  <data name="DailyReview_PickAnother" xml:space="preserve">
+    <value>대신 이 중에서 연습하기</value>
+  </data>
+  <data name="DailyReview_Fixed" xml:space="preserve">
+    <value>오늘 {0}을(를) 바로잡았어요</value>
+  </data>
+  <data name="DailyReview_FixedBody" xml:space="preserve">
+    <value>처음에는 {0}(이)라고 썼지만, 몇 분 뒤 섞어 풀기에서는 도움 없이 {1}(이)라고 썼어요.</value>
+  </data>
+  <data name="DailyReview_FixedUnknown" xml:space="preserve">
+    <value>처음에는 몰랐지만, 몇 분 뒤 섞어 풀기에서는 도움 없이 {0}(이)라고 썼어요.</value>
+  </data>
+  <data name="DailyReview_Remembered" xml:space="preserve">
+    <value>{1}일 만에도 {0}을(를) 기억했어요</value>
+  </data>
+  <data name="DailyReview_RememberedOne" xml:space="preserve">
+    <value>하루 만에도 {0}을(를) 기억했어요</value>
+  </data>
+  <data name="DailyReview_RememberedBody" xml:space="preserve">
+    <value>도움 없이 썼어요.</value>
+  </data>
+  <data name="DailyReview_RememberedBut" xml:space="preserve">
+    <value>도움 없이 썼어요. {0}은(는) 한 번 더 봐야 해요.</value>
+  </data>
+  <data name="DailyReview_ThisTime" xml:space="preserve">
+    <value>이번에는 {0}을(를) 맞혔어요</value>
+  </data>
+  <data name="DailyReview_ThisTimeBody" xml:space="preserve">
+    <value>지난번에 틀린 부분이에요.</value>
+  </data>
+  <data name="DailyReview_WentWell" xml:space="preserve">
+    <value>오늘 {0}은(는) 잘했어요</value>
+  </data>
+  <data name="DailyReview_WentWellBody" xml:space="preserve">
+    <value>모든 단계를 맞혔어요.</value>
+  </data>
+  <data name="DailyReview_Practiced" xml:space="preserve">
+    <value>단어 {0}개를 연습했어요</value>
+  </data>
+  <data name="DailyReview_PracticedOne" xml:space="preserve">
+    <value>단어 1개를 연습했어요</value>
+  </data>
+  <data name="DailyReview_AnotherDayOne" xml:space="preserve">
+    <value>{0}은(는) 하루 더 필요해요</value>
+  </data>
+  <data name="DailyReview_AnotherDayBoth" xml:space="preserve">
+    <value>두 단어 모두 하루 더 필요해요</value>
+  </data>
+  <data name="DailyReview_AnotherDay" xml:space="preserve">
+    <value>단어 {0}개는 하루 더 필요해요</value>
+  </data>
+  <data name="DailyReview_LookAgain" xml:space="preserve">
+    <value>{0}을(를) 한 번 더 보세요</value>
+  </data>
+  <data name="DailyReview_EveryForm" xml:space="preserve">
+    <value>모든 형태를 맞혔어요</value>
+  </data>
+  <data name="DailyReview_AllThisTime" xml:space="preserve">
+    <value>이번에는 {0}개를 모두 맞혔어요</value>
+  </data>
+  <data name="DailyReview_AllThisTimeOne" xml:space="preserve">
+    <value>이번에는 맞혔어요</value>
+  </data>
+  <data name="DailyReview_WroteFor" xml:space="preserve">
+    <value>{0}(이)라고 썼어요. 정답은 {1}이에요.</value>
+  </data>
+  <data name="DailyReview_TryUsing" xml:space="preserve">
+    <value>다시 나오기 전에 {0}(으)로 문장을 하나 더 만들어 보세요.</value>
+  </data>
+  <data name="DailyReview_SayAloud" xml:space="preserve">
+    <value>끝내기 전에 {0}을(를) 한 번 더 소리 내어 말해 보세요.</value>
+  </data>
+  <data name="DailyReview_FirstTry" xml:space="preserve">
+    <value>처음</value>
+  </data>
+  <data name="DailyReview_InTheMix" xml:space="preserve">
+    <value>섞어 풀기</value>
+  </data>
+  <data name="DailyReview_Today" xml:space="preserve">
+    <value>오늘</value>
+  </data>
+  <data name="DailyReview_RightThisTime" xml:space="preserve">
+    <value>이번에는 맞았어요</value>
+  </data>
+  <data name="DailyReview_StillToLearn" xml:space="preserve">
+    <value>다시 보세요</value>
+  </data>
+  <data name="DailyReview_QuizTakesOver" xml:space="preserve">
+    <value>이제 단어 퀴즈에 나와요</value>
+  </data>
+  <data name="DailyReview_BackTomorrow" xml:space="preserve">
+    <value>내일 다시</value>
+  </data>
+  <data name="DailyReview_BackOn" xml:space="preserve">
+    <value>{0}에 다시</value>
+  </data>
+  <data name="DailyReview_Speed" xml:space="preserve">
+    <value>{0}초 걸렸어요. {1}에는 {2}초였어요.</value>
+  </data>
+  <data name="DailyReview_SameChange" xml:space="preserve">
+    <value>이미 아는 단어에서도 똑같이 바뀌어요:</value>
+  </data>
+  <data name="DailyReview_AndMore" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="DailyReview_NextStep" xml:space="preserve">
+    <value>다음: {0}</value>
+  </data>
+  <data name="DailyReview_ShouldBe" xml:space="preserve">
+    <value>{0}(이)가 맞아요</value>
+  </data>
+  <data name="DailyReview_FormOfOther" xml:space="preserve">
+    <value>{0}의 형태예요</value>
+  </data>
+  <data name="DailyReview_RealForm" xml:space="preserve">
+    <value>맞는 형태</value>
+  </data>
+  <data name="DailyReview_WordPart" xml:space="preserve">
+    <value>단어</value>
+  </data>
+  <data name="DailyReview_EndingPart" xml:space="preserve">
+    <value>어미</value>
+  </data>
+  <data name="DailyReview_Stays" xml:space="preserve">
+    <value>그대로</value>
+  </data>
+  <data name="DailyReview_Changes" xml:space="preserve">
+    <value>바뀜</value>
+  </data>
+  <data name="DailyReview_FilledChanges" xml:space="preserve">
+    <value>색칠한 칸이 바뀌는 부분이에요.</value>
+  </data>
+  <data name="DailyReview_DashedWrong" xml:space="preserve">
+    <value>점선 칸이 틀린 부분이에요.</value>
+  </data>
+  <data name="DailyReview_FoundAll" xml:space="preserve">
+    <value>모두 찾았어요.</value>
+  </data>
+  <data name="DailyReview_FoundSome" xml:space="preserve">
+    <value>{1}개 중 {0}개를 찾았어요.</value>
+  </data>
+  <data name="DailyReview_ComesFromShort" xml:space="preserve">
+    <value>원래 단어</value>
+  </data>
+  <data name="DailyReview_PlayBoth" xml:space="preserve">
+    <value>예시와 내 녹음 이어 듣기</value>
+  </data>
+  <data name="DailyReview_Skip" xml:space="preserve">
+    <value>건너뛰기</value>
+  </data>
+  <data name="DailyReview_CompareBoth" xml:space="preserve">
+    <value>두 소리를 이어서 듣고 비교해 보세요.</value>
+  </data>
+  <data name="DailyReview_Corrected" xml:space="preserve">
+    <value>고친 문장</value>
+  </data>
+  <data name="DailyReview_ExampleTitle" xml:space="preserve">
+    <value>예문</value>
+  </data>
+  <data name="DailyReview_NoteLanguage" xml:space="preserve">
+    <value>Korean</value>
+    <comment>The English name of this file's language: AI writes the finish note in it.</comment>
+  </data>
+  <data name="DailyReview_AskSpotShort" xml:space="preserve">
+    <value>맞는 형태를 모두 고르세요</value>
+  </data>
+  <data name="DailyReview_NoSentence" xml:space="preserve">
+    <value>이번에는 문장을 쓰지 않았어요</value>
+  </data>
+  <data name="DailyReview_NoSentenceBody" xml:space="preserve">
+    <value>다음에 {0}(으)로 다시 써 볼 수 있어요.</value>
+  </data>
+  <data name="DailyReview_RuleFor" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
 </root>

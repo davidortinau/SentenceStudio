@@ -19,8 +19,9 @@ public sealed class DailyReviewText(Func<string, string> text)
 
     public string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, this[key], args);
 
-    /// <summary>A counted text; its "One" form for one.</summary>
-    public string Count(string key, int count) => count == 1 ? this[key + "One"] : Format(key, count);
+    /// <summary>A counted text; its "One" form for one. More arguments follow the count.</summary>
+    public string Count(string key, int count, params object[] args) =>
+        args.Length == 0 ? count == 1 ? this[key + "One"] : Format(key, count) : Format(count == 1 ? key + "One" : key, [count, .. args]);
 
     /// <summary>The short line on the Study tile, which its accessible name also carries; null for none.</summary>
     public string? Tile(DailyReviewDay? day) => day switch
@@ -47,6 +48,51 @@ public sealed class DailyReviewText(Func<string, string> text)
             var (words, _) => Count("DailyReview_GuidedReturning", words),
         };
     }
+
+    /// <summary>What the start screen says; <paramref name="resuming"/> when the session was begun before.</summary>
+    public DailyReviewStart Start(DailyReviewSession session, int minutes, string language, bool resuming)
+    {
+        var state = session.State;
+        var after = ImmutableArray.CreateBuilder<DailyReviewStartPart>();
+        void Then(string title, string? body = null) => after.Add(new(this[after.Count == 0 ? "DailyReview_Then" : "DailyReview_After"], title, body));
+        void Last(int words) => after.Add(new(this["DailyReview_Last"], words switch
+        {
+            1 => this["DailyReview_MixOfOne"], 2 => this["DailyReview_MixOfBoth"], _ => Format("DailyReview_MixOf", words),
+        }));
+        var pick = state.Candidates.FirstOrDefault(word => word.WordId == state.PickWordId);
+        if (resuming)
+        {
+            var left = state.Steps.Skip(state.Index).Where(step => step.WordId.Length > 0).ToList();
+            int Words(DailyReviewStage stage) => left.Where(step => step.Stage == stage).Select(step => step.WordId).Distinct(StringComparer.Ordinal).Count();
+            if (Words(DailyReviewStage.Returning) is > 0 and var returning)
+                Then(Count("DailyReview_LeftReturning", returning));
+            if (Words(DailyReviewStage.New) > 0)
+                Then(this["DailyReview_LeftNew"]);
+            Last(state.Steps.Where(step => step.WordId.Length > 0).Select(step => step.WordId).Distinct(StringComparer.Ordinal).Count());
+            return new(this["DailyReview_ResumeTitle"], null, this["DailyReview_Continue"], after.ToImmutable());
+        }
+        var start = Count("DailyReview_Start", minutes);
+        if (state.ReturningCount == 0)
+        {
+            Last(1);
+            return new(this["DailyReview_StartNew"], pick is null ? null : Count("DailyReview_MissedTimes", pick.Misses), start, after.ToImmutable());
+        }
+        var how = session.OnlyRepeats ? this["DailyReview_StartMissedPart"]
+            : session.FirstReturning == DailyReviewStepKind.Recall ? Format("DailyReview_StartHow", language) : null;
+        if (pick is null)
+        {
+            Last(state.ReturningCount);
+            return new(Count("DailyReview_StartOnlyReturning", state.ReturningCount), how, start, after.ToImmutable());
+        }
+        Then(this["DailyReview_ThenNew"], Count("DailyReview_MissedTimes", pick.Misses));
+        Last(state.ReturningCount + 1);
+        return new(Count("DailyReview_StartReturning", state.ReturningCount), how, start, after.ToImmutable());
+    }
+
+    /// <summary>What becomes of the new word that was just finished. Its first visit begins by writing the word.</summary>
+    public string NewWordReturns(DailyReviewState state, string wordId) =>
+        state.Given.Any(given => given.WordId == wordId && given is { Verdict: DailyReviewVerdict.Wrong, Kind: DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.MeaningForm })
+            ? this["DailyReview_NewReturnsForms"] : this["DailyReview_NewReturns"];
 
     /// <summary>The start screen's heading for the pick: it says it comes second when words come back first.</summary>
     public string PickTitle(DailyReviewState state) => this[state.ReturningCount > 0 ? "DailyReview_PickThen" : "DailyReview_PickTitle"];
@@ -106,6 +152,11 @@ public sealed class DailyReviewText(Func<string, string> text)
         step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm && answer is { Verdict: DailyReviewVerdict.Wrong, Input.Length: > 0 }
             ? AnswerComparison.Of(answer.Input, Nearest(step, answer.Input)) : null;
 
+    /// <summary>A sentence that used the word well but said something else wrong, beside what it should have been.</summary>
+    public static AnswerComparison? Corrected(DailyReviewStep step, DailyReviewAnswerState answer) =>
+        step.Kind == DailyReviewStepKind.Sentence && answer is { Verdict: DailyReviewVerdict.Right, Input.Length: > 0, Model.Length: > 0 }
+            ? AnswerComparison.OfSentences(answer.Input, answer.Model) : null;
+
     /// <summary>The one syllable that differs; null when more do, or when the answer is not Korean.</summary>
     public string? Difference(AnswerComparison? compared)
     {
@@ -159,6 +210,8 @@ public sealed class DailyReviewText(Func<string, string> text)
         }
         return step.Kind switch
         {
+            // "I don't know": there is no sentence to say anything about.
+            DailyReviewStepKind.Sentence when answer.Input.Length == 0 => new(this["DailyReview_NoSentence"], Format("DailyReview_NoSentenceBody", step.Word), false),
             DailyReviewStepKind.Sentence => new(Format("DailyReview_NotUsedRight", step.Word), answer.Feedback, false, Example("DailyReview_Example")),
             DailyReviewStepKind.SpotForms => new(this["DailyReview_SpotLook"], null, false),
             DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm => new(Format("DailyReview_AnswerIs", step.Answers[0]),

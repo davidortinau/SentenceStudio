@@ -96,12 +96,45 @@ public sealed class DailyReviewSession
     /// <summary>A saved session taken up again, on this device or another.</summary>
     public static DailyReviewSession Resume(DailyReviewMaterial material, DailyReviewState state) => new(material, state);
 
-    /// <summary>Works on another of the candidates instead. Only before the start.</summary>
+    /// <summary>
+    /// Whether another candidate can still take the new word's place: before the start, and at the
+    /// word's first question until it is answered.
+    /// </summary>
+    public bool CanSwap => State.PickWordId is { } pick && State.Candidates.Any(word => word.WordId != pick && Word(word.WordId) is not null)
+        && (!State.Started || Current is { Stage: DailyReviewStage.New } step && step.WordId == pick && Answer.Verdict == DailyReviewVerdict.None
+            && (State.Index == 0 || State.Steps[State.Index - 1].WordId != pick));
+
+    /// <summary>Works on another of the candidates instead, while <see cref="CanSwap"/>.</summary>
     public bool Swap(string wordId)
     {
-        if (State.Started || State.PickWordId is null || State.Candidates.All(word => word.WordId != wordId))
+        if (!CanSwap || wordId == State.PickWordId || State.Candidates.All(word => word.WordId != wordId) || Word(wordId) is not { } word)
             return false;
         State = State with { PickWordId = wordId };
+        if (State.Started)
+            State = State with
+            {
+                Answer = new(), Steps = [.. State.Steps.Take(State.Index), .. DailyReviewSteps.Turn(_material, word), .. Offer(word)],
+            };
+        return true;
+    }
+
+    /// <summary>How the first returning word is asked about; null when none returns.</summary>
+    public DailyReviewStepKind? FirstReturning => _material.Returning.IsEmpty ? null : DailyReviewSteps.FirstOf(_material, _material.Returning[0]);
+
+    /// <summary>Every returning word was missed last time, so only the missed parts are repeated.</summary>
+    public bool OnlyRepeats => !_material.Returning.IsEmpty && _material.Returning.All(word => word.Row?.MissedStep is { Length: > 0 });
+
+    /// <summary>The words of the session with what the store knows of them, in the order they came up.</summary>
+    public ImmutableArray<DailyReviewWordInfo> Words => [.. State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
+        .Distinct(StringComparer.Ordinal).Select(id => _material.Returning.Concat(_material.Candidates).Concat(_material.TodaysMisses)
+            .Concat(_material.Pool).FirstOrDefault(word => word.WordId == id)).OfType<DailyReviewWordInfo>()];
+
+    /// <summary>Keeps the finish screen's note, so it is the same when the screen is opened again.</summary>
+    public bool SetNote(string note)
+    {
+        if (!State.Finished || State.Note is not null || string.IsNullOrWhiteSpace(note))
+            return false;
+        State = State with { Note = note.Trim() };
         return true;
     }
 
@@ -276,6 +309,13 @@ public sealed class DailyReviewSession
         if (!CanGoOn || Current is not { } step)
             return null;
         var answer = State.IsConjugation ? null : AnswerRow(step, nowUtc);
+        if (Answer.Verdict != DailyReviewVerdict.None)
+            State = State with
+            {
+                Given = State.Given.Add(new(step.Id, step.WordId, step.Kind, step.Stage, Answer.Verdict, Answer.Input,
+                    step.Answers.IsEmpty ? string.Join(", ", step.Options.Where(option => option.IsRight).Select(option => option.Text))
+                        : DailyReviewText.Nearest(step, Answer.Input), Answer.ResponseTimeMs, Answer.Overridden)),
+            };
         var steps = State.Steps;
         if (step.Kind == DailyReviewStepKind.MeaningForm && Answer.Verdict == DailyReviewVerdict.Wrong && Word(step.WordId) is { } word)
             steps = steps.InsertRange(State.Index + 1, DailyReviewSteps.Forms(_material, word, step.Stage));
@@ -346,7 +386,13 @@ public sealed class DailyReviewSession
     private IEnumerable<DailyReviewStep> MixSteps() =>
         State.Steps.Any(step => step.Stage == DailyReviewStage.Mix) || State.IsQuickPass ? []
             : DailyReviewSteps.Mix(_material, State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
-                .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix);
+                .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix, MissedForms());
+
+    /// <summary>The first form of each word typed wrong in this session, or not known.</summary>
+    private Dictionary<string, DailyReviewStep> MissedForms() =>
+        State.Given.Where(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong })
+            .Select(given => State.Steps.FirstOrDefault(step => step.Id == given.StepId)).OfType<DailyReviewStep>()
+            .DistinctBy(step => step.WordId).ToDictionary(step => step.WordId, StringComparer.Ordinal);
 
     private DailyReviewWordInfo? Word(string? wordId) => wordId is null ? null
         : _material.Returning.Concat(_material.Candidates).FirstOrDefault(word => word.WordId == wordId);

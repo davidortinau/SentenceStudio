@@ -41,6 +41,8 @@ public sealed class NativeStudyReview(IDailyReviewStore store, Func<IPlanDateCon
             string targetLanguage, string nativeLanguage, CancellationToken cancellationToken) => Task.FromResult(DailyReviewSentenceGrade.Unavailable);
 
         public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 }
 

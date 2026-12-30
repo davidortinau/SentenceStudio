@@ -135,6 +135,7 @@ public class ResourcePrefixedUnreadKeyTests
         foreach (var counted in new[]
                  {
                      "ComingBack", "FinishBody", "GuidedReturning", "GuidedReturningAndPick", "GuidedTomorrow", "Missed", "PickWhy", "QuickTitle", "Start",
+                     "StartReturning", "StartOnlyReturning", "LeftReturning", "MissedTimes", "Practiced", "AllThisTime",
                  })
             yield return $"DailyReview_{counted}One";
         yield return "Conjugation_FinishBodyOne";

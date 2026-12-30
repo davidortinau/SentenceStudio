@@ -28,6 +28,12 @@ public sealed class NativeDailyReviewPresenter(
     public const int RecordingRate = 24000;
     private const int LongestRecordingBytes = RecordingRate * 2 * 30;
 
+    /// <summary>The head's own lookup of texts: the start and finish screens are made with it.</summary>
+    public DailyReviewText Text { get; set; } = new(key => key);
+
+    /// <summary>The finish screen is there at once; its lines about today are waited for this long.</summary>
+    internal TimeSpan NoteLimit { get; set; } = TimeSpan.FromSeconds(15);
+
     /// <summary>After this the learner is not kept waiting: the sentence goes ungraded, or the form alone is said.</summary>
     internal TimeSpan HelpLimit { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -54,6 +60,11 @@ public sealed class NativeDailyReviewPresenter(
     private bool _grading;
     private bool _notInThere;
     private bool _disposed;
+    private bool _resuming;
+    private long _mineAfter = -1;
+    private DailyReviewSession? _finished;
+    private DailyReviewFinish? _finish;
+    private string? _note;
 
     public NativeDailyReviewState State =>
         _launch is not null && !owner.IsActive(_launch.UserId) && _state.Destination == NativeDestination.Activity
@@ -97,12 +108,20 @@ public sealed class NativeDailyReviewPresenter(
             await runner.RetryAsync(cancellationToken);
     }, cancellationToken);
 
-    /// <summary>Works on another candidate instead of the planned pick; only before the start.</summary>
+    /// <summary>Works on another candidate instead of the planned pick, until its first question is answered.</summary>
     public Task<NativeDailyReviewState> SwapAsync(string wordId, CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Swap(wordId), cancellationToken);
 
     public Task<NativeDailyReviewState> BeginAsync(CancellationToken cancellationToken = default) =>
         ApplyAsync(session => session.Begin(), cancellationToken);
+
+    /// <summary>Goes on with a session begun before, from its own start screen.</summary>
+    public Task<NativeDailyReviewState> ContinueAsync(CancellationToken cancellationToken = default) => RunAsync(_ =>
+    {
+        _resuming = false;
+        _onStep.Restart();
+        return Task.CompletedTask;
+    }, cancellationToken);
 
     /// <summary>What is typed so far. Not published, so a redraw never interrupts composing Korean.</summary>
     public void SetDraft(string? text)
@@ -206,7 +225,9 @@ public sealed class NativeDailyReviewPresenter(
         RunAsync(runner => { runner.NextRound(); return Task.CompletedTask; }, cancellationToken);
 
     /// <summary>Plays what is on screen in the language being learned, exactly as it is shown, or stops it.</summary>
-    public async Task<NativeDailyReviewState> HearAsync(CancellationToken cancellationToken = default)
+    public Task<NativeDailyReviewState> HearAsync(CancellationToken cancellationToken = default) => HearAsync(thenMine: false, cancellationToken);
+
+    private async Task<NativeDailyReviewState> HearAsync(bool thenMine, CancellationToken cancellationToken)
     {
         string text;
         string language;
@@ -222,6 +243,8 @@ public sealed class NativeDailyReviewPresenter(
             if (playing)
                 return PublishReview();
             (text, language, user, request) = (audible, _state.Language, _launch!.UserId, _soundRequest);
+            // A stop or another sound changes the request, so mine then does not follow.
+            _mineAfter = thenMine ? request : -1;
             _sound = NativeDailyReviewSound.Loading;
             _notice = null;
             PublishReview();
@@ -269,6 +292,27 @@ public sealed class NativeDailyReviewPresenter(
             _gate.Release();
         }
         return await PlayAsync(request, audio, NativeDailyReviewSound.Mine, "DailyReview_AudioFailed");
+    }
+
+    /// <summary>The example and then the learner's own recording, or stops them.</summary>
+    public async Task<NativeDailyReviewState> PlayBothAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!CanAct || _recording is null || _recordingOn)
+                return State;
+            if (_sound != NativeDailyReviewSound.None)
+            {
+                StopSound();
+                return PublishReview();
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        return await HearAsync(thenMine: true, cancellationToken);
     }
 
     /// <summary>Starts recording, or stops it and keeps what was said, in memory only, until the next step.</summary>
@@ -443,6 +487,8 @@ public sealed class NativeDailyReviewPresenter(
             if (!await _runner!.LoadAsync(cancellationToken) || !Owned)
                 return Publish(new(NativePhase.Blocked, Mode: _mode, ErrorKey: Unavailable));
             Saved();
+            _resuming = _mode == DailyReviewMode.Session && _runner.Session is { State: { Started: true, Finished: false } begun }
+                && (begun.Index > 0 || begun.Answer != new DailyReviewAnswerState());
             return PublishReview();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -481,6 +527,7 @@ public sealed class NativeDailyReviewPresenter(
             StopRecording(keep: false);
         }
         WritePhraseAhead(session);
+        MakeFinish(session);
         var phraseLoading = step is not null && step.Id == _phraseWriting;
         return Publish(new(NativePhase.Ready, Mode: _mode, Review: session.State, Step: step, Progress: session.Progress,
             Language: day.Material.Language, Minutes: day.EstimatedMinutes,
@@ -488,7 +535,9 @@ public sealed class NativeDailyReviewPresenter(
             CanAdd: session.CanAdd, CanGoOn: session.CanGoOn && !_grading, CanOverride: session.CanOverride, IsGrading: _grading,
             NotInThere: _notInThere && session.Answer.Verdict == DailyReviewVerdict.None, PhraseLoading: phraseLoading,
             Audible: phraseLoading ? null : AudibleText(step, session.Answer), Sound: _sound, IsRecording: _recordingOn,
-            HasRecording: _recording is not null, SaveFailed: _runner!.HasUnsaved, Notice: _notice));
+            HasRecording: _recording is not null, SaveFailed: _runner!.HasUnsaved, Notice: _notice,
+            Start: _resuming || !session.State.Started ? Text.Start(session, day.EstimatedMinutes, LanguageName(day.Material.Language), _resuming) : null,
+            IsResuming: _resuming, CanSwap: session.CanSwap && !_resuming, Finish: _finish, Note: _note));
     }
 
     /// <summary>What may be heard: the prompt in the language being learned, or the word once it is answered.</summary>
@@ -516,6 +565,74 @@ public sealed class NativeDailyReviewPresenter(
         _phraseWriting = step.Id;
         _phrasesTried.Add(step.Id);
         _ = WritePhraseAsync(_runner!, step);
+    }
+
+    /// <summary>How the learner's language is named on screen; the head's text knows it.</summary>
+    public Func<string, string> LanguageName { get; set; } = language => language;
+
+    // Once for each finished session (Conjugation has one a round): its words at once, its note when there is one.
+    private void MakeFinish(DailyReviewSession session)
+    {
+        if (!session.State.Finished)
+        {
+            (_finished, _finish, _note) = (null, null, null);
+            return;
+        }
+        if (ReferenceEquals(_finished, session) || _exit.HasBegun)
+            return;
+        (_finished, _finish, _note) = (session, null, null);
+        _ = FinishAsync(_runner!, session);
+    }
+
+    private async Task FinishAsync(DailyReviewRunner runner, DailyReviewSession session)
+    {
+        DailyReviewFinish? finish = null;
+        try
+        {
+            finish = await Task.Run(() => runner.FinishAsync(Text, _lifetime.Token), _lifetime.Token);
+            await ShowAsync(() => _finish = finish);
+            if (finish is null)
+                return;
+            var note = finish.Feedback;
+            try
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+                limit.CancelAfter(NoteLimit);
+                note = await Task.Run(() => runner.WriteNoteAsync(finish, Text, limit.Token), limit.Token).WaitAsync(limit.Token);
+                if (note == finish.Feedback)
+                    logger.LogInformation(runner.GradeFailure, "Daily Review's finish has the rules' own words only.");
+            }
+            catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
+            {
+                // It took too long: the rules' own words stand.
+            }
+            await ShowAsync(() => _note = note ?? string.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            // Left.
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Daily Review could not make its finish screen.");
+            await ShowAsync(() => _note ??= finish?.Feedback ?? string.Empty);
+        }
+
+        async Task ShowAsync(Action change)
+        {
+            var proceed = await _exit.EnterAsync(_gate);
+            try
+            {
+                if (!proceed || !CanAct || !ReferenceEquals(_finished, session))
+                    return;
+                change();
+                PublishReview();
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
     }
 
     private async Task WritePhraseAsync(DailyReviewRunner runner, DailyReviewStep step)
@@ -593,6 +710,11 @@ public sealed class NativeDailyReviewPresenter(
         finally
         {
             _gate.Release();
+        }
+        if (request == _mineAfter)
+        {
+            _mineAfter = -1;
+            await PlayMineAsync();
         }
     }
 

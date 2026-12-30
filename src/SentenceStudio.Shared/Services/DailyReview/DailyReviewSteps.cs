@@ -59,9 +59,11 @@ internal static class DailyReviewSteps
         if (read.Class != KoreanStemClass.Regular)
             yield return step with
             {
-                Rows = [.. new[] { KoreanForm.PolitePresent, KoreanForm.If, KoreanForm.And, KoreanForm.ModifierPresent }
+                // What stays first, then what changes.
+                Rows = [.. new[] { KoreanForm.And, KoreanForm.If, KoreanForm.ModifierPresent, KoreanForm.PolitePresent, KoreanForm.PolitePast }
                     .Select(form => KoreanFormRules.Make(read, form)).OfType<string>()
-                    .Select(text => new DailyReviewFormRow(text, !KoreanFormRules.KeepsStem(read, text)))],
+                    .Select(text => new DailyReviewFormRow(text, !KoreanFormRules.KeepsStem(read, text), KoreanFormRules.WordPart(read, text)))
+                    .OrderBy(row => row.Changes)],
             };
         if (Spot(material, read, step) is { } spot)
             yield return spot;
@@ -72,11 +74,16 @@ internal static class DailyReviewSteps
             yield return TypeForm(read, step, form);
     }
 
-    /// <summary>One question for each word: its meaning for a verb or adjective, the word itself for others.</summary>
+    /// <summary>
+    /// One question for each word: a form that was missed earlier today typed again, the meaning of
+    /// another verb or adjective, and the word itself for the rest.
+    /// </summary>
     public static IEnumerable<DailyReviewStep> Mix(DailyReviewMaterial material, IEnumerable<DailyReviewWordInfo> words,
-        DailyReviewStage stage) =>
+        DailyReviewStage stage, IReadOnlyDictionary<string, DailyReviewStep>? missedForms = null) =>
         words.OrderBy(word => Order(material, "mix", word.WordId), StringComparer.Ordinal).Select(word =>
         {
+            if (missedForms?.GetValueOrDefault(word.WordId) is { } missed)
+                return missed with { Id = StepId(word.WordId, DailyReviewStepKind.TypeForm, stage) + ":" + missed.Form, Stage = stage, IsRepair = false };
             var kind = Read(material, word) is not null ? DailyReviewStepKind.MixMeaning : DailyReviewStepKind.MixWord;
             return Choice(material, word, kind, stage) ?? Recall(material, word, stage);
         });
@@ -95,6 +102,9 @@ internal static class DailyReviewSteps
 
     public static bool IsFormStep(DailyReviewStepKind kind) =>
         kind is DailyReviewStepKind.MeaningForm or DailyReviewStepKind.SpotForms or DailyReviewStepKind.TypeForm;
+
+    /// <summary>What a visit starts with, before the session is made: the start screen says how it is asked.</summary>
+    public static DailyReviewStepKind FirstOf(DailyReviewMaterial material, DailyReviewWordInfo word) => Visit(material, word).First().Kind;
 
     private static DailyReviewStep Recall(DailyReviewMaterial material, DailyReviewWordInfo word, DailyReviewStage stage)
     {
@@ -191,7 +201,7 @@ internal static class DailyReviewSteps
             LookAlike = fromLookAlike ? other!.Value.Word.Dictionary : null,
             LookAlikeMeaning = fromLookAlike ? other!.Value.Meaning : null,
             Options = [.. right.Select(text => new DailyReviewOption(text, true))
-                .Concat(wrong.Select(text => new DailyReviewOption(text, false, fromLookAlike ? other!.Value.Word.Dictionary : null)))
+                .Concat(wrong.Select(text => new DailyReviewOption(text, false, fromLookAlike ? other!.Value.Word.Dictionary : KoreanFormRules.Meant(read, text))))
                 .OrderBy(option => Order(material, "spot" + step.WordId, option.Text), StringComparer.Ordinal)],
         };
     }

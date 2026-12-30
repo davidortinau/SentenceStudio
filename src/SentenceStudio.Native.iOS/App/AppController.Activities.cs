@@ -41,7 +41,9 @@ internal sealed record ActivityHost(
     ILogger? Logger,
     CancellationToken Lifetime,
     Func<AppStyle> Style,
-    Func<bool> HingePartlyOpen);
+    Func<bool> HingePartlyOpen,
+    Func<NativePlanCard?> NextStep,
+    Action<NativePlanCard> OpenNextStep);
 
 internal static class ActivityPages
 {
@@ -91,6 +93,7 @@ internal sealed partial class AppController
     private bool _activityOpenFailed;
     private bool _activityPopPending;
     private int _activitySequence;
+    private string? _activityRoute;
 
     internal bool IsActivityOpen => _activity is not null;
 
@@ -134,18 +137,40 @@ internal sealed partial class AppController
         _activityScope = _services.Provider.CreateScope();
         _activity = ActivityPages.Create(launch.Route, new ActivityHost(
             _activityScope.ServiceProvider, PublishActivity, ExitActivity, _logger, _lifetime.Token, () => Style,
-            () => IsHingePartlyOpen));
+            () => IsHingePartlyOpen, NextPlanStep, OpenNextPlanStep));
         if (_activity is null)
         {
             ReleaseActivity();
             return;
         }
         BeginVisit(card);
+        _activityRoute = launch.Route;
         _activitySequence++;
         _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
         Publish();
         // Outside the busy gate, so Back stays available while the content (often AI) loads.
         _ = OpenActivityOutsideBusyAsync(_activity, launch, card, launchOwner);
+    }
+
+    private string? _nextStep;
+
+    /// <summary>The first step of today's plan still to do besides the one on screen; null with no plan or nothing left.</summary>
+    private NativePlanCard? NextPlanStep() => Dashboard.Cards.IsDefaultOrEmpty ? null : Dashboard.Cards.FirstOrDefault(card =>
+        !card.IsExtra && !card.IsCompleted && NativeActivityCatalog.ForPlanType(card.Activity)?.Route != _activityRoute);
+
+    /// <summary>Leaves the activity as Back does, and opens the step once its minutes are saved and the plan is read again.</summary>
+    private void OpenNextPlanStep(NativePlanCard card)
+    {
+        _nextStep = card.Id;
+        ExitActivity();
+    }
+
+    private void OpenNextStepIfPending()
+    {
+        if (_nextStep is not { } id || IsBusy || IsActivityOpen)
+            return;
+        _nextStep = null;
+        OpenPlanCard(id);
     }
 
     private void PublishActivity()

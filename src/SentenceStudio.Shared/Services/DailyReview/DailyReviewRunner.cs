@@ -40,7 +40,7 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
-/// <summary>The two things Daily Review asks AI for. Neither ever makes a conjugated form.</summary>
+/// <summary>What Daily Review asks AI for. None of it ever makes a conjugated form.</summary>
 public interface IDailyReviewLanguageHelp
 {
     /// <summary>Whether the sentence uses the word rightly. Throws or answers Unavailable when it cannot say.</summary>
@@ -49,6 +49,9 @@ public interface IDailyReviewLanguageHelp
 
     /// <summary>The model's plain answer to <see cref="DailyReviewPhrases.Prompt"/>; null when there is none.</summary>
     Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken);
+
+    /// <summary>The model's plain answer to <see cref="DailyReviewNotes.Prompt"/>; null when there is none.</summary>
+    Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -240,6 +243,55 @@ public sealed class DailyReviewRunner(
         {
             GradeFailure = ex;
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The finish screen of the session just finished. A word that changes the same way is left out when
+    /// the learner's words cannot be read; the rest does not need them.
+    /// </summary>
+    public async Task<DailyReviewFinish?> FinishAsync(DailyReviewText text, CancellationToken cancellationToken = default)
+    {
+        if (Session is not { State.Finished: true } session || Day is null)
+            return null;
+        IReadOnlyList<DailyReviewWordFacts> known = [];
+        try
+        {
+            if (session.Words.Any(word => word.Target.Any(DailyReviewSentenceGrade.IsHangul)))
+                known = await store.ReadKnownVerbsAsync(owner, Day.Material.Language, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException || ex.InnerException is System.Data.Common.DbException)
+        {
+            GradeFailure = ex;
+        }
+        return DailyReviewFinishing.Make(text, session, known);
+    }
+
+    /// <summary>
+    /// The finish screen's lines about today: those kept with the session, or ones AI writes now from its
+    /// facts, which are then kept. The rules' own (null when they have none) when AI has nothing usable.
+    /// </summary>
+    public async Task<string?> WriteNoteAsync(DailyReviewFinish finish, DailyReviewText text, CancellationToken cancellationToken)
+    {
+        if (Session is not { } session || Day is null)
+            return finish.Feedback;
+        if (session.State.Note is { Length: > 0 } kept)
+            return kept;
+        var language = text["DailyReview_NoteLanguage"];
+        try
+        {
+            var written = DailyReviewNotes.Read(await help.WriteNoteAsync(owner,
+                DailyReviewNotes.Prompt(finish.Facts, Day.Material.Language, language), cancellationToken).ConfigureAwait(false),
+                finish, noteIsKorean: language == "Korean");
+            if (written is null)
+                return finish.Feedback;
+            await ApplyAsync(changed => ReferenceEquals(changed, session) && changed.SetNote(written), cancellationToken).ConfigureAwait(false);
+            return written;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            GradeFailure = ex;
+            return finish.Feedback;
         }
     }
 
