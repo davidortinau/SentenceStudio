@@ -200,18 +200,17 @@ public sealed class AndroidStudyBoardContractTests
     }
 
     [Fact]
-    public void DailyReviewIsOnTheGuidedCard_ItsTile_TheQuickPassAndTheLongerStudyTime()
+    public void DailyReviewIsOnTheGuidedCard_ItsTileAndTheQuickPass()
     {
         var focus = SourceSlice.Between(Source(Board), "private List<ComposableNode> StudyFocusColumn(", "private bool StudyCommandsEnabled");
         var order = new[] { "GuidedExpanded(state, palette)", "DailyReview.OffersQuickPass: true", "SelfStudyCollapsed(state, palette)",
-            "NativeStudyBoard.Upgrade(state)", "StudyRecent(state, palette)" }
+            "StudyRecent(state, palette)" }
             .Select(part => focus.IndexOf(part, StringComparison.Ordinal)).ToArray();
         Assert.All(order, position => Assert.True(position >= 0));
         Assert.Equal(order.Order().ToArray(), order);
         // A plan change that failed is said on the page: the snackbar shows only good news.
         Assert.Contains("MessageBanners(state.PlanNotice, palette,", focus);
-        foreach (var command in new[] { "NativeDailyReviewAccess.QuickStart, StartQuickPass", "NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass",
-                     "StudyLonger(upgrade.LongerMinutes)" })
+        foreach (var command in new[] { "NativeDailyReviewAccess.QuickStart, StartQuickPass", "NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass" })
             Assert.Contains(command, focus);
         Assert.Contains("DailyReviewWords.Guided(state.DailyReview)", Source(Board));
         var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// A determinate ring");
@@ -223,7 +222,41 @@ public sealed class AndroidStudyBoardContractTests
         var commands = Source(Commands);
         Assert.Contains("GetRequiredService<NativeActivityLaunchService>().QuickPass()", commands);
         Assert.Contains("_dashboard.DeclineQuickPassAsync(cancellationToken)", commands);
-        Assert.Contains("_dashboard.StudyLongerAsync(minutes, cancellationToken)", commands);
+    }
+
+    [Fact]
+    public void ALongerStudyTimeIsOfferedAfterTheExtraPractice_NeverOnTheBoard()
+    {
+        Assert.DoesNotContain("Upgrade", Source(Board));
+        const string studyTime = "AndroidSliceShell.StudyTime.cs";
+        var rules = Source(studyTime);
+        // Only a card past the study time leads to an offer; a visit starts with it, in the activity and in the quiz.
+        Assert.Contains("(card is null ? null : NativeStudyBoard.Upgrade(Dashboard, card), false, null)", rules);
+        Assert.Contains("BeginVisit(planCard);", Source("AndroidSliceShell.Activities.cs"));
+        var shell = Source("AndroidSliceShell.cs");
+        Assert.Contains("Publish(() => BeginVisit(card));", shell);
+        Assert.Contains("NoteQuiz(state);", SourceSlice.Between(shell, "private void UpdateQuizState(", "private void Execute("));
+        Assert.Contains("NoteActivityPractice();", SourceSlice.Between(shell, "private void ApplyPublishedState()", "private void Post("));
+        // Never without an answer, and once for a visit.
+        var show = SourceSlice.Between(rules, "private void ShowStudyTimeOffer()", "private void KeepStudyTime()");
+        Assert.Contains("if (!_hasPracticed || _extraPractice is not { } opened", show);
+        Assert.True(show.IndexOf("_extraPractice = null;", StringComparison.Ordinal) is > 0 and var once
+            && once < show.IndexOf("_dashboard.OfferStudyTime(opened)", StringComparison.Ordinal));
+        // Saved at once; the plan is made again on the way back, which every exit takes.
+        var accept = SourceSlice.Between(rules, "private void AcceptStudyTime()", "private async Task StudyLongerIfAcceptedAsync(");
+        Assert.Contains("dashboard.SaveStudyTimeAsync(offer.LongerMinutes, _lifetime.Token)", accept);
+        Assert.Contains("dashboard.StudyLongerAsync(minutes, cancellationToken)", rules);
+        foreach (var exit in new[] { "AndroidSliceShell.cs", "AndroidSliceShell.Quiz.cs", "AndroidSliceShell.Activities.cs" })
+        {
+            Assert.Contains("await ReturnToStudyAsync(cancellationToken);", Source(exit));
+            Assert.DoesNotContain("_dashboard.ReturnAsync(", Source(exit));
+        }
+        // Another account sees no offer, and closing the dialog any other way keeps the time.
+        Assert.Contains("ResetStudyTime();", SourceSlice.Between(Source(Commands), "private void ResetStudyBoard()", "private void SelectStudyFocus("));
+        Assert.Contains("new AndroidX.Compose.AlertDialog(KeepStudyTime)", rules);
+        foreach (var key in new[] { "Title", "Body", "Accept", "Keep" })
+            Assert.Contains($"\"Study_TimeOffer{key}\"", rules);
+        Assert.Contains("StudyTimeDialog() is { } studyTime", Source("AndroidSliceShell.Compose.cs"));
     }
 
     [Fact]

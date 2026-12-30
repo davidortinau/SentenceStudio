@@ -29,6 +29,7 @@ internal sealed partial class AndroidSliceShell
         _studyFilter = NativeStudyFilter.All;
         _studyLaunchErrorKey = null;
         _videoPicker = null;
+        ResetStudyTime();
     }
 
     /// <summary>Tapping the collapsed focus card puts it in use; there is no other switch.</summary>
@@ -140,13 +141,6 @@ internal sealed partial class AndroidSliceShell
     {
         if (_dashboard is not null)
             await _dashboard.DeclineQuickPassAsync(cancellationToken);
-    });
-
-    /// <summary>The longer study time a step past the plan needs; today's plan is made again with it.</summary>
-    private void StudyLonger(int minutes) => Execute(async cancellationToken =>
-    {
-        if (_dashboard is not null)
-            await _dashboard.StudyLongerAsync(minutes, cancellationToken);
     });
 
     /// <summary>

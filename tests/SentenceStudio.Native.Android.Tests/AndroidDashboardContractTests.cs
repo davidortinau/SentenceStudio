@@ -171,21 +171,22 @@ public sealed class AndroidDashboardContractTests
     public void ReturningFromAnActivityOrTheQuizKeepsTheLoadedStudyBoard()
     {
         // Issue 847: LoadAsync clears the cards to a loading indicator; every passive return
-        // goes through ReturnAsync, which keeps the same owner's loaded board.
+        // goes through ReturnToStudyAsync and so ReturnAsync, which keeps the same owner's loaded board.
         var activityBack = Source("AndroidSliceShell.Activities.cs");
         var quiz = Source("AndroidSliceShell.Quiz.cs");
         var shell = Source("AndroidSliceShell.cs");
 
         Assert.Contains("ReleaseActivity();" + Environment.NewLine
             + "        Publish(() => Destination = NativeDestination.Dashboard);" + Environment.NewLine
-            + "        if (_dashboard is not null)" + Environment.NewLine
-            + "            await _dashboard.ReturnAsync(cancellationToken);", activityBack);
+            + "        await ReturnToStudyAsync(cancellationToken);", activityBack);
         Assert.Contains("Destination = NativeDestination.Dashboard;" + Environment.NewLine
             + "            });" + Environment.NewLine
-            + "            if (_dashboard is not null)" + Environment.NewLine
-            + "                await _dashboard.ReturnAsync(cancellationToken);", quiz);
-        Assert.Contains("state.Phase == NativePhase.Ready && _dashboard is not null)" + Environment.NewLine
-            + "            await _dashboard.ReturnAsync(cancellationToken);", shell);
+            + "            await ReturnToStudyAsync(cancellationToken);", quiz);
+        Assert.Contains("state.Phase == NativePhase.Ready)" + Environment.NewLine
+            + "            await ReturnToStudyAsync(cancellationToken);", shell);
+        var back = Source("AndroidSliceShell.StudyTime.cs");
+        Assert.Contains("await _dashboard.ReturnAsync(cancellationToken);", back);
+        Assert.DoesNotContain(".LoadAsync(", back);
     }
 
     private static string Root => typeof(AndroidDashboardContractTests).Assembly

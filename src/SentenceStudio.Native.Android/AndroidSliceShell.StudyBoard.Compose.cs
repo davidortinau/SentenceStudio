@@ -236,8 +236,6 @@ internal sealed partial class AndroidSliceShell
         if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
             parts.Add(QuickPassCard(state.DailyReview.Material.TodaysMisses.Length, palette));
         parts.Add(guided ? SelfStudyCollapsed(state, palette) : SelfStudyExpanded(state, palette));
-        if (guided && NativeStudyBoard.Upgrade(state) is { } upgrade)
-            parts.Add(StudyUpgradeCard(upgrade, palette));
         if (StudyRecent(state, palette) is { } recent)
             parts.Add(recent);
         return parts;
@@ -257,31 +255,6 @@ internal sealed partial class AndroidSliceShell
             Action(DailyReviewWords["DailyReview_NotToday"], NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass,
                 StudyCommandsEnabled, primary: false),
         ]);
-    }
-
-    // What does not fit in the study time, and the time that would hold it.
-    private ComposableNode StudyUpgradeCard(NativeStudyUpgrade upgrade, AndroidVisualPalette palette)
-    {
-        const string key = StudyPrefix + ".upgrade";
-        var activity = upgrade.Card.TitleKey is { } titleKey ? Localize(titleKey) : upgrade.Card.Title;
-        var title = StudyStrong(StudyFormat("Study_UpgradeTitle", activity), palette, key + ".title");
-        title.Modifier = Modifier.TestTag(key + ".title").Semantics(semantics => semantics.Heading());
-        var content = new Column(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12),
-            title,
-            StudyCaption(StudyFormat("Study_UpgradeBody", upgrade.Minutes, upgrade.LongerMinutes), palette, key + ".body"),
-            Action(StudyFormat("Study_UpgradeAction", upgrade.LongerMinutes), key + ".action",
-                () => StudyLonger(upgrade.LongerMinutes), StudyCommandsEnabled, primary: false),
-        };
-        var surface = new Surface
-        {
-            Modifier = Modifier.FillMaxWidth().TestTag(key),
-            Shape = Shape.RoundedCorners(StudyCardRadius),
-            Color = palette.Card,
-        };
-        surface.Add(content);
-        return surface;
     }
 
     private bool StudyCommandsEnabled => !_preview && !Busy.Value && HasDashboardOwner(Auth.UserId);

@@ -92,6 +92,7 @@ internal sealed partial class AndroidSliceShell
         _activityScope = scope;
         Publish(() =>
         {
+            BeginVisit(planCard);
             _activityRoute = launch.Route;
             _activityLaunch = launch;
             Destination = NativeDestination.Activity;
@@ -278,7 +279,8 @@ internal sealed partial class AndroidSliceShell
         ExitActivityToDashboard();
     }
 
-    private void ExitActivityToDashboard() => Execute(async cancellationToken =>
+    /// <param name="thenPlanStep">The plan card opened once Study is read again; null stays on Study.</param>
+    private void ExitActivityToDashboard(string? thenPlanStep = null) => Execute(async cancellationToken =>
     {
         try
         {
@@ -292,8 +294,10 @@ internal sealed partial class AndroidSliceShell
         }
         ReleaseActivity();
         Publish(() => Destination = NativeDestination.Dashboard);
-        if (_dashboard is not null)
-            await _dashboard.ReturnAsync(cancellationToken);
+        await ReturnToStudyAsync(cancellationToken);
+        if (thenPlanStep is not null)
+            // After the plan that was just read is on screen.
+            Post(() => OpenPlanCard(thenPlanStep));
     });
 
     private async Task ExitActivityPresenterAsync(CancellationToken cancellationToken)
