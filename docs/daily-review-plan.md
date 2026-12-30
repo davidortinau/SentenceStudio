@@ -42,24 +42,32 @@ A second plan (`~/work/sstudio-daily-review-2026-12/design/plan.md`, with pictur
 wording of every screen, the start and finish screens and the study-time offer. It wins over this plan on
 those. The Captain's answers to it:
 
-1. **Typing is never in squares.** An answer is typed in one line of large text on a rule. A
-   sentence is typed the same way and wraps. Squares, one
-   syllable each, only show a word: what was typed over what is right.
+1. **Typing is never in squares.** Every answer, a word, a form or a sentence, is typed in one line of large text
+   on a rule; a sentence wraps. Squares, one syllable each, only show a word: what was typed over what is right.
 2. **The mix asks for a form that was missed.** A word whose typed form was missed earlier in the session
-   comes back in the mix as that form, typed. Everything else in the mix stays multiple choice.
+   comes back in the mix as that form, typed (of several, one whose stem changes). Everything else in the mix
+   stays multiple choice.
 3. **The finish screen is not a fixed sentence.** "You fixed 골라요 today" is an example: what the learner
    reads is made from what they did, and holds feedback, what to do next and encouragement.
+4. **The study-time card is gone** from every Study screen; the offer is a dialog after the extra practice.
 
 What reading the code changed: a new word's first visit starts by recalling the word, so "starting with the form
 you missed" is said only of a missed visit, which repeats just that; a wrong tile that is a form of a look-alike says
 which word it belongs to; a word whose visits are done has no return date; theme colors are never corrected for
-contrast, only reported. iOS keeps the size of a field that is being typed in, so the room decides
-it and a very long answer scrolls. The keyboard still suggests words with autocorrection off.
+contrast, only reported. iOS keeps the size of a field that is being typed in, so the room decides it and a very long
+answer scrolls. The keyboard still suggests words with autocorrection off.
 
-Order of work: typing and wrong answers on iOS (built; the Captain approved the typing line), the study-time dialog
-on iOS (built), start and finish, the other steps, then Android, web, tablet and desktop, which still show the
-study-time card. The offer counts what the planner gives the quiz and the other steps first, so the time it
-names does plan the step (`StudyBoardRules.Upgrade`).
+How the finish is written: the headline, the words and the instruction come from rules
+(`DailyReviewFinishing`). The lines that speak to the learner are asked of the reasoning model at low effort
+(6 to 8 seconds; the rest of the screen does not wait) and refused when they claim more than the facts. The first
+version let AI write the instruction too, and it explained the ㄹ of 고르다 wrongly; grammar stays with the rules. The
+faster models claimed corrections that had not happened.
+
+The offer of a longer study time counts what the planner gives the quiz and the other steps first, so the time it names
+does plan the step (`StudyBoardRules.Upgrade`). Its limits (once a day, 14 days after a no) are kept on the device.
+
+Not confirmed by the Captain yet: those limits, the order of the finish headlines, and Next as the finish screen's main
+button.
 
 ## Status
 

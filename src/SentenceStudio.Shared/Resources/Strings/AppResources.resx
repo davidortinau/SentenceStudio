@@ -9386,9 +9386,6 @@ For example: {0} ...</value>
   <data name="DailyReview_Then" xml:space="preserve">
     <value>Then</value>
   </data>
-  <data name="DailyReview_After" xml:space="preserve">
-    <value>After that</value>
-  </data>
   <data name="DailyReview_Last" xml:space="preserve">
     <value>Last</value>
   </data>
@@ -9650,5 +9647,11 @@ For example: {0} ...</value>
   </data>
   <data name="DailyReview_RuleFor" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="DailyReview_StillToDo" xml:space="preserve">
+    <value>Still to do</value>
+  </data>
+  <data name="DailyReview_TryUsingNow" xml:space="preserve">
+    <value>Use {0} in one more sentence of your own today.</value>
   </data>
 </root>

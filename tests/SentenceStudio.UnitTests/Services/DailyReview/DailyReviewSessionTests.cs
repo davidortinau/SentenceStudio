@@ -102,6 +102,23 @@ public sealed class DailyReviewSessionTests
     }
 
     [Fact]
+    public void ASessionSavedBeforeAnswersWereKeptGoesOn()
+    {
+        var material = Material([Returning("weather", "날씨", "weather")]);
+        var session = DailyReviewSession.Create(material);
+        session.Begin();
+        var json = System.Text.RegularExpressions.Regex.Replace(session.State.ToJson(), ",\"given\":\\[\\]", string.Empty);
+        json.Should().NotContain("given");
+
+        var state = DailyReviewState.Read(json, "me", session.State.Day)!;
+        state.Given.IsDefault.Should().BeFalse();
+        var resumed = DailyReviewSession.Resume(material, state);
+        while (!resumed.State.Finished)
+            Answer(resumed);
+        resumed.State.Given.Should().NotBeEmpty();
+    }
+
+    [Fact]
     public void ReturningWordsComeFirst_ThenThePick_ThenTheOffer_ThenAMixOfEveryWord()
     {
         var session = DailyReviewSession.Create(Material([Returning("weather", "날씨", "weather")], [Listen, Promise, Borrow]));

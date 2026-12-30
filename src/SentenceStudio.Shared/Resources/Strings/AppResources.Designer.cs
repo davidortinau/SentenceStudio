@@ -5674,15 +5674,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to After that.
-        /// </summary>
-        internal static string DailyReview_After {
-            get {
-                return ResourceManager.GetString("DailyReview_After", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to You got all {0} this time.
         /// </summary>
         internal static string DailyReview_AllThisTime {
@@ -7483,6 +7474,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Still to do.
+        /// </summary>
+        internal static string DailyReview_StillToDo {
+            get {
+                return ResourceManager.GetString("DailyReview_StillToDo", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Look at it again.
         /// </summary>
         internal static string DailyReview_StillToLearn {
@@ -7587,6 +7587,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_TryUsing {
             get {
                 return ResourceManager.GetString("DailyReview_TryUsing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use {0} in one more sentence of your own today..
+        /// </summary>
+        internal static string DailyReview_TryUsingNow {
+            get {
+                return ResourceManager.GetString("DailyReview_TryUsingNow", resourceCulture);
             }
         }
 

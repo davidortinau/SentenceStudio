@@ -171,7 +171,7 @@ internal sealed partial class DailyReviewComponent
         var missed = _text.Count("DailyReview_Missed", word.Misses);
         List<Element> row =
         [
-            Shown(id + ".word", word.Target, two ? 56 : 44, (two ? 0.5 : 0.45) * ContentWidth(two ? NativeDailyReviewAccess.Action : NativeDailyReviewAccess.Subject, style), SquareTone.Plain, word.Target, style),
+            Beside(id + ".said", 12, style, Shown(id + ".word", word.Target, two ? 56 : 44, (two ? 0.5 : 0.45) * ContentWidth(two ? NativeDailyReviewAccess.Action : NativeDailyReviewAccess.Subject, style), SquareTone.Plain, word.Target, style),
             new VStack(id + ".lines")
             {
                 Spacing = 2,
@@ -181,7 +181,7 @@ internal sealed partial class DailyReviewComponent
                     style.Sized(id + ".meaning", word.Meaning, 19 * style.TextScale, 600),
                     style.Sized(id + ".missed", missed, LabelSize * style.TextScale, color: AppColors.Secondary),
                 ],
-            }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
+            }), new Spacer(id + ".space") { MinLength = 0 },
         ];
         if (trailing is not null)
             row.Add(style.Sized(id + ".add", trailing, LabelSize * style.TextScale, 600, AppColors.PrimaryText));
@@ -261,7 +261,7 @@ internal sealed partial class DailyReviewComponent
         for (var i = 0; i < word.Rows.Length; i++)
         {
             var row = word.Rows[i];
-            var labelWidth = style.TextScale > 1.3 ? 0 : 88;
+            var labelWidth = Stacks(style) ? 0 : 88;
             var squares = Row($"{id}.row.{i}", row.Cells, row.Cells.All(cell => cell.Text.Length == 0 || AnswerComparison.InSquares(cell.Text)) && row.Cells.Length <= AnswerComparison.MostSquares,
                 (two ? 58 : 44) * Math.Min(style.TextScale, 1.3), width - labelWidth - LayoutMetrics.ItemGap, row.IsRight ? SquareTone.Right : SquareTone.Wrong, row.Spoken, style);
             var name = style.Sized($"{id}.row.{i}.label", row.Label, LabelSize * style.TextScale, color: AppColors.Secondary);

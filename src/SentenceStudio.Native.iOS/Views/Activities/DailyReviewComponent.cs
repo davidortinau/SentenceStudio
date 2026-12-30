@@ -105,7 +105,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
                 return StartLayout(state, start, style);
             if (review.Finished)
                 return FinishLayout(state, style);
-            return state.Step!.Kind switch
+            return _swapping ? ShownLayout(state, state.Step!, style) : state.Step!.Kind switch
             {
                 DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence => TypedLayout(state, state.Step, style),
                 DailyReviewStepKind.Offer => OfferLayout(state, state.Step, style),
@@ -316,7 +316,9 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             : Primary(NativeDailyReviewAccess.Check, _text["DailyReview_Check"], Check, style, ready, announcement);
         if (step.Kind == DailyReviewStepKind.SpotForms)
             check = Primary(NativeDailyReviewAccess.Check, _text["DailyReview_Check"], () => Fire(_presenter.CheckAsync), style, ready);
-        return [Pair(style, dontKnow, check)];
+        // With too few words to choose from, the new word's first question is a typed one.
+        return state.CanSwap ? [Pair(style, dontKnow, check), Secondary("DailyReview_DifferentWord", NativeDailyReviewAccess.Different, () => Swapping(true))]
+            : [Pair(style, dontKnow, check)];
     }
 
     // Two buttons side by side, or one above the other when the text is too large for that.
