@@ -74,6 +74,14 @@ public sealed class SentenceComparisonTests
             .Be((null, null, false, "저는 토요일에 등산하면서 사진을 찍어요."));
     }
 
+    [Theory]
+    [InlineData("남자가 개와 산책하고 있어요 (more idiomatic)", null)]
+    [InlineData("There are trees in the park.", null)]
+    [InlineData("공원에서 개하고 놀아요 / 남자가 개를 산책시켜요", "남자가 개를 산책시켜요")]
+    [InlineData(null, null)]
+    public void ARecommendationIsOneSentence_AndNeverANote(string? recommended, string? shown) =>
+        SentenceCorrection.Recommended("남자가 개를 산책해요", recommended).Should().Be(shown);
+
     [Fact]
     public void AGradeFromAServerWithoutTheNewFieldsStillSuggests() =>
         SentenceCorrection.Of("약속을 늦었어요", new GradeResponse { GrammarNotes = new() { RecommendedTranslation = "약속에 늦었어요." } })

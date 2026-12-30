@@ -25,16 +25,16 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
         grade.GradeUnavailable ? Unavailable
             : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable with { Unrecognized = true } : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
             : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation),
-                grade.UsageCorrect ? Correction(grade) : NullIfBlank(Closest(grade)));
+                Correction(grade) ?? (grade.UsageCorrect ? null : SentenceCorrection.Recommended(grade.Sentence, grade.RecommendedSentence)));
 
     /// <summary>
-    /// What a sentence that used the word well should have been; null when nothing is wrong with it. A
+    /// What the sentence should have been; null when nothing is wrong with it. A
     /// server that sends no corrected sentence still recommends one.
     /// </summary>
     private static string? Correction(VocabQuizSentenceGrade grade) =>
         SentenceCorrection.Of(grade.Sentence, grade.CorrectedSentence, null) is { Compared: not null } correction
             ? correction.NeedsChange ? correction.Corrected : null
-            : NeedsCorrection(grade) ? NullIfBlank(Closest(grade)) : null;
+            : NeedsCorrection(grade) ? SentenceCorrection.Recommended(grade.Sentence, grade.RecommendedSentence) : null;
 
     /// <summary>
     /// The word can be used well in a sentence that says something wrong (지난 주에 여행 갈 거예요: "last
@@ -42,11 +42,8 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
     /// gets a correction, and it is still right.
     /// </summary>
     private static bool NeedsCorrection(VocabQuizSentenceGrade grade) =>
-        grade.Accuracy is < 100 && Letters(Closest(grade)) != Letters(grade.Sentence);
-
-    /// <summary>The grader may offer two sentences ("A / B"): the one nearest to what the learner wrote is the correction.</summary>
-    private static string Closest(VocabQuizSentenceGrade grade) => (grade.RecommendedSentence ?? string.Empty).Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .MinBy(sentence => AnswerComparison.OfSentences(grade.Sentence, sentence).Differences) ?? string.Empty;
+        grade.Accuracy is < 100 && SentenceCorrection.Recommended(grade.Sentence, grade.RecommendedSentence) is { } recommended
+        && Letters(recommended) != Letters(grade.Sentence);
 
     private static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit));
 

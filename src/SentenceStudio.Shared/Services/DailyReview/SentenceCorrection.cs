@@ -22,7 +22,9 @@ public sealed record SentenceCorrection(SentenceComparison? Compared, string? Co
 
     public static SentenceCorrection Of(string wrote, string? corrected, string? recommended)
     {
-        recommended = SentenceComparison.Of(wrote, recommended).Places > 0 && !string.IsNullOrWhiteSpace(recommended) ? recommended.Trim() : null;
+        recommended = Recommended(wrote, recommended);
+        if (SentenceComparison.Of(wrote, recommended).Places == 0)
+            recommended = null;
         if (string.IsNullOrWhiteSpace(corrected))
             return new(null, null, recommended, null);
         var compared = SentenceComparison.Of(wrote, corrected);
@@ -30,5 +32,17 @@ public sealed record SentenceCorrection(SentenceComparison? Compared, string? Co
         if (compared.NewWords > Math.Max(2, compared.Wrote.Length / 2))
             return new(null, null, recommended, null);
         return new(compared, corrected.Trim(), null, compared.Places == 0 ? recommended : null);
+    }
+
+    /// <summary>
+    /// The one sentence of a recommendation. The grader may offer several ("A / B"): the nearest to what the
+    /// learner wrote. One with a note in it, or in the learner's own language, is nothing to learn from.
+    /// </summary>
+    public static string? Recommended(string wrote, string? recommended)
+    {
+        var plainKorean = wrote.Any(DailyReviewSentenceGrade.IsHangul) && !wrote.Any(char.IsAsciiLetter);
+        return (recommended ?? string.Empty).Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(sentence => !sentence.Contains('(') && !(plainKorean && sentence.Any(char.IsAsciiLetter)))
+            .MinBy(sentence => AnswerComparison.OfSentences(wrote, sentence).Differences);
     }
 }
