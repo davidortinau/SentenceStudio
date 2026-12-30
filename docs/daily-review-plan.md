@@ -66,6 +66,11 @@ faster models claimed corrections that had not happened.
 The offer of a longer study time counts what the planner gives the quiz and the other steps first, so the time it names
 does plan the step (`StudyBoardRules.Upgrade`). Its limits (once a day, 14 days after a no) are kept on the device.
 
+Built on every client, not released. What ran (2026-12-29): whole sessions on simulators and an emulator (closed
+Duo, iPhone, iPad, Android phone and tablet widths) with the real model and speech, in the web app with stand-in AI,
+and in the MAUI iOS app; light and dark, English and Korean, large text. Not seen: the opened and partly
+folded Duo, a real recording on iPhone, a screen reader, and MAUI on Android, Mac or Windows.
+
 Not confirmed by the Captain yet: those limits, the order of the finish headlines, and Next as the finish screen's main
 button.
 
