@@ -36,26 +36,32 @@ public sealed record AnswerComparison(ImmutableArray<AnswerCell> Wrote, Immutabl
 
     public static AnswerComparison Of(string? wrote, string? correct) => Of(Cells(wrote), Cells(correct));
 
-    /// <summary>Two sentences, word by word: a place is a word.</summary>
-    public static AnswerComparison OfSentences(string? wrote, string? correct) => Of(Words(wrote), Words(correct));
+    /// <summary>
+    /// Two sentences, word by word: a place is a word. A word stands beside the one it is most like.
+    /// <see cref="SentenceComparison"/> is what to show of them.
+    /// </summary>
+    internal static AnswerComparison OfSentences(string? wrote, string? correct) => Of(Words(wrote), Words(correct), (a, b) => Of(a, b).Differences);
 
     private static ImmutableArray<string> Words(string? text) =>
         [.. (text ?? string.Empty).Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)];
 
-    private static AnswerComparison Of(ImmutableArray<string> from, ImmutableArray<string> to)
+    private static AnswerComparison Of(ImmutableArray<string> from, ImmutableArray<string> to, Func<string, string, int>? apart = null)
     {
         // The fewest changes, and among those the fewest added or left out: replacing one is preferred.
-        var cost = new (int Changes, int Gaps)[from.Length + 1, to.Length + 1];
+        // Then the ones that are the most alike.
+        var cost = new (int Changes, int Gaps, int Apart)[from.Length + 1, to.Length + 1];
         for (var i = 0; i <= from.Length; i++)
             for (var j = 0; j <= to.Length; j++)
             {
                 if (i == 0 || j == 0)
                 {
-                    cost[i, j] = (i + j, i + j);
+                    cost[i, j] = (i + j, i + j, 0);
                     continue;
                 }
-                var (replaced, gaps) = cost[i - 1, j - 1];
-                cost[i, j] = Least((Same(from[i - 1], to[j - 1]) ? replaced : replaced + 1, gaps), Gap(cost[i - 1, j]), Gap(cost[i, j - 1]));
+                var beside = cost[i - 1, j - 1];
+                if (!Same(from[i - 1], to[j - 1]))
+                    beside = (beside.Changes + 1, beside.Gaps, beside.Apart + (apart?.Invoke(from[i - 1], to[j - 1]) ?? 0));
+                cost[i, j] = Least(beside, Gap(cost[i - 1, j]), Gap(cost[i, j - 1]));
             }
 
         List<AnswerCell> left = [], right = [];
@@ -89,9 +95,9 @@ public sealed record AnswerComparison(ImmutableArray<AnswerCell> Wrote, Immutabl
         return new([.. left], [.. right]);
     }
 
-    private static (int, int) Gap((int Changes, int Gaps) cost) => (cost.Changes + 1, cost.Gaps + 1);
+    private static (int, int, int) Gap((int Changes, int Gaps, int Apart) cost) => (cost.Changes + 1, cost.Gaps + 1, cost.Apart);
 
-    private static (int, int) Least(params ReadOnlySpan<(int, int)> costs)
+    private static (int, int, int) Least(params ReadOnlySpan<(int, int, int)> costs)
     {
         var least = costs[0];
         foreach (var cost in costs[1..])
@@ -103,7 +109,7 @@ public sealed record AnswerComparison(ImmutableArray<AnswerCell> Wrote, Immutabl
     private static bool Same(string a, string b) => string.Equals(Bare(a), Bare(b), StringComparison.OrdinalIgnoreCase);
 
     // A full stop at the end of a word is no difference; a mark on its own is itself.
-    private static string Bare(string cell) => cell.TrimEnd('.', ',', '!', '?') is { Length: > 0 } bare ? bare : cell;
+    internal static string Bare(string cell) => cell.TrimEnd('.', ',', '!', '?') is { Length: > 0 } bare ? bare : cell;
 
     private static bool IsSyllable(string cell) => cell is [>= '가' and <= '힣'];
 }

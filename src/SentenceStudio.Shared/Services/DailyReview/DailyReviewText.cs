@@ -148,9 +148,9 @@ public sealed class DailyReviewText(Func<string, string> text)
             ? AnswerComparison.Of(answer.Input, Nearest(step, answer.Input)) : null;
 
     /// <summary>A sentence that used the word well but said something else wrong, beside what it should have been.</summary>
-    public static AnswerComparison? Corrected(DailyReviewStep step, DailyReviewAnswerState answer) =>
+    public static SentenceComparison? Corrected(DailyReviewStep step, DailyReviewAnswerState answer) =>
         step.Kind == DailyReviewStepKind.Sentence && answer is { Verdict: DailyReviewVerdict.Right, Input.Length: > 0, Model.Length: > 0 }
-            ? AnswerComparison.OfSentences(answer.Input, answer.Model) : null;
+            ? SentenceComparison.Of(answer.Input, answer.Model) : null;
 
     /// <summary>The one syllable that differs; null when more do, or when the answer is not Korean.</summary>
     public string? Difference(AnswerComparison? compared)

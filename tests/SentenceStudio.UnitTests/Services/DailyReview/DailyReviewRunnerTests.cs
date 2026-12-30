@@ -131,6 +131,10 @@ public sealed class DailyReviewRunnerTests
         DailyReviewSentenceGrade.From(Grade(100, "여행이 재미있어요", "여행은 재미있어요."), "여행").Model.Should().BeNull("style alone is not corrected");
         DailyReviewSentenceGrade.From(Grade(90, "여행이 재미있어요", "여행이 재미있어요."), "여행").Model.Should().BeNull("it is the same sentence");
 
+        var corrected = Grade(100, "여행을 재미있어요", "여행은 참 즐거웠어요.") with { CorrectedSentence = "여행이 재미있어요" };
+        DailyReviewSentenceGrade.From(corrected, "여행").Model.Should().Be("여행이 재미있어요", "the learner's own sentence, put right, comes before another one");
+        DailyReviewSentenceGrade.From(corrected with { Accuracy = 90, CorrectedSentence = "여행을 재미있어요." }, "여행").Model.Should().BeNull("the grader changed nothing");
+
         text.Feedback(step with { Word = "부르다" }, new() { Verdict = DailyReviewVerdict.NotJudged, Unrecognized = true })!.Title
             .Should().Be("부르다 wasn't recognized in your sentence");
         text.Feedback(step, new() { Verdict = DailyReviewVerdict.NotJudged })!.Title.Should().Be("Not graded this time");

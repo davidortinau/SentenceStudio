@@ -66,10 +66,10 @@ internal static class WordSquares
     }
 
     /// <summary>
-    /// A sentence of whole words, the changed ones boxed. Its lines are broken here, by about how wide the
-    /// words are, because a box around a word cannot be part of a running text.
+    /// A sentence with what changed in it boxed: a whole word, or the part of one that differs. Its lines are
+    /// broken here, between words and by about how wide they are, because a box cannot be part of a running text.
     /// </summary>
-    internal static Element Sentence(string key, IReadOnlyList<AnswerCell> words, double points, double width, SquareTone tone, string spoken, string speech, AppStyle style)
+    internal static Element Sentence(string key, IReadOnlyList<SentenceWord> words, double points, double width, SquareTone tone, string spoken, string speech, AppStyle style)
     {
         double Wide(string text) => text.Sum(c => c > 0x2E80 ? 0.92 : 0.58) * points;
         var space = points * 0.28;
@@ -78,23 +78,16 @@ internal static class WordSquares
         for (var i = 0; i < words.Count; i++)
         {
             var word = words[i];
-            if (word.Text.Length == 0)
+            if (word.Parts.Length == 0)
                 continue;
-            var part = style.Sized($"{key}.{i}", word.Text, points, 600, speechLanguage: speech);
-            if (word.Differs)
-            {
-                var line = (tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success).ToColor();
-                var shape = Shape.RoundedRectangle(4);
-                part = part.Padding(new EdgeInsets(0, 3, 0, 3)).Background(shape.Fill(line.Opacity(0.14)))
-                    .Overlay(tone == SquareTone.Wrong ? shape.StrokeBorder(line, 2, 6, 4) : shape.StrokeBorder(line, 2));
-            }
-            var wide = Wide(word.Text) + (word.Differs ? 6 : 0);
+            var parts = word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part)).ToArray();
+            var wide = Wide(word.Text) + word.Parts.Count(part => part.Differs) * 6;
             if (used > 0 && used + space + wide > width)
             {
                 lines.Add([]);
                 used = 0;
             }
-            lines[^1].Add(part);
+            lines[^1].Add(parts is [var whole] ? whole : new HStack($"{key}.{i}") { Spacing = 0, Children = parts });
             used += (used > 0 ? space : 0) + wide;
         }
         return new VStack(key)
@@ -103,6 +96,17 @@ internal static class WordSquares
             Alignment = HorizontalAlignment.Leading,
             Children = [.. lines.Select((line, i) => (Element)new HStack($"{key}.line.{i}") { Spacing = space, Children = [.. line] })],
         }.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(spoken).AccessibilityIdentifier(key);
+
+        Element Part(string id, AnswerCell part)
+        {
+            var drawn = style.Sized(id, part.Text, points, 600, speechLanguage: speech);
+            if (!part.Differs)
+                return drawn;
+            var line = (tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success).ToColor();
+            var shape = Shape.RoundedRectangle(4);
+            return drawn.Padding(new EdgeInsets(0, 3, 0, 3)).Background(shape.Fill(line.Opacity(0.14)))
+                .Overlay(tone == SquareTone.Wrong ? shape.StrokeBorder(line, 2, 6, 4) : shape.StrokeBorder(line, 2));
+        }
     }
 
     // The line carries the meaning as well as the colour: dashed is wrong or missing, solid and thick is right.

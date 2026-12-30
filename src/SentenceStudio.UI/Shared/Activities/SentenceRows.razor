@@ -6,9 +6,9 @@
     @if (Compared is not null)
     {
         <div class="practice-label">@Text["DailyReview_YouWrote"]</div>
-        <WordSquares IsSentence="true" Cells="Compared.Wrote" Tone="SquareTone.Wrong" Spoken="@Wrote" Language="@LanguageTag" TestId="@($"{TestId}-answer")" />
+        <MarkedSentence Words="Compared.Wrote" Tone="SquareTone.Wrong" Spoken="@Wrote" Language="@LanguageTag" TestId="@($"{TestId}-answer")" />
         <div class="practice-label mt-3">@Text["DailyReview_Corrected"]</div>
-        <WordSquares IsSentence="true" Cells="Compared.Correct" Tone="SquareTone.Right" Spoken="@Correct" Language="@LanguageTag" TestId="@($"{TestId}-corrected")" />
+        <MarkedSentence Words="Compared.Correct" Tone="SquareTone.Right" Spoken="@Correct" Language="@LanguageTag" TestId="@($"{TestId}-corrected")" />
     }
     else
     {
@@ -30,7 +30,7 @@
     [Parameter] public string Wrote { get; set; } = string.Empty;
 
     /// <summary>The two sentences side by side; null when there is no corrected one.</summary>
-    [Parameter] public AnswerComparison? Compared { get; set; }
+    [Parameter] public SentenceComparison? Compared { get; set; }
 
     [Parameter] public string? Correct { get; set; }
     [Parameter] public string? Example { get; set; }

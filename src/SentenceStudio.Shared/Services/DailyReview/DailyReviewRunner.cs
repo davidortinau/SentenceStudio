@@ -25,7 +25,16 @@ public sealed record DailyReviewSentenceGrade(bool? UsedRight, string? Feedback,
         grade.GradeUnavailable ? Unavailable
             : !grade.HasVerifiedTargetUse ? word.Any(IsHangul) ? Unavailable with { Unrecognized = true } : new(false, NullIfBlank(grade.UsageExplanation), null, WordMissing: true)
             : new(grade.UsageCorrect, NullIfBlank(grade.UsageExplanation),
-                grade.UsageCorrect && !NeedsCorrection(grade) ? null : NullIfBlank(Closest(grade)));
+                grade.UsageCorrect ? Correction(grade) : NullIfBlank(Closest(grade)));
+
+    /// <summary>
+    /// What a sentence that used the word well should have been; null when nothing is wrong with it. A
+    /// server that sends no corrected sentence still recommends one.
+    /// </summary>
+    private static string? Correction(VocabQuizSentenceGrade grade) =>
+        SentenceCorrection.Of(grade.Sentence, grade.CorrectedSentence, null) is { Compared: not null } correction
+            ? correction.NeedsChange ? correction.Corrected : null
+            : NeedsCorrection(grade) ? NullIfBlank(Closest(grade)) : null;
 
     /// <summary>
     /// The word can be used well in a sentence that says something wrong (지난 주에 여행 갈 거예요: "last

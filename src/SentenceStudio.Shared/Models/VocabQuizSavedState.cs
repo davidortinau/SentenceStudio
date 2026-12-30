@@ -145,4 +145,7 @@ public sealed record VocabQuizSentenceGrade(
 {
     public string? TargetUsedForm { get; init; }
     public bool HasVerifiedTargetUse { get; init; }
+
+    /// <summary>The learner's own sentence, put right. Null from a server that does not send one.</summary>
+    public string? CorrectedSentence { get; init; }
 }

@@ -27,6 +27,7 @@ public sealed class DailyReviewLanguageHelp(
             grade.GrammarNotes?.RecommendedTranslation ?? string.Empty, grade.GrammarNotes?.Explanation ?? string.Empty)
         {
             TargetUsedForm = analysis?.UsedForm,
+            CorrectedSentence = grade.CorrectedSentence,
             HasVerifiedTargetUse = analysis is not null
                 && VocabQuizSentenceUsagePolicy.HasVerifiedTargetUse(sentence, word, targetLanguage, analysis.UsedForm),
         }, word.TargetLanguageTerm ?? string.Empty);

@@ -71,7 +71,7 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>The learner's sentence over the corrected one, with what changed marked in both.</summary>
-    private List<ComposableNode> CorrectedSentence(string id, string wrote, string correct, AnswerComparison compared, double dp, AndroidVisualPalette palette) =>
+    private List<ComposableNode> CorrectedSentence(string id, string wrote, string correct, SentenceComparison compared, double dp, AndroidVisualPalette palette) =>
     [
         SentenceCaption(id, "DailyReview_YouWrote", palette), SquareSentence(id, compared.Wrote, dp, SquareTone.Wrong, wrote, palette),
         SentenceCaption(id, "DailyReview_Corrected", palette), SquareSentence(id + ".corrected", compared.Correct, dp, SquareTone.Right, correct, palette),

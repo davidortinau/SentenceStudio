@@ -28,18 +28,6 @@ For EACH entry, determine:
    Only mark related=false if the entry has absolutely NO discernible connection — a truly random, unrelated word with no possible link. When in doubt, ALWAYS give credit. Err heavily on the side of related=true. This is a learning exercise, not an exam. If you can construct even a tenuous explanation for why the student might have written this clue, mark it as related.
 2. **is_cloze**: Is this entry a full sentence (not just a single word or short phrase)? Mark true if it contains a subject and verb or is clearly a complete sentence.
 3. **corrected_text**: If the entry contains any spelling or grammar mistakes, provide the corrected version. If the entry is already correct, return null.
+4. **explanation**: Start with what the entry means in {{ native_language }}, then how it connects to the word, or that it does not. Under 12 words in all.
 
-Format your response as JSON:
-{
-  "entries": [
-    {
-      "text": "the original entry text",
-      "related": true,
-      "is_cloze": false,
-      "explanation": "Brief explanation of why it is or isn't related to the target word",
-      "corrected_text": null
-    }
-  ]
-}
-
-IMPORTANT: Return exactly {{ entries | array.size }} entries in the same order as provided. Every entry must have all five fields. For the explanation, describe the semantic connection (or lack thereof) in plain language.
+IMPORTANT: Return exactly {{ entries | array.size }} entries in the same order as provided. Every entry must have all five fields.

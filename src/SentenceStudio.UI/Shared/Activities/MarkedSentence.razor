@@ -1,0 +1,23 @@
+@* A sentence as running text with what changed in it marked: a whole word, or the part of one that differs. It is
+   one image to a screen reader, which reads the sentence whole. *@
+@using SentenceStudio.Services.DailyReview
+
+<span class="word-sentence" role="img" aria-label="@Spoken" data-testid="@TestId" data-tone="@Tone.ToString().ToLowerInvariant()">
+    @foreach (var word in Words.Where(word => word.Parts.Length > 0))
+    {
+        @* A space between words, which is also where the sentence breaks; none inside a word. *@
+        @(" ")@foreach (var part in word.Parts)
+        {<span class="word-part @Mark(part)" lang="@Language">@part.Text</span>}
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SentenceWord> Words { get; set; } = [];
+    [Parameter] public SquareTone Tone { get; set; }
+    [Parameter] public string? Spoken { get; set; }
+    [Parameter] public string? Language { get; set; }
+    [Parameter] public string? TestId { get; set; }
+
+    // The line carries the meaning as well as the colour: dashed is wrong, solid is right.
+    private string Mark(AnswerCell part) => !part.Differs ? string.Empty : Tone == SquareTone.Wrong ? "word-wrong" : "word-right";
+}

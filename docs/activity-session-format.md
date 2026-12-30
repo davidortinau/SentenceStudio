@@ -74,7 +74,7 @@ client refuses a version it does not know.
 | `sentenceSubmissionId` | string | no | A sentence-writing turn in progress (32 hex digits). |
 | `sentenceSourceInput` | string | with the above | The learner's sentences. |
 | `sentenceSubmittedOn` | `yyyy-MM-dd` | no | The learner's local day the sentences were sent for grading. A native app scores the sentences only when this is `planDate`, so grading that ends after midnight still counts; a state without it is scored only on `planDate` itself. |
-| `sentenceResults` | array | no | Graded sentences (`sentence`, `usageCorrect`, `usageExplanation`, `accuracy`, `fluency`, `accuracyExplanation`, `fluencyExplanation`, `recommendedSentence`, `grammarNotes`, `gradeUnavailable`, `targetUsedForm`, `hasVerifiedTargetUse`). |
+| `sentenceResults` | array | no | Graded sentences (`sentence`, `usageCorrect`, `usageExplanation`, `accuracy`, `fluency`, `accuracyExplanation`, `fluencyExplanation`, `recommendedSentence`, `grammarNotes`, `gradeUnavailable`, `targetUsedForm`, `hasVerifiedTargetUse`, optional `correctedSentence`). |
 | `sentenceCreditApplied` | bool | no | The sentence turn's credit is included in the snapshot's counters. |
 | `turnScoredElsewhere` | bool | no | The current question (`turnId`) was answered and scored on another client; the saving client moved past it, so it holds no receipt for it. |
 | `savedBy` | string | no | The client install that saved this state (`native:<id>`). Omitted by clients that never save a graded, unscored answer (web, MAUI). |

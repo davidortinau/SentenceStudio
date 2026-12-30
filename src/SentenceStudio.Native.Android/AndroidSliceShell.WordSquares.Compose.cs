@@ -87,17 +87,19 @@ internal sealed partial class AndroidSliceShell
         return row;
     }
 
-    /// <summary>A sentence of whole words, the changed ones boxed. It goes on to the next line between words.</summary>
-    private ComposableNode SquareSentence(string key, IReadOnlyList<AnswerCell> words, double dp, SquareTone tone, string spoken, AndroidVisualPalette palette)
+    /// <summary>A sentence with what changed in it boxed: a whole word, or the part of one that differs. It goes on to the next line between words.</summary>
+    private ComposableNode SquareSentence(string key, IReadOnlyList<SentenceWord> words, double dp, SquareTone tone, string spoken, AndroidVisualPalette palette)
     {
         var flow = new FlowRow { Modifier.FillMaxWidth().TestTag(key).ClearAndSetSemantics(spoken) };
         for (var i = 0; i < words.Count; i++)
-            if (words[i].Text.Length > 0)
-                flow.Add(new Box
-                {
-                    Modifier.Padding(end: (int)(dp * 0.28), bottom: 4),
-                    Boxed($"{key}.{i}", words[i].Text, dp, words[i].Differs, tone, dashed: false, palette),
-                });
+        {
+            if (words[i].Parts.Length == 0)
+                continue;
+            var word = new Row { Modifier.Padding(end: (int)(dp * 0.28), bottom: 4) };
+            for (var at = 0; at < words[i].Parts.Length; at++)
+                word.Add(Boxed($"{key}.{i}.{at}", words[i].Parts[at].Text, dp, words[i].Parts[at].Differs, tone, dashed: false, palette));
+            flow.Add(word);
+        }
         return flow;
     }
 

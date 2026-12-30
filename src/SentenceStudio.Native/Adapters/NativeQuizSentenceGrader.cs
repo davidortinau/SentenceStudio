@@ -90,7 +90,8 @@ public sealed class NativeQuizSentenceGrader(
             verifiedGrade?.GrammarNotes?.Explanation ?? string.Empty)
         {
             TargetUsedForm = formVerified ? analysis!.UsedForm : null,
-            HasVerifiedTargetUse = formVerified
+            HasVerifiedTargetUse = formVerified,
+            CorrectedSentence = verifiedGrade?.CorrectedSentence
         };
     }
 }

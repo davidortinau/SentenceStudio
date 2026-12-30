@@ -4889,6 +4889,11 @@ body:has(.sam-fab) .shared-ingest-toast {
     overflow-wrap: anywhere;
 }
 
+/* A Korean line breaks between words, so a marked part stays with its word. */
+.word-sentence {
+    word-break: keep-all;
+}
+
 .word-sentence-example {
     font-size: calc(clamp(1.25rem, 6cqi, 1.75rem) * min(var(--practice-scale), 1.6));
 }

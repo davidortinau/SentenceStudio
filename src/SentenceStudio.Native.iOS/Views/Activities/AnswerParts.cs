@@ -87,7 +87,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     // ---- Sentences ----------------------------------------------------------------------------
 
     /// <summary>The learner's sentence over the corrected one, with what changed marked in both.</summary>
-    internal List<Element> Corrected(string id, string wrote, string correct, AnswerComparison compared, double points, double width) =>
+    internal List<Element> Corrected(string id, string wrote, string correct, SentenceComparison compared, double points, double width) =>
     [
         Caption(id, "DailyReview_YouWrote"), WordSquares.Sentence(id, compared.Wrote, points, width, SquareTone.Wrong, wrote, speech, style),
         Caption(id, "DailyReview_Corrected"), WordSquares.Sentence(id + ".corrected", compared.Correct, points, width, SquareTone.Right, correct, speech, style),

@@ -1,7 +1,6 @@
 @* A word with one syllable to a square, as on Korean manuscript paper, so a wrong syllable stands over the
-   right one. A longer word, one with spaces or another language is a line of text with the same marks, and a
-   sentence is running text with its changed words marked. Only shown, never typed into. It is one image to a
-   screen reader, which reads the word whole. *@
+   right one. A longer word, one with spaces or another language is a line of text with the same marks. Only
+   shown, never typed into. It is one image to a screen reader, which reads the word whole. *@
 @using SentenceStudio.Services.DailyReview
 
 @if (InSquares)
@@ -13,23 +12,22 @@
         }
     </span>
 }
-else if (Tone == SquareTone.Plain && !IsSentence)
+else if (Tone == SquareTone.Plain)
 {
     <span class="word-text @CssClass" lang="@Language" data-testid="@TestId">@string.Concat(Shown.Select(cell => cell.Text))</span>
 }
 else
 {
-    <span class="@(IsSentence ? "word-sentence" : "word-line") @CssClass" role="img" aria-label="@Label" data-testid="@TestId" data-tone="@ToneName">
+    <span class="word-line @CssClass" role="img" aria-label="@Label" data-testid="@TestId" data-tone="@ToneName">
         @foreach (var part in Parts)
         {
-            @* A space between words, which is also where a sentence breaks. *@
-            @(IsSentence ? " " : null)<span class="word-part @Mark(part)" lang="@Language">@part.Text</span>
+            <span class="word-part @Mark(part)" lang="@Language">@part.Text</span>
         }
     </span>
 }
 
 @code {
-    /// <summary>The places of the word, or the words of a sentence. <see cref="Word"/> stands in for them when every place is alike.</summary>
+    /// <summary>The places of the word. <see cref="Word"/> stands in for them when every place is alike.</summary>
     [Parameter] public IReadOnlyList<AnswerCell>? Cells { get; set; }
 
     [Parameter] public string? Word { get; set; }
@@ -38,8 +36,6 @@ else
 
     /// <summary>False draws text where the word it stands beside is not in squares.</summary>
     [Parameter] public bool Squares { get; set; } = true;
-
-    [Parameter] public bool IsSentence { get; set; }
 
     /// <summary>Makes the squares as large as in a row of this many, so rows share their columns.</summary>
     [Parameter] public int Columns { get; set; }
@@ -55,23 +51,20 @@ else
 
     private IReadOnlyList<AnswerCell> Shown => Cells ?? [.. AnswerComparison.Cells(Word).Select(cell => new AnswerCell(cell, Tone != SquareTone.Plain))];
 
-    private bool InSquares => Squares && !IsSentence && Shown.Count is > 0 and <= AnswerComparison.MostSquares
+    private bool InSquares => Squares && Shown.Count is > 0 and <= AnswerComparison.MostSquares
         && Shown.All(cell => cell.Text.Length == 0 || AnswerComparison.InSquares(cell.Text));
 
     private string Label => Spoken ?? Word ?? string.Concat(Shown.Select(cell => cell.Text));
 
     private string ToneName => Tone.ToString().ToLowerInvariant();
 
-    /// <summary>Text with the places that are marked alike in one part; a sentence keeps its words apart.</summary>
+    /// <summary>Text with the places that are marked alike in one part.</summary>
     private IEnumerable<AnswerCell> Parts
     {
         get
         {
-            var shown = Shown;
-            if (IsSentence)
-                return shown.Where(cell => cell.Text.Length > 0);
             var parts = new List<AnswerCell>();
-            foreach (var cell in shown)
+            foreach (var cell in Shown)
                 if (parts.Count > 0 && parts[^1].Differs == cell.Differs)
                     parts[^1] = cell with { Text = parts[^1].Text + cell.Text };
                 else
