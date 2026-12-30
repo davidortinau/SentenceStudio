@@ -44,9 +44,10 @@ internal sealed partial class AndroidSliceShell
         var window = WindowPosture;
         var layout = NativeAdaptiveLayout.DailyReviewLayout(window, WindowFontScale);
         var split = layout == NativeDailyReviewLayout.Halves ? ContentFoldSplit() : null;
+        var types = state.Types && !_dailyReviewSwapping;
         // A step typed on a tabletop is one column in the half that stands up.
         var two = (layout == NativeDailyReviewLayout.SideBySide || split is not null)
-            && !NativeAdaptiveLayout.DailyReviewTypesAboveHinge(window, state.Types);
+            && !NativeAdaptiveLayout.DailyReviewTypesAboveHinge(window, types);
         var page = DailyReviewContent(state, two, palette);
         // Each step, and its answer, starts at the top of its own scroll.
         var scrollKey = $"{state.Phase}:{state.IsStarting}:{state.Step?.Id}:{state.Answer.Verdict}:{_dailyReviewSwapping}";
@@ -113,7 +114,7 @@ internal sealed partial class AndroidSliceShell
                 new Box
                 {
                     Modifier.FillMaxWidth(),
-                    NativeAdaptiveLayout.DailyReviewHidesBar(room.MaxHeight.Value, state.Types) ? new Box() : header,
+                    NativeAdaptiveLayout.DailyReviewHidesBar(room.MaxHeight.Value, types) ? new Box() : header,
                 },
                 body,
             })
@@ -204,7 +205,7 @@ internal sealed partial class AndroidSliceShell
                     return DailyReviewStartPage(state, start, two, palette);
                 if (review.Finished)
                     return DailyReviewFinishPage(state, two, palette);
-                return state.Step!.Kind switch
+                return _dailyReviewSwapping ? DailyReviewShownPage(state, state.Step!, two, palette) : state.Step!.Kind switch
                 {
                     DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence =>
                         DailyReviewTypedPage(state, state.Step, two, palette),
@@ -270,6 +271,18 @@ internal sealed partial class AndroidSliceShell
 
     private Text DailyReviewSmall(string tag, string value, AndroidVisualPalette palette) =>
         DailyReviewSized(tag, value, DailyReviewLabelSize, palette.SecondaryText);
+
+    /// <summary>From this text size a word and what is said of it go over each other, not beside.</summary>
+    private bool DailyReviewStacks => WindowFontScale > 1.3f;
+
+    private ComposableNode DailyReviewBeside(Modifier place, int spacing, params ComposableNode[] parts)
+    {
+        ComposableContainer said = DailyReviewStacks ? new Column(Arrangement.SpacedBy(4)) { place }
+            : new Row(Arrangement.SpacedBy(spacing), Alignment.Vertical.CenterVertically) { place };
+        foreach (var part in parts)
+            said.Add(part);
+        return said;
+    }
 
     // ---- Shared by the steps ------------------------------------------------------------------
 
@@ -450,13 +463,14 @@ internal sealed partial class AndroidSliceShell
         if (step.Kind == DailyReviewStepKind.SpotForms)
             return DailyReviewPair(dontKnow, Action(DailyReviewWords["DailyReview_Check"], NativeDailyReviewAccess.Check,
                 () => DailyReviewCommand((presenter, token) => presenter.CheckAsync(token)), !state.Answer.Chosen.IsEmpty));
-        if (state.Types)
-            return DailyReviewPair(dontKnow, state.IsGrading
-                ? Action(DailyReviewWords["DailyReview_Grading"], NativeDailyReviewAccess.Check, () => { }, false) : CheckTyped());
-        return state.CanSwap
-            ? DailyReviewPair(Action(DailyReviewWords["DailyReview_DifferentWord"], NativeDailyReviewAccess.Different,
-                () => Publish(() => _dailyReviewSwapping = true), true, primary: false), dontKnow)
-            : [dontKnow];
+        ComposableNode Different() => Action(DailyReviewWords["DailyReview_DifferentWord"], NativeDailyReviewAccess.Different,
+            () => Publish(() => _dailyReviewSwapping = true), !state.IsGrading, primary: false);
+        if (!state.Types)
+            return state.CanSwap ? DailyReviewPair(Different(), dontKnow) : [dontKnow];
+        var typed = DailyReviewPair(dontKnow, state.IsGrading
+            ? Action(DailyReviewWords["DailyReview_Grading"], NativeDailyReviewAccess.Check, () => { }, false) : CheckTyped());
+        // With too few words to choose from, the new word's first question is a typed one.
+        return state.CanSwap ? [.. typed, Different()] : typed;
     }
 
     // Two buttons side by side, or one above the other when the text is too large for that.

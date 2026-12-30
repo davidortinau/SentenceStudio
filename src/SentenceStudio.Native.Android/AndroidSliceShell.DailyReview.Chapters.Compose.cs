@@ -164,13 +164,13 @@ internal sealed partial class AndroidSliceShell
         var missed = DailyReviewWords.Count("DailyReview_Missed", word.Misses);
         List<ComposableNode> row =
         [
-            SquaresOrText(id + ".word", word.Target, two ? 56 : 44, (two ? 0.5 : 0.45) * room.Width, SquareTone.Plain, word.Target, palette),
-            new Column(Arrangement.SpacedBy(2))
-            {
-                Modifier.Weight(1f),
-                DailyReviewSized(id + ".meaning", word.Meaning, 19, palette.Text, FontWeight.SemiBold),
-                DailyReviewSmall(id + ".missed", missed, palette),
-            },
+            DailyReviewBeside(Modifier.Weight(1f), 12,
+                SquaresOrText(id + ".word", word.Target, two ? 56 : 44, (two ? 0.5 : 0.45) * room.Width, SquareTone.Plain, word.Target, palette),
+                new Column(Arrangement.SpacedBy(2))
+                {
+                    DailyReviewSized(id + ".meaning", word.Meaning, 19, palette.Text, FontWeight.SemiBold),
+                    DailyReviewSmall(id + ".missed", missed, palette),
+                }),
         ];
         if (trailing is not null)
             row.Add(DailyReviewSized(id + ".add", trailing, DailyReviewLabelSize, palette.Primary, FontWeight.SemiBold));
@@ -253,7 +253,7 @@ internal sealed partial class AndroidSliceShell
         for (var i = 0; i < word.Rows.Length; i++)
         {
             var (row, key) = (word.Rows[i], $"{id}.row.{i}");
-            var labelWidth = scale > 1.3 ? 0 : (int)(88 * Math.Max(1, scale));
+            var labelWidth = DailyReviewStacks ? 0 : (int)(88 * Math.Max(1, scale));
             var squares = SquaresOrLine(key, row.Cells, row.Cells.Length <= AnswerComparison.MostSquares
                     && row.Cells.All(cell => cell.Text.Length == 0 || AnswerComparison.InSquares(cell.Text)),
                 (two ? 58 : 44) * Math.Min(scale, 1.3), room.Width - labelWidth - 12, row.IsRight ? SquareTone.Right : SquareTone.Wrong, row.Spoken, palette);

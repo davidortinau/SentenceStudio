@@ -27,11 +27,12 @@ internal sealed partial class AndroidSliceShell
         if (two)
             return new(
                 room => new([.. DailyReviewNotices(state, palette), DailyReviewProgressBars(state, room.Height < FlatDailyReview, palette)],
-                    [DailyReviewAsked(state, step, two, tight: room.Height < FlatDailyReview, palette)], DailyReviewExplained(state, step, two, palette)),
+                    [DailyReviewAsked(state, step, two, tight: room.Height < FlatDailyReview, palette)], DailyReviewExplained(state, step, two, tight: false, palette)),
                 room => new([], DailyReviewAnswered(state, step, room, 84, two, palette), []), buttons);
         return new(room =>
         {
-            var isShort = room.Height < DailyReviewDp(ShortDailyReview);
+            var isShort = room.Height < ShortDailyReview * WindowFontScale;
+            var isTight = isShort && (state.Answer.MustRetype || DailyReviewStacks && state.Types);
             List<ComposableNode> Top(bool tight) =>
             [
                 .. DailyReviewNotices(state, palette), DailyReviewProgressBars(state, tight, palette),
@@ -39,11 +40,11 @@ internal sealed partial class AndroidSliceShell
             ];
             return new(
                 // A sentence needs the lines once it is begun; only this part follows the text.
-                sentence && state.Types && isShort
+                sentence && state.Types && isShort && !isTight
                     ? [new Composed(_ => DailyReviewGroup(Top(!string.IsNullOrWhiteSpace(DailyReviewDraft.Value.Text))))]
-                    : Top(isShort && state.Answer.MustRetype),
+                    : Top(isTight),
                 DailyReviewAnswered(state, step, room, room.Width >= NativeAdaptiveLayout.DailyReviewColumnWidth - 2 * AndroidVisualTheme.PagePadding ? 104 : 58, two, palette),
-                DailyReviewExplained(state, step, two, palette));
+                DailyReviewExplained(state, step, two, isTight, palette));
         }, null, buttons);
     }
 
@@ -66,7 +67,7 @@ internal sealed partial class AndroidSliceShell
         if ((!tight || sentence) && form && (sentence ? step.Meaning : DailyReviewWords.Hint(step)) is { Length: > 0 } hint)
             lines.Add(DailyReviewSmall(NativeDailyReviewAccess.Hint, hint, palette));
         ComposableNode text;
-        if (tight && WindowFontScale <= 1.3)
+        if (tight && !DailyReviewStacks)
         {
             // One under another when the line is too narrow for them.
             var row = new FlowRow { Modifier.FillMaxWidth() };
@@ -85,7 +86,8 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>What the learner can take from the answer: where it differs, the rule when that is the reason, or that it is right.</summary>
-    private List<ComposableNode> DailyReviewExplained(NativeDailyReviewState state, DailyReviewStep step, bool two, AndroidVisualPalette palette)
+    private List<ComposableNode> DailyReviewExplained(NativeDailyReviewState state, DailyReviewStep step, bool two, bool tight,
+        AndroidVisualPalette palette)
     {
         double size = two ? 20 : 18;
         if (state.NotInThere)
@@ -98,9 +100,11 @@ internal sealed partial class AndroidSliceShell
             return DailyReviewVerdictLines(state.Answer.Verdict, feedback, size, palette);
         var compared = DailyReviewText.Compare(step, state.Answer);
         var lines = new List<ComposableNode>();
-        if (DailyReviewWords.Difference(compared) is { } difference)
+        var why = DailyReviewWords.Reason(step, compared);
+        // Short of room the rule goes before what the marked squares show already.
+        if (DailyReviewWords.Difference(compared) is { } difference && (!tight || why is null))
             lines.Add(DailyReviewSized(NativeDailyReviewAccess.Feedback + ".title", difference, size, palette.Text, FontWeight.SemiBold));
-        if (DailyReviewWords.Reason(step, compared) is { } reason)
+        if (why is { } reason)
             lines.Add(DailyReviewSized(NativeDailyReviewAccess.Feedback + ".body", reason, size, palette.Text));
         return lines;
     }
@@ -147,7 +151,7 @@ internal sealed partial class AndroidSliceShell
             : [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))];
         var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(correct);
         var flat = room.Height < FlatDailyReview;
-        var stacked = !flat && scale > 1.3;
+        var stacked = !flat && DailyReviewStacks;
         var labelWidth = stacked ? 0 : (int)(84 * Math.Max(1, scale));
         var width = room.Width - labelWidth - (stacked ? 0 : 12);
         // Two rows and the line under them stay in view over the keyboard, down to the smallest square.

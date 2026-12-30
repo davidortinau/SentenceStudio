@@ -70,12 +70,9 @@ internal sealed partial class AndroidSliceShell
                 break;
             // In one column the list needs the height: the word and its meaning are one line.
             case DailyReviewStepKind.SpotForms when !two:
-                lines.Add(new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
-                {
-                    Modifier.FillMaxWidth(),
+                lines.Add(DailyReviewBeside(Modifier.FillMaxWidth(), 10,
                     DailyReviewSized(id, step.Word, 30, palette.Text, FontWeight.Bold),
-                    DailyReviewSmall(id + ".meaning", step.Meaning, palette),
-                });
+                    DailyReviewSmall(id + ".meaning", step.Meaning, palette)));
                 Hint();
                 break;
             case DailyReviewStepKind.SpotForms:
@@ -148,14 +145,14 @@ internal sealed partial class AndroidSliceShell
         var asksWord = !step.PromptIsTarget;
         var (word, meaning) = asksWord ? (option.Text, option.Note) : (option.Note, option.Text);
         var tone = !state.IsAnswered ? SquareTone.Plain : option.IsRight ? SquareTone.Right : chosen ? SquareTone.Wrong : SquareTone.Plain;
-        var row = new List<ComposableNode>();
+        var said = new List<ComposableNode>();
         // The choices show one language until one is taken; then each says what it was, which is where a mix-up shows.
         if (word is { Length: > 0 } && (asksWord || state.IsAnswered))
-            row.Add(SquaresOrText(id + ".word", word, two ? 56 : 44, room.Width * 0.5, tone, word, palette));
-        var text = DailyReviewSized(id + ".text", !asksWord || state.IsAnswered ? meaning ?? string.Empty : string.Empty,
-            state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22, palette.Text, FontWeight.SemiBold);
-        text.Modifier = Modifier.Weight(1f).TestTag(id + ".text");
-        row.Add(text);
+            said.Add(SquaresOrText(id + ".word", word, two ? 56 : 44, room.Width * 0.5, tone, word, palette));
+        if (!asksWord || state.IsAnswered)
+            said.Add(DailyReviewSized(id + ".text", meaning ?? string.Empty, state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22,
+                palette.Text, FontWeight.SemiBold));
+        List<ComposableNode> row = [DailyReviewBeside(Modifier.Weight(1f), 12, [.. said])];
         // What an answered choice was, by symbol and words as well as colour.
         var mark = !state.IsAnswered ? null : option.IsRight ? DailyReviewWords["DailyReview_Correct"]
             : chosen ? DailyReviewWords["DailyReview_YourChoice"] : null;
@@ -178,8 +175,7 @@ internal sealed partial class AndroidSliceShell
     {
         const string id = NativeDailyReviewAccess.Row;
         var scale = WindowFontScale;
-        // The note stands beside the squares, or under them when the text is large.
-        var beside = scale <= 1.3;
+        var beside = !DailyReviewStacks;
         var side = SquareSide(Math.Max(1, step.Rows.Max(row => row.Text.Length)), (two ? 62 : 44) * Math.Min(scale, 1.4),
             room.Width - (beside ? 100 : 0) - 12) ?? 40;
         var rows = new List<ComposableNode>();
@@ -221,7 +217,7 @@ internal sealed partial class AndroidSliceShell
         AndroidVisualPalette palette)
     {
         var scale = WindowFontScale;
-        var beside = scale <= 1.3;
+        var beside = !DailyReviewStacks;
         // Every row has the same columns, so the forms can be compared down the list.
         var side = SquareSide(step.Options.Max(option => option.Text.Length), (two ? 58 : 38) * Math.Min(scale, 1.4),
             room.Width - (!beside || !state.IsAnswered ? 60 : two ? 170 : 120) * Math.Max(1, scale) - 24) ?? 36;
