@@ -1,0 +1,75 @@
+@* Under the answer: what the learner can take from it. Where a missed word differs and the rule when that is the
+   reason, what an answered choice means, or what helps before there is an answer. *@
+@using SentenceStudio.Services.DailyReview
+
+@if (NotInThere)
+{
+    <div class="alert alert-warning d-flex gap-2 py-2 px-3 mb-0" data-testid="daily-review-feedback">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div>
+            <div class="fw-semibold">@Text.Format("DailyReview_NotInThere", Step.Word)</div>
+            <div>@Text["DailyReview_NotInThereBody"]</div>
+        </div>
+    </div>
+}
+else if (Step.Kind is DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Say)
+{
+    <p class="daily-review-label mb-0">@Text[Step.Kind == DailyReviewStepKind.Say ? "DailyReview_SpeakingNotGraded" : "DailyReview_FilledChanges"]</p>
+}
+else if (Text.Feedback(Step, Answer) is not { } feedback)
+{
+    @if ((Misses > 0 ? Text.Count("DailyReview_MissedTimes", Misses) : Step.Kind == DailyReviewStepKind.Recall ? Text.Hint(Step) : null) is { Length: > 0 } hint)
+    {
+        <p class="daily-review-label mb-0" data-testid="daily-review-hint">@hint</p>
+    }
+}
+else if (Step.Kind == DailyReviewStepKind.SpotForms)
+{
+    var real = Step.Options.Count(option => option.IsRight);
+    var found = Answer.Chosen.Count(index => Step.Options[index].IsRight);
+    <div data-testid="daily-review-feedback">
+        <div class="daily-review-text fw-semibold">@(found == real && feedback.IsRight ? Text["DailyReview_FoundAll"] : Text.Format("DailyReview_FoundSome", found, real))</div>
+        @if (Step.LookAlike is null)
+        {
+            <div class="daily-review-label">@Text["DailyReview_DashedWrong"]</div>
+        }
+    </div>
+}
+else if (Step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm && !feedback.IsRight)
+{
+    var compared = DailyReviewText.Compare(Step, Answer);
+    <div data-testid="daily-review-feedback">
+        @if (Text.Difference(compared) is { } difference)
+        {
+            <div class="daily-review-text fw-semibold">@difference</div>
+        }
+        @if (Text.Reason(Step, compared) is { } reason)
+        {
+            <div class="daily-review-text" data-testid="daily-review-reason">@reason</div>
+        }
+    </div>
+}
+else
+{
+    var (icon, tone) = Answer.Verdict == DailyReviewVerdict.NotJudged ? ("bi-info-circle-fill", "text-secondary-ss")
+        : feedback.IsRight ? ("bi-check-circle-fill", "text-success") : ("bi-x-circle-fill", "text-danger");
+    <div data-testid="daily-review-feedback">
+        <div class="daily-review-text fw-semibold"><i class="bi @icon @tone me-2" aria-hidden="true"></i>@feedback.Title</div>
+        @if (feedback.Body is { Length: > 0 } body)
+        {
+            <div class="daily-review-text">@body</div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewAnswerState Answer { get; set; } = default!;
+
+    /// <summary>The sentence was sent back because the word is not in it.</summary>
+    [Parameter] public bool NotInThere { get; set; }
+
+    /// <summary>How often the new word was missed, while it can still be changed for another.</summary>
+    [Parameter] public int Misses { get; set; }
+}

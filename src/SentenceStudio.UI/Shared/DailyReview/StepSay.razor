@@ -1,0 +1,32 @@
+@* Saying a phrase: the record button is the largest thing, and after a recording the example and the learner's own
+   play one after the other. Nothing here is judged. *@
+@using SentenceStudio.Services.DailyReview
+
+<div class="daily-review-recorder" data-testid="daily-review-recorder">
+    <button type="button" class="daily-review-circle daily-review-record" data-testid="daily-review-record" aria-label="@Label" disabled="@Busy" @onclick="OnRecord">
+        <i class="bi @(IsRecording ? "bi-stop-fill" : "bi-mic-fill")" aria-hidden="true"></i>
+    </button>
+    <div class="daily-review-text fw-semibold" aria-hidden="true">@Label</div>
+    @if (HasRecording && !IsRecording)
+    {
+        <div class="daily-review-label">@Text["DailyReview_CompareBoth"]</div>
+        <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-play-both" aria-pressed="@(IsPlaying ? "true" : "false")" @onclick="OnPlayBoth">
+            <i class="bi @(IsPlaying ? "bi-stop-fill" : "bi-play-fill") me-1" aria-hidden="true"></i>@Text["DailyReview_PlayBoth"]
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter] public bool IsRecording { get; set; }
+    [Parameter] public bool HasRecording { get; set; }
+
+    /// <summary>The microphone is being asked for or let go.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public bool IsPlaying { get; set; }
+    [Parameter] public EventCallback OnRecord { get; set; }
+    [Parameter] public EventCallback OnPlayBoth { get; set; }
+
+    private string Label => Text[IsRecording ? "DailyReview_Recording" : HasRecording ? "DailyReview_TapToRecordAgain" : "DailyReview_TapToRecord"];
+}

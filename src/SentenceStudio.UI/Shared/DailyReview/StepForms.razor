@@ -1,0 +1,62 @@
+@* Real forms among wrong ones: each row is one button until it is checked. Then it says whether the form is real, what
+   a misspelled one should be and where it goes wrong, and which ones the learner took. *@
+@using SentenceStudio.Services.DailyReview
+
+<div class="daily-review-choices daily-review-forms" role="group" aria-labelledby="daily-review-instruction">
+    @for (var i = 0; i < Step.Options.Length; i++)
+    {
+        var index = i;
+        var option = Step.Options[i];
+        var chosen = Answer.Chosen.Contains(index);
+        if (!IsAnswered)
+        {
+            <button type="button" class="daily-review-option @(chosen ? "daily-review-chosen" : null)" data-testid="@($"daily-review-option-{index}")"
+                    aria-pressed="@(chosen ? "true" : "false")" @onclick="() => OnToggle.InvokeAsync(index)">
+                <WordSquares CssClass="word-squares-form" Word="@option.Text" Columns="Columns" Language="@LanguageTag" />
+                @* Always there, so choosing a row never moves anything. *@
+                <i class="bi bi-check-circle-fill daily-review-changes-here ms-auto @(chosen ? null : "invisible")" aria-hidden="true"></i>
+            </button>
+        }
+        else
+        {
+            // A form of a look-alike is spelled right, but belongs to the other word.
+            var meant = !option.IsRight && Step.LookAlike is null ? option.Note : null;
+            IReadOnlyList<AnswerCell> cells = meant is not null ? AnswerComparison.Of(option.Text, meant).Wrote
+                : [.. AnswerComparison.Cells(option.Text).Select(cell => new AnswerCell(cell, option.IsRight || chosen))];
+            var said = option.IsRight ? Text["DailyReview_RealForm"]
+                : meant is not null ? Text.Format("DailyReview_ShouldBe", meant)
+                : option.Note is { } other ? Text.Format("DailyReview_FormOfOther", other) : null;
+            <div class="daily-review-option @(chosen ? "daily-review-chosen" : null)" data-testid="@($"daily-review-option-{index}")" data-state="@(option.IsRight ? "right" : chosen ? "wrong" : "other")">
+                <WordSquares CssClass="word-squares-form" Cells="cells" Columns="Columns" Tone="@(option.IsRight ? SquareTone.Right : SquareTone.Wrong)" Spoken="@option.Text" Language="@LanguageTag" />
+                <span class="daily-review-mark">
+                    @if (chosen || option.IsRight)
+                    {
+                        <i class="bi @(option.IsRight ? chosen ? "bi-check-circle-fill text-success" : "bi-circle text-success" : "bi-x-circle-fill text-danger")" aria-hidden="true"></i>
+                    }
+                    @if (chosen)
+                    {
+                        <span class="visually-hidden">@Text["DailyReview_YourChoice"].</span>
+                    }
+                    @if (meant is not null)
+                    {
+                        <span class="daily-review-mark-short" aria-hidden="true">→ @meant</span>
+                    }
+                    <span class="@(meant is not null ? "daily-review-mark-words" : null)">@said</span>
+                </span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewAnswerState Answer { get; set; } = default!;
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public EventCallback<int> OnToggle { get; set; }
+
+    private bool IsAnswered => Answer.Verdict != DailyReviewVerdict.None;
+
+    /// <summary>Every row has the same squares, so the forms can be compared down the list.</summary>
+    private int Columns => Step.Options.Max(option => Math.Max(1, AnswerComparison.Cells(option.Text).Length));
+}

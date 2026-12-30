@@ -1,38 +1,38 @@
 @* Daily Review, its quick pass and Conjugation (docs/daily-review-plan.md), after the iOS screen. The
    rules, the saving and every sentence shown are the shared DailyReviewRunner's and DailyReviewText's;
-   this draws a step in one centered column (what is asked, then what is done about it, with its buttons
-   at the bottom) and adds the timer, audio, recording and leaving. Nothing here changes a word's score. *@
-@using System.Collections.Immutable
-@using SentenceStudio.Abstractions
-@using SentenceStudio.Common
+   this draws a step in one centered column (what is asked, the answer, what can be learned from it, and
+   the buttons at the bottom) and adds the timer, audio, recording and leaving. Nothing here changes a
+   word's score. *@
 @using SentenceStudio.Services.DailyReview
-@using SentenceStudio.Services.Plans
-@using SentenceStudio.Shared.Reading
 @inject BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<div class="activity-page-wrapper" data-testid="daily-review">
+<div class="activity-page-wrapper daily-review" data-testid="daily-review">
 
 <PageHeader Title="@Localize[TitleKey]" ShowBack="true" OnBack="GoBackAsync" />
 
-<div class="activity-content">
-<div class="daily-review-column">
+<div class="activity-content daily-review-content">
     @* What the last answer was, said once when it changes. *@
     <div class="visually-hidden" role="status" aria-live="polite" data-testid="daily-review-announcement">@Announcement</div>
 
-    @if (phase == Phase.Ready && runner is { HasUnsaved: true })
+    @if (phase == Phase.Ready && (runner is { HasUnsaved: true } || noticeKey is not null))
     {
-        <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3" role="alert" data-testid="daily-review-save-failed">
-            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <span class="me-auto">@Localize["DailyReview_SaveFailed"]</span>
-            <button type="button" class="btn btn-sm btn-ss-secondary" data-testid="daily-review-save-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
-        </div>
-    }
-    @if (phase == Phase.Ready && noticeKey is not null)
-    {
-        <div class="alert alert-warning py-2 px-3" role="alert" data-testid="daily-review-notice">
-            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[noticeKey]
+        <div class="daily-review-column">
+            @if (runner is { HasUnsaved: true })
+            {
+                <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3" role="alert" data-testid="daily-review-save-failed">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <span class="me-auto">@Localize["DailyReview_SaveFailed"]</span>
+                    <button type="button" class="btn btn-sm btn-ss-secondary" data-testid="daily-review-save-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
+                </div>
+            }
+            @if (noticeKey is not null)
+            {
+                <div class="alert alert-warning py-2 px-3" role="alert" data-testid="daily-review-notice">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[noticeKey]
+                </div>
+            }
         </div>
     }
 
@@ -44,404 +44,183 @@
             </div>
             break;
         case Phase.Blocked or Phase.Error:
-            <div class="alert alert-danger" role="alert" data-testid="daily-review-error">
-                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[phase == Phase.Error ? "DailyReview_LoadFailed" : "DailyReview_Unavailable"]
+            <div class="daily-review-column">
+                <div class="alert alert-danger" role="alert" data-testid="daily-review-error">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[phase == Phase.Error ? "DailyReview_LoadFailed" : "DailyReview_Unavailable"]
+                </div>
             </div>
             break;
         case Phase.Empty:
-            <h2 class="ss-title3" data-testid="daily-review-empty">@Localize[IsConjugation ? "Conjugation_EmptyTitle" : "DailyReview_EmptyTitle"]</h2>
-            <p class="text-secondary-ss">@Localize[IsConjugation ? "Conjugation_EmptyBody" : "DailyReview_EmptyBody"]</p>
+            <div class="daily-review-column">
+                <h2 class="ss-title2" data-testid="daily-review-empty">@Localize[IsConjugation ? "Conjugation_EmptyTitle" : "DailyReview_EmptyTitle"]</h2>
+                <p class="text-secondary-ss">@Localize[IsConjugation ? "Conjugation_EmptyBody" : "DailyReview_EmptyBody"]</p>
+            </div>
             break;
-        case Phase.Ready when !State.Started:
-            @StartView
+        case Phase.Ready when IsAtStart:
+            <StartScreen Text="Text" Start="Text.Start(runner!.Session!, runner.Day!.EstimatedMinutes, LanguageName, isResuming)" OnStart="StartAsync" />
             break;
         case Phase.Ready when State.Finished:
-            @FinishView
+            <FinishScreen Text="Text" Finish="finish" Note="@note" IsConjugation="IsConjugation" LanguageTag="@LanguageTag" />
+            break;
+        case Phase.Ready when Step is { Kind: DailyReviewStepKind.Offer } step:
+            <OfferScreen Text="Text" Step="step" State="State" CanAdd="runner!.Session!.CanAdd" LanguageTag="@LanguageTag"
+                         OnNext="() => NextAsync(step.Id)" OnAdd="wordId => ApplyAsync(step.Id, session => session.Add(wordId))" />
             break;
         case Phase.Ready when Step is { } step:
-            @StepView(step)
+            <div class="daily-review-column daily-review-step">
+                @if (isSwapping)
+                {
+                    @ProgressView(runner!.Session!.Progress)
+                    <h2 class="daily-review-instruction daily-review-focus" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Localize["DailyReview_PickAnother"]</h2>
+                    <div class="daily-review-middle" data-testid="daily-review-action">
+                        <div class="daily-review-choices" role="group" aria-labelledby="daily-review-instruction">
+                            @{ var others = State.Candidates.Where(word => word.WordId != State.PickWordId).ToArray(); }
+                            @for (var i = 0; i < others.Length; i++)
+                            {
+                                var word = others[i];
+                                <CandidateRow Text="Text" Word="word" Index="i" LanguageTag="@LanguageTag" OnChoose="() => SwapAsync(step.Id, word.WordId)" />
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @StepView(step)
+                }
+            </div>
             break;
     }
 </div>
-</div>
 
-@if (phase != Phase.Loading)
+@if (Buttons is { } buttons)
 {
     <div class="activity-footer">
-        <div class="daily-review-column daily-review-buttons">
-            @switch (phase)
-            {
-                case Phase.Error:
-                    @BackButton("btn-ss-secondary")
-                    <button type="button" class="btn btn-ss-primary" data-testid="daily-review-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
-                    break;
-                case Phase.Blocked or Phase.Empty:
-                    @BackButton("btn-ss-primary")
-                    break;
-                case Phase.Ready when !State.Started:
-                    <button type="button" class="btn btn-ss-primary" data-testid="daily-review-start" @onclick="() => ApplyAsync(null, session => session.Begin())">
-                        @Text.Count("DailyReview_Start", runner!.Day!.EstimatedMinutes)
-                    </button>
-                    break;
-                case Phase.Ready when State.Finished:
-                    @if (IsConjugation)
-                    {
-                        @BackButton("btn-ss-secondary")
-                        <button type="button" class="btn btn-ss-primary" data-testid="daily-review-more" @onclick="MoreAsync">@Localize["Conjugation_More"]</button>
-                    }
-                    else
-                    {
-                        @BackButton("btn-ss-primary")
-                    }
-                    break;
-                case Phase.Ready when Step is { } step:
-                    @StepButtons(step)
-                    break;
-            }
-        </div>
+        <div class="daily-review-column daily-review-buttons">@buttons</div>
     </div>
 }
 
 </div>
 
 @code {
-    // ---- The start and the finish ----
-
-    private RenderFragment StartView => @<text>
-        @if (State.ReturningCount > 0)
-        {
-            @* How many, never which: naming them here would answer the first question. *@
-            <h2 class="ss-title3 mb-1" data-testid="daily-review-returning">@Text.Count("DailyReview_ComingBack", State.ReturningCount)</h2>
-            <p class="text-secondary-ss">@Localize["DailyReview_ComingBackBody"]</p>
-        }
-        @if (State.Candidates.FirstOrDefault(word => word.WordId == State.PickWordId) is { } pick)
-        {
-            var others = State.Candidates.Where(word => word.WordId != State.PickWordId).ToArray();
-            <h2 class="ss-title3 mt-4" id="daily-review-pick-title">@Text.PickTitle(State)</h2>
-            <section class="daily-review-card" aria-labelledby="daily-review-pick-title" data-testid="daily-review-pick">
-                <div class="daily-review-prompt" lang="@LanguageTag" data-testid="daily-review-pick-word">@pick.Target</div>
-                <div>@pick.Meaning</div>
-                <div class="small text-secondary-ss">@Text.Count("DailyReview_PickWhy", pick.Misses)</div>
-                @if (others.Length > 0 && !swapping)
-                {
-                    <button type="button" class="btn btn-ss-secondary align-self-start mt-2" data-testid="daily-review-pick-different" @onclick="() => swapping = true">
-                        @Localize["DailyReview_ChooseDifferent"]
-                    </button>
-                }
-            </section>
-            @if (swapping)
+    private RenderFragment StepView(DailyReviewStep step) => @<text>
+        @ProgressView(runner!.Session!.Progress)
+        <StepAsked Text="Text" Step="step" IsAnswered="IsAnswered" PhraseLoading="@(phraseWriting == step.Id)" LanguageTag="@LanguageTag" LanguageName="@LanguageName" Hear="HearButton" />
+        <div class="daily-review-middle" data-testid="daily-review-action">
+            @switch (step.Kind)
             {
-                @for (var i = 0; i < others.Length; i++)
-                {
-                    var word = others[i];
-                    @WordRow(word, i, null, () => SwapAsync(word.WordId))
-                }
+                case DailyReviewStepKind.SpotForms:
+                    <StepForms Text="Text" Step="step" Answer="Answer" LanguageTag="@LanguageTag" OnToggle="index => ApplyAsync(step.Id, session => session.Toggle(index))" />
+                    break;
+                case DailyReviewStepKind.WhatChanged:
+                    <StepChanges Text="Text" Step="step" LanguageTag="@LanguageTag" />
+                    break;
+                case DailyReviewStepKind.Say:
+                    <StepSay Text="Text" IsRecording="isRecording" HasRecording="hasRecording" Busy="@(isAskingForMicrophone || isEndingRecording)" IsPlaying="@(sound != Sound.None)"
+                             OnRecord="RecordAsync" OnPlayBoth="PlayBothAsync" />
+                    break;
+                case DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence:
+                    <TypedAnswer Text="Text" Step="step" Answer="Answer" Types="Types" IsGrading="isGrading" LanguageTag="@LanguageTag" LanguageName="@LanguageName"
+                                 DraftChanged="SetDraft" OnSubmit="() => CheckAsync(step.Id)" />
+                    break;
+                default:
+                    <StepChoices Text="Text" Step="step" Answer="Answer" LanguageTag="@LanguageTag" OnChoose="index => ApplyAsync(step.Id, session => session.Choose(index, Elapsed, runner!.UtcNow))" />
+                    break;
             }
-        }
-        <h2 class="ss-title3 mt-4 mb-1" data-testid="daily-review-last">@Localize["DailyReview_LastMix"]</h2>
-        <p class="text-secondary-ss" data-testid="daily-review-no-score">@Localize["DailyReview_NoScore"]</p>
+        </div>
+        <StepExplained Text="Text" Step="step" Answer="Answer" NotInThere="@(notInThere && !IsAnswered)" Misses="@(CanSwap ? PickMisses : 0)" />
     </text>;
 
-    // A word to swap in, or to add: the word, its meaning and how often it was missed.
-    private RenderFragment WordRow(DailyReviewCandidate word, int index, string? trailing, Func<Task> choose)
-    {
-        var line = $"{word.Meaning} · {Text.Count("DailyReview_Missed", word.Misses)}";
-        var spoken = trailing is null ? $"{word.Target}, {line}" : $"{Text.Format("DailyReview_AddWord", word.Target)}, {line}";
-        return @<button type="button" class="daily-review-option mt-2" data-testid="@($"daily-review-word-{index}")" aria-label="@spoken" @onclick="choose">
-            <span class="daily-review-option-lines">
-                <span class="fw-bold" lang="@LanguageTag">@word.Target</span>
-                <span class="small text-secondary-ss">@line</span>
-            </span>
-            @if (trailing is not null)
+    // One bar for each stage with its share done, and a line under them that says where the learner is.
+    private RenderFragment ProgressView(DailyReviewProgress progress) => @<div class="daily-review-progress" role="img" aria-label="@Text.Progress(progress)" data-testid="daily-review-progress">
+        <div class="daily-review-stages">
+            @foreach (var (stage, fraction) in progress.Stages)
             {
-                <span class="fw-semibold text-primary-ss">@trailing</span>
+                <div class="progress"><div class="progress-bar" style="width: @(Math.Round(fraction * 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
             }
-        </button>;
-    }
+        </div>
+        <div class="daily-review-label">@Text.Progress(progress)</div>
+    </div>;
 
-    private RenderFragment FinishView => @<text>
-        <h2 class="ss-title2 daily-review-focus" tabindex="-1" @ref="heading" data-testid="daily-review-finish">@Localize["DailyReview_FinishTitle"]</h2>
+    private RenderFragment? HearButton => Audible is not { } audible ? null : @<button type="button" class="daily-review-circle" data-testid="daily-review-hear" disabled="@isRecording"
+            aria-label="@Text.Format("DailyReview_Hear", audible)" title="@Text.Format("DailyReview_Hear", audible)"
+            aria-pressed="@(sound == Sound.Example ? "true" : "false")" @onclick="HearAsync">
+        <i class="bi @(sound switch { Sound.Example => "bi-stop-fill", Sound.Loading => "bi-three-dots", _ => "bi-volume-up-fill" })" aria-hidden="true"></i>
+    </button>;
+
+    // ---- The buttons under the step ----
+
+    /// <summary>Null where the screen's own colour holds its button: the start and a word finished.</summary>
+    private RenderFragment? Buttons => phase switch
+    {
+        Phase.Error => @<text>
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
+        </text>,
+        Phase.Blocked or Phase.Empty => BackButton("btn-ss-primary"),
+        Phase.Ready when !IsAtStart && State.Finished => FinishButtons,
+        Phase.Ready when !IsAtStart && Step is { Kind: not DailyReviewStepKind.Offer } step => StepButtons(step),
+        _ => null,
+    };
+
+    private RenderFragment FinishButtons => @<text>
         @if (IsConjugation)
         {
-            <p data-testid="daily-review-finish-body">@Text.Count("Conjugation_FinishBody", WordCount)</p>
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-more" @onclick="MoreAsync">@Localize["Conjugation_More"]</button>
+        }
+        else if (nextStep is { } following)
+        {
+            @BackButton("btn-ss-secondary")
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next-step" @onclick="() => LeaveForAsync(PlanStepLink.Url(following))">
+                @Text.Format("DailyReview_NextStep", PlanStepLink.Name(Localize, following.ActivityType))
+            </button>
         }
         else
         {
-            <p data-testid="daily-review-finish-body">@(State.IsQuickPass ? Localize["DailyReview_QuickFinishBody"] : Text.Count("DailyReview_FinishBody", WordCount))</p>
-            <p class="text-secondary-ss">@Localize[State.IsQuickPass ? "DailyReview_QuickFinishFoot" : "DailyReview_FinishFoot"]</p>
-            var index = 0;
-            @foreach (var group in Text.Returns(State))
-            {
-                <h3 class="ss-title3 mt-4 mb-0">@group.Title</h3>
-                <ul class="list-unstyled mb-0">
-                    @foreach (var (word, meaning, note) in group.Words)
-                    {
-                        <li class="daily-review-line" data-testid="@($"daily-review-finish-word-{index++}")">
-                            <span class="daily-review-option-lines">
-                                <span class="fw-bold" lang="@LanguageTag">@word</span>
-                                <span class="small text-secondary-ss">@meaning</span>
-                            </span>
-                            <span class="small text-secondary-ss">@note</span>
-                        </li>
-                    }
-                </ul>
-            }
+            @BackButton("btn-ss-primary")
         }
     </text>;
-
-    private int WordCount => State.Steps.Select(step => step.WordId).Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).Count();
 
     private RenderFragment BackButton(string style) => @<button type="button" class="btn @style" data-testid="daily-review-done" @onclick="GoBackAsync">
         @Localize["DailyReview_BackToStudy"]
     </button>;
 
-    // ---- A step ----
-
-    private RenderFragment StepView(DailyReviewStep step) => @<text>
-        @ProgressView(runner!.Session!.Progress)
-
-        <h2 class="ss-title3 daily-review-focus" id="daily-review-instruction" tabindex="-1" @ref="heading" data-testid="daily-review-instruction">@Text.Instruction(step, LanguageName)</h2>
-
-        @if (phraseWriting == step.Id)
-        {
-            <div class="spinner-border text-primary my-2" role="status" data-testid="daily-review-prompt-loading"><span class="visually-hidden">@Localize["Common_Loading"]</span></div>
-        }
-        else if (PromptOf(step) is { Length: > 0 } prompt)
-        {
-            <div class="d-flex align-items-center gap-3">
-                <div class="daily-review-prompt me-auto" lang="@(PromptIsTarget(step) ? LanguageTag : null)" data-testid="daily-review-prompt">@prompt</div>
-                @if (Audible is { } audible)
-                {
-                    <button type="button" class="daily-review-circle" data-testid="daily-review-hear" disabled="@isRecording"
-                            aria-label="@Text.Format("DailyReview_Hear", audible)" title="@Text.Format("DailyReview_Hear", audible)"
-                            aria-pressed="@(sound == Sound.Example ? "true" : "false")" @onclick="HearAsync">
-                        <i class="bi @(sound switch { Sound.Example => "bi-stop-fill", Sound.Loading => "bi-three-dots", _ => "bi-volume-up-fill" })" aria-hidden="true"></i>
-                    </button>
-                }
-            </div>
-        }
-        @if (phraseWriting != step.Id && Text.Hint(step) is { Length: > 0 } hint)
-        {
-            <p class="text-secondary-ss mt-2 mb-0" data-testid="daily-review-hint">@hint</p>
-        }
-        @if (notInThere && !IsAnswered)
-        {
-            @Panel(Text.Format("DailyReview_NotInThere", step.Word), Localize["DailyReview_NotInThereBody"], null, "alert-warning", "bi-exclamation-triangle")
-        }
-        else if (Text.Feedback(step, Answer) is { } feedback)
-        {
-            var (tone, icon) = Answer.Verdict == DailyReviewVerdict.NotJudged ? ("alert-info", "bi-info-circle")
-                : feedback.IsRight ? ("alert-success", "bi-check-circle-fill") : ("alert-danger", "bi-x-circle-fill");
-            @Panel(feedback.Title, feedback.Body, feedback.Example, tone, icon)
-        }
-
-        <div class="mt-3" data-testid="daily-review-action">
-            @switch (step.Kind)
-            {
-                case DailyReviewStepKind.Meaning or DailyReviewStepKind.MeaningForm or DailyReviewStepKind.MixMeaning or DailyReviewStepKind.MixWord:
-                    <div class="d-flex flex-column gap-2" role="group" aria-labelledby="daily-review-instruction">
-                        @for (var i = 0; i < step.Options.Length; i++)
-                        {
-                            var option = i;
-                            @OptionView(step, option)
-                        }
-                    </div>
-                    break;
-                case DailyReviewStepKind.SpotForms:
-                    <div class="daily-review-forms" role="group" aria-labelledby="daily-review-instruction">
-                        @for (var i = 0; i < step.Options.Length; i++)
-                        {
-                            var option = i;
-                            @FormTile(step, option)
-                        }
-                    </div>
-                    break;
-                case DailyReviewStepKind.WhatChanged:
-                    <p>@Text.WhatChanged(step)</p>
-                    <ul class="list-unstyled mb-0">
-                        @for (var i = 0; i < step.Rows.Length; i++)
-                        {
-                            <li class="daily-review-line" data-testid="@($"daily-review-row-{i}")">
-                                <span class="fw-bold me-auto" lang="@LanguageTag">@step.Rows[i].Text</span>
-                                <span class="small text-secondary-ss">@Localize[step.Rows[i].Changes ? "DailyReview_StemChanges" : "DailyReview_StemStays"]</span>
-                            </li>
-                        }
-                    </ul>
-                    break;
-                case DailyReviewStepKind.Say:
-                    @Recorder
-                    break;
-                case DailyReviewStepKind.Offer:
-                    <p class="fw-semibold mb-0">@Localize["DailyReview_OfferMore"]</p>
-                    var words = runner!.Session!.CanAdd;
-                    @for (var i = 0; i < words.Length; i++)
-                    {
-                        var word = words[i];
-                        @WordRow(word, i, Localize["DailyReview_Add"], () => ApplyAsync(step.Id, session => session.Add(word.WordId)))
-                    }
-                    break;
-                default:
-                    @Field(step)
-                    break;
-            }
-        </div>
-    </text>;
-
-    // One bar for each stage with its share done, its name under it; what is read out also says which word.
-    private RenderFragment ProgressView(DailyReviewProgress progress) => @<div class="daily-review-progress" role="img" aria-label="@Text.Progress(progress)" data-testid="daily-review-progress">
-        @foreach (var (stage, fraction) in progress.Stages)
-        {
-            <div class="daily-review-stage">
-                <div class="progress"><div class="progress-bar" style="width: @(Math.Round(fraction * 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
-                <span class="small @(stage == progress.Current ? "fw-semibold" : "text-secondary-ss")">
-                    @(progress.Stages.Length == 1 ? Text.Progress(progress) : Text.Stage(stage))
-                </span>
-            </div>
-        }
-    </div>;
-
-    private static RenderFragment Panel(string title, string? body, string? example, string tone, string icon) => @<div class="alert @tone d-flex gap-2 py-2 px-3 mt-3 mb-0" data-testid="daily-review-feedback">
-        <i class="bi @icon" aria-hidden="true"></i>
-        <div>
-            <div class="fw-semibold">@title</div>
-            @if (!string.IsNullOrWhiteSpace(body))
-            {
-                <div class="small">@body</div>
-            }
-            @if (example is not null)
-            {
-                <div class="small">@example</div>
-            }
-        </div>
-    </div>;
-
-    // Answered, a choice is no longer a button: a disabled one would fade what the learner now has to read.
-    // Each wrong choice says what it was, which is where the learner sees the mix-up.
-    private RenderFragment OptionView(DailyReviewStep step, int index)
-    {
-        var option = step.Options[index];
-        var mark = Mark(option, Answer.Chosen.Contains(index));
-        var language = step.PromptIsTarget ? null : LanguageTag;
-        var testId = $"daily-review-option-{index}";
-        return IsAnswered
-            ? @<div class="daily-review-option @mark.Style" data-testid="@testId" data-state="@mark.State">
-                <span class="daily-review-option-lines">
-                    <span class="fw-semibold" lang="@language">@option.Text</span>
-                    @if (option.Note is { Length: > 0 } note)
-                    {
-                        <span class="small text-secondary-ss" lang="@(language is null ? LanguageTag : null)">@note</span>
-                    }
-                </span>
-                @MarkView(mark)
-            </div>
-            : @<button type="button" class="daily-review-option" data-testid="@testId" @onclick="() => ApplyAsync(step.Id, session => session.Choose(index, Elapsed, runner!.UtcNow))">
-                <span class="fw-semibold" lang="@language">@option.Text</span>
-            </button>;
-    }
-
-    private RenderFragment FormTile(DailyReviewStep step, int index)
-    {
-        var option = step.Options[index];
-        var chosen = Answer.Chosen.Contains(index);
-        var mark = Mark(option, chosen);
-        var testId = $"daily-review-option-{index}";
-        return IsAnswered
-            ? @<div class="daily-review-option daily-review-form @mark.Style" data-testid="@testId" data-state="@mark.State">
-                <span class="ss-title3 mb-0" lang="@LanguageTag">@option.Text</span>
-                @if (!option.IsRight && option.Note is { Length: > 0 } note)
-                {
-                    <span class="small text-secondary-ss" lang="@LanguageTag">@note</span>
-                }
-                @MarkView(mark)
-            </div>
-            : @<button type="button" class="daily-review-option daily-review-form @(chosen ? "daily-review-chosen" : "")" data-testid="@testId"
-                       aria-pressed="@(chosen ? "true" : "false")" @onclick="() => ApplyAsync(step.Id, session => session.Toggle(index))">
-                <span class="ss-title3 mb-0" lang="@LanguageTag">@option.Text</span>
-                @* Always there, so choosing a tile never moves the others. *@
-                <span class="small text-secondary-ss @(chosen ? "" : "invisible")" aria-hidden="true">@Localize["DailyReview_Selected"]</span>
-            </button>;
-    }
-
-    /// <summary>What an answered choice was, by symbol and words as well as its border.</summary>
-    private (string State, string Style, string? Icon, string? Words) Mark(DailyReviewOption option, bool chosen) =>
-        !IsAnswered ? ("", "", null, null)
-        : option.IsRight ? ("right", "daily-review-right", "bi-check-circle-fill text-success", Localize["DailyReview_Correct"])
-        : chosen ? ("wrong", "daily-review-wrong", "bi-x-circle-fill text-danger", Localize["DailyReview_YourChoice"]) : ("other", "", null, null);
-
-    private static RenderFragment MarkView((string State, string Style, string? Icon, string? Words) mark) => @<text>
-        @if (mark.Words is not null)
-        {
-            <span class="daily-review-mark small"><i class="bi @mark.Icon" aria-hidden="true"></i>@mark.Words</span>
-        }
-    </text>;
-
-    private RenderFragment Recorder => __builder =>
-    {
-        var label = Localize[isRecording ? "DailyReview_Recording" : hasRecording ? "DailyReview_TapToRecordAgain" : "DailyReview_TapToRecord"];
-        <div class="daily-review-card align-items-center text-center" data-testid="daily-review-recorder">
-            <button type="button" class="daily-review-circle daily-review-record" data-testid="daily-review-record" aria-label="@label" disabled="@(isAskingForMicrophone || isEndingRecording)" @onclick="RecordAsync">
-                <i class="bi @(isRecording ? "bi-stop-fill" : "bi-mic-fill")" aria-hidden="true"></i>
-            </button>
-            <div class="fw-semibold" aria-hidden="true">@label</div>
-            @if (hasRecording && !isRecording)
-            {
-                <div class="d-flex flex-wrap justify-content-center gap-2">
-                    <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-play-example" aria-pressed="@(sound == Sound.Example ? "true" : "false")" @onclick="HearAsync">
-                        <i class="bi @(sound == Sound.Example ? "bi-stop-fill" : "bi-play-fill") me-1" aria-hidden="true"></i>@Localize["DailyReview_PlayExample"]
-                    </button>
-                    <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-play-mine" aria-pressed="@(sound == Sound.Mine ? "true" : "false")" @onclick="PlayMineAsync">
-                        <i class="bi @(sound == Sound.Mine ? "bi-stop-fill" : "bi-play-fill") me-1" aria-hidden="true"></i>@Localize["DailyReview_PlayMine"]
-                    </button>
-                </div>
-            }
-        </div>
-        <p class="small text-secondary-ss mt-2 mb-0">@Localize["DailyReview_SpeakingNotGraded"]</p>
-    };
-
-    private RenderFragment Field(DailyReviewStep step)
-    {
-        var caption = Answer.MustRetype ? Localize["DailyReview_TypeTheAnswer"]
-            : Text.Format(step.Kind == DailyReviewStepKind.Sentence ? "DailyReview_YourSentence" : "DailyReview_YourAnswer", LanguageName);
-        // What was sent stays readable once it is answered; the field itself is only for typing.
-        return !Types
-            ? @<div>
-                <div class="small text-secondary-ss">@caption</div>
-                <div class="fs-5" lang="@LanguageTag" data-testid="daily-review-answer">@(Answer.Input.Length > 0 ? Answer.Input : "–")</div>
-            </div>
-            : @<form id="daily-review-form" @onsubmit="() => CheckAsync(step.Id)">
-                <label class="form-label text-secondary-ss" for="daily-review-input">@caption</label>
-                <input @key="@($"{step.Id}|{Answer.MustRetype}")" @ref="input" id="daily-review-input" data-testid="daily-review-input" type="text"
-                       class="form-control form-control-ss form-control-lg" lang="@LanguageTag" readonly="@isGrading"
-                       autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-                       @bind:get="Answer.Draft" @bind:set="SetDraft" @bind:event="oninput" />
-            </form>;
-    }
-
     private RenderFragment StepButtons(DailyReviewStep step) => __builder =>
     {
         var session = runner!.Session!;
-        if (step.Kind is DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Offer or DailyReviewStepKind.Say || IsAnswered && !Answer.MustRetype)
+        if (isSwapping)
         {
-            @OverrideButton(step)
-            // Going on without speaking is offered in words of its own until there is something to compare.
-            var skips = step.Kind == DailyReviewStepKind.Say && !hasRecording && !isRecording;
-            <button type="button" class="btn @(skips ? "btn-ss-secondary" : "btn-ss-primary")" data-testid="daily-review-next" @ref="next"
-                    disabled="@(!session.CanGoOn || isGrading || isRecording)" @onclick="() => NextAsync(step.Id)">
-                @Localize[step.Kind switch
-                {
-                    DailyReviewStepKind.WhatChanged => "DailyReview_Next",
-                    DailyReviewStepKind.Offer => "DailyReview_FinishWithMix",
-                    DailyReviewStepKind.Say => skips ? "DailyReview_CantSpeak" : "DailyReview_Next",
-                    _ => "DailyReview_Continue",
-                }]
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-keep-word" @onclick="() => isSwapping = false">@Localize["DailyReview_KeepThisWord"]</button>
+            return;
+        }
+        if (step.Kind == DailyReviewStepKind.Say)
+        {
+            // Skip is always there, and goes on as Next does: nothing here is judged.
+            var compares = hasRecording || isRecording;
+            <button type="button" class="btn btn-ss-secondary" data-testid="@(compares ? "daily-review-skip" : "daily-review-next")" @onclick="() => NextAsync(step.Id)">@Localize["DailyReview_Skip"]</button>
+            if (compares)
+            {
+                <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next" disabled="@isRecording" @onclick="() => NextAsync(step.Id)">@Localize["DailyReview_Next"]</button>
+            }
+            return;
+        }
+        if (session.CanOverride)
+        {
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-override"
+                    @onclick="() => ApplyAsync(step.Id, current => current.Override())">@Localize["VocabQuiz_IWasCorrect"]</button>
+        }
+        if (step.Kind == DailyReviewStepKind.WhatChanged || IsAnswered && !Answer.MustRetype)
+        {
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-next" @ref="next" disabled="@(!session.CanGoOn || isGrading)" @onclick="() => NextAsync(step.Id)">
+                @Localize[step.Kind == DailyReviewStepKind.WhatChanged ? "DailyReview_Next" : "DailyReview_Continue"]
             </button>
             return;
         }
-        if (IsAnswered)
+        if (CanSwap)
         {
-            @OverrideButton(step)
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-different-word" @onclick="() => isSwapping = true">@Localize["DailyReview_DifferentWord"]</button>
         }
-        else
+        if (!IsAnswered)
         {
             <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-dont-know" disabled="@isGrading"
                     @onclick="() => ApplyAsync(step.Id, current => current.DontKnow(Elapsed, runner!.UtcNow))">@Localize["DailyReview_DontKnow"]</button>
@@ -455,9 +234,10 @@
         {
             // Only marked as off while the field is empty: a form with a disabled submit button ignores
             // Enter, and on the web the button would come on a moment after a one-syllable answer.
+            // It does not take the focus when pressed, so a phone's keyboard stays up for the next try.
             var empty = string.IsNullOrWhiteSpace(Answer.Draft);
             <button type="submit" form="daily-review-form" class="btn btn-ss-primary @(empty ? "disabled" : "")" data-testid="daily-review-check"
-                    aria-disabled="@(empty ? "true" : null)" disabled="@isGrading">
+                    aria-disabled="@(empty ? "true" : null)" disabled="@isGrading" @onmousedown:preventDefault="true">
                 @if (isGrading)
                 {
                     <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
@@ -466,814 +246,4 @@
             </button>
         }
     };
-
-    private RenderFragment OverrideButton(DailyReviewStep step) => @<text>
-        @if (runner!.Session!.CanOverride)
-        {
-            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-override"
-                    @onclick="() => ApplyAsync(step.Id, session => session.Override())">@Localize["VocabQuiz_IWasCorrect"]</button>
-        }
-    </text>;
-}
-
-@code {
-    private enum Phase { Loading, Blocked, Error, Empty, Ready }
-    private enum Sound { None, Loading, Example, Mine }
-
-    /// <summary>After this the learner is not kept waiting: the sentence goes ungraded, or the form alone is said.</summary>
-    private static readonly TimeSpan HelpLimit = TimeSpan.FromSeconds(30);
-    /// <summary>How long after the last letter what is typed is saved, so a reload keeps it.</summary>
-    private TimeSpan DraftDelay { get; set; } = TimeSpan.FromMilliseconds(800);
-    private static readonly TimeSpan LongestRecording = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan LeaveLimit = TimeSpan.FromSeconds(5);
-
-    [Parameter] public DailyReviewMode Mode { get; set; }
-    [Parameter] public string? PlanItemId { get; set; }
-    [Parameter] public string? ResourceId { get; set; }
-    [Parameter] public string? SkillId { get; set; }
-
-    [Inject] private SentenceStudio.Data.Stores.IDailyReviewStore Store { get; set; } = default!;
-    [Inject] private IDailyReviewLanguageHelp Help { get; set; } = default!;
-    [Inject] private IPlanDateContext DateContext { get; set; } = default!;
-    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore Profiles { get; set; } = default!;
-    [Inject] private IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
-    [Inject] private IActivityTimerService ActivityTimer { get; set; } = default!;
-    [Inject] private NavigationManager NavManager { get; set; } = default!;
-    [Inject] private ToastService Toast { get; set; } = default!;
-    [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IAudioPlayerFactory AudioPlayers { get; set; } = default!;
-    [Inject] private IVoiceRecorder Voice { get; set; } = default!;
-    [Inject] private ElevenLabsSpeechService Speech { get; set; } = default!;
-    [Inject] private SpeechVoicePreferences Voices { get; set; } = default!;
-    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistory { get; set; } = default!;
-    [Inject] private IFileSystemService Files { get; set; } = default!;
-    [Inject] private IConnectivityService Connectivity { get; set; } = default!;
-    [Inject] private ILogger<DailyReviewActivity> Logger { get; set; } = default!;
-
-    // Holds the session: an answer and the save it makes are one step, so a second tap waits. Grading,
-    // a phrase, audio and the microphone's question never hold it, so Back always works.
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly CancellationTokenSource lifetime = new();
-    private readonly System.Diagnostics.Stopwatch onStep = new();
-    private readonly HashSet<string> phrasesTried = new(StringComparer.Ordinal);
-    private readonly UiAudioPlayerSession nativeAudio = new();
-    private DailyReviewText? text;
-    private UiSpeechClipCache? clips;
-    private DailyReviewRunner? runner;
-    private string? owner;
-    private ActivityTimerLease? timerLease;
-    private DotNetObjectReference<DailyReviewActivity>? self;
-    private IDisposable? coachScreen;
-    private CancellationTokenSource? draftSave;
-    private CancellationTokenSource? playback;
-    private CancellationTokenSource? recordingLimit;
-    private Phase phase = Phase.Loading;
-    private string? shownStep;
-    private string? phraseWriting;
-    private string? noticeKey;
-    private Sound sound;
-    private int soundRequest;
-    private bool browserAudioAttempted;
-    private bool isRecording;
-    private bool hasRecording;
-    private bool isAskingForMicrophone;
-    private bool isEndingRecording;
-    private bool isGrading;
-    private bool notInThere;
-    private bool swapping;
-    private bool leaving;
-    private bool disposed;
-
-    private ElementReference heading;
-    private ElementReference input;
-    private ElementReference next;
-    private string? focusedFor;
-
-    private bool IsConjugation => Mode == DailyReviewMode.Conjugation;
-    private string TitleKey => IsConjugation ? "Activity_Conjugation" : "Activity_DailyReview";
-    private DailyReviewText Text => text ??= new(key => Localize[key]);
-    private DailyReviewState State => runner!.Session!.State;
-    private DailyReviewStep? Step => runner?.Session?.Current;
-    private DailyReviewAnswerState Answer => runner!.Session!.Answer;
-    private bool IsAnswered => Answer.Verdict != DailyReviewVerdict.None;
-    private string Language => runner?.Day?.Material.Language ?? string.Empty;
-    private string LanguageName => Localize.LanguageName(Language);
-    private string? LanguageTag => ReadingText.PassageLanguageTag(Language, null);
-    private int Elapsed => (int)Math.Min(int.MaxValue, onStep.ElapsedMilliseconds);
-    private bool Owned => owner is not null
-        && string.Equals(Preferences.Get(ActiveProfile.PreferenceKey, string.Empty), owner, StringComparison.Ordinal);
-
-    /// <summary>A field is on screen and takes text: the first answer, or the right one typed once.</summary>
-    private bool Types => Step?.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence
-        && (!IsAnswered || Answer.MustRetype);
-
-    private string Announcement => phase != Phase.Ready || Step is not { } step ? string.Empty
-        : isGrading ? Localize["DailyReview_Grading"]
-        : notInThere && !IsAnswered ? Text.Format("DailyReview_NotInThere", step.Word)
-        : Text.Feedback(step, Answer) is { } feedback ? $"{feedback.Title}. {feedback.Body} {feedback.Example}" : string.Empty;
-
-    private static string PromptOf(DailyReviewStep step) => step.Kind switch
-    {
-        DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms => step.Word,
-        DailyReviewStepKind.WhatChanged => string.Empty,
-        _ => step.Prompt,
-    };
-
-    private static bool PromptIsTarget(DailyReviewStep step) =>
-        step.PromptIsTarget || step.Kind is DailyReviewStepKind.TypeForm or DailyReviewStepKind.SpotForms;
-
-    /// <summary>What may be heard: the prompt in the language being learned, or the word once it is answered.</summary>
-    private string? Audible => Step switch
-    {
-        null or { Kind: DailyReviewStepKind.Offer } => null,
-        { } step when step.Id == phraseWriting => null,
-        { PromptIsTarget: true } step => step.Prompt,
-        _ when !IsAnswered => null,
-        { Kind: DailyReviewStepKind.TypeForm } step => step.Answers[0],
-        { } step => step.Word,
-    };
-
-    // ---- Opening ----
-
-    protected override void OnInitialized()
-    {
-        Localize.CultureChanged += OnCultureChanged;
-        Voice.PlaybackEnded += OnMineEnded;
-        coachScreen = CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Opened in the live page only: a prerender would start the timer, and its row, a second time.
-        if (firstRender)
-        {
-            await OpenAsync();
-            StateHasChanged();
-            return;
-        }
-        await FocusAsync();
-    }
-
-    private async Task OpenAsync()
-    {
-        await gate.WaitAsync();
-        try
-        {
-            var profile = await Profiles.GetAsync();
-            owner = string.IsNullOrWhiteSpace(profile?.Id) ? null : profile.Id;
-            if (!Owned)
-            {
-                Logger.LogWarning("{Mode} was not opened: no signed-in learner.", Mode);
-                phase = Phase.Blocked;
-                return;
-            }
-            // The voice is the learner's row for the language, read from the preferences.
-            await DeviceSettings.ApplyAsync(lifetime.Token);
-            var activity = IsConjugation ? PlanActivityType.Conjugation : PlanActivityType.DailyReview;
-            var isStep = !string.IsNullOrWhiteSpace(PlanItemId);
-            var lease = await ActivityTimer.StartValidatedSessionAsync(new ActivityTimerStartRequest(owner!, activity,
-                PlanItemId, isStep ? ResourceId : null, isStep ? SkillId : null, VocabularyWordIds: null), lifetime.Token);
-            if (lease is null || leaving || !Owned)
-            {
-                if (lease is not null)
-                    ActivityTimer.CancelSession(lease);
-                phase = Phase.Blocked;
-                return;
-            }
-            timerLease = lease;
-            runner = new(Store, Help, DateContext, owner!, Mode);
-            await LoadAsync();
-        }
-        catch (OperationCanceledException) when (leaving)
-        {
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "{Mode} could not be opened.", Mode);
-            phase = Phase.Error;
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
-
-    private async Task LoadAsync()
-    {
-        try
-        {
-            if (!await runner!.LoadAsync(lifetime.Token) || !Owned)
-                phase = Phase.Blocked;
-            else
-                await ShowAsync();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Logger.LogError(ex, "{Mode} could not read its day.", Mode);
-            phase = Phase.Error;
-        }
-    }
-
-    /// <summary>Reads the day again after it could not be read, or saves again what could not be saved.</summary>
-    private async Task RetryAsync()
-    {
-        if (phase == Phase.Error)
-        {
-            phase = Phase.Loading;
-            StateHasChanged();
-            if (runner is null)
-            {
-                await OpenAsync();
-                return;
-            }
-            await gate.WaitAsync();
-            try
-            {
-                await LoadAsync();
-            }
-            catch (OperationCanceledException) when (leaving)
-            {
-            }
-            finally
-            {
-                gate.Release();
-            }
-            return;
-        }
-        await RunAsync(null, current => current.RetryAsync(CancellationToken.None));
-    }
-
-    // ---- Answering ----
-
-    // A tap names the step it was made on, so a second tap that arrives after the page moved on does nothing.
-    private bool CanAct(string? stepId)
-    {
-        if (leaving || runner is null || phase != Phase.Ready || stepId is not null && Step?.Id != stepId)
-            return false;
-        if (Owned)
-            return true;
-        Logger.LogWarning("{Mode} stopped: its learner is no longer signed in.", Mode);
-        phase = Phase.Blocked;
-        return false;
-    }
-
-    private Task ApplyAsync(string? stepId, Func<DailyReviewSession, bool> change) => isGrading ? Task.CompletedTask
-        : RunAsync(stepId, current => current.ApplyAsync(change, CancellationToken.None));
-
-    private Task NextAsync(string stepId) => isGrading ? Task.CompletedTask
-        : RunAsync(stepId, current => current.NextAsync(CancellationToken.None));
-
-    private Task SwapAsync(string wordId)
-    {
-        swapping = false;
-        return ApplyAsync(null, session => session.Swap(wordId));
-    }
-
-    private Task MoreAsync() => RunAsync(null, current =>
-    {
-        current.NextRound();
-        return Task.CompletedTask;
-    });
-
-    private async Task RunAsync(string? stepId, Func<DailyReviewRunner, Task> action)
-    {
-        await gate.WaitAsync();
-        try
-        {
-            if (!CanAct(stepId))
-                return;
-            // A phrase that arrives by itself does not take a message away.
-            if (stepId is not null)
-                noticeKey = null;
-            await action(runner!);
-            LogUnsaved();
-            await ShowAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "A {Mode} action failed.", Mode);
-            noticeKey = "Login_UnexpectedError";
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
-
-    private void LogUnsaved()
-    {
-        if (runner is { HasUnsaved: true })
-            Logger.LogError(runner.SaveFailure, "A {Mode} answer could not be saved; it is kept and sent again.", Mode);
-    }
-
-    /// <summary>Takes up what the session shows now: a new step starts its clock and drops the last one's sound and recording.</summary>
-    private async Task ShowAsync()
-    {
-        var session = runner!.Session;
-        if (session is null || session.State is { Started: false } && !runner.Day!.Material.HasWork
-            || session.State is { IsQuickPass: true, Steps.IsEmpty: true })
-        {
-            phase = Phase.Empty;
-            return;
-        }
-        phase = Phase.Ready;
-        if (session.Current?.Id != shownStep)
-        {
-            shownStep = session.Current?.Id;
-            onStep.Restart();
-            notInThere = false;
-            await StopSoundAsync();
-            await DiscardRecordingAsync();
-        }
-        WritePhraseAhead(session);
-    }
-
-    // Not a save of its own: what is typed is saved a moment after the last letter.
-    private void SetDraft(string? draft)
-    {
-        if (isGrading || Step is not { } step || !CanAct(step.Id))
-            return;
-        runner!.Session!.SetDraft(draft);
-        notInThere = false;
-        CancelDraftSave();
-        draftSave = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        SaveDraftAsync(step.Id, draftSave.Token).Observe(ex => Logger.LogError(ex, "What was typed in {Mode} could not be saved.", Mode));
-    }
-
-    private async Task SaveDraftAsync(string stepId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(DraftDelay, cancellationToken);
-            await gate.WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        try
-        {
-            if (!CanAct(stepId))
-                return;
-            await runner!.KeepAsync(CancellationToken.None);
-            LogUnsaved();
-        }
-        finally
-        {
-            gate.Release();
-        }
-        StateHasChanged();
-    }
-
-    private void CancelDraftSave()
-    {
-        draftSave?.Cancel();
-        draftSave?.Dispose();
-        draftSave = null;
-    }
-
-    /// <summary>Check: a typed word or form, or a sentence.</summary>
-    private async Task CheckAsync(string stepId)
-    {
-        if (isGrading || Step is not { } step || step.Id != stepId || string.IsNullOrWhiteSpace(Answer.Draft))
-            return;
-        CancelDraftSave();
-        if (step.Kind != DailyReviewStepKind.Sentence)
-        {
-            await ApplyAsync(stepId, session => session.Type(session.Answer.Draft, Elapsed, runner!.UtcNow));
-            return;
-        }
-        if (IsAnswered || !CanAct(stepId))
-            return;
-        var active = runner!;
-        var sentence = Answer.Draft.Trim();
-        var elapsed = Elapsed;
-        noticeKey = null;
-        notInThere = active.SendsBack(step, sentence);
-        if (notInThere)
-            return;
-        isGrading = true;
-        StateHasChanged();
-        DailyReviewSentenceGrade grade;
-        using (var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
-        {
-            limit.CancelAfter(HelpLimit);
-            try
-            {
-                // WaitAsync: a grader that ignores its token still cannot keep the learner here.
-                grade = await active.GradeAsync(step, sentence, limit.Token).WaitAsync(limit.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                grade = DailyReviewSentenceGrade.Unavailable;
-            }
-        }
-        isGrading = false;
-        if (leaving || Step?.Id != stepId)
-            return;
-        notInThere = active.SendsBack(grade, sentence);
-        if (notInThere)
-            return;
-        if (grade.UsedRight is null)
-            Logger.LogWarning(active.GradeFailure, "A Daily Review sentence could not be graded.");
-        await RunAsync(stepId, current => current.ApplyGradeAsync(stepId, sentence, grade, elapsed, CancellationToken.None));
-    }
-
-    /// <summary>
-    /// A word with no saved example gets a phrase written around the form the rules made. It is asked
-    /// for as soon as the session holds the step, so it is usually there when the learner is.
-    /// </summary>
-    private void WritePhraseAhead(DailyReviewSession session)
-    {
-        if (phraseWriting is not null || leaving || session.State.Finished)
-            return;
-        var step = session.State.Steps.Skip(session.State.Index).FirstOrDefault(step =>
-            step is { Kind: DailyReviewStepKind.Say, Answers.IsEmpty: false } && !phrasesTried.Contains(step.Id));
-        if (step is null)
-            return;
-        phraseWriting = step.Id;
-        phrasesTried.Add(step.Id);
-        WritePhraseAsync(runner!, step).Observe(ex => Logger.LogError(ex, "Daily Review could not keep a phrase."));
-    }
-
-    private async Task WritePhraseAsync(DailyReviewRunner active, DailyReviewStep step)
-    {
-        (string Phrase, string? Meaning)? written = null;
-        try
-        {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            limit.CancelAfter(HelpLimit);
-            written = await active.WritePhraseAsync(step, limit.Token).WaitAsync(limit.Token);
-            if (written is null)
-                Logger.LogInformation(active.GradeFailure, "Daily Review says the form alone: no usable phrase was written.");
-        }
-        catch (OperationCanceledException)
-        {
-            // Left, or it took too long: the form alone stands.
-        }
-        if (leaving)
-            return;
-        phraseWriting = null;
-        if (written is { } phrase)
-            await RunAsync(null, current => current.ApplyAsync(session => session.SetPhrase(step.Id, phrase.Phrase, phrase.Meaning), CancellationToken.None));
-        else
-            WritePhraseAhead(active.Session!);
-        StateHasChanged();
-    }
-
-    // ---- Sound: these run on the page's own dispatcher and never hold the gate ----
-
-    private UiSpeechClipCache Clips => clips ??= new(StreamHistory, Files, Logger);
-
-    /// <summary>Plays what is on screen in the language being learned, exactly as it is shown, or stops it.</summary>
-    private async Task HearAsync()
-    {
-        if (Audible is not { } phrase || isRecording || isAskingForMicrophone || Step is not { } step || !CanAct(step.Id))
-            return;
-        var playing = sound is Sound.Example or Sound.Loading;
-        await StopSoundAsync();
-        if (playing || leaving)
-            return;
-        var request = soundRequest;
-        var mine = playback = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        sound = Sound.Loading;
-        noticeKey = null;
-        StateHasChanged();
-        try
-        {
-#pragma warning disable CS0618 // The quiz's plain clip, so a word heard there is not made again; the timestamped call has another cache.
-            var clip = await Clips.GetOrCreateAsync(phrase, Voices.GetVoiceForLanguage(Language), Connectivity.IsInternetAvailable, "word",
-                (voice, token) => Speech.TextToSpeechAsync(phrase, voice, 0.5f, 0.75f, 0.85f, cancellationToken: token), lifetime.Token);
-#pragma warning restore CS0618
-            if (request != soundRequest)
-                return;
-            if (clip.Audio is not { } audio)
-            {
-                EndSound(request, clip.Status == UiSpeechClipStatus.Offline ? "DailyReview_AudioOffline" : "DailyReview_AudioFailed");
-                return;
-            }
-            if (AudioPlayers.CanPlayLocally)
-            {
-                var player = nativeAudio.CreatePlayer(AudioPlayers, new MemoryStream(audio));
-                player.PlaybackEnded += (_, _) => InvokeAsync(() => EndSound(request)).Observe(ex => Logger.LogWarning(ex, "The end of a clip was not taken up."));
-                player.Play();
-            }
-            else
-            {
-                browserAudioAttempted = true;
-                await BrowserAudioPlayback.PlayAndTrackAsync(JS, audio, self ??= DotNetObjectReference.Create(this), mine.Token, Logger);
-            }
-            if (request == soundRequest)
-                sound = Sound.Example;
-        }
-        catch (Exception ex) when (request != soundRequest || leaving)
-        {
-            // Another sound, a recording or the next step came first.
-            Logger.LogDebug("A superseded clip ended: {Failure}.", ex.GetType().Name);
-        }
-        catch (Exception ex)
-        {
-            // The phrase is learner content; only the failure type is logged.
-            Logger.LogError("Daily Review audio could not be played: {Failure}.", ex.GetType().Name);
-            EndSound(request, "DailyReview_AudioFailed");
-        }
-    }
-
-    private async Task PlayMineAsync()
-    {
-        if (!hasRecording || isRecording || isAskingForMicrophone || isEndingRecording || !CanAct(null))
-            return;
-        var playing = sound == Sound.Mine;
-        await StopSoundAsync();
-        if (playing || leaving)
-            return;
-        var request = soundRequest;
-        noticeKey = null;
-        var plays = false;
-        try
-        {
-            sound = Sound.Mine;
-            plays = await Voice.PlayAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "A recording could not be played.");
-        }
-        if (!plays)
-            EndSound(request, "DailyReview_AudioFailed");
-    }
-
-    private void EndSound(int request, string? failedKey = null)
-    {
-        if (request != soundRequest || leaving)
-            return;
-        sound = Sound.None;
-        noticeKey = failedKey ?? noticeKey;
-        StateHasChanged();
-    }
-
-    private void OnMineEnded() => InvokeAsync(() =>
-    {
-        if (sound == Sound.Mine)
-            EndSound(soundRequest);
-    }).Observe(ex => Logger.LogWarning(ex, "The end of a recording was not taken up."));
-
-    [JSInvokable]
-    public void OnJsTimeUpdate(double seconds)
-    {
-    }
-
-    [JSInvokable]
-    public void OnJsPlaybackEnded()
-    {
-        if (sound is Sound.Example or Sound.Loading)
-            EndSound(soundRequest);
-    }
-
-    private async Task StopSoundAsync()
-    {
-        soundRequest++;
-        var was = sound;
-        sound = Sound.None;
-        playback?.Cancel();
-        playback?.Dispose();
-        playback = null;
-        try
-        {
-            nativeAudio.Stop();
-            if (was == Sound.Mine)
-                await Voice.StopPlaybackAsync();
-            if (browserAudioAttempted)
-            {
-                browserAudioAttempted = false;
-                await JS.InvokeVoidAsync("audioInterop.stop");
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Daily Review audio could not be stopped.");
-        }
-    }
-
-    // ---- Recording: held by the recorder in memory on the learner's device until the next step ----
-
-    private async Task RecordAsync()
-    {
-        if (isAskingForMicrophone || isEndingRecording || Step is not { Kind: DailyReviewStepKind.Say } step || !CanAct(step.Id))
-            return;
-        if (isRecording)
-        {
-            await StopRecordingAsync();
-            return;
-        }
-        isAskingForMicrophone = true;
-        noticeKey = null;
-        await StopSoundAsync();
-        StateHasChanged();
-        var started = VoiceRecordingStart.Failed;
-        try
-        {
-            started = await Voice.StartAsync(lifetime.Token);
-        }
-        catch (Exception ex)
-        {
-            if (!leaving)
-                Logger.LogError(ex, "Daily Review could not record.");
-        }
-        isAskingForMicrophone = false;
-        if (leaving || Step?.Id != step.Id)
-        {
-            await DiscardRecordingAsync();
-            return;
-        }
-        if (started != VoiceRecordingStart.Started)
-        {
-            noticeKey = started == VoiceRecordingStart.Denied ? "DailyReview_MicDenied" : "DailyReview_RecordFailed";
-            return;
-        }
-        isRecording = true;
-        recordingLimit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        EndLongRecordingAsync(recordingLimit.Token).Observe(ex => Logger.LogError(ex, "A long recording was not ended."));
-    }
-
-    private async Task EndLongRecordingAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(LongestRecording, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        await StopRecordingAsync();
-        StateHasChanged();
-    }
-
-    private async Task StopRecordingAsync()
-    {
-        if (!isRecording)
-            return;
-        isRecording = false;
-        // Until the recorder has let go, another recording would take this one's place.
-        isEndingRecording = true;
-        EndRecordingLimit();
-        var step = Step?.Id;
-        try
-        {
-            var kept = await Voice.StopAsync();
-            if (Step?.Id != step)
-                return;
-            hasRecording |= kept;
-            if (!kept)
-                noticeKey = "DailyReview_RecordFailed";
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "A recording could not be kept.");
-            noticeKey = "DailyReview_RecordFailed";
-        }
-        finally
-        {
-            isEndingRecording = false;
-        }
-    }
-
-    private async Task DiscardRecordingAsync()
-    {
-        EndRecordingLimit();
-        (isRecording, hasRecording) = (false, false);
-        try
-        {
-            await Voice.DiscardAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "A recording could not be dropped.");
-        }
-    }
-
-    private void EndRecordingLimit()
-    {
-        recordingLimit?.Cancel();
-        recordingLimit?.Dispose();
-        recordingLimit = null;
-    }
-
-    // ---- Leaving ----
-
-    private async Task GoBackAsync()
-    {
-        if (leaving)
-            return;
-        if (!await LeaveAsync())
-            Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
-        NavManager.NavigateTo("/");
-    }
-
-    /// <summary>Stops everything and keeps the learner's place. False when an answer could not be saved.</summary>
-    private async Task<bool> LeaveAsync()
-    {
-        leaving = true;
-        CancelDraftSave();
-        lifetime.Cancel();
-        await StopSoundAsync();
-        await DiscardRecordingAsync();
-        var saved = true;
-        // A save that hangs does not hold the learner here.
-        if (await gate.WaitAsync(LeaveLimit))
-        {
-            try
-            {
-                if (runner is not null && Owned)
-                {
-                    await runner.KeepAsync(CancellationToken.None);
-                    LogUnsaved();
-                    saved = !runner.HasUnsaved;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError(ex, "{Mode} could not keep its place.", Mode);
-                saved = false;
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }
-        else
-        {
-            Logger.LogError("{Mode} was left while a save was still going on.", Mode);
-            saved = false;
-        }
-        ActivityTimer.PauseAndStopOwnedSession(timerLease);
-        timerLease = null;
-        return saved;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (disposed)
-            return;
-        disposed = true;
-        Localize.CultureChanged -= OnCultureChanged;
-        Voice.PlaybackEnded -= OnMineEnded;
-        coachScreen?.Dispose();
-        try
-        {
-            if (!leaving)
-                await LeaveAsync();
-        }
-        finally
-        {
-            self?.Dispose();
-            lifetime.Dispose();
-        }
-    }
-
-    // ---- Shared ----
-
-    // The field takes the keyboard once when it appears, and again when the answer has to be typed;
-    // an answered step moves on to its button, and any other new step to what it asks.
-    private async Task FocusAsync()
-    {
-        var target = phase != Phase.Ready || !State.Started ? null
-            : State.Finished ? "finish"
-            : Types ? $"{Step!.Id}|field|{Answer.MustRetype}"
-            : IsAnswered ? $"{Step!.Id}|next" : Step!.Id;
-        if (target == focusedFor || leaving)
-            return;
-        focusedFor = target;
-        if (target is null)
-            return;
-        try
-        {
-            await (State.Finished ? heading : Types ? input : IsAnswered ? next : heading).FocusAsync(preventScroll: State.Finished || !Types);
-        }
-        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
-        {
-            // The page is gone, or it was already on the next step.
-        }
-    }
-
-    /// <summary>
-    /// What is asked, for Sam, and that its answer is hidden until it is given. Before the start only how
-    /// many words come back: which ones is the first thing the learner has to recall.
-    /// </summary>
-    private CoachScreenDescription DescribeForSam()
-    {
-        if (phase != Phase.Ready)
-            return new([]);
-        if (Step is not { Kind: not DailyReviewStepKind.Offer } step)
-            return new([], AnswerHidden: State is { Started: false, ReturningCount: > 0 },
-                Facts: [CoachScreenDescription.Fact("returning", State.ReturningCount.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
-        return new([CoachScreenDescription.Item(CoachClientScreenItemKinds.VocabularyWord, step.WordId,
-                step.Prompt.Length > 0 ? step.Prompt : step.Word, focus: true)],
-            AnswerHidden: !IsAnswered && step.Kind is not (DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Say),
-            Facts: [CoachScreenDescription.Fact("step", step.Kind.ToString()), CoachScreenDescription.Fact("stage", step.Stage.ToString())]);
-    }
-
-    private void OnCultureChanged() => InvokeAsync(StateHasChanged).Observe(ex => Logger.LogWarning(ex, "Daily Review was not drawn in the new language."));
 }

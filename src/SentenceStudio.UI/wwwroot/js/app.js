@@ -494,6 +494,33 @@ export async function copyTextToClipboard(text) {
     }
 }
 
+/**
+ * A sentence is typed on a line that wraps, but it is one line: Enter sends it as it does in a
+ * one-line field, and never adds a line break. Not while a syllable is being composed, when the
+ * Enter belongs to the keyboard (see bindComposerEnter).
+ */
+export function bindWrappingLine(el) {
+    if (!el) return;
+
+    el.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+        event.preventDefault();
+        if (!event.repeat) el.form?.requestSubmit();
+    });
+    el.addEventListener('beforeinput', event => {
+        if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') event.preventDefault();
+    });
+
+    // Browsers without field-sizing do not grow a textarea with its text.
+    if (CSS.supports('field-sizing', 'content')) return;
+    const grow = () => {
+        el.style.height = 'auto';
+        el.style.height = `${el.scrollHeight}px`;
+    };
+    el.addEventListener('input', grow);
+    grow();
+}
+
 export function unbindComposerEnter(textareaId) {
     const el = document.getElementById(textareaId);
     if (el) {

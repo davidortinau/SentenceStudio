@@ -1,0 +1,79 @@
+@* Where an answer is typed: large text on a rule, never squares. A word stays on one line, and a sentence goes
+   on to the next. Its size is the room's, so it does not say how long the right answer is. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* The form sends on Enter as the browser does: not while a syllable is still being composed. *@
+<form id="daily-review-form" class="typing-line" @onsubmit="OnSubmit">
+    @if (Wraps)
+    {
+        <textarea @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" rows="1"
+                  lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
+                  autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+                  @bind:get="Draft" @bind:set="value => DraftChanged.InvokeAsync(value)" @bind:event="oninput"></textarea>
+    }
+    else
+    {
+        <input @ref="field" id="daily-review-input" data-testid="daily-review-input" class="typing-line-field" type="text"
+               lang="@Language" aria-label="@Label" aria-describedby="daily-review-prompt daily-review-instruction" readonly="@ReadOnly" enterkeyhint="done"
+               autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+               @bind:get="Draft" @bind:set="value => DraftChanged.InvokeAsync(value)" @bind:event="oninput" />
+    }
+</form>
+
+@code {
+    [Parameter] public string Draft { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string?> DraftChanged { get; set; }
+
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    [Parameter] public bool Wraps { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string? Language { get; set; }
+
+    /// <summary>The field takes the keyboard when it appears, and again when this changes.</summary>
+    [Parameter] public string FocusKey { get; set; } = string.Empty;
+
+    private ElementReference field;
+    private IJSObjectReference? module;
+    private string? focusedFor;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (focusedFor != FocusKey)
+            {
+                focusedFor = FocusKey;
+                await field.FocusAsync();
+            }
+            if (firstRender && Wraps)
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+                await module.InvokeVoidAsync("bindWrappingLine", field);
+            }
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, or it was already on the next step.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, and its listeners with it.
+        }
+    }
+}
