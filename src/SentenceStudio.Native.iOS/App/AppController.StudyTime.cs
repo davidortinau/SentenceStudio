@@ -74,7 +74,13 @@ internal sealed partial class AppController
         StudyLongerIfPending();
     }
 
-    // Run drops an action while another is busy: this one waits for its end.
+    // Run drops an action while another is busy: these wait for its end.
+    private void FollowUpIfPending()
+    {
+        StudyLongerIfPending();
+        OpenNextStepIfPending();
+    }
+
     private void StudyLongerIfPending()
     {
         if (_longerOnReturn is not null && !IsBusy && !IsActivityOpen && !IsQuizOpen)
