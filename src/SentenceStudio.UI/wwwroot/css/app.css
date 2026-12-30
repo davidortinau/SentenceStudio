@@ -4703,7 +4703,8 @@ body:has(.sam-fab) .shared-ingest-toast {
     outline: none;
 }
 
-.daily-review :is(button, .btn):focus-visible {
+.daily-review :is(button, .btn):focus-visible,
+#study-time-offer .btn:focus-visible {
     outline: 3px solid var(--ss-primary-text, var(--bs-primary));
     outline-offset: 2px;
 }
