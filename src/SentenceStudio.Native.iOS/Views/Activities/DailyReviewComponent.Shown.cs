@@ -63,6 +63,9 @@ internal sealed partial class DailyReviewComponent
             ? WordSquares.Word(id, word, fits, tone, spoken, style)
             : style.Sized(id, word, (word.Length > 14 ? side * 0.4 : side * 0.6) * Math.Min(style.TextScale, 1.5), 700, speechLanguage: word.Any(c => c > 0x2E80) ? Speech : string.Empty);
 
+    private static Element Beside(string id, double spacing, AppStyle style, params Element[] parts) => Stacks(style)
+        ? new VStack(id) { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = parts } : new HStack(id) { Spacing = spacing, Children = parts };
+
     // ---- What it is about ---------------------------------------------------------------------
 
     private List<Element> About(NativeDailyReviewState state, DailyReviewStep step, bool two, AppStyle style)
@@ -77,15 +80,9 @@ internal sealed partial class DailyReviewComponent
                 break;
             // In one column the list needs the height: the word and its meaning are one line.
             case DailyReviewStepKind.SpotForms when !two:
-                lines.Add(new HStack(NativeDailyReviewAccess.Prompt + ".line")
-                {
-                    Spacing = 10,
-                    Children =
-                    [
-                        style.Sized(NativeDailyReviewAccess.Prompt, step.Word, 30 * style.TextScale, 700, speechLanguage: Speech),
-                        style.Sized(NativeDailyReviewAccess.Prompt + ".meaning", step.Meaning, LabelSize * style.TextScale, color: AppColors.Secondary),
-                    ],
-                });
+                lines.Add(Beside(NativeDailyReviewAccess.Prompt + ".line", 10, style,
+                    style.Sized(NativeDailyReviewAccess.Prompt, step.Word, 30 * style.TextScale, 700, speechLanguage: Speech),
+                    style.Sized(NativeDailyReviewAccess.Prompt + ".meaning", step.Meaning, LabelSize * style.TextScale, color: AppColors.Secondary)));
                 if (!state.IsAnswered && _text.Hint(step) is { } other)
                     lines.Add(style.Sized(NativeDailyReviewAccess.Hint, other, LabelSize * style.TextScale, color: AppColors.Secondary));
                 break;
@@ -195,13 +192,13 @@ internal sealed partial class DailyReviewComponent
         var asksWord = !step.PromptIsTarget;
         var (word, meaning) = asksWord ? (option.Text, option.Note) : (option.Note, option.Text);
         var tone = !state.IsAnswered ? SquareTone.Plain : option.IsRight ? SquareTone.Right : chosen ? SquareTone.Wrong : SquareTone.Plain;
-        var row = new List<Element>();
+        var said = new List<Element>();
         // The choices show one language until one is taken; then each says what it was, which is where a mix-up shows.
         if (word is { Length: > 0 } && (asksWord || state.IsAnswered))
-            row.Add(Shown(id + ".word", word, two ? 56 : 44, width * 0.5, tone, word, style));
+            said.Add(Shown(id + ".word", word, two ? 56 : 44, width * 0.5, tone, word, style));
         if (!asksWord || state.IsAnswered)
-            row.Add(style.Sized(id + ".text", meaning ?? string.Empty, (state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22) * style.TextScale, 600));
-        row.Add(new Spacer(id + ".space") { MinLength = 0 });
+            said.Add(style.Sized(id + ".text", meaning ?? string.Empty, (state.IsAnswered ? two ? 20 : 18 : two ? 28 : 22) * style.TextScale, 600));
+        List<Element> row = [Beside(id + ".said", 12, style, [.. said]), new Spacer(id + ".space") { MinLength = 0 }];
         var mark = !state.IsAnswered ? null : option.IsRight ? _text["DailyReview_Correct"] : chosen ? _text["DailyReview_YourChoice"] : null;
         if (mark is not null)
         {
