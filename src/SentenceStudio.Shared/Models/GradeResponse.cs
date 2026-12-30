@@ -30,7 +30,6 @@ public class GradeResponse
     
     [NotMapped]
     [JsonPropertyName("vocabulary_analysis")]
-    [Description("Every important word or phrase of the language being learned that the learner's sentence uses.")]
     public List<VocabularyAnalysis>? VocabularyAnalysis { get; set; }
     
     // The fields below are sent and never stored. A server or an app that is older than they are leaves
@@ -39,28 +38,28 @@ public class GradeResponse
     /// <summary>The learner's own sentence, put right. Read it through <c>SentenceCorrection</c>.</summary>
     [NotMapped]
     [JsonPropertyName("corrected_sentence")]
-    [Description("The learner's own sentence with only its mistakes in grammar, spelling and word choice put right. It has no part in the scores. Keep every word, the word order, the politeness level and the punctuation that are not wrong, even where another way sounds more natural, and do not add a particle or word that speakers leave out. A word from another language is replaced. When nothing is wrong, repeat the learner's sentence exactly.")]
+    [Description("The learner's sentence with only its mistakes put right; the same sentence when it has none.")]
     public string? CorrectedSentence { get; set; }
 
     [NotMapped]
     [JsonPropertyName("sentence_meaning")]
-    [Description("What corrected_sentence says, as one natural sentence translated into the learner's own language. Only the translation.")]
+    [Description("corrected_sentence translated into the learner's own language.")]
     public string? SentenceMeaning { get; set; }
 
     /// <summary>One of <see cref="GradeLookAt"/>; only for a description of a picture.</summary>
     [NotMapped]
     [JsonPropertyName("look_at")]
-    [Description("Only when the sentence describes a picture, otherwise null. 'language' when corrected_sentence differs from the learner's sentence. Otherwise 'picture' when the sentence cannot be true of the picture; a general word for a more exact one (clothes for a shirt) is true. Otherwise 'nothing', also when the picture's description does not say.")]
+    [Description("Only for a description of a picture, otherwise null: 'language', 'picture' or 'nothing'.")]
     public string? LookAt { get; set; }
 
     [NotMapped]
     [JsonPropertyName("true_sentence")]
-    [Description("Only when look_at is 'picture', otherwise null. The learner's sentence with only the untrue words changed, so that it is true of the picture. Add nothing that the learner did not write about.")]
+    [Description("Only when look_at is 'picture', otherwise null: the learner's sentence made true of the picture.")]
     public string? TrueSentence { get; set; }
 
     [NotMapped]
     [JsonPropertyName("true_sentence_meaning")]
-    [Description("Only when look_at is 'picture', otherwise null. true_sentence translated into the learner's own language.")]
+    [Description("Only when look_at is 'picture', otherwise null: true_sentence translated into the learner's own language.")]
     public string? TrueSentenceMeaning { get; set; }
 
     public DateTime CreatedAt { get; set; }
@@ -78,22 +77,20 @@ public static class GradeLookAt
 public class VocabularyAnalysis
 {
     [JsonPropertyName("used_form")]
-    [Description("The word exactly as it stands in the learner's sentence.")]
+    [Description("surface form used in the sentence")]
     public string UsedForm { get; set; } = string.Empty;
     
     [JsonPropertyName("dictionary_form")]
-    [Description("The word's base form, as a dictionary lists it.")]
+    [Description("base dictionary form")]
     public string DictionaryForm { get; set; } = string.Empty;
     
     [JsonPropertyName("meaning")]
-    [Description("What the word means, in the learner's own language.")]
     public string Meaning { get; set; } = string.Empty;
     
     [JsonPropertyName("usage_correct")]
-    [Description("Whether the word is used correctly in this sentence.")]
     public bool UsageCorrect { get; set; }
     
     [JsonPropertyName("usage_explanation")]
-    [Description("One short sentence on how the word is used here, in the learner's own language.")]
+    [Description("Brief explanation of whether the word was used correctly in context")]
     public string UsageExplanation { get; set; } = string.Empty;
 }

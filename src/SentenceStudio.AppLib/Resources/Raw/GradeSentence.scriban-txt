@@ -27,4 +27,10 @@ IMPORTANT FOR THIS RESPONSE:
 - In the accuracy explanation, explicitly mention whether the target word usage counts as a successful demonstration.
 {{ end }}
 
+Apart from the scores, also put my own sentence right in corrected_sentence. It is not the recommended version:
+- Change only what is a mistake in grammar, spelling or word choice. Keep every other word, the word order, the politeness level and the punctuation, even where another way sounds more natural.
+- Leaving out what speakers leave out is not a mistake, so do not add it. In Korean, 밥 먹었어요 needs no 를.
+- Replace a word that is not in {{ target_language }}.
+- When nothing is wrong, repeat my sentence exactly.
+
 Write every explanation and every meaning in {{ native_language }}.
