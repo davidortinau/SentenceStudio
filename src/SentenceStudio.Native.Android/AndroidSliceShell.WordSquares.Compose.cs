@@ -1,0 +1,130 @@
+using AndroidX.Compose;
+using SentenceStudio.Services.DailyReview;
+using ComposeSize = AndroidX.Compose.Size;
+
+namespace SentenceStudio.Native.Android;
+
+/// <summary>
+/// A Korean word with one syllable to a square, as on manuscript paper (iOS WordSquares), so a wrong
+/// syllable stands over the right one. Only shown, never typed into. One element to TalkBack, which
+/// reads the word whole.
+/// </summary>
+internal sealed partial class AndroidSliceShell
+{
+    /// <summary>What a row of squares says: a word, a missed answer, the right one, or the part to look at.</summary>
+    private enum SquareTone { Plain, Wrong, Right, Filled }
+
+    private const int SquareGap = 4;
+
+    /// <summary>The smallest square a syllable is still easy to tell apart in.</summary>
+    private const double SmallestSquare = 48;
+
+    /// <summary>
+    /// The side of <paramref name="count"/> squares across <paramref name="width"/>: the wanted side,
+    /// made smaller to fit. Null when they would be too small; the word is then a line of text.
+    /// </summary>
+    private static double? SquareSide(int count, double wanted, double width)
+    {
+        var side = Math.Floor(Math.Min(wanted, (width - SquareGap * (count - 1)) / Math.Max(1, count)));
+        return side >= Math.Floor(Math.Min(SmallestSquare, wanted)) ? side : null;
+    }
+
+    /// <summary>A whole word in one tone.</summary>
+    private ComposableNode SquareWord(string key, string word, double side, SquareTone tone, string spoken, AndroidVisualPalette palette) =>
+        SquareRow(key, [.. AnswerComparison.Cells(word).Select(cell => new AnswerCell(cell, tone != SquareTone.Plain))], side, tone, spoken, palette);
+
+    private ComposableNode SquareRow(string key, IReadOnlyList<AnswerCell> cells, double side, SquareTone tone, string spoken, AndroidVisualPalette palette)
+    {
+        var row = new Row(Arrangement.SpacedBy(SquareGap)) { Modifier.TestTag(key).ClearAndSetSemantics(spoken) };
+        for (var i = 0; i < cells.Count; i++)
+            row.Add(Square($"{key}.{i}", cells[i], side, tone, palette));
+        return row;
+    }
+
+    // The line carries the meaning as well as the colour: dashed is wrong or missing, solid and thick is right.
+    private ComposableNode Square(string key, AnswerCell cell, double side, SquareTone tone, AndroidVisualPalette palette)
+    {
+        var marked = cell.Differs && tone != SquareTone.Plain;
+        var filled = marked && tone == SquareTone.Filled;
+        var line = filled ? palette.Primary : !marked ? palette.Border : tone == SquareTone.Wrong ? palette.Danger : palette.Success;
+        return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
+        {
+            Modifier.Size((float)side).DrawBehind(SquareBox(filled ? line : marked ? line.WithOpacity(0.14f) : palette.Background,
+                line, marked ? side >= 80 ? 3 : 2 : 1, dashed: marked && !filled && (tone == SquareTone.Wrong || cell.Text.Length == 0))),
+            DailyReviewFixed(key + ".text", cell.Text, side * 0.6, filled ? palette.OnPrimary : palette.Text, FontWeight.SemiBold),
+        };
+    }
+
+    private Action<DrawScope> SquareBox(Color fill, Color line, float width, bool dashed)
+    {
+        var density = WindowDensity;
+        return scope =>
+        {
+            var (stroke, corner) = (width * density, new CornerRadius(4 * density));
+            var (at, inside) = (new Offset(stroke / 2, stroke / 2), new ComposeSize(scope.Size.Width - stroke, scope.Size.Height - stroke));
+            scope.DrawRoundRect(fill, corner);
+            if (!dashed)
+            {
+                scope.DrawRoundRect(line, corner, at, inside, style: DrawingStyle.Stroke(stroke));
+                return;
+            }
+            using var dash = PathEffect.Dash([6 * density, 4 * density]);
+            scope.DrawRoundRect(line, corner, at, inside, style: DrawingStyle.Stroke(stroke, dash));
+        };
+    }
+
+    /// <summary>The same row as text, its changed parts boxed as the squares are.</summary>
+    private ComposableNode SquareLine(string key, IReadOnlyList<AnswerCell> cells, double dp, SquareTone tone, string spoken, AndroidVisualPalette palette)
+    {
+        var row = new Row(Arrangement.SpacedBy(1)) { Modifier.TestTag(key).ClearAndSetSemantics(spoken) };
+        for (int from = 0, to; from < cells.Count; from = to)
+        {
+            for (to = from + 1; to < cells.Count && cells[to].Differs == cells[from].Differs;)
+                to++;
+            var text = string.Concat(cells.Skip(from).Take(to - from).Select(cell => cell.Text));
+            row.Add(Boxed($"{key}.{from}", text.Length == 0 ? " " : text, dp, cells[from].Differs, tone, dashed: text.Length == 0, palette));
+        }
+        return row;
+    }
+
+    /// <summary>A sentence of whole words, the changed ones boxed. It goes on to the next line between words.</summary>
+    private ComposableNode SquareSentence(string key, IReadOnlyList<AnswerCell> words, double dp, SquareTone tone, string spoken, AndroidVisualPalette palette)
+    {
+        var flow = new FlowRow { Modifier.FillMaxWidth().TestTag(key).ClearAndSetSemantics(spoken) };
+        for (var i = 0; i < words.Count; i++)
+            if (words[i].Text.Length > 0)
+                flow.Add(new Box
+                {
+                    Modifier.Padding(end: (int)(dp * 0.28), bottom: 4),
+                    Boxed($"{key}.{i}", words[i].Text, dp, words[i].Differs, tone, dashed: false, palette),
+                });
+        return flow;
+    }
+
+    private Text Boxed(string key, string value, double dp, bool differs, SquareTone tone, bool dashed, AndroidVisualPalette palette)
+    {
+        var text = DailyReviewFixed(key, value, dp, palette.Text, FontWeight.SemiBold);
+        if (!differs || tone == SquareTone.Plain)
+            return text;
+        var line = tone == SquareTone.Wrong ? palette.Danger : palette.Success;
+        text.Modifier = Modifier.TestTag(key).DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 2, dashed || tone == SquareTone.Wrong))
+            .Padding(horizontal: 3, vertical: 0);
+        return text;
+    }
+
+    /// <summary>A word in squares, or in one line of text with the same marks when it is longer, has spaces or is not Korean.</summary>
+    private ComposableNode SquaresOrLine(string key, IReadOnlyList<AnswerCell> cells, bool squares, double wanted, double width,
+        SquareTone tone, string spoken, AndroidVisualPalette palette) =>
+        squares && SquareSide(cells.Count, wanted, width) is { } side
+            ? SquareRow(key, cells, side, tone, spoken, palette)
+            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, cells.Count), 20, DailyReviewDp(40)), tone, spoken, palette);
+
+    /// <summary>A word to look at, in squares, or as text when it has spaces, is long or is not Korean.</summary>
+    private ComposableNode SquaresOrText(string key, string word, double wanted, double width, SquareTone tone, string spoken, AndroidVisualPalette palette)
+    {
+        var grown = wanted * Math.Min(WindowFontScale, 1.5);
+        return AnswerComparison.InSquares(word) && SquareSide(AnswerComparison.Cells(word).Length, grown, width) is { } side
+            ? SquareWord(key, word, side, tone, spoken, palette)
+            : DailyReviewFixed(key, word, grown * (word.Length > 14 ? 0.4 : 0.6), palette.Text, FontWeight.Bold);
+    }
+}

@@ -51,10 +51,10 @@ public sealed class AndroidActivityOpenFailureContractTests
     public void GoBackFromAFailedPageReleasesItEvenWhenItsExitThrows()
     {
         var activities = Source("AndroidSliceShell.Activities.cs");
-        var back = SourceSlice.Between(activities, "private void ExitActivity()", "private void ExitActivityToDashboard()");
+        var back = SourceSlice.Between(activities, "private void ExitActivity()", "private void ExitActivityToDashboard(");
         Assert.Contains("!_activityOpenFailed && _activityRoute == NativeActivityCatalog.Diary", back);
         Assert.Contains("!_activityOpenFailed && _activityRoute == NativeActivityCatalog.MinimalPairs", back);
-        var exit = SourceSlice.Between(activities, "private void ExitActivityToDashboard()",
+        var exit = SourceSlice.Between(activities, "private void ExitActivityToDashboard(",
             "private async Task ExitActivityPresenterAsync(");
         Assert.Contains("await ExitActivityPresenterAsync(cancellationToken);", exit);
         Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException", exit);

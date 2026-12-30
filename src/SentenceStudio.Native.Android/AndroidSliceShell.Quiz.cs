@@ -422,7 +422,7 @@ internal sealed partial class AndroidSliceShell
                 NoteQuizResult(_quizFailedCommand, state);
                 break;
             case AndroidQuizRetry.Reopen when _quizLaunch is { } launch:
-                await StartQuizAsync(launch, cancellationToken);
+                await ApplyQuizStateAsync(await OpenQuizPageAsync(launch, cancellationToken), cancellationToken);
                 return;
             default:
                 return;
@@ -455,8 +455,7 @@ internal sealed partial class AndroidSliceShell
                 UpdateQuizState(state);
                 Destination = NativeDestination.Dashboard;
             });
-            if (_dashboard is not null)
-                await _dashboard.ReturnAsync(cancellationToken);
+            await ReturnToStudyAsync(cancellationToken);
             return;
         }
         await ApplyQuizStateAsync(state, cancellationToken);
