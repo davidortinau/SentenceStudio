@@ -36,6 +36,28 @@ The Captain's answers of 2026-12-28, and what reading the code changed. They win
    through Sam, an undo) keeps the hidden step; clearing the day's plan, which Regenerate does on the web and MAUI, clears all of it. Generate on a day
    with nothing to show adds steps beside the hidden ones.
 
+### The design revision
+
+A second plan (`~/work/sstudio-daily-review-2026-12/design/plan.md`, with pictures) replaces the look and
+wording of every screen, the start and finish screens and the study-time offer. It wins over this plan on
+those. The Captain's answers to it:
+
+1. **Typing is never in squares.** An answer is typed in one line of large text on a rule. Squares, one
+   syllable each, only show a word: what was typed over what is right.
+2. **The mix asks for a form that was missed.** A word whose typed form was missed earlier in the session
+   comes back in the mix as that form, typed. Everything else in the mix stays multiple choice.
+3. **The finish screen is not a fixed sentence.** "You fixed 골라요 today" is an example: what the learner
+   reads is made from what they did, and holds feedback, what to do next and encouragement.
+
+What reading the code changed: a new word's first visit starts by recalling the word, so "starting with the form
+you missed" is said only of a missed visit, which repeats just that; a wrong tile that is a form of a look-alike says
+which word it belongs to; a word whose visits are done has no return date; theme colors are never corrected for
+contrast, only reported. iOS keeps the size of a field that is being typed in, so the room decides
+it and a very long answer scrolls. The keyboard still suggests words with autocorrection off.
+
+Order of work: typing and wrong answers on iOS (built), start and finish, the other steps, the study-time
+dialog, then Android, web, tablet and desktop. After the first the Captain looks at it.
+
 ## Status
 
 - Milestone 1: built, not released. What ran (2026-12-28), isolated stack: a made-up step ("MoonWalk") added

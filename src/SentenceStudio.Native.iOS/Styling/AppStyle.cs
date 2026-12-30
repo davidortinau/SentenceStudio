@@ -107,6 +107,15 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     }
 
     /// <summary>Source Views.Circle: a filled circle in the colour pair.</summary>
+    /// <summary>The theme's face at exact points, for text sized by the room it has and not by a role.</summary>
+    internal Font SizedFont(double points, int weight) =>
+        AppFont.Face(appearance.FontPostScriptName(weight) ?? string.Empty, points, appearance.FontWeight(weight));
+
+    /// <summary>Text at exact points; the caller has already taken the text size into account.</summary>
+    internal Element Sized(string key, string value, double points, int weight = 400, ColorPair? color = null, string speechLanguage = "") =>
+        new Text(key) { Value = value, SpeechLanguage = speechLanguage }
+            .Font(SizedFont(points, weight)).ForegroundStyle((color ?? AppColors.Text).ToColor());
+
     internal static AppCircle Dot(string key, ColorPair color, double size) => new(key)
     {
         Diameter = size,

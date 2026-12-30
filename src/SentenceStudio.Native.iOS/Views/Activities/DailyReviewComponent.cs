@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 /// go changes with the window. The words, answers and recording are the presenter's, so a fold or a
 /// rotation loses nothing.
 /// </summary>
-internal sealed class DailyReviewComponent : Component, IActivityPage, IActivitySuspends
+internal sealed partial class DailyReviewComponent : Component, IActivityPage, IActivitySuspends
 {
     private const double SideBySideMinWidth = 700;
     private const double SideBySidePhoneMinHeight = 500;
@@ -96,42 +96,40 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
 
     private Element Layout(NativeDailyReviewState state, AppStyle style)
     {
+        if (state is { Phase: NativePhase.Ready, Review: { Started: true, Finished: false }, Step.Kind: DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm })
+            return TypedLayout(state, state.Step, style);
         var (subject, action, buttons) = Content(state, style);
         if (state.SaveFailed && state.Phase == NativePhase.Ready)
             subject.Insert(0, style.Alert(NativeDailyReviewAccess.Notice + ".save", _text["DailyReview_SaveFailed"], NativeMessageKind.Warning, compact: true));
         if (state.Notice is { } notice)
             subject.Insert(0, style.InlineMessage(NativeDailyReviewAccess.Notice, notice.Format(AppController.Text), notice.Kind, AppController.Text, compact: true));
 
-        // A partly folded phone comes first: held upright it is narrower than two columns need.
-        var phone = NativeDeviceIdiom.IsPhone;
-        if (action.Count > 0 && _host.HingePartlyOpen())
-            return Halves(subject, action, buttons, style);
-        var wide = action.Count > 0 && !OperatingSystem.IsMacOS() && style.TextScale <= SideBySideMaxTextScale
-            && style.ViewportWidth >= SideBySideMinWidth && (!phone || style.ViewportHeight >= SideBySidePhoneMinHeight);
-        if (wide && phone)
-            return Halves(subject, action, buttons, style);
-        if (wide)
-            return new HStack(NativeDailyReviewAccess.Screen + ".columns")
-            {
-                Alignment = VerticalAlignment.Top,
-                Spacing = 0,
-                Children = [Pane(NativeDailyReviewAccess.Subject, subject, [], style), Pane(NativeDailyReviewAccess.Action, action, buttons, style)],
-            }.Frame(maxWidth: TabletMaxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-                .Background(AppColors.Page.ToColor());
-        return Pane(NativeDailyReviewAccess.Subject, [.. subject, .. action], buttons, style,
-            OperatingSystem.IsMacOS() ? DesktopColumnMaxWidth : ColumnMaxWidth);
+        return action.Count > 0 && TwoPanes(style)
+            ? Panes(Pane(NativeDailyReviewAccess.Subject, subject, [], style), Pane(NativeDailyReviewAccess.Action, action, buttons, style), 0.5)
+            : Pane(NativeDailyReviewAccess.Subject, [.. subject, .. action], buttons, style, OneColumnMaxWidth);
     }
 
-    private Element Halves(List<Element> subject, List<Element> action, Element[] buttons, AppStyle style) =>
-        new ArrangementView(NativeDailyReviewAccess.Screen + ".halves")
+    private static double OneColumnMaxWidth => OperatingSystem.IsMacOS() ? DesktopColumnMaxWidth : ColumnMaxWidth;
+
+    // A partly folded phone comes first: held upright it is narrower than two columns need.
+    private bool TwoPanes(AppStyle style) => _host.HingePartlyOpen()
+        || !OperatingSystem.IsMacOS() && style.TextScale <= SideBySideMaxTextScale && style.ViewportWidth >= SideBySideMinWidth
+        && (!NativeDeviceIdiom.IsPhone || style.ViewportHeight >= SideBySidePhoneMinHeight);
+
+    /// <summary>The two groups beside each other, or on both sides of a fold, where they are always halves.</summary>
+    private Element Panes(Element subject, Element action, double subjectShare) => NativeDeviceIdiom.IsPhone || _host.HingePartlyOpen()
+        ? new ArrangementView(NativeDailyReviewAccess.Screen + ".halves")
         {
             Style = "split",
-            Children =
-            [
-                Pane(NativeDailyReviewAccess.Subject, subject, [], style).SplitArrangementLayoutRatio(0.5),
-                Pane(NativeDailyReviewAccess.Action, action, buttons, style),
-            ],
-        }.Background(AppColors.Page.ToColor());
+            Children = [subject.SplitArrangementLayoutRatio(_host.HingePartlyOpen() ? 0.5 : subjectShare), action],
+        }.Background(AppColors.Page.ToColor())
+        : new HStack(NativeDailyReviewAccess.Screen + ".columns")
+        {
+            Alignment = VerticalAlignment.Top,
+            Spacing = 0,
+            Children = [subject, action],
+        }.Frame(maxWidth: TabletMaxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .Background(AppColors.Page.ToColor());
 
     // One scrolling group with its buttons over the bottom, above the keyboard when it is up.
     private Element Pane(string key, IEnumerable<Element> items, Element[] buttons, AppStyle style, double maxWidth = 0)
@@ -420,7 +418,7 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
                 action.AddRange((state.CanAdd.IsDefault ? [] : state.CanAdd).Select((word, index) => WordRow(word, index, _text["DailyReview_Add"],
                     () => Fire(token => _presenter.AddAsync(word.WordId, token)), style)));
                 break;
-            case DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence:
+            case DailyReviewStepKind.Sentence:
                 action.Add(Field(state, step, style));
                 break;
         }
@@ -583,32 +581,10 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
         }]);
     }
 
-    private Element Field(NativeDailyReviewState state, DailyReviewStep step, AppStyle style)
-    {
-        var sentence = step.Kind == DailyReviewStepKind.Sentence;
-        var retype = state.Answer.MustRetype;
-        var placeholder = retype ? _text["DailyReview_TypeTheAnswer"] : _text.Format(sentence ? "DailyReview_YourSentence" : "DailyReview_YourAnswer", LanguageName);
-        // What was sent stays readable once it is answered; the field itself is only for typing.
-        if (!state.Types)
-            return Labelled(style, placeholder, style.Text(NativeDailyReviewAccess.Input, state.Answer.Input.Length > 0 ? state.Answer.Input : "–",
-                TextRole.Body1, speechLanguage: Speech));
-        return style.InputBox(NativeDailyReviewAccess.Input + ".box", ActivityParts.Field(NativeDailyReviewAccess.Input, placeholder, state.Answer.Draft,
-            text =>
-            {
-                var before = string.IsNullOrWhiteSpace(_state.Answer.Draft) || _state.NotInThere;
-                _presenter.SetDraft(text);
-                _state = _presenter.State;
-                // Check turns on with the first letter; the other letters need no redraw.
-                if (before != string.IsNullOrWhiteSpace(text))
-                    _host.Publish();
-            }, Check, enabled: !state.IsGrading, focused: _focused, focusChanged: focused =>
-            {
-                if (_focused == focused)
-                    return;
-                _focused = focused;
-                _host.Publish();
-            }, Speech));
-    }
+    /// <summary>The learner's sentence: typed on a rule like every answer, and readable once it was sent.</summary>
+    private Element Field(NativeDailyReviewState state, DailyReviewStep step, AppStyle style) =>
+        Labelled(style, _text.Format("DailyReview_YourSentence", LanguageName), state.Types ? TypingLine(state, step, 28, double.PositiveInfinity, style)
+            : style.Sized(NativeDailyReviewAccess.Input, state.Answer.Input.Length > 0 ? state.Answer.Input : "–", 28 * style.TextScale, speechLanguage: Speech));
 
     private static Element Labelled(AppStyle style, string caption, Element value) => new Surface(NativeDailyReviewAccess.Input + ".answered")
     {
@@ -626,6 +602,7 @@ internal sealed class DailyReviewComponent : Component, IActivityPage, IActivity
     private Element[] Buttons(NativeDailyReviewState state, DailyReviewStep step, DailyReviewFeedback? feedback, AppStyle style)
     {
         var announcement = state.NotInThere ? _text.Format("DailyReview_NotInThere", step.Word)
+            : SpokenComparison(step, state.Answer) is { } compared ? compared
             : feedback is null ? string.Empty : $"{feedback.Title}. {feedback.Body} {feedback.Example}";
         Element Next(string key, bool enabled = true) => Primary(NativeDailyReviewAccess.Next, _text[key], () => Fire(_presenter.NextAsync), style, enabled, announcement);
         Element Secondary(string key, string id, Action action) => style.Button(id, _text[key], action, AppButtonRole.Secondary, !state.IsGrading, fullWidth: true);

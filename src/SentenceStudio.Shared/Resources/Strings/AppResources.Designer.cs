@@ -5692,7 +5692,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to How do you say this in {0}?.
+        ///   Looks up a localized string similar to Write it in {0}..
         /// </summary>
         internal static string DailyReview_AskRecall {
             get {
@@ -5940,6 +5940,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_Correct {
             get {
                 return ResourceManager.GetString("DailyReview_Correct", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct.
+        /// </summary>
+        internal static string DailyReview_CorrectAnswer {
+            get {
+                return ResourceManager.GetString("DailyReview_CorrectAnswer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct answer: {0}..
+        /// </summary>
+        internal static string DailyReview_CorrectAnswerSpoken {
+            get {
+                return ResourceManager.GetString("DailyReview_CorrectAnswerSpoken", resourceCulture);
             }
         }
 
@@ -6439,6 +6457,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to One syllable is different: {1}, not {0}..
+        /// </summary>
+        internal static string DailyReview_OneChanged {
+            get {
+                return ResourceManager.GetString("DailyReview_OneChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is one syllable too many: {0}..
+        /// </summary>
+        internal static string DailyReview_OneExtra {
+            get {
+                return ResourceManager.GetString("DailyReview_OneExtra", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One syllable is missing: {0}..
+        /// </summary>
+        internal static string DailyReview_OneMissing {
+            get {
+                return ResourceManager.GetString("DailyReview_OneMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Then: 1 new word to work on.
         /// </summary>
         internal static string DailyReview_PickThen {
@@ -6565,7 +6610,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to You worked on this word on {0}..
+        ///   Looks up a localized string similar to You worked on it on {1}, {0}..
         /// </summary>
         internal static string DailyReview_ReturningFrom {
             get {
@@ -6655,7 +6700,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Mix.
+        ///   Looks up a localized string similar to Quick mix.
         /// </summary>
         internal static string DailyReview_StageMix {
             get {
@@ -6664,11 +6709,20 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to New.
+        ///   Looks up a localized string similar to New word.
         /// </summary>
         internal static string DailyReview_StageNew {
             get {
                 return ResourceManager.GetString("DailyReview_StageNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, {1} of {2}.
+        /// </summary>
+        internal static string DailyReview_StageOf {
+            get {
+                return ResourceManager.GetString("DailyReview_StageOf", resourceCulture);
             }
         }
 
@@ -6844,6 +6898,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to with the ending {0}.
+        /// </summary>
+        internal static string DailyReview_WithEnding {
+            get {
+                return ResourceManager.GetString("DailyReview_WithEnding", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} wasn&apos;t recognized in your sentence.
         /// </summary>
         internal static string DailyReview_WordNotFound {
@@ -6862,11 +6925,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0}, word {1} of {2}.
+        ///   Looks up a localized string similar to Write it.
         /// </summary>
-        internal static string DailyReview_WordOf {
+        internal static string DailyReview_WriteIt {
             get {
-                return ResourceManager.GetString("DailyReview_WordOf", resourceCulture);
+                return ResourceManager.GetString("DailyReview_WriteIt", resourceCulture);
             }
         }
 
@@ -6894,6 +6957,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_YourSentence {
             get {
                 return ResourceManager.GetString("DailyReview_YourSentence", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote.
+        /// </summary>
+        internal static string DailyReview_YouWrote {
+            get {
+                return ResourceManager.GetString("DailyReview_YouWrote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You wrote {0}..
+        /// </summary>
+        internal static string DailyReview_YouWroteSpoken {
+            get {
+                return ResourceManager.GetString("DailyReview_YouWroteSpoken", resourceCulture);
             }
         }
 

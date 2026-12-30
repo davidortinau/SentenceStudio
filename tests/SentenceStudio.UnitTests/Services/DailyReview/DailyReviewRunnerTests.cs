@@ -272,6 +272,44 @@ public sealed class DailyReviewRunnerTests
         asked.Distinct().Where(key => !keys.ContainsKey(key)).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("고르다", KoreanStemClass.Reu, KoreanForm.PolitePresent, "골라요", "고라요", "One syllable is different: 골, not 고.", true)]
+    [InlineData("고르다", KoreanStemClass.Reu, KoreanForm.PolitePresent, "골라요", "골라", "One syllable is missing: 요.", false)]
+    [InlineData("고르다", KoreanStemClass.Reu, KoreanForm.If, "고르면", "고르으면", "There is one syllable too many: 으.", false)]
+    [InlineData("만들다", KoreanStemClass.RieulDrops, KoreanForm.If, "만들면", "만들으면", "There is one syllable too many: 으.", true)]
+    [InlineData("만들다", KoreanStemClass.RieulDrops, KoreanForm.PolitePresent, "만들어요", "만드러요", null, false)]
+    [InlineData("춥다", KoreanStemClass.Bieup, KoreanForm.PolitePresent, "추워요", "추어요", "One syllable is different: 워, not 어.", true)]
+    [InlineData("받다", KoreanStemClass.Regular, KoreanForm.PolitePresent, "받아요", "발아요", "One syllable is different: 받, not 발.", false)]
+    [InlineData("고르다", KoreanStemClass.Reu, KoreanForm.PolitePresent, "골라요", "", null, true)]
+    public void AMissedFormSaysWhatDiffersAndTheRuleOnlyWhenItIsTheReason(string word, KoreanStemClass stem, KoreanForm form,
+        string right, string typed, string? difference, bool reason)
+    {
+        var resources = new ResourceManager("SentenceStudio.Resources.Strings.AppResources", typeof(DailyReviewText).Assembly);
+        var text = new DailyReviewText(key => resources.GetString(key, CultureInfo.GetCultureInfo("en"))!);
+        var step = new DailyReviewStep { Kind = DailyReviewStepKind.TypeForm, Word = word, StemClass = stem, Form = form, Answers = [right] };
+        var compared = DailyReviewText.Compare(step, new() { Verdict = DailyReviewVerdict.Wrong, Input = typed });
+
+        (compared is null).Should().Be(typed.Length == 0);
+        text.Difference(compared).Should().Be(difference);
+        (text.Reason(step, compared) is not null).Should().Be(reason);
+    }
+
+    [Theory]
+    [InlineData("고라요", "골라요")]
+    [InlineData("고루다", "고르다")]
+    [InlineData("잊다", "고르다")]
+    public void ANearMissOnAnotherRightAnswerIsComparedWithThatOne(string typed, string shown) =>
+        DailyReviewText.Nearest(new() { Kind = DailyReviewStepKind.Recall, Answers = ["고르다", "골라요", "골랐어요"] }, typed).Should().Be(shown);
+
+    [Fact]
+    public void TheOneNewWordHasNoCount()
+    {
+        var text = new DailyReviewText(key => key == "DailyReview_StageOf" ? "{0}, {1} of {2}" : key);
+        text.Progress(new([], DailyReviewStage.New, 1, 1)).Should().Be("DailyReview_StageNew");
+        text.Progress(new([], DailyReviewStage.New, 2, 2)).Should().Be("DailyReview_StageNew, 2 of 2");
+        text.Progress(new([], DailyReviewStage.Returning, 1, 1)).Should().Be("DailyReview_StageReturning, 1 of 1");
+    }
+
     [Fact]
     public void TheStudyPageSaysHowMany_AndNeverWhich()
     {
@@ -282,7 +320,7 @@ public sealed class DailyReviewRunnerTests
         text.Instruction(new() { Kind = DailyReviewStepKind.MeaningForm, Prompt = "골랐어요" }, "Korean").Should().Be("Which word is this a form of?");
         text.PickTitle(new() { ReturningCount = 3 }).Should().Be("Then: 1 new word to work on");
         text.PickTitle(new()).Should().Be("1 word to work on", "it comes first when nothing returns");
-        text.Hint(new() { Kind = DailyReviewStepKind.Recall, PickedOn = "2030-03-09" }).Should().Be("You worked on this word on March 9.");
+        text.Hint(new() { Kind = DailyReviewStepKind.Recall, PickedOn = "2030-03-09" }).Should().Be("You worked on it on Saturday, March 9.");
         text.Hint(new() { Kind = DailyReviewStepKind.Recall }).Should().BeNull();
         text.Guided(Day(3, true)).Should().Be("3 words returning, 1 to work on");
         text.Guided(Day(1, false)).Should().Be("1 word returning");

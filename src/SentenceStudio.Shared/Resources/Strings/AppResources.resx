@@ -8994,10 +8994,10 @@ For example: {0} ...</value>
     <value>Returning</value>
   </data>
   <data name="DailyReview_StageNew" xml:space="preserve">
-    <value>New</value>
+    <value>New word</value>
   </data>
   <data name="DailyReview_StageMix" xml:space="preserve">
-    <value>Mix</value>
+    <value>Quick mix</value>
   </data>
   <data name="DailyReview_StageQuickPass" xml:space="preserve">
     <value>Today's misses</value>
@@ -9005,14 +9005,11 @@ For example: {0} ...</value>
   <data name="DailyReview_StageForms" xml:space="preserve">
     <value>Forms</value>
   </data>
-  <data name="DailyReview_WordOf" xml:space="preserve">
-    <value>{0}, word {1} of {2}</value>
-  </data>
   <data name="DailyReview_AskMeaning" xml:space="preserve">
     <value>What does this mean?</value>
   </data>
   <data name="DailyReview_AskRecall" xml:space="preserve">
-    <value>How do you say this in {0}?</value>
+    <value>Write it in {0}.</value>
   </data>
   <data name="DailyReview_AskWord" xml:space="preserve">
     <value>Which one is it?</value>
@@ -9330,7 +9327,7 @@ For example: {0} ...</value>
     <value>Last: a short mix of every word</value>
   </data>
   <data name="DailyReview_ReturningFrom" xml:space="preserve">
-    <value>You worked on this word on {0}.</value>
+    <value>You worked on it on {1}, {0}.</value>
   </data>
   <data name="DailyReview_AskFormOf" xml:space="preserve">
     <value>Which word is this a form of?</value>
@@ -9343,5 +9340,35 @@ For example: {0} ...</value>
   </data>
   <data name="DailyReview_WordNotFoundBody" xml:space="preserve">
     <value>What you wrote may be a related word of its own, so this counts neither way.</value>
+  </data>
+  <data name="DailyReview_YouWrote" xml:space="preserve">
+    <value>You wrote</value>
+  </data>
+  <data name="DailyReview_CorrectAnswer" xml:space="preserve">
+    <value>Correct</value>
+  </data>
+  <data name="DailyReview_WriteIt" xml:space="preserve">
+    <value>Write it</value>
+  </data>
+  <data name="DailyReview_YouWroteSpoken" xml:space="preserve">
+    <value>You wrote {0}.</value>
+  </data>
+  <data name="DailyReview_CorrectAnswerSpoken" xml:space="preserve">
+    <value>Correct answer: {0}.</value>
+  </data>
+  <data name="DailyReview_OneChanged" xml:space="preserve">
+    <value>One syllable is different: {1}, not {0}.</value>
+  </data>
+  <data name="DailyReview_OneMissing" xml:space="preserve">
+    <value>One syllable is missing: {0}.</value>
+  </data>
+  <data name="DailyReview_OneExtra" xml:space="preserve">
+    <value>There is one syllable too many: {0}.</value>
+  </data>
+  <data name="DailyReview_WithEnding" xml:space="preserve">
+    <value>with the ending {0}</value>
+  </data>
+  <data name="DailyReview_StageOf" xml:space="preserve">
+    <value>{0}, {1} of {2}</value>
   </data>
 </root>

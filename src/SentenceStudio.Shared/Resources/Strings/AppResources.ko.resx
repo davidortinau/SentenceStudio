@@ -8577,14 +8577,11 @@
   <data name="DailyReview_StageForms" xml:space="preserve">
     <value>활용형</value>
   </data>
-  <data name="DailyReview_WordOf" xml:space="preserve">
-    <value>{0}, 단어 {1}/{2}</value>
-  </data>
   <data name="DailyReview_AskMeaning" xml:space="preserve">
     <value>무슨 뜻이에요?</value>
   </data>
   <data name="DailyReview_AskRecall" xml:space="preserve">
-    <value>{0}(으)로 어떻게 말해요?</value>
+    <value>{0}(으)로 써 보세요.</value>
   </data>
   <data name="DailyReview_AskWord" xml:space="preserve">
     <value>어느 것일까요?</value>
@@ -8902,7 +8899,7 @@
     <value>마지막: 모든 단어를 짧게 섞어 풀기</value>
   </data>
   <data name="DailyReview_ReturningFrom" xml:space="preserve">
-    <value>{0}에 연습한 단어예요.</value>
+    <value>{0} {1}에 연습한 단어예요.</value>
   </data>
   <data name="DailyReview_AskFormOf" xml:space="preserve">
     <value>어느 단어의 활용형이에요?</value>
@@ -8915,5 +8912,35 @@
   </data>
   <data name="DailyReview_WordNotFoundBody" xml:space="preserve">
     <value>비슷하지만 다른 단어일 수 있어서 맞고 틀림을 세지 않아요.</value>
+  </data>
+  <data name="DailyReview_YouWrote" xml:space="preserve">
+    <value>내가 쓴 답</value>
+  </data>
+  <data name="DailyReview_CorrectAnswer" xml:space="preserve">
+    <value>정답</value>
+  </data>
+  <data name="DailyReview_WriteIt" xml:space="preserve">
+    <value>써 보세요</value>
+  </data>
+  <data name="DailyReview_YouWroteSpoken" xml:space="preserve">
+    <value>내가 쓴 답: {0}.</value>
+  </data>
+  <data name="DailyReview_CorrectAnswerSpoken" xml:space="preserve">
+    <value>정답: {0}.</value>
+  </data>
+  <data name="DailyReview_OneChanged" xml:space="preserve">
+    <value>한 글자가 달라요: {0} → {1}</value>
+  </data>
+  <data name="DailyReview_OneMissing" xml:space="preserve">
+    <value>한 글자가 빠졌어요: {0}</value>
+  </data>
+  <data name="DailyReview_OneExtra" xml:space="preserve">
+    <value>한 글자가 더 들어갔어요: {0}</value>
+  </data>
+  <data name="DailyReview_WithEnding" xml:space="preserve">
+    <value>어미 {0}</value>
+  </data>
+  <data name="DailyReview_StageOf" xml:space="preserve">
+    <value>{0}, {1}/{2}</value>
   </data>
 </root>

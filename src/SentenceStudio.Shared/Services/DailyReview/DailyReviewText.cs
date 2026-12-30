@@ -53,9 +53,9 @@ public sealed class DailyReviewText(Func<string, string> text)
 
     public string Stage(DailyReviewStage stage) => this["DailyReview_Stage" + stage];
 
-    /// <summary>"Returning, word 1 of 3".</summary>
-    public string Progress(DailyReviewProgress progress) =>
-        Format("DailyReview_WordOf", Stage(progress.Current), Math.Max(1, progress.Word), Math.Max(1, progress.Words));
+    /// <summary>"Returning, 1 of 3"; the one new word has no count.</summary>
+    public string Progress(DailyReviewProgress progress) => progress is { Current: DailyReviewStage.New, Words: <= 1 } ? Stage(progress.Current)
+        : Format("DailyReview_StageOf", Stage(progress.Current), Math.Max(1, progress.Word), Math.Max(1, progress.Words));
 
     public string Instruction(DailyReviewStep step, string language) => step.Kind switch
     {
@@ -82,13 +82,56 @@ public sealed class DailyReviewText(Func<string, string> text)
             : Format("DailyReview_SpotLookAlikeOnly", step.LookAlike),
         DailyReviewStepKind.Say => step.PromptMeaning,
         DailyReviewStepKind.Recall when DailyReviewRules.ParseDay(step.PickedOn) is { } day =>
-            Format("DailyReview_ReturningFrom", day.ToString("M", CultureInfo.CurrentCulture)),
+            Format("DailyReview_ReturningFrom", day.ToString("M", CultureInfo.CurrentCulture), day.ToString("dddd", CultureInfo.CurrentCulture)),
         DailyReviewStepKind.Offer => this[step.Word.Length > 0 ? "DailyReview_OfferBody" : "DailyReview_OfferBodyReturning"],
         _ => null,
     };
 
     /// <summary>Why the stem looks different.</summary>
     public string WhatChanged(DailyReviewStep step) => Format("DailyReview_Change" + step.StemClass, step.Word[..^1]);
+
+    /// <summary>
+    /// The right answer to show for a typed one. Mostly the first, but 고라요 for "to choose" is one
+    /// syllable away from 골라요, which is right too, and is nothing like 고르다.
+    /// </summary>
+    public static string Nearest(DailyReviewStep step, string input) =>
+        AnswerComparison.Of(input, step.Answers[0]).Differences <= 1 ? step.Answers[0]
+            : step.Answers.FirstOrDefault(answer => AnswerComparison.Of(input, answer).Differences == 1) ?? step.Answers[0];
+
+    /// <summary>
+    /// What was typed beside the right answer; null while it is not marked wrong, and with nothing
+    /// typed ("I don't know").
+    /// </summary>
+    public static AnswerComparison? Compare(DailyReviewStep step, DailyReviewAnswerState answer) =>
+        step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm && answer is { Verdict: DailyReviewVerdict.Wrong, Input.Length: > 0 }
+            ? AnswerComparison.Of(answer.Input, Nearest(step, answer.Input)) : null;
+
+    /// <summary>The one syllable that differs; null when more do, or when the answer is not Korean.</summary>
+    public string? Difference(AnswerComparison? compared)
+    {
+        if (compared is not { Differences: 1, FitsSquares: true })
+            return null;
+        var place = compared.Correct.IndexOf(compared.Correct.First(cell => cell.Differs));
+        var (wrote, correct) = (compared.Wrote[place].Text, compared.Correct[place].Text);
+        return wrote.Length == 0 ? Format("DailyReview_OneMissing", correct)
+            : correct.Length == 0 ? Format("DailyReview_OneExtra", wrote) : Format("DailyReview_OneChanged", wrote, correct);
+    }
+
+    /// <summary>
+    /// The rule behind a missed form. Null when the form keeps the stem as it is, and when the stem
+    /// was typed right, because the rule then explains something else than the mistake.
+    /// </summary>
+    public string? Reason(DailyReviewStep step, AnswerComparison? compared)
+    {
+        if (step is not { Kind: DailyReviewStepKind.TypeForm, StemClass: { } stemClass } || stemClass == KoreanStemClass.Regular)
+            return null;
+        var stem = step.Word[..^1];
+        if (stemClass == KoreanStemClass.RieulDrops ? step.Form != KoreanForm.If : step.Answers[0].StartsWith(stem, StringComparison.Ordinal))
+            return null;
+        // ㅂ turns into a syllable of its own past the stem (추워요), and ㄹ takes no 으 there (만들면).
+        var changes = stem.Length + (stemClass is KoreanStemClass.Bieup or KoreanStemClass.RieulDrops ? 1 : 0);
+        return compared is null || compared.Correct.Take(changes).Any(cell => cell.Differs) ? WhatChanged(step) : null;
+    }
 
     /// <summary>What to say about the answer on screen; null while there is none.</summary>
     public DailyReviewFeedback? Feedback(DailyReviewStep step, DailyReviewAnswerState answer)
