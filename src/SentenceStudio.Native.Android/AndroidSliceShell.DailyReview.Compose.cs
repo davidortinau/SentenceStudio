@@ -29,9 +29,11 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// A screen: its groups are made for the room they get. Without <see cref="Action"/> the subject holds
     /// everything, in one column. <see cref="Chapter"/>: the subject is on the theme's own colour.
+    /// <see cref="Flat"/>: every dp of the height is needed.
     /// </summary>
     private sealed record DailyReviewPage(Func<DailyReviewRoom, DailyReviewGroups> Subject,
-        Func<DailyReviewRoom, DailyReviewGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false);
+        Func<DailyReviewRoom, DailyReviewGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false,
+        bool Flat = false);
 
     private ComposableNode RenderDailyReview(AndroidVisualPalette palette)
     {
@@ -44,7 +46,8 @@ internal sealed partial class AndroidSliceShell
         var window = WindowPosture;
         var layout = NativeAdaptiveLayout.DailyReviewLayout(window, WindowFontScale);
         var split = layout == NativeDailyReviewLayout.Halves ? ContentFoldSplit() : null;
-        var types = state.Types && !_dailyReviewSwapping;
+        // A session left at a typed step says so already on its start screen.
+        var types = state is { Types: true, IsStarting: false } && !_dailyReviewSwapping;
         // A step typed on a tabletop is one column in the half that stands up.
         var two = (layout == NativeDailyReviewLayout.SideBySide || split is not null)
             && !NativeAdaptiveLayout.DailyReviewTypesAboveHinge(window, types);
@@ -62,9 +65,10 @@ internal sealed partial class AndroidSliceShell
                 : DailyReviewPane(NativeDailyReviewAccess.Subject, page.Subject, page.Buttons, place, subjectScroll,
                     (int)NativeAdaptiveLayout.DailyReviewColumnWidth);
             ComposableNode Subject(Modifier place) => DailyReviewPane(NativeDailyReviewAccess.Subject, page.Subject, [],
-                page.Chapter ? place.Background(palette.Primary) : place, subjectScroll);
+                page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8);
             ComposableNode ActionSide(Modifier place) =>
-                DailyReviewPane(NativeDailyReviewAccess.Action, page.Action!, page.Buttons, place, actionScroll);
+                DailyReviewPane(NativeDailyReviewAccess.Action, page.Action!, page.Buttons, place, actionScroll,
+                    vertical: page.Flat ? 2 : 8);
 
             if (split is { } fold)
             {
@@ -130,7 +134,7 @@ internal sealed partial class AndroidSliceShell
     /// are always there, so the field stays the same element whatever is around it.
     /// </summary>
     private static ComposableNode DailyReviewPane(string key, Func<DailyReviewRoom, DailyReviewGroups> content,
-        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null)
+        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8)
     {
         var pane = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
         {
@@ -144,9 +148,9 @@ internal sealed partial class AndroidSliceShell
                     new Column(Arrangement.SpaceBetween)
                     {
                         DailyReviewWidth(maxWidth).HeightIn(min: room.MaxHeight)
-                            .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8).TestTag(key),
+                            .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: vertical).TestTag(key),
                         DailyReviewGroup(groups.Top),
-                        DailyReviewGroup(groups.Middle, 8),
+                        DailyReviewGroup(groups.Middle, vertical),
                         DailyReviewGroup(groups.Bottom),
                     },
                 };

@@ -91,11 +91,16 @@ public sealed class AndroidDailyReviewContractTests
     [Fact]
     public void AMissedAnswerStandsOverTheRightOne_AndSquaresAreMarkedByTheirLineToo()
     {
-        var answered = SourceSlice.Between(Source(Typed), "private List<ComposableNode> DailyReviewAnswered(", "private ComposableNode DailyReviewTypingLine(");
-        var rows = new[] { "\"DailyReview_YouWrote\", Wrote(wanted, width)", "\"DailyReview_CorrectAnswer\", Correct(wanted, width)", "\"DailyReview_WriteIt\"" }
+        var answered = SourceSlice.Between(Source(Typed), "private List<ComposableNode> DailyReviewAnswered(", "private List<ComposableNode> DailyReviewFlatAnswer(");
+        var rows = new[] { "\"DailyReview_YouWrote\", SquaresOrLine(id + \".wrote\"", "\"DailyReview_CorrectAnswer\", SquaresOrLine(id + \".correct\"", "\"DailyReview_WriteIt\"" }
             .Select(row => answered.IndexOf(row, StringComparison.Ordinal)).ToArray();
         Assert.All(rows, position => Assert.True(position >= 0));
         Assert.Equal(rows.Order().ToArray(), rows);
+        // On a phone on its side the same two stand beside each other over the field, whose place the keyboard never changes.
+        var flat = SourceSlice.Between(Source(Typed), "private List<ComposableNode> DailyReviewFlatAnswer(", "private ComposableNode DailyReviewTypingLine(");
+        Assert.True(flat.IndexOf("id + \".wrote\"", StringComparison.Ordinal) is > 0 and var wrote
+            && wrote < flat.IndexOf("id + \".correct\"", StringComparison.Ordinal));
+        Assert.Contains("NativeAdaptiveLayout.DailyReviewIsShort(WindowHeightDp, WindowFontScale)", Source(Typed));
         var squares = Source(Squares);
         Assert.Contains("dashed: marked && !filled && (tone == SquareTone.Wrong || cell.Text.Length == 0)", squares);
         // A row is one element that says the whole word; squares are never read one by one.
@@ -109,6 +114,8 @@ public sealed class AndroidDailyReviewContractTests
         var chapters = Source(Chapters);
         Assert.Contains("palette.Primary", SourceSlice.Between(chapters, "private static ComposableNode DailyReviewChapterColumn(", "private ComposableNode DailyReviewChapterButton("));
         Assert.Contains("palette.OnPrimary", SourceSlice.Between(chapters, "private ComposableNode DailyReviewMessage(", "// ---- Start"));
+        // Left at a typed step, the start screen is still drawn whole on both sides of a tabletop's hinge.
+        Assert.Contains("var types = state is { Types: true, IsStarting: false } && !_dailyReviewSwapping;", Source(Layout));
         // The start screen names no word: that would answer its first question.
         var start = SourceSlice.Between(chapters, "private DailyReviewPage DailyReviewStartPage(", "private ComposableNode DailyReviewAfter(");
         Assert.DoesNotContain("Candidates", start);
