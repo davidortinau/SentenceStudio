@@ -117,9 +117,9 @@ public sealed record DailyReviewCandidate(string WordId, string Target, string M
 
 public enum DailyReviewOutcomeKind { NewPick, ExtraVisit, NextVisit, LastVisit, Done }
 
-/// <summary>What became of a word in this session, for the finish screen.</summary>
+/// <summary>What became of a word in this session, for the finish screen; <see cref="MissedBefore"/> when its last visit had a miss.</summary>
 public sealed record DailyReviewOutcome(
-    string WordId, string Target, string Meaning, DailyReviewOutcomeKind Kind, string? NextVisitOn);
+    string WordId, string Target, string Meaning, DailyReviewOutcomeKind Kind, string? NextVisitOn, bool MissedBefore = false);
 
 public sealed record DailyReviewMissed(string WordId, DailyReviewStepKind Step);
 

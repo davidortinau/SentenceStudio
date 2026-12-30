@@ -388,11 +388,11 @@ public sealed class DailyReviewSession
             : DailyReviewSteps.Mix(_material, State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
                 .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix, MissedForms());
 
-    /// <summary>The first form of each word typed wrong in this session, or not known.</summary>
+    /// <summary>A form of each word typed wrong in this session, or not known: the first whose stem changes, else the first.</summary>
     private Dictionary<string, DailyReviewStep> MissedForms() =>
         State.Given.Where(given => given is { Kind: DailyReviewStepKind.TypeForm, Verdict: DailyReviewVerdict.Wrong })
             .Select(given => State.Steps.FirstOrDefault(step => step.Id == given.StepId)).OfType<DailyReviewStep>()
-            .DistinctBy(step => step.WordId).ToDictionary(step => step.WordId, StringComparer.Ordinal);
+            .OrderBy(step => step.Answers[0].StartsWith(step.Word[..^1], StringComparison.Ordinal)).DistinctBy(step => step.WordId).ToDictionary(step => step.WordId, StringComparer.Ordinal);
 
     private DailyReviewWordInfo? Word(string? wordId) => wordId is null ? null
         : _material.Returning.Concat(_material.Candidates).FirstOrDefault(word => word.WordId == wordId);
@@ -404,7 +404,7 @@ public sealed class DailyReviewSession
             return null;
         DailyReviewWord row;
         DailyReviewOutcomeKind kind;
-        var visited = false;
+        var (visited, missedBefore) = (false, false);
         if (step.Stage == DailyReviewStage.New)
         {
             row = DailyReviewRules.Pick(State.UserId, step.WordId, State.Language,
@@ -417,6 +417,7 @@ public sealed class DailyReviewSession
             if (Word(step.WordId)?.Row is not { } stored || State.Outcomes.Any(outcome => outcome.WordId == step.WordId))
                 return null;
             row = Copy(stored);
+            missedBefore = stored.MissedStep is { Length: > 0 };
             // Visited already, in this session on another device: the word has had its visit of the day.
             visited = !DailyReviewRules.IsDue(stored, _material.Day);
             if (!visited)
@@ -429,7 +430,7 @@ public sealed class DailyReviewSession
         State = State with
         {
             Outcomes = State.Outcomes.Add(new(step.WordId, step.Word is { Length: > 0 } && Word(step.WordId) is { } word ? word.Target : step.Word,
-                step.Meaning, kind, row.CompletedAt is null ? row.NextVisitOn : null)),
+                step.Meaning, kind, row.CompletedAt is null ? row.NextVisitOn : null, missedBefore)),
         };
         return visited ? null : row;
     }

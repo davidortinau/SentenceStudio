@@ -25,6 +25,7 @@ public sealed class NativeDailyReviewPresenterTests
         Assert.Equal(NativePhase.Ready, (await fixture.Auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password")).Phase);
         var presenter = ActivatorUtilities.CreateInstance<NativeDailyReviewPresenter>(fixture.Provider,
             _store, _help, _speech, _player, _microphone, new PlanDateContext(TimeZoneInfo.Utc, () => new DateTime(2030, 3, 10, 15, 0, 0, DateTimeKind.Utc)));
+        presenter.Text = new(key => key);
         await presenter.OpenAsync(new(route, A, new(2026, 9, 28), null, [], null, [], false, null,
             NativeActivityCatalog.ForRoute(route)!.TimerType, QuickPass: quick));
         return (fixture, presenter);
@@ -98,7 +99,7 @@ public sealed class NativeDailyReviewPresenterTests
             var finish = presenter.State.Finish!;
             Assert.Equal("듣다", finish.Words.Single().Word);
             Assert.Equal(used ? written : finish.Feedback, presenter.State.Note);
-            Assert.Equal(used ? written : null, _store.Saved[^1].State.Note);
+            await WaitAsync(presenter, _ => _store.Saved[^1].State.Note == (used ? written : null));
         }
     }
 
@@ -196,6 +197,9 @@ public sealed class NativeDailyReviewPresenterTests
             _player.RaiseEnded();
             await WaitAsync(presenter, state => state.Sound == NativeDailyReviewSound.Mine);
             Assert.Equal(NativeDailyReviewSound.None, (await presenter.PlayBothAsync()).Sound);
+            _speech.Status = NativeSpeechClipStatus.Offline;
+            Assert.Equal(NativeDailyReviewSound.Mine, (await presenter.PlayBothAsync()).Sound);
+            _speech.Status = NativeSpeechClipStatus.Ready;
 
             Assert.False((await presenter.NextAsync()).HasRecording);
             Assert.DoesNotContain(_store.Saved, save => save.Answer?.Step == "Say");

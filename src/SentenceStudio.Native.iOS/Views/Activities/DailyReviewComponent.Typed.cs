@@ -13,6 +13,9 @@ internal sealed partial class DailyReviewComponent
 {
     private const double SubjectShare = 0.39;
     private const double PaneInset = 16;
+    /// <summary>From this text size a word and what is said of it go over each other, not beside.</summary>
+    private static bool Stacks(AppStyle style) => style.TextScale > 1.3;
+
     private const double LabelSize = 17;
     private const double ShortPane = 400;
     private const double SyllablesOnALine = 6.5;
@@ -28,11 +31,12 @@ internal sealed partial class DailyReviewComponent
         var buttons = Buttons(state, step, _text.Feedback(step, state.Answer), style);
         // One column over the keyboard: the rows, the line, the reason and Check all have to stay in view,
         // and a sentence needs the lines once it is begun.
-        var tight = !two && (state.Answer.MustRetype || step.Kind == DailyReviewStepKind.Sentence && state.Types && state.Answer.Draft.Length > 0) && _room.TryGetValue(NativeDailyReviewAccess.Subject, out var room) && room.Height < ShortPane * style.TextScale;
+        var tight = !two && (state.Answer.MustRetype || step.Kind == DailyReviewStepKind.Sentence && state.Types && state.Answer.Draft.Length > 0
+            || Stacks(style) && state.Types) && _room.TryGetValue(NativeDailyReviewAccess.Subject, out var room) && room.Height < ShortPane * style.TextScale;
         List<Element> top = [Progress(state, style, bare: tight)];
         top.InsertRange(0, Notices(state, style));
         var asked = Asked(state, step, two, tight, style);
-        var explained = Explained(state, step, two, style);
+        var explained = Explained(state, step, two, tight, style);
         if (two)
             return Panes(
                 Spread(NativeDailyReviewAccess.Subject, top, asked, explained, [], style),
@@ -126,7 +130,7 @@ internal sealed partial class DailyReviewComponent
             lines.RemoveAt(1);
         if ((!tight || sentence) && form && (sentence ? step.Meaning : _text.Hint(step)) is { Length: > 0 } hint)
             lines.Add(style.Sized(NativeDailyReviewAccess.Hint, hint, LabelSize * style.TextScale, color: AppColors.Secondary));
-        Element text = tight && style.TextScale <= 1.3 ? new HStack(NativeDailyReviewAccess.Prompt + ".lines") { Spacing = 8, Children = [.. lines] }
+        Element text = tight && !Stacks(style) ? new HStack(NativeDailyReviewAccess.Prompt + ".lines") { Spacing = 8, Children = [.. lines] }
             : new VStack(NativeDailyReviewAccess.Prompt + ".lines") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [.. lines] };
         if (state.Audible is not { } audible)
             return [text];
@@ -141,7 +145,7 @@ internal sealed partial class DailyReviewComponent
     }
 
     /// <summary>What the learner can take from the answer: where it differs, the rule when that is the reason, or that it is right.</summary>
-    private List<Element> Explained(NativeDailyReviewState state, DailyReviewStep step, bool two, AppStyle style)
+    private List<Element> Explained(NativeDailyReviewState state, DailyReviewStep step, bool two, bool tight, AppStyle style)
     {
         var size = (two ? 20 : 18) * style.TextScale;
         if (step.Kind == DailyReviewStepKind.Sentence)
@@ -167,9 +171,11 @@ internal sealed partial class DailyReviewComponent
             return lines;
         }
         var compared = DailyReviewText.Compare(step, state.Answer);
-        if (_text.Difference(compared) is { } difference)
+        var why = _text.Reason(step, compared);
+        // Short of room the rule goes before what the marked squares show already.
+        if (_text.Difference(compared) is { } difference && (!tight || why is null))
             lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".title", difference, size, 600));
-        if (_text.Reason(step, compared) is { } reason)
+        if (why is { } reason)
             lines.Add(style.Sized(NativeDailyReviewAccess.Feedback + ".body", reason, size));
         return lines;
     }
@@ -245,7 +251,7 @@ internal sealed partial class DailyReviewComponent
         var correct = DailyReviewText.Nearest(step, answer.Input);
         var right = compared?.Correct ?? [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))];
         var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(correct);
-        var stacked = style.TextScale > 1.3;
+        var stacked = Stacks(style);
         var labelWidth = stacked ? 0 : 84;
         var room = width - labelWidth - (stacked ? 0 : LayoutMetrics.ItemGap);
         // Two rows and the line under them stay in view over the keyboard, down to the smallest square.
