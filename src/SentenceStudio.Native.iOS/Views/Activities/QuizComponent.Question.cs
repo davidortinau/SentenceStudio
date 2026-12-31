@@ -60,14 +60,14 @@ internal sealed partial class QuizComponent
         var lines = new List<Element>();
         var typed = state.Mode == "Text";
         var width = _screen.SubjectWidth(style);
-        if (state.TurnId is { } turn && prompt is { PhotoRequested: true, Photo: { Bytes.Length: > 0 } photo } && !tight)
+        if (state.TurnId is { } turn && prompt is { PhotoRequested: true, Photo: { Bytes.Length: > 0 } photo } && !(tight && IsAnswered(state)))
         {
             lines.Add(new ActionButton("native.quiz.photo.thumbnail")
             {
                 Style = "plain",
                 IsEnabled = !controller.IsBusy && prompt.ShowPhoto,
                 Action = controller.OpenQuizPhoto,
-                Children = [new ByteImage("native.quiz.photo.image") { Data = photo.Bytes, ContentMode = "fit", Height = two ? 180 : 120, Label = Text(prompt.PhotoAccessibilityKey) }],
+                Children = [new ByteImage("native.quiz.photo.image") { Data = photo.Bytes, ContentMode = "fit", Height = tight ? 64 : two ? 180 : 120, Label = Text(prompt.PhotoAccessibilityKey) }],
             });
             controller.QuizPhotoShown(turn);
         }
@@ -85,6 +85,9 @@ internal sealed partial class QuizComponent
                     .. tight ? [] : new Element[] { style.Sized("native.quiz.play-prompt.label", _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600) },
                 ],
             }.Frame(maxWidth: double.PositiveInfinity));
+        // Over the keyboard the picture is small, beside the word.
+        if (tight && lines.Count == 2)
+            lines = [new HStack("native.quiz.photo.row") { Spacing = LayoutMetrics.ItemGap, Children = [.. lines] }];
         if (typed && !IsAnswered(state))
             lines.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 22 : 18) * (tight ? Math.Min(style.TextScale, 1.3) : style.TextScale)));
         if (tight && IsAnswered(state))
