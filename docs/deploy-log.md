@@ -56,3 +56,4 @@ passed and the line could not be written (this file cannot be written, the disk 
 - 2026-12-20 21:49 UTC (3:49 PM CST Dec 20) `0429180ac6298d4f7c58a3f53f1c0164dd157e05` Conversations kept before sync reach the server; scene photo IDs in one form (API revision `api--0000058`)
 - 2026-12-21 14:57 UTC (8:57 AM CST Dec 21) `ee79404df286dda0d3a73f9a0ddfc2b082045018` Merge remote-tracking branch 'origin/main' into prod-diagnostics-proposal (API revision `api--0000059`)
 - 2026-12-28 02:24 UTC (8:24 PM CST Dec 27) `d7327ac1cfd143c599c159cd038947535134da4b` Merge pull request #922 from davidortinau/shadowing-section-loop (API revision `api--0000060`)
+- 2026-12-31 02:07 UTC (8:07 PM CST Dec 30) `418f70377f054437957b0d45e9211b2b2676ce73` Docs: the graders' new fields and the model check (API revision `api--0000061`)

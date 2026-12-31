@@ -82,3 +82,4 @@ install after `scripts/ios-phone.sh` began to write it.
 - 2026-12-23 04:00 UTC (10:00 PM CST Dec 22) `12626fb3eafba05aeacca0d0213835f389cfda60` Guided card: the skill row opens the skill's details in the card's sheet (phone `Duotopia`)
 - 2026-12-26 22:55 UTC (4:55 PM CST Dec 26) `057c5b2b05f530c79dfb5ecbd5b830026e04f79b` Shadowing: section practice and loop on the native iOS app (phone `Duotopia`, NativeAOT)
 - 2026-12-28 02:28 UTC (8:28 PM CST Dec 27) `d7327ac1cfd143c599c159cd038947535134da4b` Merge pull request #922 from davidortinau/shadowing-section-loop (phone `Duotopia`)
+- 2026-12-31 02:20 UTC (8:20 PM CST Dec 30) `418f70377f054437957b0d45e9211b2b2676ce73` Docs: the graders' new fields and the model check (phone `Duotopia`)
