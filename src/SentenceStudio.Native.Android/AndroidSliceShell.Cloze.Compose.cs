@@ -254,10 +254,9 @@ internal sealed partial class AndroidSliceShell
                     : flat ? FlatAnswer(NativeClozeAccess.Answer, ClozeMissed(state), room, buttons, oneButton: state.MustRetype, dp => ClozeLine(state, dp, palette), palette)
                     : ClozeTyped(state, room, two, palette), []), flat ? [] : buttons, Flat: flat, Steady: !typed);
         }
-        // The choices stand on the buttons, and what is said of the answer fills the space over them.
+        // The choices stand on the buttons, and what is said of the answer has the space over them.
         if (!typed)
-            return new(room => new([.. Top(tight: false), .. ClozeAbout(state, two, tight: false, palette)],
-                ClozeExplained(state, verdict, two, tight: false, palette), ClozeChoices(state, verdict, room, two, palette)), null, buttons);
+            return new(room => new([.. Top(tight: false), .. ClozeAbout(state, two, tight: false, palette), SteadyExplained(ClozeExplained(state, verdict, two, tight: false, palette))], [], ClozeChoices(state, verdict, room, two, palette)), null, buttons);
         return new(room =>
         {
             // Over the keyboard the sentence, the rows, the line and Check all have to stay in view.

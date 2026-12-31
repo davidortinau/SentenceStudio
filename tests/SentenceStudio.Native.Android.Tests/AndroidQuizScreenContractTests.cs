@@ -65,7 +65,9 @@ public sealed class AndroidQuizScreenContractTests
         Assert.Matches(@"if \(state\.AnswerWasCorrect is not \{ \} right\)\s+return null;", verdict);
         Assert.Contains("state.CompleteForm", verdict);
         Assert.Contains("state.Example", verdict);
-        Assert.Contains("if (verdict is null)\n            return [];", SourceSlice.Between(Question, "private List<ComposableNode> QuizExplained(", "FeedbackMnemonicText"));
+        // Before that, only the sentence the learner opened is there.
+        Assert.Contains("if (verdict is null)\n            return state.Phase == NativePhase.Ready && prompt.IsTargetLanguagePrompt ? QuizSampleSentences(state, two, palette) : [];",
+            SourceSlice.Between(Question, "private List<ComposableNode> QuizExplained(", "FeedbackMnemonicText"));
     }
 
     // "How well you know this word" takes the answer's place, and shows no answer.
@@ -135,6 +137,15 @@ public sealed class AndroidQuizScreenContractTests
     [Fact]
     public void TheMixedUpWordIsNamed() =>
         Assert.Contains("if (verdict is { Caption: { } caption, Detail: { } detail })\n", Question);
+
+    // Opened before the answer or shown for a right one, the word in a sentence is one piece in one place.
+    [Fact]
+    public void AnOpenedSentenceStaysAsItIsWhenTheAnswerIsRight()
+    {
+        Assert.Equal(3, Question.Split("QuizInASentence(").Length - 1);
+        Assert.Contains("if (verdict.IsRight && state is { SentenceHintsExpanded: true, SentenceHints.IsDefaultOrEmpty: false })\n            said = QuizInASentence(", Question);
+        Assert.Contains("return two ? [.. lines, .. said] : [.. said, .. lines];", Question);
+    }
 
     // Over a list stands a band with its name, not one more meaning.
     [Fact]

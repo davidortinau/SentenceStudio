@@ -65,6 +65,21 @@ internal sealed partial class AndroidSliceShell
         return new Box { Modifier.FillMaxWidth().HeightIn(min: (float)(size * 2.75)), title };
     }
 
+    /// <summary>
+    /// What is said of an answer, between the question and the choices in one column. Its caption and a line
+    /// have their place before it comes, so the choices stay where they are when large text fills the page.
+    /// </summary>
+    private ComposableNode SteadyExplained(List<ComposableNode> said)
+    {
+        var group = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().Padding(top: 8, bottom: 8).HeightIn(min: (float)(ActivityDp(ActivityLabelSize) * 1.25 + 12 + ActivityDp(20) * 2)),
+        };
+        foreach (var line in said)
+            group.Add(line);
+        return group;
+    }
+
     /// <summary>What a chapter is called, small at its top.</summary>
     private List<ComposableNode> ActivityChapterLabel(string tag, string label, AndroidVisualPalette palette) =>
         [ActivitySized(tag, label, ActivityLabelSize, palette.OnPrimary, FontWeight.SemiBold)];
