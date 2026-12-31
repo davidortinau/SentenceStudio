@@ -29,6 +29,7 @@ public sealed class ClozeRoundPageTests
 
         cloze.Texts("span", "cloze-blank").Should().Equal("산");
         cloze.Attribute("cloze-sentence", "aria-label").Should().Be("blank 넓어요.");
+        cloze.Page().Should().Contain("Go Back", "the header's way back is an icon with a name");
         cloze.Has("cloze-hear").Should().BeFalse("hearing it would give the word away");
         cloze.Has("cloze-next").Should().BeFalse("only an answered sentence is gone on from");
     }

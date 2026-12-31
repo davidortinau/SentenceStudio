@@ -1,5 +1,6 @@
 @* Reusable page header. On mobile: sticky navbar with hamburger/back + title + toolbar actions.
    On desktop: inline header row with title + action buttons. *@
+@inject BlazorLocalizationService Localize
 
 <div class="page-header">
     <div class="page-header-inner d-flex justify-content-between align-items-center">
@@ -7,8 +8,8 @@
             @* Mobile: hamburger or back chevron *@
             @if (ShowBack)
             {
-                <button class="btn btn-sm btn-icon text-primary-ss p-1 d-md-none" @onclick="OnBack">
-                    <i class="bi bi-chevron-left" style="font-size: 1.25rem;"></i>
+                <button class="btn btn-sm btn-icon text-primary-ss p-1 d-md-none" aria-label="@Localize["Common_GoBack"]" @onclick="OnBack">
+                    <i class="bi bi-chevron-left" style="font-size: 1.25rem;" aria-hidden="true"></i>
                 </button>
             }
             else if (ShowHamburger)
@@ -21,8 +22,8 @@
             @* Desktop: back chevron only (no hamburger needed) *@
             @if (ShowBack)
             {
-                <button class="btn btn-sm btn-icon text-primary-ss p-1 d-none d-md-inline-flex" @onclick="OnBack">
-                    <i class="bi bi-chevron-left" style="font-size: 1.25rem;"></i>
+                <button class="btn btn-sm btn-icon text-primary-ss p-1 d-none d-md-inline-flex" aria-label="@Localize["Common_GoBack"]" @onclick="OnBack">
+                    <i class="bi bi-chevron-left" style="font-size: 1.25rem;" aria-hidden="true"></i>
                 </button>
             }
             <h1 class="ss-title1 mb-0 text-truncate">@Title</h1>
