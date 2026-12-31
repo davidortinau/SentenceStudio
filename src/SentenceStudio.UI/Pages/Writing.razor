@@ -116,8 +116,9 @@
     private string userInput = "";
     private SentenceMeaning? meaning;
     private (string Key, ToastType Kind)? notice;
-    // The line takes the keyboard again after a sentence that could not be graded.
-    private int failures;
+    // The line takes the keyboard again when this changes: after a sentence that could not be graded, and when the
+    // meaning takes the place of the button that asked for it.
+    private int lineFocus;
 
     private readonly List<WrittenSentence> written = [];
     private List<VocabularyWord> vocabBlocks = new();
@@ -171,7 +172,7 @@
         <div class="practice-middle">
             <div class="practice-label" aria-hidden="true">@asked</div>
             <TypingLine FormId="writing-form" InputId="writing-input" DescribedBy="writing-instruction" Label="@asked" Language="@LanguageTag" Wraps="true"
-                        Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="GradeMe" ReadOnly="isGrading" FocusKey="@($"{turn}|{failures}")" />
+                        Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="GradeMe" ReadOnly="isGrading" FocusKey="@($"{turn}|{lineFocus}")" />
             @if (meaning is { } said)
             {
                 <div class="mt-3" data-testid="writing-meaning">
@@ -409,7 +410,7 @@
             if (grade is null)
             {
                 notice = ("Writing_GradeFailed", ToastType.Error);
-                failures++;
+                lineFocus++;
                 return;
             }
 
@@ -511,7 +512,10 @@
             isTranslating = false;
         }
         if (lookup is not null && IsCurrent())
+        {
             meaning = new(lookup.Translation.Trim(), lookup.Origin == VocabularyLookupOrigin.OwnedNativeTerm);
+            lineFocus++;
+        }
         else if (lookup is null && IsCurrent())
             notice = ("Writing_TranslateFailed", ToastType.Error);
 
