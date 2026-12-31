@@ -31,7 +31,7 @@ public sealed class LookupHistoryPageTests
         await SetInputAsync(fixture, page, "  바다가   파래요 ");
         await fixture.Renderer.InvokeAsync(page, "TranslateInput");
 
-        fixture.Toasts.Should().Contain(t => t.Text == "the sea is blue" && t.Type == ToastType.Info);
+        Meaning(page).Should().Be("the sea is blue");
         var lookup = (await fixture.RowsAsync<VocabularyLookup>()).Should().ContainSingle(
             "a repeat of the same text updates its one row").Subject;
         lookup.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
@@ -71,7 +71,7 @@ public sealed class LookupHistoryPageTests
 
         await fixture.Renderer.InvokeAsync(page, "TranslateInput");
 
-        fixture.Toasts.Should().Contain(t => t.Text == "an apple" && t.Type == ToastType.Info);
+        Meaning(page).Should().Be("an apple");
         (await fixture.RowsAsync<VocabularyLookup>()).Should().BeEmpty(
             "the prompt translates into English, this learner's target language: the sides are unknown");
     }
@@ -117,7 +117,7 @@ public sealed class LookupHistoryPageTests
 
         await fixture.Renderer.InvokeAsync(page, "TranslateInput");
 
-        fixture.Toasts.Should().Contain(t => t.Text == "the sea" && t.Type == ToastType.Info);
+        Meaning(page).Should().Be("the sea");
         fixture.Toasts.Should().NotContain(t => t.Type == ToastType.Error);
         Members.Get<bool>(page, "isTranslating").Should().BeFalse();
         fixture.Renderer.Unhandled.Should().BeEmpty();
@@ -257,17 +257,23 @@ public sealed class LookupHistoryPageTests
     private static Task<ActivityPageFixture> CreateAsync() =>
         ActivityPageFixture.CreateAsync(services =>
         {
-            ActivityPageFixture.WithLearnerScope(services);
+            OpenActivity.Services(services);
             services.AddSingleton<IPlanDateContext>(new UtcDateContext());
         });
 
     private static async Task<WritingPage> OpenWritingAsync(ActivityPageFixture fixture)
     {
         var (_, page) = await fixture.Renderer.RenderAsync<WritingPage>();
+        // A line to write on, as with words to use; the tests look things up that no word of the learner's is.
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "phase", Enum.Parse(page.GetType().GetNestedType("Phase", System.Reflection.BindingFlags.NonPublic)!, "Write")));
         Members.Get<string>(page, "_owner").Should().Be(ActivityPageFixture.OwnerA);
         fixture.Toasts.Clear();
         return page;
     }
+
+    /// <summary>What the page says the sentence means.</summary>
+    private static string? Meaning(WritingPage page) =>
+        Members.Get<object?>(page, "meaning") is { } meaning ? Members.Get<string>(meaning, "Text") : null;
 
     private static async Task<ReadingPage> OpenReadingAsync(ActivityPageFixture fixture, LearningResource? resource)
     {

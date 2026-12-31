@@ -34,7 +34,7 @@ public sealed class NativeLookupHistoryTests
         writing.SetDraft("새 문장");
         var state = await writing.TranslateAsync();
 
-        Assert.Equal("translated: 새 문장", Assert.Single(state.Notices).Argument);
+        Assert.Equal("translated: 새 문장", state.Meaning?.Text);
         var lookup = Assert.Single(await LookupsAsync(fixture));
         Assert.Equal(NativeSliceFixture.UserA, lookup.UserProfileId);
         Assert.Equal("새 문장", lookup.Text);
@@ -68,7 +68,7 @@ public sealed class NativeLookupHistoryTests
         writing.SetDraft("사과");
         var state = await writing.TranslateAsync();
 
-        Assert.Equal("an apple", Assert.Single(state.Notices).Argument);
+        Assert.Equal("an apple", state.Meaning?.Text);
         Assert.Empty(await LookupsAsync(fixture));
 
         // The learner's own word still has known sides.

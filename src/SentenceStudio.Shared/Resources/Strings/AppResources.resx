@@ -769,10 +769,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Next</value>
     <comment>Common: next button</comment>
   </data>
-  <data name="Common_Previous" xml:space="preserve">
-    <value>Previous</value>
-    <comment>Common: previous button</comment>
-  </data>
   <data name="Common_Save" xml:space="preserve">
     <value>Save</value>
     <comment>Common: save button</comment>
@@ -1232,10 +1228,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Collapse sidebar</value>
     <comment>MainLayout: collapse sidebar tooltip</comment>
   </data>
-  <data name="Common_SessionComplete" xml:space="preserve">
-    <value>Session Complete!</value>
-    <comment>Shared across all activity summaries</comment>
-  </data>
   <data name="Common_Correct" xml:space="preserve">
     <value>Correct</value>
     <comment>Success label</comment>
@@ -1248,25 +1240,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Accuracy</value>
     <comment>Accuracy metric label</comment>
   </data>
-  <data name="Common_ContinuePractice" xml:space="preserve">
-    <value>Continue Practice</value>
-    <comment>Resume button</comment>
-  </data>
   <data name="Common_PlayAgain" xml:space="preserve">
     <value>Play Again</value>
     <comment>Restart button</comment>
-  </data>
-  <data name="Common_Graded" xml:space="preserve">
-    <value>Graded</value>
-    <comment>Graded count label</comment>
-  </data>
-  <data name="Common_AvgAccuracy" xml:space="preserve">
-    <value>Avg Accuracy</value>
-    <comment>Average accuracy label</comment>
-  </data>
-  <data name="Common_AvgFluency" xml:space="preserve">
-    <value>Avg Fluency</value>
-    <comment>Average fluency label</comment>
   </data>
   <data name="Common_Suggested" xml:space="preserve">
     <value>Suggested:</value>
@@ -1283,38 +1259,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Writing_LoadingVocab" xml:space="preserve">
     <value>Loading vocabulary...</value>
     <comment>Loading spinner</comment>
-  </data>
-  <data name="Writing_ChooseVocab" xml:space="preserve">
-    <value>Choose vocabulary to use:</value>
-    <comment>Vocab blocks label</comment>
-  </data>
-  <data name="Writing_WriteSentence" xml:space="preserve">
-    <value>Write a sentence using the vocabulary...</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="Writing_Grade" xml:space="preserve">
-    <value>Grade</value>
-    <comment>Submit button</comment>
-  </data>
-  <data name="Writing_SentencesWritten" xml:space="preserve">
-    <value>{0} sentence(s) written</value>
-    <comment>Progress counter</comment>
-  </data>
-  <data name="Writing_EndSession" xml:space="preserve">
-    <value>End Session</value>
-    <comment>Finish button</comment>
-  </data>
-  <data name="Writing_ShowDetails" xml:space="preserve">
-    <value>Show details</value>
-    <comment>Expand details button</comment>
-  </data>
-  <data name="Writing_Fluency" xml:space="preserve">
-    <value>Fluency</value>
-    <comment>Fluency label</comment>
-  </data>
-  <data name="Writing_Notes" xml:space="preserve">
-    <value>Notes:</value>
-    <comment>Grammar notes prefix</comment>
   </data>
   <data name="Writing_NoMoreVocab" xml:space="preserve">
     <value>These are all the words for this activity.</value>
@@ -1340,29 +1284,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Error grading your sentence. Please try again.</value>
     <comment>Grading error</comment>
   </data>
-  <data name="Writing_GradedAccuracy" xml:space="preserve">
-    <value>Graded! Accuracy: {0}%</value>
-    <comment>{0} = accuracy percent</comment>
-  </data>
-  <data name="Writing_ProbeConfirmed" xml:space="preserve">
-    <value>Confirmed! This one is solid.</value>
-    <comment>Familiar word verification passed</comment>
-  </data>
-  <data name="Writing_ProbeTricky" xml:space="preserve">
-    <value>This one is tricky in context. A few more reps will help.</value>
-    <comment>Familiar word verification missed</comment>
-  </data>
   <data name="Writing_TranslateFailed" xml:space="preserve">
     <value>Translation failed.</value>
     <comment>Translate helper error</comment>
-  </data>
-  <data name="Writing_Translate" xml:space="preserve">
-    <value>Translate</value>
-    <comment>Translate helper button label</comment>
-  </data>
-  <data name="Writing_Shuffle" xml:space="preserve">
-    <value>Shuffle vocabulary</value>
-    <comment>Shuffle button label</comment>
   </data>
   <data name="Writing_DismissNotices" xml:space="preserve">
     <value>Dismiss</value>
@@ -1372,45 +1296,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Loading sentences...</value>
     <comment>Loading spinner</comment>
   </data>
-  <data name="Translation_TranslateTo" xml:space="preserve">
-    <value>Translate to {0}...</value>
-    <comment>Input placeholder with target language</comment>
-  </data>
-  <data name="Translation_Blocks" xml:space="preserve">
-    <value>Blocks</value>
-    <comment>Toggle to vocab blocks mode</comment>
-  </data>
-  <data name="Translation_Type" xml:space="preserve">
-    <value>Type</value>
-    <comment>Toggle to text mode</comment>
-  </data>
-  <data name="Translation_Grade" xml:space="preserve">
-    <value>Grade</value>
-    <comment>Submit button</comment>
-  </data>
   <data name="Translation_NoSentences" xml:space="preserve">
     <value>No sentences available.</value>
     <comment>Empty state</comment>
-  </data>
-  <data name="Translation_Repeat" xml:space="preserve">
-    <value>Repeat</value>
-    <comment>Translate summary: practice the same five sentences again</comment>
-  </data>
-  <data name="Translation_GetFreshSentences" xml:space="preserve">
-    <value>Get fresh sentences</value>
-    <comment>Translate summary: load a new set of sentences</comment>
-  </data>
-  <data name="Translation_Intro_Title" xml:space="preserve">
-    <value>Ready to translate</value>
-    <comment>Intro card header</comment>
-  </data>
-  <data name="Translation_Intro_Vocabulary" xml:space="preserve">
-    <value>Vocabulary in this round</value>
-    <comment>Intro card vocab section</comment>
-  </data>
-  <data name="Translation_Intro_GrammarFocus" xml:space="preserve">
-    <value>Grammar focus</value>
-    <comment>Intro card grammar section</comment>
   </data>
   <data name="Translation_Intro_Resource" xml:space="preserve">
     <value>From</value>
@@ -1424,17 +1312,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>No sentences returned from the translation service.</value>
     <comment>Notice when generation returns nothing</comment>
   </data>
-  <data name="Translation_GradedAccuracy" xml:space="preserve">
-    <value>Graded! Accuracy: {0}%</value>
-    <comment>Notice after grading (arg0 = accuracy percent)</comment>
-  </data>
   <data name="Translation_GradeFailed" xml:space="preserve">
     <value>Error grading your translation. Please try again.</value>
     <comment>Notice when AI grading fails</comment>
-  </data>
-  <data name="Translation_SaveToWords" xml:space="preserve">
-    <value>Save to words</value>
-    <comment>Button under the graded Translate feedback: saves the sentence as an example sentence of its words</comment>
   </data>
   <data name="Translation_SavedToWords" xml:space="preserve">
     <value>Saved to words</value>
@@ -1448,30 +1328,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Your translation was graded, but the result could not be saved.</value>
     <comment>Notice when the graded result could not be recorded</comment>
   </data>
-  <data name="WordAssoc_RoundComplete" xml:space="preserve">
-    <value>Round Complete!</value>
-    <comment>Summary header</comment>
-  </data>
-  <data name="WordAssoc_Related" xml:space="preserve">
-    <value>Related</value>
-    <comment>Related clues label</comment>
-  </data>
-  <data name="WordAssoc_NotRelated" xml:space="preserve">
-    <value>Not Related</value>
-    <comment>Unrelated clues label</comment>
-  </data>
-  <data name="WordAssoc_Score" xml:space="preserve">
-    <value>Score</value>
-    <comment>Score label</comment>
-  </data>
-  <data name="WordAssoc_NewAllTimeHigh" xml:space="preserve">
-    <value>NEW ALL-TIME HIGH SCORE!</value>
-    <comment>High score alert</comment>
-  </data>
-  <data name="WordAssoc_BestWeek" xml:space="preserve">
-    <value>Best score this week!</value>
-    <comment>Weekly high alert</comment>
-  </data>
   <data name="WordAssoc_LoadingVocab" xml:space="preserve">
     <value>Loading vocabulary...</value>
     <comment>Loading spinner</comment>
@@ -1479,38 +1335,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="WordAssoc_Word" xml:space="preserve">
     <value>Word {0} of {1}</value>
     <comment>Progress counter</comment>
-  </data>
-  <data name="WordAssoc_WriteClues" xml:space="preserve">
-    <value>Write clues related to this word — synonyms, categories, sentences, anything connected!</value>
-    <comment>Instructions</comment>
-  </data>
-  <data name="WordAssoc_ClueBonus" xml:space="preserve">
-    <value>Each related clue earns 1 point. Full sentences earn 2 points.</value>
-    <comment>Scoring instructions</comment>
-  </data>
-  <data name="WordAssoc_TypeClue" xml:space="preserve">
-    <value>Type a clue, word, or sentence...</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="WordAssoc_GradeClues" xml:space="preserve">
-    <value>Grade Clues</value>
-    <comment>Submit button</comment>
-  </data>
-  <data name="WordAssoc_GradingClues" xml:space="preserve">
-    <value>Grading clues...</value>
-    <comment>Grading spinner</comment>
-  </data>
-  <data name="WordAssoc_WordScore" xml:space="preserve">
-    <value>Word score: {0} of {1} possible points</value>
-    <comment>Score display</comment>
-  </data>
-  <data name="WordAssoc_Next" xml:space="preserve">
-    <value>Next</value>
-    <comment>Next button</comment>
-  </data>
-  <data name="WordAssoc_FinishRound" xml:space="preserve">
-    <value>Finish Round</value>
-    <comment>Finish button</comment>
   </data>
   <data name="WordAssoc_NoVocab" xml:space="preserve">
     <value>No vocabulary available. Select a Learning Resource first.</value>
@@ -1727,49 +1551,17 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Loading scene...</value>
     <comment>Loading spinner</comment>
   </data>
-  <data name="Scene_Results" xml:space="preserve">
-    <value>Results</value>
-    <comment>Results section header</comment>
-  </data>
-  <data name="Scene_SubmitDescription" xml:space="preserve">
-    <value>Submit a description to see your score here.</value>
-    <comment>Empty results message</comment>
-  </data>
-  <data name="Scene_DescribeWhatYouSee" xml:space="preserve">
-    <value>Describe what you see...</value>
-    <comment>Input placeholder</comment>
-  </data>
   <data name="Scene_NoSceneImages" xml:space="preserve">
     <value>No scene images available.</value>
     <comment>Empty state</comment>
-  </data>
-  <data name="Scene_BrowseGallery" xml:space="preserve">
-    <value>Browse Gallery</value>
-    <comment>Gallery button</comment>
   </data>
   <data name="Scene_GalleryEmpty" xml:space="preserve">
     <value>No cached images yet. Paste a URL above to add one.</value>
     <comment>Describe a Scene gallery with no images (web: URL only)</comment>
   </data>
-  <data name="Scene_ImageGallery" xml:space="preserve">
-    <value>Image Gallery</value>
-    <comment>Gallery header</comment>
-  </data>
   <data name="Scene_Delete" xml:space="preserve">
     <value>Delete ({0})</value>
     <comment>Delete selected button</comment>
-  </data>
-  <data name="Scene_AddImage" xml:space="preserve">
-    <value>Add</value>
-    <comment>Add image button</comment>
-  </data>
-  <data name="Scene_PasteImageURL" xml:space="preserve">
-    <value>Paste image URL to add...</value>
-    <comment>Add image input placeholder</comment>
-  </data>
-  <data name="Scene_Current" xml:space="preserve">
-    <value>Current</value>
-    <comment>Active image badge</comment>
   </data>
   <data name="Conversation_StartingConversation" xml:space="preserve">
     <value>Starting conversation...</value>
@@ -7451,21 +7243,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="WordAssoc_GradeFailed" xml:space="preserve">
     <value>Error grading clues. Please try again.</value>
   </data>
-  <data name="WordAssoc_Corrected" xml:space="preserve">
-    <value>(Corrected: {0})</value>
-  </data>
-  <data name="WordAssoc_AddClue" xml:space="preserve">
-    <value>Add clue</value>
-  </data>
-  <data name="WordAssoc_RemoveClue" xml:space="preserve">
-    <value>Remove clue</value>
-  </data>
-  <data name="WordAssoc_Pending" xml:space="preserve">
-    <value>Not graded yet</value>
-  </data>
-  <data name="WordAssoc_DoublePoints" xml:space="preserve">
-    <value>Full sentence: 2 points</value>
-  </data>
   <data name="NativeConversation_LoadFailed" xml:space="preserve">
     <value>Could not start conversation.</value>
   </data>
@@ -7514,23 +7291,8 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Flashcard_FlipCard" xml:space="preserve">
     <value>Tap to flip the card</value>
   </data>
-  <data name="NativeScene_More" xml:space="preserve">
-    <value>More</value>
-  </data>
-  <data name="NativeScene_Less" xml:space="preserve">
-    <value>Less</value>
-  </data>
-  <data name="NativeScene_SelectMultiple" xml:space="preserve">
-    <value>Select multiple</value>
-  </data>
   <data name="NativeScene_GalleryEmpty" xml:space="preserve">
     <value>No cached images yet. Paste a URL above or choose a photo to add one.</value>
-  </data>
-  <data name="NativeScene_ChoosePhoto" xml:space="preserve">
-    <value>Choose Photo</value>
-  </data>
-  <data name="NativeScene_SceneImage" xml:space="preserve">
-    <value>Scene</value>
   </data>
   <data name="NativeScene_ImageFailed" xml:space="preserve">
     <value>The image could not be loaded.</value>
@@ -7546,15 +7308,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="NativeScene_GradeFailed" xml:space="preserve">
     <value>Could not grade your description. Please try again.</value>
-  </data>
-  <data name="NativeScene_GradeExcellent" xml:space="preserve">
-    <value>Excellent - Accuracy: {0}%</value>
-  </data>
-  <data name="NativeScene_GradeGood" xml:space="preserve">
-    <value>Good effort - Accuracy: {0}%</value>
-  </data>
-  <data name="NativeScene_GradeKeepPracticing" xml:space="preserve">
-    <value>Keep practicing - Accuracy: {0}%</value>
   </data>
   <data name="NativeScene_GalleryLoadFailed" xml:space="preserve">
     <value>Could not load gallery.</value>
@@ -9989,5 +9742,14 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Scene_OnlyPicture" xml:space="preserve">
     <value>This is your only picture. You can add more under Your pictures.</value>
+  </data>
+  <data name="Sentence_PictureShowsElse" xml:space="preserve">
+    <value>The picture shows something else.</value>
+  </data>
+  <data name="Translation_ToLearnFrom" xml:space="preserve">
+    <value>{0} sentences to learn from</value>
+  </data>
+  <data name="Translation_ToLearnFromOne" xml:space="preserve">
+    <value>1 sentence to learn from</value>
   </data>
 </root>

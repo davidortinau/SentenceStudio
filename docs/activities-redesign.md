@@ -118,8 +118,32 @@ The arrows are gone: a sentence is left by answering it, and an answered one is 
 the delay) and `CheckButton`. `HearButton` is new: it plays a sentence from the learner's clip cache, and taking it off
 the screen stops the sound. The page opens in the live page only, so a prerender neither waits for the AI nor asks it twice.
 
+## Milestones 5 to 8: Writing, Translation, Word Association, Describe a Scene
 
-## Built with the activity that needs it first
+What the learner sees is in the plan's `sheet-*.png` pictures; the learning gate's items are in
+`docs/sentence-activities-learning.md`. The rules and the wording are shared code, which the native presenters and the web
+pages both call:
 
-Daily Review has none of these, so there was nothing to take out: suggested words (Writing), word tiles (Translation), the list of checked answers (Word
-Association) and the picture beside the work (Scene).
+- **`Services/Sentences/WrittenSentence`**: a sentence and what the grader made of it. Its `Verdict` decides what is shown.
+- **`SentenceText`**: the feedback (title, reason, the lines to compare, scores) and the finish (message, what to remember,
+  averages, the sentences in groups). `WritingText`, `TranslationText` and `SceneText` add what only they ask.
+- **`TranslationTiles`**: which tiles are used follows from what is on the line, so editing the line and tapping a tile
+  never disagree.
+- **`Services/WordAssociation/AssociationText`**: points, the checked answers and the finish.
+
+| Piece | iOS and macOS | Android | Web and MAUI |
+| --- | --- | --- | --- |
+| Feedback and finish | `SentenceParts.cs` | `AndroidSliceShell.SentenceParts.Compose.cs` | `SentenceFeedback`, `SentenceFinish` |
+| Words to tap | `WordChips.cs` | `AndroidSliceShell.WordChips.Compose.cs` | `WordChips`, `WordChip` |
+
+What happens where the plan left it open:
+
+- **Writing:** Finish is also on the writing screen while the line is empty, once there are three sentences.
+- **Translation:** "Skip this sentence" stands in Check's place while the line is empty, and beside Check after a failed
+  check. A skipped sentence has no mark and is not in the finish.
+- **Word Association:** an answer the grader left out stays on the line's screen and can be checked again.
+- **Scene:** "Look closer" goes back to the whole picture and keeps what is typed. A picture chosen in the gallery after
+  sentences were written waits behind the finish, as "Another picture" does. A deleted picture's sentences go to the finish too.
+  "Another picture" with only one picture says so.
+- **At large text** on a phone the line stays over the keyboard with the main button alone; the other button is there again
+  when the keyboard is put away.

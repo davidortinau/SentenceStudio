@@ -20,9 +20,13 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     private const double SubjectShare = 0.39;
     private const double PaneInset = 16;
     private const double ShortPane = 400;
+    private const double KeyboardLeaves = 480;
 
     /// <summary>The smallest text on these screens.</summary>
     internal const double LabelSize = 17;
+
+    /// <summary>A question to read, from its top.</summary>
+    internal void Shows(int question) => (Reveals, Question) = (null, question);
 
     /// <summary>Changes with each question, which then opens at its top and not where the last one was left. 0 leaves the panes alone.</summary>
     internal int Question { get; set; }
@@ -48,6 +52,17 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
 
     /// <summary>One column with little height, as over the keyboard; false until it was measured.</summary>
     internal bool IsShort(AppStyle style) => !TwoPanes(style) && Height(ids.Subject) is > 0 and var height && height < ShortPane * style.TextScale;
+
+    /// <summary>Large text in one column over the keyboard: only the line and the main button fit.</summary>
+    private bool IsCramped(AppStyle style) => Stacks(style) && !TwoPanes(style) && Height(ids.Subject) is > 0 and < KeyboardLeaves;
+
+    /// <summary>A sentence is being typed: nothing moves, but where the text is large the line is brought into view over the keyboard.</summary>
+    /// <param name="line">Counts the lines of this session, from 1.</param>
+    internal void Typing(string id, int line, AppStyle style) =>
+        (Reveals, Question) = IsCramped(style) ? (id + ".line", 1000 + line) : (null, 0);
+
+    /// <summary>The pair under a line, or the main one alone when there is no room for more until the keyboard is put away.</summary>
+    internal Element UnderLine(AppStyle style, Element other, Element main) => IsCramped(style) ? main : Pair(style, other, main);
 
     /// <summary>The height the pane with the answer has; 0 until it was measured.</summary>
     internal double AnswerHeight(AppStyle style) => Height(TwoPanes(style) ? ids.Action : ids.Subject);
@@ -92,13 +107,25 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <summary>One thing with all the room over the buttons: it is given the width and height there are.</summary>
     internal Element Whole(List<Element> top, Func<double, double, Element> fills, Element[] buttons, AppStyle style)
     {
-        var room = _room.TryGetValue(ids.Subject, out var known) ? known : (style.ViewportWidth, style.ViewportHeight * 0.6);
-        return new VStack(ids.Subject)
+        // Before it was measured, small: what is wider than the room would widen it for good.
+        var room = _room.TryGetValue(ids.Subject, out var known) ? known : (style.ViewportWidth * 0.5, style.ViewportHeight * 0.5);
+        return new Scroll(ids.Subject)
         {
-            Spacing = LayoutMetrics.ItemGap,
-            Children = [.. top, fills(Math.Max(1, room.Item1 - 2 * PaneInset), Math.Max(1, room.Item2 - 16))],
-        }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset)).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-            .Background(AppColors.Page.ToColor()).OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height))
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = string.Empty,
+            Padding = 0,
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children =
+            [
+                new VStack(ids.Subject + ".whole")
+                {
+                    Spacing = LayoutMetrics.ItemGap,
+                    Children = [.. top, fills(Math.Max(1, room.Item1 - 2 * PaneInset), Math.Max(1, room.Item2 - 16))],
+                }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset)).Frame(maxWidth: double.PositiveInfinity, minHeight: Height(ids.Subject)),
+            ],
+        }.OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height))
             .SafeAreaInset(VerticalEdge.Bottom, 0, [Column(ids.Subject + ".buttons", buttons, 0, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
     }
 

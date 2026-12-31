@@ -103,7 +103,7 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
                 return _screen.Plain(ActivityParts.Loading(NativeWritingAccess.Loading, AppController.Text(NativeWritingText.Loading), style), []);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
-                _screen.Question = state.GradedCount;
+                _screen.Shows(state.GradedCount);
                 var said = _text.Sentence.Feedback(feedback, Target);
                 var another = style.Button(NativeWritingAccess.WriteAnother, _text["Sentence_WriteAnother"], () => Fire(_presenter.WriteAnotherAsync), fullWidth: true,
                     announcement: said.Spoken, announcementRequest: _announcer.Request(said.Spoken));
@@ -112,7 +112,7 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
             case { Phase: NativePhase.Ready }:
                 return WriteLayout(state, notices, style);
             case { Phase: NativePhase.Summary }:
-                _screen.Question = state.GradedCount + 1;
+                _screen.Shows(state.GradedCount + 1);
                 return parts.Finish(NativeWritingAccess.Summary, _text.Finish(state.Sentences), notices, null,
                     [_screen.Pair(style, style.Button(NativeWritingAccess.Done, _text["Cloze_Finish"], _host.Exit, AppButtonRole.Secondary, fullWidth: true),
                         style.Button(NativeWritingAccess.Continue, _text["Writing_KeepWriting"], () => Fire(_presenter.ContinueAsync), enabled: state.CanContinue, fullWidth: true, customAvailability: true))]);
@@ -134,7 +134,7 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
     {
         var two = _screen.TwoPanes(style);
         var tight = _screen.IsShort(style);
-        _screen.Question = 0;
+        _screen.Typing(NativeWritingAccess.Input, state.Number, style);
         List<Element> top = [.. notices, Progress(state, tight, style)];
         top.Add(style.Sized(NativeWritingAccess.ChooseVocab, _text[tight ? "Writing_AskShort" : "Writing_Ask"], (two ? 26 : tight ? 19 : 21) * Math.Min(style.TextScale, tight ? 1.3 : 3), 600));
         var chips = (state.Blocks.IsDefault ? [] : state.Blocks).Select(block => new WordChip(block.AccessibilityId, block.Text, block.Text, () => Fire(token => _presenter.UseBlockAsync(block.Index, token)))).ToList();
@@ -166,9 +166,9 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
             return [check];
         // With nothing written there is nothing to see in the other language, and after three sentences there is a finish to go to.
         if (state.CanEndSession && string.IsNullOrWhiteSpace(state.Draft))
-            return [_screen.Pair(style, Finish(style), check)];
+            return [_screen.UnderLine(style, Finish(style), check)];
         var see = _text.SeeIn(AppController.LanguageName(state.NativeLanguage));
-        return [_screen.Pair(style, state.IsTranslating ? ActivityParts.BusyButton(NativeWritingAccess.Translate, see, style)
+        return [_screen.UnderLine(style, state.IsTranslating ? ActivityParts.BusyButton(NativeWritingAccess.Translate, see, style)
             : style.Button(NativeWritingAccess.Translate, see, () => Fire(_presenter.TranslateAsync), AppButtonRole.Secondary, state.CanTranslate, fullWidth: true, customAvailability: true), check)];
     }
 

@@ -111,8 +111,12 @@ asked for, beside or under the target text, never in its place.
 
 | Step | Action | Verify |
 |------|--------|--------|
-| 1 | Navigate to scene URL | Image displayed |
-| 2 | Type description, submit | AI feedback returned |
+| 1 | Navigate to scene URL | The whole picture, "Your pictures", "Another picture", "Write a sentence" |
+| 2 | Write a sentence, "Look closer", back | What was typed stays |
+| 3 | Check a sentence with a mistake | "One thing to change", the picture still there |
+| 4 | Check a right sentence that is not true of the picture (the image needs a description) | "Look at the picture again", "In the picture" with the difference marked |
+| 5 | "Another picture", or another one in the gallery | The finish with every sentence first, then the next picture |
+| 6 | Tall, wide and square pictures, one that fails | Never cropped; a message, and the way to another picture |
 
 ## 4. Video Watching (`/video-watching`)
 

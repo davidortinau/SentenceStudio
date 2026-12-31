@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -32,14 +33,12 @@ public sealed class NativeTranslationPresenterTests
     [Fact]
     public void GrammarBullets_FollowTheSourceParser()
     {
-        var bullets = NativeTranslationPresenter.ParseGrammarBullets(SkillDescription);
+        var bullets = TranslationText.Grammar(SkillDescription);
         Assert.Equal(["Use -고 싶다 to express wants", "Polite -아요/어요 endings"], bullets.ToArray());
-        Assert.Empty(NativeTranslationPresenter.ParseGrammarBullets(null));
-        Assert.Equal(8, NativeTranslationPresenter.ParseGrammarBullets(
+        Assert.Equal(["-지 않다 for what is not so", "-기 때문에"], TranslationText.Grammar("- -지 않다 for what is not so\n-기 때문에\n---\n### Examples\n- 가지 않아요").ToArray());
+        Assert.Empty(TranslationText.Grammar(null));
+        Assert.Equal(8, TranslationText.Grammar(
             string.Join('\n', Enumerable.Range(1, 12).Select(i => $"- rule {i}"))).Length);
-        Assert.Equal(NativeScoreTone.Success, NativeTranslationFeedback.Tone(80));
-        Assert.Equal(NativeScoreTone.Warning, NativeTranslationFeedback.Tone(50));
-        Assert.Equal(NativeScoreTone.Danger, NativeTranslationFeedback.Tone(49.9));
     }
 
     [Fact]
@@ -84,8 +83,10 @@ public sealed class NativeTranslationPresenterTests
         Assert.Equal("I want sentence 0.", state.Prompt);
         Assert.Equal("Korean", state.TargetLanguage);
         Assert.False(state.BlocksMode);
-        Assert.False(state.CanGoPrevious);
         Assert.False(state.CanGrade);
+        Assert.True(state.CanSkip);
+        // Without an answer only a skip goes on.
+        Assert.Equal(0, (await translation.NextAsync()).Index);
 
         state = await translation.ToggleInputModeAsync();
         Assert.True(state.ShowsBlocks);
@@ -93,28 +94,28 @@ public sealed class NativeTranslationPresenterTests
         state = await translation.UseBlockAsync(0);
         state = await translation.UseBlockAsync(1);
         Assert.Equal($"{state.Blocks[0]} {state.Blocks[1]}", state.Input);
+        Assert.Equal([true, true, false], state.Tiles.Select(tile => tile.Used));
+        Assert.False(state.CanSkip);
+        // A used tile takes its word back out.
+        state = await translation.UseBlockAsync(0);
+        Assert.Equal(state.Blocks[1], state.Input);
+        Assert.Equal([false, true, false], state.Tiles.Select(tile => tile.Used));
 
         translation.SetInput("가고 싶어요");
         state = await translation.GradeAsync();
 
         Assert.False(state.IsGrading);
-        var feedback = Assert.IsType<NativeTranslationFeedback>(state.Feedback);
-        Assert.Equal("가고 싶어요", feedback.SubmittedInput);
+        var feedback = Assert.IsType<WrittenSentence>(state.Feedback);
+        Assert.Equal(("가고 싶어요", "I want sentence 0."), (feedback.Wrote, feedback.Meaning));
         Assert.Equal(85, feedback.Accuracy);
         Assert.Equal(70, feedback.Fluency);
-        // The suggestion falls back to GrammarNotes.RecommendedTranslation.
-        Assert.Equal("가고 싶어요.", feedback.RecommendedTranslation);
-        Assert.True(feedback.HasDetails);
-        Assert.Equal(NativeMessageKind.Success, state.Notice?.Kind);
-        Assert.Equal(NativeTranslationText.GradedAccuracy, state.Notice?.Key);
-        Assert.Equal("85", state.Notice?.Argument);
-        Assert.True(state.Notice?.IsToast);
+        // The recommendation is the learner's own sentence, so there is nothing to change.
+        Assert.Equal(SentenceVerdict.Right, feedback.Verdict);
+        Assert.Null(state.Notice);
         var grade = Assert.Single(ai.GradePrompts);
         Assert.Contains("Given this sentence: \\\"I want sentence 0.\\\"", grade);
         Assert.Contains("this translation: \\\"target sentence 0\\\"", grade);
         Assert.Contains("I translated it as: \\\"가고 싶어요\\\"", grade);
-        state = await translation.ToggleDetailsAsync();
-        Assert.True(state.DetailsExpanded);
 
         using (var scope = fixture.Scope())
         {
@@ -150,21 +151,18 @@ public sealed class NativeTranslationPresenterTests
         Assert.Null(state.Feedback);
         Assert.Equal(string.Empty, state.Input);
         Assert.False(state.BlocksMode);
-        state = await translation.PreviousAsync();
-        Assert.Equal(0, state.Index);
-        Assert.Null(state.Feedback);
-        for (var i = 0; i < 5; i++)
-            state = await translation.NextAsync();
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Current], state.Marks.Take(2));
+        for (var i = 0; i < 4; i++)
+            state = await translation.SkipAsync();
 
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(1, state.GradedCount);
-        Assert.Equal(85, state.AverageAccuracy);
-        Assert.Equal(70, state.AverageFluency);
+        // The skipped ones are not counted.
+        Assert.Same(feedback, Assert.Single(state.Sentences));
 
         state = await translation.ContinueAsync();
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Equal(2, ai.GeneratePrompts.Count);
-        Assert.Equal(0, state.GradedCount);
+        Assert.Empty(state.Sentences);
 
         var exit = await translation.ExitAsync();
         Assert.Equal(NativeDestination.TodaysPlan, exit.Destination);
@@ -199,12 +197,12 @@ public sealed class NativeTranslationPresenterTests
         Assert.NotNull(state.Feedback);
         for (var i = 0; i < 5; i++)
         {
-            state = await translation.NextAsync();
+            state = i == 0 ? await translation.NextAsync() : await translation.SkipAsync();
             if (state.Phase == NativePhase.Ready)
                 prompts.Add(state.Prompt);
         }
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(1, state.GradedCount);
+        Assert.Single(state.Sentences);
         Assert.Equal(5, prompts.Count);
 
         state = await translation.RepeatAsync();
@@ -217,18 +215,15 @@ public sealed class NativeTranslationPresenterTests
         Assert.Equal(string.Empty, state.Input);
         Assert.Null(state.Feedback);
         Assert.False(state.IsGrading);
-        Assert.False(state.CanGoPrevious);
         // The same sentences: nothing was generated again.
         Assert.Single(ai.GeneratePrompts);
         var again = new List<string> { state.Prompt };
         for (var i = 0; i < 4; i++)
-            again.Add((await translation.NextAsync()).Prompt);
+            again.Add((await translation.SkipAsync()).Prompt);
         Assert.Equal(prompts, again);
-        state = await translation.NextAsync();
+        state = await translation.SkipAsync();
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(0, state.GradedCount);
-        Assert.Equal(0, state.AverageAccuracy);
-        Assert.Equal(0, state.AverageFluency);
+        Assert.Empty(state.Sentences);
 
         // Get fresh sentences still loads a new set.
         state = await translation.ContinueAsync();
@@ -309,7 +304,7 @@ public sealed class NativeTranslationPresenterTests
 
         // Each sentence has its own blocks.
         translation.SetInput(string.Empty);
-        await translation.NextAsync();
+        await translation.SkipAsync();
         state = await translation.ToggleInputModeAsync();
         Assert.Contains("1번", state.Blocks);
         Assert.DoesNotContain("0번", state.Blocks);
@@ -608,7 +603,7 @@ public sealed class NativeTranslationPresenterTests
         translation.SetInput("가고 싶어요");
         var state = await translation.GradeAsync();
 
-        Assert.IsType<NativeTranslationFeedback>(state.Feedback);
+        Assert.NotNull(state.Feedback);
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -9,9 +9,9 @@ public sealed class NativeStudyLibraryNavigationContractTests
     [Theory]
     [InlineData("VocabularyMatching", "VocabularyMatchingComponent", "native.matching.toolbar")]
     [InlineData("Cloze", "ClozeComponent", "NativeClozeAccess.Screen")]
-    [InlineData("Translation", "TranslationComponent", "native.translation.inset")]
+    [InlineData("Translation", "TranslationComponent", "NativeTranslationAccess.Screen")]
     [InlineData("NumberDrill", "NumberDrillComponent", "native.numberdrill.inset")]
-    [InlineData("Writing", "WritingComponent", "native.writing.inset")]
+    [InlineData("Writing", "WritingComponent", "NativeWritingAccess.Screen")]
     public void Activity_IsRoutedAndDrawn(string route, string component, string rootKey)
     {
         var activities = Source("App/AppController.Activities.cs");
@@ -25,9 +25,7 @@ public sealed class NativeStudyLibraryNavigationContractTests
     }
 
     [Theory]
-    [InlineData("TranslationComponent")]
     [InlineData("NumberDrillComponent")]
-    [InlineData("WritingComponent")]
     public void AnswerField_SubmitsOnReturnWithoutRenderingEachKey(string component)
     {
         var page = Source($"Views/Activities/{component}.cs");

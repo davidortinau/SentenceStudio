@@ -36,9 +36,12 @@ public sealed class SentenceTextTests
         Assert.Contains("Corrected: 친구가 약속에 늦었어요", said.Spoken);
     }
 
-    [Fact]
-    public void MoreChanges_AreAFewThings() =>
-        Assert.Equal("A few things to change", Writing.Sentence.Feedback(Sentence("친구가 약속을 늦어요 어제", "친구가 약속에 늦었어요 어제"), "Korean").Title);
+    [Theory]
+    [InlineData("친구가 약속을 늦어요 어제", "친구가 약속에 늦었어요 어제", "A few things to change")]
+    [InlineData("이", "이 문제는 어려워요", "A few things to change")]
+    [InlineData("한국어를 배우고있어요", "한국어를 배우고 있어요", "One thing to change")]
+    public void HowMuchThereIsToChange(string wrote, string corrected, string title) =>
+        Assert.Equal(title, Writing.Sentence.Feedback(Sentence(wrote, corrected), "Korean").Title);
 
     [Fact]
     public void NothingToChange_ShowsTheSentenceOnce_AndAnotherWayOnlyWhenItDiffers()
@@ -50,6 +53,12 @@ public sealed class SentenceTextTests
         Assert.Equal(["You wrote", "Another way to say it"], said.Lines.Select(line => line.Caption));
         Assert.True(said.Lines[1].Quiet);
     }
+
+    [Theory]
+    [InlineData("- Use 와 with people. - Mark the coffee: 커피를.", "• Use 와 with people.\n• Mark the coffee: 커피를.")]
+    [InlineData("-고 joins two verbs - like this.", "-고 joins two verbs - like this.")]
+    public void AListInTheReason_HasALineForEachPoint(string notes, string shown) => Assert.Equal(shown,
+        WrittenSentence.Of("밥 먹었어요", new() { CorrectedSentence = "밥 먹었어요", Accuracy = 100, GrammarNotes = new() { Explanation = notes } }).Reason);
 
     [Fact]
     public void AnOlderServer_SendsNoCorrection_SoTheSuggestionIsShownWithNothingMarked()
@@ -78,13 +87,17 @@ public sealed class SentenceTextTests
         var said = new SceneText(Text).Sentence.Feedback(Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", accuracy: 60, lookAt: "picture",
             isTrue: "여자가 책을 읽고 있어요", ofPicture: true), "Korean");
         Assert.Equal("Look at the picture again", said.Title);
-        Assert.Equal("Your Korean is right. About accuracy.", said.Reason);
+        Assert.Equal("Your Korean is right. The picture shows something else.", said.Reason);
         Assert.Equal(["You wrote", "In the picture"], said.Lines.Select(line => line.Caption));
         Assert.Equal("What is there.", said.Lines[1].Meaning);
         // A sentence to correct comes first, whatever the grader says about the picture.
         Assert.Equal(SentenceVerdict.Change, Sentence("여자가 커피을 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture", ofPicture: true).Verdict);
-        // Without a true sentence it still sends the learner back to the picture.
-        Assert.Single(new SceneText(Text).Sentence.Feedback(Sentence("비가 와요", "비가 와요", lookAt: "picture", ofPicture: true), "Korean").Lines);
+        Assert.Equal("About grammar.\nAbout accuracy.", Sentence("남자가 개를 산책하고 있어요", "남자가 개를 산책시키고 있어요", accuracy: 0, ofPicture: true).Reason);
+        Assert.Equal("You wrote 커피를 마시고", new SceneText(Text).Finish([Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture",
+            isTrue: "여자가 책을 읽고 있어요", ofPicture: true)]).Groups[0].Lines[0].Wrote);
+        // Without a true sentence it still sends the learner back to the picture, and says why.
+        said = new SceneText(Text).Sentence.Feedback(Sentence("비가 와요", "비가 와요", lookAt: "picture", ofPicture: true), "Korean");
+        Assert.Equal((1, "Your Korean is right. About accuracy."), (said.Lines.Length, said.Reason));
         // Elsewhere there is no picture to look at.
         Assert.Equal(SentenceVerdict.Right, Sentence("비가 와요", "비가 와요", lookAt: "picture").Verdict);
     }
@@ -110,6 +123,20 @@ public sealed class SentenceTextTests
         Assert.Equal(expected, Writing.Finish([Sentence(wrote, corrected)]).Body);
 
     [Fact]
+    public void ATranslationThatSaysSomethingElse_IsComparedWithOneThatSaysIt()
+    {
+        const string asked = "I am walking in the park now.";
+        var written = Sentence("나는 시장을 갔어요", "나는 시장에 갔어요", "나는 지금 공원에서 걷고 있어요.", accuracy: 0, meaning: asked);
+        var said = Translation.Sentence.Feedback(written, "Korean");
+        Assert.Equal("Compare the two", said.Title);
+        Assert.Equal([("나는 시장을 갔어요", null), ("나는 지금 공원에서 걷고 있어요.", asked)], said.Lines.Select(line => (line.Text, line.Meaning)));
+        var line = Assert.Single(Assert.Single(Translation.Finish([written]).Groups).Lines);
+        Assert.Equal(("나는 지금 공원에서 걷고 있어요.", asked, "You wrote 나는 시장을 갔어요"), (line.Text, line.Meaning, line.Wrote));
+        // A mistake that costs points but leaves it understood is still a correction.
+        Assert.Equal(SentenceVerdict.Change, Sentence("약속을 늦었어요", "약속에 늦었어요", "약속에 늦었어요", accuracy: 60, meaning: "I was late.").Verdict);
+    }
+
+    [Fact]
     public void Translation_CountsWhatNeededNoChange()
     {
         var right = Sentence("책을 빌리고 싶어요", "책을 빌리고 싶어요", meaning: "I want to borrow a book.");
@@ -118,6 +145,7 @@ public sealed class SentenceTextTests
         Assert.Equal("Both corrections were particles: 가 and 에.", finish.Body);
         Assert.Equal("I want to borrow a book.", finish.Groups[^1].Lines[0].Meaning);
         Assert.Equal("None of them needed a change", Translation.Finish([right, right]).Title);
+        Assert.Equal("1 sentence to learn from", Translation.Finish([Sentence("약속을 늦었어요", "약속에 늦었어요")]).Title);
         var none = Translation.Finish([]);
         Assert.Equal(("Nothing was checked this time", null, null, 0), (none.Title, none.Body, none.Average, none.Groups.Length));
     }

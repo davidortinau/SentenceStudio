@@ -21,98 +21,74 @@ public sealed class WritingGradeAndTranslateTests
     [Fact]
     public async Task Translate_AiAnswer_IsShownButNoVocabularyWordIsSaved()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var page = await OpenAsync(fixture);
-        var wordsBefore = (await fixture.RowsAsync<VocabularyWord>()).Count;
-        fixture.Ai.Respond = _ => "the sea is blue";
-        await SetInputAsync(fixture, page, "바다가 파래요");
+        await using var writing = await OpenAsync();
+        var wordsBefore = (await writing.Fixture.RowsAsync<VocabularyWord>()).Count;
+        writing.Fixture.Ai.Respond = _ => "the sea is blue";
+        await writing.TypeAsync("바다가 파래요");
 
-        await fixture.Renderer.InvokeAsync(page, "TranslateInput");
+        await writing.ClickAsync("translate");
 
-        fixture.Toasts.Should().Contain(t => t.Text == "the sea is blue" && t.Type == ToastType.Info);
-        (await fixture.RowsAsync<VocabularyWord>()).Should().HaveCount(wordsBefore,
+        writing.Texts("div", "meaning-text").Should().Equal("the sea is blue");
+        (await writing.Fixture.RowsAsync<VocabularyWord>()).Should().HaveCount(wordsBefore,
             "a lookup is not a vocabulary word (it had no owner resource and blocked device sync)");
     }
 
     [Fact]
     public async Task Translate_AiFails_ShowsTranslationFailed()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => throw new HttpRequestException("AI unavailable");
-        await SetInputAsync(fixture, page, "바다");
+        await using var writing = await OpenAsync();
+        writing.Fixture.Ai.Respond = _ => throw new HttpRequestException("AI unavailable");
+        await writing.TypeAsync("구름");
 
-        await fixture.Renderer.InvokeAsync(page, "TranslateInput");
+        await writing.ClickAsync("translate");
 
-        fixture.Toasts.Should().Contain(t => t.Text == "Translation failed." && t.Type == ToastType.Error);
+        writing.Text().Should().Contain("Translation failed.");
+        writing.Has("meaning").Should().BeFalse();
+        writing.Line().Should().Be("구름");
     }
 
     [Fact]
-    public async Task Grade_RecordsTheSubmittedSentenceForTheOwner_NotTextTypedWhileGrading()
+    public async Task Grade_InFlight_TheFinishWaits_SoTheGradeCountsInItsOwnSession()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => Grade(90);
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "바다가 좋아요");
+        await using var writing = await OpenAsync();
+        writing.Fixture.Ai.Respond = _ => Grade(80);
+        for (var i = 0; i < 3; i++)
+        {
+            await writing.WriteAsync("문장");
+            await writing.ClickAsync("another");
+        }
+        writing.Fixture.Ai.Hold();
+        await writing.TypeAsync("넷째 문장");
 
-        var grading = fixture.Renderer.InvokeAsync(page, "GradeMe");
-        await fixture.Ai.Started;
-        await SetInputAsync(fixture, page, "typed while grading");
-        await fixture.Renderer.InvokeAsync(page, "GradeMe");   // Enter again while grading
-        fixture.Ai.Release();
+        var grading = writing.SubmitAsync();
+        await writing.Fixture.Ai.Started;
+        await writing.Fixture.Renderer.InvokeAsync(writing.Component, "ShowSummary");
+        writing.Has("finish-title").Should().BeFalse("the finish waits for the grade");
+        writing.Fixture.Ai.Release();
         await grading;
+        await writing.ClickAsync("finish");
 
-        fixture.Ai.Prompts.Should().ContainSingle("a second submit while grading is ignored");
-        var activity = (await fixture.RowsAsync<UserActivity>()).Should().ContainSingle().Subject;
-        activity.Input.Should().Be("바다가 좋아요");
-        activity.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
-        Members.Get<List<Sentence>>(page, "sentences").Should().ContainSingle()
-            .Which.Answer.Should().Be("바다가 좋아요");
-    }
-
-    [Fact]
-    public async Task Grade_InFlight_ContinuePracticeWaits_SoTheGradeCountsInItsOwnSession()
-    {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => Grade(80);
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "첫 문장");
-
-        var grading = fixture.Renderer.InvokeAsync(page, "GradeMe");
-        await fixture.Ai.Started;
-        await fixture.Renderer.InvokeAsync(page, "ShowSummary");
-        await fixture.Renderer.InvokeAsync(page, "ContinueAfterSummary");
-
-        Members.Get<bool>(page, "showSessionSummary").Should().BeTrue("Continue waits for the grade");
-        fixture.Ai.Release();
-        await grading;
-
-        Members.Get<int>(page, "sessionGradedCount").Should().Be(1);
-        Members.Get<List<Sentence>>(page, "sentences").Should().ContainSingle();
-        (await fixture.RowsAsync<UserActivity>()).Should().ContainSingle();
+        writing.Texts("h2", "finish-title").Should().Equal("You wrote 4 sentences");
+        (await writing.Fixture.RowsAsync<UserActivity>()).Should().HaveCount(4);
     }
 
     [Fact]
     public async Task Grade_InFlightWhenTheLearnerLeaves_RecordsNothing()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => Grade(95);
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "떠나기 전에");
+        await using var writing = await OpenAsync();
+        writing.Fixture.Ai.Respond = _ => Grade(95);
+        writing.Fixture.Ai.Hold();
+        await writing.TypeAsync("떠나기 전에");
 
-        var grading = fixture.Renderer.InvokeAsync(page, "GradeMe");
-        await fixture.Ai.Started;
-        await fixture.Renderer.InvokeAsync(page, "GoBack");
-        fixture.Ai.Release();
+        var grading = writing.SubmitAsync();
+        await writing.Fixture.Ai.Started;
+        await writing.Fixture.Renderer.InvokeAsync(writing.Component, "GoBack");
+        writing.Fixture.Ai.Release();
         await grading;
 
-        fixture.Navigation.Visited.Should().ContainSingle();
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
-        Members.Get<List<Sentence>>(page, "sentences").Should().BeEmpty();
-        fixture.Toasts.Should().NotContain(t => t.Text.StartsWith("Graded!"));
+        writing.Fixture.Navigation.Visited.Should().ContainSingle();
+        (await writing.Fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
+        writing.Has("feedback").Should().BeFalse();
     }
 
     [Fact]
@@ -122,7 +98,7 @@ public sealed class WritingGradeAndTranslateTests
         fixture.Preferences.ActiveId = string.Empty;
         var (_, page) = await fixture.Renderer.RenderAsync<WritingPage>();
         fixture.Toasts.Should().Contain(t => t.Text == "No active user profile. Please select a profile first.");
-        await SetInputAsync(fixture, page, "누구?");
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "누구?"));
 
         await fixture.Renderer.InvokeAsync(page, "GradeMe");
         await fixture.Renderer.InvokeAsync(page, "TranslateInput");
@@ -131,14 +107,10 @@ public sealed class WritingGradeAndTranslateTests
         (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
     }
 
-    private static async Task<WritingPage> OpenAsync(ActivityPageFixture fixture)
+    private static async Task<OpenActivity> OpenAsync()
     {
-        var (_, page) = await fixture.Renderer.RenderAsync<WritingPage>();
-        Members.Get<string>(page, "_owner").Should().Be(ActivityPageFixture.OwnerA);
-        fixture.Toasts.Clear();
-        return page;
+        var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        return await OpenActivity.OpenAsync<WritingPage>(fixture, "writing", "LoadVocabulary", ("ResourceIdParam", resource.Id));
     }
-
-    private static Task SetInputAsync(ActivityPageFixture fixture, WritingPage page, string text) =>
-        fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", text));
 }

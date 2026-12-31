@@ -1,0 +1,63 @@
+@* The finish of an activity that grades sentences: what it came to, then every sentence, the ones to learn from first. *@
+@using SentenceStudio.Shared.Services
+
+<ChapterScreen Label="@Said.Label">
+    <Message>
+        @Picture
+        <h2 class="practice-headline practice-focus" id="@($"{Name}-finish-title")" tabindex="-1" data-testid="@($"{Name}-finish-title")">@Said.Title</h2>
+        @if (Said.Body is { } body)
+        {
+            <p class="practice-under" data-testid="@($"{Name}-finish-body")">@body</p>
+        }
+    </Message>
+    <Foot>
+        @if (Said.Average is { } average)
+        {
+            <div class="practice-chapter-small" data-testid="@($"{Name}-finish-average")">@average</div>
+        }
+    </Foot>
+    <ChildContent>
+        @foreach (var group in Said.Groups)
+        {
+            var id = $"{Name}-finish-{group.Verdict.ToString().ToLowerInvariant()}";
+            <section class="round-group" data-testid="@id" @key="id">
+                <h3 class="practice-label fw-normal mb-0">@group.Title</h3>
+                <ul class="list-unstyled mb-0 sentence-finish-lines">
+                    @foreach (var line in group.Lines)
+                    {
+                        <li>
+                            @if (line.Marked is { } marked)
+                            {
+                                <MarkedSentence Words="marked" Tone="SquareTone.Right" Spoken="@line.Text" Language="@LanguageTag" TestId="@($"{id}-text")" />
+                            }
+                            else
+                            {
+                                <span class="word-sentence" lang="@LanguageTag" data-testid="@($"{id}-text")">@line.Text</span>
+                            }
+                            @if (line.Meaning is { } meaning)
+                            {
+                                <div class="practice-label">@meaning</div>
+                            }
+                            @if (line.Wrote is { } wrote)
+                            {
+                                <div class="@(group.Verdict == SentenceVerdict.Compare ? "practice-label" : "round-missed-answer text-danger")" data-testid="@($"{id}-wrote")">@wrote</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    /// <summary>The activity, which the element and test IDs start with.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public SentenceFinishText Said { get; set; } = default!;
+
+    /// <summary>What was written about, over the message.</summary>
+    [Parameter] public RenderFragment? Picture { get; set; }
+
+    [Parameter] public string? LanguageTag { get; set; }
+}

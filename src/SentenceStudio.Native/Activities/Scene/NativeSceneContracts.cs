@@ -143,8 +143,8 @@ public sealed record NativeSceneState(
     /// <summary>The sentence on screen, from 1.</summary>
     public int Number => WrittenCount + (Feedback is null ? 1 : 0);
 
-    /// <summary>There is a picture to write about.</summary>
-    public bool CanWrite => Phase == NativePhase.Ready && Image?.Load == NativeSceneImageLoad.Loaded;
+    /// <summary>There is a picture to write about, also while it is still coming.</summary>
+    public bool CanWrite => Phase == NativePhase.Ready && Image is not null && !IsGrading;
 
     public bool CanFinish => Phase == NativePhase.Ready && WrittenCount > 0 && !IsGrading;
 

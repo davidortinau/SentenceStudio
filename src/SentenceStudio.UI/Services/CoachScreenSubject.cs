@@ -1,4 +1,5 @@
 using SentenceStudio.Contracts.Coach;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.WebUI.Services;
 
@@ -78,6 +79,18 @@ public sealed record CoachScreenDescription(
         Label = string.IsNullOrWhiteSpace(label) ? null : label,
         Detail = string.IsNullOrWhiteSpace(detail) ? null : detail,
         Focus = focus
+    };
+
+    /// <summary>The sentence whose feedback is on screen with the one to compare it with, or the one being written; nothing while there is neither.</summary>
+    public static IReadOnlyList<CoachClientScreenItem> Written(WrittenSentence? feedback, string draft) =>
+        (feedback?.Wrote ?? draft) is var sentence && string.IsNullOrWhiteSpace(sentence) ? []
+            : [Item(CoachClientScreenItemKinds.Text, null, sentence, feedback is null ? null : ComparedWith(feedback), focus: true)];
+
+    /// <summary>What the feedback holds the learner's sentence against; null when there is nothing beside it.</summary>
+    public static string? ComparedWith(WrittenSentence feedback) => feedback.True?.Text ?? feedback.Correction switch
+    {
+        { NeedsChange: true, Corrected: { } corrected } => corrected,
+        var correction => correction.Suggested ?? correction.AnotherWay,
     };
 
     public static CoachClientScreenStateEntry Fact(string key, string? value) => new() { Key = key, Value = value };

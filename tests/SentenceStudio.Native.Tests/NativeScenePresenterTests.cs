@@ -6,6 +6,7 @@ using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -33,7 +34,7 @@ public sealed class NativeScenePresenterTests
     }
 
     [Fact]
-    public async Task Journey_GradesNewestFirstWritesActivityAndScoresOwnedVocabulary()
+    public async Task Journey_WritesFinishesRecordsAndScoresOwnedVocabulary()
     {
         using var fixture = new NativeSliceFixture();
         var owner = NativeSliceFixture.UserA;
@@ -50,43 +51,44 @@ public sealed class NativeScenePresenterTests
         Assert.Equal("7", state.Image!.Id);
         Assert.Equal(NativeSceneImageLoad.Loaded, state.Image.Load);
         Assert.Equal(Png, state.Image.Bytes);
-        Assert.Empty(state.Results);
+        Assert.Empty(state.Sentences);
+        Assert.Equal(NativeSceneStep.Look, state.Step);
         Assert.False(state.CanGrade);
         Assert.Equal([owner], store.LoadOwners.Distinct().ToArray());
 
         var target = WordTarget(fixture, owner, 0);
         ai.Analysis = [new VocabularyAnalysis { DictionaryForm = target, UsedForm = target, UsageCorrect = true }];
+        // The picture first; what a field reports before there is a line is nothing.
+        scene.SetDraft("early");
+        Assert.Equal(string.Empty, scene.State.Draft);
+        Assert.True((await scene.WriteAsync()).IsWriting);
         scene.SetDraft("  공원에 사람이 있어요  ");
         Assert.True(scene.State.CanGrade);
+        // Looking closer keeps what is typed.
+        Assert.Equal(NativeSceneStep.Look, (await scene.LookCloserAsync()).Step);
+        Assert.Equal("  공원에 사람이 있어요  ", (await scene.WriteAsync()).Draft);
         state = await scene.GradeAsync();
 
-        var first = Assert.Single(state.Results);
-        Assert.Equal("공원에 사람이 있어요", first.Answer);
+        var first = Assert.Single(state.Sentences);
+        Assert.Same(first, state.Feedback);
+        Assert.Equal((1, "공원에 사람이 있어요"), (state.Number, first.Wrote));
         Assert.Equal(82, first.Accuracy);
-        Assert.Equal("Recommended", first.RecommendedSentence);
-        Assert.Equal("Grammar note", first.GrammarNotes);
+        Assert.Equal("공원에 사람들이 있어요", first.Correction.Suggested);
         Assert.Equal(string.Empty, state.Draft);
-        Assert.Contains(state.Notices, notice => notice.Key == NativeSceneText.GradeExcellent
-            && notice.Argument == "82");
+        Assert.Empty(state.Notices);
         // Source GradeDescription(input, stored Description, profile languages).
         Assert.Equal((owner, "공원에 사람이 있어요", "A park", "Korean", "English"), Assert.Single(ai.Graded));
 
         ai.Accuracy = 55;
         ai.Analysis = null;
+        await scene.WriteAsync();
         scene.SetDraft("둘");
         state = await scene.GradeAsync();
-        Assert.Equal(["둘", "공원에 사람이 있어요"], state.Results.Select(result => result.Answer).ToArray());
-        Assert.Contains(state.Notices, notice => notice.Key == NativeSceneText.GradeGood);
         ai.Accuracy = 20;
+        await scene.WriteAsync();
         scene.SetDraft("셋");
         state = await scene.GradeAsync();
-        Assert.Contains(state.Notices, notice => notice.Key == NativeSceneText.GradeKeepPracticing);
-
-        // Source ToggleExpand: one card open at a time.
-        state = await scene.ToggleDetailsAsync(first.Index);
-        Assert.Equal(first.Index, state.ExpandedIndex);
-        state = await scene.ToggleDetailsAsync(first.Index);
-        Assert.Equal(-1, state.ExpandedIndex);
+        Assert.Equal(["공원에 사람이 있어요", "둘", "셋"], state.Sentences.Select(written => written.Wrote));
 
         using (var scope = fixture.Scope())
         {
@@ -112,12 +114,15 @@ public sealed class NativeScenePresenterTests
             Assert.True(attempt.context.WasCorrect);
         }
 
-        // New scene keeps the graded list (source LoadNewScene does not clear it).
+        // Another picture goes through the finish, so what was written is seen first.
         store.Images.Add(new SceneImage { Id = "8", Url = "https://example.invalid/b.jpg" });
         store.RandomPick = images => images.Single(image => image.Id == "8");
         state = await scene.NewSceneAsync();
-        Assert.Equal("8", state.Image!.Id);
-        Assert.Equal(3, state.Results.Length);
+        Assert.Equal((NativePhase.Summary, "7", 3), (state.Phase, state.Image!.Id, state.WrittenCount));
+        state = await scene.NewSceneAsync();
+        Assert.Equal((NativePhase.Ready, "8", 0, NativeSceneStep.Look), (state.Phase, state.Image!.Id, state.WrittenCount, state.Step));
+        // The same picture again is said to be the only one.
+        Assert.Equal(NativeSceneText.OnlyPicture, Assert.Single((await scene.NewSceneAsync()).Notices).Key);
 
         var exit = await scene.ExitAsync();
         Assert.Equal(NativeDestination.TodaysPlan, exit.Destination);
@@ -171,18 +176,20 @@ public sealed class NativeScenePresenterTests
         using var scene = Presenter(fixture, FakeImageStore.WithOne(), ai);
         await scene.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
 
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         var state = await scene.GradeAsync();
-        Assert.Empty(state.Results);
+        // It can be checked again as it stands.
+        Assert.Equal(("문장", true), (state.Draft, state.CanGrade));
+        Assert.Empty(state.Sentences);
         Assert.Contains(state.Notices, notice => notice.Key == NativeSceneText.GradeFailed);
         Assert.False(state.IsGrading);
 
         // The source turned a failed grade into a 0% card and row; native records nothing.
         ai.Fail = false;
         ai.ReturnNull = true;
-        scene.SetDraft("문장");
         state = await scene.GradeAsync();
-        Assert.Empty(state.Results);
+        Assert.Empty(state.Sentences);
         Assert.Contains(state.Notices, notice => notice.Key == NativeSceneText.GradeFailed);
         Assert.Equal(0, await CountUserActivitiesAsync(fixture, NativeSliceFixture.UserA));
     }
@@ -197,6 +204,7 @@ public sealed class NativeScenePresenterTests
         var ai = new FakeSceneAi { Hang = true };
         using var scene = Presenter(fixture, FakeImageStore.WithOne(), ai);
         await scene.OpenAsync(ChooseOwnLaunch(fixture, owner));
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         var pending = scene.GradeAsync();
         Assert.True(scene.State.IsGrading);
@@ -232,6 +240,7 @@ public sealed class NativeScenePresenterTests
         await scene.OpenAsync(ChooseOwnLaunch(fixture, owner));
         var published = new List<NativeSceneState>();
         scene.StateChanged += published.Add;
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         var pending = scene.GradeAsync();
         Assert.True(scene.State.IsGrading);
@@ -259,6 +268,7 @@ public sealed class NativeScenePresenterTests
         await store.LoadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(NativeSceneImageLoad.Loading, scene.State.Image!.Load);
         // The input is usable while the image downloads.
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         Assert.True(scene.State.CanGrade);
 
@@ -279,6 +289,7 @@ public sealed class NativeScenePresenterTests
         var state = await scene.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Equal(NativeSceneImageLoad.Failed, state.Image!.Load);
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         Assert.True(scene.State.CanGrade);
     }
@@ -296,6 +307,7 @@ public sealed class NativeScenePresenterTests
         var ai = new FakeSceneAi();
         using var scene = Presenter(fixture, store, ai);
         await scene.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+        await scene.WriteAsync();
         scene.SetDraft("하나");
         await scene.GradeAsync();
 
@@ -306,11 +318,16 @@ public sealed class NativeScenePresenterTests
         Assert.True(state.Gallery.Items[0].IsCurrent);
         Assert.All(state.Gallery.Items, item => Assert.Equal(NativeSceneImageLoad.Loaded, item.Load));
 
-        // Tap switches the scene, clears results and closes the gallery.
+        // The current one changes nothing. Another one waits behind the finish of this one.
+        Assert.Equal(NativePhase.Ready, (await scene.TapGalleryItemAsync("1")).Phase);
+        await scene.OpenGalleryAsync();
         state = await scene.TapGalleryItemAsync("2");
         Assert.Null(state.Gallery);
+        Assert.Equal((NativePhase.Summary, "1", 1), (state.Phase, state.Image!.Id, state.WrittenCount));
+        state = await scene.NewSceneAsync();
         Assert.Equal("2", state.Image!.Id);
-        Assert.Empty(state.Results);
+        Assert.Empty(state.Sentences);
+        await scene.WriteAsync();
         scene.SetDraft("둘");
         await scene.GradeAsync();
         Assert.Equal("Two", ai.Graded[^1].SceneDescription);
@@ -356,6 +373,9 @@ public sealed class NativeScenePresenterTests
         scene.SetNewImageUrl("https://example.invalid/x.jpg");
         state = await scene.CloseGalleryAsync();
         Assert.Null(state.Gallery);
+        // The picture is gone, the sentence about it is not lost.
+        Assert.Equal((NativePhase.Summary, null, 1), (state.Phase, state.Image, state.WrittenCount));
+        Assert.Equal(NativePhase.Ready, (await scene.NewSceneAsync()).Phase);
         state = await scene.OpenGalleryAsync();
         Assert.Equal(string.Empty, state.Gallery!.NewImageUrl);
     }
@@ -377,6 +397,7 @@ public sealed class NativeScenePresenterTests
 
         using var scene = Presenter(fixture, store, ai);
         await scene.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+        await scene.WriteAsync();
         scene.SetDraft("문장");
         fixture.LoseOwner();
         Assert.Equal(NativePhase.Blocked, (await scene.GradeAsync()).Phase);
@@ -386,6 +407,7 @@ public sealed class NativeScenePresenterTests
         fixture.Activate(NativeSliceFixture.UserA);
         using var second = Presenter(fixture, store, ai);
         await second.OpenAsync(ChooseOwnLaunch(fixture, NativeSliceFixture.UserA));
+        await second.WriteAsync();
         second.SetDraft("문장");
         ai.OnGrade = fixture.LoseOwner;
         Assert.Equal(NativePhase.Blocked, (await second.GradeAsync()).Phase);
@@ -635,7 +657,7 @@ public sealed class NativeScenePresenterTests
                 FluencyExplanation = "Fluency note",
                 GrammarNotes = new GrammarNotes
                 {
-                    RecommendedTranslation = "Recommended",
+                    RecommendedTranslation = "공원에 사람들이 있어요",
                     Explanation = "Grammar note"
                 },
                 VocabularyAnalysis = Analysis

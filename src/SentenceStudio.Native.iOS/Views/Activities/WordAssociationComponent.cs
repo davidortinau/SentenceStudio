@@ -128,7 +128,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
     {
         var two = _screen.TwoPanes(style);
         var tight = _screen.IsShort(style);
-        _screen.Question = 0;
+        _screen.Typing(NativeWordAssociationAccess.Input, state.Index + 1, style);
         List<Element> top = [.. notices, Progress(state, tight, style)];
         if (!tight)
             top.Add(style.Sized(NativeWordAssociationAccess.Instructions, _text["WordAssoc_Ask"], (two ? 26 : 21) * style.TextScale, 600));
@@ -141,13 +141,13 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
                 _line.Draw(label, Speech, wraps: true, enabled: !state.IsGrading, two ? 36 : 28, width - 80, style).Frame(maxWidth: double.PositiveInfinity), add),
         ];
         var waiting = state.Waiting;
-        if (waiting.IsEmpty && !tight)
-            answer.AddRange(
-            [
-                style.Sized(NativeWordAssociationAccess.Input + ".hint", _text["WordAssoc_Hint"], (two ? 19 : ActivityScreen.LabelSize) * style.TextScale).FixedSize(false, true),
-                ActivityScreen.Small(NativeWordAssociationAccess.Input + ".double", _text["WordAssoc_HintDouble"], style),
-            ]);
-        else if (!waiting.IsEmpty)
+        if (waiting.IsEmpty)
+        {
+            if (!tight)
+                answer.Add(style.Sized(NativeWordAssociationAccess.Input + ".hint", _text["WordAssoc_Hint"], (two ? 19 : ActivityScreen.LabelSize) * style.TextScale).FixedSize(false, true));
+            answer.Add(ActivityScreen.Small(NativeWordAssociationAccess.Input + ".double", _text["WordAssoc_HintDouble"], style));
+        }
+        else
             answer.Add(WordChips.Draw(NativeWordAssociationAccess.Clue + "s", waiting.Select(clue => new WordChip(clue.AccessibilityId + ".remove", clue.Text, _text.Answers.Format("WordAssoc_Remove", clue.Text),
                 () => Fire(token => _presenter.RemoveClueAsync(clue.Index, token)), Removes: true)), 20, width, !state.IsGrading, Speech, style));
         return _screen.Practice(top, [Word(state, two, null, style)], answer, [], [Main(state, style)], style);
@@ -171,7 +171,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         var answers = state.Checked;
         var lines = answers.Select(clue => _text.Line(clue.Grade!)).ToArray();
         var said = _text.Checked([.. answers.Select(clue => clue.Grade!)]);
-        _screen.Question = state.Index * 100 + answers.Length;
+        _screen.Shows(state.Index * 100 + answers.Length);
         var title = style.Sized(NativeWordAssociationAccess.WordScore, said, (two ? 26 : 22) * style.TextScale, 600);
         var width = _screen.AnswerWidth(style);
         var rows = new List<Element>();
@@ -210,7 +210,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         const string id = NativeWordAssociationAccess.Summary;
         var two = _screen.TwoPanes(style);
         var said = _text.Finish(state.Words, state.Best);
-        _screen.Question = state.WordCount * 100 + 99;
+        _screen.Shows(state.WordCount * 100 + 99);
         List<Element> message = [ActivityScreen.Message(id, said.Title, two, style)];
         if (said.Body is { } body)
             message.Add(ActivityScreen.Under(id + ".body", body, two, style));

@@ -11,6 +11,7 @@ using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests.Device.Activities;
 
@@ -430,10 +431,10 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         var scores = scope.ServiceProvider.GetRequiredService<NativeWordAssociationScores>();
         var now = DateTime.Now;
 
-        Assert.Equal(NativeWordAssociationHighScore.AllTime, await scores.CheckHighScoreAsync(Owner, 5, now, default));
+        Assert.Equal(AssociationBest.Ever, await scores.CheckHighScoreAsync(Owner, 5, now, default));
         Assert.True(await scores.SaveAsync(Owner, 5, 12, ["a", "b"], default));
-        Assert.Equal(NativeWordAssociationHighScore.None, await scores.CheckHighScoreAsync(Owner, 5, now, default));
-        Assert.Equal(NativeWordAssociationHighScore.AllTime, await scores.CheckHighScoreAsync(Owner, 6, now, default));
+        Assert.Equal(AssociationBest.None, await scores.CheckHighScoreAsync(Owner, 5, now, default));
+        Assert.Equal(AssociationBest.Ever, await scores.CheckHighScoreAsync(Owner, 6, now, default));
         Assert.False(await scores.SaveAsync(string.Empty, 5, 12, ["a"], default));
 
         var queued = Assert.Single(await _db.OutboxAsync(Owner));

@@ -123,11 +123,9 @@ internal sealed partial class SceneComponent
         picture = picture.Frame(maxWidth: double.PositiveInfinity, minHeight: TileHeight, maxHeight: TileHeight).Background(shape.Fill(AppColors.Elevated.ToColor())).ClipShape(shape);
         var marked = item.IsChecked || item.IsCurrent && !selecting;
         picture = picture.Overlay(shape.StrokeBorder((marked ? AppColors.Primary : AppColors.Border).ToColor(), marked ? 3 : 1));
-        List<Element> parts = [picture];
-        if (item.IsCurrent)
-            parts.Add(style.Sized($"{id}.current", _text["Scene_Now"], ActivityScreen.LabelSize * style.TextScale, 600));
-        if (selecting)
-            parts.Add(AppStyle.Glyph($"{id}.checked", item.IsChecked ? "checkmark.circle.fill" : "circle", AppColors.PrimaryText, size: 22));
+        // The row under it is there for every picture, so they stand in line.
+        List<Element> marks = selecting ? [AppStyle.Glyph($"{id}.checked", item.IsChecked ? "checkmark.circle.fill" : "circle", AppColors.PrimaryText, size: 22)] : [];
+        marks.Add(style.Sized($"{id}.current", item.IsCurrent ? _text["Scene_Now"] : " ", ActivityScreen.LabelSize * style.TextScale, 600));
         var name = _text.Sentence.Format("Scene_PictureNumber", item.Number);
         return new ActionButton(id)
         {
@@ -137,7 +135,7 @@ internal sealed partial class SceneComponent
             AccessibilityText = item.IsCurrent ? $"{name}, {_text["Scene_Now"]}" : name,
             AccessibilitySelected = item.IsChecked,
             Action = () => Fire(token => _presenter.TapGalleryItemAsync(item.Id, token)),
-            Children = [new VStack(id + ".tile") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [.. parts] }.ContentShape(Shape.Rectangle)],
+            Children = [new VStack(id + ".tile") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [picture, new HStack(id + ".marks") { Spacing = 6, Children = [.. marks] }] }.ContentShape(Shape.Rectangle)],
         };
     }
 

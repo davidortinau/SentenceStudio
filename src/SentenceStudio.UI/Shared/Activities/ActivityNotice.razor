@@ -1,0 +1,25 @@
+@* A message within a step, such as a sentence that could not be checked. It stays until the learner's next action. *@
+
+@if (Text is not null)
+{
+    <div class="alert alert-@Look.Colour py-2 px-3 mb-0" role="@(Kind is ToastType.Error or ToastType.Warning ? "alert" : "status")" id="@Id" data-testid="@Id">
+        <i class="bi @Look.Icon me-1" aria-hidden="true"></i>@Text
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>Null when there is nothing to say.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public ToastType Kind { get; set; } = ToastType.Error;
+
+    private (string Colour, string Icon) Look => Kind switch
+    {
+        ToastType.Error => ("danger", "bi-exclamation-triangle"),
+        ToastType.Warning => ("warning", "bi-exclamation-triangle"),
+        ToastType.Success => ("success", "bi-check-lg"),
+        _ => ("info", "bi-info-circle"),
+    };
+}

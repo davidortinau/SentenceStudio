@@ -36,7 +36,6 @@ public sealed class NativeTranslationPresenter(
     public const int SentenceCount = 5;
     public const int MaxVocabularySample = 40;
     public const int MaxIntroVocabulary = 12;
-    public const int MaxGrammarBullets = 8;
     public const string AttemptActivity = "Translation";
     public const float DifficultyWeight = 1.5f;
 
@@ -556,7 +555,7 @@ public sealed class NativeTranslationPresenter(
                 .Select(word => new NativeTranslationIntroWord(
                     NativeShownTerm.Of(word.TargetLanguageTerm), NativeShownTerm.Of(word.NativeLanguageTerm)))
                 .ToImmutableArray();
-            content.IntroGrammar = ParseGrammarBullets(skill?.Description);
+            content.IntroGrammar = TranslationText.Grammar(skill?.Description);
             content.ResourceTitle = resource?.Title ?? string.Empty;
             return LoadOutcome.Ready;
         }
@@ -685,28 +684,6 @@ public sealed class NativeTranslationPresenter(
                 .ToImmutableArray(),
             Written: [.. _written],
             HasPendingSync: HasPending());
-    }
-
-    /// <summary>Source ParseGrammarBullets: up to 8 lines, stopping at example sections.</summary>
-    internal static ImmutableArray<string> ParseGrammarBullets(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-            return [];
-        var bullets = ImmutableArray.CreateBuilder<string>();
-        foreach (var raw in description.Split('\n'))
-        {
-            var line = raw.Trim().TrimStart('-', '*', '•', ' ', '\t');
-            if (string.IsNullOrWhiteSpace(line))
-                continue;
-            if (line.StartsWith("###", StringComparison.Ordinal)
-                || line.StartsWith("Examples", StringComparison.OrdinalIgnoreCase)
-                || line.StartsWith("Example:", StringComparison.OrdinalIgnoreCase))
-                break;
-            bullets.Add(line);
-            if (bullets.Count >= MaxGrammarBullets)
-                break;
-        }
-        return bullets.ToImmutable();
     }
 
     private static async Task<string> RenderAsync(

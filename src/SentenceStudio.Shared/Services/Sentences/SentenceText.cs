@@ -50,12 +50,13 @@ public sealed class SentenceText(Func<string, string> text)
         var title = this[sentence.Verdict switch
         {
             SentenceVerdict.Right => "Sentence_NothingToChange",
-            SentenceVerdict.Change => correction.Compared!.Places == 1 ? "Sentence_OneToChange" : "Sentence_SomeToChange",
+            SentenceVerdict.Change => IsOne(correction.Compared!) ? "Sentence_OneToChange" : "Sentence_SomeToChange",
             SentenceVerdict.Picture => "Sentence_LookAgain",
             _ => correction.Suggested is null ? "Sentence_Checked" : "Sentence_Compare",
         }];
         var reason = sentence.Verdict == SentenceVerdict.Picture
-            ? string.Join(' ', new[] { Format("Sentence_LanguageIsRight", language), sentence.Reason }.Where(part => part is not null)) : sentence.Reason;
+            // The two sentences say what is different. Without one that is true, the grader does.
+            ? $"{Format("Sentence_LanguageIsRight", language)} {(sentence is { True: null, Reason: { } why } ? why : this["Sentence_PictureShowsElse"])}" : sentence.Reason;
         var lines = ImmutableArray.CreateBuilder<SentenceLine>();
         void Wrote(ImmutableArray<SentenceWord>? marked, string? meaning) => lines.Add(new("wrote", this["DailyReview_YouWrote"], sentence.Wrote, marked, true, meaning));
         switch (sentence)
@@ -69,9 +70,11 @@ public sealed class SentenceText(Func<string, string> text)
                 lines.Add(new("true", this["Sentence_InPicture"], seen.Text, seen.Compared?.Correct, false, seen.Meaning));
                 break;
             default:
-                Wrote(null, sentence.Meaning);
+                // What it was asked to say belongs to the sentence that says it.
+                var says = sentence is { Verdict: SentenceVerdict.Compare, Asked: true } && correction.Suggested is not null;
+                Wrote(null, says ? null : sentence.Meaning);
                 if (correction.Suggested is { } suggested)
-                    lines.Add(new("suggested", this["Common_Suggested"].TrimEnd(':'), suggested, null, false, null));
+                    lines.Add(new("suggested", this["Common_Suggested"].TrimEnd(':'), suggested, null, false, says ? sentence.Meaning : null));
                 else if (correction.AnotherWay is { } other)
                     lines.Add(new("another", this["VocabQuiz_AnotherWay"], other, null, false, null, Quiet: true));
                 break;
@@ -80,6 +83,10 @@ public sealed class SentenceText(Func<string, string> text)
             Format("VocabQuiz_SentenceScores", (int)Math.Round(sentence.Accuracy), (int)Math.Round(sentence.Fluency)),
             string.Join(' ', new[] { title + "." }.Concat(lines.Select(line => $"{line.Caption}: {line.Text}")).Append(reason).Where(part => !string.IsNullOrWhiteSpace(part))));
     }
+
+    // Words side by side are one place, but two that are missing are not one thing.
+    private static bool IsOne(SentenceComparison compared) =>
+        compared.Places == 1 && compared.Wrote.Zip(compared.Correct).Count(pair => pair.First.Parts.IsEmpty != pair.Second.Parts.IsEmpty) <= 1;
 
     // ---- The finish -----------------------------------------------------------------------------
 
@@ -120,8 +127,16 @@ public sealed class SentenceText(Func<string, string> text)
     {
         if (compared is null)
             return Format("VocabQuiz_YouWrote", sentence);
-        var changed = compared.Wrote.Where(word => word.Parts.Any(part => part.Differs) && word.Text.Length > 0).Select(word => AnswerComparison.Bare(word.Text)).ToList();
-        return changed.Count == 0 ? null : Format("VocabQuiz_YouWrote", changed.Count > MostWordsInAPhrase ? sentence : string.Join(", ", changed));
+        var words = compared.Wrote.Where(word => word.Text.Length > 0).ToList();
+        var (changed, before) = (string.Empty, -1);
+        var count = 0;
+        for (var at = 0; at < words.Count; at++)
+            if (words[at].Parts.Any(part => part.Differs))
+            {
+                changed += (before < 0 ? string.Empty : at == before + 1 ? " " : ", ") + AnswerComparison.Bare(words[at].Text);
+                (before, count) = (at, count + 1);
+            }
+        return count == 0 ? null : Format("VocabQuiz_YouWrote", count > MostWordsInAPhrase ? sentence : changed);
     }
 
     /// <summary>What the corrections have in common, or the corrected words as they stand in the sentence. Null when neither is short.</summary>
