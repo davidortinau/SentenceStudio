@@ -33,10 +33,19 @@ public sealed class AndroidScenePhotoPickTests
         Assert.True(register < onCreate.IndexOf("this.SetContent(", StringComparison.Ordinal));
         Assert.Contains("ActivityResultContracts.PickVisualMedia()", onCreate);
 
-        var scene = Source("AndroidSliceShell.Scene.Compose.cs");
+        var scene = Source("AndroidSliceShell.Scene.Gallery.Compose.cs");
         Assert.Contains("activity.LaunchPhotoPicker(", scene);
         Assert.Contains("ReferenceEquals(_scene, presenter)", scene);
-        Assert.Contains("scene.AddPhotoAsync(photo, token)", scene);
+        Assert.Contains("presenter.AddPhotoAsync(photo, token)", scene);
+    }
+
+    // A photo taken upright is stored on its side with a note of how the phone was held, which BitmapFactory does not read.
+    [Fact]
+    public void APhotoIsTurnedUprightBeforeItIsShownOrStored()
+    {
+        var scene = Source("AndroidSliceShell.Scene.Gallery.Compose.cs");
+        Assert.Contains("ImageDecoder.DecodeBitmap(source, smaller)", scene);
+        Assert.DoesNotContain("BitmapFactory", scene);
     }
 
     private static string Method(string source, string name)

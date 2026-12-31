@@ -48,7 +48,7 @@ internal sealed partial class AndroidSliceShell
                 NotePractice(writing.GradedCount > 0, writing.Phase == NativePhase.Summary);
                 break;
             case NativeActivityCatalog.Translation when _translation?.State is { } translation:
-                NotePractice(translation.GradedCount > 0, translation.Phase == NativePhase.Summary);
+                NotePractice(!translation.Sentences.IsEmpty, translation.Phase == NativePhase.Summary);
                 break;
             case NativeActivityCatalog.Shadowing when _shadowing?.State is { } shadowing:
                 NotePractice(shadowing.IsPlaying, roundOver: false);
