@@ -177,16 +177,14 @@ public sealed class SceneRoundPageTests
     }
 
     [Fact]
-    public async Task APictureThatDoesNotLoad_SaysSo_AndIsNotWrittenAbout()
+    public async Task APictureThatDoesNotLoad_SaysSo_UntilThereIsAnother()
     {
         await using var scene = await OpenAsync(Beach, Park);
 
         await scene.Fixture.Renderer.ChangeElementAsync(scene.Id, "scene-picture", null, "onerror");
 
         scene.Text().Should().Contain("The image could not be loaded.");
-        scene.Attribute("write", "aria-disabled").Should().Be("true");
-        await scene.ClickAsync("write");
-        scene.Has("input").Should().BeFalse();
+        scene.Has("picture").Should().BeFalse();
         await scene.ClickAsync("new");
         scene.Has("picture").Should().BeTrue("another one can be looked at");
     }

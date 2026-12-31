@@ -5478,6 +5478,10 @@ button.practice-option:hover {
     max-height: max(160px, calc(100cqh - 1.75rem));
 }
 
+.scene-picture-beside {
+    max-height: max(120px, min(28cqh, 260px));
+}
+
 .practice-chapter-message .scene-picture-small {
     max-height: max(120px, min(26cqh, 220px));
     margin-inline: 0;
@@ -5584,6 +5588,11 @@ button.practice-option:hover {
     margin-top: 0.75rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--bs-border-color);
+}
+
+/* A list of reasons has a line for each. */
+.sentence-reason {
+    white-space: pre-line;
 }
 
 .sentence-finish-lines {

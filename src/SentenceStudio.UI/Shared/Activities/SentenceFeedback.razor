@@ -45,5 +45,5 @@
 
     [Parameter] public string? LanguageTag { get; set; }
 
-    private RenderFragment? Reason => Said.Reason is { } why ? @<p class="practice-text mb-0" data-testid="@($"{Name}-feedback-reason")">@why</p> : null;
+    private RenderFragment? Reason => Said.Reason is { } why ? @<p class="practice-text sentence-reason mb-0" data-testid="@($"{Name}-feedback-reason")">@why</p> : null;
 }

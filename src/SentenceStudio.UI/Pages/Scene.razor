@@ -67,7 +67,7 @@
         case Phase.Feedback:
             <div class="practice-column practice-step" @key="turn">
                 @NoticeView
-                @Picture(null)
+                @Picture("scene-picture-beside")
                 <SentenceFeedback Name="scene" Said="Said" ReasonFirst="true" LanguageTag="@LanguageTag" />
             </div>
             break;
@@ -185,6 +185,8 @@
 
     /// <summary>How often another picture is asked for when the same one comes back.</summary>
     private const int SamePictureTries = 12;
+    private const string WriteButton = "scene-write";
+    private const string GalleryButton = "scene-open-gallery";
 
     private Phase phase;
     // Each sentence, its feedback and the finish is another turn, so its screen begins anew.
@@ -231,6 +233,8 @@
     private readonly HashSet<string> failedImageIds = [];
     private HashSet<string> selectedImageIds = new();
     private string? currentSceneId;
+    // Closed without a choice, the gallery gives the focus back to the button that opened it.
+    private string lookFocus = WriteButton;
 
     private IDisposable? _coachScreen;
     private SceneText? text;
@@ -239,7 +243,7 @@
     private string Target => Localize.LanguageName(targetLanguage);
     private string? LanguageTag => ReadingText.PassageLanguageTag(targetLanguage, null);
     private SentenceFeedbackText Said => Text.Sentence.Feedback(written[^1], Target);
-    private bool CanWrite => imageSrc is not null && !imageFailed;
+    private bool IsPictureShown => imageSrc is not null && !imageFailed;
     private bool CanAddImage => !isSaving && !string.IsNullOrWhiteSpace(newImageUrl);
     private string LineFocus => $"{turn}|{failures}";
 
@@ -256,8 +260,8 @@
 
     private string? FocusTarget => phase switch
     {
-        Phase.Nothing => "scene-open-gallery",
-        Phase.Look => "scene-write",
+        Phase.Nothing => GalleryButton,
+        Phase.Look => lookFocus,
         Phase.Feedback => "scene-another",
         Phase.Summary => "scene-finish-title",
         _ => null,
@@ -268,7 +272,7 @@
     /// <summary>The picture, whole, no larger than the room it is given.</summary>
     private RenderFragment Picture(string? cssClass) => __builder =>
     {
-        if (CanWrite)
+        if (IsPictureShown)
         {
             var source = imageSrc;
             <img src="@source" @key="source" alt="@Text["Scene_PictureToDescribe"]" class="scene-picture @cssClass" id="scene-picture" data-testid="scene-picture" @onerror="() => PictureFailed(source)" />
@@ -295,7 +299,7 @@
         Phase.Look => @<text>
             <StepButton Id="scene-open-gallery" Title="@Text["Scene_YourPictures"]" OnClick="OpenGallery" />
             <StepButton Id="scene-new" Title="@Text["Scene_AnotherPicture"]" OnClick="AnotherPicture" />
-            <StepButton Id="scene-write" Title="@Text["Scene_WriteASentence"]" IsMain="true" IsOff="!CanWrite" OnClick="Write" />
+            <StepButton Id="scene-write" Title="@Text["Scene_WriteASentence"]" IsMain="true" OnClick="Write" />
         </text>,
         Phase.Write when isGrading => CheckButtonView,
         Phase.Write => @<text>
@@ -458,7 +462,7 @@
     /// <summary>From the picture, or the feedback, to the line.</summary>
     private void Write()
     {
-        if (phase != Phase.Feedback && (phase != Phase.Look || !CanWrite))
+        if (phase is not (Phase.Look or Phase.Feedback))
             return;
         notice = null;
         turn++;
@@ -471,6 +475,7 @@
         if (phase != Phase.Write || isGrading)
             return;
         notice = null;
+        lookFocus = WriteButton;
         phase = Phase.Look;
     }
 
@@ -629,6 +634,7 @@
     private void StartPicture()
     {
         turn++;
+        lookFocus = WriteButton;
         written.Clear();
         nextImage = null;
         notice = null;
@@ -649,6 +655,7 @@
         if (phase is not (Phase.Look or Phase.Nothing) || showGallery || !OwnerStillActive())
             return;
         showGallery = galleryOnScreen = true;
+        lookFocus = GalleryButton;
         isLoadingGallery = true;
         isSelecting = false;
         isPasting = false;

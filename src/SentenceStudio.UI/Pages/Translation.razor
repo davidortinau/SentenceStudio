@@ -267,7 +267,7 @@
         Phase.Write => @<text>
             @if (vocabBlocks.Count > 0)
             {
-                <StepButton Id="translation-mode" Title="@Text[usesTiles ? "Cloze_TypeInstead" : "Translation_UseTiles"]" OnClick="ToggleInputMode" />
+                <StepButton Id="translation-mode" Title="@Text[usesTiles ? "Cloze_TypeInstead" : "Translation_UseTiles"]" LeavesLine="!usesTiles" OnClick="ToggleInputMode" />
             }
             @if (CanSkip)
             {
