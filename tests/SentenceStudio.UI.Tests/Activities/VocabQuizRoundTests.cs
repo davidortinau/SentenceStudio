@@ -116,6 +116,38 @@ public sealed class VocabQuizRoundTests
         var asked = answered[answered.IndexOf("class=\"quiz-asked", StringComparison.Ordinal)..answered.IndexOf("data-testid=\"quiz-between\"", StringComparison.Ordinal)];
         asked.Should().NotContain("quiz-photo-t", "nothing is added beside what was asked");
         answered.Should().Contain("id=\"quiz-photo-thumbnail\"").And.Contain("id=\"quiz-photo-toggle\"");
+        answered.Should().Contain("practice-between-top", "the sentence leaves room for the picture under it");
+        harness.Get<bool>("isCountingDown").Should().BeTrue();
+
+        await harness.DispatchAsync("ToggleMnemonicImage");
+
+        harness.Get<bool>("isCountingDown").Should().BeFalse("the question waits while its picture is looked at");
+        harness.Html().Should().Contain("id=\"quiz-next\"").And.NotContain("round-next-filling");
+    }
+
+    [Fact]
+    public async Task APictureAlone_KeepsAPlaceForItsWord_WithoutSayingIt()
+    {
+        await using var harness = await OpenAsync(beforeRender: h =>
+        {
+            var preferences = h.Services.GetRequiredService<VocabularyQuizPreferences>();
+            preferences.UseTextPrompt = false;
+            preferences.UseAudioPrompt = false;
+            preferences.UsePhotoPrompt = true;
+        });
+        var item = harness.Get<VocabularyQuizItem>("currentItem");
+        item.Word.MnemonicImageUri = "https://example.invalid/word.png";
+        await harness.DispatchAsync("LoadCurrentItem", false);
+        harness.Set("userMode", "MultipleChoice");
+        await harness.DispatchAsync("StateHasChanged");
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        Place(harness.Html()).Should().Contain("invisible").And.NotContain(word.NativeLanguageTerm);
+
+        await harness.DispatchAsync("SelectMultipleChoice", harness.Get<string>("correctAnswer"));
+
+        Place(harness.Html()).Should().Contain("invisible", "the place is as large as before").And.Contain(word.NativeLanguageTerm);
+
+        static string Place(string page) => Regex.Match(page, @"<div class=""practice-kept"">.*?</div>\s*</div>", RegexOptions.Singleline).Value;
     }
 
     [Fact]
