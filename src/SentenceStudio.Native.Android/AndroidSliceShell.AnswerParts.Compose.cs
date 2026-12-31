@@ -34,6 +34,8 @@ internal sealed partial class AndroidSliceShell
         IReadOnlyList<AnswerCell> right = compared is not null ? compared.Correct
             : [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))];
         var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(correct);
+        // Answers marked whole are compared by reading them, so the longer one sets the size of both.
+        var ems = right.Any(cell => cell.Text.Length > 1) ? Math.Max(LineEms(right), LineEms(compared?.Wrote ?? [])) : 0;
         var stacked = ActivityStacks;
         var bare = stacked && line is not null && room.Height < ShortActivity * scale;
         var labelWidth = stacked ? 0 : (int)(84 * Math.Max(1, scale));
@@ -45,12 +47,12 @@ internal sealed partial class AndroidSliceShell
         var lines = new List<ComposableNode>();
         if (compared is not null)
             lines.Add(Labelled("wrote", "DailyReview_YouWrote", SquaresOrLine(id + ".wrote", compared.Wrote, squares, wanted, width, SquareTone.Wrong,
-                DailyReviewWords.Format("DailyReview_YouWroteSpoken", input), palette)));
+                DailyReviewWords.Format("DailyReview_YouWroteSpoken", input), palette, ems)));
         lines.Add(Labelled("correct", "DailyReview_CorrectAnswer", SquaresOrLine(id + ".correct", right, squares, wanted, width, SquareTone.Right,
-            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette)));
+            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette, ems)));
         lines.Add(Labelled("again", "DailyReview_WriteIt", line is not null ? line(Math.Max(32, wanted * 0.6), width)
             : SquaresOrLine(id, [.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })], squares, wanted, width,
-                SquareTone.Right, DailyReviewWords["DailyReview_Correct"], palette)));
+                SquareTone.Right, DailyReviewWords["DailyReview_Correct"], palette, ems)));
         return lines;
 
         ComposableNode Labelled(string name, string key, ComposableNode row)
@@ -68,6 +70,37 @@ internal sealed partial class AndroidSliceShell
                 new Box { Modifier.Weight(1f), row },
             };
         }
+    }
+
+    /// <summary>A typed step on a phone on its side: a missed answer beside the right one, and the field beside its buttons.</summary>
+    /// <param name="oneButton">There is one button beside the field, not two.</param>
+    /// <param name="line">The field, for a text size.</param>
+    private List<ComposableNode> FlatAnswer(string id, MissedAnswer? missed, ActivityRoom room, List<ComposableNode> buttons, bool oneButton,
+        Func<double, ComposableNode> line, AndroidVisualPalette palette)
+    {
+        const double side = 44;
+        var buttonsWidth = Math.Min(room.Width * 0.5, (oneButton ? 112 : 280) * Math.Max(1, WindowFontScale));
+        var beside = new Column(Arrangement.SpacedBy(4)) { Modifier.Width((float)buttonsWidth) };
+        foreach (var button in buttons)
+            beside.Add(button);
+        var row = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.FillMaxWidth().TestTag(id + ".again.row"),
+            new Box { Modifier.Weight(1f), line(missed is not null ? 32 : Math.Min(40, (room.Width - buttonsWidth - 12) / SyllablesOnALine)) },
+            beside,
+        };
+        if (missed is not { Compared: var compared, Correct: var correct })
+            return [row];
+        // Their marks say which is which, and so do their spoken names.
+        var both = new Row(Arrangement.SpacedBy(20), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth() };
+        var across = compared is null ? room.Width : (room.Width - 20) / 2;
+        if (compared is not null)
+            both.Add(SquaresOrLine(id + ".wrote", compared.Wrote, compared.FitsSquares, side, across, SquareTone.Wrong,
+                DailyReviewWords.Format("DailyReview_YouWroteSpoken", missed.Input), palette));
+        both.Add(SquaresOrLine(id + ".correct", compared is not null ? compared.Correct : [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))],
+            compared?.FitsSquares ?? AnswerComparison.InSquares(correct), side, across, SquareTone.Right,
+            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette));
+        return [both, row];
     }
 
     /// <summary>The learner's sentence over the corrected one, with what changed marked in both.</summary>
@@ -198,6 +231,56 @@ internal sealed partial class AndroidSliceShell
         return ActivityChoice(id, row, spoken, choose, palette,
             !answered, chosen && !answered, Math.Max(56, height));
     }
+
+    /// <summary>
+    /// A choice in a plain list, with what it is in the other language under it once it is answered. A line
+    /// parts it from the next one; the right one has a solid border and a wrong one a dashed one.
+    /// </summary>
+    /// <param name="hidden">Only the place of it: nothing in it is seen or read yet, and a tap shows the choices.</param>
+    /// <param name="outcome">What became of the answer, on the choice that was taken: TalkBack is on it.</param>
+    private ComposableNode ListedChoice(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, bool chosen,
+        string spoken, string? outcome, bool enabled, bool two, double height, Action choose, AndroidVisualPalette palette) => new Composed(composer =>
+        {
+            var mark = right ? DailyReviewWords["DailyReview_Correct"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
+            var line = right ? palette.Success : wrong ? palette.Danger : palette.Primary;
+            var place = Modifier.FillMaxWidth().HeightIn(min: (float)height).TestTag(id);
+            if (mark is not null)
+                place = place.DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 3, dashed: wrong, corner: 8));
+            else if (chosen && !answered && !hidden)
+                place = place.Border(2, line, 8);
+            var button = new ComposeButton(choose, enabled: enabled)
+            {
+                Modifier = hidden ? place.ClearAndSetSemantics(string.Empty) : place.Semantics(semantics =>
+                {
+                    semantics.ContentDescription(JoinSaid(", ", spoken, other));
+                    semantics.Selected(chosen);
+                    if (JoinSaid(". ", mark, outcome == mark ? null : outcome) is { Length: > 0 } state)
+                        semantics.StateDescription(state);
+                }),
+                Shape = Shape.RoundedCorners(8),
+                Colors = composer.ButtonColors(containerColor: Color.Transparent, contentColor: palette.Text,
+                    disabledContainerColor: Color.Transparent, disabledContentColor: palette.Text),
+                ContentPadding = new PaddingValues(12, 6),
+            };
+            var words = new Column(Arrangement.SpacedBy(2))
+            {
+                Modifier.Weight(1f),
+                ActivitySized(id + ".text", hidden ? " " : said, answered ? two ? 26 : 20 : two ? 28 : 22, palette.Text, FontWeight.SemiBold),
+            };
+            if (other is { Length: > 0 })
+                words.Add(ActivitySized(id + ".other", other, two ? 20 : ActivityLabelSize, palette.SecondaryText));
+            var row = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), words };
+            if (mark is not null)
+            {
+                row.Add(ActivitySized(id + ".mark.text", mark, ActivityLabelSize, line, FontWeight.SemiBold));
+                row.Add(new Icon(right ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(20).TestTag(id + ".mark"), Tint = line });
+            }
+            button.Add(row);
+            var ruled = new Column { Modifier.FillMaxWidth(), button };
+            if (!answered)
+                ruled.Add(new HorizontalDivider { Color = palette.Border });
+            return ruled;
+        });
 
     // ---- Sound --------------------------------------------------------------------------------
 

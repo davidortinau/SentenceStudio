@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// Vocabulary Quiz commands of the Compose head that render existing shared
-/// presenter state: lettered answer audio, learning details, sentence hints,
+/// presenter state: lettered answer audio, how well the word is known, sentence hints,
 /// "Use in a sentence", photo show/hide and Hide Text, photo render reports,
 /// and Retry routed to the command whose save failed.
 /// </summary>
@@ -19,7 +19,6 @@ internal sealed partial class AndroidSliceShell
     private AndroidQuizFailedCommand _quizFailedCommand;
     private bool _quizMenuOpen;
     private string? _sentenceDraftTurnId;
-    private FocusRequester? _correctionFocus;
     private FocusRequester? _detailsFocus;
     private string? _detailsFocusTurnId;
     private int _detailsFocusRestoreVersion;
@@ -154,7 +153,7 @@ internal sealed partial class AndroidSliceShell
         ApplyQuizState(state);
     }
 
-    /// <summary>After the details sheet closes, focus returns to its info button.</summary>
+    /// <summary>After "How well you know this word" closes, focus returns to its info button.</summary>
     private void QueueDetailsFocusRestore()
     {
         var turn = _detailsFocusTurnId;
@@ -428,11 +427,8 @@ internal sealed partial class AndroidSliceShell
                 return;
         }
         await ApplyQuizStateAsync(state, cancellationToken);
-        if (!_preview && route is AndroidQuizRetry.Override or AndroidQuizRetry.Correction
-                or AndroidQuizRetry.PendingSave
-            && state is { Phase: NativePhase.Feedback, RequiresCorrection: false }
-            && state.TurnId == turnId)
-            _ = AutoAdvanceAsync(turnId);
+        if (route is AndroidQuizRetry.Override or AndroidQuizRetry.Correction or AndroidQuizRetry.PendingSave)
+            AdvanceAfter(state, turnId);
     });
 
     /// <summary>

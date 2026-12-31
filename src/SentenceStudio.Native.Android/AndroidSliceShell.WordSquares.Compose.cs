@@ -55,21 +55,21 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
-    private Action<DrawScope> SquareBox(Color fill, Color line, float width, bool dashed)
+    private Action<DrawScope> SquareBox(Color fill, Color line, float width, bool dashed, int corner = 4)
     {
         var density = WindowDensity;
         return scope =>
         {
-            var (stroke, corner) = (width * density, new CornerRadius(4 * density));
+            var (stroke, round) = (width * density, new CornerRadius(corner * density));
             var (at, inside) = (new Offset(stroke / 2, stroke / 2), new ComposeSize(scope.Size.Width - stroke, scope.Size.Height - stroke));
-            scope.DrawRoundRect(fill, corner);
+            scope.DrawRoundRect(fill, round);
             if (!dashed)
             {
-                scope.DrawRoundRect(line, corner, at, inside, style: DrawingStyle.Stroke(stroke));
+                scope.DrawRoundRect(line, round, at, inside, style: DrawingStyle.Stroke(stroke));
                 return;
             }
             using var dash = PathEffect.Dash([6 * density, 4 * density]);
-            scope.DrawRoundRect(line, corner, at, inside, style: DrawingStyle.Stroke(stroke, dash));
+            scope.DrawRoundRect(line, round, at, inside, style: DrawingStyle.Stroke(stroke, dash));
         };
     }
 
@@ -116,11 +116,16 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>A word in squares, or in one line of text with the same marks when it is longer, has spaces or is not Korean.</summary>
+    /// <param name="ems">How wide the widest of the rows is that are to have one text size.</param>
     private ComposableNode SquaresOrLine(string key, IReadOnlyList<AnswerCell> cells, bool squares, double wanted, double width,
-        SquareTone tone, string spoken, AndroidVisualPalette palette) =>
+        SquareTone tone, string spoken, AndroidVisualPalette palette, double ems = 0) =>
         squares && SquareSide(cells.Count, wanted, width) is { } side
             ? SquareRow(key, cells, side, tone, spoken, palette)
-            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, cells.Count), 20, ActivityDp(40)), tone, spoken, palette);
+            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, Math.Max(ems, LineEms(cells))), 20, ActivityDp(40)), tone, spoken, palette);
+
+    /// <summary>How wide a row is as text, in its own size: a place for each cell, and a whole answer in one cell by its letters.</summary>
+    private static double LineEms(IReadOnlyList<AnswerCell> cells) =>
+        cells.All(cell => cell.Text.Length <= 1) ? cells.Count : cells.Sum(cell => cell.Text.Sum(letter => letter >= '\u1100' ? 1 : 0.6));
 
     /// <summary>A word to look at, in squares, or as text when it has spaces, is long or is not Korean.</summary>
     private ComposableNode SquaresOrText(string key, string word, double wanted, double width, SquareTone tone, string spoken, AndroidVisualPalette palette)

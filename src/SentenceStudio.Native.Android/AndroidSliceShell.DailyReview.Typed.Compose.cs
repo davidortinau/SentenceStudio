@@ -25,7 +25,11 @@ internal sealed partial class AndroidSliceShell
             return new(
                 _ => new([.. DailyReviewNotices(state, palette), DailyReviewProgressBars(state, flat, palette)],
                     [DailyReviewAsked(state, step, two, flat, palette)], DailyReviewExplained(state, step, two, flat, palette)),
-                room => new([], flat ? DailyReviewFlatAnswer(state, step, room, buttons, palette)
+                room => new([], flat ? FlatAnswer(NativeDailyReviewAccess.Input,
+                        state.Answer.MustRetype ? new(state.Answer.Input, DailyReviewText.Nearest(step, state.Answer.Input), DailyReviewText.Compare(step, state.Answer)) : null,
+                        // One button for the right answer typed again, unless the learner may say theirs was correct; two before that.
+                        room, buttons, oneButton: state.Answer.MustRetype && !state.CanOverride,
+                        dp => DailyReviewLine(state, step.Kind == DailyReviewStepKind.Sentence, dp, palette), palette)
                     : DailyReviewAnswered(state, step, room, 84, two, palette), []), flat ? [] : buttons, Flat: flat);
         }
         return new(room =>
@@ -134,45 +138,6 @@ internal sealed partial class AndroidSliceShell
 
         return MissedAnswerRows(id, new(answer.Input, DailyReviewText.Nearest(step, answer.Input), DailyReviewText.Compare(step, answer)), room, wanted, two,
             answer.MustRetype ? (dp, width) => DailyReviewLine(state, false, Math.Min(dp, width / SyllablesOnALine), palette) : null, palette);
-    }
-
-    /// <summary>A typed step on a phone on its side: a missed answer beside the right one, and the field beside its buttons.</summary>
-    private List<ComposableNode> DailyReviewFlatAnswer(NativeDailyReviewState state, DailyReviewStep step, ActivityRoom room,
-        List<ComposableNode> buttons, AndroidVisualPalette palette)
-    {
-        const string id = NativeDailyReviewAccess.Input;
-        const double side = 44;
-        var answer = state.Answer;
-        // One button for the right answer typed again, unless the learner may say theirs was correct; two before that.
-        var buttonsWidth = Math.Min(room.Width * 0.5, (answer.MustRetype && !state.CanOverride ? 112 : 280) * Math.Max(1, WindowFontScale));
-        var beside = new Column(Arrangement.SpacedBy(4)) { Modifier.Width((float)buttonsWidth) };
-        foreach (var button in buttons)
-            beside.Add(button);
-        var line = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth().TestTag(id + ".again.row"),
-            new Box
-            {
-                Modifier.Weight(1f),
-                DailyReviewLine(state, step.Kind == DailyReviewStepKind.Sentence,
-                    answer.MustRetype ? 32 : Math.Min(40, (room.Width - buttonsWidth - 12) / SyllablesOnALine), palette),
-            },
-            beside,
-        };
-        if (!answer.MustRetype)
-            return [line];
-        // Their marks say which is which, and so do their spoken names.
-        var compared = DailyReviewText.Compare(step, answer);
-        var correct = DailyReviewText.Nearest(step, answer.Input);
-        var both = new Row(Arrangement.SpacedBy(20), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth() };
-        var across = compared is null ? room.Width : (room.Width - 20) / 2;
-        if (compared is not null)
-            both.Add(SquaresOrLine(id + ".wrote", compared.Wrote, compared.FitsSquares, side, across, SquareTone.Wrong,
-                DailyReviewWords.Format("DailyReview_YouWroteSpoken", answer.Input), palette));
-        both.Add(SquaresOrLine(id + ".correct", compared is not null ? compared.Correct : [.. AnswerComparison.Cells(correct).Select(cell => new AnswerCell(cell, true))],
-            compared?.FitsSquares ?? AnswerComparison.InSquares(correct), side, across, SquareTone.Right,
-            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette));
-        return [both, line];
     }
 
     private ComposableNode DailyReviewLine(NativeDailyReviewState state, bool sentence, double dp, AndroidVisualPalette palette) =>

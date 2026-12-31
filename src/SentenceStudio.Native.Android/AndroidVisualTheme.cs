@@ -66,7 +66,6 @@ internal static class AndroidVisualTheme
     internal const int ControlRadius = 10;
     internal const int ControlHeight = 48;
     internal const int CaptionSize = 12;
-    internal const int QuizPromptSize = 42;
 
     private static AndroidVisualPalette Create(string themeId, bool dark)
     {
