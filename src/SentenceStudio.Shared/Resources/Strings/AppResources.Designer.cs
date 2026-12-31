@@ -841,38 +841,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The answer was: {0}.
-        /// </summary>
-        internal static string Cloze_AnswerWas {
-            get {
-                return ResourceManager.GetString("Cloze_AnswerWas", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Choices.
-        /// </summary>
-        internal static string Cloze_Choices {
-            get {
-                return ResourceManager.GetString("Cloze_Choices", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Choose the missing word.
         /// </summary>
         internal static string Cloze_ChooseMissing {
             get {
                 return ResourceManager.GetString("Cloze_ChooseMissing", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Correct!.
-        /// </summary>
-        internal static string Cloze_CorrectExclamation {
-            get {
-                return ResourceManager.GetString("Cloze_CorrectExclamation", resourceCulture);
             }
         }
 
@@ -967,29 +940,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Type.
-        /// </summary>
-        internal static string Cloze_Type {
-            get {
-                return ResourceManager.GetString("Cloze_Type", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Type it instead.
         /// </summary>
         internal static string Cloze_TypeInstead {
             get {
                 return ResourceManager.GetString("Cloze_TypeInstead", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Type the missing word....
-        /// </summary>
-        internal static string Cloze_TypeMissingWord {
-            get {
-                return ResourceManager.GetString("Cloze_TypeMissingWord", resourceCulture);
             }
         }
 
@@ -5193,15 +5148,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Common_GoBack {
             get {
                 return ResourceManager.GetString("Common_GoBack", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to GO.
-        /// </summary>
-        internal static string Common_GoLabel {
-            get {
-                return ResourceManager.GetString("Common_GoLabel", resourceCulture);
             }
         }
 

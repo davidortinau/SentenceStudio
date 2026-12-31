@@ -44,7 +44,7 @@ public sealed class VocabQuizTypedAnswerTests
         await SubmitAsync(harness, $" {word.TargetLanguageTerm} ");
         var retyped = harness.Html();
         Field(retyped).Should().BeEmpty();
-        retyped.Should().Contain("quiz-next-filling", "a retyped answer goes on by itself").And.Contain("data-testid=\"quiz-answer-answer\"");
+        retyped.Should().Contain("round-next-filling", "a retyped answer goes on by itself").And.Contain("data-testid=\"quiz-answer-answer\"");
         harness.Get<int>("totalTurns").Should().Be(1);
         harness.Get<int>("correctCount").Should().Be(0);
         harness.Get<VocabularyAttempt?>("pendingAttempt").Should().BeSameAs(pending);
@@ -62,7 +62,7 @@ public sealed class VocabQuizTypedAnswerTests
         await harness.DispatchAsync("OverrideAsCorrect");
 
         item.WrongAnswer.Should().BeNull();
-        harness.Html().Should().Contain("Marked correct").And.Contain("quiz-next-filling").And.NotContain("You wrote 가나.\" data-testid=\"quiz-answer-wrote\"");
+        harness.Html().Should().Contain("Marked correct").And.Contain("round-next-filling").And.NotContain("You wrote 가나.\" data-testid=\"quiz-answer-wrote\"");
         (await harness.WithDbAsync(db => Task.FromResult(db.VocabularyLearningContexts.Single().WasCorrect))).Should().BeTrue();
     }
 

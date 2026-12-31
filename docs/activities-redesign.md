@@ -111,6 +111,14 @@ quiz's delay and its setting. At large text the line to type on is brought into 
 
 The arrows are gone: a sentence is left by answering it, and an answered one is in the finish.
 
+### On the web and in MAUI
+
+`Pages/Cloze.razor` follows the shared `ClozeRound` and `ClozeText`. The pieces the quiz page added are now in
+`Shared/Activities/` and both pages use them: `RoundProgress`, `TypedWord`, `AnswerExplained`, `NextButton` (fills during
+the delay) and `CheckButton`. `HearButton` is new: it plays a sentence from the learner's clip cache, and taking it off
+the screen stops the sound. The page opens in the live page only, so a prerender neither waits for the AI nor asks it twice.
+
+
 ## Built with the activity that needs it first
 
 Daily Review has none of these, so there was nothing to take out: suggested words (Writing), word tiles (Translation), the list of checked answers (Word

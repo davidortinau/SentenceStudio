@@ -93,7 +93,10 @@
             {
                 <span class="practice-option-lines">
                     <span class="practice-option-text" lang="@(AsksWord ? LanguageTag : null)">@(AsksWord ? word : meaning)</span>
-                    <span class="practice-label" lang="@(AsksWord ? null : LanguageTag)" data-testid="@($"{TestId}-{index}-other")">@(AsksWord ? meaning : word)</span>
+                    @if ((AsksWord ? meaning : word) is { Length: > 0 } other)
+                    {
+                        <span class="practice-label" lang="@(AsksWord ? null : LanguageTag)" data-testid="@($"{TestId}-{index}-other")">@other</span>
+                    }
                 </span>
             }
             else

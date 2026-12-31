@@ -35,10 +35,9 @@ public sealed class ClozeLoadAndRecordTests
         await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         fixture.Ai.Respond = _ => throw new HttpRequestException("AI unavailable");
 
-        var (id, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, _) = await fixture.Renderer.RenderAsync<ClozePage>();
 
         fixture.Ai.Prompts.Should().ContainSingle();
-        Members.Get<List<Challenge>>(page, "sentences").Should().BeEmpty();
         var text = fixture.Renderer.RenderedText(id);
         text.Should().Contain(GenerationFailed).And.NotContain(NoSentences);
         fixture.Toasts.Should().Contain(t => t.Text == GenerationFailed && t.Type == ToastType.Error);
@@ -83,11 +82,11 @@ public sealed class ClozeLoadAndRecordTests
             ]
         };
 
-        var (_, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, _) = await fixture.Renderer.RenderAsync<ClozePage>();
 
-        var sentences = Members.Get<List<Challenge>>(page, "sentences");
-        sentences.Should().ContainSingle().Which.VocabularyWordAsUsed.Should().Be("바다가");
-        Members.Get<string>(page, "displaySentence").Should().Be("______ 넓어요.");
+        fixture.Renderer.RenderedText(id).Should().Contain("Sentence 1 of 1");
+        fixture.Renderer.TryGetAttribute(id, "id", "cloze-sentence", "aria-label", out var sentence).Should().BeTrue();
+        sentence.Should().Be("blank 넓어요.");
     }
 
     [Fact]
@@ -100,9 +99,8 @@ public sealed class ClozeLoadAndRecordTests
             Sentences = [Sentence("나는 집에 가요.", "학교", "학교에")]
         };
 
-        var (id, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, _) = await fixture.Renderer.RenderAsync<ClozePage>();
 
-        Members.Get<List<Challenge>>(page, "sentences").Should().BeEmpty();
         fixture.Renderer.RenderedText(id).Should().Contain(GenerationFailed).And.NotContain("나는 집에 가요.");
     }
 
@@ -112,11 +110,11 @@ public sealed class ClozeLoadAndRecordTests
         await using var fixture = await CreateFixtureAsync();
         var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         fixture.Ai.Respond = _ => new ClozureResponse { Sentences = [Sentence("바다가 넓어요.", "바다", "바다가")] };
-        var (_, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<ClozePage>();
         var before = DateTime.UtcNow.AddSeconds(-1);
-        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "산이"));
+        await fixture.Renderer.TypeIntoAsync(id, "cloze-text-input", "산이");
 
-        await fixture.Renderer.InvokeAsync(page, "GradeAnswer");
+        await fixture.Renderer.InvokeAsync(page, "CheckAsync");
 
         var activity = (await fixture.RowsAsync<UserActivity>()).Should().ContainSingle().Subject;
         activity.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
@@ -134,11 +132,11 @@ public sealed class ClozeLoadAndRecordTests
         await using var fixture = await CreateFixtureAsync();
         await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         fixture.Ai.Respond = _ => new ClozureResponse { Sentences = [Sentence("바다가 넓어요.", "바다", "바다가")] };
-        var (_, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<ClozePage>();
         fixture.Preferences.ActiveId = ActivityPageFixture.OwnerB;
-        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "바다가"));
+        await fixture.Renderer.TypeIntoAsync(id, "cloze-text-input", "바다가");
 
-        await fixture.Renderer.InvokeAsync(page, "GradeAnswer");
+        await fixture.Renderer.InvokeAsync(page, "CheckAsync");
 
         (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
         (await fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty();
@@ -177,6 +175,7 @@ public sealed class ClozeLoadAndRecordTests
 
         var sentences = await clozure.GetSentences(string.Empty, 8, string.Empty, dueOnly: true);
 
+        sentences.Should().OnlyContain(sentence => sentence.Language == "Korean", "the page reads it out and marks it up in its language");
         sentences.Single(s => s.VocabularyWord == "바다").Vocabulary.Select(word => word.Id)
             .Should().Equal(words[0].Id);
         sentences.Single(s => s.VocabularyWord == "하늘").Vocabulary.Should().BeEmpty(
@@ -204,5 +203,9 @@ public sealed class ClozeLoadAndRecordTests
     }
 
     private static Task<ActivityPageFixture> CreateFixtureAsync() =>
-        ActivityPageFixture.CreateAsync(services => services.AddSingleton<ClozureService>());
+        ActivityPageFixture.CreateAsync(services =>
+        {
+            services.AddSingleton<ClozureService>();
+            services.AddSingleton<StreamHistoryRepository>();
+        });
 }

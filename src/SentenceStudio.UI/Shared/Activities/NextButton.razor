@@ -1,0 +1,19 @@
+@* Goes on from an answered question. It fills in the time after which the activity goes on by itself, and stands
+   still when it waits for the learner. *@
+
+<button type="button" id="@Id" class="btn btn-ss-primary @(FillMs is null ? null : "round-next-filling")" data-testid="@Id" @ref="button"
+        style="@(FillMs is { } time ? $"--fill-time: {time}ms" : null)" @onclick="OnClick">@Title</button>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>How long it waits before going on; null when it waits for the learner.</summary>
+    [Parameter] public int? FillMs { get; set; }
+
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private ElementReference button;
+
+    public ValueTask FocusAsync() => button.FocusAsync(preventScroll: true);
+}

@@ -23,7 +23,7 @@ public sealed class VocabQuizRoundTests
         Row(page, "wrong").Should().Contain(other.TargetLanguageTerm).And.Contain(other.NativeLanguageTerm).And.Contain("Your answer");
         Row(page, "right").Should().Contain(word.TargetLanguageTerm).And.Contain(word.NativeLanguageTerm).And.Contain("Correct");
         Regex.Matches(page, @"data-testid=""quiz-choice-\d-other""").Count.Should().Be(4);
-        page.Should().Contain($"{word.TargetLanguageTerm} means “{word.NativeLanguageTerm}”").And.Contain("id=\"quiz-next\"").And.NotContain("quiz-next-filling");
+        page.Should().Contain($"{word.TargetLanguageTerm} means “{word.NativeLanguageTerm}”").And.Contain("id=\"quiz-next\"").And.NotContain("round-next-filling");
         Marks(page).Should().Equal("wrong", "ahead", "ahead", "ahead");
 
         await Task.Delay(1400);
@@ -41,7 +41,7 @@ public sealed class VocabQuizRoundTests
         await harness.DispatchAsync("SelectMultipleChoice", word.TargetLanguageTerm);
 
         var page = harness.Html();
-        page.Should().Contain("quiz-next-filling").And.Contain("--fill-time: 1000ms");
+        page.Should().Contain("round-next-filling").And.Contain("--fill-time: 1000ms");
         Marks(page).Should().Equal("right", "ahead", "ahead", "ahead");
         await harness.WaitUntilAsync(() => harness.Get<VocabularyQuizItem>("currentItem").Word.Id != word.Id, 4000);
     }

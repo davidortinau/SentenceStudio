@@ -1272,25 +1272,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Suggested:</value>
     <comment>Suggested answer prefix</comment>
   </data>
-  <data name="Common_GoLabel" xml:space="preserve">
-    <value>GO</value>
-    <comment>Submit button label</comment>
-  </data>
   <data name="Cloze_LoadingSentences" xml:space="preserve">
     <value>Loading sentences...</value>
     <comment>Loading spinner</comment>
-  </data>
-  <data name="Cloze_TypeMissingWord" xml:space="preserve">
-    <value>Type the missing word...</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="Cloze_Choices" xml:space="preserve">
-    <value>Choices</value>
-    <comment>Toggle button to MC mode</comment>
-  </data>
-  <data name="Cloze_Type" xml:space="preserve">
-    <value>Type</value>
-    <comment>Toggle button to text mode</comment>
   </data>
   <data name="Cloze_NoSentences" xml:space="preserve">
     <value>No cloze sentences available.</value>
@@ -1938,14 +1922,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="VideoWatching_NoVideo" xml:space="preserve">
     <value>No video resource found.</value>
     <comment>Empty state</comment>
-  </data>
-  <data name="Cloze_CorrectExclamation" xml:space="preserve">
-    <value>Correct!</value>
-    <comment>Success feedback</comment>
-  </data>
-  <data name="Cloze_AnswerWas" xml:space="preserve">
-    <value>The answer was: {0}</value>
-    <comment>Incorrect feedback with answer</comment>
   </data>
   <data name="Skills_Title" xml:space="preserve">
     <value>Skill Profiles</value>

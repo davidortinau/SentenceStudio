@@ -1245,25 +1245,9 @@
     <value>추천:</value>
     <comment>Suggested answer prefix</comment>
   </data>
-  <data name="Common_GoLabel" xml:space="preserve">
-    <value>시작</value>
-    <comment>Submit button label</comment>
-  </data>
   <data name="Cloze_LoadingSentences" xml:space="preserve">
     <value>문장을 불러오는 중...</value>
     <comment>Loading spinner</comment>
-  </data>
-  <data name="Cloze_TypeMissingWord" xml:space="preserve">
-    <value>누락된 단어를 입력하세요...</value>
-    <comment>Input placeholder</comment>
-  </data>
-  <data name="Cloze_Choices" xml:space="preserve">
-    <value>선택지</value>
-    <comment>Toggle button to MC mode</comment>
-  </data>
-  <data name="Cloze_Type" xml:space="preserve">
-    <value>입력</value>
-    <comment>Toggle button to text mode</comment>
   </data>
   <data name="Cloze_NoSentences" xml:space="preserve">
     <value>사용 가능한 빈칸 채우기 문장이 없습니다.</value>
@@ -1911,14 +1895,6 @@
   <data name="VideoWatching_NoVideo" xml:space="preserve">
     <value>영상 리소스를 찾을 수 없습니다.</value>
     <comment>Empty state</comment>
-  </data>
-  <data name="Cloze_CorrectExclamation" xml:space="preserve">
-    <value>정답!</value>
-    <comment>Success feedback</comment>
-  </data>
-  <data name="Cloze_AnswerWas" xml:space="preserve">
-    <value>정답은 {0}이었습니다</value>
-    <comment>Incorrect feedback with answer</comment>
   </data>
   <data name="Skills_Title" xml:space="preserve">
     <value>스킬 프로필</value>

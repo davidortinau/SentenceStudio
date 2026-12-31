@@ -275,6 +275,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
     {
         var announcement = verdict is null ? string.Empty
             : state.IsWrongAgain ? _text["VocabQuiz_TypeToGoOn"]
+            : state.Answered is { IsRight: false, Typed: true } && !state.MustRetype ? _text["DailyReview_Correct"]
             : state.Answered is { IsRight: false, Typed: true } missed
                 ? $"{_text.Answers.Format("DailyReview_YouWroteSpoken", missed.Answer)} {_text.Answers.Format("DailyReview_CorrectAnswerSpoken", missed.Sentence.Word)} {_text.Difference(missed)}".Trim()
                 : $"{verdict.Title}. {verdict.Caption} {verdict.Detail}".Trim();

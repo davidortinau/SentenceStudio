@@ -1,0 +1,25 @@
+@* Sends the line an answer is typed on. It is only marked as off while the line is empty: a form with a disabled submit
+   button ignores Enter, and on the web the button would come on a moment after a one-syllable answer. It does not take
+   the focus when pressed, so a phone's keyboard stays up for the next try. *@
+@{ var isEmpty = string.IsNullOrWhiteSpace(Draft); }
+<button type="submit" form="@Form" id="@Id" class="btn btn-ss-primary @(isEmpty ? "disabled" : "")" data-testid="@Id"
+        aria-disabled="@(isEmpty ? "true" : null)" disabled="@IsBusy" @onmousedown:preventDefault="true">
+    @if (IsBusy)
+    {
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+    }
+    @Title
+</button>
+
+@code {
+    /// <summary>The element ID of the form it sends.</summary>
+    [Parameter, EditorRequired] public string Form { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>What is typed so far.</summary>
+    [Parameter] public string Draft { get; set; } = string.Empty;
+
+    [Parameter] public bool IsBusy { get; set; }
+}
