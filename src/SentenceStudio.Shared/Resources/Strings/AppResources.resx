@@ -9990,4 +9990,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Scene_OnlyPicture" xml:space="preserve">
     <value>This is your only picture. You can add more under Your pictures.</value>
   </data>
+  <data name="Sentence_PictureShowsElse" xml:space="preserve">
+    <value>The picture shows something else.</value>
+  </data>
 </root>

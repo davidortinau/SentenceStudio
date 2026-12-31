@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Shared.Models;
 
@@ -29,35 +29,50 @@ public sealed record TrueSentence(string Text, string? Meaning, SentenceComparis
 /// </summary>
 /// <param name="Meaning">What the sentence says, or was to say, in the learner's language.</param>
 /// <param name="Reason">Why, in the grader's words.</param>
-public sealed record WrittenSentence(
+/// <param name="Asked"><paramref name="Meaning"/> is what the sentence was asked to say, which it may not.</param>
+public sealed partial record WrittenSentence(
     string Wrote, SentenceCorrection Correction, SentenceVerdict Verdict, string? Meaning, string? Reason,
-    double Accuracy, double Fluency, TrueSentence? True = null)
+    double Accuracy, double Fluency, TrueSentence? True = null, bool Asked = false)
 {
     /// <summary>A sentence graded lower than this is never called right.</summary>
     public const double RightFrom = 80;
+
+    /// <summary>Asked to say something, a sentence graded lower than this says something else, however right its language is.</summary>
+    private const double SaysItFrom = 50;
 
     /// <param name="meaning">What the sentence was to say, when the activity knows it better than the grader.</param>
     /// <param name="ofPicture">It describes a picture, so it can be right and still not true.</param>
     public static WrittenSentence Of(string wrote, GradeResponse grade, string? meaning = null, bool ofPicture = false)
     {
         wrote = wrote.Trim();
-        var correction = SentenceCorrection.Of(wrote, grade);
+        var recommended = Text(grade.GrammarNotes?.RecommendedTranslation) ?? grade.RecommendedTranslation;
+        var correction = SentenceCorrection.Of(wrote, grade.CorrectedSentence, recommended);
         var notes = grade.GrammarNotes?.Explanation;
         var asked = Text(meaning) ?? Text(grade.SentenceMeaning);
+        // Its correction would only put the language right, and stand there as the translation.
+        if (Text(meaning) is not null && grade.Accuracy < SaysItFrom && SentenceCorrection.Of(wrote, null, recommended).Suggested is { } better)
+            return Make(SentenceVerdict.Compare, new(null, null, better, null), notes, grade.AccuracyExplanation, grade.FluencyExplanation);
         if (correction.NeedsChange)
             return Make(SentenceVerdict.Change, correction, notes, grade.AccuracyExplanation, grade.FluencyExplanation);
         if (ofPicture && string.Equals(grade.LookAt?.Trim(), "picture", StringComparison.OrdinalIgnoreCase))
             return Make(SentenceVerdict.Picture, correction, grade.AccuracyExplanation, notes) with { True = TrueOf(wrote, grade) };
         // Without a correction, a recommendation that is the learner's own sentence says the same.
-        var unchanged = correction.Compared is not null || IsOwn(wrote, grade.GrammarNotes?.RecommendedTranslation ?? grade.RecommendedTranslation);
+        var unchanged = correction.Compared is not null || IsOwn(wrote, recommended);
         return unchanged && grade.Accuracy >= RightFrom
             ? Make(SentenceVerdict.Right, correction, notes, grade.FluencyExplanation, grade.AccuracyExplanation)
             : Make(SentenceVerdict.Compare, correction with { Suggested = correction.Suggested ?? correction.AnotherWay, AnotherWay = null },
                 grade.AccuracyExplanation, notes, grade.FluencyExplanation);
 
         WrittenSentence Make(SentenceVerdict verdict, SentenceCorrection shown, params string?[] reasons) =>
-            new(wrote, shown, verdict, asked, reasons.Select(Text).FirstOrDefault(reason => reason is not null), grade.Accuracy, grade.Fluency);
+            new(wrote, shown, verdict, asked, reasons.Select(Text).Where(reason => reason is not null).Select(Points!).FirstOrDefault(), grade.Accuracy, grade.Fluency, Asked: Text(meaning) is not null);
     }
+
+    /// <summary>The grader writes a list in one line ("- this. - that."); each point goes on its own.</summary>
+    private static string Points(string reason) => !reason.StartsWith("- ", StringComparison.Ordinal) && !reason.StartsWith("• ", StringComparison.Ordinal) ? reason
+        : string.Join('\n', Bullet().Split(reason).Select(point => point.Trim()).Where(point => point.Length > 0).Select(point => "• " + point));
+
+    [GeneratedRegex(@"(?:^|(?<=[.!?)])\s|\n)\s*[-•]\s+")]
+    private static partial Regex Bullet();
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

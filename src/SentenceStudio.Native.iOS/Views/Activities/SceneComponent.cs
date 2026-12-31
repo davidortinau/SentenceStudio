@@ -159,7 +159,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
         var yours = style.Button(NativeSceneAccess.OpenGallery, _text["Scene_YourPictures"], () => Fire(_presenter.OpenGalleryAsync), AppButtonRole.Secondary, fullWidth: true);
         var another = style.Button(NativeSceneAccess.NewScene, _text["Scene_AnotherPicture"], () => Fire(_presenter.NewSceneAsync), AppButtonRole.Secondary, state.CanChangeScene, fullWidth: true, customAvailability: true);
         var write = style.Button(NativeSceneAccess.Write, _text["Scene_WriteASentence"], () => Fire(_presenter.WriteAsync), enabled: state.CanWrite, fullWidth: true, customAvailability: true);
-        return _screen.Whole(notices, (width, height) => Picture(image, width, height - notices.Count * 60, style).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity),
+        return _screen.Whole(notices, (width, height) => Picture(image, width, height - notices.Count * 60, style).Frame(maxWidth: double.PositiveInfinity, minHeight: height - notices.Count * 60),
             _screen.TwoPanes(style) ? [_screen.Pair(style, _screen.Pair(style, yours, another, ".pictures"), write)] : [_screen.Pair(style, yours, another), write], style);
     }
 

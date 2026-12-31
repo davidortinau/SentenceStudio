@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -74,14 +75,22 @@ public sealed class NativeWritingPresenterTests
 
         Assert.Equal(NativePhase.Ready, state.Phase);
         var sentence = Assert.Single(state.Sentences);
-        Assert.Equal("나는 학교에 가요", sentence.Answer);
+        Assert.Equal("나는 학교에 가요", sentence.Wrote);
+        // The feedback has the screen; the line and the words wait behind it.
+        Assert.Same(sentence, state.Feedback);
+        Assert.Equal((1, false, false), (state.Number, state.IsWriting, state.CanGrade));
         Assert.Equal(82, sentence.Accuracy);
         Assert.Equal(64, sentence.Fluency);
-        Assert.Equal("Recommended", sentence.RecommendedSentence);
-        Assert.True(sentence.HasDetails);
+        // A server that sends no correction: its recommendation is a suggestion with nothing marked.
+        Assert.Equal((SentenceVerdict.Compare, "저는 학교에 가요", "Accuracy note"), (sentence.Verdict, sentence.Correction.Suggested, sentence.Reason));
         Assert.Equal(string.Empty, state.Draft);
-        Assert.Contains(state.Notices, notice => notice.Key == NativeWritingText.GradedAccuracy
-            && notice.Argument == "82");
+        Assert.Empty(state.Notices);
+        // What the field still reports is not the next sentence.
+        writing.SetDraft("나는 학교에 가요");
+        Assert.Equal(string.Empty, writing.State.Draft);
+        state = await writing.WriteAnotherAsync();
+        Assert.Equal((2, true, null), (state.Number, state.IsWriting, state.Feedback));
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Current, VocabQuizMark.Ahead], state.Marks.AsEnumerable());
         // Source GradeSentence(userInput, ""): no meaning and no target word; profile languages.
         var prompt = Assert.Single(ai.Graded);
         Assert.Equal((NativeSliceFixture.UserA, "나는 학교에 가요", "Korean", "English"), prompt);
@@ -111,6 +120,7 @@ public sealed class NativeWritingPresenterTests
         {
             ai.Accuracy = accuracy;
             ai.Fluency = fluency;
+            await writing.WriteAnotherAsync();
             writing.SetDraft(text);
             state = await writing.GradeAsync();
         }
@@ -119,8 +129,8 @@ public sealed class NativeWritingPresenterTests
         state = await writing.EndSessionAsync();
         Assert.Equal(NativePhase.Summary, state.Phase);
         Assert.Equal(3, state.GradedCount);
-        Assert.Equal((82 + 70 + 64) / 3, state.AverageAccuracy);
-        Assert.Equal((64 + 50 + 72) / 3, state.AverageFluency);
+        Assert.Null(state.Feedback);
+        Assert.Equal([82, 70, 64], state.Sentences.Select(written => written.Accuracy));
 
         state = await writing.ContinueAsync();
         Assert.Equal(NativePhase.Ready, state.Phase);
@@ -184,6 +194,7 @@ public sealed class NativeWritingPresenterTests
         {
             writing.SetDraft($"sentence {i}");
             await writing.GradeAsync();
+            await writing.WriteAnotherAsync();
         }
         Assert.True(writing.State.CanEndSession);
 
@@ -274,7 +285,7 @@ public sealed class NativeWritingPresenterTests
 
         Assert.Equal(string.Empty, state.Draft);
         Assert.False(state.CanGrade);
-        Assert.Equal("first sentence", Assert.Single(state.Sentences).Answer);
+        Assert.Equal("first sentence", Assert.Single(state.Sentences).Wrote);
         Assert.Equal("first sentence", Assert.Single(ai.Graded).Sentence);
     }
 
@@ -333,7 +344,8 @@ public sealed class NativeWritingPresenterTests
         for (var i = 0; i < 3; i++)
         {
             writing.SetDraft($"sentence {i}");
-            state = await writing.GradeAsync();
+            await writing.GradeAsync();
+            state = await writing.WriteAnotherAsync();
             Assert.All(state.Blocks, block => Assert.Contains(block.WordId, focus));
             if (i == 0)
                 Assert.Equal(new[] { focus[4], focus[5], focus[0], focus[1] },
@@ -476,24 +488,24 @@ public sealed class NativeWritingPresenterTests
         var block = state.Blocks[0];
         writing.SetDraft(block.Text);
         state = await writing.TranslateAsync();
-        var cached = Assert.Single(state.Notices);
-        Assert.Equal(NativeMessageKind.Info, cached.Kind);
-        Assert.Null(cached.Key);
-        Assert.StartsWith("native-", cached.Argument);
-        // Source ShowInfo(translation): a transient toast showing the literal text.
-        Assert.True(cached.IsToast);
-        Assert.Equal(cached.Argument, cached.Format(key => throw new InvalidOperationException(key)));
+        Assert.StartsWith("native-", state.Meaning!.Text);
+        Assert.False(state.Meaning.InTarget);
+        Assert.False(state.CanTranslate);
         Assert.Empty(ai.Translated);
 
-        // Tapping a block is the learner's next action: the message is cleared.
-        Assert.Empty((await writing.UseBlockAsync(0)).Notices);
+        // The same text again is no change; another sentence has another meaning.
+        writing.SetDraft(block.Text);
+        Assert.NotNull(writing.State.Meaning);
+        Assert.Null((await writing.UseBlockAsync(0)).Meaning);
 
         writing.SetDraft("새 문장");
         state = await writing.TranslateAsync();
-        Assert.Equal("translated: 새 문장", Assert.Single(state.Notices).Argument);
+        Assert.Equal(new NativeWritingMeaning("translated: 새 문장", false), state.Meaning);
         Assert.Equal([(NativeSliceFixture.UserA, "새 문장")], ai.Translated);
         // The draft stays for grading.
         Assert.Equal("새 문장", state.Draft);
+        writing.SetDraft("새 문장이");
+        Assert.Null(writing.State.Meaning);
         // No resource-less word is written: owner-scoped sync would refuse it.
         using var scope = fixture.Scope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -652,9 +664,10 @@ public sealed class NativeWritingPresenterTests
         await writing.OpenAsync(ChooseOwnLaunch(fixture, owner));
 
         writing.SetDraft("죽다");
-        Assert.Equal("to die", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        Assert.Equal(new NativeWritingMeaning("to die", false), (await writing.TranslateAsync()).Meaning);
         writing.SetDraft("kitchen");
-        Assert.Equal("부엌", Assert.Single((await writing.TranslateAsync()).Notices).Argument);
+        // Written in the learner's own language, it is shown in the one being learned.
+        Assert.Equal(new NativeWritingMeaning("부엌", true), (await writing.TranslateAsync()).Meaning);
         Assert.Empty(ai.Translated);
 
         using var after = fixture.Scope();
@@ -732,7 +745,7 @@ public sealed class NativeWritingPresenterTests
                 FluencyExplanation = "Fluency note",
                 GrammarNotes = new GrammarNotes
                 {
-                    RecommendedTranslation = "Recommended",
+                    RecommendedTranslation = "저는 학교에 가요",
                     Explanation = "Grammar note"
                 },
                 VocabularyAnalysis = Analysis
