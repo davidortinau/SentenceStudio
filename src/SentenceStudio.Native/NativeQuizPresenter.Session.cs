@@ -413,6 +413,7 @@ public sealed partial class NativeQuizPresenter
                 _heardAnswerChoices.Order().ToImmutableArray(),
             Marks = _marks = Kept(_marks, VocabQuizRound.Marks(_roundArchive, _round.Skip(_turnIndex).ToList(), graded)),
             WaitsForNext = graded && _pending is { } waiting && VocabQuizRound.WaitsForNext(_mode, waiting.WasCorrect),
+            Asked = graded ? (_promptUsesNative ? word.NativeLanguageTerm : word.TargetLanguageTerm)?.Trim() : null,
             Example = correctFeedback && _sentenceHints.TryGetValue(word.Id, out var examples) && examples.Count > 0
                 ? examples[0].TargetSentence : null,
             FeedbackStartedAt = graded && !_requiresCorrection

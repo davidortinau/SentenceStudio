@@ -471,6 +471,8 @@ public sealed record NativeQuizState(
     public ImmutableArray<VocabQuizMark> Marks { get; init; } = [];
     /// <summary>A wrong choice stays on screen until Next.</summary>
     public bool WaitsForNext { get; init; }
+    /// <summary>What was asked, in writing, once it is answered: a question that was only heard or seen shows it then.</summary>
+    public string? Asked { get; init; }
     /// <summary>The word in a stored sentence, once it is answered right.</summary>
     public string? Example { get; init; }
     /// <summary>What the finished round came to, word by word.</summary>

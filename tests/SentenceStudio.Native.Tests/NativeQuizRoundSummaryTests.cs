@@ -89,6 +89,22 @@ public sealed class NativeQuizRoundSummaryTests
     }
 
     [Fact]
+    public async Task AWordThatWasOnlyHeard_IsShownOnceItIsAnswered()
+    {
+        using var fixture = new NativeSliceFixture();
+        var (launch, _) = await LaunchAsync(fixture);
+        fixture.QuizPreferences.UseAudioPrompt = true;
+        fixture.QuizPreferences.UseTextPrompt = false;
+        fixture.Media.AudioAvailable = true;
+        var quiz = fixture.Quiz;
+        var state = await quiz.OpenAsync(launch);
+        Assert.Equal((false, null), (state.Prompt!.ShowWrittenPrompt, state.Asked));
+        await quiz.PlayPromptAsync();
+        state = await quiz.AnswerAsync(state.Choices[0].Text);
+        Assert.Equal(state.Choices.Single(choice => choice.Text == state.CorrectAnswerAfterGrading).Other, state.Asked);
+    }
+
+    [Fact]
     public async Task IWasCorrect_TakesTheWordOffTheMissedOnes()
     {
         using var fixture = new NativeSliceFixture();
