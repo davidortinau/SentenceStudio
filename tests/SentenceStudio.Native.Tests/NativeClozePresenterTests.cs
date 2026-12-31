@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -52,34 +53,38 @@ public sealed class NativeClozePresenterTests
         Assert.Contains(NativeClozeChallenge.BlankMarker, state.DisplaySentence);
         Assert.DoesNotContain(Answer(owner, 0), state.DisplaySentence);
         Assert.Equal("I like word 0.", state.Translation);
-        Assert.False(state.CanGoPrevious);
         // Required-first focus words reach the source prompt.
         Assert.Contains("REQUIRED focus vocabulary", fixture.ResourceAi.LastPrompt);
         Assert.Equal(owner, fixture.ResourceAi.LastOwner);
 
-        // Wrong typed answer: graded, answer shown, input locked until navigation.
+        // Nothing goes on, and nothing is given away, before an answer.
+        Assert.Equal(0, (await cloze.NextAsync()).Index);
+        Assert.Null(state.Answered);
+
+        // A wrong typed answer is typed again before going on; only the first one counts.
         cloze.SetTypedAnswer("nope");
         state = await cloze.SubmitAsync();
-        Assert.True(state.IsGraded);
-        Assert.False(state.LastWasCorrect);
-        Assert.Equal(Answer(owner, 0), state.CorrectAnswer);
-        Assert.Contains(NativeClozeChallenge.BlankMarker, state.DisplaySentence);
+        Assert.Equal((false, "nope", true), (state.Answered!.IsRight, state.Answered.Answer, state.MustRetype));
+        Assert.Equal(Answer(owner, 0), state.Answered.Sentence.Word);
+        Assert.Contains(Answer(owner, 0), state.DisplaySentence);
+        Assert.Equal(string.Empty, state.TypedAnswer);
+        Assert.Equal(0, (await cloze.NextAsync()).Index);
+        Assert.Equal(NativeClozeInputMode.Text, (await cloze.ToggleModeAsync()).InputMode);
+        cloze.SetTypedAnswer("nope again");
+        state = await cloze.SubmitAsync();
+        Assert.Equal((true, true), (state.MustRetype, state.IsWrongAgain));
         cloze.SetTypedAnswer(Answer(owner, 0));
         state = await cloze.SubmitAsync();
-        Assert.Equal(1, state.SessionTotal);
-        Assert.Equal(0, state.Index);
-
-        // Next clears grading; a particle-less typed answer is accepted.
-        state = await cloze.NextAsync();
         Assert.Equal(1, state.Index);
         Assert.False(state.IsGraded);
         Assert.Equal(string.Empty, state.TypedAnswer);
+        Assert.False(Assert.Single(state.Results).IsRight);
+
+        // A particle-less typed answer is accepted, and goes on by itself.
         cloze.SetTypedAnswer($"  target-{owner}-1 ");
         state = await cloze.SubmitAsync();
-        // Correct: sentence revealed, then auto-advance.
         Assert.Equal(2, state.Index);
-        Assert.Equal(2, state.SessionTotal);
-        Assert.Equal(1, state.SessionCorrect);
+        Assert.Equal([VocabQuizMark.Wrong, VocabQuizMark.Right, VocabQuizMark.Current], state.Marks.Take(3));
 
         // Choices mode: five target-language options including the answer.
         state = await cloze.ToggleModeAsync();
@@ -88,53 +93,45 @@ public sealed class NativeClozePresenterTests
         Assert.Contains(Answer(owner, 2), state.Options);
         var wrongChoice = state.Options.First(option => option != Answer(owner, 2));
         state = await cloze.ChooseAsync(wrongChoice);
-        Assert.False(state.LastWasCorrect);
-        Assert.Equal(wrongChoice, state.SelectedOption);
-        // Locked: another choice is ignored.
+        // A wrong choice waits for Next, and another choice is ignored.
+        Assert.Equal((2, false, wrongChoice, false), (state.Index, state.Answered!.IsRight, state.Answered.Answer, state.MustRetype));
+        Assert.Null(state.FeedbackStartedAt);
         state = await cloze.ChooseAsync(Answer(owner, 2));
-        Assert.Equal(3, state.SessionTotal);
-        state = await cloze.PreviousAsync();
-        Assert.Equal(1, state.Index);
-        Assert.False(state.IsGraded);
-        state = await cloze.NextAsync();
+        Assert.Equal(3, state.Results.Length);
         state = await cloze.NextAsync();
         Assert.Equal(3, state.Index);
-        state = await cloze.ChooseAsync(Answer(owner, 3));
-        Assert.Equal(4, state.Index);
-
-        while (state.Phase == NativePhase.Ready)
-            state = await cloze.NextAsync();
+        for (var i = 3; i < 8; i++)
+            state = await cloze.ChooseAsync(Answer(owner, i));
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(4, state.SessionTotal);
-        Assert.Equal(2, state.SessionCorrect);
-        Assert.Equal(2, state.SessionIncorrect);
-        Assert.Equal(50, state.AccuracyPercent);
+        Assert.Equal((8, 6), (state.Results.Length, state.Results.Count(result => result.IsRight)));
 
         using (var scope = fixture.Scope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var activity = await db.UserActivities.AsNoTracking()
                 .Where(row => row.Activity == nameof(Activity.Clozure)).ToListAsync();
-            Assert.Equal(4, activity.Count);
+            Assert.Equal(8, activity.Count);
             Assert.All(activity, row => Assert.Equal(owner, row.UserProfileId));
             // UTC instants (ComputeStreak), not the device-local wall clock.
             Assert.All(activity, row => Assert.InRange(row.CreatedAt, startedUtc, DateTime.UtcNow.AddSeconds(5)));
-            Assert.Equal(2, activity.Count(row => row.Accuracy == 100));
+            Assert.Equal(6, activity.Count(row => row.Accuracy == 100));
             var contexts = await db.VocabularyLearningContexts.AsNoTracking()
                 .Where(row => row.Activity == NativeClozePresenter.AttemptActivity)
                 .Join(db.VocabularyProgresses, context => context.VocabularyProgressId,
                     progress => progress.Id, (context, progress) => new { context, progress })
                 .ToListAsync();
-            Assert.Equal(4, contexts.Count);
+            Assert.Equal(8, contexts.Count);
             Assert.All(contexts, row =>
             {
                 Assert.Equal(owner, row.progress.UserId);
                 Assert.Equal("Sentence", row.context.ContextType);
             });
             Assert.Equal(2, contexts.Count(row => row.context.InputMode == NativeClozeInputMode.Text));
-            Assert.Equal(2, contexts.Count(row =>
+            Assert.Equal(6, contexts.Count(row =>
                 row.context.InputMode == NativeClozeInputMode.MultipleChoice));
-            Assert.Equal(2, contexts.Count(row => row.context.WasCorrect));
+            Assert.Equal(6, contexts.Count(row => row.context.WasCorrect));
+            // The word that was missed and typed again has one attempt, a wrong one.
+            Assert.False(Assert.Single(contexts, row => row.progress.VocabularyWordId == fixture.WordId(owner, 0)).context.WasCorrect);
             Assert.Contains(contexts, row => row.context.WasCorrect
                 && row.progress.VocabularyWordId == fixture.WordId(owner, 1));
         }
@@ -158,20 +155,20 @@ public sealed class NativeClozePresenterTests
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         using var cloze = Presenter(fixture);
         var state = await cloze.OpenAsync(ChooseOwnLaunch(fixture, owner));
-        cloze.SetTypedAnswer(Answer(owner, 0));
-        state = await cloze.SubmitAsync();
-        while (state.Phase == NativePhase.Ready)
-            state = await cloze.NextAsync();
+        for (var i = 0; state.Phase == NativePhase.Ready; i++)
+        {
+            cloze.SetTypedAnswer(Answer(owner, i));
+            state = await cloze.SubmitAsync();
+        }
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(1, state.SessionCorrect);
+        Assert.Equal(8, state.Results.Length);
 
         state = await cloze.ContinuePracticeAsync();
 
         Assert.Equal(NativePhase.Ready, state.Phase);
         Assert.Equal(0, state.Index);
         Assert.Equal(8, state.Total);
-        Assert.Equal(0, state.SessionTotal);
-        Assert.Equal(0, state.SessionCorrect);
+        Assert.Empty(state.Results);
         Assert.Equal(2, calls);
         // The Choose My Own resource path sends no required focus block.
         Assert.DoesNotContain("REQUIRED focus vocabulary", fixture.ResourceAi.LastPrompt);
@@ -260,7 +257,7 @@ public sealed class NativeClozePresenterTests
         state = await cloze.ChooseAsync(word);
         // Correct on the only sentence: the auto-advance opens the summary.
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(1, state.SessionCorrect);
+        Assert.True(Assert.Single(state.Results).IsRight);
         Assert.Equal(1, await fixture.AttemptCountAsync(owner));
     }
 
@@ -322,20 +319,53 @@ public sealed class NativeClozePresenterTests
         await fixture.SeedAsync(owner, wordCount: 10);
         await SignInAsync(fixture, NativeSliceFixture.EmailA);
         using var cloze = fixture.Provider.GetRequiredService<NativeClozePresenter>();
-        Assert.Equal(TimeSpan.FromMilliseconds(1200), cloze.AdvanceDelay);
+        // The delay is the quiz's, by the learner's own setting.
+        fixture.QuizPreferences.AutoAdvanceDuration = 3000;
+        Assert.Equal(TimeSpan.FromMilliseconds(3000), cloze.AdvanceDelay);
         cloze.AdvanceDelay = TimeSpan.FromMilliseconds(300);
         await cloze.OpenAsync(ChooseOwnLaunch(fixture, owner));
 
         cloze.SetTypedAnswer(Answer(owner, 0));
         var pending = cloze.SubmitAsync();
         await WaitForAsync(() => cloze.State.IsGraded);
-        Assert.True(cloze.State.LastWasCorrect);
+        Assert.True(cloze.State.Answered!.IsRight);
+        Assert.NotNull(cloze.State.FeedbackStartedAt);
         // Correct reveals the full sentence while waiting.
         Assert.Contains(Answer(owner, 0), cloze.State.DisplaySentence);
         Assert.Equal(1, (await cloze.NextAsync()).Index);
         await pending;
 
         Assert.Equal(1, cloze.State.Index);
+    }
+
+    [Fact]
+    public async Task TheSentenceIsHeardOnlyOnceItIsAnswered_AndThenItStaysUntilNext()
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true);
+        var owner = NativeSliceFixture.UserA;
+        fixture.ResourceAi.ClozeResponder = _ => Reply(owner, 8);
+        await fixture.SeedAsync(owner, wordCount: 10);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var speech = new ScratchShadowingSpeech();
+        using var player = new ScratchShadowingPlayer();
+        using var cloze = ActivatorUtilities.CreateInstance<NativeClozePresenter>(fixture.Provider, speech, player);
+        cloze.AdvanceDelay = TimeSpan.FromMilliseconds(300);
+        await cloze.OpenAsync(ChooseOwnLaunch(fixture, owner));
+
+        Assert.Equal(NativeClozeSound.None, (await cloze.HearAsync()).Sound);
+        Assert.Empty(speech.Requests);
+
+        cloze.SetTypedAnswer(Answer(owner, 0));
+        var pending = cloze.SubmitAsync();
+        await WaitForAsync(() => cloze.State.IsGraded);
+        var heard = await cloze.HearAsync();
+        Assert.Equal(NativeClozeSound.Playing, heard.Sound);
+        Assert.Null(heard.FeedbackStartedAt);
+        await pending;
+        Assert.Equal(0, cloze.State.Index);
+
+        var next = await cloze.NextAsync();
+        Assert.Equal((1, NativeClozeSound.None), (next.Index, next.Sound));
     }
 
     [Fact]

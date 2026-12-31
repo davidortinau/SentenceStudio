@@ -131,7 +131,7 @@ public static class NativeSamScreen
     }
 
     private static NativeSamScreenSnapshot Cloze(NativeClozeState state) =>
-        new([Item(Text, null, state.DisplaySentence, state.IsGraded ? state.CorrectAnswer : null, focus: true)],
+        new([Item(Text, null, state.DisplaySentence, state.Answered?.Sentence.Word, focus: true)],
             AnswerHidden: !state.IsGraded && state.Phase == NativePhase.Ready,
             Facts: [("translation", state.Translation), ("item", $"{state.Index + 1}/{state.Total}")]);
 

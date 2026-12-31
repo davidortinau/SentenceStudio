@@ -218,6 +218,7 @@ public sealed class NativeClozeSentenceSource(
         var challenges = (reply?.Sentences ?? [])
             .Select(dto => Heal(dto, words))
             .OfType<NativeClozeChallenge>()
+            .Select(challenge => challenge with { Language = targetLanguage })
             .ToList();
         if (challenges.Count == 0)
             throw new NativeClozeGenerationException("The AI returned no usable cloze sentences.");

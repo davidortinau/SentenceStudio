@@ -859,11 +859,38 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Choose the missing word.
+        /// </summary>
+        internal static string Cloze_ChooseMissing {
+            get {
+                return ResourceManager.GetString("Cloze_ChooseMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Correct!.
         /// </summary>
         internal static string Cloze_CorrectExclamation {
             get {
                 return ResourceManager.GetString("Cloze_CorrectExclamation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Finish.
+        /// </summary>
+        internal static string Cloze_Finish {
+            get {
+                return ResourceManager.GetString("Cloze_Finish", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Cloze finished.
+        /// </summary>
+        internal static string Cloze_FinishedLabel {
+            get {
+                return ResourceManager.GetString("Cloze_FinishedLabel", resourceCulture);
             }
         }
 
@@ -877,11 +904,65 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The missing word is {0}.
+        /// </summary>
+        internal static string Cloze_MissingWordIs {
+            get {
+                return ResourceManager.GetString("Cloze_MissingWordIs", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} more sentences.
+        /// </summary>
+        internal static string Cloze_MoreSentences {
+            get {
+                return ResourceManager.GetString("Cloze_MoreSentences", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No cloze sentences available..
         /// </summary>
         internal static string Cloze_NoSentences {
             get {
                 return ResourceManager.GetString("Cloze_NoSentences", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Read these once more.
+        /// </summary>
+        internal static string Cloze_ReadAgain {
+            get {
+                return ResourceManager.GetString("Cloze_ReadAgain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to In this sentence.
+        /// </summary>
+        internal static string Cloze_SentenceHas {
+            get {
+                return ResourceManager.GetString("Cloze_SentenceHas", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sentence {0} of {1}.
+        /// </summary>
+        internal static string Cloze_SentenceOf {
+            get {
+                return ResourceManager.GetString("Cloze_SentenceOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show choices.
+        /// </summary>
+        internal static string Cloze_ShowChoices {
+            get {
+                return ResourceManager.GetString("Cloze_ShowChoices", resourceCulture);
             }
         }
 
@@ -895,11 +976,47 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Type it instead.
+        /// </summary>
+        internal static string Cloze_TypeInstead {
+            get {
+                return ResourceManager.GetString("Cloze_TypeInstead", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Type the missing word....
         /// </summary>
         internal static string Cloze_TypeMissingWord {
             get {
                 return ResourceManager.GetString("Cloze_TypeMissingWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write the missing word.
+        /// </summary>
+        internal static string Cloze_WriteMissing {
+            get {
+                return ResourceManager.GetString("Cloze_WriteMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You chose.
+        /// </summary>
+        internal static string Cloze_YouChose {
+            get {
+                return ResourceManager.GetString("Cloze_YouChose", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You chose {0}.
+        /// </summary>
+        internal static string Cloze_YouChoseWord {
+            get {
+                return ResourceManager.GetString("Cloze_YouChoseWord", resourceCulture);
             }
         }
 

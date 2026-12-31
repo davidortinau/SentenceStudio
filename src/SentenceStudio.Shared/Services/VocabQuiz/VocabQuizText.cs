@@ -96,7 +96,7 @@ public sealed class VocabQuizText(Func<string, string> text)
         var again = missed.Where(word => !word.Done).ToImmutableArray();
         var done = right.Where(word => word.Done).ToImmutableArray();
         var body = missed.IsEmpty ? null
-            : Named(missed, "VocabQuiz_NeedTryOne", "VocabQuiz_NeedTry", "VocabQuiz_NeedTryMany")
+            : NeedAnotherTry([.. missed.Select(word => word.Word)])
                 + (again.IsEmpty ? string.Empty : ' ' + this[again.Length == 1 && missed.Length == 1 ? "VocabQuiz_LaterRoundOne" : "VocabQuiz_LaterRound"]);
         return new(
             Format("VocabQuiz_RoundLabel", Math.Max(1, round)),
@@ -105,7 +105,7 @@ public sealed class VocabQuizText(Func<string, string> text)
             missed.IsEmpty || !comesBack ? null : this[missed.Length == 1 ? "VocabQuiz_TomorrowOne" : "VocabQuiz_Tomorrow"],
             [.. missed.Select(word => new VocabQuizMissedLine(word.Word, word.Meaning, Answered(word.Wrong)))],
             right, known,
-            done.IsEmpty ? null : Named(done, "VocabQuiz_DoneOne", "VocabQuiz_Done", "VocabQuiz_DoneMany"));
+            done.IsEmpty ? null : Named([.. done.Select(word => word.Word)], "VocabQuiz_DoneOne", "VocabQuiz_Done", "VocabQuiz_DoneMany"));
     }
 
     /// <summary>"You answered 24 questions in 3 rounds. 20 were right." Null when every word was marked Known instead.</summary>
@@ -115,12 +115,15 @@ public sealed class VocabQuizText(Func<string, string> text)
     private string? Answered(VocabQuizWrongAnswer? wrong) => wrong is { Text.Length: > 0 }
         ? Format(wrong.Typed ? "VocabQuiz_YouWrote" : "VocabQuiz_YouChose", wrong.Text) : null;
 
-    // "{0} needs another try", with the words named while there are few of them.
-    private string Named(ImmutableArray<VocabQuizRoundWord> words, string one, string some, string many) => words.Length switch
+    /// <summary>"빌리다 and 갈아타다 need another try."</summary>
+    public string NeedAnotherTry(ImmutableArray<string> words) => Named(words, "VocabQuiz_NeedTryOne", "VocabQuiz_NeedTry", "VocabQuiz_NeedTryMany");
+
+    // The words are named while there are few of them.
+    private string Named(ImmutableArray<string> words, string one, string some, string many) => words.Length switch
     {
-        1 => Format(one, words[0].Word),
-        2 => Format(some, Format("VocabQuiz_Two", words[0].Word, words[1].Word)),
-        MostNames => Format(some, Format("VocabQuiz_Three", words[0].Word, words[1].Word, words[2].Word)),
+        1 => Format(one, words[0]),
+        2 => Format(some, Format("VocabQuiz_Two", words[0], words[1])),
+        MostNames => Format(some, Format("VocabQuiz_Three", words[0], words[1], words[2])),
         _ => Format(many, words.Length),
     };
 

@@ -9675,4 +9675,43 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="VocabQuiz_WhyNew" xml:space="preserve">
     <value>You choose the answer while the word is still new.</value>
   </data>
+  <data name="Cloze_SentenceOf" xml:space="preserve">
+    <value>Sentence {0} of {1}</value>
+  </data>
+  <data name="Cloze_WriteMissing" xml:space="preserve">
+    <value>Write the missing word</value>
+  </data>
+  <data name="Cloze_ChooseMissing" xml:space="preserve">
+    <value>Choose the missing word</value>
+  </data>
+  <data name="Cloze_MissingWordIs" xml:space="preserve">
+    <value>The missing word is {0}</value>
+  </data>
+  <data name="Cloze_YouChose" xml:space="preserve">
+    <value>You chose</value>
+  </data>
+  <data name="Cloze_YouChoseWord" xml:space="preserve">
+    <value>You chose {0}</value>
+  </data>
+  <data name="Cloze_SentenceHas" xml:space="preserve">
+    <value>In this sentence</value>
+  </data>
+  <data name="Cloze_ShowChoices" xml:space="preserve">
+    <value>Show choices</value>
+  </data>
+  <data name="Cloze_TypeInstead" xml:space="preserve">
+    <value>Type it instead</value>
+  </data>
+  <data name="Cloze_FinishedLabel" xml:space="preserve">
+    <value>Cloze finished</value>
+  </data>
+  <data name="Cloze_ReadAgain" xml:space="preserve">
+    <value>Read these once more</value>
+  </data>
+  <data name="Cloze_MoreSentences" xml:space="preserve">
+    <value>{0} more sentences</value>
+  </data>
+  <data name="Cloze_Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
 </root>

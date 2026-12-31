@@ -9247,4 +9247,43 @@
   <data name="VocabQuiz_WhyNew" xml:space="preserve">
     <value>아직 새 단어라서 답을 골라요.</value>
   </data>
+  <data name="Cloze_SentenceOf" xml:space="preserve">
+    <value>{1}문장 중 {0}번째</value>
+  </data>
+  <data name="Cloze_WriteMissing" xml:space="preserve">
+    <value>빠진 단어를 쓰세요</value>
+  </data>
+  <data name="Cloze_ChooseMissing" xml:space="preserve">
+    <value>빠진 단어를 고르세요</value>
+  </data>
+  <data name="Cloze_MissingWordIs" xml:space="preserve">
+    <value>빠진 단어는 {0}</value>
+  </data>
+  <data name="Cloze_YouChose" xml:space="preserve">
+    <value>내가 고른 답</value>
+  </data>
+  <data name="Cloze_YouChoseWord" xml:space="preserve">
+    <value>내가 고른 답: {0}</value>
+  </data>
+  <data name="Cloze_SentenceHas" xml:space="preserve">
+    <value>이 문장에서는</value>
+  </data>
+  <data name="Cloze_ShowChoices" xml:space="preserve">
+    <value>보기에서 고르기</value>
+  </data>
+  <data name="Cloze_TypeInstead" xml:space="preserve">
+    <value>직접 쓰기</value>
+  </data>
+  <data name="Cloze_FinishedLabel" xml:space="preserve">
+    <value>빈칸 채우기 완료</value>
+  </data>
+  <data name="Cloze_ReadAgain" xml:space="preserve">
+    <value>다시 한번 읽어 보세요</value>
+  </data>
+  <data name="Cloze_MoreSentences" xml:space="preserve">
+    <value>{0}문장 더 하기</value>
+  </data>
+  <data name="Cloze_Finish" xml:space="preserve">
+    <value>마치기</value>
+  </data>
 </root>

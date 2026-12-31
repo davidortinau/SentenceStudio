@@ -472,6 +472,7 @@ internal sealed class NativeSliceFixture : IDisposable
         services.AddSingleton<INativePlanCreation, ScratchPlanCreation>();
         services.AddSingleton<INativeQuizMedia>(Media);
         services.AddSingleton<INativeQuizChoices, ScratchChoices>();
+        services.AddTransient<INativeShadowingSpeech, ScratchShadowingSpeech>();
         services.AddSingleton<INativeQuizEligibility, ScratchQuizEligibility>();
         services.AddSingleton<INativeQuizGrader, ScratchQuizGrader>();
         if (_sentenceGradingEnabled)
