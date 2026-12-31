@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Shared.Models;
 
@@ -29,7 +29,7 @@ public sealed record TrueSentence(string Text, string? Meaning, SentenceComparis
 /// </summary>
 /// <param name="Meaning">What the sentence says, or was to say, in the learner's language.</param>
 /// <param name="Reason">Why, in the grader's words.</param>
-public sealed record WrittenSentence(
+public sealed partial record WrittenSentence(
     string Wrote, SentenceCorrection Correction, SentenceVerdict Verdict, string? Meaning, string? Reason,
     double Accuracy, double Fluency, TrueSentence? True = null)
 {
@@ -56,8 +56,15 @@ public sealed record WrittenSentence(
                 grade.AccuracyExplanation, notes, grade.FluencyExplanation);
 
         WrittenSentence Make(SentenceVerdict verdict, SentenceCorrection shown, params string?[] reasons) =>
-            new(wrote, shown, verdict, asked, reasons.Select(Text).FirstOrDefault(reason => reason is not null), grade.Accuracy, grade.Fluency);
+            new(wrote, shown, verdict, asked, reasons.Select(Text).Where(reason => reason is not null).Select(Points!).FirstOrDefault(), grade.Accuracy, grade.Fluency);
     }
+
+    /// <summary>The grader writes a list in one line ("- this. - that."); each point goes on its own.</summary>
+    private static string Points(string reason) => !reason.StartsWith("- ", StringComparison.Ordinal) && !reason.StartsWith("• ", StringComparison.Ordinal) ? reason
+        : string.Join('\n', Bullet().Split(reason).Select(point => point.Trim()).Where(point => point.Length > 0).Select(point => "• " + point));
+
+    [GeneratedRegex(@"(?:^|(?<=[.!?)])\s|\n)\s*[-•]\s+")]
+    private static partial Regex Bullet();
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

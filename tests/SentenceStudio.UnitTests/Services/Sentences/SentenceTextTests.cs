@@ -51,6 +51,12 @@ public sealed class SentenceTextTests
         Assert.True(said.Lines[1].Quiet);
     }
 
+    [Theory]
+    [InlineData("- Use 와 with people. - Mark the coffee: 커피를.", "• Use 와 with people.\n• Mark the coffee: 커피를.")]
+    [InlineData("-고 joins two verbs - like this.", "-고 joins two verbs - like this.")]
+    public void AListInTheReason_HasALineForEachPoint(string notes, string shown) => Assert.Equal(shown,
+        WrittenSentence.Of("밥 먹었어요", new() { CorrectedSentence = "밥 먹었어요", Accuracy = 100, GrammarNotes = new() { Explanation = notes } }).Reason);
+
     [Fact]
     public void AnOlderServer_SendsNoCorrection_SoTheSuggestionIsShownWithNothingMarked()
     {

@@ -4,4 +4,6 @@ Translate the word "{{user_input}}" to English. The word appears in this context
 Please provide just the English translation that best fits this context.
 {{- else -}}
 Translate this to English: {{user_input}}
+
+Reply with the English translation alone: no quotation marks around it, no note, and nothing about how the original could be written better.
 {{- end -}}
