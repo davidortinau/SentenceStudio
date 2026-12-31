@@ -1,0 +1,49 @@
+@* Under the answer: what the learner can take from it. *@
+@using SentenceStudio.Services.DailyReview
+
+<div data-testid="@($"{Name}-explained")">
+    @if (Difference is not null)
+    {
+        <div class="practice-text practice-difference fw-semibold" data-testid="@($"{Name}-difference")">@Difference</div>
+    }
+    @if (MustRetype)
+    {
+        <div class="@(IsWrongAgain ? "practice-text fw-semibold text-danger" : "practice-label")" data-testid="@($"{Name}-type-to-go-on")">@Text["VocabQuiz_TypeToGoOn"]</div>
+    }
+    @if (Caption is not null && Detail is not null)
+    {
+        <div class="practice-label">@Caption</div>
+        <div class="practice-text fw-semibold" lang="@LanguageTag" data-testid="@($"{Name}-{DetailId}")">@Detail</div>
+    }
+    @if (Mnemonic is { Length: > 0 })
+    {
+        <div class="practice-label">@Text["NativeVocabQuiz_Mnemonic"]</div>
+        <div class="practice-text" data-testid="@($"{Name}-mnemonic")">@Mnemonic</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+
+    /// <summary>The activity, which the test IDs start with.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>A sentence in the language being learned, such as an example, and what it is.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    [Parameter] public string? Caption { get; set; }
+
+    /// <summary>The end of the test ID of <see cref="Detail"/>.</summary>
+    [Parameter] public string DetailId { get; set; } = "detail";
+
+    /// <summary>How a missed word differs from the right one, where that can be said.</summary>
+    [Parameter] public string? Difference { get; set; }
+
+    [Parameter] public bool MustRetype { get; set; }
+
+    /// <summary>What was typed after the miss is not right either.</summary>
+    [Parameter] public bool IsWrongAgain { get; set; }
+
+    [Parameter] public string? Mnemonic { get; set; }
+    [Parameter] public string? LanguageTag { get; set; }
+}

@@ -232,7 +232,7 @@ else
     private string AnswerLanguageName => AsksWord ? TargetLanguageName : Localize.LanguageName(nativeLanguage);
 
     // The question is part of the round until it is answered; a sentence with its word does not change that.
-    private RenderFragment ProgressView => @<QuizProgress Line="@Text.Progress(RoundTurnNumber, RoundTurnTotal)"
+    private RenderFragment ProgressView => @<RoundProgress Name="quiz" Line="@Text.Progress(RoundTurnNumber, RoundTurnTotal)"
         Marks="VocabQuizRound.Marks(sessionItems, roundWordOrder.Skip(currentTurnInRound).ToList(), showAnswer)" />;
 
     private string Instruction => Text.Question(ShowsWrittenPrompt ? VocabQuizCue.Read : showPhotoPromptControl ? VocabQuizCue.Look : VocabQuizCue.Listen,
@@ -295,9 +295,10 @@ else
         <div class="practice-middle" data-testid="quiz-answer-area">
             @if (IsTyped)
             {
-                <QuizTyped Text="Text" AsksWord="AsksWord" IsRight="@(showAnswer && isCorrect)" IsMissed="@(showAnswer && !isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
+                <TypedWord Name="quiz" Text="Text.Answers" IsRight="@(showAnswer && isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
+                           Compared="@(showAnswer && !isCorrect ? VocabQuizText.Compare(userGuess, correctAnswer, AsksWord) : null)"
                            Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="SubmitTextInput"
-                           LanguageTag="@(AsksWord ? TargetLanguageTag : null)" LanguageName="@AnswerLanguageName" />
+                           LanguageTag="@(AsksWord ? TargetLanguageTag : null)" Label="@Text.Answers.Format("DailyReview_YourAnswer", AnswerLanguageName)" />
             }
             else
             {
@@ -309,8 +310,10 @@ else
         </div>
         @if (verdict is not null)
         {
-            <QuizExplained Text="Text" Verdict="verdict" Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@TargetLanguageTag"
-                           Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
+            @* A wrong choice says whose meaning it was itself, right above. *@
+            <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@(verdict.IsRight ? verdict.Caption : null)" Detail="@(verdict.IsRight ? verdict.Detail : null)" DetailId="example"
+                             Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@TargetLanguageTag"
+                             Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
         }
     };
 
@@ -509,8 +512,8 @@ else
         // Until a sentence is graded the word is unanswered: Cancel goes back to its question.
         <button type="button" id="vocabquiz-sentence-cancel" class="btn btn-ss-secondary" data-testid="vocabquiz-sentence-cancel" disabled="@isSentenceShortcutSubmitting"
                 @onclick="CancelSentenceShortcut">@Localize["Common_Cancel"]</button>
-        @CheckButton("vocabquiz-sentence-form", "vocabquiz-sentence-check", sentenceShortcutInput, isSentenceShortcutSubmitting,
-            Localize[isSentenceShortcutSubmitting ? "DailyReview_Grading" : NoSentenceCouldBeGraded ? "Common_Retry" : "DailyReview_Check"])
+        <CheckButton Form="vocabquiz-sentence-form" Id="vocabquiz-sentence-check" Draft="@sentenceShortcutInput" IsBusy="isSentenceShortcutSubmitting"
+                     Title="@Localize[isSentenceShortcutSubmitting ? "DailyReview_Grading" : NoSentenceCouldBeGraded ? "Common_Retry" : "DailyReview_Check"]" />
     };
 
     private RenderFragment? QuestionButtons
@@ -520,30 +523,19 @@ else
             if (requireCorrectTyping)
                 return @<text>
                     <button type="button" id="quiz-override" class="btn btn-ss-secondary" data-testid="quiz-override" @onclick="OverrideAsCorrect">@Localize["VocabQuiz_IWasCorrect"]</button>
-                    @CheckButton("quiz-text-form", "quiz-check", userInput, false, Localize["DailyReview_Check"])
+                    @CheckButtonView
                 </text>;
             if (showAnswer)
-                return @<button type="button" id="quiz-next" class="btn btn-ss-primary @(isCountingDown ? "quiz-next-filling" : null)" data-testid="quiz-next" @ref="nextButtonRef"
-                    style="@(isCountingDown ? $"--fill-time: {QuizPrefs.AutoAdvanceDuration}ms" : null)" @onclick="NextItem">@Localize["VocabQuiz_Next"]</button>;
+                return @<NextButton Id="quiz-next" Title="@Localize["VocabQuiz_Next"]" FillMs="@(isCountingDown ? QuizPrefs.AutoAdvanceDuration : null)" OnClick="NextItem" @ref="nextButton" />;
             if (IsTyped)
-                return CheckButton("quiz-text-form", "quiz-check", userInput, false, Localize["DailyReview_Check"]);
+                return CheckButtonView;
             return ChoicesHidden ? @<button type="button" id="quiz-show-choices" class="btn btn-ss-primary" data-testid="quiz-show-choices"
                 @onclick="RevealChoices">@Localize["NativeVocabQuiz_ShowChoices"]</button> : null;
         }
     }
 
-    // Only marked as off while the field is empty: a form with a disabled submit button ignores Enter, and on
-    // the web the button would come on a moment after a one-syllable answer. It does not take the focus when
-    // pressed, so a phone's keyboard stays up for the next try.
-    private static RenderFragment CheckButton(string form, string id, string draft, bool isBusy, string title) =>
-        @<button type="submit" form="@form" id="@id" class="btn btn-ss-primary @(string.IsNullOrWhiteSpace(draft) ? "disabled" : "")" data-testid="@id"
-                 aria-disabled="@(string.IsNullOrWhiteSpace(draft) ? "true" : null)" disabled="@isBusy" @onmousedown:preventDefault="true">
-            @if (isBusy)
-            {
-                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            }
-            @title
-        </button>;
+    private RenderFragment CheckButtonView =>
+        @<CheckButton Form="quiz-text-form" Id="quiz-check" Draft="@userInput" Title="@Localize["DailyReview_Check"]" />;
 
     private void OpenFacts()
     {
@@ -599,7 +591,7 @@ else
 
     // ---- Where the focus goes ----
 
-    private ElementReference nextButtonRef;
+    private NextButton? nextButton;
     private string? focusedFor;
 
     // An answered question moves on to its button, and any other new screen to what it says. A field takes the
@@ -625,7 +617,8 @@ else
         {
             if (target == "quiz-next")
             {
-                await nextButtonRef.FocusAsync(preventScroll: true);
+                if (nextButton is not null)
+                    await nextButton.FocusAsync();
                 return;
             }
             await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");

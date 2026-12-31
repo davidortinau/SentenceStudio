@@ -1,153 +1,80 @@
 @page "/cloze"
 @attribute [Authorize]
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.Shared.Reading
 @using SentenceStudio.Shared.Services
+@using SentenceStudio.WebUI.Shared.Cloze
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<div class="activity-page-wrapper">
+@* AI sentences with a word taken out, which is typed or chosen. What is right, and every sentence said about it, is the
+   shared ClozeRound's and ClozeText's; only the first answer to a sentence is recorded. *@
+
+<div class="activity-page-wrapper practice" data-testid="cloze">
 
 <PageHeader Title='@Localize["Activity_Cloze"]' ShowBack="true" OnBack="GoBack" />
 
-<div class="activity-content">
-@if (showSessionSummary)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <h2 class="ss-title1 mb-4"><i class="bi bi-journal-check me-2"></i>@Localize["Common_SessionComplete"]</h2>
-        <div class="card card-ss p-4" style="min-width: 340px;">
-            <div class="d-flex justify-content-around mb-3">
-                <div class="text-center">
-                    <div class="ss-title2 text-success">@sessionCorrectCount</div>
-                    <small class="text-secondary-ss">@Localize["Common_Correct"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2 text-danger">@(sessionTotalCount - sessionCorrectCount)</div>
-                    <small class="text-secondary-ss">@Localize["Common_Incorrect"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2" style="color: var(--bs-primary);">
-                        @(sessionTotalCount > 0 ? (int)((float)sessionCorrectCount / sessionTotalCount * 100) : 0)%
-                    </div>
-                    <small class="text-secondary-ss">@Localize["Common_Accuracy"]</small>
-                </div>
+<div class="activity-content practice-content">
+    @* What the last answer was, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="cloze-announcement">@Announcement</div>
+
+    @switch (phase)
+    {
+        case Phase.Loading:
+            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="cloze-loading">
+                <div class="spinner-border text-primary" aria-hidden="true"></div>
+                <div class="practice-label">@Localize["Cloze_LoadingSentences"]</div>
             </div>
-        </div>
-        <button class="btn btn-ss-primary mt-4" @onclick="ContinueAfterSummary">@Localize["Common_ContinuePractice"]</button>
-        <button class="btn btn-ss-secondary mt-2" @onclick="GoBack">@Localize["Common_Done"]</button>
-    </div>
-}
-else if (isBusy)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["Cloze_LoadingSentences"]</p>
-    </div>
-}
-else if (sentences.Any())
-{
-    @* Sentence display with blank *@
-    <div class="mb-4 px-3">
-        <p class="ss-display" style="line-height: 1.3;">@displaySentence</p>
-        @if (!string.IsNullOrEmpty(translationHint))
-        {
-            <p class="ss-body2 text-secondary-ss mt-2">@translationHint</p>
-        }
-    </div>
-
-    @* Feedback *@
-    @if (showFeedback)
-    {
-        <div class="alert @(lastWasCorrect ? "alert-success" : "alert-danger") py-2 mb-3">
-            @feedbackMessage
-        </div>
+            break;
+        case Phase.Nothing:
+            <div class="practice-column">
+                @* A failed load is not "no sentences": the learner is told it failed and nothing was recorded. *@
+                @if (loadErrorKey is null)
+                {
+                    <p class="practice-text" data-testid="cloze-empty">@Localize["Cloze_NoSentences"]</p>
+                }
+                else
+                {
+                    <div class="alert alert-danger" role="alert" data-testid="cloze-error">
+                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[loadErrorKey]
+                    </div>
+                }
+            </div>
+            break;
+        case Phase.Sentence:
+            @* A new sentence is new elements: a phone's web view would keep the touch highlight on ones that stay. *@
+            <div class="practice-column practice-step" @key="turn">
+                @if (soundErrorKey is not null)
+                {
+                    <div class="alert alert-warning py-2 px-3 mb-0" role="alert" data-testid="cloze-notice">
+                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[soundErrorKey]
+                    </div>
+                }
+                <RoundProgress Name="cloze" Line="@Text.Progress(index + 1, round.Count)" Marks="ClozeRound.Marks(results, index, round.Count)" />
+                @SentenceView
+            </div>
+            break;
+        case Phase.Summary:
+            <ClozeSummary Text="Text" Said="Text.Summary(results)" LanguageTag="@LanguageTag" />
+            break;
     }
-}
-else
-{
-    <div class="text-center p-5">
-        @* A failed load is not "no sentences": the learner is told it failed and nothing was recorded. *@
-        <p class="ss-body1 text-secondary-ss" role="@(loadErrorKey is null ? null : "alert")">
-            @(loadErrorKey is null ? Localize["Cloze_NoSentences"] : Localize[loadErrorKey])
-        </p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
-    </div>
-}
 </div>
 
-@if (sentences.Any() && !showSessionSummary && !isBusy)
+@if (Buttons is { } buttons)
 {
-<div class="activity-input-bar">
-    @* Multiple choice mode *@
-    @if (inputMode == "MultipleChoice" && guessOptions != null && guessOptions.Length > 0)
-    {
-        <div class="d-flex flex-wrap gap-2 mb-2">
-            @foreach (var option in guessOptions)
-            {
-                var opt = option;
-                var bgClass = "";
-                var borderStyle = "";
-
-                if (hasBeenGraded)
-                {
-                    if (opt == correctWordAnswer)
-                    {
-                        bgClass = "bg-success text-white";
-                        borderStyle = "border-color: var(--bs-success) !important;";
-                    }
-                    else if (opt == selectedOption && opt != correctWordAnswer)
-                    {
-                        bgClass = "bg-danger text-white";
-                        borderStyle = "border-color: var(--bs-danger) !important;";
-                    }
-                }
-                else if (opt == selectedOption)
-                {
-                    borderStyle = "border-color: var(--bs-primary) !important;";
-                }
-
-                <button class="btn btn-outline-secondary ss-body1 @bgClass"
-                        style="@borderStyle"
-                        disabled="@hasBeenGraded"
-                        @onclick="() => OnOptionTapped(opt)">
-                    @opt
-                </button>
-            }
-        </div>
-    }
-
-    @* Input + actions row *@
-    <form @onsubmit="SubmitInput" @onsubmit:preventDefault class="d-flex gap-2 mb-2">
-        @if (inputMode == "Text")
-        {
-            <input type="text" class="form-control form-control-ss form-control-lg flex-grow-1"
-                   @bind="userInput"
-                   placeholder='@Localize["Cloze_TypeMissingWord"]' />
-        }
-        <button type="button" class="btn btn-ss-secondary" @onclick="ToggleMode">
-            @(inputMode == "Text" ? Localize["Cloze_Choices"] : Localize["Cloze_Type"])
-        </button>
-        <button type="submit" class="btn btn-ss-primary"
-                disabled="@hasBeenGraded">
-            @Localize["Common_GoLabel"]
-        </button>
-    </form>
-
-    @* Nav row *@
-    <div class="d-flex justify-content-between align-items-center">
-        <button class="btn btn-sm btn-ss-secondary" @onclick="PreviousSentence" disabled="@(GetCurrentIndex() <= 0)">
-            <i class="bi bi-chevron-left"></i>
-        </button>
-        <span class="ss-body2 text-secondary-ss">@(GetCurrentIndex() + 1) / @sentences.Count</span>
-        <button class="btn btn-sm btn-ss-secondary" @onclick="NextSentence">
-            <i class="bi bi-chevron-right"></i>
-        </button>
+    <div class="activity-footer">
+        <div class="practice-column practice-buttons">@buttons</div>
     </div>
-</div>
 }
 
 </div>
 
 @code {
+    private const int SentenceCount = 8;
+    private const string TextMode = "Text";
+    private const string ChoiceMode = "MultipleChoice";
+
     [SupplyParameterFromQuery(Name = "resourceId")]
     public string? ResourceIdParam { get; set; }
 
@@ -171,48 +98,184 @@ else
     [Inject] private ILogger<Cloze> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private VocabularyQuizPreferences QuizPrefs { get; set; } = default!;
+    [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
-    private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    private bool isBusy;
+    private enum Phase { Loading, Nothing, Sentence, Summary }
+
+    private Phase phase;
+    private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
+    private IDisposable? _coachScreen;
+    private ClozeText? text;
+    private bool leaving;
+
     // The learner the session was loaded for. Answers are recorded only for this owner, and
     // only while it is still the active profile (fail closed).
     private string _owner = string.Empty;
     // Set when the sentences could not be loaded; shown instead of "No cloze sentences".
     private string? loadErrorKey;
-    private bool showSessionSummary;
-    private bool showFeedback;
-    private bool lastWasCorrect;
-    private bool hasBeenGraded;
-    private string userInput = "";
-    private string displaySentence = "";
-    private string translationHint = "";
-    private string feedbackMessage = "";
-    private string inputMode = "Text";
-    private string? selectedOption;
-    private string? correctWordAnswer;
-    private string[]? guessOptions;
 
-    private int sessionCorrectCount;
-    private int sessionTotalCount;
+    // The round: its sentences, and the first answer to each one so far.
+    private List<(Challenge Challenge, ClozeSentence Sentence)> round = [];
+    private readonly List<ClozeAnswered> results = [];
+    private int index;
 
-    private List<Challenge> sentences = new();
-    /// <summary>Each sentence in <see cref="sentences"/> with its answer blanked, by index.</summary>
-    private List<string> blankedSentences = new();
+    // The sentence on screen. Each one, each round and the end of one is another turn, so what was
+    // begun for an earlier one can tell that it is over.
+    private int turn;
+    private string inputMode = TextMode;
+    private string[] options = [];
+    private string draft = string.Empty;
+    private ClozeAnswered? answered;
+    private bool mustRetype;
+    private string? wrongRetype;
+    private string? soundErrorKey;
+    private Task recording = Task.CompletedTask;
+    private CancellationTokenSource? countdown;
 
-    private IDisposable? _coachScreen;
+    private ClozeText Text => text ??= new(key => Localize[key]);
+    private ClozeSentence Current => round[index].Sentence;
+    private string Language => round.Count > index ? round[index].Challenge.Language ?? string.Empty : string.Empty;
+    private string? LanguageTag => ReadingText.PassageLanguageTag(Language, null);
+    private bool IsTyped => answered?.Typed ?? inputMode == TextMode;
 
-    /// <summary>What this page shows, for Sam's get_current_screen.</summary>
+    // ---- What is on screen ----
+
+    /// <summary>What this page shows, for Sam's get_current_screen. The answer stays hidden until there is one.</summary>
     private SentenceStudio.WebUI.Services.CoachScreenDescription DescribeForSam()
     {
-        if (showSessionSummary || string.IsNullOrEmpty(displaySentence))
+        if (phase != Phase.Sentence)
             return new([]);
-        return new([SentenceStudio.WebUI.Services.CoachScreenDescription.Item(SentenceStudio.Contracts.Coach.CoachClientScreenItemKinds.Text, null, displaySentence, hasBeenGraded ? correctWordAnswer : null, focus: true)],
-            AnswerHidden: !hasBeenGraded,
-            Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("translation", translationHint), SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("inputMode", inputMode)]);
+        return new([SentenceStudio.WebUI.Services.CoachScreenDescription.Item(SentenceStudio.Contracts.Coach.CoachClientScreenItemKinds.Text, null,
+                answered is null ? Current.Blanked : Current.Text, answered is null ? null : Current.Word, focus: true)],
+            AnswerHidden: answered is null,
+            Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("translation", Current.Translation), SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("inputMode", inputMode)]);
     }
+
+    /// <summary>Right or wrong, what was answered and what is correct, for a screen reader.</summary>
+    private string Announcement
+    {
+        get
+        {
+            if (phase != Phase.Sentence || answered is null)
+                return string.Empty;
+            if (wrongRetype is not null)
+                return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", wrongRetype)} {Text["VocabQuiz_TypeToGoOn"]}";
+            if (answered is { IsRight: false, Typed: true })
+                return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", answered.Answer)} {Text.Answers.Format("DailyReview_CorrectAnswerSpoken", Current.Word)} {Text.Difference(answered)}".Trim();
+            var verdict = Text.Verdict(answered);
+            return $"{verdict.Title}. {verdict.Caption} {verdict.Detail}".Trim();
+        }
+    }
+
+    private RenderFragment SentenceView => __builder =>
+    {
+        var verdict = answered is null ? null : Text.Verdict(answered);
+        // A typed miss says it with the rows under the sentence.
+        @if (verdict is null)
+        {
+            <h2 class="practice-instruction practice-focus cloze-instruction" id="cloze-instruction" tabindex="-1" data-testid="cloze-instruction">@Text.Question(IsTyped)</h2>
+        }
+        else if (verdict.IsRight || !IsTyped)
+        {
+            <h2 class="practice-instruction practice-focus @(verdict.IsRight ? "text-success" : null)" id="cloze-instruction" tabindex="-1" data-testid="cloze-verdict">@verdict.Title</h2>
+        }
+        <div class="practice-asked cloze-asked">
+            <div class="practice-asked-lines" id="cloze-prompt">
+                <ClozeSentenceLine Sentence="Current" IsAnswered="answered is not null" Typed="@(IsTyped ? draft : string.Empty)" BlankName="@Localize["NativeCloze_Blank"]" LanguageTag="@LanguageTag" />
+                @if (Current.Translation.Length > 0)
+                {
+                    <div class="practice-label cloze-translation" data-testid="cloze-translation">@Current.Translation</div>
+                }
+            </div>
+            @if (answered is not null)
+            {
+                <HearButton Id="cloze-hear" Phrase="@Current.Text" Language="@Language" Label="@Text.Answers.Format("DailyReview_Hear", Current.Text)"
+                            OnListen="OnListen" OnFailed="@(key => soundErrorKey = key)" />
+            }
+        </div>
+        <div class="practice-middle" data-testid="cloze-answer-area">
+            @if (IsTyped)
+            {
+                <TypedWord Name="cloze" Text="Text.Answers" Label="@Text.Question(typed: true)" LanguageTag="@LanguageTag" Types="@(answered is null || mustRetype)"
+                           IsRight="answered is { IsRight: true }" Compared="@(answered is { IsRight: false } ? AnswerComparison.Of(answered.Answer, Current.Word) : null)"
+                           Answered="@(answered?.Answer ?? string.Empty)" Correct="@Current.Word" Draft="@draft" DraftChanged="ChangeDraft" OnSubmit="CheckAsync" />
+            }
+            else
+            {
+                <AnswerChoices Text="Text.Answers" Lines="true" AsksWord="true" Id="cloze-choices" TestId="cloze-choice" LabelledBy="cloze-instruction" LanguageTag="@LanguageTag"
+                               IsAnswered="answered is not null" OnChoose="at => ChooseAsync(options[at])"
+                               Choices="[.. options.Select(option => new AnswerChoice(option, null, option == Current.Word, answered is { IsRight: false } && option == answered.Answer))]" />
+            }
+        </div>
+        @if (verdict is not null)
+        {
+            <AnswerExplained Name="cloze" Text="Text.Answers" Caption="@verdict.Caption" Detail="@verdict.Detail" Difference="@Text.Difference(answered!)"
+                             MustRetype="mustRetype" IsWrongAgain="wrongRetype is not null" LanguageTag="@LanguageTag" />
+        }
+    };
+
+    private RenderFragment? Buttons => phase switch
+    {
+        Phase.Nothing => @<button type="button" class="btn btn-ss-primary" id="cloze-back" data-testid="cloze-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>,
+        Phase.Summary => @<text>
+            <button type="button" class="btn btn-ss-secondary" id="cloze-finish" data-testid="cloze-finish" @onclick="GoBack">@Text["Cloze_Finish"]</button>
+            <button type="button" class="btn btn-ss-primary" id="cloze-more" data-testid="cloze-more" @onclick="MoreAsync">@Text.More(SentenceCount)</button>
+        </text>,
+        Phase.Sentence when mustRetype => CheckButtonView,
+        Phase.Sentence when answered is not null => @<NextButton Id="cloze-next" Title="@Localize["DailyReview_Next"]" FillMs="@(countdown is null ? null : QuizPrefs.AutoAdvanceDuration)" OnClick="NextAsync" @ref="nextButton" />,
+        Phase.Sentence when IsTyped => @<text>
+            <button type="button" class="btn btn-ss-secondary" id="cloze-show-choices" data-testid="cloze-show-choices" @onclick="() => SwitchTo(ChoiceMode)">@Text["Cloze_ShowChoices"]</button>
+            @CheckButtonView
+        </text>,
+        Phase.Sentence => @<button type="button" class="btn btn-ss-secondary" id="cloze-type-instead" data-testid="cloze-type-instead" @onclick="() => SwitchTo(TextMode)">@Text["Cloze_TypeInstead"]</button>,
+        _ => null,
+    };
+
+    private RenderFragment CheckButtonView => @<CheckButton Form="cloze-text-form" Id="cloze-check" Draft="@draft" Title="@Localize["DailyReview_Check"]" />;
+
+    // ---- Where the focus goes ----
+
+    private NextButton? nextButton;
+    private string? focusedFor;
+
+    // An answered sentence moves on to its button, and any other new screen to what it says. A field takes the
+    // keyboard by itself (TypingLine).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var (key, target) = phase switch
+        {
+            Phase.Summary => ($"{turn}|summary", "cloze-summary-title"),
+            Phase.Sentence when answered is not null && !mustRetype => ($"{turn}|next", "cloze-next"),
+            Phase.Sentence => ($"{turn}|{inputMode}", IsTyped ? null : "cloze-instruction"),
+            _ => (null, (string?)null),
+        };
+        if (key == focusedFor)
+            return;
+        focusedFor = key;
+        try
+        {
+            if (target == "cloze-next")
+            {
+                if (nextButton is not null)
+                    await nextButton.FocusAsync();
+            }
+            else if (target is not null)
+            {
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+                await module.InvokeVoidAsync("focusElement", target);
+            }
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, or it was already on the next sentence.
+        }
+    }
+
+    // ---- Opening a round ----
 
     protected override async Task OnInitializedAsync()
     {
@@ -220,186 +283,194 @@ else
         Localize.CultureChanged += OnCultureChanged;
         Logger.LogInformation("Cloze initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("Cloze", PlanItemId, ResourceIdParam, SkillIdParam);
-        await LoadSentences();
+        await LoadAsync();
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
-    private async Task LoadSentences()
+    private async Task LoadAsync()
     {
+        turn++;
+        phase = Phase.Loading;
         loadErrorKey = null;
-        sentences = new();
-        blankedSentences = new();
+        round = [];
+        results.Clear();
         _owner = Preferences.Get("active_profile_id", string.Empty);
         if (string.IsNullOrWhiteSpace(_owner))
         {
             Logger.LogWarning("Activity {ActivityName} opened without an active profile; nothing is loaded.", nameof(Cloze));
-            loadErrorKey = "Vocabulary_NoActiveProfile";
-            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            Fail("Vocabulary_NoActiveProfile");
             return;
         }
 
-        isBusy = true;
         try
         {
+            // The delay and the voice are the learner's own, read from the preferences.
+            await DeviceSettings.ApplyAsync();
             var focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);
             if (focusVocabularyIds.Count == 0)
             {
                 Logger.LogWarning("Activity {ActivityName} launched without FocusVocabularyIds (planItemId={PlanItemId}); falling back to legacy selection", nameof(Cloze), PlanItemId);
             }
 
-            var resourceId = DueOnly ? "" : (ResourceIdParam ?? "");
-            var skillId = SkillIdParam ?? "";
-
-            var result = await ClozureSvc.GetSentences(resourceId, 8, skillId, DueOnly, focusVocabularyIds);
-            // The conjugated form is blanked, else the dictionary form. A sentence where neither
-            // can be blanked is never shown: it would show the answer.
-            var usable = new List<Challenge>();
-            var blanked = new List<string>();
-            foreach (var challenge in result ?? new List<Challenge>())
+            var loaded = await ClozureSvc.GetSentences(DueOnly ? "" : (ResourceIdParam ?? ""), SentenceCount, SkillIdParam ?? "", DueOnly, focusVocabularyIds);
+            if (leaving)
+                return;
+            // A sentence whose word cannot be blanked is never shown: it would show the answer.
+            foreach (var challenge in loaded ?? [])
             {
-                var text = ClozureAnswerHelper.TryBlankSentence(
-                    challenge.SentenceText, challenge.VocabularyWordAsUsed, challenge.VocabularyWord);
-                if (text is null)
-                    continue;
-                usable.Add(challenge);
-                blanked.Add(text);
+                if (ClozeSentence.Of(challenge.SentenceText, challenge.RecommendedTranslation, challenge.VocabularyWordAsUsed, challenge.VocabularyWord) is { } sentence)
+                    round.Add((challenge, sentence));
             }
-            if (usable.Any())
+            if (round.Count > 0)
             {
-                sentences = usable;
-                blankedSentences = blanked;
-                sentences[0].IsCurrent = true;
-                SetCurrentChallenge(0);
+                Show(0);
+                return;
             }
-            else
-            {
-                Toast.ShowWarning(Localize["Cloze_NoSentences"]);
-            }
+            phase = Phase.Nothing;
+            Toast.ShowWarning(Localize["Cloze_NoSentences"]);
+        }
+        catch (Exception) when (leaving)
+        {
+            Logger.LogInformation("Cloze sentences were not needed: the learner had left.");
         }
         catch (ClozeGenerationException ex)
         {
             Logger.LogError(ex, "Cloze sentences could not be generated");
-            loadErrorKey = "NativeCloze_GenerationFailed";
-            Toast.ShowError(Localize["NativeCloze_GenerationFailed"]);
+            Fail("NativeCloze_GenerationFailed");
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error loading cloze sentences");
-            loadErrorKey = "NativeActivity_LoadFailed";
-            Toast.ShowError(Localize["NativeActivity_LoadFailed"]);
-        }
-        finally
-        {
-            isBusy = false;
+            Fail("NativeActivity_LoadFailed");
         }
     }
 
-    private void SetCurrentChallenge(int index)
+    private void Fail(string key)
     {
-        var challenge = sentences[index];
-        displaySentence = blankedSentences[index];
-        translationHint = challenge.RecommendedTranslation ?? "";
-        correctWordAnswer = challenge.VocabularyWordAsUsed;
-        guessOptions = challenge.VocabularyWordGuesses?
-            .Split(",").Select(x => x.Trim())
-            .Where(x => !string.IsNullOrEmpty(x))
-            .Distinct()
+        loadErrorKey = key;
+        phase = Phase.Nothing;
+        Toast.ShowError(Localize[key]);
+    }
+
+    /// <summary>Another round: new sentences are written.</summary>
+    private Task MoreAsync() => phase == Phase.Summary && !leaving ? LoadAsync() : Task.CompletedTask;
+
+    private void Show(int at)
+    {
+        turn++;
+        index = at;
+        phase = Phase.Sentence;
+        options = (round[at].Challenge.VocabularyWordGuesses ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.Ordinal)
             .OrderBy(_ => Random.Shared.Next()).ToArray();
-        userInput = "";
-        selectedOption = null;
-        hasBeenGraded = false;
-        showFeedback = false;
-        feedbackMessage = "";
+        draft = string.Empty;
+        answered = null;
+        mustRetype = false;
+        wrongRetype = null;
+        soundErrorKey = null;
     }
 
-    private async Task GradeAnswer()
+    // ---- Answering ----
+
+    private void ChangeDraft(string? typed)
     {
-        var current = sentences.FirstOrDefault(s => s.IsCurrent);
-        if (current == null) return;
+        if (answered is null || mustRetype)
+            draft = typed ?? string.Empty;
+    }
 
-        var answer = inputMode == "MultipleChoice" ? selectedOption : userInput;
-        if (string.IsNullOrWhiteSpace(answer)) return;
+    /// <summary>Typing or choosing; settled once the sentence is answered.</summary>
+    private void SwitchTo(string mode)
+    {
+        if (answered is null)
+            inputMode = mode;
+    }
 
-        var owner = _owner;
+    /// <summary>Checks what is typed: the answer, or after a miss the right word typed again, which is not recorded.</summary>
+    private Task CheckAsync()
+    {
+        if (phase != Phase.Sentence || string.IsNullOrWhiteSpace(draft))
+            return Task.CompletedTask;
+        if (answered is null)
+            return inputMode == TextMode ? AnswerAsync(draft, typed: true) : Task.CompletedTask;
+        if (!mustRetype)
+            return Task.CompletedTask;
+        mustRetype = !ClozeRound.IsRight(draft, answered.Sentence.Word, typed: true);
+        wrongRetype = mustRetype ? draft.Trim() : null;
+        if (!mustRetype)
+            StartCountdown();
+        return Task.CompletedTask;
+    }
+
+    private Task ChooseAsync(string option) =>
+        phase == Phase.Sentence && answered is null && inputMode == ChoiceMode ? AnswerAsync(option, typed: false) : Task.CompletedTask;
+
+    /// <summary>
+    /// The first answer to a sentence, the only one that counts. It is taken before anything is awaited, so a second
+    /// Enter finds it answered.
+    /// </summary>
+    private async Task AnswerAsync(string answer, bool typed)
+    {
         if (!OwnerStillActive())
         {
             Logger.LogWarning("Cloze answer refused: the active profile changed or is absent.");
             Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
             return;
         }
-
-        // Use lenient equality so Korean particle mismatches (밥 vs 밥을) don't
-        // penalize a user who clearly knows the word. MultipleChoice keeps strict
-        // matching since the options are explicit.
-        bool isCorrect;
-        if (inputMode == "MultipleChoice")
-        {
-            isCorrect = string.Equals(answer.Trim(), current.VocabularyWordAsUsed?.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
-        else
-        {
-            isCorrect = SentenceStudio.Shared.Services.ClozureAnswerHelper.AreAnswersEquivalent(answer, current.VocabularyWordAsUsed);
-        }
-        hasBeenGraded = true;
-        lastWasCorrect = isCorrect;
-        showFeedback = true;
-        feedbackMessage = isCorrect ? Localize["Cloze_CorrectExclamation"] : string.Format(Localize["Cloze_AnswerWas"], current.VocabularyWordAsUsed);
-
-        sessionTotalCount++;
+        answered = new(Current, ClozeRound.IsRight(answer, Current.Word, typed), answer.Trim(), typed);
+        results.Add(answered);
+        mustRetype = typed && !answered.IsRight;
+        draft = string.Empty;
         StudyTime.Practiced(PlanItemId);
-        if (isCorrect) sessionCorrectCount++;
+        if (answered.IsRight)
+            StartCountdown();
+        recording = RecordAsync(round[index].Challenge, answered, inputMode);
+        await recording;
+    }
 
-        // Show the complete sentence on correct answer
-        if (isCorrect)
-            displaySentence = current.SentenceText ?? "";
-
-        // Record user activity (UTC, the owner's)
+    /// <summary>Writes the owner's activity row and, for a word of theirs, the attempt. A failure is shown, and never thrown.</summary>
+    private async Task RecordAsync(Challenge challenge, ClozeAnswered given, string mode)
+    {
+        var owner = _owner;
         var saveFailed = false;
         try
         {
             var activity = new UserActivity
             {
                 Activity = SentenceStudio.Shared.Models.Activity.Clozure.ToString(),
-                Input = answer,
-                Accuracy = isCorrect ? 100 : 0,
+                Input = given.Answer,
+                Accuracy = given.IsRight ? 100 : 0,
                 UserProfileId = owner,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            current.UserActivity = activity;
+            challenge.UserActivity = activity;
             if (await ActivityRepo.SaveAsync(activity) < 0)
             {
                 Logger.LogError("Cloze could not save its UserActivity row.");
                 saveFailed = true;
             }
 
-            // Record vocabulary progress if we can find the word
-            if (current.Vocabulary?.Any() == true && OwnerStillActive())
+            var words = challenge.Vocabulary ?? [];
+            var word = words.FirstOrDefault(word => string.Equals(word.TargetLanguageTerm, challenge.VocabularyWord, StringComparison.OrdinalIgnoreCase))
+                ?? words.FirstOrDefault(word => string.Equals(word.TargetLanguageTerm, given.Sentence.Word, StringComparison.OrdinalIgnoreCase))
+                ?? (words.Count == 1 ? words[0] : null);
+            if (word is not null && OwnerStillActive())
             {
-                var vocabWord = current.Vocabulary.FirstOrDefault(v =>
-                    string.Equals(v.TargetLanguageTerm, current.VocabularyWord, StringComparison.OrdinalIgnoreCase))
-                    ?? current.Vocabulary.FirstOrDefault(v =>
-                        string.Equals(v.TargetLanguageTerm, current.VocabularyWordAsUsed, StringComparison.OrdinalIgnoreCase))
-                    ?? (current.Vocabulary.Count == 1 ? current.Vocabulary.First() : null);
-
-                if (vocabWord != null)
+                await ProgressService.RecordAttemptAsync(new VocabularyAttempt
                 {
-                    var updatedProgress = await ProgressService.RecordAttemptAsync(new VocabularyAttempt
-                    {
-                        VocabularyWordId = vocabWord.Id,
-                        UserId = owner,
-                        Activity = "Clozure",
-                        InputMode = inputMode,
-                        WasCorrect = isCorrect,
-                        DifficultyWeight = 1.2f,
-                        ContextType = "Sentence",
-                        UserInput = answer,
-                        ExpectedAnswer = current.VocabularyWordAsUsed
-                    });
-
-                    CacheService.InvalidateVocabSummary();
-                }
+                    VocabularyWordId = word.Id,
+                    UserId = owner,
+                    Activity = "Clozure",
+                    InputMode = mode,
+                    WasCorrect = given.IsRight,
+                    DifficultyWeight = 1.2f,
+                    ContextType = "Sentence",
+                    UserInput = given.Answer,
+                    ExpectedAnswer = given.Sentence.Word
+                });
+                CacheService.InvalidateVocabSummary();
             }
         }
         catch (Exception ex)
@@ -410,87 +481,97 @@ else
 
         if (saveFailed)
             Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
-
-        if (isCorrect)
-        {
-            StateHasChanged();
-            await Task.Delay(1200);
-            NextSentence();
-        }
     }
 
     private bool OwnerStillActive() =>
         !string.IsNullOrWhiteSpace(_owner)
         && string.Equals(_owner, Preferences.Get("active_profile_id", string.Empty), StringComparison.Ordinal);
 
-    private void OnOptionTapped(string option)
-    {
-        if (hasBeenGraded) return;
-        selectedOption = option;
-        _ = GradeAnswer();
-    }
+    // ---- Going on ----
 
-    private async Task SubmitInput()
+    /// <summary>Goes on by itself after the learner's delay, the quiz's own setting.</summary>
+    private void StartCountdown()
     {
-        await GradeAnswer();
-    }
-
-    private void JumpTo(int index)
-    {
-        if (index < 0 || index >= sentences.Count) return;
-        foreach (var s in sentences) s.IsCurrent = false;
-        sentences[index].IsCurrent = true;
-        SetCurrentChallenge(index);
-    }
-
-    private void NextSentence()
-    {
-        var idx = GetCurrentIndex();
-        if (idx >= sentences.Count - 1)
+        StopCountdown();
+        countdown = new();
+        var token = countdown.Token;
+        InvokeAsync(async () =>
         {
-            showSessionSummary = true;
-            StudyTime.RoundOver(PlanItemId);
+            try
+            {
+                await Task.Delay(QuizPrefs.AutoAdvanceDuration, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            await GoOnAsync(token);
+            StateHasChanged();
+        }).Observe(ex => Logger.LogError(ex, "Cloze did not go on by itself."));
+    }
+
+    private void StopCountdown()
+    {
+        countdown?.Cancel();
+        countdown?.Dispose();
+        countdown = null;
+    }
+
+    /// <summary>Hearing the sentence takes the time it takes: it then stays until Next.</summary>
+    private void OnListen()
+    {
+        StopCountdown();
+        soundErrorKey = null;
+    }
+
+    private Task NextAsync()
+    {
+        StopCountdown();
+        return GoOnAsync(CancellationToken.None);
+    }
+
+    /// <summary>The next sentence or the end of the round, once the answer is recorded; only from an answered sentence.</summary>
+    private async Task GoOnAsync(CancellationToken waited)
+    {
+        if (phase != Phase.Sentence || answered is null || mustRetype)
+            return;
+        var from = turn;
+        await recording;
+        // Next, leaving, or listening to the sentence came first.
+        if (from != turn || leaving || waited.IsCancellationRequested)
+            return;
+        StopCountdown();
+        if (index < round.Count - 1)
+        {
+            Show(index + 1);
             return;
         }
-        JumpTo(idx + 1);
+        turn++;
+        phase = Phase.Summary;
+        StudyTime.RoundOver(PlanItemId);
     }
 
-    private void PreviousSentence()
-    {
-        var idx = GetCurrentIndex();
-        if (idx > 0) JumpTo(idx - 1);
-    }
-
-    private int GetCurrentIndex()
-    {
-        var current = sentences.FirstOrDefault(s => s.IsCurrent);
-        return current != null ? sentences.IndexOf(current) : -1;
-    }
-
-    private async Task ContinueAfterSummary()
-    {
-        showSessionSummary = false;
-        sessionCorrectCount = 0;
-        sessionTotalCount = 0;
-        await LoadSentences();
-    }
-
-    private void ToggleMode()
-    {
-        inputMode = inputMode == "Text" ? "MultipleChoice" : "Text";
-    }
+    // ---- Leaving ----
 
     private void GoBack()
     {
-        ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
+        Leave();
         NavManager.NavigateTo("/");
     }
 
-    public ValueTask DisposeAsync()
+    private void Leave()
+    {
+        leaving = true;
+        StopCountdown();
+        ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
+    }
+
+    public async ValueTask DisposeAsync()
     {
         _coachScreen?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;
-        ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
-        return ValueTask.CompletedTask;
+        Leave();
+        // The answer given last is still saved.
+        await recording;
     }
 }

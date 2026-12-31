@@ -398,6 +398,7 @@ public class ClozureService
             var challenge = new Challenge
             {
                 SentenceText = sentenceText,
+                Language = targetLanguage,
                 RecommendedTranslation = clozureDto.RecommendedTranslation,
                 VocabularyWord = clozureDto.VocabularyWord,
                 VocabularyWordAsUsed = wordAsUsed,

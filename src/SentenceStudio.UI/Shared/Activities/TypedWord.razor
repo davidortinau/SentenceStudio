@@ -1,0 +1,51 @@
+@* The answer to a question that asks for a word: the line it is typed on, and what became of it. *@
+@using SentenceStudio.Services.DailyReview
+
+@if (IsRight)
+{
+    <WordSquares CssClass="word-squares-answer" Word="@Answered" Tone="SquareTone.Right" Language="@LanguageTag"
+                 Spoken="@Text.Format("DailyReview_YouWroteSpoken", Answered)" TestId="@($"{Name}-answer-answer")" />
+}
+else
+{
+    <AnswerRows Text="Text" TestId="@($"{Name}-answer")" LanguageTag="@LanguageTag" IsMissed="Compared is not null" Input="@Answered"
+                Correct="@(Compared is null ? string.Empty : Correct)" Compared="Compared" Types="Types">
+        @* The same field from the first try to typing the right answer, so a phone's keyboard stays up. *@
+        <TypingLine FormId="@($"{Name}-text-form")" InputId="@($"{Name}-text-input")" DescribedBy="@($"{Name}-prompt {Name}-instruction")" Draft="@Draft" DraftChanged="DraftChanged"
+                    OnSubmit="OnSubmit" Language="@LanguageTag" FocusKey="@((Compared is not null).ToString())"
+                    Label="@(Compared is null ? Label : Text["VocabQuiz_TypeCorrect"])" />
+    </AnswerRows>
+}
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+
+    /// <summary>
+    /// The activity, which the element and test IDs start with. What is asked is "{Name}-prompt" and
+    /// "{Name}-instruction", and a Check button sends the form "{Name}-text-form".
+    /// </summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public bool IsRight { get; set; }
+
+    /// <summary>What was typed first beside what is right, once it was missed.</summary>
+    [Parameter] public AnswerComparison? Compared { get; set; }
+
+    /// <summary>The field is on screen: for the first answer, or for the right one typed once after a miss.</summary>
+    [Parameter] public bool Types { get; set; }
+
+    /// <summary>What was typed first.</summary>
+    [Parameter] public string Answered { get; set; } = string.Empty;
+
+    [Parameter] public string Correct { get; set; } = string.Empty;
+
+    /// <summary>The accessible name of the field for the first answer.</summary>
+    [Parameter] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string Draft { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string?> DraftChanged { get; set; }
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    /// <summary>The language of the answer.</summary>
+    [Parameter] public string? LanguageTag { get; set; }
+}

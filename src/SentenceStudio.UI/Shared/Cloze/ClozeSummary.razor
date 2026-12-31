@@ -1,0 +1,44 @@
+@* The end of a round: how much of it was right, each missed sentence to read once more with what was answered, and the
+   words that were right. *@
+@using SentenceStudio.Shared.Services
+
+<ChapterScreen Label="@Said.Label">
+    <Message>
+        <h2 class="practice-headline practice-focus" id="cloze-summary-title" tabindex="-1" data-testid="cloze-summary-title">@Said.Title</h2>
+        @if (Said.Body is { } body)
+        {
+            <p class="practice-under" data-testid="cloze-summary-body">@body</p>
+        }
+    </Message>
+    <ChildContent>
+        @if (!Said.Missed.IsEmpty)
+        {
+            <section class="round-group" data-testid="cloze-summary-missed">
+                <h3 class="practice-label fw-normal mb-0">@Text["Cloze_ReadAgain"]</h3>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var missed in Said.Missed)
+                    {
+                        <li class="cloze-missed">
+                            <div class="round-missed-word" lang="@LanguageTag">@missed.Sentence</div>
+                            <div class="practice-label">@missed.Translation</div>
+                            <div class="round-missed-answer text-danger">@missed.Answered</div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (!Said.Right.IsEmpty)
+        {
+            <section class="round-group" data-testid="cloze-summary-right">
+                <h3 class="practice-text fw-semibold mb-0">@Text.RightCount(Said.Right.Length)</h3>
+                <p class="practice-label mb-0" lang="@LanguageTag">@string.Join(", ", Said.Right)</p>
+            </section>
+        }
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public ClozeText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public ClozeSummaryText Said { get; set; } = default!;
+    [Parameter] public string? LanguageTag { get; set; }
+}

@@ -37,6 +37,11 @@ public partial class Challenge : ObservableObject
     [ObservableProperty]
     private string? vocabularyWordGuesses;
     
+    /// <summary>The language the sentence is in.</summary>
+    [JsonIgnore]
+    [NotMapped]
+    public string? Language { get; set; }
+
     [JsonIgnore]
     [NotMapped]
     public UserActivity? UserActivity { get; set; }

@@ -19,19 +19,19 @@
     <ChildContent>
         @if (!Said.Missed.IsEmpty)
         {
-            <section class="quiz-group" data-testid="quiz-summary-missed">
+            <section class="round-group" data-testid="quiz-summary-missed">
                 <h3 class="practice-label fw-normal mb-0">@Text["VocabQuiz_TryAgain"]</h3>
                 <ul class="list-unstyled mb-0">
                     @foreach (var word in Said.Missed)
                     {
-                        <li class="quiz-missed">
+                        <li class="round-missed">
                             <span>
-                                <span class="quiz-missed-word" lang="@LanguageTag">@word.Word</span>
+                                <span class="round-missed-word" lang="@LanguageTag">@word.Word</span>
                                 <span class="practice-label d-block">@word.Meaning</span>
                             </span>
                             @if (word.Answered is { } answered)
                             {
-                                <span class="quiz-missed-answer text-danger">@answered</span>
+                                <span class="round-missed-answer text-danger">@answered</span>
                             }
                         </li>
                     }
@@ -61,7 +61,7 @@
     {
         if (words.Count == 0)
             return;
-        <section class="quiz-group" data-testid="@testId">
+        <section class="round-group" data-testid="@testId">
             <h3 class="practice-text fw-semibold mb-0">@title</h3>
             <p class="practice-label mb-0" lang="@LanguageTag">@string.Join(", ", words.Select(word => word.Word))</p>
         </section>

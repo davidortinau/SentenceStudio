@@ -20,22 +20,27 @@ public sealed class StudyTimePracticeTests
     [Fact]
     public async Task Cloze_OffersOverTheSummary_AfterAnAnswer()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync(services => services.AddSingleton<ClozureService>());
+        await using var fixture = await ActivityPageFixture.CreateAsync(services =>
+        {
+            services.AddSingleton<ClozureService>();
+            // An answered sentence can be heard.
+            services.AddSingleton<SentenceStudio.Data.StreamHistoryRepository>();
+        });
         await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         fixture.Ai.Respond = _ => new ClozureResponse
         {
             Sentences = [new() { SentenceText = "바다가 넓어요.", RecommendedTranslation = "t", VocabularyWord = "바다", VocabularyWordAsUsed = "바다가", VocabularyWordGuesses = ["바다가"] }],
         };
-        var (_, page) = await fixture.Renderer.RenderAsync<ClozePage>();
+        var (id, page) = await fixture.Renderer.RenderAsync<ClozePage>();
         var visit = await OpenedAsync(fixture, page);
 
-        await fixture.Renderer.InvokeAsync(page, "NextSentence");
-        visit.Offer.Should().BeNull("the summary of a round nothing was answered in");
-        Members.Set(page, "showSessionSummary", false);
-        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "산이"));
-        await fixture.Renderer.InvokeAsync(page, "GradeAnswer");
+        await fixture.Renderer.InvokeAsync(page, "NextAsync");
+        fixture.Renderer.RenderedText(id).Should().Contain("Sentence 1 of 1", "nothing is passed without an answer");
+        visit.Offer.Should().BeNull();
+        await fixture.Renderer.ClickElementAsync(id, "id", "cloze-show-choices");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "cloze-choice-0");
         visit.Offer.Should().BeNull("the round is still going on");
-        await fixture.Renderer.InvokeAsync(page, "NextSentence");
+        await fixture.Renderer.ClickElementAsync(id, "id", "cloze-next");
 
         visit.Offer.Should().NotBeNull();
     }

@@ -1,0 +1,55 @@
+@* A sentence with its blank, which holds what is typed so far; once answered, with the right word in it. It is one image
+   to a screen reader, which reads it whole and says where the blank is. *@
+@using SentenceStudio.Shared.Services
+
+<div class="cloze-sentence" role="img" aria-label="@Spoken" id="cloze-sentence" data-testid="cloze-sentence">
+    @foreach (var word in Words)
+    {
+        @* A space between words, which is also where the sentence breaks; none inside a word. *@
+        @(" ")<span class="cloze-word" lang="@LanguageTag">@foreach (var part in word)
+        {if (!part.IsBlank)
+            {@part.Text}
+            else if (IsAnswered)
+            {<span class="text-success fw-bold" data-testid="cloze-word">@part.Text</span>}
+            else
+            {<span class="cloze-blank" data-testid="cloze-blank">@(part.Text.Length > 0 ? part.Text : "\u00A0")</span>}}</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ClozeSentence Sentence { get; set; } = default!;
+    [Parameter] public bool IsAnswered { get; set; }
+
+    /// <summary>What is typed so far.</summary>
+    [Parameter] public string Typed { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader says for the blank.</summary>
+    [Parameter, EditorRequired] public string BlankName { get; set; } = string.Empty;
+
+    [Parameter] public string? LanguageTag { get; set; }
+
+    private string Spoken => IsAnswered ? Sentence.Text : Sentence.With(BlankName);
+
+    /// <summary>The words between the spaces, each with the blank that is part of it.</summary>
+    private IEnumerable<List<(string Text, bool IsBlank)>> Words
+    {
+        get
+        {
+            var words = new List<List<(string Text, bool IsBlank)>> { new() };
+            for (var i = 0; i < Sentence.Around.Length; i++)
+            {
+                if (i > 0)
+                    words[^1].Add((IsAnswered ? Sentence.Word : Typed.Trim(), true));
+                var parts = Sentence.Around[i].Split(' ');
+                for (var at = 0; at < parts.Length; at++)
+                {
+                    if (at > 0)
+                        words.Add([]);
+                    if (parts[at].Length > 0)
+                        words[^1].Add((parts[at], false));
+                }
+            }
+            return words.Where(word => word.Count > 0);
+        }
+    }
+}

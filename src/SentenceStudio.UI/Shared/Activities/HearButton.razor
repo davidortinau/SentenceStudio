@@ -1,0 +1,149 @@
+@* Plays a phrase or a sentence in the learner's voice for its language, or stops it. The clip comes from the learner's
+   own cache, and is made once. The sound ends with the button: taking it off the screen stops it, also while the
+   clip is still being fetched. *@
+@using SentenceStudio.Abstractions
+@implements IAsyncDisposable
+
+<button type="button" class="practice-circle" id="@Id" data-testid="@Id" aria-label="@Label" title="@Label"
+        aria-pressed="@(sound == Sound.Playing ? "true" : "false")" aria-busy="@(sound == Sound.Loading ? "true" : null)" @onclick="HearAsync">
+    <i class="bi @(sound switch { Sound.Playing => "bi-stop-fill", Sound.Loading => "bi-three-dots", _ => "bi-volume-up-fill" })" aria-hidden="true"></i>
+</button>
+
+@code {
+    private enum Sound { None, Loading, Playing }
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>What is heard, and its language.</summary>
+    [Parameter, EditorRequired] public string Phrase { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Language { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>The learner asked to hear it.</summary>
+    [Parameter] public EventCallback OnListen { get; set; }
+
+    /// <summary>It could not be played; the text key says why.</summary>
+    [Parameter] public EventCallback<string> OnFailed { get; set; }
+
+    [Inject] private ElevenLabsSpeechService Speech { get; set; } = default!;
+    [Inject] private SpeechVoicePreferences Voices { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IStreamHistoryPageStore StreamHistory { get; set; } = default!;
+    [Inject] private IFileSystemService Files { get; set; } = default!;
+    [Inject] private IConnectivityService Connectivity { get; set; } = default!;
+    [Inject] private IAudioPlayerFactory AudioPlayers { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<HearButton> Logger { get; set; } = default!;
+
+    private readonly UiAudioPlayerSession nativeAudio = new();
+    private UiSpeechClipCache? clips;
+    private DotNetObjectReference<HearButton>? self;
+    private CancellationTokenSource? playback;
+    private Sound sound;
+    // A stop, or the end of the clip, makes every earlier request an old one.
+    private int request;
+    private bool browserAudioAttempted;
+
+    private async Task HearAsync()
+    {
+        var playing = sound != Sound.None;
+        var mine = ++request;
+        sound = playing ? Sound.None : Sound.Loading;
+        await StopAsync();
+        if (playing || mine != request)
+            return;
+        var token = (playback = new()).Token;
+        await OnListen.InvokeAsync();
+        try
+        {
+            clips ??= new(StreamHistory, Files, Logger);
+            // A clip that is being made when the learner goes on is finished and kept, but not played.
+            var clip = await clips.GetOrCreateAsync(Phrase, Voices.GetVoiceForLanguage(Language), Connectivity.IsInternetAvailable, "sentence",
+                (voice, stop) => Speech.SpeakWordAsync(Phrase, voice, stop), CancellationToken.None);
+            if (mine != request)
+                return;
+            if (clip.Audio is not { } audio)
+            {
+                await FailAsync(clip.Status == UiSpeechClipStatus.Offline ? "DailyReview_AudioOffline" : "DailyReview_AudioFailed");
+                return;
+            }
+            if (AudioPlayers.CanPlayLocally)
+            {
+                var player = nativeAudio.CreatePlayer(AudioPlayers, new MemoryStream(audio));
+                player.PlaybackEnded += (_, _) => InvokeAsync(() => End(mine)).Observe(ex => Logger.LogWarning(ex, "The end of a clip was not taken up."));
+                player.Play();
+            }
+            else
+            {
+                browserAudioAttempted = true;
+                await BrowserAudioPlayback.PlayAndTrackAsync(JS, audio, self ??= DotNetObjectReference.Create(this), token, Logger);
+            }
+            if (mine == request)
+                sound = Sound.Playing;
+        }
+        catch (Exception ex) when (mine != request)
+        {
+            // It was stopped, or its button is gone.
+            Logger.LogDebug("A superseded clip ended: {Failure}.", ex.GetType().Name);
+        }
+        catch (Exception ex)
+        {
+            // The phrase is learner content; only the failure type is logged.
+            Logger.LogError("A sentence could not be played: {Failure}.", ex.GetType().Name);
+            await FailAsync("DailyReview_AudioFailed");
+        }
+    }
+
+    private Task FailAsync(string key)
+    {
+        End(request);
+        return OnFailed.InvokeAsync(key);
+    }
+
+    private void End(int ended)
+    {
+        if (ended != request)
+            return;
+        request++;
+        sound = Sound.None;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnJsTimeUpdate(double seconds)
+    {
+    }
+
+    [JSInvokable]
+    public void OnJsPlaybackEnded() => End(request);
+
+    private async Task StopAsync()
+    {
+        if (Interlocked.Exchange(ref playback, null) is { } playing)
+        {
+            await playing.CancelAsync();
+            playing.Dispose();
+        }
+        try
+        {
+            nativeAudio.Stop();
+            if (browserAudioAttempted)
+            {
+                browserAudioAttempted = false;
+                await JS.InvokeVoidAsync("audioInterop.stop");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "A clip could not be stopped.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        request++;
+        await StopAsync();
+        self?.Dispose();
+    }
+}
