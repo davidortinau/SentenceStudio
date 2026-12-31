@@ -4596,6 +4596,12 @@ body:has(.sam-fab) .shared-ingest-toast {
     min-height: calc(1.3125rem * 1.3 * 2 * var(--practice-scale));
 }
 
+/* Text and the longest it may be, in one place. */
+.practice-kept {
+    display: grid;
+}
+
+.practice-kept > *,
 .practice-title > * {
     grid-area: 1 / 1;
     min-width: 0;
@@ -4609,12 +4615,18 @@ body:has(.sam-fab) .shared-ingest-toast {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
     overflow-y: auto;
+    container: practice-between / size;
 }
 
 /* In the middle, and what comes after it under it, so the first of them stays where it was. */
 .practice-between > * {
     grid-row: 2;
     min-width: 0;
+}
+
+.practice-between-top {
+    grid-template-rows: 0 auto auto;
+    align-content: start;
 }
 
 .practice-between > * + * {
@@ -5756,6 +5768,11 @@ button.practice-option:not([aria-disabled]):hover {
 
 .quiz-photo-came .quiz-photo-thumbnail {
     max-height: 96px;
+}
+
+/* Little room between the word and the choices: a small picture under the sentence is seen whole, and opens large. */
+@container practice-between (max-height: 150px) {
+    .quiz-photo-came .quiz-photo-thumbnail { max-height: 48px; }
 }
 
 .quiz-listen {

@@ -259,7 +259,7 @@
         {
             @* The choices stand over the buttons, and what helps or explains is in the space over them, so nothing moves
                when one is taken. *@
-            <div class="practice-between" data-testid="quiz-between">@ExplainedView(verdict)</div>
+            <div class="practice-between @(CanBringMore ? "practice-between-top" : null)" data-testid="quiz-between">@ExplainedView(verdict)</div>
             <div data-testid="quiz-answer-area">
                 <AnswerChoices Text="Text.Answers" Lines="true" Id="quiz-choices" TestId="quiz-choice" OptionId="@(index => $"quiz-option-{(char)('a' + index)}")"
                                LabelledBy="quiz-instruction" LanguageTag="@TargetLanguageTag" AsksWord="AsksWord" IsAnswered="showAnswer" Hidden="ChoicesHidden"
@@ -310,6 +310,12 @@
                              Mnemonic="@mnemonic" Picture="@(PictureCame ? CamePicture : null)" />
         }
     };
+
+    /// <summary>
+    /// The answer can bring a picture or a mnemonic under the sentence. The sentence then stands at the top of their
+    /// place from the start, so there is room for them and it stays where it is.
+    /// </summary>
+    private bool CanBringMore => HasPromptImage && QuizPrefs.ShowMnemonicImage || currentItem?.Word?.MnemonicText is { Length: > 0 };
 
     private RenderFragment CamePicture => @<div class="quiz-photo-came">
         @if (ShowsPhoto)
@@ -402,6 +408,9 @@
     /// </summary>
     private bool IsListening => audioPromptAvailable && !IsAskedInWriting && !(showPhotoPromptControl && !pictureCameWithAnswer) && !(showAnswer && IsTyped);
 
+    /// <summary>As long as what is asked about can be: that of every choice, so it does not tell which one it is.</summary>
+    private string RoomForPrompt => KeptRoom.Longest(choiceOptions.Select(option => (AsksWord ? option.Word.NativeLanguageTerm : option.Word.TargetLanguageTerm)?.Trim() ?? string.Empty));
+
     private RenderFragment AskedView => __builder =>
     {
         // Few buttons stand beside the word, so the height is left to the answer.
@@ -419,28 +428,40 @@
                                 disabled="@isPlayingAudio" @onclick="PlayWordAudio">
                             <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
                         </button>
-                        @if (ShowsWrittenPrompt)
-                        {
-                            <div class="practice-text fw-semibold" lang="@(AsksWord ? null : TargetLanguageTag)" data-testid="quiz-prompt">@questionText.Trim()</div>
-                        }
-                        else
-                        {
-                            <div class="practice-text fw-semibold" aria-hidden="true">@Text["VocabQuiz_PlayAgain"]</div>
-                        }
+                        <div class="practice-kept text-center">
+                            @if (ShowsWrittenPrompt)
+                            {
+                                <div class="practice-text fw-semibold" lang="@(AsksWord ? null : TargetLanguageTag)" data-testid="quiz-prompt">@questionText.Trim()</div>
+                            }
+                            else
+                            {
+                                <div class="practice-text fw-semibold" aria-hidden="true">@Text["VocabQuiz_PlayAgain"]</div>
+                            }
+                            @if (!IsTyped)
+                            {
+                                <div class="practice-text fw-semibold invisible" aria-hidden="true">@RoomForPrompt</div>
+                            }
+                        </div>
                     </div>
                 }
                 else if (ShowsWrittenPrompt && !AsksWord)
                 {
                     <WordSquares CssClass="word-squares-prompt" Word="@questionText.Trim()" Language="@TargetLanguageTag" TestId="quiz-prompt" />
                 }
-                else if (ShowsWrittenPrompt)
+                else if (ShowsWrittenPrompt && (IsTyped || IsAskedInWriting))
                 {
                     <div class="practice-prompt" data-testid="quiz-prompt">@questionText.Trim()</div>
                 }
                 else if (!IsTyped)
                 {
                     @* What is only seen has its place under the picture before it comes. *@
-                    <div class="practice-prompt invisible" aria-hidden="true">&nbsp;</div>
+                    <div class="practice-kept">
+                        @if (ShowsWrittenPrompt)
+                        {
+                            <div class="practice-prompt" data-testid="quiz-prompt">@questionText.Trim()</div>
+                        }
+                        <div class="practice-prompt invisible" aria-hidden="true">@RoomForPrompt</div>
+                    </div>
                 }
                 @if (IsTyped && !showAnswer)
                 {
@@ -2790,7 +2811,12 @@
         NavManager.NavigateTo("/");
     }
 
-    private void ToggleMnemonicImage() => showMnemonicImage = !showMnemonicImage;
+    private void ToggleMnemonicImage()
+    {
+        // An answered question waits while its picture is looked at.
+        StopCountdown();
+        showMnemonicImage = !showMnemonicImage;
+    }
 
     private ElementReference activityContentRootRef;
     private ElementReference thumbnailButtonRef;
@@ -2809,6 +2835,8 @@
     {
         if (isImageFullscreen) return;
 
+        // An answered question waits while its picture is looked at; going on would close it.
+        StopCountdown();
         ResetSentenceHintFeature(VocabQuizSentenceHintTransition.OpenFullscreen);
 
         // Try native photo viewer first; fall back to Razor overlay if unavailable
