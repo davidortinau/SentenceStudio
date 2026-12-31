@@ -133,6 +133,17 @@ public sealed class AndroidQuizScreenContractTests
         Assert.Contains("QuizIsSteady(state) ? \"choices\" :", Source("AndroidSliceShell.Quiz.Compose.cs"));
     }
 
+    // A picture that comes with the answer stands with what is said of it. In one column those lines keep their
+    // distance, or a sentence that was open would move; in two, its button stays where it is tapped.
+    [Fact]
+    public void APictureThatComesWithTheAnswerMovesNothing()
+    {
+        var came = SourceSlice.Between(Question, "        if (QuizPictureCame(state))\n        {", "FeedbackMnemonicText");
+        Assert.Contains("two ? Alignment.Vertical.Bottom : Alignment.Vertical.Top", came);
+        Assert.Contains("photo ?? new Box()", came);
+        Assert.Contains("new Column(Arrangement.SpacedBy(12)) { Modifier.Weight(1f) }", came);
+    }
+
     // The word that was mixed up with this one is named, in one column too.
     [Fact]
     public void TheMixedUpWordIsNamed() =>

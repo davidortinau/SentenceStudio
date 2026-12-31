@@ -387,19 +387,20 @@ internal sealed partial class AndroidSliceShell
             said.AddRange([ActivitySmall(id + ".caption", caption, palette), ActivityWords(id + ".detail", detail, two ? 24 : 20, palette.Text, FontWeight.SemiBold)]);
         if (QuizPictureCame(state))
         {
-            var came = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth().TestTag("native.quiz.photo.came") };
+            var came = new Row(Arrangement.SpacedBy(12), two ? Alignment.Vertical.Bottom : Alignment.Vertical.Top) { Modifier.FillMaxWidth().TestTag("native.quiz.photo.came") };
             var photo = RenderQuizThumbnail(state, prompt, two ? 140 : 56, palette);
             if (two)
             {
-                if (photo is not null)
-                    came.Add(new Box { Modifier.Weight(1f), photo });
+                // The place of the picture is there without it, so its button stays under the finger.
+                came.Add(new Box { Modifier.Weight(1f), photo ?? new Box() });
                 came.Add(QuizPhotoToggle(prompt, palette));
                 lines.Add(came);
             }
             else
             {
-                // Over the choices there is little height: small, beside what is said. It opens large.
-                var beside = new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f) };
+                // Over the choices there is little height: small, beside what is said, whose lines stay as far
+                // apart as without it, so a sentence that was open does not move. It opens large.
+                var beside = new Column(Arrangement.SpacedBy(12)) { Modifier.Weight(1f) };
                 foreach (var line in said)
                     beside.Add(line);
                 came.Add(beside);
