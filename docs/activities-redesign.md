@@ -92,6 +92,13 @@ plan is finished, which is when Daily Review takes the misses.
 The quiz adds two things to the shared pieces: the plain list of choices (`AnswerParts.Listed` on iOS), which Cloze
 uses next, and the Next button that fills during the delay.
 
+## Milestone 4: Cloze on the web and in MAUI
+
+`Pages/Cloze.razor` follows the shared `ClozeRound` and `ClozeText`. The pieces the quiz page added are now in
+`Shared/Activities/` and both pages use them: `RoundProgress`, `TypedWord`, `AnswerExplained`, `NextButton` (fills during
+the delay) and `CheckButton`. `HearButton` is new: it plays a sentence from the learner's clip cache, and taking it off
+the screen stops the sound. The page opens in the live page only, so a prerender neither waits for the AI nor asks it twice.
+
 ## Built with the activity that needs it first
 
 Daily Review has none of these, so there was nothing to take out: suggested words (Writing), word tiles (Translation), the list of checked answers (Word
