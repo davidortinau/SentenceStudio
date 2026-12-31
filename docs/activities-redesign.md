@@ -97,6 +97,9 @@ size, its text and a place for the check or cross; the button's place is kept be
 size and room for what replaces it. In two panes the word begins at a fixed height and the explanation is at the foot. In
 one column the choices stand on the buttons and the explanation fills the space over them.
 A sample sentence opened before the answer is the same piece, in the same place, as the one shown after a right answer.
+A picture that only a right answer brings, and its Show image button, stand with what is said of the answer, small in one
+column; a word that was heard keeps its large button and takes the place of the button's label. At the largest text sizes
+in one column the lines about a wrong Cloze choice still push the choices down, because the page is already full.
 
 Group headings in the finish lists are bands (`ActivityScreen.Group`), and the lists begin at the top. A plain load is a
 spinner in the middle; where the AI writes sentences, Cloze shows the coming screen in outline and Translation its panel.
