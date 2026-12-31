@@ -5504,6 +5504,10 @@ button.practice-option:hover {
     line-height: 1.3;
 }
 
+@container practice-room (max-height: 640px) {
+    .quiz-photo-thumbnail { max-height: 112px; }
+}
+
 @container practice-room (max-height: 440px) {
     .quiz-photo-thumbnail { max-height: 72px; }
     /* The four rows of a miss need what the buttons would take. */
