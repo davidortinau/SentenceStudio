@@ -142,6 +142,11 @@ without it shows the missed word without what was answered),
    every word of the round so marked; a last turn with no receipt needs one. The
    native adapter applies it (`NativeQuizAttemptCommitterAdapter.CompleteQuizAsync`).
 
+7. **A plan step's words can change while its round is open.** The server's plan drops words that practising
+   made not due, so the web's launch key for the same step changes. With no run under its own key, the web takes the
+   newest unfinished run of the plan step (same resource, due and skill, today, and holding every word of the launch) and
+   goes on with the words that run began with (`GetResumableForPlanItemAsync`). A device's plan keeps its words.
+
 ## Known limits
 
 - **An unconfirmed answer can go unscored.** If a learner grades an answer on one

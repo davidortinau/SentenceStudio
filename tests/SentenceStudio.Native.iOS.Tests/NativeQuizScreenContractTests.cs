@@ -30,7 +30,7 @@ public sealed class NativeQuizScreenContractTests
     [Fact]
     public void ANewQuestionOpensAtItsTop()
     {
-        Assert.Contains("_screen.Question = state.QuestionScrollRequest;", Source("QuizComponent.cs"));
+        Assert.Matches(@"_screen\.Question = .* \? 0 : state\.QuestionScrollRequest;", Source("QuizComponent.cs"));
         var pane = SourceSlice.From(Source("ActivityScreen.cs"), "private Element Spread(");
         Assert.Contains("ScrollAnchor = \"top\"", pane);
         Assert.Contains("ScrollRequest = Question", pane);

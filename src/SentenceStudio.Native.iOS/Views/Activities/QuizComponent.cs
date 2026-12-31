@@ -36,7 +36,8 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
         _line.FocusFor(state is { Mode: "Text", Sentence: null, Prompt: not null, Overlay: NativeQuizOverlay.None } && (state.Phase == NativePhase.Ready || state.RequiresCorrection)
             ? $"{state.TurnId}:{state.RequiresCorrection}" : null);
         _sentence.FocusFor(state.Sentence is not null && !IsGraded(state) ? state.TurnId : null);
-        _screen.Question = state.QuestionScrollRequest;
+        // A line to type on is brought into view over the keyboard by its focus.
+        _screen.Question = state.Mode == "Text" || state.Sentence is not null ? 0 : state.QuestionScrollRequest;
         // The root keys stay the same on every render; only what is in them changes.
         return new Cover("native.quiz.photo.cover")
         {
@@ -196,7 +197,7 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
             Children =
             [
                 style.Sized(id + ".title", title, metrics.Size * style.TextScale, style.Appearance.FontWeight(metrics.Weight), AppColors.OnPrimary)
-                    .Frame(maxWidth: double.PositiveInfinity, minHeight: LayoutMetrics.MinimumTouchHeight)
+                    .Padding(new EdgeInsets(10, 0, 10, 0)).Frame(maxWidth: double.PositiveInfinity, minHeight: LayoutMetrics.MinimumTouchHeight)
                     .Background(new LinearGradient(new GradientStop[] { new(fill, 0), new(fill, done), new(fill.Opacity(0.8), done), new(fill.Opacity(0.8), 1) }, UnitPoint.Leading, UnitPoint.Trailing))
                     .ClipShape(shape).Overlay(shape.StrokeBorder(fill, 2)).ContentShape(shape),
             ],

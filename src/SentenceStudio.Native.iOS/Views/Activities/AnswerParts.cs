@@ -186,7 +186,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     /// <param name="hidden">Only the place of it: nothing in it is seen or read yet.</param>
     internal Element Listed(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose)
     {
-        var mark = right ? text["DailyReview_Correct"] : wrong ? text["DailyReview_YourChoice"] : null;
+        var mark = right ? text["DailyReview_CorrectAnswer"] : wrong ? text["DailyReview_YourChoice"] : null;
         List<Element> lines = [style.Sized(id + ".text", hidden ? " " : said, (answered ? two ? 26 : 20 : two ? 28 : 22) * style.TextScale, 600)];
         if (other is { Length: > 0 })
             lines.Add(style.Sized(id + ".other", other, (two ? 20 : LabelSize) * style.TextScale, color: AppColors.Secondary));
@@ -194,7 +194,12 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         if (mark is not null)
         {
             var color = right ? AppColors.Success : AppColors.Danger;
-            row.AddRange([style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600, color), AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 16)]);
+            Element[] marked = [style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600, color), AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 16)];
+            // Large text needs the width: what the choice was stands under it.
+            if (ActivityScreen.Stacks(style))
+                row = [new VStack(id + ".marked") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [row[0], new HStack(id + ".mark.row") { Spacing = 8, Children = marked }] }, row[1]];
+            else
+                row.AddRange(marked);
         }
         var shape = Shape.RoundedRectangle(8);
         Element label = new HStack(id + ".row") { Spacing = 8, Children = [.. row] }

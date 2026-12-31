@@ -86,12 +86,12 @@ internal sealed partial class QuizComponent
                 ],
             }.Frame(maxWidth: double.PositiveInfinity));
         if (typed && !IsAnswered(state))
-            lines.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 22 : 18) * style.TextScale));
+            lines.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 22 : 18) * (tight ? Math.Min(style.TextScale, 1.3) : style.TextScale)));
         if (tight && IsAnswered(state))
             return lines;
         var tools = Tools(state, prompt, listens, style);
         // In one column the height is the answer's: the buttons stand beside the word once there are few of them.
-        if (!two && lines.Count > 0 && tools.Count is > 0 and < 3)
+        if (!two && !ActivityScreen.Stacks(style) && lines.Count > 0 && tools.Count is > 0 and < 3)
             lines[0] = new HStack("native.quiz.prompt.row")
             {
                 Spacing = LayoutMetrics.ItemGap,
@@ -109,7 +109,9 @@ internal sealed partial class QuizComponent
             return Parts(style).Word(NativeAccess.QuizQuestion, asked, tight ? 48 : two ? 76 : 60, width, SquareTone.Plain, asked);
         var longest = asked.Split(' ').Max(word => word.Length);
         double size = tight ? 24 : two ? longest > 9 || asked.Length > 24 ? 34 : 46 : asked.Length > 24 ? 24 : 32;
-        return style.Sized(NativeAccess.QuizQuestion, asked, size * style.TextScale, 700);
+        // A word is never broken: at a large text size the longest one decides.
+        var points = Math.Min(size * (tight ? Math.Min(style.TextScale, 1.3) : style.TextScale), width / (Math.Max(longest, 4) * 0.62));
+        return style.Sized(NativeAccess.QuizQuestion, asked, points, 700);
     }
 
     /// <summary>The round buttons under the word: its sound, a sentence with it, its picture, and how well it is known.</summary>

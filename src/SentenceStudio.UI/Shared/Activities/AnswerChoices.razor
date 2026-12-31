@@ -86,7 +86,7 @@
     private RenderFragment Answered(int index) => __builder =>
     {
         var (word, meaning, isRight, isChosen) = Choices[index];
-        var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
+        var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text[Lines ? "DailyReview_CorrectAnswer" : "DailyReview_Correct"])
             : isChosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
         <div id="@OptionId?.Invoke(index)" class="@(Lines ? "practice-option practice-option-outlined" : "practice-option")" data-testid="@($"{TestId}-{index}")" data-state="@state">
             @if (Lines)
