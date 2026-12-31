@@ -31,11 +31,11 @@ public sealed class TranslationTargetLanguageTests : IDisposable
     };
 
     [Theory]
-    [InlineData("en", "Translate to Spanish...")]
-    [InlineData("ko", "스페인어로 번역하세요...")]
-    public async Task WithFocusWordsAndNoResource_TheLearnersStudiedLanguageIsNamed(string culture, string placeholder)
+    [InlineData("en", "Your sentence in Spanish")]
+    [InlineData("ko", "스페인어 문장")]
+    public async Task WithFocusWordsAndNoResource_TheLearnersStudiedLanguageIsNamed(string culture, string label)
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         fixture.Services.GetRequiredService<BlazorLocalizationService>().SetCulture(culture);
         await StudyAsync(fixture, ActivityPageFixture.OwnerA, "Spanish");
         await StudyAsync(fixture, ActivityPageFixture.OwnerB, "French");
@@ -45,14 +45,14 @@ public sealed class TranslationTargetLanguageTests : IDisposable
         var (id, page) = await OpenAsync(fixture, resourceId: null, focusIds: words[0].Id);
 
         Members.Get<string>(page, "targetLanguage").Should().Be("Spanish", "the signed-in learner studies Spanish, the other learner French");
-        fixture.Renderer.TryGetAttribute(id, "id", "translation-input", "placeholder", out var shown).Should().BeTrue();
-        shown.Should().Be(placeholder);
+        fixture.Renderer.TryGetAttribute(id, "id", "translation-input", "aria-label", out var shown).Should().BeTrue();
+        shown.Should().Be(label);
     }
 
     [Fact]
     public async Task AResourceWithALanguage_NamesThatLanguage()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         await StudyAsync(fixture, ActivityPageFixture.OwnerA, "Spanish");
         var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
 
@@ -64,7 +64,7 @@ public sealed class TranslationTargetLanguageTests : IDisposable
     [Fact]
     public async Task AnotherLearnersResource_DoesNotDecideTheLanguage()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         await StudyAsync(fixture, ActivityPageFixture.OwnerA, "Spanish");
         var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerB, ("바다", "sea"));
 

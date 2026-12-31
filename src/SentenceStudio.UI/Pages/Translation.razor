@@ -1,226 +1,70 @@
 @page "/translation"
 @attribute [Authorize]
+@using SentenceStudio.Shared.Reading
 @using SentenceStudio.Shared.Services
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<div class="activity-page-wrapper">
+@* Sentences to put into the language being learned: what will be needed, then each sentence typed or put together from
+   tiles, its feedback, and a finish with what was written. What is said about a sentence is the shared TranslationText's. *@
+
+<div class="activity-page-wrapper practice" data-testid="translation">
 
 <PageHeader Title='@Localize["Activity_Translate"]' ShowBack="true" OnBack="GoBack" />
 
-<div class="activity-content">
-@if (showSessionSummary)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <h2 class="ss-title1 mb-4"><i class="bi bi-journal-check me-2"></i>@Localize["Common_SessionComplete"]</h2>
-        <div class="card card-ss p-4" style="min-width: 340px;">
-            <div class="d-flex justify-content-around mb-3">
-                <div class="text-center">
-                    <div class="ss-title2 text-success">@sessionGradedCount</div>
-                    <small class="text-secondary-ss">@Localize["Common_Graded"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2" style="color: var(--bs-primary);">
-                        @(sessionGradedCount > 0 ? (int)(sessionAccuracySum / sessionGradedCount) : 0)%
-                    </div>
-                    <small class="text-secondary-ss">@Localize["Common_AvgAccuracy"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2" style="color: var(--bs-info);">
-                        @(sessionGradedCount > 0 ? (int)(sessionFluencySum / sessionGradedCount) : 0)%
-                    </div>
-                    <small class="text-secondary-ss">@Localize["Common_AvgFluency"]</small>
-                </div>
-            </div>
-        </div>
-        <button class="btn btn-ss-primary mt-4" id="translation-repeat" @onclick="RepeatAfterSummary" disabled="@isGrading">@Localize["Translation_Repeat"]</button>
-        <button class="btn btn-ss-secondary mt-2" id="translation-fresh" @onclick="ContinueAfterSummary" disabled="@isGrading">@Localize["Translation_GetFreshSentences"]</button>
-        <button class="btn btn-ss-secondary mt-2" @onclick="GoBack">@Localize["Common_Done"]</button>
-    </div>
-}
-else if (isBusy)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["Translation_LoadingSentences"]</p>
-    </div>
-}
-else if (showIntro)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <h2 class="ss-title1 mb-4"><i class="bi bi-bookmark-star me-2"></i>@Localize["Translation_Intro_Title"]</h2>
-        <div class="card card-ss p-4" style="min-width: 340px; max-width: 560px;">
-            @if (!string.IsNullOrWhiteSpace(introResourceTitle))
-            {
-                <p class="ss-caption1 text-secondary-ss mb-3">
-                    <strong>@Localize["Translation_Intro_Resource"]:</strong> @introResourceTitle
-                </p>
-            }
+<div class="activity-content practice-content">
+    @* What was made of the sentence, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="translation-announcement">@(phase == Phase.Feedback ? Said.Spoken : null)</div>
 
-            @if (introVocabulary.Any())
-            {
-                <h3 class="ss-title3 mb-2"><i class="bi bi-card-list me-2"></i>@Localize["Translation_Intro_Vocabulary"]</h3>
-                <ul class="ss-body2 mb-3" style="padding-left: 1.25rem;">
-                    @foreach (var word in introVocabulary)
-                    {
-                        <li>
-                            <strong>@word.TargetLanguageTerm</strong>
-                            @if (!string.IsNullOrEmpty(word.NativeLanguageTerm))
-                            {
-                                <span class="text-secondary-ss"> — @word.NativeLanguageTerm</span>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-
-            @if (introGrammarBullets.Any())
-            {
-                <h3 class="ss-title3 mb-2"><i class="bi bi-mortarboard me-2"></i>@Localize["Translation_Intro_GrammarFocus"]</h3>
-                <ul class="ss-body2 mb-2" style="padding-left: 1.25rem;">
-                    @foreach (var bullet in introGrammarBullets)
-                    {
-                        <li>@bullet</li>
-                    }
-                </ul>
-            }
-        </div>
-        <button class="btn btn-ss-primary mt-4" @onclick="StartFromIntro">
-            <i class="bi bi-play-fill me-1"></i>@Localize["Translation_Intro_Start"]
-        </button>
-    </div>
-}
-else if (sentences.Any())
-{
-    @* Feedback — minimal chips + collapsible details (matches Writing activity) *@
-    @if (showFeedback && lastFeedback != null)
+    @switch (phase)
     {
-        <div class="card card-ss p-3 mb-3">
-            @if (!string.IsNullOrWhiteSpace(lastSubmittedInput))
-            {
-                <p class="ss-body1 mb-2"><i class="bi bi-chat-quote me-2 text-secondary-ss"></i>@lastSubmittedInput</p>
-            }
-            <div class="d-flex gap-3 justify-content-end mb-2">
-                @if (lastFeedback.Accuracy > 0)
+        case Phase.Loading:
+            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="translation-loading">
+                <div class="spinner-border text-primary" aria-hidden="true"></div>
+                <div class="practice-label">@Localize["Translation_LoadingSentences"]</div>
+            </div>
+            break;
+        case Phase.Nothing:
+            <div class="practice-column practice-step">
+                @NoticeView
+                @if (notice?.Kind != ToastType.Error)
                 {
-                    <div class="text-center">
-                        <div class="ss-body2" style="color: @GetScoreColor(lastFeedback.Accuracy);">@((int)lastFeedback.Accuracy)%</div>
-                        <small class="text-secondary-ss">@Localize["Common_Accuracy"]</small>
-                    </div>
-                }
-                @if (lastFeedback.Fluency > 0)
-                {
-                    <div class="text-center">
-                        <div class="ss-body2" style="color: @GetScoreColor(lastFeedback.Fluency);">@((int)lastFeedback.Fluency)%</div>
-                        <small class="text-secondary-ss">@Localize["Writing_Fluency"]</small>
-                    </div>
+                    <p class="practice-text" data-testid="translation-empty">@Localize["Translation_NoSentences"]</p>
                 }
             </div>
-            @if (!string.IsNullOrEmpty(recommendedTranslation))
-            {
-                <small class="text-secondary-ss d-block">
-                    <strong>@Localize["Common_Suggested"]</strong> @recommendedTranslation
-                </small>
-            }
-            @if (_gradedWords.Count > 0)
-            {
-                <button id="translation-save-to-words" type="button" class="btn btn-sm btn-ss-secondary mt-2"
-                        @onclick="SaveToWords" disabled="@(_exampleSave != ExampleSave.Available)"
-                        aria-pressed="@(_exampleSave == ExampleSave.Saved ? "true" : "false")">
-                    <i class="bi @(_exampleSave == ExampleSave.Saved ? "bi-check2" : "bi-journal-plus") me-1"></i>@Localize[_exampleSave == ExampleSave.Saved ? "Translation_SavedToWords" : "Translation_SaveToWords"]
-                </button>
-            }
-            @if (!string.IsNullOrEmpty(lastFeedback.AccuracyExplanation)
-                || !string.IsNullOrEmpty(lastFeedback.FluencyExplanation)
-                || !string.IsNullOrEmpty(lastFeedback.GrammarNotes?.Explanation))
-            {
-                <details class="mt-2">
-                    <summary class="ss-caption1 text-secondary-ss" style="cursor: pointer;">@Localize["Writing_ShowDetails"]</summary>
-                    <div class="mt-1">
-                        @if (!string.IsNullOrEmpty(lastFeedback.AccuracyExplanation))
-                        {
-                            <small class="d-block text-secondary-ss"><strong>@Localize["Common_Accuracy"]:</strong> @lastFeedback.AccuracyExplanation</small>
-                        }
-                        @if (!string.IsNullOrEmpty(lastFeedback.FluencyExplanation))
-                        {
-                            <small class="d-block text-secondary-ss"><strong>@Localize["Writing_Fluency"]:</strong> @lastFeedback.FluencyExplanation</small>
-                        }
-                        @if (!string.IsNullOrEmpty(lastFeedback.GrammarNotes?.Explanation))
-                        {
-                            <small class="d-block text-secondary-ss"><strong>@Localize["Writing_Notes"]</strong> @lastFeedback.GrammarNotes.Explanation</small>
-                        }
-                    </div>
-                </details>
-            }
-        </div>
+            break;
+        case Phase.Start:
+            @StartView
+            break;
+        case Phase.Write:
+            @* A new sentence is new elements: a phone's web view would keep the touch highlight on ones that stay. *@
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Progress
+                @WriteView
+            </div>
+            break;
+        case Phase.Feedback:
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Progress
+                <SentenceFeedback Name="translation" Said="Said" LanguageTag="@LanguageTag" />
+            </div>
+            break;
+        case Phase.Summary:
+            <SentenceFinish Name="translation" Said="Text.Finish(Graded)" LanguageTag="@LanguageTag" />
+            break;
     }
-}
-else
-{
-    <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss">@Localize["Translation_NoSentences"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
-    </div>
-}
 </div>
 
-@if (sentences.Any() && !showSessionSummary && !showIntro && !isBusy)
+@if (Buttons is { } buttons)
 {
-<div class="activity-input-bar">
-    @* Prompt sentence — pinned with input so it remains visible when keyboard is open *@
-    <div class="activity-prompt mb-2">
-        <p class="ss-title3 mb-0" style="line-height: 1.3;">@currentSentence</p>
+    <div class="activity-footer">
+        <div class="practice-column practice-buttons">@buttons</div>
     </div>
-
-    @* Input mode: vocab blocks *@
-    @if (inputMode == "MultipleChoice" && vocabBlocks.Any())
-    {
-        <div class="d-flex flex-wrap gap-2 mb-2">
-            @foreach (var block in vocabBlocks)
-            {
-                var b = block;
-                <button class="btn btn-sm btn-outline-secondary" @onclick="() => UseVocabBlock(b)">@b</button>
-            }
-        </div>
-    }
-
-    @* Input + actions row *@
-    <form @onsubmit="SubmitInput" @onsubmit:preventDefault class="d-flex gap-2 mb-2">
-        <input type="text" id="translation-input" class="form-control form-control-ss form-control-lg flex-grow-1"
-               @bind="userInput"
-               placeholder='@Localize.Get("Translation_TranslateTo", Localize.LanguageName(targetLanguage))' />
-        <button type="button" class="btn btn-ss-secondary" @onclick="ToggleInputMode">
-            @(inputMode == "Text" ? Localize["Translation_Blocks"] : Localize["Translation_Type"])
-        </button>
-        <button type="submit" class="btn btn-ss-primary"
-                disabled="@isGrading">
-            @if (isGrading)
-            {
-                <span class="spinner-border spinner-border-sm"></span>
-            }
-            else
-            {
-                <span>@Localize["Translation_Grade"]</span>
-            }
-        </button>
-    </form>
-
-    @* Nav row *@
-    <div class="d-flex justify-content-between align-items-center">
-        @* While a grade is in flight the sentence cannot change, so the grade lands on the sentence it was for. *@
-        <button class="btn btn-sm btn-ss-secondary" @onclick="PreviousSentence" disabled="@(currentIndex <= 0 || isGrading)"
-                title='@Localize["Common_Previous"]' aria-label='@Localize["Common_Previous"]'>
-            <i class="bi bi-chevron-left"></i>
-        </button>
-        <span class="ss-body2 text-secondary-ss">@(currentIndex + 1) / @sentences.Count</span>
-        <button class="btn btn-sm btn-ss-secondary" @onclick="NextSentence" disabled="@isGrading"
-                title='@Localize["Common_Next"]' aria-label='@Localize["Common_Next"]'>
-            <i class="bi bi-chevron-right"></i>
-        </button>
-    </div>
-</div>
 }
+<ActivityFocus Screen="@($"{turn}|{phase}")" Target="@FocusTarget" />
 
 </div>
 
@@ -239,7 +83,6 @@ else
 
     [Inject] private TranslationService TranslationSvc { get; set; } = default!;
     [Inject] private TeacherService TeacherSvc { get; set; } = default!;
-    [Inject] private AiService AiSvc { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillProfileRepo { get; set; } = default!;
@@ -250,42 +93,50 @@ else
     [Inject] private ILogger<Translation> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
-    private bool isBusy;
+    private enum Phase { Loading, Nothing, Start, Write, Feedback, Summary }
+
+    private const int SentenceCount = 5;
+
+    private Phase phase;
+    // Each sentence, its feedback and the finish is another turn, so its screen begins anew.
+    private int turn;
     private bool isGrading;
+    private bool gradeFailed;
     // The learner the session was loaded for. Grades are recorded and words scored only for this
     // owner, and only while it is still the active profile (fail closed).
     private string _owner = string.Empty;
-    // Bumped by Continue practice and by leaving the page, so a grade that was in flight lands
+    // Bumped by another round and by leaving the page, so a grade that was in flight lands
     // nowhere and records nothing.
     private long _generation;
     private bool _leaving;
     // The owner's vocabulary. Only these words are scored: a challenge's other blocks are
     // unsaved words the AI suggested.
     private HashSet<string> _ownedWordIds = new(StringComparer.Ordinal);
-    private bool showFeedback;
-    private bool showSessionSummary;
-    private bool showIntro;
     private string introResourceTitle = "";
     private List<VocabularyWord> introVocabulary = new();
     private List<string> introGrammarBullets = new();
     private string userInput = "";
-    private string lastSubmittedInput = "";
     private string currentSentence = "";
     private string recommendedTranslation = "";
     // The language the learner writes in: the resource's, else the learner's studied language,
     // as the native Translation presenter decides it.
     private string targetLanguage = "";
-    private string inputMode = "Text";
     private int currentIndex;
-    private int sessionGradedCount;
-    private double sessionAccuracySum;
-    private double sessionFluencySum;
-    private GradeResponse? lastFeedback;
+    private (string Key, ToastType Kind)? notice;
+
+    // The tiles, and those that were tapped, which tells two tiles with the same word apart.
+    private bool usesTiles;
+    private List<string> vocabBlocks = new();
+    private readonly HashSet<int> tappedTiles = [];
+    // The line takes the keyboard when this changes; choosing tiles leaves it as it is.
+    private int lineFocus;
+
+    // What became of each sentence; null for one that was skipped or is still to come.
+    private WrittenSentence?[] written = [];
 
     // Save to words: the owned words of the graded sentence, held from the grade so a later
     // navigation cannot change which sentence is saved.
@@ -294,50 +145,195 @@ else
     // Bumped whenever the feedback the save belongs to changes; a save that finishes after that must not touch the new feedback.
     private long _feedbackVersion;
     private List<VocabularyWord> _gradedWords = new();
-    private string _gradedNativePrompt = "";
-    private string _gradedExerciseSentence = "";
 
     private List<Challenge> sentences = new();
-    private List<VocabularyWord>? currentVocabulary;
     private List<VocabularyWord> focusVocabularyWords = new();
     private IReadOnlyList<string> focusVocabularyIds = Array.Empty<string>();
-    private List<string> vocabBlocks = new();
 
     private IDisposable? _coachScreen;
+    private TranslationText? text;
 
-    /// <summary>What this page shows, for Sam's get_current_screen.</summary>
-    private SentenceStudio.WebUI.Services.CoachScreenDescription DescribeForSam()
+    private TranslationText Text => text ??= new(key => Localize[key]);
+    private string Target => Localize.LanguageName(targetLanguage);
+    private string? LanguageTag => ReadingText.PassageLanguageTag(targetLanguage, null);
+    private WrittenSentence[] Graded => [.. written.OfType<WrittenSentence>()];
+    private SentenceFeedbackText Said => Text.Sentence.Feedback(written[currentIndex]!, Target);
+
+    /// <summary>The way past a sentence that will not come, or that cannot be checked right now.</summary>
+    private bool CanSkip => phase == Phase.Write && !isGrading && (gradeFailed || string.IsNullOrWhiteSpace(userInput));
+
+    // ---- What is on screen ----
+
+    /// <summary>What this page shows, for Sam's get_current_screen. The translation stays hidden until one is graded.</summary>
+    private CoachScreenDescription DescribeForSam()
     {
-        if (showSessionSummary || string.IsNullOrEmpty(currentSentence))
+        if (phase is not (Phase.Write or Phase.Feedback))
             return new([]);
-        return new([SentenceStudio.WebUI.Services.CoachScreenDescription.Item(SentenceStudio.Contracts.Coach.CoachClientScreenItemKinds.Text, null, currentSentence, focus: true)],
-            AnswerHidden: !showFeedback,
-            Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("draft", userInput), SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("item", $"{currentIndex + 1}/{sentences.Count}")]);
+        var feedback = phase == Phase.Feedback ? written[currentIndex] : null;
+        return new([CoachScreenDescription.Item(CoachClientScreenItemKinds.Text, null, currentSentence,
+                feedback is null ? null : CoachScreenDescription.ComparedWith(feedback) ?? feedback.Wrote, focus: true)],
+            AnswerHidden: feedback is null,
+            Facts: [CoachScreenDescription.Fact("draft", userInput), CoachScreenDescription.Fact("item", $"{currentIndex + 1}/{sentences.Count}")]);
     }
 
-    protected override async Task OnInitializedAsync()
+    private string? FocusTarget => phase switch
     {
-        _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
+        Phase.Start => "translation-start-title",
+        Phase.Feedback => "translation-next",
+        Phase.Summary => "translation-finish-title",
+        _ => null,
+    };
+
+    private RenderFragment NoticeView => @<ActivityNotice Id="translation-notice" Text="@(notice is { } shown ? Localize[shown.Key] : null)" Kind="@(notice?.Kind ?? ToastType.Error)" />;
+
+    private RenderFragment Progress => @<RoundProgress Name="translation" Line="@Text.Progress(currentIndex + 1, sentences.Count)" Marks="TranslationText.Marks(sentences.Count, currentIndex, at => written[at] is not null)" />;
+
+    /// <summary>What will be needed, before the first sentence.</summary>
+    private RenderFragment StartView => @<ChapterScreen Label="@Localize["Activity_Translate"]">
+        <Message>
+            <h2 class="practice-headline practice-focus" id="translation-start-title" tabindex="-1" data-testid="translation-start-title">@Text.Start(sentences.Count, Target)</h2>
+            @if (!string.IsNullOrWhiteSpace(introResourceTitle))
+            {
+                <p class="practice-under" data-testid="translation-start-resource">@Localize["Translation_Intro_Resource"] @introResourceTitle</p>
+            }
+        </Message>
+        <Foot>
+            <button type="button" class="btn practice-chapter-button" id="translation-start" data-testid="translation-start" @onclick="StartFromIntro">@Localize["Translation_Intro_Start"]</button>
+        </Foot>
+        <ChildContent>
+            @if (introVocabulary.Count > 0)
+            {
+                <section class="round-group" data-testid="translation-start-words">
+                    <h3 class="practice-label fw-normal mb-0">@Text["Translation_WordsNeeded"]</h3>
+                    <ul class="list-unstyled mb-0 translation-words">
+                        @foreach (var word in introVocabulary)
+                        {
+                            <li>
+                                <div class="translation-word" lang="@LanguageTag">@word.TargetLanguageTerm?.Trim()</div>
+                                <div class="practice-label">@word.NativeLanguageTerm?.Trim()</div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (introGrammarBullets.Count > 0)
+            {
+                <section class="round-group" data-testid="translation-start-grammar">
+                    <h3 class="practice-label fw-normal mb-0">@Text["Translation_GrammarToUse"]</h3>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var bullet in introGrammarBullets)
+                        {
+                            <li class="practice-text">@bullet</li>
+                        }
+                    </ul>
+                </section>
+            }
+        </ChildContent>
+    </ChapterScreen>;
+
+    private IReadOnlyList<WordChip> Tiles
+    {
+        get
+        {
+            var used = TranslationTiles.Used(vocabBlocks, userInput, tappedTiles);
+            return [.. vocabBlocks.Select((word, at) => new WordChip($"translation-tile-{at}", word,
+                used[at] ? Text.Sentence.Format("Translation_TileUsed", word) : null, used[at]))];
+        }
+    }
+
+    private RenderFragment WriteView => __builder =>
+    {
+        var asked = Text.Sentence.Format("DailyReview_YourSentence", Target);
+        <div class="practice-label" id="translation-instruction" data-testid="translation-instruction">@Text.Instruction(usesTiles, Target)</div>
+        <h2 class="translation-prompt" id="translation-prompt" data-testid="translation-prompt">@currentSentence</h2>
+        <div class="practice-middle">
+            <TypingLine FormId="translation-form" InputId="translation-input" DescribedBy="translation-prompt translation-instruction" Label="@asked" Language="@LanguageTag"
+                        Wraps="true" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="GradeMe" ReadOnly="isGrading" FocusKey="@lineFocus.ToString()" />
+            @if (usesTiles)
+            {
+                <div class="mt-4">
+                    <WordChips Id="translation-tiles" LabelledBy="translation-instruction" Language="@LanguageTag" IsOff="isGrading" OnTap="UseTile" Chips="Tiles" />
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment? Buttons => phase switch
+    {
+        Phase.Nothing => @<StepButton Id="translation-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
+        Phase.Write when isGrading => CheckButtonView,
+        // Checking failed: it can be tried again or passed.
+        Phase.Write when gradeFailed && !string.IsNullOrWhiteSpace(userInput) => @<text>@SkipButton @CheckButtonView</text>,
+        Phase.Write => @<text>
+            @if (vocabBlocks.Count > 0)
+            {
+                <StepButton Id="translation-mode" Title="@Text[usesTiles ? "Cloze_TypeInstead" : "Translation_UseTiles"]" OnClick="ToggleInputMode" />
+            }
+            @if (CanSkip)
+            {
+                @SkipButton
+            }
+            else
+            {
+                @CheckButtonView
+            }
+        </text>,
+        Phase.Feedback => @<text>
+            @if (_gradedWords.Count > 0)
+            {
+                <StepButton Id="translation-save-to-words" Title="@Localize[_exampleSave == ExampleSave.Saved ? "Translation_SavedToWords" : "Translation_SaveToMyWords"]"
+                            IsOff="_exampleSave == ExampleSave.Saved" IsBusy="_exampleSave == ExampleSave.Saving" OnClick="SaveToWords" />
+            }
+            <StepButton Id="translation-next" Title="@Text["DailyReview_Next"]" IsMain="true" OnClick="NextSentence" />
+        </text>,
+        Phase.Summary => @<text>
+            <StepButton Id="translation-fresh" Title="@Text.More(SentenceCount)" IsMain="true" CssClass="practice-button-wide" OnClick="ContinueAfterSummary" />
+            <StepButton Id="translation-done" Title="@Text["Cloze_Finish"]" OnClick="GoBack" />
+            <StepButton Id="translation-repeat" Title="@Text.Again(sentences.Count)" OnClick="RepeatAfterSummary" />
+        </text>,
+        _ => null,
+    };
+
+    private RenderFragment CheckButtonView => @<CheckButton Form="translation-form" Id="translation-check" Draft="@userInput" IsBusy="isGrading" Title="@Text[isGrading ? "DailyReview_Grading" : "DailyReview_Check"]" />;
+
+    private RenderFragment SkipButton => @<StepButton Id="translation-skip" Title="@Text["Translation_Skip"]" OnClick="SkipSentence" />;
+
+    // ---- Opening ----
+
+    protected override void OnInitialized()
+    {
+        _coachScreen = CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+    }
+
+    // Opened in the live page only: a prerender would wait for the sentences, and have them written a second time.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
         Logger.LogInformation("Translation initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("Translation", PlanItemId, ResourceIdParam, SkillIdParam);
         await LoadSentences();
+        StateHasChanged();
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
     private async Task LoadSentences()
     {
+        turn++;
+        phase = Phase.Loading;
+        notice = null;
+        sentences = new();
+        written = [];
         _owner = Preferences.Get("active_profile_id", string.Empty);
         if (string.IsNullOrWhiteSpace(_owner))
         {
             Logger.LogWarning("Activity {ActivityName} opened without an active profile; nothing is loaded.", nameof(Translation));
-            sentences = new();
-            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            Fail("Vocabulary_NoActiveProfile");
             return;
         }
 
-        isBusy = true;
         try
         {
             var resourceId = ResourceIdParam ?? "";
@@ -349,30 +345,42 @@ else
             }
 
             targetLanguage = await ResolveTargetLanguageAsync(resourceId);
-            var result = await TranslationSvc.GetTranslationSentences(resourceId, 5, skillId, focusVocabularyIds);
+            var result = await TranslationSvc.GetTranslationSentences(resourceId, SentenceCount, skillId, focusVocabularyIds);
+            if (_leaving)
+                return;
             if (result?.Any() == true)
             {
                 sentences = result;
                 var ownerVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner);
                 _ownedWordIds = ownerVocabulary.Select(word => word.Id).ToHashSet(StringComparer.Ordinal);
                 await BuildIntroAsync(resourceId, skillId, ownerVocabulary);
-                showIntro = introVocabulary.Any() || introGrammarBullets.Any() || !string.IsNullOrEmpty(introResourceTitle);
-                SetCurrentSentence();
+                written = new WrittenSentence?[sentences.Count];
+                ShowSentence(0);
+                if (introVocabulary.Any() || introGrammarBullets.Any() || !string.IsNullOrEmpty(introResourceTitle))
+                    phase = Phase.Start;
             }
             else
             {
-                Toast.ShowWarning(Localize["Translation_NoSentencesReturned"]);
+                notice = ("Translation_NoSentencesReturned", ToastType.Warning);
+                phase = Phase.Nothing;
             }
+        }
+        catch (Exception) when (_leaving)
+        {
+            Logger.LogInformation("Translation sentences were not needed: the learner had left.");
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error loading sentences");
-            Toast.ShowError(Localize["NativeActivity_LoadFailed"]);
+            Fail("NativeActivity_LoadFailed");
         }
-        finally
-        {
-            isBusy = false;
-        }
+    }
+
+    private void Fail(string key)
+    {
+        notice = (key, ToastType.Error);
+        phase = Phase.Nothing;
+        Toast.ShowError(Localize[key]);
     }
 
     private async Task<string> ResolveTargetLanguageAsync(string resourceId)
@@ -449,40 +457,64 @@ else
 
     private void StartFromIntro()
     {
-        showIntro = false;
+        if (phase == Phase.Start)
+            phase = Phase.Write;
     }
 
-    private void SetCurrentSentence()
-    {
-        if (currentIndex < 0 || currentIndex >= sentences.Count) return;
+    // ---- Translating ----
 
-        var challenge = sentences[currentIndex];
+    private void ShowSentence(int at)
+    {
+        turn++;
+        phase = Phase.Write;
+        currentIndex = at;
+        var challenge = sentences[at];
         currentSentence = challenge.RecommendedTranslation ?? "";
-        currentVocabulary = challenge.Vocabulary;
         recommendedTranslation = "";
         userInput = "";
-        lastSubmittedInput = "";
-        showFeedback = false;
-        lastFeedback = null;
+        notice = null;
+        gradeFailed = false;
         _gradedWords = new();
         ResetExampleSave();
-        inputMode = "Text";
+        usesTiles = false;
+        tappedTiles.Clear();
+        lineFocus++;
 
         // The sentence's own words, never the plan's focus words (issue 233).
         vocabBlocks = TranslationSentenceBlocks.Build(challenge.SentenceText,
             (challenge.Vocabulary ?? new List<VocabularyWord>()).Select(v => v.TargetLanguageTerm));
     }
 
-    private async Task SubmitInput()
+    private void ChangeDraft(string? typed)
     {
-        await GradeMe();
+        // The grade is of what was submitted, and what is typed after it is not the next sentence.
+        if (phase == Phase.Write && !isGrading)
+            userInput = typed ?? string.Empty;
+    }
+
+    private void ToggleInputMode()
+    {
+        if (phase != Phase.Write || isGrading)
+            return;
+        usesTiles = !usesTiles;
+        if (!usesTiles)
+            lineFocus++;
+    }
+
+    /// <summary>Puts a tile's word at the end of the line, or takes it out again.</summary>
+    private void UseTile(int at)
+    {
+        if (phase != Phase.Write || isGrading || !usesTiles || at >= vocabBlocks.Count)
+            return;
+        userInput = TranslationTiles.Tap(vocabBlocks, at, userInput, tappedTiles);
+        if (!tappedTiles.Remove(at))
+            tappedTiles.Add(at);
     }
 
     private async Task GradeMe()
     {
-        // The field stays enabled while grading, so Enter can submit again: one grade at a time.
-        if (isGrading || string.IsNullOrWhiteSpace(userInput)) return;
-        if (currentIndex < 0 || currentIndex >= sentences.Count) return;
+        // Enter can come again while the sentence is being graded: one grade at a time.
+        if (phase != Phase.Write || isGrading || string.IsNullOrWhiteSpace(userInput)) return;
 
         var owner = _owner;
         if (!OwnerStillActive())
@@ -492,25 +524,21 @@ else
             return;
         }
 
-        // The grade belongs to the sentence and the text that were submitted, not to whatever
-        // is typed while it is in flight.
         var submitted = userInput;
         var prompt = currentSentence;
         var challenge = sentences[currentIndex];
-        var vocabulary = (currentVocabulary ?? new List<VocabularyWord>())
+        var vocabulary = (challenge.Vocabulary ?? new List<VocabularyWord>())
             .Where(word => _ownedWordIds.Contains(word.Id))
             .ToList();
         var generation = _generation;
         isGrading = true;
-        showFeedback = false;
-        lastSubmittedInput = submitted;
-        _gradedWords = new();
-        ResetExampleSave();
+        gradeFailed = false;
+        notice = null;
         StateHasChanged();
 
         try
         {
-            GradeResponse feedback;
+            GradeResponse? feedback = null;
             try
             {
                 // Use TeacherSvc.GradeTranslation which uses the proper Scriban template
@@ -522,11 +550,7 @@ else
             }
             catch (Exception ex)
             {
-                // No grade: nothing is shown as a score and nothing is recorded.
                 Logger.LogError(ex, "Error grading translation");
-                if (!IsSuperseded(generation, owner))
-                    Toast.ShowError(Localize["Translation_GradeFailed"]);
-                return;
             }
 
             // Leaving the page or a profile change while the grade was in flight supersedes it:
@@ -537,70 +561,83 @@ else
                 return;
             }
 
+            // No grade: nothing is shown as a score and nothing is recorded. The sentence stays on the line.
+            if (feedback is null)
+            {
+                gradeFailed = true;
+                notice = ("Translation_GradeFailed", ToastType.Error);
+                if (!usesTiles)
+                    lineFocus++;
+                return;
+            }
+
+            StudyTime.Practiced(PlanItemId);
+            var saved = await RecordAsync(owner, submitted, feedback, vocabulary);
+
             // The AI typically writes the suggested translation into GrammarNotes.RecommendedTranslation.
             // Fall back there if the top-level property is empty.
             recommendedTranslation = !string.IsNullOrWhiteSpace(feedback.RecommendedTranslation)
                 ? feedback.RecommendedTranslation
                 : (feedback.GrammarNotes?.RecommendedTranslation ?? "");
-            lastFeedback = feedback;
-            var accuracy = (int)feedback.Accuracy;
+            written[currentIndex] = WrittenSentence.Of(submitted, feedback, prompt);
             _gradedWords = vocabulary;
-            _gradedNativePrompt = prompt;
-            _gradedExerciseSentence = challenge.SentenceText ?? "";
             ResetExampleSave();
-
-            showFeedback = true;
-
-            sessionGradedCount++;
-            StudyTime.Practiced(PlanItemId);
-            sessionAccuracySum += feedback.Accuracy;
-            sessionFluencySum += feedback.Fluency;
-
-            var saveFailed = false;
-            var saved = await ActivityRepo.SaveAsync(new UserActivity
-            {
-                Activity = SentenceStudio.Shared.Models.Activity.Translation.ToString(),
-                Input = submitted,
-                Accuracy = feedback.Accuracy,
-                Fluency = feedback.Fluency,
-                UserProfileId = owner,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            });
-            if (saved < 0)
-            {
-                Logger.LogError("Translation could not save its UserActivity row.");
-                saveFailed = true;
-            }
-
-            // Record vocabulary progress via shared extraction pipeline, for the owner's words only.
-            if (vocabulary.Count > 0 && OwnerStillActive())
-            {
-                try
-                {
-                    var scoringResults = await ProgressService.ExtractAndScoreVocabularyAsync(
-                        feedback.VocabularyAnalysis, vocabulary, owner,
-                        activity: "Translation", difficultyWeight: 1.5f);
-
-                    if (scoringResults.Any())
-                        CacheService.InvalidateVocabSummary();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError(ex, "Translation could not score vocabulary for a grade.");
-                    saveFailed = true;
-                }
-            }
-
-            if (saveFailed)
-                Toast.ShowError(Localize["Translation_SaveFailed"]);
-            else
-                Toast.ShowSuccess(Localize.Get("Translation_GradedAccuracy", accuracy));
+            notice = saved ? null : ("Translation_SaveFailed", ToastType.Error);
+            turn++;
+            phase = Phase.Feedback;
         }
         finally
         {
             isGrading = false;
         }
+    }
+
+    /// <summary>Writes the owner's activity row and scores the owner's words. False, logged, when any of it failed.</summary>
+    private async Task<bool> RecordAsync(string owner, string submitted, GradeResponse feedback, List<VocabularyWord> vocabulary)
+    {
+        var saved = true;
+        try
+        {
+            if (await ActivityRepo.SaveAsync(new UserActivity
+                {
+                    Activity = SentenceStudio.Shared.Models.Activity.Translation.ToString(),
+                    Input = submitted,
+                    Accuracy = feedback.Accuracy,
+                    Fluency = feedback.Fluency,
+                    UserProfileId = owner,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                }) < 0)
+            {
+                Logger.LogError("Translation could not save its UserActivity row.");
+                saved = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Translation could not save its UserActivity row.");
+            saved = false;
+        }
+
+        // Record vocabulary progress via shared extraction pipeline, for the owner's words only.
+        if (vocabulary.Count > 0 && OwnerStillActive())
+        {
+            try
+            {
+                var scoringResults = await ProgressService.ExtractAndScoreVocabularyAsync(
+                    feedback.VocabularyAnalysis, vocabulary, owner,
+                    activity: "Translation", difficultyWeight: 1.5f);
+
+                if (scoringResults.Any())
+                    CacheService.InvalidateVocabSummary();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Translation could not score vocabulary for a grade.");
+                saved = false;
+            }
+        }
+        return saved;
     }
 
     private void ResetExampleSave()
@@ -609,9 +646,11 @@ else
         _exampleSave = ExampleSave.Available;
     }
 
+    private const string SaveToWordsFailed = "Translation_SaveToWordsFailed";
+
     private async Task SaveToWords()
     {
-        if (_exampleSave != ExampleSave.Available || lastFeedback is null || _gradedWords.Count == 0) return;
+        if (phase != Phase.Feedback || _exampleSave != ExampleSave.Available || _gradedWords.Count == 0 || written[currentIndex] is not { } graded) return;
         if (!OwnerStillActive())
         {
             Logger.LogWarning("Translation save to words refused: the active profile changed or is absent.");
@@ -620,9 +659,9 @@ else
         }
 
         var (sentence, source) = SentenceStudio.Services.TranslationExampleSentences.Choose(
-            lastSubmittedInput, lastFeedback.Accuracy, recommendedTranslation, _gradedExerciseSentence);
+            graded.Wrote, graded.Accuracy, recommendedTranslation, sentences[currentIndex].SentenceText ?? "");
         var savedWords = _gradedWords;
-        var nativePrompt = _gradedNativePrompt;
+        var nativePrompt = currentSentence;
         _exampleSave = ExampleSave.Saving;
         var version = _feedbackVersion;
         StateHasChanged();
@@ -634,13 +673,26 @@ else
                 throw new InvalidOperationException("There is no sentence to save.");
             await SentenceStudio.Services.TranslationExampleSentences.SaveAsync(
                 store, savedWords, sentence, nativePrompt, source);
-            if (version == _feedbackVersion) _exampleSave = ExampleSave.Saved;
+            if (version != _feedbackVersion)
+                return;
+            _exampleSave = ExampleSave.Saved;
+            // The grade's own "could not be saved" stays; only that of a save that failed before goes.
+            if (notice?.Key == SaveToWordsFailed)
+                notice = null;
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Translation could not save its sentence to the learner's words.");
-            if (version == _feedbackVersion) _exampleSave = ExampleSave.Available;
-            Toast.ShowError(Localize["Translation_SaveToWordsFailed"]);
+            if (version == _feedbackVersion)
+            {
+                _exampleSave = ExampleSave.Available;
+                notice = (SaveToWordsFailed, ToastType.Error);
+            }
+            else
+            {
+                // The learner is on another sentence by now.
+                Toast.ShowError(Localize[SaveToWordsFailed]);
+            }
         }
     }
 
@@ -652,97 +704,50 @@ else
         _leaving || generation != _generation
         || !string.Equals(owner, _owner, StringComparison.Ordinal) || !OwnerStillActive();
 
+    // ---- Going on ----
+
+    /// <summary>From the feedback on to the next sentence, or after the last one to the finish.</summary>
     private void NextSentence()
     {
-        // The sentence cannot change while its grade is in flight.
-        if (isGrading) return;
+        if (phase == Phase.Feedback)
+            GoOn();
+    }
+
+    /// <summary>Passes a sentence without an answer. It is not counted at the finish.</summary>
+    private void SkipSentence()
+    {
+        if (CanSkip)
+            GoOn();
+    }
+
+    private void GoOn()
+    {
         if (currentIndex < sentences.Count - 1)
         {
-            currentIndex++;
-            SetCurrentSentence();
+            ShowSentence(currentIndex + 1);
+            return;
         }
-        else
-        {
-            showSessionSummary = true;
-            StudyTime.RoundOver(PlanItemId);
-        }
+        turn++;
+        phase = Phase.Summary;
+        StudyTime.RoundOver(PlanItemId);
     }
 
-    private void PreviousSentence()
-    {
-        if (isGrading) return;
-        if (currentIndex > 0)
-        {
-            currentIndex--;
-            SetCurrentSentence();
-        }
-    }
-
-    // Repeat: the same sentences again from the first, with the counters zeroed. Nothing is
+    // The same sentences again from the first, with nothing written yet. Nothing is
     // regenerated, so the sentence list and the owner's word ids stay as loaded.
     private void RepeatAfterSummary()
     {
-        if (isGrading || sentences.Count == 0) return;
+        if (phase != Phase.Summary || sentences.Count == 0) return;
         _generation++;
-        showSessionSummary = false;
-        sessionGradedCount = 0;
-        sessionAccuracySum = 0;
-        sessionFluencySum = 0;
-        currentIndex = 0;
-        SetCurrentSentence();
+        written = new WrittenSentence?[sentences.Count];
+        ShowSentence(0);
     }
 
     private async Task ContinueAfterSummary()
     {
-        // Wait for an in-flight grade, so it counts in the session it was submitted in.
-        if (isGrading) return;
+        if (phase != Phase.Summary) return;
         _generation++;
-        showSessionSummary = false;
-        sessionGradedCount = 0;
-        sessionAccuracySum = 0;
-        sessionFluencySum = 0;
-        currentIndex = 0;
-        sentences.Clear();
         await LoadSentences();
     }
-
-    private async Task LoadMoreSentences()
-    {
-        try
-        {
-            var resourceId = ResourceIdParam ?? "";
-            var skillId = SkillIdParam ?? "";
-            var more = await TranslationSvc.GetTranslationSentences(resourceId, 5, skillId, focusVocabularyIds);
-            if (more?.Any() == true)
-            {
-                sentences.AddRange(more);
-                currentIndex = sentences.Count - more.Count;
-                SetCurrentSentence();
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Error loading more sentences");
-        }
-    }
-
-    private void UseVocabBlock(string word)
-    {
-        userInput = string.IsNullOrEmpty(userInput) ? word : $"{userInput} {word}";
-    }
-
-    private void ToggleInputMode()
-    {
-        inputMode = inputMode == "Text" ? "MultipleChoice" : "Text";
-    }
-
-    private string GetScoreColor(double score) => score switch
-    {
-        >= 80 => "var(--bs-success)",
-        >= 50 => "var(--bs-warning)",
-        _ => "var(--bs-danger)"
-    };
 
     private void GoBack()
     {

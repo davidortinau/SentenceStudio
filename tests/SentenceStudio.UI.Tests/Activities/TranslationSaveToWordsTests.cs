@@ -23,8 +23,11 @@ public sealed class TranslationSaveToWordsTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var fixture = await ActivityPageFixture.CreateAsync(services =>
+        {
+            OpenActivity.Services(services);
             services.AddScoped<IExampleSentenceStore>(sp =>
-                new GatedStore(ActivatorUtilities.CreateInstance<SentenceStudio.Data.ExampleSentenceRepository>(sp), writing, gate.Task)));
+                new GatedStore(ActivatorUtilities.CreateInstance<SentenceStudio.Data.ExampleSentenceRepository>(sp), writing, gate.Task));
+        });
         var (resource, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"), ("하늘", "sky"));
         fixture.Ai.Respond = type =>
             type == typeof(TranslationResponse) ? new TranslationResponse
@@ -76,10 +79,10 @@ public sealed class TranslationSaveToWordsTests
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
-    /// <summary>The button is rendered and not disabled.</summary>
+    /// <summary>The button is rendered and not off.</summary>
     private static bool SaveOffered(ActivityPageFixture fixture, int id) =>
-        fixture.Renderer.TryGetAttribute(id, "id", SaveButton, "disabled", out var disabled)
-        && disabled is null or "False";
+        fixture.Renderer.TryGetAttribute(id, "id", SaveButton, "aria-disabled", out var disabled)
+        && disabled is null;
 
     private static async Task GradeAsync(ActivityPageFixture fixture, TranslationPage page, string answer)
     {
