@@ -12811,7 +12811,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to No cached images yet. Paste a URL above or choose a photo to add one..
+        ///   Looks up a localized string similar to No pictures yet. Add a photo or paste a link..
         /// </summary>
         internal static string NativeScene_GalleryEmpty {
             get {
@@ -17122,7 +17122,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to No cached images yet. Paste a URL above to add one..
+        ///   Looks up a localized string similar to No pictures yet. Paste a link to add one..
         /// </summary>
         internal static string Scene_GalleryEmpty {
             get {
@@ -23242,7 +23242,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Error grading clues. Please try again..
+        ///   Looks up a localized string similar to Your answers could not be checked. Please try again..
         /// </summary>
         internal static string WordAssoc_GradeFailed {
             get {

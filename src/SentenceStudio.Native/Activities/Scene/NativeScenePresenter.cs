@@ -712,6 +712,9 @@ public sealed class NativeScenePresenter(
     private void SetCurrent(SceneImage image)
     {
         _generation++;
+        // What was typed is about the picture it was typed for.
+        if (_current?.Id != image.Id)
+            _draft = string.Empty;
         _current = image;
         _currentFailed = false;
     }

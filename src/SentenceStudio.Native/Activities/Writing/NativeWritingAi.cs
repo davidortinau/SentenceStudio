@@ -36,7 +36,7 @@ public sealed class NativeWritingAi(IServiceProvider services) : INativeWritingA
         return await gateway.GradeAsync(owner, prompt, cancellationToken);
     }
 
-    public async Task<string?> TranslateAsync(string owner, string text,
+    public async Task<string?> TranslateAsync(string owner, string text, string nativeLanguage,
         CancellationToken cancellationToken)
     {
         var gateway = services.GetService<IOwnerBoundNativeAiGateway>()
@@ -44,7 +44,8 @@ public sealed class NativeWritingAi(IServiceProvider services) : INativeWritingA
         var prompt = await RenderAsync(TranslateTemplate, new PromptModel
         {
             ["user_input"] = text,
-            ["context"] = string.Empty
+            ["context"] = string.Empty,
+            ["native_language"] = nativeLanguage
         }, cancellationToken);
         return await gateway.SendPromptAsync<string>(owner, prompt, cancellationToken);
     }

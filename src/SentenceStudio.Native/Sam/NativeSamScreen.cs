@@ -144,7 +144,7 @@ public static class NativeSamScreen
 
     private static NativeSamScreenSnapshot Translation(NativeTranslationState state) =>
         new([Item(Text, null, state.Prompt, state.Feedback is { } feedback ? Written(feedback, string.Empty).Detail ?? feedback.Wrote : null, focus: true)],
-            AnswerHidden: state.IsWriting,
+            AnswerHidden: state.Feedback is null && state.Phase == NativePhase.Ready,
             Facts: [("draft", state.Input), ("item", $"{state.Index + 1}/{state.Count}")]);
 
     private static NativeSamScreenSnapshot Writing(NativeWritingState state) =>

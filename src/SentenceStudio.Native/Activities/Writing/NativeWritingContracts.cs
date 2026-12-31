@@ -129,5 +129,6 @@ public interface INativeWritingAi
     Task<GradeResponse?> GradeAsync(string owner, string sentence,
         string targetLanguage, string nativeLanguage, CancellationToken cancellationToken);
 
-    Task<string?> TranslateAsync(string owner, string text, CancellationToken cancellationToken);
+    /// <param name="nativeLanguage">The language to translate into.</param>
+    Task<string?> TranslateAsync(string owner, string text, string nativeLanguage, CancellationToken cancellationToken);
 }

@@ -502,6 +502,7 @@ public sealed class NativeWritingPresenterTests
         state = await writing.TranslateAsync();
         Assert.Equal(new NativeWritingMeaning("translated: 새 문장", false), state.Meaning);
         Assert.Equal([(NativeSliceFixture.UserA, "새 문장")], ai.Translated);
+        Assert.Equal("English", ai.TranslatedInto);
         // The draft stays for grading.
         Assert.Equal("새 문장", state.Draft);
         writing.SetDraft("새 문장이");
@@ -716,6 +717,7 @@ public sealed class NativeWritingPresenterTests
     {
         public List<(string Owner, string Sentence, string Target, string Native)> Graded { get; } = [];
         public List<(string Owner, string Text)> Translated { get; } = [];
+        public string? TranslatedInto { get; private set; }
         public bool Fail { get; set; }
         public bool ReturnNull { get; set; }
         public double Accuracy { get; set; } = 82;
@@ -752,11 +754,12 @@ public sealed class NativeWritingPresenterTests
             };
         }
 
-        public Task<string?> TranslateAsync(string owner, string text, CancellationToken cancellationToken)
+        public Task<string?> TranslateAsync(string owner, string text, string nativeLanguage, CancellationToken cancellationToken)
         {
             if (Fail)
                 throw new HttpRequestException("Synthetic translator offline.");
             Translated.Add((owner, text));
+            TranslatedInto = nativeLanguage;
             return Task.FromResult<string?>($"translated: {text}");
         }
     }

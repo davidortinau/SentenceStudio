@@ -56,7 +56,7 @@ public sealed partial record WrittenSentence(
         {
             var change = Make(SentenceVerdict.Change, correction, notes, grade.AccuracyExplanation, grade.FluencyExplanation);
             // Wrong in the language and about the picture: the correction says only the first.
-            return ofPicture && grade.Accuracy < SaysItFrom && Text(grade.AccuracyExplanation) is { } picture && change.Reason != picture
+            return ofPicture && grade.Accuracy < SaysItFrom && Text(grade.AccuracyExplanation) is { } said && Points(said) is var picture && change.Reason != picture
                 ? change with { Reason = $"{change.Reason}\n{picture}" } : change;
         }
         if (ofPicture && string.Equals(grade.LookAt?.Trim(), "picture", StringComparison.OrdinalIgnoreCase))

@@ -382,7 +382,7 @@ public sealed class NativeLookupHistoryTests
             string targetLanguage, string nativeLanguage, CancellationToken cancellationToken) =>
             Task.FromResult<GradeResponse?>(null);
 
-        public Task<string?> TranslateAsync(string owner, string text, CancellationToken cancellationToken) =>
+        public Task<string?> TranslateAsync(string owner, string text, string nativeLanguage, CancellationToken cancellationToken) =>
             Fail ? throw new HttpRequestException("Synthetic translator offline.")
                 : Task.FromResult<string?>(Reply ?? $"translated: {text}");
     }

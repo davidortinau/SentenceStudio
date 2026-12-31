@@ -242,7 +242,7 @@ namespace SentenceStudio.Services
         /// prompt (always into English). Null when no owner or no translation came back.
         /// </summary>
         public async Task<LookupTranslation?> TranslateLookupAsync(
-            string text, string? context = null, string? userProfileId = null)
+            string text, string? context = null, string? userProfileId = null, string? nativeLanguage = null)
         {
             var userId = string.IsNullOrWhiteSpace(userProfileId) ? ActiveUserId : userProfileId;
             if (string.IsNullOrWhiteSpace(userId))
@@ -274,7 +274,8 @@ namespace SentenceStudio.Services
                     prompt = await template.RenderAsync(new
                     {
                         user_input = text,
-                        context = context ?? string.Empty
+                        context = context ?? string.Empty,
+                        native_language = nativeLanguage
                     });
                 }
 

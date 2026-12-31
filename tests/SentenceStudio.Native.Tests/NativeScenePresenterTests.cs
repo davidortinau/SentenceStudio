@@ -121,6 +121,12 @@ public sealed class NativeScenePresenterTests
         Assert.Equal((NativePhase.Summary, "7", 3), (state.Phase, state.Image!.Id, state.WrittenCount));
         state = await scene.NewSceneAsync();
         Assert.Equal((NativePhase.Ready, "8", 0, NativeSceneStep.Look), (state.Phase, state.Image!.Id, state.WrittenCount, state.Step));
+        // What was typed is not carried to another picture.
+        await scene.WriteAsync();
+        scene.SetDraft("반");
+        await scene.LookCloserAsync();
+        store.RandomPick = images => images.Single(image => image.Id == "7");
+        Assert.Equal(("7", string.Empty), (await scene.NewSceneAsync() is var other ? other.Image!.Id : null, scene.State.Draft));
         // The same picture again is said to be the only one.
         Assert.Equal(NativeSceneText.OnlyPicture, Assert.Single((await scene.NewSceneAsync()).Notices).Key);
 

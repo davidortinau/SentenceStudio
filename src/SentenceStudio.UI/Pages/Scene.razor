@@ -454,6 +454,9 @@
         imageSrc = source;
         imageFailed = false;
         sceneDescription = scene.Description ?? "";
+        // What was typed is about the picture it was typed for.
+        if (scene.Id != currentSceneId)
+            userInput = "";
         currentSceneId = scene.Id;
     }
 
@@ -610,9 +613,13 @@
         if (phase != Phase.Look)
             return;
         if (written.Count > 0)
+        {
             Finish(null);
-        else
-            await LoadNewScene();
+            return;
+        }
+        // Nothing can be written about a picture that is about to go.
+        phase = Phase.Loading;
+        await LoadNewScene();
     }
 
     private async Task NextPicture()
@@ -621,9 +628,9 @@
             return;
         var next = nextImage;
         StartPicture();
+        phase = Phase.Loading;
         if (next is null)
         {
-            phase = Phase.Loading;
             await LoadNewScene();
             return;
         }
@@ -692,6 +699,11 @@
         isPasting = false;
         selectedImageIds.Clear();
         newImageUrl = "";
+        LeaveADeletedPicture();
+    }
+
+    private void LeaveADeletedPicture()
+    {
         if (imageUrl.Length > 0 || phase == Phase.Summary)
             return;
         // The picture they are about was deleted: what is left is to look back on the sentences.
@@ -812,6 +824,9 @@
         isSelecting = false;
         await ReloadGalleryAsync();
         isSaving = false;
+        // The gallery was closed before the store answered.
+        if (!showGallery)
+            LeaveADeletedPicture();
     }
 
     private void ForgetPicture()

@@ -77,6 +77,38 @@ public sealed class SceneRoundPageTests
     }
 
     [Fact]
+    public async Task WhatWasTyped_DoesNotGoOnToAnotherPicture()
+    {
+        await using var scene = await OpenAsync(Beach, Park);
+        await scene.ClickAsync("write");
+        await scene.TypeAsync("바다가");
+        await scene.ClickAsync("look");
+
+        await scene.ClickAsync("new");
+        await scene.ClickAsync("write");
+
+        scene.Line().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ClosingTheGallery_BeforeADeleteIsDone_DoesNotLeaveAPictureThatIsGone()
+    {
+        var images = new SlowToDelete();
+        await using var scene = await OpenAsync(services => services.AddSingleton<ISceneImageStore>(images));
+        await scene.ClickAsync("open-gallery");
+        await scene.ClickAsync("gallery-select");
+        await scene.ClickAsync("gallery-item-1");
+        var deleting = scene.ClickAsync("gallery-delete");
+        await scene.ClickAsync("gallery-close");
+
+        images.Deleted.SetResult(1);
+        await deleting;
+
+        scene.Has("write").Should().BeFalse();
+        scene.Has("empty").Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AnotherPicture_AfterASentence_GoesThroughTheFinish()
     {
         await using var scene = await OpenAsync(Beach, Park);
@@ -228,6 +260,24 @@ public sealed class SceneRoundPageTests
         }
         fixture.Ai.Respond = _ => OpenActivity.Grade("날씨가 좋아요");
         return await OpenActivity.OpenAsync<ScenePage>(fixture, "scene", "OpenAsync");
+    }
+
+    /// <summary>One picture, which is gone only once the test says so.</summary>
+    private sealed class SlowToDelete : ISceneImageStore
+    {
+        private readonly List<SceneImage> _images = [new() { Id = "one", Url = "https://example.invalid/one.jpg" }];
+        public TaskCompletionSource<int> Deleted { get; } = new();
+
+        public Task<List<SceneImage>> ListAsync() => Task.FromResult(_images.ToList());
+        public Task<SceneImage?> GetRandomAsync() => Task.FromResult(_images.FirstOrDefault());
+        public Task<int> SaveAsync(SceneImage item) => Task.FromResult(-1);
+
+        public async Task<int> DeleteAsync(SceneImage item)
+        {
+            var deleted = await Deleted.Task;
+            _images.Clear();
+            return deleted;
+        }
     }
 
     /// <summary>One picture, and a database that takes no more.</summary>

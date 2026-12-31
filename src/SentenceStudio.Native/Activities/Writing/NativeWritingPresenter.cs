@@ -322,7 +322,7 @@ public sealed class NativeWritingPresenter(
                 }
                 else if (owner.IsActive(userId))
                 {
-                    translation = (await ai.TranslateAsync(userId, text, linked.Token))?.Trim();
+                    translation = (await ai.TranslateAsync(userId, text, _nativeLanguage, linked.Token))?.Trim();
                     origin = VocabularyLookupOrigin.TranslatedToEnglish;
                 }
             }
@@ -365,7 +365,9 @@ public sealed class NativeWritingPresenter(
             {
                 if (failure is not null)
                     logger.LogError(failure, "Writing could not translate the sentence.");
-                _notices = [new(NativeMessageKind.Error, NativeWritingText.TranslateFailed)];
+                // As below: only while it is still about the sentence on the line.
+                if (text == _draft && _state.IsWriting)
+                    _notices = [new(NativeMessageKind.Error, NativeWritingText.TranslateFailed)];
                 shown = PublishSession();
             }
             else

@@ -1556,7 +1556,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Empty state</comment>
   </data>
   <data name="Scene_GalleryEmpty" xml:space="preserve">
-    <value>No cached images yet. Paste a URL above to add one.</value>
+    <value>No pictures yet. Paste a link to add one.</value>
     <comment>Describe a Scene gallery with no images (web: URL only)</comment>
   </data>
   <data name="Scene_Delete" xml:space="preserve">
@@ -7241,7 +7241,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Error loading vocabulary.</value>
   </data>
   <data name="WordAssoc_GradeFailed" xml:space="preserve">
-    <value>Error grading clues. Please try again.</value>
+    <value>Your answers could not be checked. Please try again.</value>
   </data>
   <data name="NativeConversation_LoadFailed" xml:space="preserve">
     <value>Could not start conversation.</value>
@@ -7292,7 +7292,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Tap to flip the card</value>
   </data>
   <data name="NativeScene_GalleryEmpty" xml:space="preserve">
-    <value>No cached images yet. Paste a URL above or choose a photo to add one.</value>
+    <value>No pictures yet. Add a photo or paste a link.</value>
   </data>
   <data name="NativeScene_ImageFailed" xml:space="preserve">
     <value>The image could not be loaded.</value>

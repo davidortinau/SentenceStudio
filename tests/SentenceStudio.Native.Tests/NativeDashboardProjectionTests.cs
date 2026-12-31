@@ -621,7 +621,7 @@ public sealed class NativeDashboardProjectionTests
             string targetLanguage, string nativeLanguage, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Writing was graded while opening.");
 
-        public Task<string?> TranslateAsync(string owner, string text, CancellationToken cancellationToken) =>
+        public Task<string?> TranslateAsync(string owner, string text, string nativeLanguage, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Writing translated while opening.");
     }
 
