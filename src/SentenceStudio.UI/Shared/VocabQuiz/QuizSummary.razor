@@ -20,7 +20,7 @@
         @if (!Said.Missed.IsEmpty)
         {
             <section class="round-group" data-testid="quiz-summary-missed">
-                <h3 class="practice-label fw-normal mb-0">@Text["VocabQuiz_TryAgain"]</h3>
+                <h3 class="round-group-title">@Text["VocabQuiz_TryAgain"]</h3>
                 <ul class="list-unstyled mb-0">
                     @foreach (var word in Said.Missed)
                     {
@@ -62,7 +62,7 @@
         if (words.Count == 0)
             return;
         <section class="round-group" data-testid="@testId">
-            <h3 class="practice-text fw-semibold mb-0">@title</h3>
+            <h3 class="round-group-title">@title</h3>
             <p class="practice-label mb-0" lang="@LanguageTag">@string.Join(", ", words.Select(word => word.Word))</p>
         </section>
     };

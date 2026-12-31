@@ -16,16 +16,13 @@
 <PageHeader Title='@Localize["Activity_Cloze"]' ShowBack="true" OnBack="GoBack" />
 
 <div class="activity-content practice-content">
-    @* What the last answer was, said once when it changes. *@
+    @* That the sentences are being written, and then what the last answer was, said once when it changes. *@
     <div class="visually-hidden" role="status" aria-live="polite" data-testid="cloze-announcement">@Announcement</div>
 
     @switch (phase)
     {
         case Phase.Loading:
-            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="cloze-loading">
-                <div class="spinner-border text-primary" aria-hidden="true"></div>
-                <div class="practice-label">@Localize["Cloze_LoadingSentences"]</div>
-            </div>
+            <ClozeWaiting @key="turn" Text="Text" Said="@Making" Count="SentenceCount" />
             break;
         case Phase.Nothing:
             <div class="practice-column">
@@ -110,6 +107,7 @@
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
     private IDisposable? _coachScreen;
     private ClozeText? text;
+    private bool isLive;
     private bool leaving;
 
     // The learner the session was loaded for. Answers are recorded only for this owner, and
@@ -156,11 +154,16 @@
             Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("translation", Current.Translation), SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("inputMode", inputMode)]);
     }
 
+    private string Making => Text.Answers.Format("Sentence_Making", SentenceCount);
+
     /// <summary>Right or wrong, what was answered and what is correct, for a screen reader.</summary>
     private string Announcement
     {
         get
         {
+            // Nothing is said by a page that is not live yet: a change is what is read out.
+            if (phase == Phase.Loading && isLive)
+                return Making;
             if (phase != Phase.Sentence || answered is null)
                 return string.Empty;
             if (wrongRetype is not null)
@@ -178,42 +181,62 @@
     {
         var verdict = answered is null ? null : Text.Verdict(answered);
         // A typed miss says it with the rows under the sentence.
-        @if (verdict is null)
+        @if (!IsTyped)
         {
-            <h2 class="practice-instruction practice-focus cloze-instruction" id="cloze-instruction" tabindex="-1" data-testid="cloze-instruction">@Text.Question(IsTyped)</h2>
+            <StepTitle Id="cloze-instruction" TestId="@(verdict is null ? "cloze-instruction" : "cloze-verdict")" Text="@(verdict?.Title ?? Text.Question(typed: false))" IsRight="verdict is { IsRight: true }"
+                       MaySay="@options.Select(option => Text.Answers.Format("Cloze_MissingWordIs", option))" />
         }
-        else if (verdict.IsRight || !IsTyped)
+        else if (verdict is null)
         {
-            <h2 class="practice-instruction practice-focus @(verdict.IsRight ? "text-success" : null)" id="cloze-instruction" tabindex="-1" data-testid="cloze-verdict">@verdict.Title</h2>
+            <h2 class="practice-instruction practice-focus cloze-instruction" id="cloze-instruction" tabindex="-1" data-testid="cloze-instruction">@Text.Question(typed: true)</h2>
+        }
+        else if (verdict.IsRight)
+        {
+            <h2 class="practice-instruction practice-focus text-success" id="cloze-instruction" tabindex="-1" data-testid="cloze-verdict">@verdict.Title</h2>
         }
         <div class="practice-asked cloze-asked">
             <div class="practice-asked-lines" id="cloze-prompt">
-                <ClozeSentenceLine Sentence="Current" IsAnswered="answered is not null" Typed="@(IsTyped ? draft : string.Empty)" BlankName="@Localize["NativeCloze_Blank"]" LanguageTag="@LanguageTag" />
+                <ClozeSentenceLine Sentence="Current" IsAnswered="answered is not null" Typed="@(IsTyped ? draft : string.Empty)" BlankName="@Localize["NativeCloze_Blank"]"
+                                   RoomFor="@(IsTyped ? null : KeptRoom.Longest(options))" LanguageTag="@LanguageTag" />
                 @if (Current.Translation.Length > 0)
                 {
                     <div class="practice-label cloze-translation" data-testid="cloze-translation">@Current.Translation</div>
                 }
             </div>
-            @if (answered is not null)
+            @if (answered is not null || !IsTyped)
             {
-                <HearButton @ref="hear" Id="cloze-hear" Phrase="@Current.Text" Language="@Language" Label="@Text.Answers.Format("DailyReview_Hear", Current.Text)"
-                            OnListen="OnListen" OnFailed="@(key => soundErrorKey = key)" />
+                @* With choices its place is there before it is. *@
+                <div class="cloze-hear-place">
+                    @if (answered is not null)
+                    {
+                        <HearButton @ref="hear" Id="cloze-hear" Phrase="@Current.Text" Language="@Language" Label="@Text.Answers.Format("DailyReview_Hear", Current.Text)"
+                                    OnListen="OnListen" OnFailed="@(key => soundErrorKey = key)" />
+                    }
+                </div>
             }
         </div>
-        <div class="practice-middle" data-testid="cloze-answer-area">
-            @if (IsTyped)
-            {
-                <TypedWord Name="cloze" Text="Text.Answers" Label="@Text.Question(typed: true)" LanguageTag="@LanguageTag" Types="@(answered is null || mustRetype)"
-                           IsRight="answered is { IsRight: true }" Compared="@(answered is { IsRight: false } ? AnswerComparison.Of(answered.Answer, Current.Word) : null)"
-                           Answered="@(answered?.Answer ?? string.Empty)" Correct="@Current.Word" Draft="@draft" DraftChanged="ChangeDraft" OnSubmit="CheckAsync" />
-            }
-            else
-            {
+        @if (!IsTyped)
+        {
+            @* The choices stand over the buttons, and what explains the answer is in the space over them, so nothing moves
+               when one is taken. *@
+            <div class="practice-between" data-testid="cloze-between">@ExplainedView(verdict)</div>
+            <div data-testid="cloze-answer-area">
                 <AnswerChoices Text="Text.Answers" Lines="true" AsksWord="true" Id="cloze-choices" TestId="cloze-choice" LabelledBy="cloze-instruction" LanguageTag="@LanguageTag"
                                IsAnswered="answered is not null" OnChoose="at => ChooseAsync(options[at])"
                                Choices="[.. options.Select(Marked)]" />
-            }
+            </div>
+            return;
+        }
+        <div class="practice-middle" data-testid="cloze-answer-area">
+                <TypedWord Name="cloze" Text="Text.Answers" Label="@Text.Question(typed: true)" LanguageTag="@LanguageTag" Types="@(answered is null || mustRetype)"
+                           IsRight="answered is { IsRight: true }" Compared="@(answered is { IsRight: false } ? AnswerComparison.Of(answered.Answer, Current.Word) : null)"
+                           Answered="@(answered?.Answer ?? string.Empty)" Correct="@Current.Word" Draft="@draft" DraftChanged="ChangeDraft" OnSubmit="CheckAsync" />
         </div>
+        @ExplainedView(verdict)
+    };
+
+    private RenderFragment ExplainedView(VocabQuizVerdict? verdict) => __builder =>
+    {
         @if (verdict is not null)
         {
             <AnswerExplained Name="cloze" Text="Text.Answers" Caption="@verdict.Caption" Detail="@verdict.Detail" Difference="@Text.Difference(answered!)"
@@ -223,6 +246,7 @@
 
     private RenderFragment? Buttons => phase switch
     {
+        Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
         Phase.Nothing => @<button type="button" class="btn btn-ss-primary" id="cloze-back" data-testid="cloze-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>,
         Phase.Summary => @<text>
             <button type="button" class="btn btn-ss-secondary" id="cloze-finish" data-testid="cloze-finish" @onclick="GoBack">@Text["Cloze_Finish"]</button>
@@ -252,6 +276,8 @@
         // Opened in the live page only: a prerender would wait for the sentences, and have them written a second time.
         if (firstRender)
         {
+            isLive = true;
+            StateHasChanged();
             await OpenAsync();
             StateHasChanged();
             return;

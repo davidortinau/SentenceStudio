@@ -22,10 +22,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="association-loading">
-                <div class="spinner-border text-primary" aria-hidden="true"></div>
-                <div class="practice-label">@Localize["WordAssoc_LoadingVocab"]</div>
-            </div>
+            <ActivityLoading Id="association-loading" Text="@Localize["WordAssoc_LoadingVocab"]" />
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
@@ -242,7 +239,7 @@
                 @NoticeView
                 @if (said.ListTitle is { } title)
                 {
-                    <h3 class="practice-label fw-normal mb-0">@title</h3>
+                    <h3 class="round-group-title">@title</h3>
                     <ul class="list-unstyled mb-0 association-answers" data-testid="association-finish-words">
                         @foreach (var (word, at) in said.Words.Select((word, at) => (word, at)))
                         {

@@ -14,7 +14,7 @@
         @if (!Said.Missed.IsEmpty)
         {
             <section class="round-group" data-testid="cloze-summary-missed">
-                <h3 class="practice-label fw-normal mb-0">@Text["Cloze_ReadAgain"]</h3>
+                <h3 class="round-group-title">@Text["Cloze_ReadAgain"]</h3>
                 <ul class="list-unstyled mb-0">
                     @foreach (var missed in Said.Missed)
                     {
@@ -30,7 +30,7 @@
         @if (!Said.Right.IsEmpty)
         {
             <section class="round-group" data-testid="cloze-summary-right">
-                <h3 class="practice-text fw-semibold mb-0">@Text.RightCount(Said.Right.Length)</h3>
+                <h3 class="round-group-title">@Text.RightCount(Said.Right.Length)</h3>
                 <p class="practice-label mb-0" lang="@LanguageTag">@string.Join(", ", Said.Right)</p>
             </section>
         }

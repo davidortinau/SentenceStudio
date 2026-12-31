@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -100,6 +101,25 @@ public sealed class ClozeRoundPageTests
     }
 
     [Fact]
+    public async Task Choices_KeepTheirTextAndTheirPlace_AndNothingSaysTheAnswerBefore()
+    {
+        await using var cloze = await OpenAsync();
+        await cloze.ClickAsync("cloze-show-choices");
+        string[] Said() => [.. Enumerable.Range(0, 5).Select(at => cloze.Texts("span", $"cloze-choice-{at}-text").Single())];
+        var before = Said();
+        // The places that are kept for the answer are filled with letters that stand for the longest choice.
+        cloze.Page().Should().NotContain("바다가 넓어요").And.NotContain("The missing word is");
+        cloze.Has("cloze-hear").Should().BeFalse();
+
+        await cloze.ChooseAsync("하늘");
+
+        Said().Should().Equal(before);
+        Enumerable.Range(0, 5).Select(at => cloze.Attribute($"cloze-choice-{at}", "aria-disabled")).Should().OnlyContain(off => off == "true");
+        await cloze.ChooseAsync("바다가");
+        (await cloze.Fixture.RowsAsync<UserActivity>()).Should().ContainSingle("a choice does nothing once one is taken");
+    }
+
+    [Fact]
     public async Task ARightAnswer_GoesOnAfterTheLearnersDelay()
     {
         await using var cloze = await OpenAsync(delayMs: 40);
@@ -144,7 +164,8 @@ public sealed class ClozeRoundPageTests
 
         var page = await prerender.Dispatcher.InvokeAsync(async () => (await prerender.RenderComponentAsync<ClozePage>()).ToHtmlString());
 
-        page.Should().Contain("Loading sentences...");
+        page.Should().Contain("Writing 8 sentences with your words").And.Contain("aria-busy=\"true\"");
+        Regex.Match(page, @"data-testid=""cloze-announcement"">([^<]*)<").Groups[1].Value.Should().BeEmpty("what a page says before it is live is not read out");
         fixture.Ai.Prompts.Should().BeEmpty();
     }
 
@@ -369,7 +390,8 @@ public sealed class ClozeRoundPageTests
         public string Text() => On(() => Fixture.Renderer.RenderedText(Id));
         public string Page() => On(() => Fixture.Renderer.Everything(Id));
         public bool Has(string id) => On(() => Fixture.Renderer.TryGetAttribute(Id, "id", id, "id", out _));
-        public string? Attribute(string id, string name) => On(() => Fixture.Renderer.TryGetAttribute(Id, "id", id, name, out var value) ? value : null);
+        public string? Attribute(string id, string name) =>
+            On(() => Fixture.Renderer.TryGetAttribute(Id, "id", id, name, out var value) || Fixture.Renderer.TryGetAttribute(Id, "data-testid", id, name, out value) ? value : null);
         public List<string> Texts(string element, string testId) => On(() => Fixture.Renderer.ElementTexts(Id, element, "data-testid", id => id == testId));
         public string Announcement() => Texts("div", "cloze-announcement").Single();
         public bool Filling() => Attribute("cloze-next", "class")?.Contains("round-next-filling") == true;
@@ -385,7 +407,7 @@ public sealed class ClozeRoundPageTests
 
         public Task ChooseAsync(string option)
         {
-            var at = Enumerable.Range(0, 5).Single(i => Texts("button", $"cloze-choice-{i}").Single() == option);
+            var at = Enumerable.Range(0, 5).Single(i => Texts("span", $"cloze-choice-{i}-text").Single() == option);
             return Fixture.Renderer.ClickElementAsync(Id, "data-testid", $"cloze-choice-{at}");
         }
 

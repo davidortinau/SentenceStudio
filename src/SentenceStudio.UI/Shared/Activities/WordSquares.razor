@@ -19,9 +19,11 @@ else if (Tone == SquareTone.Plain)
 else
 {
     <span class="word-line @CssClass" role="img" aria-label="@Label" data-testid="@TestId" data-tone="@ToneName">
-        @foreach (var part in Parts)
+        @{ var parts = Parts; }
+        @foreach (var part in parts)
         {
-            <span class="word-part @Mark(part)" lang="@Language">@part.Text</span>
+            @* A whole answer in one box has room around it; a few letters inside a word stay close to the rest. *@
+            <span class="word-part @Mark(part) @(parts.Count == 1 && part.Differs ? "word-whole" : null)" lang="@Language">@part.Text</span>
         }
     </span>
 }
@@ -59,7 +61,7 @@ else
     private string ToneName => Tone.ToString().ToLowerInvariant();
 
     /// <summary>Text with the places that are marked alike in one part.</summary>
-    private IEnumerable<AnswerCell> Parts
+    private List<AnswerCell> Parts
     {
         get
         {

@@ -13,17 +13,24 @@ namespace SentenceStudio.UI.Tests.Activities;
 public sealed class VocabQuizRoundTests
 {
     [Fact]
-    public async Task AWrongChoice_WaitsForNext_AndEveryChoiceShowsItsOtherLanguage()
+    public async Task AWrongChoice_WaitsForNext_AndNamesOnlyTheWordItWasMixedUpWith()
     {
         await using var harness = await OpenAsync(choices: true, delayMs: 1000);
         var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        // The sound buttons are on, so until the answer a choice is a letter; it is then only what was chosen from.
+        Choices(harness.Html()).Should().Equal("Option A", "Option B", "Option C", "Option D");
         var other = await ChooseWrongAsync(harness);
 
         var page = harness.Html();
-        Row(page, "wrong").Should().Contain(other.TargetLanguageTerm).And.Contain(other.NativeLanguageTerm).And.Contain("Your answer");
-        Row(page, "right").Should().Contain(word.TargetLanguageTerm).And.Contain(word.NativeLanguageTerm).And.Contain("Correct");
-        Regex.Matches(page, @"data-testid=""quiz-choice-\d-other""").Count.Should().Be(4);
+        Choices(page).Should().HaveCount(4).And.OnlyContain(said => harness.Get<List<VocabularyWord>>("distractorScope").Any(known => known.TargetLanguageTerm == said));
+        Row(page, "wrong").Should().Contain(other.TargetLanguageTerm).And.Contain("Your answer").And.Contain("bi-x-lg");
+        Row(page, "right").Should().Contain(word.TargetLanguageTerm).And.Contain("Correct").And.Contain("bi-check-lg");
         page.Should().Contain($"{word.TargetLanguageTerm} means “{word.NativeLanguageTerm}”").And.Contain("id=\"quiz-next\"").And.NotContain("round-next-filling");
+        Regex.Match(page, @"data-testid=""quiz-mixed-up"">([^<]+)<").Groups[1].Value.Should().Be(other.NativeLanguageTerm);
+        var rest = harness.Get<List<VocabularyQuizItem>>("sessionItems").Select(item => item.Word).Where(item => item.Id != word.Id && item.Id != other.Id).ToList();
+        rest.Should().NotBeEmpty();
+        foreach (var asked in rest)
+            page.Should().NotContain(asked.NativeLanguageTerm, "it may still be asked in this round");
         Marks(page).Should().Equal("wrong", "ahead", "ahead", "ahead");
 
         await Task.Delay(1400);
@@ -354,6 +361,10 @@ public sealed class VocabQuizRoundTests
 
     private static string[] Marks(string html) => Regex.Matches(html, @"data-mark=""(?<mark>[a-z]+)""").Select(match => match.Groups["mark"].Value).ToArray();
 
+    /// <summary>What the choices say, without the words that only a screen reader has.</summary>
+    private static string[] Choices(string page) =>
+        [.. Regex.Matches(page, @"class=""practice-option-text""[^>]*>([^<]*)<").Select(match => match.Groups[1].Value)];
+
     private static string Row(string html, string state) =>
-        Regex.Match(html, $@"data-state=""{state}"".*?(?=data-state=|data-testid=""quiz-explained"")", RegexOptions.Singleline).Value;
+        Regex.Match(html, $@"data-state=""{state}"".*?(?=data-state=|id=""quiz-next"")", RegexOptions.Singleline).Value;
 }

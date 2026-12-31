@@ -16,44 +16,8 @@
      @ref="activityContentRootRef"
      @attributes="QuizContentAttributes">
 
-@if (HasOpenQuestion)
-{
-    <PageHeader Title='@Localize["Activity_VocabQuiz"]' ShowBack="true" OnBack="GoBack">
-        <SecondaryActions>
-            <li>
-                <button class="dropdown-item" id="vocab-quiz-use-in-sentence" data-testid="vocab-quiz-use-in-sentence" @onclick="OpenSentenceShortcut">
-                    <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>@Localize["NativeVocabQuiz_UseInSentence"]
-                </button>
-            </li>
-            @if (IsTextToggleEligible)
-            {
-                <li>
-                    <button class="dropdown-item"
-                            disabled="@isSavingTextToggle"
-                            aria-label="@(showTextWithPhoto ? $"{Localize["VocabQuiz_HideText"]}" : $"{Localize["VocabQuiz_ShowText"]}")"
-                            @onclick="ToggleShowTextWithPhotoAsync">
-                        <i class="bi @(showTextWithPhoto ? "bi-eye-slash" : "bi-eye") me-2" aria-hidden="true"></i>@(showTextWithPhoto ? $"{Localize["VocabQuiz_HideText"]}" : $"{Localize["VocabQuiz_ShowText"]}")
-                    </button>
-                </li>
-            }
-            @* docs/known-words-plan.md: Mark Known for the word on screen,
-               in Learner-led only and always enabled there. *@
-            @if (learningMode == LearningMode.LearnerLed)
-            {
-                <li>
-                    <button class="dropdown-item" id="vocab-quiz-mark-known" data-testid="vocab-quiz-mark-known"
-                            @onclick="MarkCurrentWordKnownAsync">
-                        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>@Localize["Vocabulary_MarkKnown"]
-                    </button>
-                </li>
-            }
-        </SecondaryActions>
-    </PageHeader>
-}
-else
-{
-    <PageHeader Title='@Localize["Activity_VocabQuiz"]' ShowBack="true" OnBack="GoBack" />
-}
+@* One header whether it has a menu or not: with another in its place the page would lose where it was scrolled to. *@
+<PageHeader Title='@Localize["Activity_VocabQuiz"]' ShowBack="true" OnBack="GoBack" SecondaryActions="@(HasOpenQuestion ? WordMenu : null)" />
 
 <div class="activity-content practice-content">
     @* What the last answer was, said once when it changes. *@
@@ -76,9 +40,7 @@ else
                          Said="Text.Summary(RoundWords, roundsCompleted, missesComeBack)" />
             break;
         case Screen.Loading:
-            <div class="d-flex justify-content-center p-5">
-                <div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div>
-            </div>
+            <ActivityLoading Id="quiz-loading" Text="@Localize["Common_Loading"]" />
             break;
         case Screen.Sentence:
             <div class="practice-column practice-step" @key="@($"sentence|{TurnKey}")">
@@ -283,36 +245,49 @@ else
         var verdict = Verdict;
         // A typed question has its word or meaning first and what to do under it. A missed one keeps that: what is
         // wrong with the answer stands under the answer.
-        @if (verdict is not null && (verdict.IsRight || !IsTyped))
+        @if (!IsTyped)
         {
-            <h2 class="practice-instruction practice-focus @(verdict.IsRight ? "text-success" : null)" id="quiz-instruction" tabindex="-1" data-testid="quiz-verdict">@verdict.Title</h2>
+            <StepTitle Id="quiz-instruction" TestId="@(verdict is null ? "quiz-instruction" : "quiz-verdict")" Text="@(verdict?.Title ?? Instruction)" IsRight="verdict is { IsRight: true }"
+                       MaySay="@choiceOptions.Select(option => Text.Means(option.Word.TargetLanguageTerm ?? string.Empty, option.Word.NativeLanguageTerm ?? string.Empty))" />
         }
-        else if (!IsTyped)
+        else if (verdict is { IsRight: true })
         {
-            <h2 class="practice-instruction practice-focus" id="quiz-instruction" tabindex="-1" data-testid="quiz-instruction">@Instruction</h2>
+            <h2 class="practice-instruction practice-focus text-success" id="quiz-instruction" tabindex="-1" data-testid="quiz-verdict">@verdict.Title</h2>
         }
         @AskedView
-        <div class="practice-middle" data-testid="quiz-answer-area">
-            @if (IsTyped)
-            {
-                <TypedWord Name="quiz" Text="Text.Answers" IsRight="@(showAnswer && isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
-                           Compared="@(showAnswer && !isCorrect ? VocabQuizText.Compare(userGuess, correctAnswer, AsksWord) : null)"
-                           Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="SubmitTextInput"
-                           LanguageTag="@(AsksWord ? TargetLanguageTag : null)" Label="@Text.Answers.Format("DailyReview_YourAnswer", AnswerLanguageName)" />
-            }
-            else
-            {
+        @if (!IsTyped)
+        {
+            @* The choices stand over the buttons, and what helps or explains is in the space over them, so nothing moves
+               when one is taken. *@
+            <div class="practice-between" data-testid="quiz-between">
+                @SentenceHintView
+                @ExplainedView(verdict)
+            </div>
+            <div data-testid="quiz-answer-area">
                 <AnswerChoices Text="Text.Answers" Lines="true" Id="quiz-choices" TestId="quiz-choice" OptionId="@(index => $"quiz-option-{(char)('a' + index)}")"
                                LabelledBy="quiz-instruction" LanguageTag="@TargetLanguageTag" AsksWord="AsksWord" IsAnswered="showAnswer" Hidden="ChoicesHidden"
                                OnReveal="RevealChoices" OnChoose="@(index => SelectMultipleChoice(choiceOptions[index].Text))" Choices="AnswerChoiceRows"
                                Lead="@(ShowAudioChoiceControls ? ChoiceAudioButton : null)" Covered="@(ShowAudioChoiceControls ? CoveredChoice : null)" />
-            }
+            </div>
+            return;
+        }
+        @SentenceHintView
+        <div class="practice-middle" data-testid="quiz-answer-area">
+                <TypedWord Name="quiz" Text="Text.Answers" IsRight="@(showAnswer && isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
+                           Compared="@(showAnswer && !isCorrect ? VocabQuizText.Compare(userGuess, correctAnswer, AsksWord) : null)"
+                           Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="SubmitTextInput"
+                           LanguageTag="@(AsksWord ? TargetLanguageTag : null)" Label="@Text.Answers.Format("DailyReview_YourAnswer", AnswerLanguageName)" />
         </div>
+        @ExplainedView(verdict)
+    };
+
+    private RenderFragment ExplainedView(VocabQuizVerdict? verdict) => __builder =>
+    {
         @if (verdict is not null)
         {
-            @* A wrong choice says whose meaning it was itself, right above. *@
-            <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@(verdict.IsRight ? verdict.Caption : null)" Detail="@(verdict.IsRight ? verdict.Detail : null)" DetailId="example"
-                             Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@TargetLanguageTag"
+            @* Only the word that was mixed up with this one is named: the others may still be asked. *@
+            <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@verdict.Caption" Detail="@verdict.Detail" DetailId="@(verdict.IsRight ? "example" : "mixed-up")"
+                             Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@(!verdict.IsRight && AsksWord ? null : TargetLanguageTag)"
                              Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
         }
     };
@@ -338,6 +313,36 @@ else
             @onclick="() => PlayChoiceAudio(choiceOptions[index])">
         <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")" aria-hidden="true"></i>
     </button>;
+
+    private RenderFragment WordMenu => @<text>
+        <li>
+            <button class="dropdown-item" id="vocab-quiz-use-in-sentence" data-testid="vocab-quiz-use-in-sentence" @onclick="OpenSentenceShortcut">
+                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>@Localize["NativeVocabQuiz_UseInSentence"]
+            </button>
+        </li>
+        @if (IsTextToggleEligible)
+        {
+            <li>
+                <button class="dropdown-item"
+                        disabled="@isSavingTextToggle"
+                        aria-label="@(showTextWithPhoto ? $"{Localize["VocabQuiz_HideText"]}" : $"{Localize["VocabQuiz_ShowText"]}")"
+                        @onclick="ToggleShowTextWithPhotoAsync">
+                    <i class="bi @(showTextWithPhoto ? "bi-eye-slash" : "bi-eye") me-2" aria-hidden="true"></i>@(showTextWithPhoto ? $"{Localize["VocabQuiz_HideText"]}" : $"{Localize["VocabQuiz_ShowText"]}")
+                </button>
+            </li>
+        }
+        @* docs/known-words-plan.md: Mark Known for the word on screen,
+           in Learner-led only and always enabled there. *@
+        @if (learningMode == LearningMode.LearnerLed)
+        {
+            <li>
+                <button class="dropdown-item" id="vocab-quiz-mark-known" data-testid="vocab-quiz-mark-known"
+                        @onclick="MarkCurrentWordKnownAsync">
+                    <i class="bi bi-check-circle me-2" aria-hidden="true"></i>@Localize["Vocabulary_MarkKnown"]
+                </button>
+            </li>
+        }
+    </text>;
 
     // ---- What is asked ----
 
@@ -409,7 +414,7 @@ else
                             aria-expanded="@SentenceHintAriaExpanded"
                             aria-controls="quiz-sentence-hint-panel"
                             aria-busy="@(IsSentenceHintWriting ? "true" : "false")"
-                            disabled="@IsSentenceHintWriting"
+                            disabled="@(IsSentenceHintWriting || showAnswer)"
                             @onclick="ToggleSentenceHintPanelAsync">
                         @if (IsSentenceHintWriting)
                         {
@@ -438,11 +443,10 @@ else
                 </button>
             </div>
         </div>
-        @SentenceHintView
     };
 
-    // A sample sentence helps with the question; the answer shows its own.
-    private bool HasSentenceHintButton => ShouldShowSentenceHintButton && !showAnswer;
+    // A sample sentence helps with the question; the answer shows its own. With choices the button keeps its place, turned off.
+    private bool HasSentenceHintButton => ShouldShowSentenceHintButton && (!showAnswer || !IsTyped);
 
     private RenderFragment SentenceHintView => __builder =>
     {
@@ -530,7 +534,7 @@ else
             if (IsTyped)
                 return CheckButtonView;
             return ChoicesHidden ? @<button type="button" id="quiz-show-choices" class="btn btn-ss-primary" data-testid="quiz-show-choices"
-                @onclick="RevealChoices">@Localize["NativeVocabQuiz_ShowChoices"]</button> : null;
+                @onclick="RevealChoices">@Localize["NativeVocabQuiz_ShowChoices"]</button> : @<NextPlace Title="@Localize["VocabQuiz_Next"]" />;
         }
     }
 
