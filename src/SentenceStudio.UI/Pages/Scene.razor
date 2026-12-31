@@ -3,226 +3,152 @@
 @using SentenceStudio.Shared.Models
 @using SentenceStudio.Services
 @using SentenceStudio.Services.Timer
+@using SentenceStudio.Shared.Reading
+@using SentenceStudio.Shared.Services
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<div class="activity-page-wrapper">
+@* A picture to describe: the whole of it first, then beside the line and the feedback, and a finish with every sentence
+   about it. What is said about a sentence is the shared SceneText's. No name of a picture says what is in it: that is
+   the answer. *@
 
-<PageHeader Title='@Localize["Activity_DescribeScene"]' ShowBack="true" OnBack="GoBack">
-    <ToolbarActions>
-        <button class="btn btn-sm btn-icon text-secondary-ss" @onclick="OpenGallery" title='@Localize["Scene_ImageGallery"]' aria-label='@Localize["Scene_ImageGallery"]'>
-            <i class="bi bi-images" style="font-size: 1.25rem;"></i>
-        </button>
-    </ToolbarActions>
-</PageHeader>
+<div class="activity-page-wrapper practice" data-testid="scene">
 
-@if (isBusy && string.IsNullOrEmpty(imageUrl))
+<PageHeader Title='@Localize["Activity_DescribeScene"]' ShowBack="true" OnBack="GoBack" />
+
+@if (fromPlan && phase is Phase.Look or Phase.Write or Phase.Feedback)
 {
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["Scene_LoadingScene"]</p>
-    </div>
+    <ActivityTimer IsActive="true" TargetMinutes="targetMinutes" />
 }
-else if (!string.IsNullOrEmpty(imageUrl))
-{
-    @if (fromPlan)
+
+<div class="activity-content practice-content">
+    @* What was made of the sentence, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="scene-announcement">@(phase == Phase.Feedback ? Said.Spoken : null)</div>
+
+    @switch (phase)
     {
-        <ActivityTimer IsActive="true" TargetMinutes="targetMinutes" />
+        case Phase.Loading:
+            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="scene-loading">
+                <div class="spinner-border text-primary" aria-hidden="true"></div>
+                <div class="practice-label">@Localize["Scene_LoadingScene"]</div>
+            </div>
+            break;
+        case Phase.Nothing:
+            <div class="practice-column practice-step">
+                @NoticeView
+                @if (notice?.Kind != ToastType.Error)
+                {
+                    <p class="practice-text" data-testid="scene-empty">@Localize["Scene_NoSceneImages"]</p>
+                }
+            </div>
+            break;
+        case Phase.Look:
+            <div class="practice-column practice-step">
+                @NoticeView
+                <div class="practice-middle">@Picture("scene-picture-whole")</div>
+            </div>
+            break;
+        case Phase.Write:
+            @* A new sentence is new elements: a phone's web view would keep the touch highlight on ones that stay. *@
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Picture(null)
+                <div>
+                    <div class="practice-label" id="scene-progress" data-testid="scene-progress">@Text.Progress(written.Count + 1)</div>
+                    <h2 class="practice-instruction scene-instruction" id="scene-instruction" data-testid="scene-instruction">@Text["Scene_WriteWhatYouSee"]</h2>
+                </div>
+                <div class="practice-middle">
+                    <TypingLine FormId="scene-form" InputId="scene-input" DescribedBy="scene-progress scene-instruction" Label="@Text.Sentence.Format("DailyReview_YourSentence", Target)"
+                                Language="@LanguageTag" Wraps="true" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="SubmitDescription" ReadOnly="isGrading" FocusKey="@LineFocus" />
+                </div>
+            </div>
+            break;
+        case Phase.Feedback:
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Picture(null)
+                <SentenceFeedback Name="scene" Said="Said" ReasonFirst="true" LanguageTag="@LanguageTag" />
+            </div>
+            break;
+        case Phase.Summary:
+            <SentenceFinish Name="scene" Said="Text.Finish(written)" LanguageTag="@LanguageTag" Picture="@(imageUrl.Length > 0 ? Picture("scene-picture-small") : null)" />
+            break;
     }
+</div>
 
-    @* Scrollable content area *@
-    <div class="activity-content">
-        <div class="row g-3">
-            @* Scene image *@
-            <div class="col-md-6">
-                <div class="card card-ss p-2 text-center">
-                    @if (imageSrc is not null)
-                    {
-                        <img src="@imageSrc" alt='@Localize["NativeScene_SceneImage"]' class="img-fluid rounded" style="max-height: 400px; object-fit: contain;" />
-                    }
-                    else
-                    {
-                        <i class="bi bi-image text-secondary-ss" role="img" aria-label='@Localize["NativeScene_SceneImage"]' style="font-size: 4rem;"></i>
-                    }
-                </div>
-            </div>
+@if (Buttons is { } buttons)
+{
+    <div class="activity-footer">
+        <div class="practice-column practice-buttons">@buttons</div>
+    </div>
+}
+@* While the pictures are open, and until they have closed, the focus is theirs. *@
+@if (!galleryOnScreen)
+{
+    <ActivityFocus Screen="@($"{turn}|{phase}")" Target="@FocusTarget" />
+}
 
-            @* Graded sentences *@
-            <div class="col-md-6">
-                <h3 class="ss-title3 mb-3">@Localize["Scene_Results"]</h3>
-                @if (gradedSentences.Any())
+</div>
+
+@if (galleryOnScreen)
+{
+    <CoachDialog Id="scene-gallery" LabelledBy="scene-gallery-title" IsVisible="showGallery" OnClosed="GalleryClosed"
+                 DialogCssClass="practice modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-header scene-gallery-header">
+            <h2 class="scene-gallery-title" id="scene-gallery-title">@Text["Scene_YourPictures"]</h2>
+            @if (galleryImages.Count > 0 || isSelecting)
+            {
+                <StepButton Id="scene-gallery-select" Title="@(isSelecting ? Localize["Common_Cancel"] : Text["Scene_DeleteSome"])" IsOff="isSaving" OnClick="ToggleSelectMode" />
+            }
+            <button type="button" class="practice-circle" id="scene-gallery-close" data-testid="scene-gallery-close" aria-label="@Localize["Common_Close"]" @onclick="CloseGallery"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="practice-step">
+                <ActivityNotice Id="scene-gallery-notice" Text="@galleryNotice?.Text" Kind="@(galleryNotice?.Kind ?? ToastType.Error)" />
+                @if (isPasting && !isSelecting)
                 {
-                    <div class="d-flex flex-column gap-2">
-                        @foreach (var sentence in gradedSentences)
-                        {
-                            var color = sentence.Accuracy >= 80 ? "success" : sentence.Accuracy >= 50 ? "warning" : "danger";
-                            <div class="card card-ss p-3" style="border-left: 4px solid var(--bs-@color);">
-                                <div class="d-flex justify-content-between align-items-start mb-1">
-                                    <p class="ss-body1 fw-bold mb-0">@sentence.Answer</p>
-                                    <span class="badge bg-@color">@((int)sentence.Accuracy)%</span>
-                                </div>
-                                @if (!string.IsNullOrEmpty(sentence.AccuracyExplanation))
-                                {
-                                    <small class="text-secondary-ss">@sentence.AccuracyExplanation</small>
-                                }
-                                @if (!string.IsNullOrEmpty(sentence.RecommendedSentence))
-                                {
-                                    <div class="mt-1">
-                                        <small class="text-success"><i class="bi bi-lightbulb me-1"></i>@sentence.RecommendedSentence</small>
-                                    </div>
-                                }
-
-                                @if (expandedSentenceIndex == gradedSentences.IndexOf(sentence))
-                                {
-                                    <div class="mt-2 pt-2 border-top border-secondary-subtle">
-                                        @if (sentence.Fluency > 0)
-                                        {
-                                            <small class="d-block text-secondary-ss">@Localize["Writing_Fluency"]: @((int)sentence.Fluency)%</small>
-                                        }
-                                        @if (!string.IsNullOrEmpty(sentence.FluencyExplanation))
-                                        {
-                                            <small class="d-block text-secondary-ss">@sentence.FluencyExplanation</small>
-                                        }
-                                        @if (!string.IsNullOrEmpty(sentence.GrammarNotes))
-                                        {
-                                            <small class="d-block text-secondary-ss mt-1"><i class="bi bi-pencil me-1"></i>@sentence.GrammarNotes</small>
-                                        }
-                                    </div>
-                                }
-
-                                <button class="btn btn-sm btn-link p-0 mt-1 text-secondary-ss text-start"
-                                        @onclick="() => ToggleExpand(gradedSentences.IndexOf(sentence))">
-                                    @(expandedSentenceIndex == gradedSentences.IndexOf(sentence) ? Localize["NativeScene_Less"] + " ▲" : Localize["NativeScene_More"] + " ▼")
-                                </button>
-                            </div>
-                        }
+                    <form class="scene-gallery-link" id="scene-gallery-form" @onsubmit="AddImage">
+                        @* Not a "url" field: the browser would refuse the text with a message of its own. *@
+                        <input type="text" inputmode="url" class="form-control form-control-ss" id="scene-gallery-url" data-testid="scene-gallery-url" autocomplete="off" autocapitalize="none" spellcheck="false"
+                               placeholder="@Text["Scene_PictureLink"]" aria-label="@Text["Scene_PictureLink"]" @bind="newImageUrl" @bind:event="oninput" />
+                        <button type="submit" id="scene-gallery-add" data-testid="scene-gallery-add" class="btn btn-ss-primary @(CanAddImage ? null : "disabled")" aria-disabled="@(CanAddImage ? null : "true")">@Text["WordAssoc_Add"]</button>
+                    </form>
+                }
+                @if (!isSelecting)
+                {
+                    @* Adding or deleting takes away the button that was pressed. *@
+                    <ActivityFocus Screen="@(isPasting ? "link" : "list")" Target="@(isPasting ? "scene-gallery-url" : "scene-gallery-paste")" />
+                }
+                @if (isLoadingGallery)
+                {
+                    <div class="text-center p-4" role="status" data-testid="scene-gallery-loading">
+                        <div class="spinner-border text-primary" aria-hidden="true"></div>
+                        <span class="visually-hidden">@Localize["Scene_LoadingScene"]</span>
                     </div>
+                }
+                else if (galleryImages.Count == 0)
+                {
+                    <p class="practice-text" data-testid="scene-gallery-empty">@Localize["Scene_GalleryEmpty"]</p>
                 }
                 else
                 {
-                    <p class="text-secondary-ss ss-body2">@Localize["Scene_SubmitDescription"]</p>
-                }
-            </div>
-        </div>
-    </div>
-
-    @* Sticky input bar — always anchored to bottom of viewport *@
-    <div class="activity-input-bar">
-        <form @onsubmit="SubmitDescription" @onsubmit:preventDefault class="d-flex gap-2 align-items-center">
-            <input type="text" class="form-control form-control-ss flex-grow-1"
-                   @bind="userInput"
-                   placeholder='@Localize["Scene_DescribeWhatYouSee"]' />
-            <button type="button" class="btn btn-ss-secondary btn-sm" @onclick="LoadNewScene" title='@Localize["Scene_LoadingScene"]'>
-                <i class="bi bi-arrow-clockwise"></i>
-            </button>
-            <button type="submit" class="btn btn-ss-primary"
-                    disabled="@isGrading" title='@Localize["Writing_Grade"]' aria-label='@Localize["Writing_Grade"]'>
-                @if (isGrading)
-                {
-                    <span class="spinner-border spinner-border-sm"></span>
-                }
-                else
-                {
-                    <i class="bi bi-send"></i>
-                }
-            </button>
-        </form>
-    </div>
-}
-else
-{
-    <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss">@Localize["Scene_NoSceneImages"]</p>
-        <button class="btn btn-ss-primary mt-2" @onclick="OpenGallery"><i class="bi bi-images me-1"></i> @Localize["Scene_BrowseGallery"]</button>
-        <button class="btn btn-ss-secondary mt-2 ms-2" @onclick="GoBack">@Localize["Common_GoBack"]</button>
-    </div>
-}
-
-</div> @* end activity-page-wrapper *@
-
-@* ─── Image Gallery Overlay ─── *@
-@if (showGallery)
-{
-    <div class="scene-gallery-backdrop" @onclick="CloseGallery"></div>
-    <div class="scene-gallery-overlay">
-        @* Header *@
-        <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
-            <h2 class="ss-title2 mb-0">@Localize["Scene_ImageGallery"]</h2>
-            <div class="d-flex gap-1">
-                @if (isSelecting)
-                {
-                    <button class="btn btn-sm btn-ss-danger" @onclick="DeleteSelectedImages"
-                            disabled="@(!selectedImageIds.Any())">
-                        <i class="bi bi-trash me-1"></i> @string.Format(Localize["Scene_Delete"], selectedImageIds.Count)
-                    </button>
-                }
-                <button class="btn btn-sm btn-icon text-secondary-ss" @onclick="ToggleSelectMode" title='@Localize["NativeScene_SelectMultiple"]' aria-label='@Localize["NativeScene_SelectMultiple"]'>
-                    <i class="bi bi-check2-square" style="font-size: 1.25rem;"></i>
-                </button>
-                <button class="btn btn-sm btn-icon text-secondary-ss" @onclick="CloseGallery" title='@Localize["Common_Cancel"]'>
-                    <i class="bi bi-x-lg" style="font-size: 1.25rem;"></i>
-                </button>
-            </div>
-        </div>
-
-        @* Add image bar *@
-        <div class="d-flex gap-2 p-3 border-bottom">
-            <input type="url" class="form-control form-control-ss flex-grow-1"
-                   @bind="newImageUrl" placeholder='@Localize["Scene_PasteImageURL"]' />
-            <button class="btn btn-ss-primary" @onclick="AddImage"
-                    disabled="@string.IsNullOrWhiteSpace(newImageUrl)">
-                <i class="bi bi-plus-lg me-1"></i> @Localize["Scene_AddImage"]
-            </button>
-        </div>
-
-        @* Image grid *@
-        <div class="scene-gallery-grid p-3">
-            @if (isLoadingGallery)
-            {
-                <div class="text-center p-4">
-                    <div class="spinner-border text-primary" role="status"></div>
-                </div>
-            }
-            else if (!galleryImages.Any())
-            {
-                <div class="text-center p-4">
-                    <p class="text-secondary-ss ss-body2">@Localize["Scene_GalleryEmpty"]</p>
-                </div>
-            }
-            else
-            {
-                @foreach (var img in galleryImages)
-                {
-                    var isActive = img.Url == imageUrl;
-                    var isChecked = selectedImageIds.Contains(img.Id);
-                    var src = gallerySources.GetValueOrDefault(img.Id);
-                    <div class="scene-gallery-item @(isActive ? "active" : "") @(isChecked ? "selected" : "")"
-                         @onclick="() => OnGalleryItemClick(img)">
-                        @if (src is not null)
+                    <div class="scene-gallery-grid" data-testid="scene-gallery-grid">
+                        @foreach (var (img, at) in galleryImages.Select((img, at) => (img, at)))
                         {
-                            <img src="@src" alt="@(img.Description ?? Localize["NativeScene_SceneImage"])" loading="lazy" />
-                        }
-                        else
-                        {
-                            <i class="bi bi-image text-secondary-ss" role="img" aria-label="@(img.Description ?? Localize["NativeScene_SceneImage"])" style="font-size: 2rem;"></i>
-                        }
-                        @if (isActive)
-                        {
-                            <span class="scene-gallery-active-badge">@Localize["Scene_Current"]</span>
-                        }
-                        @if (isSelecting)
-                        {
-                            <div class="scene-gallery-checkbox">
-                                <i class="bi @(isChecked ? "bi-check-circle-fill text-primary" : "bi-circle")"
-                                   style="font-size: 1.25rem;"></i>
-                            </div>
+                            @Tile(img, at + 1)
                         }
                     </div>
                 }
-            }
+            </div>
         </div>
-    </div>
+        @if (GalleryButtons is { } galleryButtons)
+        {
+            <div class="modal-footer">
+                <div class="practice-buttons w-100">@galleryButtons</div>
+            </div>
+        }
+    </CoachDialog>
 }
 
 @code {
@@ -251,12 +177,18 @@ else
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Scene> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
-    private bool isBusy;
+    private enum Phase { Loading, Nothing, Look, Write, Feedback, Summary }
+
+    /// <summary>How often another picture is asked for when the same one comes back.</summary>
+    private const int SamePictureTries = 12;
+
+    private Phase phase;
+    // Each sentence, its feedback and the finish is another turn, so its screen begins anew.
+    private int turn;
     private bool isGrading;
     // The learner the page was opened for. Grades are recorded and words scored only for this
     // owner, and only while it is still the active profile (fail closed).
@@ -270,37 +202,170 @@ else
     private string imageUrl = "";
     // What the page shows for the current image: its link, or this client's way to a stored photo.
     private string? imageSrc;
+    private bool imageFailed;
     private string sceneDescription = "";
     private string userInput = "";
     private string targetLanguage = "Korean";
     private string nativeLanguage = "English";
-    private int expandedSentenceIndex = -1;
-    private List<Sentence> gradedSentences = new();
+    private (string Key, ToastType Kind)? notice;
+    // The line takes the keyboard again after a sentence that could not be graded.
+    private int failures;
+    // The sentences about this picture.
+    private readonly List<WrittenSentence> written = [];
+    /// <summary>The picture chosen for after the finish; null for any other one.</summary>
+    private SceneImage? nextImage;
     private List<VocabularyWord> userVocabulary = new();
 
     // Gallery state
     private bool showGallery;
+    // The gallery is on screen until it has closed, which takes a moment longer than it is shown.
+    private bool galleryOnScreen;
     private bool isLoadingGallery;
     private bool isSelecting;
+    private bool isPasting;
+    private bool isSaving;
     private string newImageUrl = "";
+    private (string Text, ToastType Kind)? galleryNotice;
     private List<SceneImage> galleryImages = new();
     private Dictionary<string, string?> gallerySources = new();
+    private readonly HashSet<string> failedImageIds = [];
     private HashSet<string> selectedImageIds = new();
     private string? currentSceneId;
 
     private IDisposable? _coachScreen;
+    private SceneText? text;
+
+    private SceneText Text => text ??= new(key => Localize[key]);
+    private string Target => Localize.LanguageName(targetLanguage);
+    private string? LanguageTag => ReadingText.PassageLanguageTag(targetLanguage, null);
+    private SentenceFeedbackText Said => Text.Sentence.Feedback(written[^1], Target);
+    private bool CanWrite => imageSrc is not null && !imageFailed;
+    private bool CanAddImage => !isSaving && !string.IsNullOrWhiteSpace(newImageUrl);
+    private string LineFocus => $"{turn}|{failures}";
+
+    // ---- What is on screen ----
 
     /// <summary>What this page shows, for Sam's get_current_screen.</summary>
-    private SentenceStudio.WebUI.Services.CoachScreenDescription DescribeForSam()
+    private CoachScreenDescription DescribeForSam() =>
+        new(CoachScreenDescription.Written(phase == Phase.Feedback ? written[^1] : null, phase == Phase.Write ? userInput : string.Empty),
+            Facts:
+            [
+                CoachScreenDescription.Fact("scene", currentSceneId),
+                CoachScreenDescription.Fact("descriptions", written.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ]);
+
+    private string? FocusTarget => phase switch
     {
-        return new(string.IsNullOrWhiteSpace(userInput) ? [] : [SentenceStudio.WebUI.Services.CoachScreenDescription.Item(SentenceStudio.Contracts.Coach.CoachClientScreenItemKinds.Text, null, userInput, focus: true)],
-            Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("scene", currentSceneId)]);
+        Phase.Nothing => "scene-open-gallery",
+        Phase.Look => "scene-write",
+        Phase.Feedback => "scene-another",
+        Phase.Summary => "scene-finish-title",
+        _ => null,
+    };
+
+    private RenderFragment NoticeView => @<ActivityNotice Id="scene-notice" Text="@(notice is { } shown ? Localize[shown.Key] : null)" Kind="@(notice?.Kind ?? ToastType.Error)" />;
+
+    /// <summary>The picture, whole, no larger than the room it is given.</summary>
+    private RenderFragment Picture(string? cssClass) => __builder =>
+    {
+        if (CanWrite)
+        {
+            var source = imageSrc;
+            <img src="@source" @key="source" alt="@Text["Scene_PictureToDescribe"]" class="scene-picture @cssClass" id="scene-picture" data-testid="scene-picture" @onerror="() => PictureFailed(source)" />
+        }
+        else
+        {
+            <ActivityNotice Id="scene-picture-failed" Text="@Localize["NativeScene_ImageFailed"]" Kind="ToastType.Warning" />
+        }
+    };
+
+    private void PictureFailed(string? source)
+    {
+        // A picture that was replaced meanwhile says nothing about this one.
+        if (source == imageSrc)
+            imageFailed = true;
     }
 
-    protected override async Task OnInitializedAsync()
+    private RenderFragment? Buttons => phase switch
     {
-        _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
+        Phase.Nothing => @<text>
+            <StepButton Id="scene-back" Title="@Localize["Common_GoBack"]" OnClick="GoBack" />
+            <StepButton Id="scene-open-gallery" Title="@Text["Scene_YourPictures"]" IsMain="true" OnClick="OpenGallery" />
+        </text>,
+        Phase.Look => @<text>
+            <StepButton Id="scene-open-gallery" Title="@Text["Scene_YourPictures"]" OnClick="OpenGallery" />
+            <StepButton Id="scene-new" Title="@Text["Scene_AnotherPicture"]" OnClick="AnotherPicture" />
+            <StepButton Id="scene-write" Title="@Text["Scene_WriteASentence"]" IsMain="true" IsOff="!CanWrite" OnClick="Write" />
+        </text>,
+        Phase.Write when isGrading => CheckButtonView,
+        Phase.Write => @<text>
+            <StepButton Id="scene-look" Title="@Text["Scene_LookCloser"]" OnClick="LookCloser" />
+            @CheckButtonView
+        </text>,
+        Phase.Feedback => @<text>
+            <StepButton Id="scene-finish" Title="@Text["Cloze_Finish"]" OnClick="@(() => Finish(null))" />
+            <StepButton Id="scene-another" Title="@Text["Sentence_WriteAnother"]" IsMain="true" OnClick="Write" />
+        </text>,
+        Phase.Summary => @<text>
+            <StepButton Id="scene-done" Title="@Text["Cloze_Finish"]" OnClick="GoBack" />
+            <StepButton Id="scene-next" Title="@Text["Scene_NextPicture"]" IsMain="true" OnClick="NextPicture" />
+        </text>,
+        _ => null,
+    };
+
+    private RenderFragment CheckButtonView => @<CheckButton Form="scene-form" Id="scene-check" Draft="@userInput" IsBusy="isGrading" Title="@Text[isGrading ? "DailyReview_Grading" : "DailyReview_Check"]" />;
+
+    /// <summary>A picture to choose. Its name is its number: what is in it is the answer.</summary>
+    private RenderFragment Tile(SceneImage img, int number) => __builder =>
+    {
+        var isCurrent = img.Id == currentSceneId;
+        var isChecked = selectedImageIds.Contains(img.Id);
+        var name = Text.Sentence.Format("Scene_PictureNumber", number);
+        <button type="button" @key="img.Id" id="@($"scene-picture-{img.Id}")" data-testid="@($"scene-gallery-item-{number}")" class="scene-gallery-item @((isSelecting ? isChecked : isCurrent) ? "active" : null)"
+                aria-label="@(isCurrent ? $"{name}, {Text["Scene_Now"]}" : name)" aria-pressed="@(isSelecting ? isChecked ? "true" : "false" : null)" @onclick="() => OnGalleryItemClick(img)">
+            @if (gallerySources.GetValueOrDefault(img.Id) is { } source && !failedImageIds.Contains(img.Id))
+            {
+                <img src="@source" alt="" loading="lazy" @onerror="() => failedImageIds.Add(img.Id)" />
+            }
+            else
+            {
+                <i class="bi bi-image scene-gallery-none" aria-hidden="true"></i>
+            }
+            @if (isCurrent)
+            {
+                <span class="scene-gallery-now" aria-hidden="true">@Text["Scene_Now"]</span>
+            }
+            @if (isSelecting)
+            {
+                <i class="bi @(isChecked ? "bi-check-circle-fill" : "bi-circle") scene-gallery-check" aria-hidden="true"></i>
+            }
+        </button>
+    };
+
+    private RenderFragment? GalleryButtons => isSelecting
+        ? @<StepButton Id="scene-gallery-delete" Title="@string.Format(Localize["Scene_Delete"], selectedImageIds.Count)" CssClass="btn-ss-danger" IsOff="selectedImageIds.Count == 0" IsBusy="isSaving" OnClick="DeleteSelectedImages" />
+        : isPasting ? null
+        : @<StepButton Id="scene-gallery-paste" Title="@Text["Scene_PasteLink"]" IsMain="true" IsOff="isSaving" OnClick="@(() => isPasting = true)" />;
+
+    // ---- Opening ----
+
+    protected override void OnInitialized()
+    {
+        _coachScreen = CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+    }
+
+    // Opened in the live page only: a prerender would choose another picture and start the time twice.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await OpenAsync();
+        StateHasChanged();
+    }
+
+    private async Task OpenAsync()
+    {
         Logger.LogInformation("Scene initialized — planItemId={PlanItemId}, resourceId={ResourceId}, skillId={SkillId}",
             PlanItemId ?? "(none)", ResourceIdParam ?? "(none)", SkillIdParam ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("SceneDescription", PlanItemId, ResourceIdParam, SkillIdParam);
@@ -311,6 +376,8 @@ else
         if (string.IsNullOrWhiteSpace(_owner))
         {
             Logger.LogWarning("Activity {ActivityName} opened without an active profile; nothing is loaded.", nameof(Scene));
+            notice = ("Vocabulary_NoActiveProfile", ToastType.Error);
+            phase = Phase.Nothing;
             Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
             return;
         }
@@ -340,46 +407,83 @@ else
         await LoadNewScene();
     }
 
+    /// <summary>Shows a random picture, or the one there is when it is the only one.</summary>
     private async Task LoadNewScene()
     {
-        if (!OwnerStillActive())
-        {
-            Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
-            return;
-        }
-
-        isBusy = true;
+        notice = null;
         try
         {
+            if (!OwnerStillActive())
+            {
+                notice = ("Vocabulary_NoActiveProfile", ToastType.Error);
+                return;
+            }
+            var before = currentSceneId;
             var scene = await SceneSvc.GetRandomAsync();
-            if (scene is not null)
-            {
-                // A grade in flight belongs to the scene it was written for.
-                _generation++;
-                imageUrl = scene.Url ?? "";
-                imageSrc = await SourceAsync(scene);
-                sceneDescription = scene.Description ?? "";
-                currentSceneId = scene.Id;
-            }
+            // "Another picture" that brings the same one looks like a button that does nothing.
+            for (var again = 0; again < SamePictureTries && scene is not null && scene.Id == before; again++)
+                scene = await SceneSvc.GetRandomAsync();
+            if (scene is null)
+                notice = ("NativeScene_NoImagesFound", ToastType.Warning);
+            else if (scene.Id == before)
+                notice = ("Scene_OnlyPicture", ToastType.Info);
             else
-            {
-                Toast.ShowWarning(Localize["NativeScene_NoImagesFound"]);
-            }
+                await ShowPictureAsync(scene);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to load scene");
-            Toast.ShowError(Localize["NativeScene_LoadFailed"]);
+            notice = ("NativeScene_LoadFailed", ToastType.Error);
         }
         finally
         {
-            isBusy = false;
+            phase = imageUrl.Length > 0 ? Phase.Look : Phase.Nothing;
         }
+    }
+
+    private async Task ShowPictureAsync(SceneImage scene)
+    {
+        // A grade in flight belongs to the picture it was written for.
+        _generation++;
+        var source = await SourceAsync(scene);
+        imageUrl = scene.Url ?? "";
+        imageSrc = source;
+        imageFailed = false;
+        sceneDescription = scene.Description ?? "";
+        currentSceneId = scene.Id;
+    }
+
+    // ---- Writing ----
+
+    /// <summary>From the picture, or the feedback, to the line.</summary>
+    private void Write()
+    {
+        if (phase != Phase.Feedback && (phase != Phase.Look || !CanWrite))
+            return;
+        notice = null;
+        turn++;
+        phase = Phase.Write;
+    }
+
+    /// <summary>From the line back to the whole picture. What is typed stays.</summary>
+    private void LookCloser()
+    {
+        if (phase != Phase.Write || isGrading)
+            return;
+        notice = null;
+        phase = Phase.Look;
+    }
+
+    private void ChangeDraft(string? typed)
+    {
+        // The grade is of what was submitted, and what is typed after it is not the next sentence.
+        if (phase == Phase.Write && !isGrading)
+            userInput = typed ?? string.Empty;
     }
 
     private async Task SubmitDescription()
     {
-        if (string.IsNullOrWhiteSpace(userInput) || isGrading) return;
+        if (phase != Phase.Write || string.IsNullOrWhiteSpace(userInput) || isGrading) return;
 
         var owner = _owner;
         if (!OwnerStillActive())
@@ -390,93 +494,144 @@ else
         }
 
         var input = userInput.Trim();
-        var scene = sceneDescription;
         var generation = _generation;
-        userInput = "";
         isGrading = true;
+        notice = null;
         StateHasChanged();
 
         try
         {
-            GradeResponse grade;
+            GradeResponse? grade = null;
             try
             {
-                grade = await TeacherSvc.GradeDescription(input, scene, targetLanguage, nativeLanguage);
+                grade = await TeacherSvc.GradeDescription(input, sceneDescription, targetLanguage, nativeLanguage);
             }
             catch (Exception ex)
             {
-                // No grade: nothing is shown as a score and nothing is recorded.
                 Logger.LogError(ex, "Error grading description");
-                if (!IsSuperseded(generation, owner))
-                    Toast.ShowError(Localize["NativeScene_GradeFailed"]);
-                return;
             }
 
-            // Leaving the page, another scene, or a profile change while the grade was in
-            // flight supersedes it: the late result is not shown and nothing is recorded.
+            // Leaving the page or a profile change while the grade was in flight supersedes it:
+            // the late result is not shown and nothing is recorded.
             if (IsSuperseded(generation, owner))
             {
                 Logger.LogInformation("Describe a Scene grade discarded: superseded while it was in flight.");
                 return;
             }
 
-            var sentence = new Sentence
+            // No grade: nothing is shown as a score and nothing is recorded. The sentence stays on the line.
+            if (grade is null)
             {
-                Answer = input,
-                Accuracy = grade.Accuracy,
-                AccuracyExplanation = grade.AccuracyExplanation,
-                Fluency = grade.Fluency,
-                FluencyExplanation = grade.FluencyExplanation,
-                RecommendedSentence = grade.GrammarNotes?.RecommendedTranslation ?? grade.RecommendedTranslation,
-                GrammarNotes = grade.GrammarNotes?.Explanation
-            };
-            gradedSentences.Insert(0, sentence);
-
-            var saveFailed = false;
-            var saved = await ActivityRepo.SaveAsync(new UserActivity
-            {
-                Activity = SentenceStudio.Shared.Models.Activity.SceneDescription.ToString(),
-                Input = input,
-                Accuracy = grade.Accuracy,
-                Fluency = grade.Fluency,
-                UserProfileId = owner,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            });
-            if (saved < 0)
-            {
-                Logger.LogError("Describe a Scene could not save its UserActivity row.");
-                saveFailed = true;
+                notice = ("NativeScene_GradeFailed", ToastType.Error);
+                failures++;
+                return;
             }
 
-            // Record vocabulary progress via shared extraction pipeline, for the owner's words only.
-            if (userVocabulary.Count > 0 && OwnerStillActive())
-            {
-                try
-                {
-                    await ProgressService.ExtractAndScoreVocabularyAsync(
-                        grade.VocabularyAnalysis, userVocabulary, owner,
-                        activity: "SceneDescription", difficultyWeight: 1.5f);
-                    CacheService.InvalidateVocabSummary();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError(ex, "Describe a Scene could not score vocabulary for a grade.");
-                    saveFailed = true;
-                }
-            }
-
-            var labelKey = grade.Accuracy >= 80 ? "NativeScene_GradeExcellent"
-                : grade.Accuracy >= 50 ? "NativeScene_GradeGood"
-                : "NativeScene_GradeKeepPracticing";
-            Toast.ShowSuccess(Localize.Get(labelKey, (int)grade.Accuracy));
-            if (saveFailed)
-                Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
+            var saved = await RecordAsync(owner, input, grade);
+            written.Add(WrittenSentence.Of(input, grade, ofPicture: true));
+            notice = saved ? null : ("NativeCommon_SaveFailed", ToastType.Error);
+            userInput = "";
+            turn++;
+            phase = Phase.Feedback;
         }
         finally
         {
             isGrading = false;
         }
+    }
+
+    /// <summary>Writes the owner's activity row and scores the owner's words. False, logged, when any of it failed.</summary>
+    private async Task<bool> RecordAsync(string owner, string input, GradeResponse grade)
+    {
+        var saved = true;
+        try
+        {
+            if (await ActivityRepo.SaveAsync(new UserActivity
+                {
+                    Activity = SentenceStudio.Shared.Models.Activity.SceneDescription.ToString(),
+                    Input = input,
+                    Accuracy = grade.Accuracy,
+                    Fluency = grade.Fluency,
+                    UserProfileId = owner,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                }) < 0)
+            {
+                Logger.LogError("Describe a Scene could not save its UserActivity row.");
+                saved = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Describe a Scene could not save its UserActivity row.");
+            saved = false;
+        }
+
+        // Record vocabulary progress via shared extraction pipeline, for the owner's words only.
+        if (userVocabulary.Count > 0 && OwnerStillActive())
+        {
+            try
+            {
+                await ProgressService.ExtractAndScoreVocabularyAsync(
+                    grade.VocabularyAnalysis, userVocabulary, owner,
+                    activity: "SceneDescription", difficultyWeight: 1.5f);
+                CacheService.InvalidateVocabSummary();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Describe a Scene could not score vocabulary for a grade.");
+                saved = false;
+            }
+        }
+        return saved;
+    }
+
+    // ---- Going on ----
+
+    /// <summary>The finish: every sentence about this picture.</summary>
+    private void Finish(SceneImage? next)
+    {
+        if (written.Count == 0 || isGrading || phase == Phase.Summary)
+            return;
+        nextImage = next;
+        notice = null;
+        turn++;
+        phase = Phase.Summary;
+    }
+
+    /// <summary>After sentences were written it goes through the finish first, so nothing written disappears unseen.</summary>
+    private async Task AnotherPicture()
+    {
+        if (phase != Phase.Look)
+            return;
+        if (written.Count > 0)
+            Finish(null);
+        else
+            await LoadNewScene();
+    }
+
+    private async Task NextPicture()
+    {
+        if (phase != Phase.Summary)
+            return;
+        var next = nextImage;
+        StartPicture();
+        if (next is null)
+        {
+            phase = Phase.Loading;
+            await LoadNewScene();
+            return;
+        }
+        await ShowPictureAsync(next);
+        phase = Phase.Look;
+    }
+
+    private void StartPicture()
+    {
+        turn++;
+        written.Clear();
+        nextImage = null;
+        notice = null;
     }
 
     private bool OwnerStillActive() =>
@@ -487,127 +642,179 @@ else
         _leaving || generation != _generation
         || !string.Equals(owner, _owner, StringComparison.Ordinal) || !OwnerStillActive();
 
-    private void ToggleExpand(int index)
-    {
-        expandedSentenceIndex = expandedSentenceIndex == index ? -1 : index;
-    }
-
-    // ─── Gallery methods ───
+    // ---- The learner's pictures ----
 
     private async Task OpenGallery()
     {
-        showGallery = true;
+        if (phase is not (Phase.Look or Phase.Nothing) || showGallery || !OwnerStillActive())
+            return;
+        showGallery = galleryOnScreen = true;
         isLoadingGallery = true;
         isSelecting = false;
+        isPasting = false;
+        galleryNotice = null;
         selectedImageIds.Clear();
         StateHasChanged();
 
+        await ReloadGalleryAsync();
+        isLoadingGallery = false;
+    }
+
+    /// <summary>Lists the pictures again. A failure says so and leaves the ones that were listed.</summary>
+    private async Task ReloadGalleryAsync()
+    {
         try
         {
             galleryImages = await SceneSvc.ListAsync() ?? new();
+            failedImageIds.Clear();
             await LoadGallerySourcesAsync();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to load gallery images");
-            Toast.ShowError(Localize["NativeScene_GalleryLoadFailed"]);
-        }
-        finally
-        {
-            isLoadingGallery = false;
+            galleryNotice = (Localize["NativeScene_GalleryLoadFailed"], ToastType.Error);
         }
     }
 
     private void CloseGallery()
     {
+        if (!showGallery)
+            return;
         showGallery = false;
         isSelecting = false;
+        isPasting = false;
         selectedImageIds.Clear();
         newImageUrl = "";
+        if (imageUrl.Length > 0 || phase == Phase.Summary)
+            return;
+        // The picture they are about was deleted: what is left is to look back on the sentences.
+        if (written.Count > 0)
+            Finish(null);
+        else
+            phase = Phase.Nothing;
+    }
+
+    /// <summary>It has gone from the screen, by its button or by Escape.</summary>
+    private void GalleryClosed()
+    {
+        CloseGallery();
+        galleryOnScreen = false;
     }
 
     private void ToggleSelectMode()
     {
         isSelecting = !isSelecting;
+        isPasting = false;
+        galleryNotice = null;
         if (!isSelecting)
             selectedImageIds.Clear();
     }
 
     private async Task OnGalleryItemClick(SceneImage img)
     {
+        if (!showGallery || isSaving)
+            return;
         if (isSelecting)
         {
             if (!selectedImageIds.Add(img.Id))
                 selectedImageIds.Remove(img.Id);
+            return;
         }
-        else
+        if (img.Id != currentSceneId)
         {
-            _generation++;
-            imageUrl = img.Url ?? "";
-            imageSrc = gallerySources.GetValueOrDefault(img.Id);
-            sceneDescription = img.Description ?? "";
-            currentSceneId = img.Id;
-            gradedSentences.Clear();
-            expandedSentenceIndex = -1;
-            CloseGallery();
+            if (written.Count > 0)
+            {
+                Finish(img);
+            }
+            else
+            {
+                StartPicture();
+                await ShowPictureAsync(img);
+                phase = Phase.Look;
+            }
         }
+        CloseGallery();
     }
 
     private async Task AddImage()
     {
-        if (string.IsNullOrWhiteSpace(newImageUrl)) return;
+        if (!CanAddImage) return;
 
         var url = newImageUrl.Trim();
-        newImageUrl = "";
+        // Anything else would be kept as a picture that never shows.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var link) || link.Scheme != Uri.UriSchemeHttps)
+        {
+            galleryNotice = (Localize["NativeScene_InvalidUrl"], ToastType.Error);
+            return;
+        }
 
+        isSaving = true;
+        galleryNotice = null;
         try
         {
-            var sceneImage = new SceneImage { Url = url };
-            await SceneSvc.SaveAsync(sceneImage);
-            galleryImages = await SceneSvc.ListAsync() ?? new();
-            await LoadGallerySourcesAsync();
-            Toast.ShowSuccess(Localize["NativeScene_ImageAdded"]);
+            // The store answers -1, with the cause logged, when nothing was saved.
+            if (await SceneSvc.SaveAsync(new SceneImage { Url = url }) < 0)
+            {
+                galleryNotice = (Localize["NativeScene_ImageSaveFailed"], ToastType.Error);
+                return;
+            }
+            newImageUrl = "";
+            isPasting = false;
+            galleryNotice = (Localize["NativeScene_ImageAdded"], ToastType.Success);
+            await ReloadGalleryAsync();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to add image");
-            Toast.ShowError(Localize["NativeScene_ImageSaveFailed"]);
+            galleryNotice = (Localize["NativeScene_ImageSaveFailed"], ToastType.Error);
+        }
+        finally
+        {
+            isSaving = false;
         }
     }
 
     private async Task DeleteSelectedImages()
     {
-        if (!selectedImageIds.Any()) return;
+        if (!isSelecting || selectedImageIds.Count == 0 || isSaving) return;
 
         var toDelete = galleryImages.Where(i => selectedImageIds.Contains(i.Id)).ToList();
+        var deleted = 0;
+        isSaving = true;
+        galleryNotice = null;
+        StateHasChanged();
         try
         {
             foreach (var img in toDelete)
             {
-                await SceneSvc.DeleteAsync(img);
+                // The store answers -1, with the cause logged, when it could not.
+                if (await SceneSvc.DeleteAsync(img) < 0)
+                    continue;
+                deleted++;
+                if (img.Id == currentSceneId)
+                    ForgetPicture();
             }
-
-            galleryImages = await SceneSvc.ListAsync() ?? new();
-            await LoadGallerySourcesAsync();
-            selectedImageIds.Clear();
-            isSelecting = false;
-
-            // If we deleted the current image, clear the scene
-            if (toDelete.Any(i => i.Url == imageUrl))
-            {
-                _generation++;
-                imageUrl = "";
-                imageSrc = null;
-                sceneDescription = "";
-            }
-
-            Toast.ShowSuccess(Localize.Get("NativeScene_Deleted", toDelete.Count));
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to delete images");
-            Toast.ShowError(Localize["NativeScene_DeleteFailed"]);
         }
+        galleryNotice = deleted == toDelete.Count ? (Localize.Get("NativeScene_Deleted", deleted), ToastType.Success)
+            : (Localize["NativeScene_DeleteFailed"], ToastType.Error);
+        selectedImageIds.Clear();
+        isSelecting = false;
+        await ReloadGalleryAsync();
+        isSaving = false;
+    }
+
+    private void ForgetPicture()
+    {
+        _generation++;
+        imageUrl = "";
+        imageSrc = null;
+        imageFailed = false;
+        sceneDescription = "";
+        currentSceneId = null;
     }
 
     /// <summary>The image's <c>src</c> on this client; a client without its own way shows links only.</summary>

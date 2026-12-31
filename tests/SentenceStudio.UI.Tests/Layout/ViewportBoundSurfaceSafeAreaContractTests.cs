@@ -31,8 +31,6 @@ public class ViewportBoundSurfaceSafeAreaContractTests
         {
             [".toast-container-ss"] = FixedSurfaceDisposition.OwnsInsets,
             [".reading-page__side"] = FixedSurfaceDisposition.OwnsInsets,
-            [".scene-gallery-backdrop"] = FixedSurfaceDisposition.EdgeToEdgeBackdrop,
-            [".scene-gallery-overlay"] = FixedSurfaceDisposition.OwnsInsets,
             [".sync-overlay"] = FixedSurfaceDisposition.OwnsInsets,
             [".ref-menu-backdrop"] = FixedSurfaceDisposition.EdgeToEdgeBackdrop,
             [".shared-ingest-toast"] = FixedSurfaceDisposition.OwnsInsets,
@@ -52,8 +50,6 @@ public class ViewportBoundSurfaceSafeAreaContractTests
             [".toast-container-ss"] = [SafeAreaEdge.Bottom, SafeAreaEdge.Right],
             // Reading's word sheet on a narrow screen, across the bottom edge.
             [".reading-page__side"] = [SafeAreaEdge.Left, SafeAreaEdge.Right, SafeAreaEdge.Bottom],
-            [".scene-gallery-overlay"] =
-                [SafeAreaEdge.Top, SafeAreaEdge.Right, SafeAreaEdge.Bottom, SafeAreaEdge.Left],
             [".sync-overlay"] =
                 [SafeAreaEdge.Top, SafeAreaEdge.Right, SafeAreaEdge.Bottom, SafeAreaEdge.Left],
             [".shared-ingest-toast"] =
@@ -98,23 +94,11 @@ public class ViewportBoundSurfaceSafeAreaContractTests
     }
 
     [Fact]
-    public void Scene_gallery_keeps_the_backdrop_edge_to_edge_and_insets_the_interactive_surface()
+    public void Scene_gallery_uses_the_standard_inset_owning_dialog()
     {
-        var backdrop = CssBlock(".scene-gallery-backdrop");
-        backdrop.Should().Contain("inset: 0");
-        backdrop.Should().NotContain("safe-area-inset");
-
-        var overlay = CssBlock(".scene-gallery-overlay");
-        overlay.Should().Contain(
-            "padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)");
-
-        var backdropMarkup = Scene.IndexOf(
-            "<div class=\"scene-gallery-backdrop\"", StringComparison.Ordinal);
-        var overlayMarkup = Scene.IndexOf(
-            "<div class=\"scene-gallery-overlay\">", StringComparison.Ordinal);
-        backdropMarkup.Should().BeGreaterThanOrEqualTo(0);
-        overlayMarkup.Should().BeGreaterThan(backdropMarkup,
-            "the edge-to-edge scrim and inset-owning gallery surface must remain separate siblings");
+        Scene.Should().Contain("<CoachDialog Id=\"scene-gallery\"");
+        Scene.Should().NotContain("coach-modal", "the standard dialog pads its content inside the safe area");
+        Css.Should().NotContain(".scene-gallery-backdrop");
     }
 
     [Fact]
@@ -367,7 +351,6 @@ public class ViewportBoundSurfaceSafeAreaContractTests
             .Where(item => item.Value == FixedSurfaceDisposition.EdgeToEdgeBackdrop)
             .Select(item => item.Key)
             .Should().BeEquivalentTo(
-                ".scene-gallery-backdrop",
                 ".ref-menu-backdrop",
                 ".sam-backdrop");
 

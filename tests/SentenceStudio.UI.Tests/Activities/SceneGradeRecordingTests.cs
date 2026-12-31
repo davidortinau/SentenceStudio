@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
-using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebUI.Services;
 using ScenePage = SentenceStudio.WebUI.Pages.Scene;
@@ -29,49 +28,36 @@ public sealed class SceneGradeRecordingTests
         }).ToList()
     };
 
-    [Fact]
-    public async Task Grade_AiFails_ShowsGradeFailedAndRecordsNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Grade_AiFailsOrReturnsNoGrade_ShowsGradeFailedAndRecordsNothing(bool fails)
     {
-        await using var fixture = await CreateFixtureAsync();
-        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => throw new HttpRequestException("AI unavailable");
-        await SetInputAsync(fixture, page, "바다가 보여요");
+        await using var scene = await OpenAsync();
+        scene.Fixture.Ai.Respond = _ => fails ? throw new HttpRequestException("AI unavailable") : null;
 
-        await fixture.Renderer.InvokeAsync(page, "SubmitDescription");
+        await scene.WriteAsync("바다가 보여요");
 
-        fixture.Toasts.Should().Contain(t => t.Text == GradeFailed && t.Type == ToastType.Error);
-        Members.Get<List<Sentence>>(page, "gradedSentences").Should().BeEmpty("a failed grade is not a 0% card");
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty("a failed grade is not a 0% activity row");
-        (await fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Grade_AiReturnsNoGrade_ShowsGradeFailedAndRecordsNothing()
-    {
-        await using var fixture = await CreateFixtureAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => null;
-        await SetInputAsync(fixture, page, "하늘이 파래요");
-
-        await fixture.Renderer.InvokeAsync(page, "SubmitDescription");
-
-        fixture.Toasts.Should().Contain(t => t.Text == GradeFailed && t.Type == ToastType.Error);
-        Members.Get<List<Sentence>>(page, "gradedSentences").Should().BeEmpty();
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
+        scene.Text().Should().Contain(GradeFailed);
+        scene.Line().Should().Be("바다가 보여요");
+        scene.Has("feedback").Should().BeFalse("a failed grade is not a 0% result");
+        (await scene.Fixture.RowsAsync<UserActivity>()).Should().BeEmpty("a failed grade is not a 0% activity row");
+        (await scene.Fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty();
     }
 
     [Fact]
     public async Task Grade_RecordsTheOwnersActivityAndScoresOnlyTheOwnersWords()
     {
-        await using var fixture = await CreateFixtureAsync();
-        var (_, ownerWords) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
-        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerB, ("하늘", "sky"));
-        var page = await OpenAsync(fixture);
+        List<VocabularyWord> ownerWords = [];
+        await using var scene = await OpenAsync(async fixture =>
+        {
+            (_, ownerWords) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+            await fixture.SeedResourceAsync(ActivityPageFixture.OwnerB, ("하늘", "sky"));
+        });
+        var fixture = scene.Fixture;
         fixture.Ai.Respond = _ => Grade(85, "바다", "하늘");
-        await SetInputAsync(fixture, page, "바다와 하늘이 보여요");
 
-        await fixture.Renderer.InvokeAsync(page, "SubmitDescription");
+        await scene.WriteAsync("바다와 하늘이 보여요");
 
         var activity = (await fixture.RowsAsync<UserActivity>()).Should().ContainSingle().Subject;
         activity.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
@@ -81,71 +67,66 @@ public sealed class SceneGradeRecordingTests
             "another learner's word is never scored, even when the AI names it").Subject;
         progress.UserId.Should().Be(ActivityPageFixture.OwnerA);
         progress.VocabularyWordId.Should().Be(ownerWords[0].Id);
-        fixture.Toasts.Should().Contain(t => t.Text == "Excellent - Accuracy: 85%" && t.Type == ToastType.Success);
+        scene.Has("notice").Should().BeFalse("everything was saved");
     }
 
     [Fact]
     public async Task Grade_ProfileChangesWhileGrading_RecordsNothingForEitherLearner()
     {
-        await using var fixture = await CreateFixtureAsync();
-        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => Grade(90, "바다");
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "바다가 넓어요");
+        await using var scene = await OpenAsync(fixture => fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea")));
+        scene.Fixture.Ai.Respond = _ => Grade(90, "바다");
+        scene.Fixture.Ai.Hold();
+        await scene.TypeAsync("바다가 넓어요");
 
-        var grading = fixture.Renderer.InvokeAsync(page, "SubmitDescription");
-        await fixture.Ai.Started;
-        fixture.Preferences.ActiveId = ActivityPageFixture.OwnerB;
-        fixture.Ai.Release();
+        var grading = scene.SubmitAsync();
+        await scene.Fixture.Ai.Started;
+        scene.Fixture.Preferences.ActiveId = ActivityPageFixture.OwnerB;
+        scene.Fixture.Ai.Release();
         await grading;
 
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
-        (await fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty(
+        (await scene.Fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
+        (await scene.Fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty(
             "the first learner's words are never scored for the learner who is active when the grade lands");
-        Members.Get<List<Sentence>>(page, "gradedSentences").Should().BeEmpty();
+        scene.Has("feedback").Should().BeFalse();
     }
 
     [Fact]
-    public async Task Grade_SceneChangesWhileGrading_TheLateGradeLandsNowhere()
+    public async Task Grade_InFlight_KeepsItsPicture()
     {
-        await using var fixture = await CreateFixtureAsync();
-        var page = await OpenAsync(fixture);
-        var other = new SceneImage { Url = "https://example.invalid/other.jpg", Description = "a park", UserProfileId = ActivityPageFixture.OwnerA };
-        fixture.Ai.Respond = _ => Grade(75);
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "해변이에요");
+        await using var scene = await OpenAsync();
+        scene.Fixture.Ai.Respond = _ => Grade(75);
+        scene.Fixture.Ai.Hold();
+        await scene.TypeAsync("해변이에요");
 
-        var grading = fixture.Renderer.InvokeAsync(page, "SubmitDescription");
-        await fixture.Ai.Started;
-        await fixture.Renderer.InvokeAsync(page, "OnGalleryItemClick", other);
-        fixture.Ai.Release();
+        var grading = scene.SubmitAsync();
+        await scene.Fixture.Ai.Started;
+        foreach (var way in new[] { "LookCloser", "AnotherPicture", "OpenGallery", "NextPicture" })
+            await scene.Fixture.Renderer.InvokeAsync(scene.Component, way);
+        scene.Has("input").Should().BeTrue("the picture cannot change while a sentence about it is graded");
+        scene.Has("look").Should().BeFalse();
+        scene.Fixture.Ai.Release();
         await grading;
 
-        Members.Get<string>(page, "imageUrl").Should().Be(other.Url);
-        Members.Get<List<Sentence>>(page, "gradedSentences").Should().BeEmpty(
-            "a description of the beach is not a result for the park");
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
+        scene.Has("feedback").Should().BeTrue();
+        (await scene.Fixture.RowsAsync<UserActivity>()).Should().ContainSingle();
     }
 
     [Fact]
     public async Task Grade_InFlightWhenTheLearnerLeaves_RecordsNothing()
     {
-        await using var fixture = await CreateFixtureAsync();
-        var page = await OpenAsync(fixture);
-        fixture.Ai.Respond = _ => Grade(95);
-        fixture.Ai.Hold();
-        await SetInputAsync(fixture, page, "떠나기 전에");
+        await using var scene = await OpenAsync();
+        scene.Fixture.Ai.Respond = _ => Grade(95);
+        scene.Fixture.Ai.Hold();
+        await scene.TypeAsync("떠나기 전에");
 
-        var grading = fixture.Renderer.InvokeAsync(page, "SubmitDescription");
-        await fixture.Ai.Started;
-        await fixture.Renderer.InvokeAsync(page, "GoBack");
-        fixture.Ai.Release();
+        var grading = scene.SubmitAsync();
+        await scene.Fixture.Ai.Started;
+        await scene.Fixture.Renderer.InvokeAsync(scene.Component, "GoBack");
+        scene.Fixture.Ai.Release();
         await grading;
 
-        fixture.Navigation.Visited.Should().ContainSingle();
-        (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
-        fixture.Toasts.Should().NotContain(t => t.Type == ToastType.Success);
+        scene.Fixture.Navigation.Visited.Should().ContainSingle();
+        (await scene.Fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
     }
 
     [Fact]
@@ -155,7 +136,7 @@ public sealed class SceneGradeRecordingTests
         fixture.Preferences.ActiveId = string.Empty;
         var (_, page) = await fixture.Renderer.RenderAsync<ScenePage>();
         fixture.Toasts.Should().Contain(t => t.Text == "No active user profile. Please select a profile first.");
-        await SetInputAsync(fixture, page, "누구?");
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "누구?"));
 
         await fixture.Renderer.InvokeAsync(page, "SubmitDescription");
 
@@ -168,8 +149,7 @@ public sealed class SceneGradeRecordingTests
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
-            services.AddSingleton<DeviceUserScopeProvider>();
-            services.AddSingleton<IUserScopeProvider>(sp => sp.GetRequiredService<DeviceUserScopeProvider>());
+            OpenActivity.Services(services);
             services.AddSingleton<SceneImageService>();
         });
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -184,15 +164,15 @@ public sealed class SceneGradeRecordingTests
         return fixture;
     }
 
-    private static async Task<ScenePage> OpenAsync(ActivityPageFixture fixture)
+    /// <summary>Opens the page on the owner's one picture, with the line to write on.</summary>
+    private static async Task<OpenActivity> OpenAsync(Func<ActivityPageFixture, Task>? seed = null)
     {
-        var (_, page) = await fixture.Renderer.RenderAsync<ScenePage>();
-        Members.Get<string>(page, "_owner").Should().Be(ActivityPageFixture.OwnerA);
-        Members.Get<string>(page, "imageUrl").Should().Be("https://example.invalid/beach.jpg");
-        fixture.Toasts.Clear();
-        return page;
+        var fixture = await CreateFixtureAsync();
+        if (seed is not null)
+            await seed(fixture);
+        var scene = await OpenActivity.OpenAsync<ScenePage>(fixture, "scene", "OpenAsync");
+        Members.Get<string>(scene.Component, "imageUrl").Should().Be("https://example.invalid/beach.jpg");
+        await scene.ClickAsync("write");
+        return scene;
     }
-
-    private static Task SetInputAsync(ActivityPageFixture fixture, ScenePage page, string text) =>
-        fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", text));
 }
