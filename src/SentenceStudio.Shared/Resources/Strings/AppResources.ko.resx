@@ -9262,4 +9262,301 @@
   <data name="Cloze_Finish" xml:space="preserve">
     <value>마치기</value>
   </data>
+  <data name="Sentence_NothingToChange" xml:space="preserve">
+    <value>고칠 것이 없어요</value>
+  </data>
+  <data name="Sentence_OneToChange" xml:space="preserve">
+    <value>한 가지만 고치면 돼요</value>
+  </data>
+  <data name="Sentence_SomeToChange" xml:space="preserve">
+    <value>몇 가지를 고쳐 보세요</value>
+  </data>
+  <data name="Sentence_LookAgain" xml:space="preserve">
+    <value>그림을 다시 보세요</value>
+  </data>
+  <data name="Sentence_Compare" xml:space="preserve">
+    <value>두 문장을 비교해 보세요</value>
+  </data>
+  <data name="Sentence_Checked" xml:space="preserve">
+    <value>확인했어요</value>
+  </data>
+  <data name="Sentence_LanguageIsRight" xml:space="preserve">
+    <value>{0} 문장은 맞아요.</value>
+  </data>
+  <data name="Sentence_InPicture" xml:space="preserve">
+    <value>그림 속 장면</value>
+  </data>
+  <data name="Sentence_Number" xml:space="preserve">
+    <value>{0}번째 문장</value>
+  </data>
+  <data name="Sentence_WriteAnother" xml:space="preserve">
+    <value>하나 더 쓰기</value>
+  </data>
+  <data name="Sentence_RightAsWritten" xml:space="preserve">
+    <value>고칠 것 없이 맞은 문장</value>
+  </data>
+  <data name="Sentence_RightAsWrittenOne" xml:space="preserve">
+    <value>고칠 것 없이 맞은 문장</value>
+  </data>
+  <data name="Sentence_WereRight" xml:space="preserve">
+    <value>{0}문장은 고칠 것 없이 맞았어요.</value>
+  </data>
+  <data name="Sentence_WereRightOne" xml:space="preserve">
+    <value>1문장은 고칠 것 없이 맞았어요.</value>
+  </data>
+  <data name="Sentence_AllRight" xml:space="preserve">
+    <value>모두 고칠 것 없이 맞았어요.</value>
+  </data>
+  <data name="Sentence_ItWasRight" xml:space="preserve">
+    <value>고칠 것 없이 맞았어요.</value>
+  </data>
+  <data name="Sentence_RememberOne" xml:space="preserve">
+    <value>기억해 두세요: {0}</value>
+  </data>
+  <data name="Sentence_RememberTwo" xml:space="preserve">
+    <value>기억해 두세요: {0}, {1}</value>
+  </data>
+  <data name="Sentence_ParticleOne" xml:space="preserve">
+    <value>고친 것은 조사였어요: {0}</value>
+  </data>
+  <data name="Sentence_ParticleTwo" xml:space="preserve">
+    <value>고친 것은 둘 다 조사였어요: {0}, {1}</value>
+  </data>
+  <data name="Sentence_ParticleAll" xml:space="preserve">
+    <value>고친 {0}곳이 모두 조사였어요.</value>
+  </data>
+  <data name="Sentence_Average" xml:space="preserve">
+    <value>평균: 정확도 {0}%, 유창성 {1}%</value>
+  </data>
+  <data name="Writing_Ask" xml:space="preserve">
+    <value>이 단어 중 아무거나 써서 문장을 만드세요</value>
+  </data>
+  <data name="Writing_AskShort" xml:space="preserve">
+    <value>아무 단어나 써 보세요</value>
+  </data>
+  <data name="Writing_OtherWords" xml:space="preserve">
+    <value>다른 단어 보기</value>
+  </data>
+  <data name="Writing_SeeIn" xml:space="preserve">
+    <value>{0}(으)로 보기</value>
+  </data>
+  <data name="Writing_Says" xml:space="preserve">
+    <value>{0}(으)로는 이런 뜻이에요</value>
+  </data>
+  <data name="Writing_FinishedLabel" xml:space="preserve">
+    <value>쓰기 완료</value>
+  </data>
+  <data name="Writing_YouWrote" xml:space="preserve">
+    <value>{0}문장을 썼어요</value>
+  </data>
+  <data name="Writing_YouWroteOne" xml:space="preserve">
+    <value>1문장을 썼어요</value>
+  </data>
+  <data name="Writing_KeepWriting" xml:space="preserve">
+    <value>계속 쓰기</value>
+  </data>
+  <data name="Translation_StartTitle" xml:space="preserve">
+    <value>{0}문장을 {1}(으)로 옮기기</value>
+  </data>
+  <data name="Translation_StartTitleOne" xml:space="preserve">
+    <value>{0}문장을 {1}(으)로 옮기기</value>
+  </data>
+  <data name="Translation_WordsNeeded" xml:space="preserve">
+    <value>필요한 단어</value>
+  </data>
+  <data name="Translation_GrammarToUse" xml:space="preserve">
+    <value>쓸 문법</value>
+  </data>
+  <data name="Translation_WriteItIn" xml:space="preserve">
+    <value>{0}(으)로 쓰세요.</value>
+  </data>
+  <data name="Translation_TapInOrder" xml:space="preserve">
+    <value>단어를 순서대로 누르세요.</value>
+  </data>
+  <data name="Translation_UseTiles" xml:space="preserve">
+    <value>단어 카드 쓰기</value>
+  </data>
+  <data name="Translation_TileUsed" xml:space="preserve">
+    <value>{0}, 사용함</value>
+  </data>
+  <data name="Translation_Skip" xml:space="preserve">
+    <value>이 문장 건너뛰기</value>
+  </data>
+  <data name="Translation_SaveToMyWords" xml:space="preserve">
+    <value>내 단어에 저장</value>
+  </data>
+  <data name="Translation_FinishedLabel" xml:space="preserve">
+    <value>번역 완료</value>
+  </data>
+  <data name="Translation_NeededNoChange" xml:space="preserve">
+    <value>{1}문장 중 {0}문장은 고칠 것이 없었어요</value>
+  </data>
+  <data name="Translation_NoneNeededChange" xml:space="preserve">
+    <value>모두 고칠 것이 없었어요</value>
+  </data>
+  <data name="Translation_ItNeededNoChange" xml:space="preserve">
+    <value>고칠 것이 없었어요</value>
+  </data>
+  <data name="Translation_NoneChecked" xml:space="preserve">
+    <value>이번에는 확인한 문장이 없어요</value>
+  </data>
+  <data name="Translation_NewSentences" xml:space="preserve">
+    <value>새 문장 {0}개</value>
+  </data>
+  <data name="Translation_NewSentencesOne" xml:space="preserve">
+    <value>새 문장 1개</value>
+  </data>
+  <data name="Translation_SameAgain" xml:space="preserve">
+    <value>같은 {0}문장 다시</value>
+  </data>
+  <data name="Translation_SameAgainOne" xml:space="preserve">
+    <value>같은 문장 다시</value>
+  </data>
+  <data name="Scene_YourPictures" xml:space="preserve">
+    <value>내 그림</value>
+  </data>
+  <data name="Scene_AnotherPicture" xml:space="preserve">
+    <value>다른 그림</value>
+  </data>
+  <data name="Scene_WriteASentence" xml:space="preserve">
+    <value>문장 쓰기</value>
+  </data>
+  <data name="Scene_WriteWhatYouSee" xml:space="preserve">
+    <value>보이는 것을 쓰세요</value>
+  </data>
+  <data name="Scene_LookCloser" xml:space="preserve">
+    <value>크게 보기</value>
+  </data>
+  <data name="Scene_NextPicture" xml:space="preserve">
+    <value>다음 그림</value>
+  </data>
+  <data name="Scene_PictureToDescribe" xml:space="preserve">
+    <value>묘사할 그림</value>
+  </data>
+  <data name="Scene_FinishedLabel" xml:space="preserve">
+    <value>장면 묘사 완료</value>
+  </data>
+  <data name="Scene_DescribedIn" xml:space="preserve">
+    <value>{0}문장으로 묘사했어요</value>
+  </data>
+  <data name="Scene_DescribedInOne" xml:space="preserve">
+    <value>1문장으로 묘사했어요</value>
+  </data>
+  <data name="Scene_AddPhoto" xml:space="preserve">
+    <value>사진 추가</value>
+  </data>
+  <data name="Scene_PasteLink" xml:space="preserve">
+    <value>링크 붙여넣기</value>
+  </data>
+  <data name="Scene_DeleteSome" xml:space="preserve">
+    <value>골라서 삭제</value>
+  </data>
+  <data name="Scene_Now" xml:space="preserve">
+    <value>지금</value>
+  </data>
+  <data name="Scene_PictureLink" xml:space="preserve">
+    <value>그림 링크</value>
+  </data>
+  <data name="Scene_PictureNumber" xml:space="preserve">
+    <value>그림 {0}</value>
+  </data>
+  <data name="WordAssoc_Ask" xml:space="preserve">
+    <value>무엇이 떠오르나요?</value>
+  </data>
+  <data name="WordAssoc_YourAnswer" xml:space="preserve">
+    <value>떠오르는 것</value>
+  </data>
+  <data name="WordAssoc_Hint" xml:space="preserve">
+    <value>단어나 구, 문장을 쓰세요. 몇 개든 좋아요.</value>
+  </data>
+  <data name="WordAssoc_HintDouble" xml:space="preserve">
+    <value>온전한 문장은 두 배로 쳐요.</value>
+  </data>
+  <data name="WordAssoc_Add" xml:space="preserve">
+    <value>추가</value>
+  </data>
+  <data name="WordAssoc_Remove" xml:space="preserve">
+    <value>{0} 지우기</value>
+  </data>
+  <data name="WordAssoc_Skip" xml:space="preserve">
+    <value>이 단어 건너뛰기</value>
+  </data>
+  <data name="WordAssoc_Check" xml:space="preserve">
+    <value>답 {0}개 확인</value>
+  </data>
+  <data name="WordAssoc_CheckOne" xml:space="preserve">
+    <value>답 1개 확인</value>
+  </data>
+  <data name="WordAssoc_AddMore" xml:space="preserve">
+    <value>더 쓰기</value>
+  </data>
+  <data name="WordAssoc_NextWord" xml:space="preserve">
+    <value>다음 단어</value>
+  </data>
+  <data name="WordAssoc_SeeResult" xml:space="preserve">
+    <value>결과 보기</value>
+  </data>
+  <data name="WordAssoc_GoWithIt" xml:space="preserve">
+    <value>{1}개 중 {0}개가 어울려요</value>
+  </data>
+  <data name="WordAssoc_GoWithItOne" xml:space="preserve">
+    <value>{1}개 중 {0}개가 어울려요</value>
+  </data>
+  <data name="WordAssoc_Points" xml:space="preserve">
+    <value>{0}점</value>
+  </data>
+  <data name="WordAssoc_PointsOne" xml:space="preserve">
+    <value>1점</value>
+  </data>
+  <data name="WordAssoc_NoLink" xml:space="preserve">
+    <value>관련 없음</value>
+  </data>
+  <data name="WordAssoc_NoPoints" xml:space="preserve">
+    <value>이번에는 점수가 없어요</value>
+  </data>
+  <data name="WordAssoc_NothingWritten" xml:space="preserve">
+    <value>모든 단어를 건너뛰었어요</value>
+  </data>
+  <data name="WordAssoc_BestEver" xml:space="preserve">
+    <value>{0}점, 지금까지 가장 좋은 기록이에요</value>
+  </data>
+  <data name="WordAssoc_BestEverOne" xml:space="preserve">
+    <value>1점, 지금까지 가장 좋은 기록이에요</value>
+  </data>
+  <data name="WordAssoc_BestWeekPoints" xml:space="preserve">
+    <value>{0}점, 이번 주 가장 좋은 기록이에요</value>
+  </data>
+  <data name="WordAssoc_BestWeekPointsOne" xml:space="preserve">
+    <value>1점, 이번 주 가장 좋은 기록이에요</value>
+  </data>
+  <data name="WordAssoc_WentWith" xml:space="preserve">
+    <value>답 {1}개 중 {0}개가 단어와 어울렸어요.</value>
+  </data>
+  <data name="WordAssoc_AllWentWith" xml:space="preserve">
+    <value>모든 답이 단어와 어울렸어요.</value>
+  </data>
+  <data name="WordAssoc_ItWentWith" xml:space="preserve">
+    <value>답이 단어와 어울렸어요.</value>
+  </data>
+  <data name="WordAssoc_Sentences" xml:space="preserve">
+    <value>온전한 문장은 {0}개였어요.</value>
+  </data>
+  <data name="WordAssoc_SentencesOne" xml:space="preserve">
+    <value>온전한 문장은 1개였어요.</value>
+  </data>
+  <data name="WordAssoc_FinishedLabel" xml:space="preserve">
+    <value>단어 연상 완료</value>
+  </data>
+  <data name="WordAssoc_WhatYouLinked" xml:space="preserve">
+    <value>떠올린 것</value>
+  </data>
+  <data name="WordAssoc_MoreWords" xml:space="preserve">
+    <value>{0}단어 더 하기</value>
+  </data>
+  <data name="WordAssoc_MoreWordsOne" xml:space="preserve">
+    <value>1단어 더 하기</value>
+  </data>
+  <data name="WordAssoc_Checking" xml:space="preserve">
+    <value>답을 확인하는 중</value>
+  </data>
 </root>

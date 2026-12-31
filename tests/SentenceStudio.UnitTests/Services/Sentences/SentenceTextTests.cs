@@ -1,0 +1,145 @@
+using System.Globalization;
+using SentenceStudio.Shared.Models;
+using SentenceStudio.Resources.Strings;
+using SentenceStudio.Shared.Services;
+
+namespace SentenceStudio.UnitTests.Services.Sentences;
+
+/// <summary>What the activities that grade a sentence say about it.</summary>
+public sealed class SentenceTextTests
+{
+    private static string Text(string key) => AppResources.ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en")) ?? throw new KeyNotFoundException(key);
+
+    private static readonly WritingText Writing = new(Text);
+    private static readonly TranslationText Translation = new(Text);
+
+    private static WrittenSentence Sentence(string wrote, string? corrected, string? recommended = null, double accuracy = 100, string? lookAt = null,
+        string? isTrue = null, bool ofPicture = false, string? meaning = null) => WrittenSentence.Of(wrote, new GradeResponse
+        {
+            Accuracy = accuracy, Fluency = 85, CorrectedSentence = corrected, SentenceMeaning = "What it says.", LookAt = lookAt,
+            TrueSentence = isTrue, TrueSentenceMeaning = isTrue is null ? null : "What is there.", AccuracyExplanation = "About accuracy.",
+            GrammarNotes = new() { Explanation = "About grammar.", RecommendedTranslation = recommended! },
+        }, meaning, ofPicture);
+
+    [Fact]
+    public void OneParticle_IsOneThingToChange_AndOnlyItIsMarked()
+    {
+        var said = Writing.Sentence.Feedback(Sentence("친구가 약속을 늦었어요", "친구가 약속에 늦었어요"), "Korean");
+        Assert.Equal("One thing to change", said.Title);
+        Assert.False(said.IsRight);
+        Assert.Equal("About grammar.", said.Reason);
+        Assert.Equal("Accuracy 100%, fluency 85%", said.Scores);
+        Assert.Equal(["You wrote", "Corrected"], said.Lines.Select(line => line.Caption));
+        Assert.Equal("을", string.Concat(said.Lines[0].Marked!.Value.SelectMany(word => word.Parts).Where(part => part.Differs).Select(part => part.Text)));
+        Assert.Equal("에", string.Concat(said.Lines[1].Marked!.Value.SelectMany(word => word.Parts).Where(part => part.Differs).Select(part => part.Text)));
+        Assert.Equal("What it says.", said.Lines[1].Meaning);
+        Assert.Contains("Corrected: 친구가 약속에 늦었어요", said.Spoken);
+    }
+
+    [Fact]
+    public void MoreChanges_AreAFewThings() =>
+        Assert.Equal("A few things to change", Writing.Sentence.Feedback(Sentence("친구가 약속을 늦어요 어제", "친구가 약속에 늦었어요 어제"), "Korean").Title);
+
+    [Fact]
+    public void NothingToChange_ShowsTheSentenceOnce_AndAnotherWayOnlyWhenItDiffers()
+    {
+        var said = Writing.Sentence.Feedback(Sentence("이제 이 동네가 익숙해요", "이제 이 동네가 익숙해요", "이제 이 동네가 익숙해요."), "Korean");
+        Assert.Equal(("Nothing to change", true), (said.Title, said.IsRight));
+        Assert.Null(Assert.Single(said.Lines).Marked);
+        said = Writing.Sentence.Feedback(Sentence("이제 이 동네가 익숙해요", "이제 이 동네가 익숙해요", "이제 이 동네에 익숙해요."), "Korean");
+        Assert.Equal(["You wrote", "Another way to say it"], said.Lines.Select(line => line.Caption));
+        Assert.True(said.Lines[1].Quiet);
+    }
+
+    [Fact]
+    public void AnOlderServer_SendsNoCorrection_SoTheSuggestionIsShownWithNothingMarked()
+    {
+        var said = Writing.Sentence.Feedback(Sentence("친구가 약속을 늦었어요", null, "친구가 약속에 늦었어요."), "Korean");
+        Assert.Equal("Compare the two", said.Title);
+        Assert.Equal(["You wrote", "Suggested"], said.Lines.Select(line => line.Caption));
+        Assert.All(said.Lines, line => Assert.Null(line.Marked));
+        // Its recommendation is the learner's own sentence: that says there is nothing to change.
+        Assert.Equal("Nothing to change", Writing.Sentence.Feedback(Sentence("친구가 약속에 늦었어요", null, "친구가 약속에 늦었어요."), "Korean").Title);
+        Assert.Equal("Checked", Writing.Sentence.Feedback(Sentence("친구가 약속에 늦었어요", null, null), "Korean").Title);
+    }
+
+    [Fact]
+    public void ASentenceGradedLow_IsNeverCalledRight()
+    {
+        var said = Writing.Sentence.Feedback(Sentence("저는 학생이에요", "저는 학생이에요", "저는 선생님이에요", accuracy: 30), "Korean");
+        Assert.Equal(("Compare the two", false), (said.Title, said.IsRight));
+        Assert.Equal("About accuracy.", said.Reason);
+        Assert.Equal("저는 선생님이에요", said.Lines[1].Text);
+    }
+
+    [Fact]
+    public void NotInThePicture_SaysTheLanguageIsRight_AndMarksWhatIsNotThere()
+    {
+        var said = new SceneText(Text).Sentence.Feedback(Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", accuracy: 60, lookAt: "picture",
+            isTrue: "여자가 책을 읽고 있어요", ofPicture: true), "Korean");
+        Assert.Equal("Look at the picture again", said.Title);
+        Assert.Equal("Your Korean is right. About accuracy.", said.Reason);
+        Assert.Equal(["You wrote", "In the picture"], said.Lines.Select(line => line.Caption));
+        Assert.Equal("What is there.", said.Lines[1].Meaning);
+        // A sentence to correct comes first, whatever the grader says about the picture.
+        Assert.Equal(SentenceVerdict.Change, Sentence("여자가 커피을 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture", ofPicture: true).Verdict);
+        // Without a true sentence it still sends the learner back to the picture.
+        Assert.Single(new SceneText(Text).Sentence.Feedback(Sentence("비가 와요", "비가 와요", lookAt: "picture", ofPicture: true), "Korean").Lines);
+        // Elsewhere there is no picture to look at.
+        Assert.Equal(SentenceVerdict.Right, Sentence("비가 와요", "비가 와요", lookAt: "picture").Verdict);
+    }
+
+    [Fact]
+    public void TheFinish_PutsCorrectedSentencesFirst_WithWhatStoodThere()
+    {
+        var finish = Writing.Finish([Sentence("도서관에서 책을 빌렸어요", "도서관에서 책을 빌렸어요"), Sentence("친구가 약속을 늦었어요", "친구가 약속에 늦었어요"), Sentence("이제 이 동네가 익숙해요", "이제 이 동네가 익숙해요")]);
+        Assert.Equal(("Writing finished", "You wrote 3 sentences"), (finish.Label, finish.Title));
+        Assert.Equal("2 were right as you wrote them. The correction was a particle: 에.", finish.Body);
+        Assert.Equal("On average: accuracy 100%, fluency 85%", finish.Average);
+        Assert.Equal(["Corrected", "Right as you wrote them"], finish.Groups.Select(group => group.Title));
+        Assert.Equal("You wrote 약속을", Assert.Single(finish.Groups[0].Lines).Wrote);
+        Assert.Equal(["도서관에서 책을 빌렸어요", "이제 이 동네가 익숙해요"], finish.Groups[1].Lines.Select(line => line.Text));
+    }
+
+    [Theory]
+    [InlineData("어제 친구를 만나요", "어제 친구를 만났어요", "친구를 만났어요 is the one to remember.")]
+    [InlineData("책이 좋아해요", "책을 좋아해요", "The correction was a particle: 을.")]
+    // The same two endings also end a verb: nothing is said of a particle.
+    [InlineData("제가 먹은 밥", "제가 먹는 밥", "먹는 밥 is the one to remember.")]
+    public void WhatToRemember_IsAsItStandsInTheSentence(string wrote, string corrected, string expected) =>
+        Assert.Equal(expected, Writing.Finish([Sentence(wrote, corrected)]).Body);
+
+    [Fact]
+    public void Translation_CountsWhatNeededNoChange()
+    {
+        var right = Sentence("책을 빌리고 싶어요", "책을 빌리고 싶어요", meaning: "I want to borrow a book.");
+        var finish = Translation.Finish([Sentence("동네를 익숙해요", "동네가 익숙해요"), Sentence("약속을 늦었어요", "약속에 늦었어요"), right]);
+        Assert.Equal("1 of 3 needed no change", finish.Title);
+        Assert.Equal("Both corrections were particles: 가 and 에.", finish.Body);
+        Assert.Equal("I want to borrow a book.", finish.Groups[^1].Lines[0].Meaning);
+        Assert.Equal("None of them needed a change", Translation.Finish([right, right]).Title);
+        var none = Translation.Finish([]);
+        Assert.Equal(("Nothing was checked this time", null, null, 0), (none.Title, none.Body, none.Average, none.Groups.Length));
+    }
+
+    [Fact]
+    public void Marks_FollowTheSentences()
+    {
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Current, VocabQuizMark.Ahead], WritingText.Marks(1, writing: true).AsEnumerable());
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Right, VocabQuizMark.Ahead], WritingText.Marks(2, writing: false).AsEnumerable());
+        Assert.Equal(4, WritingText.Marks(3, writing: true).Length);
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Ahead, VocabQuizMark.Current], TranslationText.Marks(3, 2, at => at == 0).AsEnumerable());
+    }
+
+    [Fact]
+    public void Tiles_FollowTheLine_HoweverItWasWritten()
+    {
+        string[] tiles = ["않아요", "동네가", "이", "이"];
+        Assert.Equal([false, true, true, false], TranslationTiles.Used(tiles, "이 동네가,", []).AsEnumerable());
+        Assert.Equal([false, false, false, true], TranslationTiles.Used(tiles, "이", [3]).AsEnumerable());
+        Assert.Equal("이 동네가", TranslationTiles.Tap(tiles, 1, "이 ", [2]));
+        Assert.Equal("이", TranslationTiles.Tap(tiles, 1, "이 동네가", [2, 1]));
+        // The last one goes out, and what else was typed stays.
+        Assert.Equal("이 아직", TranslationTiles.Tap(tiles, 3, "이 아직 이", [2, 3]));
+    }
+}
