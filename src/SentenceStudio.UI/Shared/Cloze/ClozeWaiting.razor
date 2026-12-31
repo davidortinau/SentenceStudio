@@ -1,0 +1,69 @@
+@* While the sentences are written: the screen they will be on, with bars where the text will stand. It takes some
+   seconds, so it says what is being done, and after a while that it can take longer. The page announces it once. *@
+@using SentenceStudio.Shared.Services
+@implements IDisposable
+@inject ILogger<ClozeWaiting> Logger
+
+<div class="practice-column practice-step" aria-busy="true" data-testid="cloze-loading">
+    <div class="round-marks" aria-hidden="true">
+        @for (var i = 0; i < Count; i++)
+        {
+            <span class="round-mark" data-mark="ahead"></span>
+        }
+    </div>
+    <div class="cloze-waiting-said">
+        <div class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></div>
+        <div class="practice-text fw-semibold">@Said</div>
+    </div>
+    <div class="practice-label cloze-waiting-slow" data-testid="cloze-loading-slow">@(isSlow ? Text["Sentence_MakingSlow"] : null)</div>
+    <div class="cloze-waiting-bars" aria-hidden="true">
+        <div class="coming coming-sentence" style="width: 92%"></div>
+        <div class="coming coming-sentence" style="width: 60%"></div>
+        <div class="coming coming-meaning" style="width: 74%"></div>
+    </div>
+    <div class="practice-middle" aria-hidden="true">
+        <div class="coming coming-line" style="width: 45%"></div>
+        <div class="coming-rule"></div>
+    </div>
+</div>
+
+@code {
+    private static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(8);
+
+    [Parameter, EditorRequired] public ClozeText Text { get; set; } = default!;
+
+    /// <summary>What is being done.</summary>
+    [Parameter, EditorRequired] public string Said { get; set; } = string.Empty;
+
+    /// <summary>How many sentences are written.</summary>
+    [Parameter] public int Count { get; set; }
+
+    private readonly CancellationTokenSource gone = new();
+    private bool isSlow;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            SayWhenSlowAsync().Observe(ex => Logger.LogError(ex, "Cloze could not say that its sentences take longer."));
+    }
+
+    private async Task SayWhenSlowAsync()
+    {
+        try
+        {
+            await Task.Delay(SlowAfter, gone.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        isSlow = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        gone.Cancel();
+        gone.Dispose();
+    }
+}

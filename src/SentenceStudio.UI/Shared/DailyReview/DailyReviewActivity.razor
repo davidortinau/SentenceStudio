@@ -39,9 +39,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <div class="text-center p-5" data-testid="daily-review-loading">
-                <div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div>
-            </div>
+            <ActivityLoading Id="daily-review-loading" Text="@Localize["Common_Loading"]" />
             break;
         case Phase.Blocked or Phase.Error:
             <div class="practice-column">

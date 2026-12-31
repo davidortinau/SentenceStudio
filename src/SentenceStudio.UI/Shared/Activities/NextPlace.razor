@@ -1,0 +1,6 @@
+@* The place of the Next button before there is one, so what is over it does not move when it comes. *@
+<div class="btn btn-ss-primary invisible" aria-hidden="true">@Title</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+}

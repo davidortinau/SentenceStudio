@@ -1,6 +1,7 @@
-@* Meanings or words to choose from. The choices show one language until one is taken; then each says what it was in
-   both, which is where a mix-up shows. An answered one is no longer a button: a disabled one would fade what
-   the learner now has to read. *@
+@* Meanings or words to choose from, in one language until one is taken. As lines of text they keep their size, their text
+   and the place of the mark when they are answered; the other words may still be asked, so they are not explained.
+   With squares, each then says what it was in both languages, and is no longer a button: a disabled one would fade
+   what the learner now has to read. *@
 @using SentenceStudio.Services.DailyReview
 
 <div id="@Id" class="@("practice-choices" + (Lines ? " practice-choices-lines" : null) + (Hidden ? " practice-choices-hidden" : null))" role="group" aria-labelledby="@LabelledBy" @onclick="RevealAsync">
@@ -37,8 +38,8 @@
     [Parameter] public EventCallback<int> OnChoose { get; set; }
 
     /// <summary>
-    /// The choices are lines of text, and once answered the row itself is outlined with the other language under what
-    /// was chosen from. Otherwise a word is in squares, and they carry the mark.
+    /// The choices are lines of text, and once answered the row itself is outlined and nothing in it moves. Otherwise a
+    /// word is in squares, which carry the mark, with the other language beside it.
     /// </summary>
     [Parameter] public bool Lines { get; set; }
 
@@ -60,7 +61,7 @@
 
     private Task RevealAsync() => Hidden ? OnReveal.InvokeAsync() : Task.CompletedTask;
 
-    private RenderFragment Row(int index) => IsAnswered ? Answered(index) : Asked(index);
+    private RenderFragment Row(int index) => Lines ? Line(index) : IsAnswered ? Answered(index) : Asked(index);
 
     private RenderFragment Asked(int index) => @<button type="button" id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")"
             disabled="@Hidden" aria-hidden="@(Hidden ? "true" : null)" tabindex="@(Hidden ? "-1" : null)" aria-label="@Covered?.Invoke(index).Label"
@@ -73,10 +74,6 @@
         {
             <span class="practice-option-text">@Choices[index].Meaning</span>
         }
-        else if (Lines)
-        {
-            <span class="practice-option-text" lang="@LanguageTag">@Choices[index].Word</span>
-        }
         else
         {
             <WordSquares CssClass="word-squares-option" Word="@Choices[index].Word" Language="@LanguageTag" />
@@ -86,32 +83,42 @@
     private RenderFragment Answered(int index) => __builder =>
     {
         var (word, meaning, isRight, isChosen) = Choices[index];
-        var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text[Lines ? "DailyReview_CorrectAnswer" : "DailyReview_Correct"])
+        var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
             : isChosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
-        <div id="@OptionId?.Invoke(index)" class="@(Lines ? "practice-option practice-option-outlined" : "practice-option")" data-testid="@($"{TestId}-{index}")" data-state="@state">
-            @if (Lines)
+        <div id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")" data-state="@state">
+            @if (word is { Length: > 0 })
             {
-                <span class="practice-option-lines">
-                    <span class="practice-option-text" lang="@(AsksWord ? LanguageTag : null)">@(AsksWord ? word : meaning)</span>
-                    @if ((AsksWord ? meaning : word) is { Length: > 0 } other)
-                    {
-                        <span class="practice-label" lang="@(AsksWord ? null : LanguageTag)" data-testid="@($"{TestId}-{index}-other")">@other</span>
-                    }
-                </span>
+                <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" TestId="@($"{TestId}-{index}-word")"
+                             Tone="@(isRight ? SquareTone.Right : isChosen ? SquareTone.Wrong : SquareTone.Plain)" />
             }
-            else
-            {
-                @if (word is { Length: > 0 })
-                {
-                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" TestId="@($"{TestId}-{index}-word")"
-                                 Tone="@(isRight ? SquareTone.Right : isChosen ? SquareTone.Wrong : SquareTone.Plain)" />
-                }
-                <span class="practice-option-text practice-option-answered">@meaning</span>
-            }
+            <span class="practice-option-text practice-option-answered">@meaning</span>
             @if (said is not null)
             {
                 <span class="practice-mark"><span class="practice-mark-words">@said</span><i class="bi @icon" aria-hidden="true"></i></span>
             }
         </div>
+    };
+
+    /// <summary>
+    /// The same button before and after the answer, which then does nothing: with another element in its place the page
+    /// would lose where it was scrolled to. The check or the cross is what is seen, and its words are read out.
+    /// </summary>
+    private RenderFragment Line(int index) => __builder =>
+    {
+        var (word, meaning, isRight, isChosen) = Choices[index];
+        var covered = IsAnswered ? null : Covered?.Invoke(index);
+        var (state, icon, said) = !IsAnswered ? (null, null, null)
+            : isRight ? ("right", "bi-check-lg text-success", Text["DailyReview_CorrectAnswer"])
+            : isChosen ? ("wrong", "bi-x-lg text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
+        <button type="button" id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")" data-state="@state"
+                disabled="@Hidden" aria-disabled="@(IsAnswered ? "true" : null)" aria-hidden="@(Hidden ? "true" : null)" tabindex="@(Hidden || IsAnswered ? "-1" : null)" aria-label="@covered?.Label"
+                @onclick="() => IsAnswered ? Task.CompletedTask : OnChoose.InvokeAsync(index)" @onclick:stopPropagation="@(!Hidden)">
+            <span class="practice-option-text" lang="@(covered is null && AsksWord ? LanguageTag : null)" data-testid="@($"{TestId}-{index}-text")">@(covered?.Text ?? (AsksWord ? word : meaning))</span>
+            <span class="practice-mark-place">@if (icon is not null) {<i class="bi @icon" aria-hidden="true"></i>}</span>
+            @if (said is not null)
+            {
+                <span class="visually-hidden">, @said</span>
+            }
+        </button>
     };
 }

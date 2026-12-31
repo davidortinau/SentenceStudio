@@ -20,10 +20,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="writing-loading">
-                <div class="spinner-border text-primary" aria-hidden="true"></div>
-                <div class="practice-label">@Localize["Writing_LoadingVocab"]</div>
-            </div>
+            <ActivityLoading Id="writing-loading" Text="@Localize["Writing_LoadingVocab"]" />
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
