@@ -330,7 +330,7 @@ internal sealed class AppResourcesBrowser : IDisposable
                 await LoadListAsync();
         }
         else
-            ListFeedback = _text("NativeResources_DeleteFailed");
+            ListFeedback = _text(NativeResourcePresenter.ListDeleteErrorKey(result));
         Publish();
     }
 

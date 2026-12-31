@@ -502,7 +502,9 @@ else
                 await ResourceRepo.DeleteResourceAsync(resource));
             if (!outcome.Succeeded)
             {
-                Toast.ShowError($"{string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"])}");
+                Toast.ShowError(await IsLastResourceAsync(resource.Id)
+                    ? $"{Localize["MyWords_DeleteRefused"]}"
+                    : $"{string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"])}");
                 return;
             }
             Toast.ShowSuccess($"{Localize["ResourceEdit_DeletedSuccess"]}");
@@ -692,6 +694,7 @@ else
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isQuickAddAttaching = false;
         }
     }
@@ -714,7 +717,9 @@ else
             }
             else if (!removed)
             {
-                Toast.ShowError($"{string.Format(Localize["FailedToDeleteVocabulary"], Localize["ResourceEdit_NotFound"])}");
+                Toast.ShowError(await IsLastResourceAsync(resource.Id, word.Id)
+                    ? $"{Localize["MyWords_WordLastResource"]}"
+                    : $"{string.Format(Localize["FailedToDeleteVocabulary"], Localize["ResourceEdit_NotFound"])}");
             }
         }
         catch (Exception ex)
@@ -723,6 +728,11 @@ else
             Toast.ShowError($"{string.Format(Localize["FailedToDeleteVocabulary"], ex.Message)}");
         }
     }
+
+    /// <summary>Whether a refusal was My Words keeping a word that is in no other resource.</summary>
+    private async Task<bool> IsLastResourceAsync(string resourceId, string? wordId = null) =>
+        SentenceStudio.Services.MyWords.Is(resourceId)
+        && await ResourceRepo.CountWordsOnlyInResourceAsync(resourceId, wordId) > 0;
 
     private void AppendVocabularyWord(VocabularyWord word)
     {
@@ -803,6 +813,10 @@ else
             Logger.LogError(ex, "ImportVocabulary error");
             Toast.ShowError($"{string.Format(Localize["ResourceEdit_ImportFailed"], ex.Message)}");
         }
+        finally
+        {
+            await EnsureSavedWordsHaveResourceAsync();
+        }
     }
 
     private async Task HandleFileImport(InputFileChangeEventArgs e)
@@ -878,6 +892,7 @@ else
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isImportingFile = false;
         }
     }
@@ -1007,7 +1022,33 @@ Transcript:
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isGeneratingVocabulary = false;
+        }
+    }
+
+    // Words this page saved and has yet to see linked to the resource.
+    private readonly List<string> savedWordIds = [];
+
+    /// <summary>
+    /// The end of every action that saves words and then links them: one whose link failed goes into
+    /// My Words. The words already linked are left as they are.
+    /// </summary>
+    private async Task EnsureSavedWordsHaveResourceAsync()
+    {
+        if (savedWordIds.Count == 0)
+            return;
+        var words = savedWordIds.ToArray();
+        savedWordIds.Clear();
+        try
+        {
+            if (!await ResourceRepo.EnsureWordsHaveResourceAsync(words))
+                Logger.LogError("{Count} saved words could not be checked for a resource", words.Length);
+        }
+        catch (Exception ex)
+        {
+            // The action already said how it ended.
+            Logger.LogError(ex, "{Count} saved words could not be checked for a resource", words.Length);
         }
     }
 
@@ -1033,6 +1074,7 @@ Transcript:
             {
                 existing.UpdatedAt = DateTime.UtcNow;
                 await ResourceRepo.SaveWordAsync(existing);
+                savedWordIds.Add(existing.Id);
             }
             return existing;
         }
@@ -1050,6 +1092,7 @@ Transcript:
         var result = await ResourceRepo.SaveWordAsync(word);
         if (result <= 0)
             throw new Exception($"Failed to save word: {targetTerm}");
+        savedWordIds.Add(word.Id);
 
         return word;
     }

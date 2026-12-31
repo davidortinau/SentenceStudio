@@ -448,6 +448,10 @@ else
                 }
             </div>
         }
+        @if (ResourceNoteKey is { } note)
+        {
+            <p class="ss-body2 text-secondary-ss mt-3 mb-0" data-testid="word-resource-note">@Localize[note]</p>
+        }
     </div>
 }
 
@@ -962,6 +966,15 @@ else
         StateHasChanged();
     }
 
+    /// <summary>
+    /// The line under the resources when none is chosen (a smart list does not count): the word goes
+    /// into My Words when saved, or, taken out of My Words, it needs another resource first.
+    /// </summary>
+    private string? ResourceNoteKey =>
+        selectedResourceIds.Any(id => availableResources.FirstOrDefault(resource => resource.Id == id)?.IsSmartResource != true) ? null
+            : originalResourceIds.Any(SentenceStudio.Services.MyWords.Is) ? "MyWords_WordLastResource"
+            : "MyWords_NoResourceNote";
+
     private void ToggleResource(string resourceId)
     {
         if (!selectedResourceIds.Remove(resourceId))
@@ -1059,6 +1072,12 @@ else
                 return;
             }
 
+            if (ResourceNoteKey == "MyWords_WordLastResource")
+            {
+                errorMessage = $"{Localize["MyWords_WordLastResource"]}";
+                return;
+            }
+
             // Duplicate check
             var existing = await ResourceRepo.FindDuplicateVocabularyWordAsync(target, native);
             if (existing != null && existing.Id != word.Id)
@@ -1117,6 +1136,17 @@ else
                     return savedResourceIds.Contains(resourceId) == linked;
                 }
 
+                // Added before any is removed: a word moved from its only resource to another is
+                // never without one, so it does not also go into My Words.
+                foreach (var resourceId in selectedResourceIds.Except(originalResourceIds).ToList())
+                {
+                    if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id)
+                        || await IsSavedAsync(resourceId, linked: true))
+                        originalResourceIds.Add(resourceId);
+                    else
+                        linksSaved = false;
+                }
+
                 foreach (var resourceId in originalResourceIds.Except(selectedResourceIds).ToList())
                 {
                     if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id)
@@ -1126,14 +1156,8 @@ else
                         linksSaved = false;
                 }
 
-                foreach (var resourceId in selectedResourceIds.Except(originalResourceIds).ToList())
-                {
-                    if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id)
-                        || await IsSavedAsync(resourceId, linked: true))
-                        originalResourceIds.Add(resourceId);
-                    else
-                        linksSaved = false;
-                }
+                if (!await ResourceRepo.EnsureWordsHaveResourceAsync([word.Id], ActiveUserId))
+                    linksSaved = false;
             }
 
             // Handle constituents (Phrase/Sentence keep the selected parts; a Word has none).

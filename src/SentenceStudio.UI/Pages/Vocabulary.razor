@@ -2612,33 +2612,13 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
             cleanupStatus = string.Format(Localize["Vocabulary_OrphansAssigning"], orphanedWords.Count);
             StateHasChanged();
 
-            var allResources = availableResources;
-            var generalResource = allResources.FirstOrDefault(r =>
-                r.Title == "General Vocabulary" && r.MediaType == "Vocabulary List");
-
-            if (generalResource == null)
-            {
-                generalResource = new LearningResource
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    Title = "General Vocabulary",
-                    Description = "Catch-all vocabulary list for words without a specific learning resource",
-                    MediaType = "Vocabulary List",
-                    Language = "Korean",
-                    Tags = "general,unassigned",
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-                await ResourceRepo.SaveResourceAsync(generalResource);
-            }
-
             var orphanIds = orphanedWords.Select(w => w.Id).ToList();
-            var assigned = await ResourceRepo.BulkAssociateWordsWithResourceAsync(generalResource.Id, orphanIds);
+            var assigned = await ResourceRepo.EnsureWordsHaveResourceAsync(orphanIds);
 
             // false: the repository refused or failed the write, so the words are still orphaned.
             cleanupResults.Add(assigned
-                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, generalResource.Title)
-                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], generalResource.Title));
+                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, SentenceStudio.Services.MyWords.Title)
+                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], SentenceStudio.Services.MyWords.Title));
 
             await LoadData();
         }

@@ -1218,8 +1218,8 @@ internal sealed partial class AndroidSliceShell
         if (detail.AvailableResources.Count == 0)
             items.Add(Body(Localize("VocabWordEdit_NoResources"), palette, secondary: true,
                 modifier: Modifier.TestTag("native.vocabulary.edit.resources.none")));
-        else if (selected.Count == 0)
-            items.Add(Body(Localize("VocabWordEdit_NoResourcesSelected"), palette, secondary: true,
+        if (state.ResourceNoteKey is { } note)
+            items.Add(Body(Localize(note), palette, secondary: true,
                 modifier: Modifier.TestTag("native.vocabulary.edit.resources.empty")));
         foreach (var resource in selected)
         {

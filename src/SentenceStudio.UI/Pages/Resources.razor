@@ -322,7 +322,10 @@ else
                 await ResourceRepo.DeleteResourceAsync(resource, owner, allowSmartResource: false));
             if (!outcome.Succeeded)
             {
-                Toast.ShowError(string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"]));
+                Toast.ShowError(SentenceStudio.Services.MyWords.Is(resource.Id)
+                        && await ResourceRepo.CountWordsOnlyInResourceAsync(resource.Id, userProfileId: owner) > 0
+                    ? Localize["MyWords_DeleteRefused"]
+                    : string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"]));
                 return;
             }
             resources.RemoveAll(listed => listed.Id == resource.Id);

@@ -93,7 +93,7 @@ internal sealed partial class AndroidResourcesCoordinator
                 await LoadListAsync();
         }
         else
-            ListFeedback = _text("NativeResources_DeleteFailed");
+            ListFeedback = _text(NativeResourcePresenter.ListDeleteErrorKey(result));
         Publish();
     }
 }
