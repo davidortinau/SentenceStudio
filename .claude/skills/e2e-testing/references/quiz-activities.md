@@ -278,9 +278,13 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
 
 | Step | Action | Verify |
 |------|--------|--------|
-| 1 | Navigate to writing URL | Vocab words displayed as prompts |
-| 2 | Type a sentence using vocab | Text in input |
-| 3 | Click Grade | AI accuracy %; toast shows result (10–30s) |
+| 1 | Navigate to writing URL | "Sentence 1", up to four words, one large line; Check is off |
+| 2 | Tap a word, "Show other words" | The word is on the line; other words |
+| 3 | Write 친구가 약속을 늦었어요, "See it in English" | The meaning alone under the line, no note; it goes away when the sentence changes |
+| 4 | Check | The text stays while it is checked; "One thing to change", only 을 and 에 marked, the reason, one line of scores; one `UserActivity` row |
+| 5 | "Write another", a right sentence | "Nothing to change", one sentence; another way to say it only when it differs |
+| 6 | Three sentences, Finish | "You wrote 3 sentences", corrected ones first with what was written |
+| 7 | Leave while it is checked | Back works at once; nothing is recorded |
 
 **DB:** `VocabularyProgress` records with `Activity = 'Writing'`.
 **Pitfall:** Requires working AI gateway chain (webapp → API → OpenAI).
@@ -293,11 +297,14 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
 
 | Step | Action | Verify |
 |------|--------|--------|
-| 1 | Navigate to translation URL | Source sentence displayed |
-| 2 | Type translation | Text in input |
-| 3 | Submit | AI feedback with corrections |
+| 1 | Navigate to translation URL | "Translate 5 sentences into Korean", words and grammar, Start |
+| 2 | Start | The sentence to translate, an empty line, "Use word tiles" and "Skip this sentence"; Check comes with the first letter |
+| 3 | Write it, Check | Feedback as in Writing with the given meaning; "Save to my words" when it uses the learner's words |
+| 4 | Write something else that is right in itself | "Compare the two", with a translation that says it |
+| 5 | Skip the rest | Skipped ones have no mark and are not in the finish |
+| 6 | "Same 5 again", "5 new sentences" | The same from the first; a new set |
 
-### Blocks mode (issue 233, 2026-11-19)
+### Word tiles (issue 233, 2026-11-19)
 
 Run it from a Today's Plan card as well as from Choose My Own: the plan launch carries
 `FocusVocabularyIds`, which is where the blocks went wrong. The prompt is the native-language
@@ -305,9 +312,22 @@ sentence and every block is target-language text, so the mode is native prompt, 
 
 | Step | Action | Verify |
 |------|--------|--------|
-| 1 | Start Translate from a plan card, press Start, tap Blocks | The blocks are words of one target-language sentence that translates the prompt, about as many as the prompt has words. They are not the plan's word list, carry no full stop, and are shuffled (a short sentence can come out in its own order by chance) |
-| 2 | Tap the blocks in the order of the sentence | The field holds the sentence, words separated by spaces |
-| 3 | Grade | Accuracy near 100%; the suggested translation matches what the blocks wrote |
-| 4 | Next, tap Blocks | The mode reset to Type; the blocks now belong to the new sentence |
+| 1 | Start Translate from a plan card, press Start, "Use word tiles" | The tiles are words of one target-language sentence that translates the prompt, about as many as the prompt has words. They are not the plan's word list, carry no full stop, and are shuffled (a short sentence can come out in its own order by chance) |
+| 2 | Tap the tiles in the order of the sentence; tap one again | The line holds the sentence; a used tile is dimmed and dashed, and tapped again its word leaves the line |
+| 3 | Check | "Nothing to change" |
+| 4 | Next, "Use word tiles" | It asked for typing again; the tiles now belong to the new sentence |
 | 5 | Stay in Type mode on a sentence | No target-language word of the answer is on screen before grading (the blocks show only after the learner asks for them) |
-| 6 | Look at the answer field | The placeholder names the learner's target language, never "Unknown" (native heads) |
+| 6 | Read the line's accessible name | It names the learner's target language, never "Unknown" (native heads) |
+
+## 6. Word Association (`/word-association`)
+
+**Prereqs:** Resource with vocabulary
+**URL:** `/word-association?resourceIds=<id>`
+
+| Step | Action | Verify |
+|------|--------|--------|
+| 1 | Navigate | "Word 1 of 5", the word and its meaning, "Skip this word" |
+| 2 | Add two answers, type a third | "Check 3 answers"; each added one can be removed |
+| 3 | Check (tap twice) | Three answers, once each: points or "No link", a reason, "You wrote …" where the spelling was put right |
+| 4 | "Add more", one more answer, Check | Only the new one is checked |
+| 5 | Next word, skip the rest | Skipped words are not in the finish; the points and whether it is the best round; one `WordAssociationScore` row |
