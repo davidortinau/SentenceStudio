@@ -209,9 +209,15 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             }
         }
         var spoken = filled is null ? state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker, AppController.Text(NativeClozeText.Blank), StringComparison.Ordinal) : state.DisplaySentence;
-        return WordSquares.Flow(NativeClozeAccess.Sentence, words.Where(word => word.Count > 0).Select((word, index) => (
-            Width: word.Sum(part => part.Blank && filled is null ? Math.Max(blankWidth, WordSquares.Wide(part.Text, points)) : WordSquares.Wide(part.Text, points)),
-            Parts: word.Select((part, at) => Part($"{NativeClozeAccess.Sentence}.{index}.{at}", part.Text, part.Blank)).ToArray())), points, width, spoken);
+        double Wide((string Text, bool Blank) part) => part.Blank && filled is null ? Math.Max(blankWidth, WordSquares.Wide(part.Text, points)) : WordSquares.Wide(part.Text, points);
+        return WordSquares.Flow(NativeClozeAccess.Sentence, words.Where(word => word.Count > 0).SelectMany((word, index) =>
+        {
+            // A word wider than the line, or a sentence written without spaces, goes on to the next line between its letters.
+            var pieces = word.Sum(Wide) <= width ? [word]
+                : word.SelectMany(part => part.Blank ? [part] : WordSquares.Pieces(part.Text).Select(piece => (piece, false))).Select(part => new List<(string Text, bool Blank)> { part }).ToList();
+            return pieces.Select((piece, at) => (Width: piece.Sum(Wide), Glued: at > 0,
+                Parts: piece.Select((part, i) => Part($"{NativeClozeAccess.Sentence}.{index}.{at}.{i}", part.Text, part.Blank)).ToArray()));
+        }), points, width, spoken);
 
         Element Part(string id, string text, bool blank) => !blank ? style.Sized(id, text, points, 600, speechLanguage: Speech)
             : filled is not null ? style.Sized(id, text, points, 700, AppColors.Success, Speech)
@@ -248,8 +254,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         var parts = Parts(style);
         return [.. (state.Options.IsDefault ? [] : state.Options).Select((option, index) =>
         {
-            var right = state.Answered is { } answered && option == answered.Sentence.Word;
-            var wrong = state.Answered is { IsRight: false } missed && option == missed.Answer;
+            var (right, wrong) = ClozeRound.MarkOf(option, state.Answered);
             return parts.Listed($"{NativeClozeAccess.Choice}.{index}", option, null, right, wrong, state.IsGraded, hidden: false, option, enabled: !state.IsGraded, two,
                 () => Fire(token => _presenter.ChooseAsync(option, token)));
         })];

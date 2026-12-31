@@ -130,6 +130,7 @@
     private string[] options = [];
     private string draft = string.Empty;
     private ClozeAnswered? answered;
+    private HearButton? hear;
     private bool mustRetype;
     private string? wrongRetype;
     private string? soundErrorKey;
@@ -195,7 +196,7 @@
             </div>
             @if (answered is not null)
             {
-                <HearButton Id="cloze-hear" Phrase="@Current.Text" Language="@Language" Label="@Text.Answers.Format("DailyReview_Hear", Current.Text)"
+                <HearButton @ref="hear" Id="cloze-hear" Phrase="@Current.Text" Language="@Language" Label="@Text.Answers.Format("DailyReview_Hear", Current.Text)"
                             OnListen="OnListen" OnFailed="@(key => soundErrorKey = key)" />
             }
         </div>
@@ -210,7 +211,7 @@
             {
                 <AnswerChoices Text="Text.Answers" Lines="true" AsksWord="true" Id="cloze-choices" TestId="cloze-choice" LabelledBy="cloze-instruction" LanguageTag="@LanguageTag"
                                IsAnswered="answered is not null" OnChoose="at => ChooseAsync(options[at])"
-                               Choices="[.. options.Select(option => new AnswerChoice(option, null, option == Current.Word, answered is { IsRight: false } && option == answered.Answer))]" />
+                               Choices="[.. options.Select(Marked)]" />
             }
         </div>
         @if (verdict is not null)
@@ -411,9 +412,16 @@
             return Task.CompletedTask;
         mustRetype = !ClozeRound.IsRight(draft, answered.Sentence.Word, typed: true);
         wrongRetype = mustRetype ? draft.Trim() : null;
-        if (!mustRetype)
+        // A sentence that is being heard stays until Next.
+        if (!mustRetype && hear?.IsHeard != true)
             StartCountdown();
         return Task.CompletedTask;
+    }
+
+    private AnswerChoice Marked(string option)
+    {
+        var (right, wrong) = ClozeRound.MarkOf(option, answered);
+        return new(option, null, right, wrong);
     }
 
     private Task ChooseAsync(string option) =>

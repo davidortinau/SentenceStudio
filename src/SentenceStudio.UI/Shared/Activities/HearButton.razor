@@ -41,6 +41,10 @@
     private DotNetObjectReference<HearButton>? self;
     private CancellationTokenSource? playback;
     private Sound sound;
+
+    /// <summary>It is being played, or fetched to be.</summary>
+    public bool IsHeard => sound != Sound.None;
+
     // A stop, or the end of the clip, makes every earlier request an old one.
     private int request;
     private bool browserAudioAttempted;

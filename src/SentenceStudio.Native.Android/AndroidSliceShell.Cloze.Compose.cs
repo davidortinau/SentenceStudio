@@ -317,9 +317,9 @@ internal sealed partial class AndroidSliceShell
         var height = ChoiceHeight(room, options.Length, state.IsGraded, two);
         return ChoiceList(NativeClozeAccess.Choice + "s", [.. options.Select((option, index) =>
         {
-            var right = option == state.Answered?.Sentence.Word;
+            var (right, wrong) = ClozeRound.MarkOf(option, state.Answered);
             var chosen = option == state.Answered?.Answer;
-            return ListedChoice($"{NativeClozeAccess.Choice}.{index}", option, null, right, chosen && !right, state.IsGraded, hidden: false, chosen, option,
+            return ListedChoice($"{NativeClozeAccess.Choice}.{index}", option, null, right, wrong, state.IsGraded, hidden: false, chosen, option,
                 chosen ? verdict?.Title : null, enabled: !state.IsGraded, two, height, () => ClozeCommand((presenter, token) => presenter.ChooseAsync(option, token)), palette);
         })], state.IsGraded);
     }

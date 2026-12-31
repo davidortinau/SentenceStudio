@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Util;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
@@ -270,8 +271,8 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>Android breaks a line inside a Korean word; joined, its words stay whole. The text then needs a spoken name of its own.</summary>
-    private static string WholeWords(string value) => string.Concat(value.Select((letter, i) =>
-        i > 0 && !char.IsWhiteSpace(letter) && !char.IsWhiteSpace(value[i - 1]) ? "\u2060" + letter : letter.ToString()));
+    private static string WholeWords(string value) => string.Concat(StringInfo.ParseCombiningCharacters(value).Select(at =>
+        (at > 0 && !char.IsWhiteSpace(value[at]) && !char.IsWhiteSpace(value[at - 1]) ? "\u2060" : string.Empty) + StringInfo.GetNextTextElement(value, at)));
 
     /// <summary>Text in the language that is learned, with its words whole.</summary>
     private Text ActivityWords(string key, string value, double sp, Color color, FontWeight? weight = null)

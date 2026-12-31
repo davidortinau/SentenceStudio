@@ -366,6 +366,15 @@ public sealed class NativeClozePresenterTests
 
         var next = await cloze.NextAsync();
         Assert.Equal((1, NativeClozeSound.None), (next.Index, next.Sound));
+
+        // Typing a missed word again does not cut off what is being heard.
+        cloze.SetTypedAnswer("nope");
+        await cloze.SubmitAsync();
+        await cloze.HearAsync();
+        cloze.SetTypedAnswer(Answer(owner, 1));
+        var retyped = await cloze.SubmitAsync();
+        Assert.Equal((1, NativeClozeSound.Playing, false), (retyped.Index, retyped.Sound, retyped.MustRetype));
+        Assert.Null(retyped.FeedbackStartedAt);
     }
 
     [Fact]

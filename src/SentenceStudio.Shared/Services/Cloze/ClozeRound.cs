@@ -38,6 +38,16 @@ public static class ClozeRound
         ? ClozureAnswerHelper.AreAnswersEquivalent(answer, word)
         : string.Equals(answer?.Trim(), word?.Trim(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// How a choice is marked once the sentence is answered: by the rule it is graded with, so a choice that
+    /// counted as right is never drawn as wrong.
+    /// </summary>
+    public static (bool Right, bool Wrong) MarkOf(string option, ClozeAnswered? answered)
+    {
+        var right = answered is not null && IsRight(option, answered.Sentence.Word, typed: false);
+        return (right, !right && option.Trim() == answered?.Answer);
+    }
+
     /// <summary>One mark for each sentence. Sentences are answered in order.</summary>
     public static ImmutableArray<VocabQuizMark> Marks(IReadOnlyList<ClozeAnswered> answered, int index, int total)
     {

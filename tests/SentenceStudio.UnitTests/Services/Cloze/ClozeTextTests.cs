@@ -61,6 +61,17 @@ public sealed class ClozeTextTests
     }
 
     [Fact]
+    public void AChoiceIsMarkedByTheRuleItIsGradedWith()
+    {
+        var article = ClozeSentence.Of("Der Hund schläft.", "The dog sleeps.", "Der", "der")!;
+        ClozeAnswered chosen = new(article, ClozeRound.IsRight("der", article.Word, typed: false), "der", Typed: false);
+        Assert.True(chosen.IsRight);
+        Assert.Equal((true, false), ClozeRound.MarkOf("der", chosen));
+        Assert.Equal((false, true), ClozeRound.MarkOf("Die", new(article, false, "Die", Typed: false)));
+        Assert.Equal((false, false), ClozeRound.MarkOf("Der", null));
+    }
+
+    [Fact]
     public void EverySentenceHasAMark()
     {
         ClozeAnswered right = new(Book, true, "빌렸어요", true), wrong = right with { IsRight = false };

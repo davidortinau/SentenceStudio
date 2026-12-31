@@ -38,10 +38,10 @@ public sealed class NativeQuizScreenContractTests
 
     // At large text the rows over a missed answer push the line to type on out of view.
     [Theory]
-    [InlineData("QuizComponent.cs", "RequiresCorrection: true")]
-    [InlineData("ClozeComponent.cs", "state.MustRetype")]
+    [InlineData("QuizComponent.cs", @"RequiresCorrection: true .* NativeAccess\.QuizAnswer \+ ""\.line""")]
+    [InlineData("ClozeComponent.cs", @"MustRetype .* NativeClozeAccess\.Answer \+ ""\.line""")]
     public void TheLineToTypeAgainOnIsBroughtIntoView(string page, string missed) =>
-        Assert.Contains(missed, SourceSlice.Between(Source(page), "_screen.Reveals =", ";"));
+        Assert.Matches(@"_screen\.Reveals = .*" + missed, Source(page));
 
     // Issue 788: at large text sizes a word and what was answered to it go over each other.
     [Fact]

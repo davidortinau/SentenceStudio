@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Immutable;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
@@ -71,7 +72,7 @@ internal static class WordSquares
     /// </summary>
     internal static Element Sentence(string key, IReadOnlyList<SentenceWord> words, double points, double width, SquareTone tone, string spoken, string speech, AppStyle style)
     {
-        var drawn = new List<(double, Element[])>();
+        var drawn = new List<(double, bool, Element[])>();
         for (var i = 0; i < words.Count; i++)
         {
             var word = words[i];
@@ -80,7 +81,7 @@ internal static class WordSquares
             // Parts wrap each on its own, so a word longer than the line is marked whole.
             if (word.Parts.Length > 1 && Wide(word.Text, points) > width)
                 word = new([new(word.Text, true)]);
-            drawn.Add((Wide(word.Text, points) + word.Parts.Count(part => part.Differs) * 6, [.. word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part))]));
+            drawn.Add((Wide(word.Text, points) + word.Parts.Count(part => part.Differs) * 6, false, [.. word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part))]));
         }
         return Flow(key, drawn, points, width, spoken);
 
@@ -99,29 +100,52 @@ internal static class WordSquares
     /// <summary>About how wide a text is at a size: Hangul and the like are as wide as they are high.</summary>
     internal static double Wide(string text, double points) => text.Sum(c => c > 0x2E80 ? 0.92 : 0.58) * points;
 
+    /// <summary>A text letter by letter, for a line to break between; a mark stays with the letter before it.</summary>
+    internal static List<string> Pieces(string text)
+    {
+        var pieces = new List<string>();
+        var letters = StringInfo.GetTextElementEnumerator(text);
+        while (letters.MoveNext())
+        {
+            var letter = letters.GetTextElement();
+            if (pieces.Count > 0 && char.IsPunctuation(letter, 0))
+                pieces[^1] += letter;
+            else
+                pieces.Add(letter);
+        }
+        return pieces;
+    }
+
     /// <summary>Words that are drawn in parts, on as many lines as they need. One element to VoiceOver.</summary>
-    internal static Element Flow(string key, IEnumerable<(double Width, Element[] Parts)> words, double points, double width, string spoken)
+    /// <param name="words">A glued one follows the one before it without a space.</param>
+    internal static Element Flow(string key, IEnumerable<(double Width, bool Glued, Element[] Parts)> words, double points, double width, string spoken)
     {
         var space = points * 0.28;
-        var lines = new List<List<Element>> { new() };
+        var lines = new List<List<List<Element>>> { new() };
         var used = 0.0;
-        var at = 0;
-        foreach (var (wide, parts) in words)
+        foreach (var (wide, glued, parts) in words)
         {
-            if (used > 0 && used + space + wide > width)
+            var gap = used > 0 && !glued ? space : 0;
+            if (used > 0 && used + gap + wide > width)
             {
                 lines.Add([]);
-                used = 0;
+                (used, gap) = (0, 0);
             }
-            lines[^1].Add(parts is [var whole] ? whole : new HStack($"{key}.word.{at}") { Spacing = 0, Children = parts });
-            used += (used > 0 ? space : 0) + wide;
-            at++;
+            if (glued && used > 0)
+                lines[^1][^1].AddRange(parts);
+            else
+                lines[^1].Add([.. parts]);
+            used += gap + wide;
         }
         return new VStack(key)
         {
             Spacing = 4,
             Alignment = HorizontalAlignment.Leading,
-            Children = [.. lines.Select((line, i) => (Element)new HStack($"{key}.line.{i}") { Spacing = space, Children = [.. line] })],
+            Children = [.. lines.Select((line, i) => (Element)new HStack($"{key}.line.{i}")
+            {
+                Spacing = space,
+                Children = [.. line.Select((word, at) => word is [var whole] ? whole : new HStack($"{key}.word.{i}.{at}") { Spacing = 0, Children = [.. word] })],
+            })],
         }.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(spoken).AccessibilityIdentifier(key);
     }
 

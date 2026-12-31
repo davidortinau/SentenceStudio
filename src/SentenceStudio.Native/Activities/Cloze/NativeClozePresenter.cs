@@ -415,7 +415,8 @@ public sealed class NativeClozePresenter(
                     return State;
                 _wrongAgain = !ClozeRound.IsRight(answer, _answered.Sentence.Word, typed: true);
                 _mustRetype = _wrongAgain;
-                _feedbackStartedAt = _wrongAgain ? null : DateTimeOffset.UtcNow;
+                // A sentence that is being heard stays until Next.
+                _feedbackStartedAt = _wrongAgain || _sound != NativeClozeSound.None ? null : DateTimeOffset.UtcNow;
                 PublishGame();
                 if (_wrongAgain)
                     return State;

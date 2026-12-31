@@ -226,6 +226,20 @@ public sealed class ClozeRoundPageTests
     }
 
     [Fact]
+    public async Task TypingAMissedWordAgain_DoesNotCutOffWhatIsBeingHeard()
+    {
+        await using var cloze = await OpenAsync(delayMs: 50);
+        await cloze.AnswerAsync("산이");
+        await cloze.ClickAsync("cloze-hear");
+        await cloze.AnswerAsync("바다가");
+        await Task.Delay(300);
+
+        cloze.Text().Should().Contain("Sentence 1 of 3", "it stays until Next");
+        cloze.Filling().Should().BeFalse();
+        cloze.Attribute("cloze-hear", "aria-pressed").Should().Be("true");
+    }
+
+    [Fact]
     public async Task ASoundThatFails_SaysSo_AndNextStillGoesOn()
     {
         await using var cloze = await OpenAsync();
