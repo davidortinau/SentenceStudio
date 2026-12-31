@@ -17,11 +17,9 @@ public sealed class NativeQuizFeedbackContractTests
         var resources = XDocument.Load(stringsPath).Descendants("data").ToArray();
         foreach (var key in new[]
         {
-            "NativeVocabQuiz_FuzzyFeedback", "NativeVocabQuiz_CorrectFeedback",
-            "NativeVocabQuiz_IncorrectFeedback", "NativeVocabQuiz_Mnemonic",
+            "NativeVocabQuiz_FuzzyFeedback", "NativeVocabQuiz_Mnemonic",
             "NativeVocabQuiz_SentenceTargetUnconfirmed",
             "NativeVocabQuiz_SentenceGradeUnavailable",
-            "VocabQuiz_TargetWordFeedback", "VocabQuiz_Mastered",
             "Common_Correct", "Common_Incorrect"
         })
             Assert.True(resources.Any(item =>

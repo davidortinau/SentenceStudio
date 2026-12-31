@@ -13063,24 +13063,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Correct!.
-        /// </summary>
-        internal static string NativeVocabQuiz_CorrectFeedback {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_CorrectFeedback", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Correct attempts.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_CorrectAttempts {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_CorrectAttempts", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Current streak.
         /// </summary>
         internal static string NativeVocabQuiz_Details_CurrentStreak {
@@ -13095,15 +13077,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeVocabQuiz_Details_Days {
             get {
                 return ResourceManager.GetString("NativeVocabQuiz_Details_Days", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Due-only filter.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_DueOnly {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_DueOnly", resourceCulture);
             }
         }
 
@@ -13126,29 +13099,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Due for review.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_IsDueForReview {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_IsDueForReview", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Mastery score.
         /// </summary>
         internal static string NativeVocabQuiz_Details_MasteryScore {
             get {
                 return ResourceManager.GetString("NativeVocabQuiz_Details_MasteryScore", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Multiple choice.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_MultipleChoiceMode {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_MultipleChoiceMode", resourceCulture);
             }
         }
 
@@ -13162,74 +13117,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Quiz context.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_QuizContext {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_QuizContext", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Quiz mode.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_QuizMode {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_QuizMode", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Recognition demonstrations.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_RecognitionDemonstrations {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_RecognitionDemonstrations", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Review interval.
         /// </summary>
         internal static string NativeVocabQuiz_Details_ReviewInterval {
             get {
                 return ResourceManager.GetString("NativeVocabQuiz_Details_ReviewInterval", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to SRS schedule.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_SrsSchedule {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_SrsSchedule", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Text.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_TextMode {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_TextMode", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Total attempts.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_TotalAttempts {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_TotalAttempts", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Why this mode.
-        /// </summary>
-        internal static string NativeVocabQuiz_Details_WhyMode {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_Details_WhyMode", resourceCulture);
             }
         }
 
@@ -13257,15 +13149,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string NativeVocabQuiz_HideImage {
             get {
                 return ResourceManager.GetString("NativeVocabQuiz_HideImage", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The answer is: {0}.
-        /// </summary>
-        internal static string NativeVocabQuiz_IncorrectFeedback {
-            get {
-                return ResourceManager.GetString("NativeVocabQuiz_IncorrectFeedback", resourceCulture);
             }
         }
 
@@ -18427,15 +18310,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Unknown.
-        /// </summary>
-        internal static string StatusUnknown {
-            get {
-                return ResourceManager.GetString("StatusUnknown", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Add a language.
         /// </summary>
         internal static string Study_AddLanguage {
@@ -19570,33 +19444,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Continue quiz.
-        /// </summary>
-        internal static string VocabQuiz_ContinueQuiz {
-            get {
-                return ResourceManager.GetString("VocabQuiz_ContinueQuiz", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} correct.
-        /// </summary>
-        internal static string VocabQuiz_CorrectCount {
-            get {
-                return ResourceManager.GetString("VocabQuiz_CorrectCount", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Counts toward mastery.
-        /// </summary>
-        internal static string VocabQuiz_CountsTowardMastery {
-            get {
-                return ResourceManager.GetString("VocabQuiz_CountsTowardMastery", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to {0} are done for this quiz..
         /// </summary>
         internal static string VocabQuiz_Done {
@@ -19804,15 +19651,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Grade sentences.
-        /// </summary>
-        internal static string VocabQuiz_GradeSentences {
-            get {
-                return ResourceManager.GetString("VocabQuiz_GradeSentences", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Hide sample sentences.
         /// </summary>
         internal static string VocabQuiz_HideSampleSentences {
@@ -19885,24 +19723,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Learning Details.
-        /// </summary>
-        internal static string VocabQuiz_LearningDetails {
-            get {
-                return ResourceManager.GetString("VocabQuiz_LearningDetails", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Listen and answer.
-        /// </summary>
-        internal static string VocabQuiz_ListenAndAnswer {
-            get {
-                return ResourceManager.GetString("VocabQuiz_ListenAndAnswer", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Listen, then choose the meaning.
         /// </summary>
         internal static string VocabQuiz_ListenChooseMeaning {
@@ -19921,15 +19741,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Listen and look, then answer.
-        /// </summary>
-        internal static string VocabQuiz_ListenLookAnswer {
-            get {
-                return ResourceManager.GetString("VocabQuiz_ListenLookAnswer", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Listen, then write the meaning in {0}.
         /// </summary>
         internal static string VocabQuiz_ListenWriteMeaning {
@@ -19944,15 +19755,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_ListenWriteWord {
             get {
                 return ResourceManager.GetString("VocabQuiz_ListenWriteWord", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Look and answer.
-        /// </summary>
-        internal static string VocabQuiz_LookAndAnswer {
-            get {
-                return ResourceManager.GetString("VocabQuiz_LookAndAnswer", resourceCulture);
             }
         }
 
@@ -20007,24 +19809,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_MarkKnownDone {
             get {
                 return ResourceManager.GetString("VocabQuiz_MarkKnownDone", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Mastered.
-        /// </summary>
-        internal static string VocabQuiz_Mastered {
-            get {
-                return ResourceManager.GetString("VocabQuiz_Mastered", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Needs another try.
-        /// </summary>
-        internal static string VocabQuiz_NeedsAnotherTry {
-            get {
-                return ResourceManager.GetString("VocabQuiz_NeedsAnotherTry", resourceCulture);
             }
         }
 
@@ -20092,15 +19876,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to No.
-        /// </summary>
-        internal static string VocabQuiz_No {
-            get {
-                return ResourceManager.GetString("VocabQuiz_No", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to No other words are ready to practice right now..
         /// </summary>
         internal static string VocabQuiz_NoFreshWords {
@@ -20124,15 +19899,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_NoWordsLeft {
             get {
                 return ResourceManager.GetString("VocabQuiz_NoWordsLeft", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Only meaningful usage of the target word counts toward mastery. Broader grammar feedback is still shown, but it won&apos;t penalize you by itself..
-        /// </summary>
-        internal static string VocabQuiz_OnlyMeaningful {
-            get {
-                return ResourceManager.GetString("VocabQuiz_OnlyMeaningful", resourceCulture);
             }
         }
 
@@ -20218,15 +19984,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Resume your previous quiz?.
-        /// </summary>
-        internal static string VocabQuiz_ResumePrompt {
-            get {
-                return ResourceManager.GetString("VocabQuiz_ResumePrompt", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to This saved quiz cannot be resumed safely. Start a fresh session to continue..
         /// </summary>
         internal static string VocabQuiz_ResumeUnavailable {
@@ -20268,15 +20025,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_RoundRight {
             get {
                 return ResourceManager.GetString("VocabQuiz_RoundRight", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Rounds.
-        /// </summary>
-        internal static string VocabQuiz_Rounds {
-            get {
-                return ResourceManager.GetString("VocabQuiz_Rounds", resourceCulture);
             }
         }
 
@@ -20335,57 +20083,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Write one or more sentences using &quot;{0}&quot;.
-        ///For example: {0} ....
-        /// </summary>
-        internal static string VocabQuiz_SentencePlaceholder {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SentencePlaceholder", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Accuracy {0}%, fluency {1}%.
         /// </summary>
         internal static string VocabQuiz_SentenceScores {
             get {
                 return ResourceManager.GetString("VocabQuiz_SentenceScores", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to We couldn&apos;t grade your sentences right now. Please try again..
-        /// </summary>
-        internal static string VocabQuiz_SentencesGradeUnavailable {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SentencesGradeUnavailable", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Sentence shortcut.
-        /// </summary>
-        internal static string VocabQuiz_SentenceShortcut {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SentenceShortcut", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Not yet. Try another sentence using {0}..
-        /// </summary>
-        internal static string VocabQuiz_SentenceTryAnother {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SentenceTryAnother", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Separate multiple sentences with a new line or punctuation..
-        /// </summary>
-        internal static string VocabQuiz_SeparateMultiple {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SeparateMultiple", resourceCulture);
             }
         }
 
@@ -20417,38 +20119,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to See details below for sentences we couldn&apos;t grade..
-        /// </summary>
-        internal static string VocabQuiz_SomeSentencesUngraded {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SomeSentencesUngraded", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Start fresh.
         /// </summary>
         internal static string VocabQuiz_StartFresh {
             get {
                 return ResourceManager.GetString("VocabQuiz_StartFresh", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Submit.
-        /// </summary>
-        internal static string VocabQuiz_SubmitAnswer {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SubmitAnswer", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Target-word feedback:.
-        /// </summary>
-        internal static string VocabQuiz_TargetWordFeedback {
-            get {
-                return ResourceManager.GetString("VocabQuiz_TargetWordFeedback", resourceCulture);
             }
         }
 
@@ -20485,15 +20160,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_TomorrowOne {
             get {
                 return ResourceManager.GetString("VocabQuiz_TomorrowOne", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Total.
-        /// </summary>
-        internal static string VocabQuiz_Total {
-            get {
-                return ResourceManager.GetString("VocabQuiz_Total", resourceCulture);
             }
         }
 
@@ -20665,15 +20331,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabQuiz_WriteSentenceFirst {
             get {
                 return ResourceManager.GetString("VocabQuiz_WriteSentenceFirst", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Yes.
-        /// </summary>
-        internal static string VocabQuiz_Yes {
-            get {
-                return ResourceManager.GetString("VocabQuiz_Yes", resourceCulture);
             }
         }
 
@@ -22834,15 +22491,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_NextReview {
             get {
                 return ResourceManager.GetString("VocabWordEdit_NextReview", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Next Review.
-        /// </summary>
-        internal static string VocabWordEdit_NextReviewLabel {
-            get {
-                return ResourceManager.GetString("VocabWordEdit_NextReviewLabel", resourceCulture);
             }
         }
 

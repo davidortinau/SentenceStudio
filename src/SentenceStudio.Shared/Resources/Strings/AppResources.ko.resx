@@ -445,10 +445,6 @@
     <value>상태</value>
     <comment>[002-vocab-search] Filter chip label for status filters</comment>
   </data>
-  <data name="StatusUnknown" xml:space="preserve">
-    <value>모르는 단어</value>
-    <comment>[002-vocab-search] Status filter option for unknown words</comment>
-  </data>
   <data name="MinimalPairsCorrect" xml:space="preserve">
     <value>정답!</value>
     <comment>[003-minimal-pairs] Feedback for correct answer</comment>
@@ -1513,30 +1509,6 @@
     <value>세션 요약</value>
     <comment>Summary header</comment>
   </data>
-  <data name="VocabQuiz_Total" xml:space="preserve">
-    <value>합계</value>
-    <comment>Total count label</comment>
-  </data>
-  <data name="VocabQuiz_Mastered" xml:space="preserve">
-    <value>습득</value>
-    <comment>Mastered count label</comment>
-  </data>
-  <data name="VocabQuiz_Rounds" xml:space="preserve">
-    <value>라운드</value>
-    <comment>Rounds count label</comment>
-  </data>
-  <data name="VocabQuiz_SentenceShortcut" xml:space="preserve">
-    <value>문장 바로가기</value>
-    <comment>Badge label</comment>
-  </data>
-  <data name="VocabQuiz_ContinueQuiz" xml:space="preserve">
-    <value>퀴즈 계속</value>
-    <comment>Resume button</comment>
-  </data>
-  <data name="VocabQuiz_ResumePrompt" xml:space="preserve">
-    <value>이전 퀴즈를 이어서 하시겠어요?</value>
-    <comment>Resume prompt title</comment>
-  </data>
   <data name="VocabQuiz_Resume" xml:space="preserve">
     <value>이어서 하기</value>
     <comment>Resume button</comment>
@@ -1549,42 +1521,9 @@
     <value>{0}을(를) 사용하여 하나 이상의 문장을 작성하세요.</value>
     <comment>Instructions</comment>
   </data>
-  <data name="VocabQuiz_OnlyMeaningful" xml:space="preserve">
-    <value>목표 단어의 의미 있는 사용만 습득에 반영됩니다. 전반적인 문법 피드백도 표시되지만, 그것만으로 감점되지는 않습니다.</value>
-    <comment>Usage instructions</comment>
-  </data>
-  <data name="VocabQuiz_SentencePlaceholder" xml:space="preserve">
-    <value>"{0}"을(를) 사용하여 하나 이상의 문장을 작성하세요.
-예: {0} ...</value>
-    <comment>Textarea placeholder</comment>
-  </data>
-  <data name="VocabQuiz_SeparateMultiple" xml:space="preserve">
-    <value>여러 문장은 줄 바꿈이나 문장 부호로 구분하세요.</value>
-    <comment>Help text</comment>
-  </data>
-  <data name="VocabQuiz_GradeSentences" xml:space="preserve">
-    <value>문장 채점</value>
-    <comment>Submit button</comment>
-  </data>
-  <data name="VocabQuiz_CountsTowardMastery" xml:space="preserve">
-    <value>습득에 반영됨</value>
-    <comment>Success badge</comment>
-  </data>
-  <data name="VocabQuiz_NeedsAnotherTry" xml:space="preserve">
-    <value>다시 시도 필요</value>
-    <comment>Warning badge</comment>
-  </data>
-  <data name="VocabQuiz_TargetWordFeedback" xml:space="preserve">
-    <value>목표 단어 피드백:</value>
-    <comment>Feedback label</comment>
-  </data>
   <data name="VocabQuiz_TypeAnswer" xml:space="preserve">
     <value>답을 입력하세요</value>
     <comment>Input placeholder</comment>
-  </data>
-  <data name="VocabQuiz_SubmitAnswer" xml:space="preserve">
-    <value>제출</value>
-    <comment>Submit button for text-entry quiz answers</comment>
   </data>
   <data name="VocabQuiz_TypeCorrect" xml:space="preserve">
     <value>계속하려면 정답을 입력하세요</value>
@@ -1597,34 +1536,6 @@
   <data name="VocabQuiz_IWasCorrect" xml:space="preserve">
     <value>정답이었습니다</value>
     <comment>Override button</comment>
-  </data>
-  <data name="VocabQuiz_CorrectCount" xml:space="preserve">
-    <value>{0}개 정답</value>
-    <comment>Footer counter</comment>
-  </data>
-  <data name="VocabQuiz_LearningDetails" xml:space="preserve">
-    <value>학습 세부 정보</value>
-    <comment>Info panel header</comment>
-  </data>
-  <data name="VocabQuiz_Yes" xml:space="preserve">
-    <value>예</value>
-    <comment>Yes value</comment>
-  </data>
-  <data name="VocabQuiz_No" xml:space="preserve">
-    <value>아니오</value>
-    <comment>No value</comment>
-  </data>
-  <data name="VocabQuiz_ListenLookAnswer" xml:space="preserve">
-    <value>듣고 보고 답하세요</value>
-    <comment>Audio+photo prompt title</comment>
-  </data>
-  <data name="VocabQuiz_LookAndAnswer" xml:space="preserve">
-    <value>보고 답하세요</value>
-    <comment>Photo-only prompt title</comment>
-  </data>
-  <data name="VocabQuiz_ListenAndAnswer" xml:space="preserve">
-    <value>듣고 답하세요</value>
-    <comment>Audio-only prompt title</comment>
   </data>
   <data name="VocabQuiz_NoVocab" xml:space="preserve">
     <value>어휘가 없습니다.</value>
@@ -1658,15 +1569,6 @@
   </data>
   <data name="VocabQuiz_WriteSentenceFirst" xml:space="preserve">
     <value>먼저 문장을 하나 이상 써 주세요.</value>
-  </data>
-  <data name="VocabQuiz_SomeSentencesUngraded" xml:space="preserve">
-    <value>채점하지 못한 문장은 아래에서 확인하세요.</value>
-  </data>
-  <data name="VocabQuiz_SentencesGradeUnavailable" xml:space="preserve">
-    <value>지금은 문장을 채점할 수 없어요. 다시 시도해 주세요.</value>
-  </data>
-  <data name="VocabQuiz_SentenceTryAnother" xml:space="preserve">
-    <value>아직이에요. {0}을(를) 넣어 다른 문장을 써 보세요.</value>
   </data>
   <data name="VocabQuiz_SentenceGradeFailedNoChange" xml:space="preserve">
     <value>지금은 그 문장을 채점할 수 없어요. 진행 상황은 바뀌지 않았어요. 다시 시도해 주세요.</value>
@@ -3380,10 +3282,6 @@
   <data name="VocabWordEdit_StatusLearning" xml:space="preserve">
     <value>학습 중</value>
     <comment>Select option</comment>
-  </data>
-  <data name="VocabWordEdit_NextReviewLabel" xml:space="preserve">
-    <value>다음 복습</value>
-    <comment>Detail label</comment>
   </data>
   <data name="VocabWordEdit_AddedSuccess" xml:space="preserve">
     <value>어휘 단어가 추가되었습니다!</value>
@@ -6660,12 +6558,6 @@
   <data name="NativeVocabQuiz_FuzzyFeedback" xml:space="preserve">
     <value>정답입니다! 전체 형태: {0}</value>
   </data>
-  <data name="NativeVocabQuiz_CorrectFeedback" xml:space="preserve">
-    <value>정답입니다!</value>
-  </data>
-  <data name="NativeVocabQuiz_IncorrectFeedback" xml:space="preserve">
-    <value>정답은 {0}입니다.</value>
-  </data>
   <data name="NativeVocabQuiz_Language_Korean" xml:space="preserve">
     <value>한국어</value>
   </data>
@@ -6687,12 +6579,6 @@
   <data name="NativeVocabQuiz_Language_Chinese" xml:space="preserve">
     <value>중국어</value>
   </data>
-  <data name="NativeVocabQuiz_Details_TotalAttempts" xml:space="preserve">
-    <value>총 시도 횟수</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_CorrectAttempts" xml:space="preserve">
-    <value>정답 횟수</value>
-  </data>
   <data name="NativeVocabQuiz_Details_CurrentStreak" xml:space="preserve">
     <value>현재 연속 정답</value>
   </data>
@@ -6705,9 +6591,6 @@
   <data name="NativeVocabQuiz_Details_MasteryScore" xml:space="preserve">
     <value>숙달도 점수</value>
   </data>
-  <data name="NativeVocabQuiz_Details_SrsSchedule" xml:space="preserve">
-    <value>간격 반복 복습 일정</value>
-  </data>
   <data name="NativeVocabQuiz_Details_ReviewInterval" xml:space="preserve">
     <value>복습 간격</value>
   </data>
@@ -6716,30 +6599,6 @@
   </data>
   <data name="NativeVocabQuiz_Details_EaseFactor" xml:space="preserve">
     <value>용이도 계수</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_IsDueForReview" xml:space="preserve">
-    <value>복습할 차례</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_QuizContext" xml:space="preserve">
-    <value>퀴즈 정보</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_QuizMode" xml:space="preserve">
-    <value>퀴즈 모드</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_TextMode" xml:space="preserve">
-    <value>직접 입력</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_MultipleChoiceMode" xml:space="preserve">
-    <value>객관식</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_DueOnly" xml:space="preserve">
-    <value>복습할 항목만</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_WhyMode" xml:space="preserve">
-    <value>이 모드를 선택한 이유</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_RecognitionDemonstrations" xml:space="preserve">
-    <value>인식 확인 횟수</value>
   </data>
   <data name="NativeVocabQuiz_SentenceGradeUnavailable" xml:space="preserve">
     <value>지금은 이 문장을 채점할 수 없습니다. 다시 시도해 주세요.</value>

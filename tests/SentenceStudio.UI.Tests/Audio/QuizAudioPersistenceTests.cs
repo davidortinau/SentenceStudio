@@ -59,7 +59,7 @@ public class QuizAudioPersistenceTests
         AssertOneOwnedAttempt(fixture, afterDisposal);
         var savedSnapshot = SavedSnapshot(OwnerSession(fixture, afterDisposal).StateJson);
         savedSnapshot.TotalTurns.Should().Be(1);
-        savedSnapshot.CurrentTurnInRound.Should().Be(0);
+        savedSnapshot.CurrentTurnInRound.Should().Be(1, "asked again, the recorded answer would be scored twice");
         savedSnapshot.BatchPool.Should().ContainSingle().Which.WordId.Should().Be(fixture.WordId);
         logger.Entries.Should().ContainSingle(entry =>
             entry.Level == LogLevel.Warning

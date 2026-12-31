@@ -469,10 +469,6 @@
     <value>Status</value>
     <comment>[002-vocab-search] Filter chip label for status filters</comment>
   </data>
-  <data name="StatusUnknown" xml:space="preserve">
-    <value>Unknown</value>
-    <comment>[002-vocab-search] Status filter option for unknown words</comment>
-  </data>
   <data name="MinimalPairsCorrect" xml:space="preserve">
     <value>Correct!</value>
     <comment>[003-minimal-pairs] Feedback for correct answer</comment>
@@ -1540,30 +1536,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Session Summary</value>
     <comment>Summary header</comment>
   </data>
-  <data name="VocabQuiz_Total" xml:space="preserve">
-    <value>Total</value>
-    <comment>Total count label</comment>
-  </data>
-  <data name="VocabQuiz_Mastered" xml:space="preserve">
-    <value>Mastered</value>
-    <comment>Mastered count label</comment>
-  </data>
-  <data name="VocabQuiz_Rounds" xml:space="preserve">
-    <value>Rounds</value>
-    <comment>Rounds count label</comment>
-  </data>
-  <data name="VocabQuiz_SentenceShortcut" xml:space="preserve">
-    <value>Sentence shortcut</value>
-    <comment>Badge label</comment>
-  </data>
-  <data name="VocabQuiz_ContinueQuiz" xml:space="preserve">
-    <value>Continue quiz</value>
-    <comment>Resume button</comment>
-  </data>
-  <data name="VocabQuiz_ResumePrompt" xml:space="preserve">
-    <value>Resume your previous quiz?</value>
-    <comment>Resume prompt title</comment>
-  </data>
   <data name="VocabQuiz_Resume" xml:space="preserve">
     <value>Resume</value>
     <comment>Resume button</comment>
@@ -1576,42 +1548,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Write one or more sentences using {0}.</value>
     <comment>Instructions</comment>
   </data>
-  <data name="VocabQuiz_OnlyMeaningful" xml:space="preserve">
-    <value>Only meaningful usage of the target word counts toward mastery. Broader grammar feedback is still shown, but it won't penalize you by itself.</value>
-    <comment>Usage instructions</comment>
-  </data>
-  <data name="VocabQuiz_SentencePlaceholder" xml:space="preserve">
-    <value>Write one or more sentences using "{0}".
-For example: {0} ...</value>
-    <comment>Textarea placeholder</comment>
-  </data>
-  <data name="VocabQuiz_SeparateMultiple" xml:space="preserve">
-    <value>Separate multiple sentences with a new line or punctuation.</value>
-    <comment>Help text</comment>
-  </data>
-  <data name="VocabQuiz_GradeSentences" xml:space="preserve">
-    <value>Grade sentences</value>
-    <comment>Submit button</comment>
-  </data>
-  <data name="VocabQuiz_CountsTowardMastery" xml:space="preserve">
-    <value>Counts toward mastery</value>
-    <comment>Success badge</comment>
-  </data>
-  <data name="VocabQuiz_NeedsAnotherTry" xml:space="preserve">
-    <value>Needs another try</value>
-    <comment>Warning badge</comment>
-  </data>
-  <data name="VocabQuiz_TargetWordFeedback" xml:space="preserve">
-    <value>Target-word feedback:</value>
-    <comment>Feedback label</comment>
-  </data>
   <data name="VocabQuiz_TypeAnswer" xml:space="preserve">
     <value>Type your answer</value>
     <comment>Input placeholder</comment>
-  </data>
-  <data name="VocabQuiz_SubmitAnswer" xml:space="preserve">
-    <value>Submit</value>
-    <comment>Submit button for text-entry quiz answers</comment>
   </data>
   <data name="VocabQuiz_TypeCorrect" xml:space="preserve">
     <value>Type the correct answer to continue</value>
@@ -1624,34 +1563,6 @@ For example: {0} ...</value>
   <data name="VocabQuiz_IWasCorrect" xml:space="preserve">
     <value>I was correct</value>
     <comment>Override button</comment>
-  </data>
-  <data name="VocabQuiz_CorrectCount" xml:space="preserve">
-    <value>{0} correct</value>
-    <comment>Footer counter</comment>
-  </data>
-  <data name="VocabQuiz_LearningDetails" xml:space="preserve">
-    <value>Learning Details</value>
-    <comment>Info panel header</comment>
-  </data>
-  <data name="VocabQuiz_Yes" xml:space="preserve">
-    <value>Yes</value>
-    <comment>Yes value</comment>
-  </data>
-  <data name="VocabQuiz_No" xml:space="preserve">
-    <value>No</value>
-    <comment>No value</comment>
-  </data>
-  <data name="VocabQuiz_ListenLookAnswer" xml:space="preserve">
-    <value>Listen and look, then answer</value>
-    <comment>Audio+photo prompt title</comment>
-  </data>
-  <data name="VocabQuiz_LookAndAnswer" xml:space="preserve">
-    <value>Look and answer</value>
-    <comment>Photo-only prompt title</comment>
-  </data>
-  <data name="VocabQuiz_ListenAndAnswer" xml:space="preserve">
-    <value>Listen and answer</value>
-    <comment>Audio-only prompt title</comment>
   </data>
   <data name="VocabQuiz_NoVocab" xml:space="preserve">
     <value>No vocabulary loaded.</value>
@@ -1685,15 +1596,6 @@ For example: {0} ...</value>
   </data>
   <data name="VocabQuiz_WriteSentenceFirst" xml:space="preserve">
     <value>Write at least one sentence first.</value>
-  </data>
-  <data name="VocabQuiz_SomeSentencesUngraded" xml:space="preserve">
-    <value>See details below for sentences we couldn't grade.</value>
-  </data>
-  <data name="VocabQuiz_SentencesGradeUnavailable" xml:space="preserve">
-    <value>We couldn't grade your sentences right now. Please try again.</value>
-  </data>
-  <data name="VocabQuiz_SentenceTryAnother" xml:space="preserve">
-    <value>Not yet. Try another sentence using {0}.</value>
   </data>
   <data name="VocabQuiz_SentenceGradeFailedNoChange" xml:space="preserve">
     <value>We couldn't grade that sentence right now. No progress was changed. Please try again.</value>
@@ -3407,10 +3309,6 @@ For example: {0} ...</value>
   <data name="VocabWordEdit_StatusLearning" xml:space="preserve">
     <value>Learning</value>
     <comment>Select option</comment>
-  </data>
-  <data name="VocabWordEdit_NextReviewLabel" xml:space="preserve">
-    <value>Next Review</value>
-    <comment>Detail label</comment>
   </data>
   <data name="VocabWordEdit_AddedSuccess" xml:space="preserve">
     <value>Vocabulary word added!</value>
@@ -7082,12 +6980,6 @@ For example: {0} ...</value>
   <data name="NativeVocabQuiz_FuzzyFeedback" xml:space="preserve">
     <value>Correct! Full form: {0}</value>
   </data>
-  <data name="NativeVocabQuiz_CorrectFeedback" xml:space="preserve">
-    <value>Correct!</value>
-  </data>
-  <data name="NativeVocabQuiz_IncorrectFeedback" xml:space="preserve">
-    <value>The answer is: {0}</value>
-  </data>
   <data name="NativeVocabQuiz_Language_Korean" xml:space="preserve">
     <value>Korean</value>
   </data>
@@ -7109,12 +7001,6 @@ For example: {0} ...</value>
   <data name="NativeVocabQuiz_Language_Chinese" xml:space="preserve">
     <value>Chinese</value>
   </data>
-  <data name="NativeVocabQuiz_Details_TotalAttempts" xml:space="preserve">
-    <value>Total attempts</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_CorrectAttempts" xml:space="preserve">
-    <value>Correct attempts</value>
-  </data>
   <data name="NativeVocabQuiz_Details_CurrentStreak" xml:space="preserve">
     <value>Current streak</value>
   </data>
@@ -7127,9 +7013,6 @@ For example: {0} ...</value>
   <data name="NativeVocabQuiz_Details_MasteryScore" xml:space="preserve">
     <value>Mastery score</value>
   </data>
-  <data name="NativeVocabQuiz_Details_SrsSchedule" xml:space="preserve">
-    <value>SRS schedule</value>
-  </data>
   <data name="NativeVocabQuiz_Details_ReviewInterval" xml:space="preserve">
     <value>Review interval</value>
   </data>
@@ -7138,30 +7021,6 @@ For example: {0} ...</value>
   </data>
   <data name="NativeVocabQuiz_Details_EaseFactor" xml:space="preserve">
     <value>Ease factor</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_IsDueForReview" xml:space="preserve">
-    <value>Due for review</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_QuizContext" xml:space="preserve">
-    <value>Quiz context</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_QuizMode" xml:space="preserve">
-    <value>Quiz mode</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_TextMode" xml:space="preserve">
-    <value>Text</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_MultipleChoiceMode" xml:space="preserve">
-    <value>Multiple choice</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_DueOnly" xml:space="preserve">
-    <value>Due-only filter</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_WhyMode" xml:space="preserve">
-    <value>Why this mode</value>
-  </data>
-  <data name="NativeVocabQuiz_Details_RecognitionDemonstrations" xml:space="preserve">
-    <value>Recognition demonstrations</value>
   </data>
   <data name="NativeVocabQuiz_SentenceGradeUnavailable" xml:space="preserve">
     <value>We couldn't grade this sentence right now. Please try again.</value>
