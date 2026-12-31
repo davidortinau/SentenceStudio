@@ -112,11 +112,11 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
             : Steady ? Spread(ids.Subject, [.. top, .. about], explained, answer, buttons, style, OneColumnMaxWidth)
             : Spread(ids.Subject, [.. top, .. about, .. over ?? []], answer, explained, buttons, style, OneColumnMaxWidth);
 
-    /// <summary>What is asked, and then what became of the answer, in the same size and with room for two lines of either.</summary>
-    internal static Element Title(string id, string text, bool two, AppStyle style, ColorPair? color = null, string speech = "")
+    /// <summary>What is asked, and then what became of the answer, in the same size and with room for the <paramref name="lines"/> either may take.</summary>
+    internal static Element Title(string id, string text, bool two, AppStyle style, ColorPair? color = null, string speech = "", int lines = 2)
     {
         var points = (two ? 26 : 21) * style.TextScale;
-        return style.Sized(id, text, points, 600, color, speech).FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, minHeight: points * 2.45, alignment: Alignment.TopLeading);
+        return style.Sized(id, text, points, 600, color, speech).FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, minHeight: points * 1.22 * lines, alignment: Alignment.TopLeading);
     }
 
     /// <summary>The place of a button that is not there yet, so what is over it does not move when it comes.</summary>

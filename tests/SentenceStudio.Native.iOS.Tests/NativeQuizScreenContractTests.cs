@@ -57,8 +57,31 @@ public sealed class NativeQuizScreenContractTests
     public void NothingGivesTheAnswerAwayBeforeItIsGiven()
     {
         var choices = SourceSlice.Between(Source("QuizComponent.Question.cs"), "private List<Element> Choices(", "private List<Element> Typed(");
-        Assert.Contains("answered ? choice.Other?.Trim() : null", choices);
+        // The other choices can be asked later in the round: what they mean is not shown after an answer either.
+        Assert.DoesNotContain(".Other", choices);
         Assert.Contains("lettered && !answered ? letter", choices);
+    }
+
+    [Fact]
+    public void ASentenceLooksTheSameBeforeAndAfterTheAnswer()
+    {
+        var explained = SourceSlice.Between(Source("QuizComponent.Question.cs"), "private List<Element> Explained(", "private Element[] Buttons(");
+        Assert.Contains("SampleSentences(state, two, style)", explained);
+        Assert.Contains("InASentence(state.SentenceHints", explained);
+    }
+
+    [Fact]
+    public void AnsweringAChoiceMovesNothing()
+    {
+        var row = SourceSlice.Between(Source("AnswerParts.cs"), "internal Element Listed(", "// ---- Sound");
+        Assert.DoesNotContain("answered ?", row);
+        Assert.Contains(".Frame(width: markWidth)", row);
+        foreach (var page in new[] { "QuizComponent.Question.cs", "ClozeComponent.cs" })
+        {
+            Assert.Contains("_screen.Steady = !typed;", Source(page));
+            Assert.Contains("top.Add(ActivityScreen.Title(", Source(page));
+        }
+        Assert.Contains("ActivityScreen.Kept(", Source("QuizComponent.Question.cs"));
     }
 
     // Reduced motion replaces the filling button with a still one.

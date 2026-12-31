@@ -15,16 +15,21 @@
 <PageHeader Title='@Localize["Activity_Translate"]' ShowBack="true" OnBack="GoBack" />
 
 <div class="activity-content practice-content">
-    @* What was made of the sentence, said once when it changes. *@
-    <div class="visually-hidden" role="status" aria-live="polite" data-testid="translation-announcement">@(phase == Phase.Feedback ? Said.Spoken : null)</div>
+    @* That the sentences are being written, and then what was made of each, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="translation-announcement">@Announcement</div>
 
     @switch (phase)
     {
         case Phase.Loading:
-            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="translation-loading">
-                <div class="spinner-border text-primary" aria-hidden="true"></div>
-                <div class="practice-label">@Localize["Translation_LoadingSentences"]</div>
-            </div>
+            @* On the panel that then says what they are. *@
+            <ChapterScreen Label="@Localize["Activity_Translate"]">
+                <Message>
+                    <div aria-busy="true" data-testid="translation-loading">
+                        <div class="spinner-border mb-3" aria-hidden="true"></div>
+                        <h2 class="practice-headline">@Making</h2>
+                    </div>
+                </Message>
+            </ChapterScreen>
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
@@ -105,6 +110,7 @@
     private Phase phase;
     // Each sentence, its feedback and the finish is another turn, so its screen begins anew.
     private int turn;
+    private bool isLive;
     private bool isGrading;
     private bool gradeFailed;
     // The learner the session was loaded for. Grades are recorded and words scored only for this
@@ -177,6 +183,16 @@
             Facts: [CoachScreenDescription.Fact("draft", userInput), CoachScreenDescription.Fact("item", $"{currentIndex + 1}/{sentences.Count}")]);
     }
 
+    private string Making => Text.Sentence.Format("Sentence_Making", SentenceCount);
+
+    // Nothing is said by a page that is not live yet: a change is what is read out.
+    private string? Announcement => phase switch
+    {
+        Phase.Loading when isLive => Making,
+        Phase.Feedback => Said.Spoken,
+        _ => null,
+    };
+
     private string? FocusTarget => phase switch
     {
         Phase.Start => "translation-start-title",
@@ -205,7 +221,7 @@
             @if (introVocabulary.Count > 0)
             {
                 <section class="round-group" data-testid="translation-start-words">
-                    <h3 class="practice-label fw-normal mb-0">@Text["Translation_WordsNeeded"]</h3>
+                    <h3 class="round-group-title">@Text["Translation_WordsNeeded"]</h3>
                     <ul class="list-unstyled mb-0 translation-words">
                         @foreach (var word in introVocabulary)
                         {
@@ -220,7 +236,7 @@
             @if (introGrammarBullets.Count > 0)
             {
                 <section class="round-group" data-testid="translation-start-grammar">
-                    <h3 class="practice-label fw-normal mb-0">@Text["Translation_GrammarToUse"]</h3>
+                    <h3 class="round-group-title">@Text["Translation_GrammarToUse"]</h3>
                     <ul class="list-unstyled mb-0">
                         @foreach (var bullet in introGrammarBullets)
                         {
@@ -314,6 +330,8 @@
             return;
         Logger.LogInformation("Translation initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("Translation", PlanItemId, ResourceIdParam, SkillIdParam);
+        isLive = true;
+        StateHasChanged();
         await LoadSentences();
         StateHasChanged();
     }

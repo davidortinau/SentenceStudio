@@ -225,7 +225,7 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
 
 | Do | See |
 |---|---|
-| Choose a wrong answer and wait past the delay | The question stays until Next; both the right choice and "Your answer" are marked by border and words, and every choice shows its other language |
+| Choose a wrong answer and wait past the delay | The question stays until Next; the right choice has a solid border and a check, the chosen one a dashed border and a cross; "You chose the meaning of …" names that word only. The word and the choices are where they were before |
 | Choose the right answer | Next fills and the quiz goes on after the delay; with reduced motion it stands still and goes on at the same time |
 | Type a wrong word, then the right one | What was written stands over the right one with the part that differs marked; the keyboard stays; one attempt is recorded |
 | Type a wrong word, then I was correct | "Marked correct", and the word is not in the summary's Try again |

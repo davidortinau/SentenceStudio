@@ -21,7 +21,7 @@
         {
             var id = $"{Name}-finish-{group.Verdict.ToString().ToLowerInvariant()}";
             <section class="round-group" data-testid="@id" @key="id">
-                <h3 class="practice-label fw-normal mb-0">@group.Title</h3>
+                <h3 class="round-group-title">@group.Title</h3>
                 <ul class="list-unstyled mb-0 sentence-finish-lines">
                     @foreach (var line in group.Lines)
                     {

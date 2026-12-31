@@ -206,11 +206,11 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         if (verdict is null)
         {
             if (!tight)
-                top.Add(ActivityScreen.Title(NativeClozeAccess.Instruction, _text.Question(typed), two, style));
+                top.Add(ActivityScreen.Title(NativeClozeAccess.Instruction, _text.Question(typed), two, style, lines: two ? 2 : 1));
         }
         // A typed miss says it with the rows; the sentence takes the room.
         else if (verdict.IsRight || !typed)
-            top.Add(ActivityScreen.Title(NativeClozeAccess.Feedback, verdict.Title, two, style, verdict.IsRight ? AppColors.Success : null, Speech));
+            top.Add(ActivityScreen.Title(NativeClozeAccess.Feedback, verdict.Title, two, style, verdict.IsRight ? AppColors.Success : null, Speech, two ? 2 : 1));
         return _screen.Practice(top, About(state, two, tight, style), typed ? TypedAnswer(state, two, style) : Choices(state, two, style),
             Explained(state, verdict, two, tight, style), Buttons(state, verdict, style), style);
     }
@@ -224,11 +224,19 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         List<Element> lines = retypes && state.Translation.Length > 0 ? [] : [Sentence(state, points, width, style)];
         if (state.Translation.Length > 0)
             lines.Add(style.Sized(NativeClozeAccess.Translation, state.Translation, LabelSize * (tight ? Math.Min(style.TextScale, 1.3) : style.TextScale), color: AppColors.Secondary));
-        if (state.Answered is not null && !tight)
-            lines.Add(AnswerParts.Circle(NativeClozeAccess.Hear, state.Sound switch
+        var choosing = _screen.Steady && !two && !ActivityScreen.Stacks(style) && lines.Count > 1;
+        if ((state.Answered is not null || choosing) && !tight)
+        {
+            Element hear = AnswerParts.Circle(NativeClozeAccess.Hear, state.Sound switch
             {
                 NativeClozeSound.Playing => "stop.fill", NativeClozeSound.Loading => "ellipsis", _ => "speaker.wave.2.fill",
-            }, _text.Answers.Format("DailyReview_Hear", state.DisplaySentence), () => Fire(_presenter.HearAsync)));
+            }, _text.Answers.Format("DailyReview_Hear", state.DisplaySentence), () => Fire(_presenter.HearAsync));
+            // In one column with choices it stands beside the meaning, and its place is there before it is.
+            if (choosing)
+                lines[^1] = new HStack(NativeClozeAccess.Translation + ".row") { Spacing = 10, Children = [lines[^1].FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), state.Answered is null ? ActivityScreen.Kept(hear) : hear] };
+            else
+                lines.Add(hear);
+        }
         return lines;
     }
 
@@ -302,8 +310,8 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         return [.. (state.Options.IsDefault ? [] : state.Options).Select((option, index) =>
         {
             var (right, wrong) = ClozeRound.MarkOf(option, state.Answered);
-            return parts.Listed($"{NativeClozeAccess.Choice}.{index}", option, right, wrong, state.IsGraded, hidden: false, option, enabled: !state.IsGraded, two,
-                () => Fire(token => _presenter.ChooseAsync(option, token)));
+            return parts.Listed($"{NativeClozeAccess.Choice}.{index}", option, right, wrong, hidden: false, option, enabled: !state.IsGraded, two,
+                () => Fire(token => _presenter.ChooseAsync(option, token)), low: state.Options.Length > 4);
         })];
     }
 
@@ -313,6 +321,9 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             return [];
         var size = (two ? 20 : 18) * style.TextScale;
         var lines = new List<Element>();
+        // One column with choices has no room to spare: it goes in one line of small text.
+        if (verdict is { Caption: { } said, Detail: { } wrong } && _screen.Steady && !two)
+            return [ActivityScreen.Small(NativeClozeAccess.Feedback + ".detail", $"{said}: {wrong}", style, AppColors.Text)];
         if (verdict is { Caption: { } caption, Detail: { } detail })
             return [Parts(style).Small(NativeClozeAccess.Feedback + ".caption", caption), style.Sized(NativeClozeAccess.Feedback + ".detail", detail, (two ? 22 : 19) * style.TextScale, 600, speechLanguage: Speech)];
         if (_text.Difference(answered) is { } difference && !(tight && state.IsWrongAgain))

@@ -1,0 +1,17 @@
+@* The title of a question with choices: what is asked, and then what became of the answer. It has one size, and the
+   place it needs is kept from the start, so nothing under it moves when it changes. *@
+<div class="practice-title">
+    <h2 class="practice-instruction practice-focus @(IsRight ? "text-success" : null)" id="@Id" tabindex="-1" data-testid="@TestId">@Text</h2>
+    @* As long as the longest thing it may say. *@
+    <div class="practice-instruction invisible" aria-hidden="true">@KeptRoom.Longest(MaySay)</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string TestId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter] public bool IsRight { get; set; }
+
+    /// <summary>What it may say once a choice is taken, for every choice: only the right one's would tell how long the answer is.</summary>
+    [Parameter] public IEnumerable<string> MaySay { get; set; } = [];
+}

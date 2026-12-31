@@ -4550,6 +4550,8 @@ body:has(.sam-fab) .shared-ingest-toast {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+    /* Kept while one button is taken out for another. */
+    min-height: 48px;
 }
 
 .practice-buttons .btn {
@@ -4586,6 +4588,43 @@ body:has(.sam-fab) .shared-ingest-toast {
     font-size: calc(1.3125rem * var(--practice-scale));
     font-weight: 600;
     line-height: 1.3;
+}
+
+/* What is asked and what became of the answer share one place, with room for two lines or for the longest of them. */
+.practice-title {
+    display: grid;
+    min-height: calc(1.3125rem * 1.3 * 2 * var(--practice-scale));
+}
+
+.practice-title > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+/* Between what is asked and the choices, which stand over the buttons. What is in it never makes it higher, so the
+   choices keep their place; more than fits is scrolled to here. */
+.practice-between {
+    flex: 1 0 calc(5rem * var(--practice-scale));
+    height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.practice-between > * {
+    margin-block: auto;
+}
+
+/* In the middle of the page. */
+.practice-loading {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    text-align: center;
 }
 
 .practice-question {
@@ -4769,6 +4808,13 @@ body:has(.sam-fab) .shared-ingest-toast {
     box-decoration-break: clone;
 }
 
+.word-part.word-whole {
+    display: inline-block;
+    max-width: 100%;
+    padding: 4px 12px;
+    line-height: 1.3;
+}
+
 .word-part.word-missing {
     padding-inline: 0.4em;
 }
@@ -4879,7 +4925,7 @@ textarea.typing-line-field {
     overflow-wrap: break-word;
 }
 
-button.practice-option:hover {
+button.practice-option:not([aria-disabled]):hover {
     border-color: var(--bs-secondary-color);
 }
 
@@ -4945,38 +4991,34 @@ button.practice-option:hover {
     .practice-mark-short { display: none; }
 }
 
-/* As high before the answer as with two lines after it. */
+/* A row looks the same before and after the answer but for its colours, and the check or the cross has a place of its own. */
+.practice-choices-lines .practice-option[aria-disabled] {
+    cursor: default;
+}
+
 .practice-choices-lines .practice-option {
-    min-height: 60px;
+    flex-wrap: nowrap;
+    min-height: 56px;
+    border-width: 2px;
 }
 
-/* The row says what became of it: its line carries the meaning as well as the colour. */
-.practice-option-outlined[data-state="other"] {
-    border-color: transparent;
-    background-color: transparent;
-}
-
-.practice-option-outlined[data-state="right"] {
-    border: 2px solid var(--bs-success);
+.practice-choices-lines .practice-option[data-state="right"] {
+    border-color: var(--bs-success);
     background-color: color-mix(in srgb, var(--bs-success) 14%, transparent);
 }
 
-.practice-option-outlined[data-state="wrong"] {
-    border: 2px dashed var(--bs-danger);
+.practice-choices-lines .practice-option[data-state="wrong"] {
+    border-color: var(--bs-danger);
+    border-style: dashed;
     background-color: color-mix(in srgb, var(--bs-danger) 14%, transparent);
 }
 
-.practice-option-outlined .practice-option-text {
-    flex: none;
-    font-size: calc(1.25rem * var(--practice-scale));
-}
-
-.practice-option-outlined .practice-mark-words {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-    white-space: normal;
+.practice-mark-place {
+    flex: 0 0 1.75rem;
+    display: flex;
+    justify-content: center;
+    font-size: 1.375rem;
+    line-height: 1;
 }
 
 .practice-choice-with {
@@ -5305,9 +5347,75 @@ button.practice-option:hover {
     border-bottom: 0;
 }
 
+.cloze-hear-place {
+    flex: 0 0 48px;
+    height: 48px;
+}
+
+.cloze-steady {
+    display: grid;
+}
+
+.cloze-steady > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.cloze-kept {
+    display: inline-block;
+    min-width: 3.4em;
+    max-width: 100%;
+    border-bottom: 2px solid var(--bs-success);
+    line-height: 1.25;
+}
+
+/* While the sentences are written. */
+.cloze-waiting-said {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.cloze-waiting-slow {
+    min-height: 1.35em;
+}
+
+.cloze-waiting-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.coming {
+    border-radius: 6px;
+    background-color: var(--bs-border-color);
+    opacity: 0.6;
+    animation: coming 0.9s ease-in-out infinite alternate;
+}
+
+.coming-sentence { height: calc(1.75rem * var(--practice-scale)); }
+.coming-meaning { height: calc(1.0625rem * var(--practice-scale)); }
+.coming-line { height: 40px; }
+
+.coming-rule {
+    height: 2px;
+    margin-top: 0.25rem;
+    background-color: var(--bs-border-color);
+}
+
+@keyframes coming {
+    from { opacity: 0.35; }
+    to { opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .coming { animation: none; }
+}
+
 /* Five choices, and the sentence with what was chosen, stay in view on a phone. */
 @container practice-room (max-height: 640px) {
-    .cloze-asked ~ .practice-middle .practice-option { min-height: 48px; }
+    .practice-choices-lines .practice-option { min-height: 48px; }
+    .practice-between { flex-basis: calc(3.5rem * var(--practice-scale)); }
 }
 
 /* Little height, as over a phone's keyboard: while a word is typed the line says what to do, and the rows of a
@@ -5315,7 +5423,7 @@ button.practice-option:hover {
 @container practice-room (max-height: 440px) {
     .practice-step:has(.typing-line) .cloze-instruction { display: none; }
     .practice-step:has(.practice-compare .typing-line) .cloze-asked:has(.cloze-translation) .cloze-sentence { display: none; }
-    .practice-step:has(.practice-compare) .cloze-asked .practice-circle { display: none; }
+    .practice-step:has(.practice-compare) .cloze-asked .cloze-hear-place { display: none; }
 }
 
 /* ---- Sentences and associations (Pages/Writing, Translation, WordAssociation, Scene) ---- */
@@ -5698,9 +5806,15 @@ button.practice-option:hover {
     padding-bottom: 0.875rem;
 }
 
-.round-group + .round-group {
-    padding-top: 0.875rem;
-    border-top: 1px solid var(--bs-border-color);
+/* Over a list: a band with its name, so it is not read as one of the words or meanings under it. */
+.round-group-title {
+    margin: 0 0 0.125rem;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    font-size: calc(1.0625rem * var(--practice-scale));
+    font-weight: 700;
+    line-height: 1.35;
 }
 
 .round-missed {
