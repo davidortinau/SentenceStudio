@@ -39,7 +39,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     {
         if (squares && WordSquares.Side(cells.Count, wanted, width) is { } side)
             return WordSquares.Row(id, [.. cells], side, tone, spoken, style);
-        return WordSquares.Line(id, cells, Math.Clamp(width / Math.Max(1, Math.Max(letters, Letters(cells)) * 0.6), 20, 40 * style.TextScale), tone, spoken, speech, style);
+        return WordSquares.Line(id, cells, Math.Clamp(width / Math.Max(1, cells.All(cell => cell.Text.Length < 2) ? cells.Count : Math.Max(letters, Letters(cells)) * 0.6), 20, 40 * style.TextScale), tone, spoken, speech, style);
     }
 
     private static int Letters(IEnumerable<AnswerCell> cells) => cells.Sum(cell => Math.Max(1, cell.Text.Length));

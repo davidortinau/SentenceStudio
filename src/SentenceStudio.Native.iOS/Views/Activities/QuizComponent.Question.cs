@@ -39,7 +39,7 @@ internal sealed partial class QuizComponent
 
     private (string Word, string Meaning) Sides(NativeQuizState state, NativeQuizPrompt prompt)
     {
-        var (asked, answer) = (prompt.PromptText?.Trim() ?? string.Empty, state.CorrectAnswerAfterGrading?.Trim() ?? string.Empty);
+        var (asked, answer) = (state.Asked ?? string.Empty, state.CorrectAnswerAfterGrading?.Trim() ?? string.Empty);
         return AsksWord(prompt) ? (answer, asked) : (asked, answer);
     }
 
@@ -71,17 +71,18 @@ internal sealed partial class QuizComponent
             });
             controller.QuizPhotoShown(turn);
         }
-        var listens = prompt is { ShowWrittenPrompt: false, CanPlayPromptAudio: true };
-        if (prompt.ShowWrittenPrompt && prompt.PromptText is { Length: > 0 } written)
-            lines.Add(Asked(written.Trim(), prompt, typed, two, tight, width, style));
+        var written = state.Asked ?? (prompt.ShowWrittenPrompt ? prompt.PromptText?.Trim() : null);
+        var listens = written is null && prompt.CanPlayPromptAudio;
+        if (written is { Length: > 0 })
+            lines.Add(Asked(written, prompt, typed, two, tight, width, style));
         else if (listens && !prompt.ShowPhoto && !prompt.PhotoRequested)
             lines.Add(new VStack("native.quiz.listen")
             {
                 Spacing = 10,
                 Children =
                 [
-                    AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabQuiz_PlayAgain"), controller.PlayQuizPrompt, prominent: two ? 132 : 88),
-                    style.Sized("native.quiz.play-prompt.label", _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600),
+                    AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabQuiz_PlayAgain"), controller.PlayQuizPrompt, prominent: two ? 132 : tight ? 64 : 88),
+                    .. tight ? [] : new Element[] { style.Sized("native.quiz.play-prompt.label", _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600) },
                 ],
             }.Frame(maxWidth: double.PositiveInfinity));
         if (typed && !IsAnswered(state))

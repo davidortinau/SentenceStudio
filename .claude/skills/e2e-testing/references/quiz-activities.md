@@ -221,6 +221,20 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
 
 **Pass criteria:** The feature performs one scoped prefetch for the batch, exposes no button on native-prompt or empty-hint turns, renders at most three target-only sentences, preserves expansion only through feedback on the same turn, and resets on every turn/session/fullscreen boundary.
 
+### 1.4 The redesigned round (every client)
+
+| Do | See |
+|---|---|
+| Choose a wrong answer and wait past the delay | The question stays until Next; both the right choice and "Your answer" are marked by border and words, and every choice shows its other language |
+| Choose the right answer | Next fills and the quiz goes on after the delay; with reduced motion it stands still and goes on at the same time |
+| Type a wrong word, then the right one | What was written stands over the right one with the part that differs marked; the keyboard stays; one attempt is recorded |
+| Type a wrong word, then I was correct | "Marked correct", and the word is not in the summary's Try again |
+| Turn the text prompt off | "Play again" stands in for the word, which is shown once it is answered |
+| Leave after three answers, come back, Continue | "Question 4 of N is next", the same marks, and at the end the summary names every word missed before and after |
+| Finish the round | "X of N right"; Try again with "You wrote" or "You chose"; the words that are done; tomorrow's Daily Review only when the quiz is from the plan or a plan step is finished |
+| Mark every word Known | "Every word here is done", Finish quiz and Get fresh words |
+| Use it in a sentence with a wrong particle | Only the particle is marked, and Back to the quiz goes on |
+
 ## 2. Vocabulary Matching (`/vocab-matching`)
 
 **Prereqs:** Resource with ≥6 vocab words
