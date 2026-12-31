@@ -89,7 +89,7 @@ internal sealed partial class AndroidSliceShell
             if (i > 0)
                 rows.Add(new HorizontalDivider { Color = palette.Border });
             if (one is null)
-                rows.AddRange(VerdictLines(row + ".status", said[i].IsRight, said[i].Title, said[i].Why, ActivityLabelSize, palette));
+                rows.AddRange(VerdictLines(row + ".status", said[i].IsRight, said[i].Title, said[i].Why, 19, palette));
             rows.AddRange(QuizSentenceWritten(row, state.SentenceResults[i].Sentence, said[i], points, palette));
         }
         List<ComposableNode> why = [];

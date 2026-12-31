@@ -1,15 +1,11 @@
-using System.Globalization;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
-using AndroidX.Compose.UI.Graphics;
-using AndroidX.Compose.UI.Graphics.Painter;
 using AndroidX.Compose.UI.Text.Input;
 using SentenceStudio.Common;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
-using SentenceStudio.Shared.Models;
 using ComposeScrollState = AndroidX.Compose.ScrollState;
 namespace SentenceStudio.Native.Android;
 

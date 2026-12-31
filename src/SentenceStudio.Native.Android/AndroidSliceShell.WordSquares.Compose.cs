@@ -116,12 +116,12 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>A word in squares, or in one line of text with the same marks when it is longer, has spaces or is not Korean.</summary>
-    /// <param name="ems">How wide the widest of the rows is that are to have one text size.</param>
+    /// <param name="ems">How wide the widest of the rows is that are to have one text size; they then keep to the height of the squares they stand for.</param>
     private ComposableNode SquaresOrLine(string key, IReadOnlyList<AnswerCell> cells, bool squares, double wanted, double width,
         SquareTone tone, string spoken, AndroidVisualPalette palette, double ems = 0) =>
         squares && SquareSide(cells.Count, wanted, width) is { } side
             ? SquareRow(key, cells, side, tone, spoken, palette)
-            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, Math.Max(ems, LineEms(cells))), 20, ActivityDp(40)), tone, spoken, palette);
+            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, Math.Max(ems, LineEms(cells))), 20, ems > 0 ? Math.Min(ActivityDp(40), Math.Max(20, wanted * 0.72)) : ActivityDp(40)), tone, spoken, palette);
 
     /// <summary>How wide a row is as text, in its own size: a place for each cell, and a whole answer in one cell by its letters.</summary>
     private static double LineEms(IReadOnlyList<AnswerCell> cells) =>

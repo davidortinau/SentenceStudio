@@ -1,6 +1,5 @@
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
-using System.Globalization;
 using ComposeButton = AndroidX.Compose.Button;
 
 namespace SentenceStudio.Native.Android;

@@ -6,7 +6,7 @@ namespace SentenceStudio.Native.Android.Tests;
 /// Issue 435 (as issue 359 on iOS): in "Use in a sentence", when no sentence could be graded
 /// the card keeps its Cancel button, and Cancel goes back to the question through the shared
 /// presenter. The Compose shell cannot be loaded off a device, so its source is pinned, as in
-/// <see cref="AndroidQuizTypedAnswerContractTests"/>; the presenter's behaviour is covered by
+/// <see cref="AndroidQuizScreenContractTests"/>; the presenter's behaviour is covered by
 /// NativeQuizSentenceSourceTests in SentenceStudio.Native.Tests.
 /// </summary>
 public sealed class AndroidQuizSentenceCancelContractTests
@@ -25,26 +25,18 @@ public sealed class AndroidQuizSentenceCancelContractTests
     }
 
     [Fact]
-    public void UngradedSentence_TheHeaderButtonIsDrawnInEveryState()
+    public void UngradedSentence_KeepsCancel_AndAGradedOneGoesOn()
     {
-        var header = Between(Head("AndroidSliceShell.QuizSentence.Compose.cs"),
-            "var header = new Row(", "var instruction = string.Format(");
-
-        // The button is added whatever the results are: no state leaves the header empty.
-        Assert.DoesNotContain("if (!allUnavailable)", header);
-        Assert.DoesNotContain("if (", header);
-        Assert.Contains("header.Add(action);", header);
-        // Continue only for a submission with a graded sentence; otherwise Cancel.
-        Assert.Contains("var continues = graded && !allUnavailable;", header);
-        Assert.Contains(
-            "onClick: continues ? ContinueAfterQuizSentence : CancelQuizSentence", header);
-        Assert.Contains("continues ? \"native.quiz.sentence.continue\"", header);
-        Assert.Contains(": \"native.quiz.sentence.cancel\"", header);
-        Assert.Contains("Localize(continues ? \"VocabQuiz_ContinueQuiz\" : \"Common_Cancel\")",
-            header);
-        // Enabled as before: not while busy, and after a submission only when Ready.
-        Assert.Contains("enabled: !busy && (!graded || state.Phase == NativePhase.Ready)",
-            header);
+        var sentence = Head("AndroidSliceShell.Quiz.Sentence.Compose.cs");
+        // Graded means that at least one sentence was; otherwise the page to write on, with Cancel, stays.
+        Assert.Contains("!state.SentenceResults.IsDefaultOrEmpty && !state.SentenceResults.All(result => result.GradeUnavailable)", sentence);
+        Assert.Contains("IsSentenceGraded(state) ? QuizSentenceResultPage(state, word, two, palette) : QuizSentenceWritePage(", sentence);
+        var write = Between(sentence, "private ActivityPage QuizSentenceWritePage(", "private ActivityPage QuizSentenceResultPage(");
+        Assert.Contains("id + \".cancel\", CancelQuizSentence, primary: false, enabled: !submitting", write);
+        Assert.DoesNotContain("ContinueAfterQuizSentence", write);
+        var result = Between(sentence, "private ActivityPage QuizSentenceResultPage(", "private List<ComposableNode> QuizSentenceWritten(");
+        Assert.Contains("id + \".continue\", ContinueAfterQuizSentence, enabled: state.Phase == NativePhase.Ready", result);
+        Assert.DoesNotContain("CancelQuizSentence", result);
     }
 
     [Fact]
@@ -86,34 +78,25 @@ public sealed class AndroidQuizSentenceCancelContractTests
     }
 
     [Fact]
-    public void SentenceCard_IsDrawnBeforeTheQuestionWhenAStateHoldsBoth()
+    public void Sentence_IsDrawnBeforeTheQuestionWhenAStateHoldsBoth()
     {
         // A failed save of the way back is an Error state with a Prompt and a Sentence: the
-        // page must draw the card (with its Retry), not the question (review of issue 359).
-        var page = Head("AndroidSliceShell.Compose.cs");
-        var card = page.IndexOf("else if (state.Sentence is not null)", StringComparison.Ordinal);
-        var question = page.IndexOf("else if (state.Prompt is { } prompt)",
-            StringComparison.Ordinal);
-        Assert.True(card >= 0 && question > card);
-        Assert.Contains("RenderQuizSentence(viewport, state, palette);",
-            page[card..question]);
-
-        // And the card's own Retry is the one that repeats the failed sentence write.
-        var sentence = Head("AndroidSliceShell.QuizSentence.Compose.cs");
-        Assert.Contains("== AndroidQuizRetry.Sentence)", sentence);
-        Assert.Contains("\"native.quiz.sentence.retry\"", sentence);
+        // page must draw the sentence (with its Retry), not the question.
+        var page = Head("AndroidSliceShell.Quiz.Compose.cs");
+        var sentence = page.IndexOf("return QuizSentencePage(", StringComparison.Ordinal);
+        var question = page.IndexOf("QuizQuestionPage(state, prompt, two, palette)", StringComparison.Ordinal);
+        Assert.True(sentence >= 0 && question > sentence);
+        // And its Retry is the one that repeats the failed sentence write.
+        Assert.Matches(@"AndroidQuizRetry\.Sentence => \[QuizButton\(Localize\(NativeText\.Retry\), ""native\.quiz\.sentence\.retry""", page);
     }
 
     [Fact]
     public void UngradedSentence_AfterAFailedSaveOnlyTheSavesRetryReadsRetry()
     {
-        // Issue 619: the grade button reads Retry when no sentence was graded, and a failed
-        // save of the way back adds its own Retry; two buttons with one name do different
-        // things. The label follows the shared state, which keeps the ordinary text then.
-        var sentence = Head("AndroidSliceShell.QuizSentence.Compose.cs");
-        var label = Between(sentence, "var gradeLabel = ", "var grade = Action(");
-        Assert.Contains("state.SentenceGradeButtonIsRetry ? NativeText.Retry", label);
-        Assert.DoesNotContain("allUnavailable ? NativeText.Retry", label);
-        Assert.Contains("\"VocabQuiz_GradeSentences\"", label);
+        // Issue 619: Check reads Retry when no sentence was graded, and a failed save of the way
+        // back has its own Retry, which then stands alone.
+        var sentence = Head("AndroidSliceShell.Quiz.Sentence.Compose.cs");
+        Assert.Contains("var buttons = retry.Count > 0 ? retry : ActivityPair(", sentence);
+        Assert.Contains("state.SentenceGradeButtonIsRetry ? NativeText.Retry : \"DailyReview_Check\"", sentence);
     }
 }

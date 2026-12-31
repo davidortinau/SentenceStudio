@@ -79,7 +79,8 @@ internal sealed partial class AndroidSliceShell
         Func<double, ComposableNode> line, AndroidVisualPalette palette)
     {
         const double side = 44;
-        var buttonsWidth = Math.Min(room.Width * 0.5, (oneButton ? 112 : 280) * Math.Max(1, WindowFontScale));
+        // Beside a missed answer the field holds one word, so both buttons keep their words on one line.
+        var buttonsWidth = Math.Min(room.Width * (missed is null ? 0.5 : 0.58), (oneButton ? 112 : missed is null ? 280 : 304) * Math.Max(1, WindowFontScale));
         var beside = new Column(Arrangement.SpacedBy(4)) { Modifier.Width((float)buttonsWidth) };
         foreach (var button in buttons)
             beside.Add(button);
@@ -241,7 +242,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode ListedChoice(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, bool chosen,
         string spoken, string? outcome, bool enabled, bool two, double height, Action choose, AndroidVisualPalette palette) => new Composed(composer =>
         {
-            var mark = right ? DailyReviewWords["DailyReview_Correct"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
+            var mark = right ? DailyReviewWords["DailyReview_CorrectAnswer"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
             var line = right ? palette.Success : wrong ? palette.Danger : palette.Primary;
             var place = Modifier.FillMaxWidth().HeightIn(min: (float)height).TestTag(id);
             if (mark is not null)
@@ -272,8 +273,16 @@ internal sealed partial class AndroidSliceShell
             var row = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), words };
             if (mark is not null)
             {
-                row.Add(ActivitySized(id + ".mark.text", mark, ActivityLabelSize, line, FontWeight.SemiBold));
-                row.Add(new Icon(right ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(20).TestTag(id + ".mark"), Tint = line });
+                var marked = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+                {
+                    ActivitySized(id + ".mark.text", mark, ActivityLabelSize, line, FontWeight.SemiBold),
+                    new Icon(right ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(20).TestTag(id + ".mark"), Tint = line },
+                };
+                // Beside large text it would leave the words no room.
+                if (ActivityStacks)
+                    words.Add(marked);
+                else
+                    row.Add(marked);
             }
             button.Add(row);
             var ruled = new Column { Modifier.FillMaxWidth(), button };

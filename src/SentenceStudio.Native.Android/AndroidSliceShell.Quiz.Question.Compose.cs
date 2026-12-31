@@ -66,7 +66,7 @@ internal sealed partial class AndroidSliceShell
         if (state.AnswerWasCorrect is not { } right)
             return null;
         var asksWord = QuizAsksWord(prompt);
-        var (asked, answer) = (NativeShownTerm.Of(prompt.PromptText), NativeShownTerm.Of(state.CorrectAnswerAfterGrading));
+        var (asked, answer) = (NativeShownTerm.Of(state.Asked), NativeShownTerm.Of(state.CorrectAnswerAfterGrading));
         var chosen = right || state.Mode == "Text" || state.Choices.IsDefault ? null
             : state.Choices.FirstOrDefault(choice => string.Equals(choice.Text, state.SelectedAnswer, StringComparison.OrdinalIgnoreCase))?.Other;
         return QuizWords.Verdict(asksWord ? answer : asked, asksWord ? asked : answer, asksWord, right, state.Overridden, chosen,
@@ -82,6 +82,10 @@ internal sealed partial class AndroidSliceShell
         return new(input, correct, VocabQuizText.Compare(input, correct, QuizAsksWord(prompt)));
     }
 
+    /// <summary>The word that is asked, in writing. One that was only heard or seen is shown once it is answered; empty until then.</summary>
+    private static string QuizWritten(NativeQuizState state, NativeQuizPrompt prompt) =>
+        NativeShownTerm.Of(state.Asked ?? (prompt.ShowWrittenPrompt ? prompt.PromptText : null));
+
     // ---- What is asked ------------------------------------------------------------------------
 
     private List<ComposableNode> QuizAbout(NativeQuizState state, NativeQuizPrompt prompt, ActivityRoom room, bool two, bool tight, AndroidVisualPalette palette)
@@ -89,12 +93,13 @@ internal sealed partial class AndroidSliceShell
         var lines = new List<ComposableNode>();
         var typed = state.Mode == "Text";
         var answered = state.AnswerWasCorrect is not null;
-        var written = prompt.ShowWrittenPrompt ? NativeShownTerm.Of(prompt.PromptText) : string.Empty;
+        var written = QuizWritten(state, prompt);
         var pictured = prompt.ShowPhoto || prompt.PhotoRequested;
         var listens = written.Length == 0 && prompt.CanPlayPromptAudio && !pictured;
         var tools = tight && answered ? [] : QuizTools(state, prompt, listens, palette);
-        // In one column the height is the answer's: the buttons stand beside the word when there is room for them.
-        var beside = !two && tools.Count is > 0 and var count && (tight || count < 3);
+        // In one column the height is the answer's: the buttons stand beside the word when there is room for them,
+        // and under a large one. Over the keyboard they are always beside it, so the line stays in view.
+        var beside = !two && tools.Count is > 0 and var count && (tight || !ActivityStacks && count < 3);
         // Short of room the picture stays only when it is what is asked.
         if ((!tight || written.Length == 0) && RenderQuizThumbnail(state, prompt, two && !tight ? 180 : tight ? 96 : 120, palette) is { } photo)
             lines.Add(photo);
@@ -102,7 +107,7 @@ internal sealed partial class AndroidSliceShell
         if (written.Length > 0)
             lines.Add(QuizAsked(written, prompt, room.Width - (beside ? tools.Count * (AndroidVisualTheme.ControlHeight + 12) : 0), two, tight, palette));
         else if (listens)
-            lines.Add(QuizListen(state, two && !tight ? 132 : 88, palette));
+            lines.Add(QuizListen(state, tight ? 64 : two ? 132 : 88, labelled: !tight, palette));
         if (typed && !answered)
             lines.Add(ActivitySized("native.quiz.instruction", QuizInstruction(state, prompt), two && !tight ? 22 : 18, palette.Text));
         if (beside && lines.Count > 0)
@@ -134,11 +139,13 @@ internal sealed partial class AndroidSliceShell
         if (!QuizAsksWord(prompt))
             return SquaresOrText(id, asked, tight ? 48 : two ? 76 : 60, width, SquareTone.Plain, asked, palette);
         var longest = asked.Split(' ').Max(word => word.Length);
-        return ActivitySized(id, asked, tight ? 24 : two ? longest > 9 || asked.Length > 24 ? 34 : 46 : asked.Length > 24 ? 24 : 32, palette.Text, FontWeight.Bold);
+        double size = tight ? 24 : two ? longest > 9 || asked.Length > 24 ? 34 : 46 : asked.Length > 24 ? 24 : 32;
+        // A line is never broken inside a word.
+        return ActivityFixed(id, asked, Math.Min(ActivityDp(size), width / Math.Max(1, longest * 0.6)), palette.Text, FontWeight.Bold);
     }
 
     /// <summary>What is heard and not shown: one large button that plays it again.</summary>
-    private ComposableNode QuizListen(NativeQuizState state, int size, AndroidVisualPalette palette)
+    private ComposableNode QuizListen(NativeQuizState state, int size, bool labelled, AndroidVisualPalette palette)
     {
         const string id = "native.quiz.audio";
         var label = QuizWords["VocabQuiz_PlayAgain"];
@@ -147,12 +154,10 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.Size(size).TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
         };
         play.Add(new Icon(Resource.Drawable.ic_volume_up, null) { Modifier = Modifier.Size(size * 2 / 5), Tint = palette.OnPrimary });
-        return new Column(Arrangement.SpacedBy(10), Alignment.Horizontal.CenterHorizontally)
-        {
-            Modifier.FillMaxWidth().TestTag("native.quiz.listen"),
-            play,
-            ActivitySized(id + ".label", label, 20, palette.Text, FontWeight.SemiBold),
-        };
+        var listen = new Column(Arrangement.SpacedBy(10), Alignment.Horizontal.CenterHorizontally) { Modifier.FillMaxWidth().TestTag("native.quiz.listen"), play };
+        if (labelled)
+            listen.Add(ActivitySized(id + ".label", label, 20, palette.Text, FontWeight.SemiBold));
+        return listen;
     }
 
     /// <summary>The round buttons under the word: its sound, a sentence with it, its picture, and how well it is known.</summary>
@@ -412,7 +417,7 @@ internal sealed partial class AndroidSliceShell
         rows.Add(ActivitySmall(id + ".schedule", QuizWords.Schedule(facts), palette));
         if (!two)
             return new(_ => new([QuizProgress(state, bare: false, palette)], rows, []), null, buttons);
-        var asked = prompt.ShowWrittenPrompt ? NativeShownTerm.Of(prompt.PromptText) : string.Empty;
+        var asked = QuizWritten(state, prompt);
         return new(room => new([QuizProgress(state, bare: false, palette), QuizTitle("native.quiz.instruction", QuizInstruction(state, prompt), 26, palette.Text)],
                 asked.Length > 0 ? [QuizAsked(asked, prompt, room.Width, two, tight: false, palette)] : [], []),
             _ => new([], rows, []), buttons);

@@ -29,11 +29,10 @@ public sealed class AndroidHiddenChoicesContractTests
     [Fact]
     public void HiddenChoicesShowAnswersFirstAndATileTapRevealsToo()
     {
-        var quiz = Source("AndroidSliceShell.Quiz.Compose.cs");
-        Assert.Contains("state.ChoicesHidden && state.Phase == NativePhase.Ready", quiz);
-        Assert.Contains("\"NativeVocabQuiz_ShowChoices\"", quiz);
-        Assert.Contains("\"native.quiz.choices.reveal\", RevealQuizChoices", quiz);
-        Assert.Contains("_ => RevealQuizChoices(), canChoose, hidden: true", quiz);
+        var quiz = Source("AndroidSliceShell.Quiz.Question.Compose.cs");
+        Assert.Contains("state is { ChoicesHidden: true, Phase: NativePhase.Ready }", quiz);
+        Assert.Contains("Localize(\"NativeVocabQuiz_ShowChoices\"), \"native.quiz.choices.reveal\", RevealQuizChoices", quiz);
+        Assert.Contains("hidden ? RevealQuizChoices : () => AnswerQuiz(choice.Text)", quiz);
 
         var shell = Source("AndroidSliceShell.Quiz.cs");
         Assert.Contains("_quiz.RevealChoices()", shell);
@@ -95,9 +94,11 @@ public sealed class AndroidHiddenChoicesContractTests
     [Fact]
     public void AHiddenTileDrawsNoReadableText()
     {
-        var visual = Source("AndroidSliceShell.Visual.cs");
-        Assert.Contains("Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty)", visual);
-        Assert.Contains("accessibleName = Localize(\"NativeVocabQuiz_ShowChoices\")", visual);
+        var choice = SourceSlice.Between(Source("AndroidSliceShell.AnswerParts.Compose.cs"),
+            "private ComposableNode ListedChoice(", "private static ComposableNode HearButton(");
+        // Neither drawn nor named to TalkBack; Show answers is the button that says what to do.
+        Assert.Contains("hidden ? \" \" : said", choice);
+        Assert.Contains("hidden ? place.ClearAndSetSemantics(string.Empty)", choice);
     }
 
     private static string Source(string name)

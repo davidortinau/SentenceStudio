@@ -37,68 +37,44 @@ public sealed class AndroidQuizShownTermContractTests
     [Fact]
     public void Option_DrawsAndReadsOutTheTrimmedTerm_AndAnswersWithTheStoredOne()
     {
-        var option = SourceSlice.From(Head("AndroidSliceShell.Visual.cs"),
-            "private static ComposableNode ChoiceAction(");
+        var choices = SourceSlice.Between(Head("AndroidSliceShell.Quiz.Question.Compose.cs"),
+            "private List<ComposableNode> QuizChoices(", "private List<ComposableNode> QuizTyped(");
 
-        Assert.Contains("var shown = NativeShownTerm.Of(choice.Text);", option);
-        // The text on the button and the name a screen reader says.
-        Assert.Contains("var label = (letter ?? shown) + caption;", option);
-        Assert.Contains("var accessibleName = (letter is null ? shown", option);
-        Assert.Contains("button.Add(new Text(label));", option);
-        Assert.Contains("semantics.ContentDescription(accessibleName);", option);
+        Assert.Contains("NativeShownTerm.Of(choice.Text)", choices);
+        Assert.Contains("NativeShownTerm.Of(choice.Other)", choices);
         // The answer, and the marks that compare it, keep the term as stored.
-        Assert.Contains("new ComposeButton(() => answer(choice.Text), enabled: enabled)", option);
-        Assert.Contains("string.Equals(choice.Text,\n            state.CorrectAnswerAfterGrading,",
-            option.ReplaceLineEndings("\n"));
-        Assert.DoesNotContain("answer(shown)", option);
+        Assert.Contains("AnswerQuiz(choice.Text)", choices);
+        Assert.Contains("string.Equals(choice.Text, state.CorrectAnswerAfterGrading,", choices);
+        Assert.DoesNotContain("AnswerQuiz(said)", choices);
     }
 
     [Fact]
-    public void Question_DrawsThePromptTheAnswerLineAndTheFullFormTrimmed()
+    public void Question_DrawsWhatIsAskedAndTheAnswersTrimmed()
     {
-        var question = SourceSlice.FromTo(Head("AndroidSliceShell.Compose.cs"),
-            "private void RenderQuestion(", "if (state.Mode == \"MultipleChoice\")");
+        var question = Head("AndroidSliceShell.Quiz.Question.Compose.cs");
 
-        Assert.Contains("var written = NativeShownTerm.Of(prompt.PromptText);", question);
-        Assert.Contains("prompt.ShowWrittenPrompt && written.Length > 0", question);
-        Assert.Contains("viewport.Add(QuizPromptHeading(question, palette));", question);
-        Assert.Contains("NativeShownTerm.Of(state.CorrectAnswerAfterGrading), palette, 22)",
-            question);
-        Assert.Contains("var fullForm = NativeShownTerm.Of(state.CompleteForm);", question);
-        Assert.Contains("Localize(\"NativeVocabQuiz_FullForm\"), fullForm);", question);
-        // Nothing here draws one of the three as stored.
-        Assert.DoesNotContain("? prompt.PromptText", question);
-        Assert.DoesNotContain("Heading(state.CorrectAnswerAfterGrading", question);
-        Assert.Equal(1, Count(question, "state.CompleteForm"));
+        // What is asked, the missed answer and the right one are read once each, to make the shown one.
+        Assert.Contains("NativeShownTerm.Of(state.Asked ?? (prompt.ShowWrittenPrompt ? prompt.PromptText : null))", question);
+        Assert.Equal(2, Count(question, "prompt.ShowWrittenPrompt ?"));
+        Assert.Equal(1, Count(question, "prompt.PromptText"));
+        Assert.Equal(Count(question, "state.CorrectAnswerAfterGrading"), Count(question, "NativeShownTerm.Of(state.CorrectAnswerAfterGrading)")
+            + Count(question, "string.Equals(choice.Text, state.CorrectAnswerAfterGrading"));
     }
 
     [Fact]
-    public void SummaryRow_DrawsTheWordAndItsMeaningTrimmed()
+    public void Summary_DrawsTheWordsAndTheirMeaningsTrimmed()
     {
-        var rows = SourceSlice.FromTo(Head("AndroidSliceShell.Compose.cs"),
-            "var id = $\"{NativeAccess.QuizSummaryResult}.{index}\";",
-            "Body(Localize(statusKey),");
-
-        Assert.Contains("Heading(NativeShownTerm.Of(result.TargetLanguageTerm), palette, 20,",
-            rows);
-        Assert.Contains("Body(NativeShownTerm.Of(result.NativeLanguageTerm), palette,", rows);
+        var rounds = Head("AndroidSliceShell.Quiz.Rounds.Compose.cs");
+        Assert.Contains("QuizNamed(id, NativeShownTerm.Of(word.Word), NativeShownTerm.Of(word.Meaning)", rounds);
+        Assert.Contains("NativeShownTerm.Of(words[index].Word), NativeShownTerm.Of(words[index].Meaning)", rounds);
+        Assert.Contains("words.Select(word => NativeShownTerm.Of(word.Word))", rounds);
     }
 
     [Fact]
-    public void SentenceCard_DrawsTheWordTrimmedInEveryLineThatNamesIt()
+    public void SentenceScreens_DrawTheWordTrimmed()
     {
-        var card = SourceSlice.From(Head("AndroidSliceShell.QuizSentence.Compose.cs"),
-            "private void RenderQuizSentence(");
-
-        Assert.Contains("var shownTerm = NativeShownTerm.Of(sentence.TargetLanguageTerm);", card);
-        // The stored term is read once, to make the shown one: the heading, the instruction,
-        // the placeholder, the results line and the "not confirmed" line all draw that.
-        Assert.Equal(1, Count(card, "sentence.TargetLanguageTerm"));
-        Assert.Contains("var term = Heading(shownTerm, palette, 24,", card);
-        Assert.Contains("Localize(sentence.InstructionKey), shownTerm);", card);
-        Assert.Contains("Localize(\"VocabQuiz_SentencePlaceholder\"), shownTerm);", card);
-        Assert.Contains("state.SentenceSuccessCount, results.Length, shownTerm),", card);
-        Assert.Contains("Localize(NativeText.SentenceTargetUnconfirmed),\n"
-            + "                            shownTerm)),", card.ReplaceLineEndings("\n"));
+        var sentence = Head("AndroidSliceShell.Quiz.Sentence.Compose.cs");
+        Assert.Contains("var word = NativeShownTerm.Of(sentence.TargetLanguageTerm);", sentence);
+        Assert.Equal(1, Count(sentence, "TargetLanguageTerm"));
     }
 }
