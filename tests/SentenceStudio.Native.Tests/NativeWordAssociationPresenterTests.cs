@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Tests;
 
@@ -56,7 +57,7 @@ public sealed class NativeWordAssociationPresenterTests
             Assert.Equal(NativePhase.Ready, state.Phase);
             Assert.Equal(NativeWordAssociationPresenter.RoundSize, state.WordCount);
             Assert.Equal(0, state.Index);
-            Assert.True(state.ShowsInstructions);
+            Assert.True(state.CanSkip);
             seen.Add(state.TargetTerm);
             await presenter.ExitAsync();
         }
@@ -92,18 +93,15 @@ public sealed class NativeWordAssociationPresenterTests
         Assert.True(state.CanGrade);
         Assert.False(state.CanAdvance);
         Assert.Equal(0, (await round.NextAsync()).Index);
+        Assert.Equal(0, (await round.SkipAsync()).Index);
 
         // related, unrelated, related sentence (2 points)
         ai.Verdicts.Enqueue([(true, false, "same place", null), (false, false, "no link", null),
             (true, true, "uses it", "나는 학교에 가요.")]);
         var firstWord = state.TargetTerm;
         state = await round.GradeAsync();
-        Assert.All(state.Clues, clue => Assert.True(clue.Graded));
-        Assert.Equal(3, state.WordScore);
-        Assert.Equal(4, state.WordMax);
-        Assert.True(state.Clues[2].ShowsDouble);
-        Assert.True(state.Clues[2].ShowsCorrection);
-        Assert.False(state.Clues[0].ShowsCorrection);
+        Assert.True(state.IsChecked);
+        Assert.Equal([1, 0, 2], state.Checked.Select(clue => AssociationText.Points(clue.Grade!)));
         Assert.True(state.CanAdvance);
         var call = Assert.Single(ai.Calls);
         Assert.Equal((NativeSliceFixture.UserA, firstWord, "Korean", "English"),
@@ -131,28 +129,27 @@ public sealed class NativeWordAssociationPresenterTests
                 .Duration() < TimeSpan.FromMinutes(5));
         }
 
-        // Previous is always available after the first word; Next for the rest.
         state = await round.NextAsync();
         Assert.Equal(1, state.Index);
-        Assert.True(state.ShowsInstructions);
-        state = await round.PreviousAsync();
-        Assert.Equal(0, state.Index);
-        Assert.Equal(3, state.Clues.Length);
-        for (var i = 0; i < 4; i++)
-            state = await round.NextAsync();
+        Assert.Equal([VocabQuizMark.Right, VocabQuizMark.Current], state.Marks.Take(2));
+        // A second tap on Next finds a word without answers: only Skip passes that.
+        Assert.Equal(1, (await round.NextAsync()).Index);
+        for (var i = 0; i < 3; i++)
+            state = await round.SkipAsync();
         Assert.True(state.IsLastWord);
+        var lastWord = state.TargetTerm;
         round.SetDraft("unrelated");
-        await round.AddClueAsync();
+        Assert.False(round.State.CanSkip);
         ai.Verdicts.Enqueue([(false, false, "no", null)]);
         state = await round.GradeAsync();
         Assert.Equal(2, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
 
-        state = await round.FinishAsync();
+        state = await round.NextAsync();
         Assert.Equal(NativePhase.Summary, state.Phase);
-        Assert.Equal(2, state.TotalRelated);
-        Assert.Equal(4, state.TotalClues);
-        Assert.Equal(3, state.TotalScore);
-        Assert.Equal(NativeWordAssociationHighScore.AllTime, state.HighScore);
+        // The skipped words are left out.
+        Assert.Equal([firstWord, lastWord], state.Words.Select(word => word.Word));
+        Assert.Equal([3, 0], state.Words.Select(word => word.Points));
+        Assert.Equal(AssociationBest.Ever, state.Best);
 
         // Play again with a lower score: no banner. Then a week-old high leaves a weekly best.
         state = await round.PlayAgainAsync();
@@ -160,8 +157,8 @@ public sealed class NativeWordAssociationPresenterTests
         Assert.Equal(0, state.Index);
         Assert.Empty(state.Clues);
         state = await PlayToEndAsync(round, ai, related: 1);
-        Assert.Equal(1, state.TotalScore);
-        Assert.Equal(NativeWordAssociationHighScore.None, state.HighScore);
+        Assert.Equal(1, state.Words.Sum(word => word.Points));
+        Assert.Equal(AssociationBest.None, state.Best);
 
         using (var scope = fixture.Scope())
         {
@@ -172,7 +169,7 @@ public sealed class NativeWordAssociationPresenterTests
         }
         await round.PlayAgainAsync();
         state = await PlayToEndAsync(round, ai, related: 2);
-        Assert.Equal(NativeWordAssociationHighScore.Weekly, state.HighScore);
+        Assert.Equal(AssociationBest.Week, state.Best);
 
         using (var scope = fixture.Scope())
         {
@@ -226,7 +223,7 @@ public sealed class NativeWordAssociationPresenterTests
                 presenter.SetDraft("x");
                 await presenter.AddClueAsync();
                 state = await presenter.RemoveClueAsync(0);
-                state = await presenter.NextAsync();
+                state = await presenter.SkipAsync();
             }
         }
         Assert.DoesNotContain($"target-{NativeSliceFixture.UserA}-0", terms);
@@ -261,7 +258,8 @@ public sealed class NativeWordAssociationPresenterTests
 
         var state = await presenter.GradeAsync();
         Assert.False(state.IsGrading);
-        Assert.False(Assert.Single(state.Clues).Graded);
+        Assert.Null(Assert.Single(state.Clues).Grade);
+        Assert.True(state.IsWriting);
         Assert.Equal(NativeWordAssociationText.GradeFailed, Assert.Single(state.Notices).Key);
         Assert.False(state.CanAdvance);
 
@@ -291,7 +289,7 @@ public sealed class NativeWordAssociationPresenterTests
         await ai.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(presenter.State.IsGrading);
         Assert.False(presenter.State.CanAdvance);
-        Assert.False(presenter.State.CanPrevious);
+        Assert.False(presenter.State.CanSkip);
         var watch = Stopwatch.StartNew();
         var exit = await presenter.ExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
@@ -384,7 +382,7 @@ public sealed class NativeWordAssociationPresenterTests
         ai.OnGrade = fixture.LoseOwner;
         ai.Verdicts.Enqueue([(true, false, "ok", null)]);
         Assert.Equal(NativePhase.Blocked, (await presenter.GradeAsync()).Phase);
-        Assert.Equal(NativePhase.Blocked, (await presenter.FinishAsync()).Phase);
+        Assert.Equal(NativePhase.Blocked, (await presenter.NextAsync()).Phase);
 
         Assert.Equal(0, await fixture.AttemptCountAsync(NativeSliceFixture.UserA));
         using var scope = fixture.Scope();
@@ -393,7 +391,7 @@ public sealed class NativeWordAssociationPresenterTests
         Assert.False(await db.WordAssociationScores.AnyAsync());
         var scores = fixture.Provider.GetRequiredService<NativeWordAssociationScores>();
         Assert.False(await scores.SaveAsync(string.Empty, 3, 3, ["w"], CancellationToken.None));
-        Assert.Equal(NativeWordAssociationHighScore.None,
+        Assert.Equal(AssociationBest.None,
             await scores.CheckHighScoreAsync(string.Empty, 99, DateTime.Now, CancellationToken.None));
     }
 
@@ -425,6 +423,67 @@ public sealed class NativeWordAssociationPresenterTests
         Assert.Equal(TimeSpan.Zero, start.TimeOfDay);
     }
 
+    [Fact]
+    public async Task Check_TakesWhatIsStillBeingTyped_Once_AndAddMoreChecksOnlyTheNewAnswers()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 5);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new FakeAi();
+        using var round = Presenter(fixture, ai);
+        await round.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        round.SetDraft("여권");
+        await round.AddClueAsync();
+        round.SetDraft("비행끼");
+        Assert.Equal(2, round.State.WaitingCount);
+        ai.Verdicts.Enqueue([(true, false, "Passport.", null), (true, false, "Airplane.", "비행기")]);
+
+        // Two taps on Check.
+        var states = await Task.WhenAll(round.GradeAsync(), round.GradeAsync());
+
+        var state = round.State;
+        Assert.Equal(["여권", "비행끼"], Assert.Single(ai.Calls).Clues);
+        Assert.Equal(2, state.Checked.Length);
+        Assert.Equal((string.Empty, true, true), (state.Draft, state.IsChecked, state.CanAdvance));
+        // The field reports its old text once more: it is not another answer.
+        round.SetDraft("비행끼");
+        Assert.Equal(0, round.State.WaitingCount);
+
+        state = await round.AddMoreAsync();
+        Assert.True(state.IsWriting);
+        Assert.Empty(state.Waiting);
+        Assert.False(state.CanSkip);
+        Assert.True(state.CanAdvance);
+        round.SetDraft("제주도");
+        ai.Verdicts.Enqueue([(true, false, "An island.", null)]);
+        state = await round.GradeAsync();
+        Assert.Equal(["제주도"], ai.Calls[^1].Clues);
+        Assert.Equal(["여권", "비행끼", "제주도"], state.Checked.Select(clue => clue.Text));
+    }
+
+    [Fact]
+    public async Task AnAnswerTheGraderLeftOut_CanBeCheckedAgain()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(NativeSliceFixture.UserA, wordCount: 5);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        var ai = new FakeAi();
+        using var round = Presenter(fixture, ai);
+        await round.OpenAsync(Launch(fixture, NativeSliceFixture.UserA));
+        foreach (var answer in new[] { "하나", "둘" })
+        {
+            round.SetDraft(answer);
+            await round.AddClueAsync();
+        }
+        ai.Verdicts.Enqueue([(true, false, "One.", null)]);
+
+        var state = await round.GradeAsync();
+
+        Assert.False(state.IsChecked);
+        Assert.Equal("둘", Assert.Single(state.Waiting).Text);
+        Assert.True(state.CanGrade);
+    }
+
     private static async Task<NativeWordAssociationState> PlayToEndAsync(
         NativeWordAssociationPresenter round, FakeAi ai, int related)
     {
@@ -438,7 +497,7 @@ public sealed class NativeWordAssociationPresenterTests
                 ai.Verdicts.Enqueue([(true, false, "ok", null)]);
                 state = await round.GradeAsync();
             }
-            state = state.IsLastWord ? await round.FinishAsync() : await round.NextAsync();
+            state = w < related ? await round.NextAsync() : await round.SkipAsync();
         }
         return state;
     }
