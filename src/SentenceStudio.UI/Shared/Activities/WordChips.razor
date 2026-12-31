@@ -1,0 +1,35 @@
+@* Words to tap, on as many lines as they need. Tapping one leaves the focus on the line, so a phone's keyboard stays
+   as it is. *@
+
+<div class="word-chips" role="group" aria-label="@Label" aria-labelledby="@LabelledBy" id="@Id" data-testid="@Id">
+    @for (var i = 0; i < Chips.Count; i++)
+    {
+        var (at, chip) = (i, Chips[i]);
+        <button type="button" @key="chip.Id" id="@chip.Id" data-testid="@chip.Id" class="word-chip @(chip.Used ? "word-chip-used" : null)" aria-label="@chip.Spoken"
+                lang="@(chip.Spoken is null ? Language : null)" disabled="@IsOff" @onmousedown:preventDefault="true" @onclick="() => OnTap.InvokeAsync(at)">
+            <span lang="@Language">@chip.Text</span>
+            @if (chip.Removes)
+            {
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<WordChip> Chips { get; set; } = [];
+
+    /// <summary>What the words are for, or the element that says it.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    [Parameter] public string? LabelledBy { get; set; }
+
+    [Parameter] public bool IsOff { get; set; }
+
+    /// <summary>The language of the words.</summary>
+    [Parameter] public string? Language { get; set; }
+
+    /// <summary>The place of the word that was tapped.</summary>
+    [Parameter] public EventCallback<int> OnTap { get; set; }
+}

@@ -1,0 +1,49 @@
+@* The feedback on a sentence: what there is to say, the learner's sentence and what it is held against, why, and the
+   scores in one small line. *@
+@using SentenceStudio.Shared.Services
+
+<h2 class="practice-instruction practice-focus @(Said.IsRight ? "text-success" : null)" id="@($"{Name}-feedback-title")" tabindex="-1" data-testid="@($"{Name}-feedback-title")">@Said.Title</h2>
+@if (ReasonFirst)
+{
+    @Reason
+}
+<div class="practice-middle sentence-lines" data-testid="@($"{Name}-feedback")">
+    @foreach (var line in Said.Lines)
+    {
+        var id = $"{Name}-feedback-{line.Id}";
+        <div class="sentence-line" @key="id">
+            <div class="practice-label">@line.Caption</div>
+            @if (line.Marked is { } marked)
+            {
+                <MarkedSentence Words="marked" Tone="@(line.Wrong ? SquareTone.Wrong : SquareTone.Right)" Spoken="@line.Text" Language="@LanguageTag" TestId="@id" />
+            }
+            else
+            {
+                <div class="word-sentence @(line.Quiet ? "word-sentence-example" : null)" lang="@LanguageTag" data-testid="@id">@line.Text</div>
+            }
+            @if (line.Meaning is { } meaning)
+            {
+                <div class="practice-label" data-testid="@($"{id}-meaning")">@meaning</div>
+            }
+        </div>
+    }
+</div>
+@if (!ReasonFirst)
+{
+    @Reason
+}
+<p class="practice-label mb-0" data-testid="@($"{Name}-feedback-scores")">@Said.Scores</p>
+
+@code {
+    /// <summary>The activity, which the element and test IDs start with.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public SentenceFeedbackText Said { get; set; } = default!;
+
+    /// <summary>Why comes with the title, as under a picture, and not after the sentences.</summary>
+    [Parameter] public bool ReasonFirst { get; set; }
+
+    [Parameter] public string? LanguageTag { get; set; }
+
+    private RenderFragment? Reason => Said.Reason is { } why ? @<p class="practice-text mb-0" data-testid="@($"{Name}-feedback-reason")">@why</p> : null;
+}

@@ -1,0 +1,26 @@
+@* A button of a step. It is marked as off or busy and does nothing then, but it is not disabled: that would drop the
+   focus of someone at a keyboard. Pressing it does not take the focus from the line, so a phone's keyboard stays up. *@
+
+<button type="button" id="@Id" data-testid="@Id" class="btn @(IsMain ? "btn-ss-primary" : "btn-ss-secondary") @(IsOff || IsBusy ? "disabled" : null) @CssClass"
+        aria-disabled="@(IsOff || IsBusy ? "true" : null)" @onmousedown:preventDefault="true" @onclick="PressAsync">
+    @if (IsBusy)
+    {
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+    }
+    @Title
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The one way on; the others are quieter.</summary>
+    [Parameter] public bool IsMain { get; set; }
+
+    [Parameter] public bool IsOff { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private Task PressAsync() => IsOff || IsBusy ? Task.CompletedTask : OnClick.InvokeAsync();
+}

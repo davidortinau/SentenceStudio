@@ -10,7 +10,6 @@ namespace SentenceStudio.UI.Tests.Activities;
 /// </summary>
 public sealed class WritingVocabularyBlocksTests
 {
-    private const string ShuffleLabel = "Shuffle vocabulary";
     private const string NoMoreWords = "These are all the words for this activity.";
 
     // Eight words: a plan launch names the first six, so the last two are the learner's
@@ -27,17 +26,17 @@ public sealed class WritingVocabularyBlocksTests
     [Fact]
     public async Task PlanWords_ShuffleButton_BringsTheNextPlanWords_AndOnlyPlanWords()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (id, page) = await OpenWithPlanWordsAsync(fixture, planWords: 6);
         (await ShownAsync(fixture, id, page)).Should().Equal(Terms(1, 2, 3, 4));
 
-        await fixture.Renderer.ClickElementAsync(id, "aria-label", ShuffleLabel);
+        await fixture.Renderer.ClickElementAsync(id, "id", "writing-shuffle");
         (await ShownAsync(fixture, id, page)).Should().Equal(Terms(5, 6, 1, 2));
 
-        await fixture.Renderer.ClickElementAsync(id, "aria-label", ShuffleLabel);
+        await fixture.Renderer.ClickElementAsync(id, "id", "writing-shuffle");
         (await ShownAsync(fixture, id, page)).Should().Equal(Terms(3, 4, 5, 6));
 
-        fixture.Toasts.Should().BeEmpty("a shuffle that brought new words has nothing to say");
+        Said(fixture, id).Should().BeFalse("a shuffle that brought new words has nothing to say");
         fixture.Renderer.Unhandled.Should().BeEmpty();
     }
 
@@ -49,7 +48,7 @@ public sealed class WritingVocabularyBlocksTests
     [Fact]
     public async Task PlanWords_ContinuePractice_StartsAgainAtTheFirstPlanWords()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (id, page) = await OpenWithPlanWordsAsync(fixture, planWords: 6);
         fixture.Ai.Respond = _ => new GradeResponse
         {
@@ -61,6 +60,7 @@ public sealed class WritingVocabularyBlocksTests
         {
             await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", sentence));
             await fixture.Renderer.InvokeAsync(page, "GradeMe");
+            await fixture.Renderer.InvokeAsync(page, "WriteAnother");
             afterEachGrade.Add(await ShownAsync(fixture, id, page));
         }
         afterEachGrade[0].Should().Equal(Terms(5, 6, 1, 2));
@@ -68,13 +68,12 @@ public sealed class WritingVocabularyBlocksTests
         afterEachGrade[2].Should().Equal(Terms(1, 2, 3, 4));
 
         // One manual shuffle, so the session ends on blocks that are not the first four.
-        await fixture.Renderer.ClickElementAsync(id, "aria-label", ShuffleLabel);
+        await fixture.Renderer.ClickElementAsync(id, "id", "writing-shuffle");
         (await ShownAsync(fixture, id, page)).Should().Equal(Terms(5, 6, 1, 2));
 
         await fixture.Renderer.InvokeAsync(page, "ShowSummary");
         await fixture.Renderer.InvokeAsync(page, "ContinueAfterSummary");
 
-        Members.Get<bool>(page, "showSessionSummary").Should().BeFalse();
         (await ShownAsync(fixture, id, page)).Should().Equal(Terms(1, 2, 3, 4),
             "a new session starts at the plan's first words, as the native apps do");
         fixture.Renderer.Unhandled.Should().BeEmpty();
@@ -84,7 +83,7 @@ public sealed class WritingVocabularyBlocksTests
     [Fact]
     public async Task PlanWords_ThreeGradesThenContinue_ShowsTheFirstPlanWords()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (id, page) = await OpenWithPlanWordsAsync(fixture, planWords: 6);
         fixture.Ai.Respond = _ => new GradeResponse
         {
@@ -94,6 +93,7 @@ public sealed class WritingVocabularyBlocksTests
         {
             await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", sentence));
             await fixture.Renderer.InvokeAsync(page, "GradeMe");
+            await fixture.Renderer.InvokeAsync(page, "WriteAnother");
         }
 
         await fixture.Renderer.InvokeAsync(page, "ShowSummary");
@@ -107,36 +107,35 @@ public sealed class WritingVocabularyBlocksTests
     [InlineData(false)]
     public async Task FourWords_ShuffleButton_SaysTheseAreAllTheWords(bool planLaunch)
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (id, page) = planLaunch
             ? await OpenWithPlanWordsAsync(fixture, planWords: 4, seeded: 4)
             : await OpenWithResourceAsync(fixture, seeded: 4);
         var before = await ShownAsync(fixture, id, page);
         before.Should().BeEquivalentTo(Terms(1, 2, 3, 4));
 
-        await fixture.Renderer.ClickElementAsync(id, "aria-label", ShuffleLabel);
+        await fixture.Renderer.ClickElementAsync(id, "id", "writing-shuffle");
 
         (await ShownAsync(fixture, id, page)).Should().BeEquivalentTo(before);
-        fixture.Toasts.Should().ContainSingle()
-            .Which.Should().Match<ToastMessage>(t => t.Text == NoMoreWords && t.Type == ToastType.Info);
+        fixture.Renderer.RenderedText(id).Should().Contain(NoMoreWords);
     }
 
     [Fact]
     public async Task ResourceWords_ShuffleButton_AlwaysBringsAWordThatWasNotShowing()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (id, page) = await OpenWithResourceAsync(fixture, seeded: 5);
         var shown = await ShownAsync(fixture, id, page);
 
         for (var i = 0; i < 20; i++)
         {
-            await fixture.Renderer.ClickElementAsync(id, "aria-label", ShuffleLabel);
+            await fixture.Renderer.ClickElementAsync(id, "id", "writing-shuffle");
             var next = await ShownAsync(fixture, id, page);
             next.Should().HaveCount(4).And.OnlyHaveUniqueItems();
             next.Except(shown).Should().NotBeEmpty("each tap brings the word that was not showing");
             shown = next;
         }
-        fixture.Toasts.Should().BeEmpty();
+        Said(fixture, id).Should().BeFalse();
     }
 
     /// <summary>Opens Writing as a plan item does: the plan's words by id, in the plan's order.</summary>
@@ -171,6 +170,8 @@ public sealed class WritingVocabularyBlocksTests
         fixture.Toasts.Clear();
         return (id, page);
     }
+
+    private static bool Said(ActivityPageFixture fixture, int id) => fixture.Renderer.TryGetAttribute(id, "id", "writing-notice", "id", out _);
 
     /// <summary>The seeded words the page shows, in the order it rendered them.</summary>
     private static async Task<string[]> ShownAsync(ActivityPageFixture fixture, int id, WritingPage page)
