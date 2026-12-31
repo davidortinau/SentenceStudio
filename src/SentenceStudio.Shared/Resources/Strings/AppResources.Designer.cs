@@ -20371,15 +20371,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Sample sentences.
-        /// </summary>
-        internal static string VocabQuiz_SampleSentencesLabel {
-            get {
-                return ResourceManager.GetString("VocabQuiz_SampleSentencesLabel", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Writing a sample sentence….
         /// </summary>
         internal static string VocabQuiz_SampleSentenceWriting {

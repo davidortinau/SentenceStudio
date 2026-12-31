@@ -4943,10 +4943,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Hide sample sentences</value>
     <comment>Toolbar action to collapse the sample-sentence hint panel on the vocab quiz</comment>
   </data>
-  <data name="VocabQuiz_SampleSentencesLabel" xml:space="preserve">
-    <value>Sample sentences</value>
-    <comment>Section heading for the sample-sentence hint panel on the vocab quiz</comment>
-  </data>
   <data name="VocabQuiz_SampleSentenceWriting" xml:space="preserve">
     <value>Writing a sample sentence…</value>
     <comment>Status shown on the vocab quiz while a sample sentence is generated for a word that has none</comment>
