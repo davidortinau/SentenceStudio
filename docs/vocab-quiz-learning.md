@@ -44,6 +44,9 @@ use of the word.
 - What the other choices are in the other language, and a word that was only heard, are not in the state before the
   answer (`NativeQuizState.Asked`, `NativeQuizChoice.Other`), so no text, name or automation ID can hold them.
 - Choices that are heard are called by their letters until they are answered.
+- An answered choice does not show its other language. The choices come from the whole of the learner's words here, so
+  their meanings can be asked later in the same round, and a word read a minute earlier would count as recalled. Only the
+  word that was mixed up with this one is named, because that is the mix-up to clear.
 - "How well you know this word" names no meaning and no answer.
 - A sample sentence is in the target language only, and only for a target-language prompt.
 - Sam is told that the answer is hidden (`NativeSamScreen.Quiz`).

@@ -92,6 +92,14 @@ plan is finished, which is when Daily Review takes the misses.
 The quiz adds two things to the shared pieces: the plain list of choices (`AnswerParts.Listed` on iOS), which Cloze
 uses next, and the Next button that fills during the delay.
 
+**Nothing moves when a choice is answered**, in the quiz and in Cloze (`ActivityScreen.Steady` on iOS). A choice keeps its
+size, its text and a place for the check or cross; the button's place is kept before there is a button; the title has one
+size and room for what replaces it. In two panes the word begins at a fixed height and the explanation is at the foot. In
+one column the choices stand on the buttons and the explanation fills the space over them.
+
+Group headings in the finish lists are bands (`ActivityScreen.Group`), and the lists begin at the top. A plain load is a
+spinner in the middle; where the AI writes sentences, Cloze shows the coming screen in outline and Translation its panel.
+
 ## Milestone 4: Cloze
 
 What the learner sees is in the plan's `sheet-cloze.png`; the learning gate's items are in `docs/cloze-learning.md`.

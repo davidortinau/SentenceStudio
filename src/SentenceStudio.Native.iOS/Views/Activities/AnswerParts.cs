@@ -184,7 +184,8 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     /// dashed border and a cross; every row keeps its size and its text, so nothing moves.
     /// </summary>
     /// <param name="hidden">Only the place of it: nothing in it is seen or read yet.</param>
-    internal Element Listed(string id, string said, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose)
+    /// <param name="low">There are many of them in one column.</param>
+    internal Element Listed(string id, string said, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose, bool low = false)
     {
         var mark = right ? text["DailyReview_CorrectAnswer"] : wrong ? text["DailyReview_YourChoice"] : null;
         var color = right ? AppColors.Success : AppColors.Danger;
@@ -200,7 +201,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
                 new HStack(id + ".mark.place") { Children = mark is null ? [] : [AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 18)] }.Frame(width: markWidth),
             ],
         }.Padding(new EdgeInsets(6, 12, 6, 12))
-            .Frame(maxWidth: double.PositiveInfinity, minHeight: two ? LayoutMetrics.MinimumTouchHeight : 56, maxHeight: two ? 120 : null, alignment: Alignment.Leading);
+            .Frame(maxWidth: double.PositiveInfinity, minHeight: two ? LayoutMetrics.MinimumTouchHeight : low ? LayoutMetrics.MinimumTouchHeight : 56, maxHeight: two ? 120 : null, alignment: Alignment.Leading);
         if (mark is not null)
             label = label.Background(shape.Fill(line.Opacity(0.14))).Overlay(right ? shape.StrokeBorder(line, 3) : shape.StrokeBorder(line, 3, 6, 4));
         label = new VStack(id + ".ruled") { Spacing = 0, Children = [label, new Divider(id + ".rule")] }.ContentShape(Shape.Rectangle);
