@@ -144,6 +144,7 @@ public sealed class SentenceTextTests
         Assert.Equal("Both corrections were particles: 가 and 에.", finish.Body);
         Assert.Equal("I want to borrow a book.", finish.Groups[^1].Lines[0].Meaning);
         Assert.Equal("None of them needed a change", Translation.Finish([right, right]).Title);
+        Assert.Equal("1 sentence to learn from", Translation.Finish([Sentence("약속을 늦었어요", "약속에 늦었어요")]).Title);
         var none = Translation.Finish([]);
         Assert.Equal(("Nothing was checked this time", null, null, 0), (none.Title, none.Body, none.Average, none.Groups.Length));
     }

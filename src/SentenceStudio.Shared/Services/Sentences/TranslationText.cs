@@ -26,6 +26,7 @@ public sealed class TranslationText(Func<string, string> text)
         var right = sentences.Count(sentence => sentence.Verdict == SentenceVerdict.Right);
         return Sentence.Finish(this["Translation_FinishedLabel"], sentences.Count == 0 ? this["Translation_NoneChecked"]
             : right == sentences.Count ? this[right == 1 ? "Translation_ItNeededNoChange" : "Translation_NoneNeededChange"]
+            : right == 0 ? Sentence.Answers.Count("Translation_ToLearnFrom", sentences.Count)
             : Sentence.Format("Translation_NeededNoChange", right, sentences.Count), sentences, countsRight: false);
     }
 

@@ -19687,6 +19687,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} sentences to learn from.
+        /// </summary>
+        internal static string Translation_ToLearnFrom {
+            get {
+                return ResourceManager.GetString("Translation_ToLearnFrom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 sentence to learn from.
+        /// </summary>
+        internal static string Translation_ToLearnFromOne {
+            get {
+                return ResourceManager.GetString("Translation_ToLearnFromOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Translate to {0}....
         /// </summary>
         internal static string Translation_TranslateTo {

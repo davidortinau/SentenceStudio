@@ -9565,4 +9565,10 @@
   <data name="Sentence_PictureShowsElse" xml:space="preserve">
     <value>그림에는 다른 것이 있어요.</value>
   </data>
+  <data name="Translation_ToLearnFrom" xml:space="preserve">
+    <value>배울 것이 있는 문장 {0}개</value>
+  </data>
+  <data name="Translation_ToLearnFromOne" xml:space="preserve">
+    <value>배울 것이 있는 문장 1개</value>
+  </data>
 </root>

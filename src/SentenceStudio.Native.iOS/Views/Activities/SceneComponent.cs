@@ -195,7 +195,8 @@ internal sealed partial class SceneComponent : Component, IActivityPage
                 ratio = 4 / 3.0;
             var (wide, high) = width / ratio <= height ? (width, width / ratio) : (height * ratio, height);
             return new ByteImage(NativeSceneAccess.Image) { Data = bytes, ContentMode = "fit", Height = Math.Max(60, high), Label = _text["Scene_PictureToDescribe"] }
-                .Frame(width: Math.Max(60, wide)).ClipShape(Shape.RoundedRectangle(8));
+                // No fixed width: it would hold a pane open that is to become narrower.
+                .Frame(maxWidth: Math.Max(60, wide)).ClipShape(Shape.RoundedRectangle(8));
         }
         return image.Load == NativeSceneImageLoad.Failed
             ? style.InlineMessage(NativeSceneAccess.ImageFailed, Text(NativeSceneText.ImageFailed), NativeMessageKind.Warning, AppController.Text, compact: true)
