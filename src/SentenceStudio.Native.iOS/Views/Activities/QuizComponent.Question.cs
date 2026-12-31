@@ -213,10 +213,12 @@ internal sealed partial class QuizComponent
         if (state.Mode == "Text" && !verdict.IsRight)
         {
             var (input, correct) = (state.SelectedAnswer ?? string.Empty, state.CorrectAnswerAfterGrading ?? string.Empty);
-            if (AsksWord(prompt) && _text.Answers.Difference(AnswerComparison.Of(input, correct)) is { } difference)
+            // What was typed again is not it either.
+            var again = state.ErrorKey == NativeText.CorrectionRequired;
+            if (!(again && tight) && AsksWord(prompt) && _text.Answers.Difference(AnswerComparison.Of(input, correct)) is { } difference)
                 lines.Add(style.Sized(NativeAccess.QuizFeedback, difference, size, 600));
-            if (!tight && state.RequiresCorrection)
-                lines.Add(style.Sized(NativeAccess.QuizFeedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, color: AppColors.Secondary));
+            if ((!tight || again) && state.RequiresCorrection)
+                lines.Add(style.Sized(NativeAccess.QuizFeedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, again ? 600 : 400, again ? AppColors.Danger : AppColors.Secondary));
             return lines;
         }
         // In one column the choice says it, right above.

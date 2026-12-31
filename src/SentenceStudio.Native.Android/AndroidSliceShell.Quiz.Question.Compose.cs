@@ -166,7 +166,7 @@ internal sealed partial class AndroidSliceShell
         var tools = new List<ComposableNode>();
         if (prompt.CanPlayPromptAudio && !listens)
             tools.Add(QuizTool("native.quiz.audio", Resource.Drawable.ic_volume_up, Localize("VocabWordEdit_PlayAudio"), PlayPrompt,
-                state.Phase == NativePhase.Ready && !Busy.Value, palette));
+                state.Phase is NativePhase.Ready or NativePhase.Feedback && !Busy.Value, palette));
         if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && state.Phase == NativePhase.Ready)
             tools.Add(QuizTool("native.quiz.hints.toggle", Resource.Drawable.ic_notes, Localize(state.SentenceHintWriting ? "VocabQuiz_SampleSentenceWriting"
                     : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
@@ -351,10 +351,13 @@ internal sealed partial class AndroidSliceShell
         double size = two ? tight ? 17 : 20 : 18;
         if (QuizMissed(state, prompt) is { } missed)
         {
-            if (QuizDifference(missed, prompt) is { } difference)
+            // What was typed again is not it either.
+            var again = state.ErrorKey == NativeText.CorrectionRequired;
+            if (!(again && tight) && QuizDifference(missed, prompt) is { } difference)
                 lines.Add(ActivitySized(id, difference, size, palette.Text, FontWeight.SemiBold));
-            if (!tight && state.RequiresCorrection)
-                lines.Add(ActivitySmall(id + ".go-on", QuizWords["VocabQuiz_TypeToGoOn"], palette));
+            if ((!tight || again) && state.RequiresCorrection)
+                lines.Add(again ? ActivitySized(id + ".go-on", QuizWords["VocabQuiz_TypeToGoOn"], ActivityLabelSize, palette.Danger, FontWeight.SemiBold)
+                    : ActivitySmall(id + ".go-on", QuizWords["VocabQuiz_TypeToGoOn"], palette));
             return lines;
         }
         // In one column the choice says it, right above.

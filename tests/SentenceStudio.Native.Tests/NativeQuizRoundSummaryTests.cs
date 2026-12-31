@@ -102,6 +102,9 @@ public sealed class NativeQuizRoundSummaryTests
         await quiz.PlayPromptAsync();
         state = await quiz.AnswerAsync(state.Choices[0].Text);
         Assert.Equal(state.Choices.Single(choice => choice.Text == state.CorrectAnswerAfterGrading).Other, state.Asked);
+        // It can be heard again under its answer, which stays as it is.
+        var heard = await quiz.PlayPromptAsync();
+        Assert.Equal((NativePhase.Feedback, null, state.AnswerWasCorrect), (heard.Phase, heard.ErrorKey, heard.AnswerWasCorrect));
     }
 
     [Fact]

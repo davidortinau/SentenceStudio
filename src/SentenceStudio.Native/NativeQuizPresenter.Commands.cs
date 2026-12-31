@@ -126,7 +126,7 @@ public sealed partial class NativeQuizPresenter
         try
         {
             if (_launch is null || !HasOwner(_launch.UserId)
-                || State.Phase != NativePhase.Ready || !_audioAvailable)
+                || State.Phase is not (NativePhase.Ready or NativePhase.Feedback) || !_audioAvailable)
                 return RefuseInvalidAction();
 
             var launch = _launch;
@@ -148,7 +148,8 @@ public sealed partial class NativeQuizPresenter
             if (!heard)
                 _audioAvailable = false;
             _audioHeard = heard;
-            return SetState(QuestionState(graded: false,
+            // Answered by now or before: the word can be heard again under its answer.
+            return SetState(QuestionState(graded: State.Phase == NativePhase.Feedback,
                 errorKey: heard ? null : NativeText.ConnectionError));
         }
         finally
