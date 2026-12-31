@@ -25,6 +25,52 @@ automation IDs, texts and actions; none of them reads an activity's state.
 The rule for where the two groups go is `NativeAdaptiveLayout.ActivityLayout` with the `Activity*` widths
 beside it. iOS adds what only it knows: the hinge from the system and the height of a phone on its side.
 
+## Milestone 2: the graders and the marks in a sentence
+
+- **The reply.** `GradeResponse` also carries `corrected_sentence`, `sentence_meaning` and, for a scene,
+  `look_at`, `true_sentence` and `true_sentence_meaning`. They are `[NotMapped]` and optional: an older
+  server leaves them out. The API has to be deployed before an app that uses them.
+- **`SentenceComparison`** marks only the part of a word that changed (약속[을], 약속[에]). When more than
+  half of the longer word differs the whole word is marked. `Places` says how many things there are to change.
+- **`SentenceCorrection`** decides what to show. A correction that is missing, has a note in it or is mostly
+  another sentence is not shown as one; the recommended sentence is then a suggestion with nothing marked.
+  With nothing to change, a different recommended sentence is another way to say it.
+- **Daily Review** uses both. A sentence that used the word well now shows its correction even at 100%
+  accuracy, because accuracy only means that it would be understood.
+- **Scene, for milestone 8:** a change to the sentence comes before `look_at`, since the grader often answers
+  "nothing" or "picture" beside a sentence it corrected.
+
+### The model check
+
+46 learner sentences over the three prompts (correct, wrong particle, ending, word or spelling, several
+mistakes, English mixed in, not true of the picture, two in German), 4 to 7 runs of each, through the API of
+an isolated stack with the real model. The sentences, scripts and replies are in
+`~/work/sstudio-activities-redesign-2026-12/grader-check/`. Changes are points out of 100 against the old
+prompts on the old server, with twice the standard error.
+
+| | Accuracy | Fluency | Words used right |
+| --- | --- | --- | --- |
+| The old grader against itself: Writing and quiz | -1.9 ± 1.8 | -0.6 ± 1.4 | +0.7 ± 1.9 |
+| New: Writing and quiz | -1.8 ± 1.4 | -1.2 ± 1.0 | +0.1 ± 1.6 |
+| New: Translation | -2.2 ± 1.9 | +1.3 ± 2.4 | -0.1 ± 1.1 |
+| New: Scene | +3.8 ± 3.3 | +1.1 ± 0.7 | -0.7 ± 1.6 |
+| Old app on the new server: Writing and quiz | -4.3 ± 1.4 | -1.8 ± 1.4 | +0.3 ± 1.7 |
+| Old app on the new server: Translation | -2.0 ± 1.6 | -1.5 ± 1.8 | -0.7 ± 1.4 |
+| Old app on the new server: Scene | -0.6 ± 3.3 | +0.2 ± 1.0 | -1.6 ± 1.8 |
+
+- Replies at 80 or more, which is what makes an activity row correct: 61% before, 63% new, 59% for an old
+  app on the new server.
+- Correct sentences left as they were: 89 of 90. Mistakes put right: 131 of 140. It never noticed 싶는데 for
+  싶은데, and the old grader gave that 100% too.
+- What to look at again, with a correction coming first: 62 of 65.
+- Time: 5.6 seconds in the middle, 5.2 before.
+- Word Association: the same points for all 20 entries in three runs, with reasons of 4 to 11 words in place
+  of 8 to 25.
+
+Two things to know when a prompt changes. What a `[Description]` says reaches apps that are already
+installed, whose prompts are older: "in the learner's own language" on an existing field turned half of their
+explanations Korean. And long descriptions of the new fields lowered the scores, so the rules are in the prompts.
+
 ## Built with the activity that needs it first
 
 Daily Review has none of these, so there was nothing to take out: the Next button that fills during the
