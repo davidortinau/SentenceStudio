@@ -9,7 +9,7 @@
     }
     @if (MustRetype)
     {
-        <div class="practice-label" data-testid="quiz-type-to-go-on">@Text["VocabQuiz_TypeToGoOn"]</div>
+        <div class="@(IsWrongAgain ? "practice-text fw-semibold text-danger" : "practice-label")" data-testid="quiz-type-to-go-on">@Text["VocabQuiz_TypeToGoOn"]</div>
     }
     @if (Verdict is { IsRight: true, Caption: { } caption, Detail: { } example })
     {
@@ -31,6 +31,10 @@
     [Parameter] public string? Difference { get; set; }
 
     [Parameter] public bool MustRetype { get; set; }
+
+    /// <summary>What was typed after the miss is not right either.</summary>
+    [Parameter] public bool IsWrongAgain { get; set; }
+
     [Parameter] public string? Mnemonic { get; set; }
     [Parameter] public string? LanguageTag { get; set; }
 }

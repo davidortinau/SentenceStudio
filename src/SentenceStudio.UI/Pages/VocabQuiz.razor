@@ -267,6 +267,8 @@ else
             }
             if (Showing != Screen.Question || Verdict is not { } verdict)
                 return string.Empty;
+            if (wrongRetype is not null)
+                return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", wrongRetype)} {Text["VocabQuiz_TypeToGoOn"]}";
             if (verdict.IsRight || !IsTyped)
                 return $"{verdict.Title}. {(verdict.IsRight ? null : $"{verdict.Caption} {verdict.Detail}")}".Trim();
             return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", userGuess)} {Text.Answers.Format("DailyReview_CorrectAnswerSpoken", correctAnswer.Trim())} {TypedDifference}".Trim();
@@ -294,7 +296,7 @@ else
             @if (IsTyped)
             {
                 <QuizTyped Text="Text" AsksWord="AsksWord" IsRight="@(showAnswer && isCorrect)" IsMissed="@(showAnswer && !isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
-                           Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="@(text => userInput = text ?? string.Empty)" OnSubmit="SubmitTextInput"
+                           Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="SubmitTextInput"
                            LanguageTag="@(AsksWord ? TargetLanguageTag : null)" LanguageName="@AnswerLanguageName" />
             }
             else
@@ -307,7 +309,7 @@ else
         </div>
         @if (verdict is not null)
         {
-            <QuizExplained Text="Text" Verdict="verdict" Difference="@TypedDifference" MustRetype="requireCorrectTyping" LanguageTag="@TargetLanguageTag"
+            <QuizExplained Text="Text" Verdict="verdict" Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@TargetLanguageTag"
                            Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
         }
     };
@@ -732,6 +734,8 @@ else
     private CancellationTokenSource? sentenceHintLoadCts;
     private long sentenceHintLoadVersion;
     private string userInput = "";
+    // What was typed after a miss and is not right either, until it is changed.
+    private string? wrongRetype;
     private string userGuess = "";
     private string userMode = "MultipleChoice";
     private string questionText = "";
@@ -1415,7 +1419,10 @@ else
             || !VocabQuizSavedState.TryDeserialize(run.StateJson, out var saved) || saved!.UserId != activeUserId || saved.LaunchContextKey != run.LaunchContextKey
             || saved.PlanDate != PlanDateContext.ToUserLocal(DateTime.UtcNow)
             || !focusVocabularyIds.All(saved.Snapshot.FocusVocabularyIds.Contains)
-            || VocabQuizSessionSnapshot.BuildLaunchContextKey(PlanItemId, saved.Snapshot.FocusVocabularyIds, validatedResourceIds, DueOnly, validatedSkillId) != run.LaunchContextKey)
+            || VocabQuizSessionSnapshot.BuildLaunchContextKey(PlanItemId, saved.Snapshot.FocusVocabularyIds, validatedResourceIds, DueOnly, validatedSkillId) != run.LaunchContextKey
+            // A plan made again since may not hold the round's words any more.
+            || await PlanProgressService.ValidatePlanItemAsync(activeUserId, PlanItemId, SentenceStudio.Services.Progress.PlanActivityType.VocabularyReview,
+                validatedResourceIds.Length == 1 ? validatedResourceIds[0] : null, validatedSkillId, saved.Snapshot.FocusVocabularyIds.ToArray()) is null)
             return null;
         focusVocabularyIds = saved.Snapshot.FocusVocabularyIds;
         resumedFocusVocabularyIds = string.Join(',', focusVocabularyIds);
@@ -2124,6 +2131,8 @@ else
         choicesRevealed = false;
         completeForm = null;
         overridden = false;
+        wrongRetype = null;
+        steppedPast = false;
         isCountingDown = false;
         isCorrect = false;
         requireCorrectTyping = false;
@@ -2356,6 +2365,13 @@ else
         await CheckAnswer();
     }
 
+    private void ChangeDraft(string? text)
+    {
+        userInput = text ?? string.Empty;
+        if (userInput.Trim() != wrongRetype)
+            wrongRetype = null;
+    }
+
     private async Task SubmitTextInput()
     {
         if (!requireCorrectTyping)
@@ -2365,8 +2381,12 @@ else
             return;
         }
         if (!IsTypedRight(userInput))
+        {
+            wrongRetype = string.IsNullOrWhiteSpace(userInput) ? null : userInput.Trim();
             return;
+        }
         requireCorrectTyping = false;
+        wrongRetype = null;
         userInput = "";
         StartCountdown();
     }
@@ -2568,6 +2588,9 @@ else
     /// <summary>Moves from the answered current item to the next one or the round summary.</summary>
     private async Task AdvanceFromCurrentItemAsync(bool countMastered = true)
     {
+        // The learner has left: what is saved then goes on from the next question already.
+        if (_disposeStarted)
+            return;
         var rotated = StepPastCurrentItem(countMastered);
         requireCorrectTyping = false;
         showMnemonicImage = false;
@@ -2579,11 +2602,15 @@ else
         await PersistSnapshotAsync();
     }
 
+    // The current item's turn is done and the next one is not on screen yet.
+    private bool steppedPast;
+
     private bool RoundIsOver => currentTurnInRound >= roundWordOrder.Count || currentTurnInRound >= TurnsPerRound;
 
     /// <summary>Takes the current item's turn as done; true when the word is mastered and leaves the round, so the next one takes its place.</summary>
     private bool StepPastCurrentItem(bool countMastered)
     {
+        steppedPast = true;
         if (currentItem is not { ReadyToRotateOut: true })
         {
             currentTurnInRound++;
@@ -2605,7 +2632,8 @@ else
         var answered = showAnswer || IsSentenceGraded;
         if (!answered || currentItem is null || showSessionSummary || showResumePrompt)
             return;
-        StepPastCurrentItem(countMastered: true);
+        if (!steppedPast)
+            StepPastCurrentItem(countMastered: true);
         if (RoundIsOver)
         {
             roundsCompleted++;
@@ -3094,7 +3122,11 @@ else
             await CloseImageFullscreenAsync(restoreFocus: false);
             await RecordPendingAttemptAsync();
             SavePastAnsweredItem();
-            await PersistSnapshotAsync();
+            // With no word left there is nothing to go on with: the quiz is finished.
+            if (showSessionSummary && batchPool.Count == 0 && !sessionMarkedComplete)
+                await CompleteActiveSessionAsync();
+            else
+                await PersistSnapshotAsync();
         }
         finally
         {

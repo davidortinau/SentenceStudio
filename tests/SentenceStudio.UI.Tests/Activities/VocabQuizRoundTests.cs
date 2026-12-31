@@ -150,6 +150,58 @@ public sealed class VocabQuizRoundTests
             saved.Snapshot.UserMode.Should().Be(harness.Get<List<VocabularyQuizItem>>("roundWordOrder")[answers].ChooseInteractionMode());
     }
 
+    [Fact]
+    public async Task LeavingWhileNextIsStillRunning_SkipsNoQuestion()
+    {
+        await using var harness = await OpenAsync();
+        await TypeAsync(harness, "가나");
+        await harness.DispatchAsync("RecordPendingAttemptAsync");
+        await harness.DispatchAsync("StepPastCurrentItem", true);
+
+        await harness.DispatchAsync("SavePastAnsweredItem");
+
+        harness.Get<int>("currentTurnInRound").Should().Be(1, "the turn was already done with");
+    }
+
+    [Fact]
+    public async Task LeavingOnTheLastWordThereIs_FinishesTheQuiz()
+    {
+        await using var harness = await OpenAsync();
+        var key = harness.Get<string>("launchContextKey");
+        await TypeAsync(harness, harness.Get<VocabularyQuizItem>("currentItem").Word.TargetLanguageTerm!);
+        // Every other word has left the quiz, and this one does with its answer.
+        var last = harness.Get<VocabularyQuizItem>("currentItem");
+        last.Progress!.MasteryScore = .95f;
+        last.Progress.CurrentStreak = 9;
+        harness.Get<List<VocabularyQuizItem>>("batchPool").RemoveAll(item => item != last);
+        harness.Get<List<VocabularyQuizItem>>("roundWordOrder").RemoveAll(item => item != last);
+        harness.Set("pendingAttempt", null!);
+        harness.Set("scoredAnswerThisRun", true);
+
+        await harness.DispatchAsync("DisposeAsync");
+
+        (await harness.Services.GetRequiredService<IActivitySessionService>().GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key))
+            .Should().BeNull("a run without words could never be continued");
+    }
+
+    [Fact]
+    public async Task AWrongRetype_SaysThatItIsNotRight_UntilItIsChanged()
+    {
+        await using var harness = await OpenAsync();
+        var right = harness.Get<VocabularyQuizItem>("currentItem").Word.TargetLanguageTerm!;
+        await TypeAsync(harness, "가나");
+        harness.Html().Should().NotContain("fw-semibold text-danger");
+
+        harness.Set("userInput", "가다");
+        await harness.DispatchAsync("SubmitTextInput");
+        var page = harness.Html();
+        page.Should().Contain("fw-semibold text-danger").And.Contain("You wrote 가다. Type the correct answer to go on.");
+
+        harness.Set("userInput", right);
+        await harness.DispatchAsync("SubmitTextInput");
+        harness.Html().Should().Contain("id=\"quiz-next\"").And.NotContain("fw-semibold text-danger");
+    }
+
     [Theory]
     [InlineData("plan-step")]
     [InlineData(null)]
