@@ -478,6 +478,11 @@ public sealed record NativeQuizState(
     /// <summary>The words missed today can be in tomorrow's Daily Review.</summary>
     public bool MissesComeBack { get; init; }
     public NativeQuizPickUp? PickUp { get; init; }
+    /// <summary>The learner said that the answer was right after all.</summary>
+    public bool Overridden { get; init; }
+    /// <summary>The language of the words, and the one their meanings are in.</summary>
+    public string TargetLanguage { get; init; } = string.Empty;
+    public string NativeLanguage { get; init; } = string.Empty;
     public ImmutableArray<NativeQuizSentenceHint> SentenceHints { get; init; } = [];
     /// <summary>
     /// Changes whenever the learner reaches a different question (or the summary) and stays the

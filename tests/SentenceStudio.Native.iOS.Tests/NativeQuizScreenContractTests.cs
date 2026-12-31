@@ -1,0 +1,66 @@
+using System.Runtime.CompilerServices;
+
+namespace SentenceStudio.Native.iOS.Tests;
+
+// The quiz screen (Views/Activities/QuizComponent*.cs) beside the issues its earlier versions had.
+public sealed class NativeQuizScreenContractTests
+{
+    // Issue 443: a busy action (a check that runs, the prompt playing) must not disable the typed
+    // answer, because a disabled field gives up the keyboard.
+    [Fact]
+    public void TheTypingLineStaysEnabledThroughABusyAction_AndCheckWaits()
+    {
+        var line = SourceSlice.Between(Source("QuizComponent.Question.cs"), "_line.Draw(", "size, room, style);");
+        Assert.Contains("state.Phase == NativePhase.Ready && state.CanSubmit || state.RequiresCorrection", line);
+        Assert.DoesNotContain("IsBusy", line);
+        Assert.Contains("enabled: enabled && !controller.IsBusy", SourceSlice.Between(Source("QuizComponent.cs"), "private Element Primary(", "private Element Secondary("));
+    }
+
+    // Issue 619: with the save's own Retry on screen no other button is called Retry.
+    [Fact]
+    public void AfterAFailedSave_OnlyTheSavesRetryReadsRetry()
+    {
+        var sentence = Source("QuizComponent.Sentence.cs");
+        Assert.Contains("if (CanRetry(state))\n                return _screen.Practice(top, about, answer, explained, [retry], style);", sentence);
+        Assert.Contains("state.SentenceGradeButtonIsRetry ? NativeText.Retry", sentence);
+    }
+
+    // Issue 811: at the largest text size one long answer makes the quiz scroll; the next question opens
+    // at its top. The round position stays the same when a word leaves it, so it cannot be the request.
+    [Fact]
+    public void ANewQuestionOpensAtItsTop()
+    {
+        Assert.Contains("_screen.Question = state.QuestionScrollRequest;", Source("QuizComponent.cs"));
+        var pane = SourceSlice.From(Source("ActivityScreen.cs"), "private Element Spread(");
+        Assert.Contains("ScrollAnchor = \"top\"", pane);
+        Assert.Contains("ScrollRequest = Question", pane);
+    }
+
+    // Issue 788: at large text sizes a word and what was answered to it go over each other.
+    [Fact]
+    public void AMissedWordStacksWhatWasAnswered_AtLargeTextSizes()
+    {
+        var row = SourceSlice.Between(Source("QuizComponent.Rounds.cs"), "private Element MissedRow(", "private VStack Named(");
+        Assert.Contains("AnswerParts.Beside(", row);
+        Assert.Contains("ActivityScreen.Stacks(style)", row);
+    }
+
+    // What the other choices are is said only once the question is answered.
+    [Fact]
+    public void NothingGivesTheAnswerAwayBeforeItIsGiven()
+    {
+        var choices = SourceSlice.Between(Source("QuizComponent.Question.cs"), "private List<Element> Choices(", "private List<Element> Typed(");
+        Assert.Contains("answered ? choice.Other?.Trim() : null", choices);
+        Assert.Contains("lettered && !answered ? letter", choices);
+    }
+
+    // Reduced motion replaces the filling button with a still one.
+    [Fact]
+    public void NextFillsOnlyWithMotion() =>
+        Assert.Contains("AutoAdvanceDurationMs: > 0 } || NativeMotion.IsReduced)", SourceSlice.Between(Source("QuizComponent.cs"), "private Element Next(", "var done ="));
+
+    private static string Source(string file) => File.ReadAllText(Path.GetFullPath(Path.Combine(
+        Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS/Views/Activities", file)));
+
+    private static string CurrentFile([CallerFilePath] string path = "") => path;
+}

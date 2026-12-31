@@ -657,6 +657,7 @@ public sealed partial class NativeQuizPresenter
         {
             await SaveSnapshotAsync(summaryVisible: false, cancellationToken);
             _overrideRetryPending = false;
+            _overriddenTurnId = _turnId;
             _feedbackStartedAt = null;
             return SetState(QuestionState(graded: true)
                 with { HasPendingSync = _pendingSync });

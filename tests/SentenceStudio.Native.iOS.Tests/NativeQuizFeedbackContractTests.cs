@@ -35,28 +35,5 @@ public sealed class NativeQuizFeedbackContractTests
         Assert.Contains("{0}", unconfirmed);
     }
 
-    [Fact]
-    public void SentenceCard_AfterAFailedSaveOnlyTheSavesRetryReadsRetry()
-    {
-        // Issue 619: with the save's Retry under the card, the grade button keeps its
-        // ordinary text so the screen does not hold two buttons named Retry.
-        var source = ReadHead("Views/Activities/QuizComponent.cs");
-        var start = source.IndexOf("\"native.quiz.sentence.grade\"", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var button = source[start..(start + 260)];
-        Assert.Contains("state.SentenceGradeButtonIsRetry ? NativeText.Retry", button);
-        Assert.DoesNotContain("allUnavailable", button);
-    }
-
-    private static string FeatureSource() => File.ReadAllText(
-        Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS/Features/Quiz/QuizQuestionView.cs")));
-
-    private static string ReadHead(string file) => File.ReadAllText(
-        Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(CurrentFile())!,
-            "../../src/SentenceStudio.Native.iOS", file)));
-
     private static string CurrentFile([CallerFilePath] string file = "") => file;
 }

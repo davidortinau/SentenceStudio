@@ -23,6 +23,9 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <summary>The smallest text on these screens.</summary>
     internal const double LabelSize = 17;
 
+    /// <summary>Changes with each question, which then opens at its top and not where the last one was left. 0 leaves the panes alone.</summary>
+    internal int Question { get; set; }
+
     // The room each pane has: the screen's size alone does not say what the keyboard and buttons leave.
     private readonly Dictionary<string, (double Width, double Height)> _room = [];
 
@@ -122,6 +125,9 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     {
         Element pane = new Scroll(key)
         {
+            ScrollTarget = Question == 0 ? string.Empty : key + ".spread",
+            ScrollAnchor = "top",
+            ScrollRequest = Question,
             TitleDisplayMode = "inline",
             TabBarHidden = true,
             Title = string.Empty,

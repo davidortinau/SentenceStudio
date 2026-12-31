@@ -25,29 +25,32 @@ public sealed class NativeQuizRoundSummaryTests
     {
         using var fixture = new NativeSliceFixture();
         var (launch, _) = await LaunchAsync(fixture);
-        var state = await fixture.Quiz.OpenAsync(launch);
+        var quiz = fixture.Quiz;
+        var state = await quiz.OpenAsync(launch);
         Assert.Equal([VocabQuizMark.Current, VocabQuizMark.Ahead, VocabQuizMark.Ahead, VocabQuizMark.Ahead], state.Marks.AsEnumerable());
         Assert.All(state.Choices, choice => Assert.Null(choice.Other));
 
         var (missed, chosen) = (state.Prompt!.PromptText!, WrongChoice(state));
-        state = await fixture.Quiz.AnswerAsync(chosen);
+        state = await quiz.AnswerAsync(chosen);
         Assert.Equal(VocabQuizMark.Wrong, state.Marks[0]);
-        Assert.All(state.Choices, choice => Assert.Equal(choice.Text.Replace("native-", "target-"), choice.Other));
-        state = await fixture.Quiz.NextAsync();
-        await fixture.Quiz.AnswerAsync(Meaning(state));
-        await fixture.Quiz.NextAsync();
-        await fixture.Quiz.BackAsync();
+        Assert.Equal(missed, state.Choices.Single(choice => choice.Text == state.CorrectAnswerAfterGrading).Other);
+        Assert.All(state.Choices, choice => Assert.NotNull(choice.Other));
+        state = await quiz.NextAsync();
+        await quiz.AnswerAsync(Meaning(state));
+        await quiz.NextAsync();
+        await quiz.BackAsync();
 
         fixture.Restart();
         fixture.Activate(UserA);
-        state = await fixture.Quiz.OpenAsync(launch);
+        quiz = fixture.Quiz;
+        state = await quiz.OpenAsync(launch);
         Assert.Equal((NativePhase.ResumeChoice, new NativeQuizPickUp(3, 4, 0)), (state.Phase, state.PickUp));
-        state = await fixture.Quiz.ResumeAsync();
+        state = await quiz.ResumeAsync();
         Assert.Equal([VocabQuizMark.Wrong, VocabQuizMark.Right, VocabQuizMark.Current, VocabQuizMark.Ahead], state.Marks.AsEnumerable());
         for (var i = 0; i < 2; i++)
         {
-            await fixture.Quiz.AnswerAsync(Meaning(state));
-            state = await fixture.Quiz.NextAsync();
+            await quiz.AnswerAsync(Meaning(state));
+            state = await quiz.NextAsync();
         }
 
         Assert.Equal(NativePhase.Summary, state.Phase);
@@ -58,7 +61,7 @@ public sealed class NativeQuizRoundSummaryTests
         Assert.Equal(4, await fixture.AttemptCountAsync(UserA));
 
         // The next round begins without them.
-        state = await fixture.Quiz.ContinueRoundAsync();
+        state = await quiz.ContinueRoundAsync();
         Assert.Equal(4, state.Marks.Count(mark => mark is VocabQuizMark.Current or VocabQuizMark.Ahead));
     }
 

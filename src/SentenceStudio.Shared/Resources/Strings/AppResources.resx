@@ -9798,4 +9798,22 @@ For example: {0} ...</value>
   <data name="VocabQuiz_FreshNote" xml:space="preserve">
     <value>A new quiz with words from your own list that this quiz didn’t ask.</value>
   </data>
+  <data name="VocabQuiz_WhyAfterMistake" xml:space="preserve">
+    <value>You choose this time, because what you typed before was wrong.</value>
+  </data>
+  <data name="VocabQuiz_WhyConfirm" xml:space="preserve">
+    <value>You type it once to show that you still know it.</value>
+  </data>
+  <data name="VocabQuiz_WhyStreak" xml:space="preserve">
+    <value>You type it because you got it right at least 3 times in a row.</value>
+  </data>
+  <data name="VocabQuiz_WhyMastery" xml:space="preserve">
+    <value>You type it because you mostly get it right.</value>
+  </data>
+  <data name="VocabQuiz_WhyFocus" xml:space="preserve">
+    <value>You choose the answer until you get it right 3 times.</value>
+  </data>
+  <data name="VocabQuiz_WhyNew" xml:space="preserve">
+    <value>You choose the answer while the word is still new.</value>
+  </data>
 </root>

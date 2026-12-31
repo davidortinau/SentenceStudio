@@ -9370,4 +9370,22 @@
   <data name="VocabQuiz_FreshNote" xml:space="preserve">
     <value>내 단어 중에서 이 퀴즈에 나오지 않은 단어로 새 퀴즈를 시작해요.</value>
   </data>
+  <data name="VocabQuiz_WhyAfterMistake" xml:space="preserve">
+    <value>전에 잘못 썼기 때문에 이번에는 골라요.</value>
+  </data>
+  <data name="VocabQuiz_WhyConfirm" xml:space="preserve">
+    <value>아직 기억하는지 한 번 직접 써요.</value>
+  </data>
+  <data name="VocabQuiz_WhyStreak" xml:space="preserve">
+    <value>3번 이상 연속으로 맞혀서 직접 써요.</value>
+  </data>
+  <data name="VocabQuiz_WhyMastery" xml:space="preserve">
+    <value>대부분 맞히는 단어라서 직접 써요.</value>
+  </data>
+  <data name="VocabQuiz_WhyFocus" xml:space="preserve">
+    <value>3번 맞힐 때까지는 답을 골라요.</value>
+  </data>
+  <data name="VocabQuiz_WhyNew" xml:space="preserve">
+    <value>아직 새 단어라서 답을 골라요.</value>
+  </data>
 </root>

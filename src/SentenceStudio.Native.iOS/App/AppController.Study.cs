@@ -15,6 +15,7 @@ internal sealed partial class AppController
     private string? _dashboardOwner;
     private NativeQuizPresenter? _quiz;
     private NativeQuizLaunch? _quizLaunch;
+    private ActivityHost? _quizHost;
     private CancellationTokenSource? _autoAdvance;
     private CancellationTokenSource? _autoPlay;
     // A sample sentence arrived while a command was running (ApplySentenceHintIfPending).
@@ -235,20 +236,21 @@ internal sealed partial class AppController
         Publish();
     }
 
-    internal void ChangeQuizAnswer(string value)
+    /// <summary>What the shared activity screens need of the app. The quiz runs in this controller, so it opens nothing.</summary>
+    internal ActivityHost QuizHost => _quizHost ??= new(null!, Publish, FinishQuiz, null, _lifetime.Token, () => Style,
+        () => IsHingePartlyOpen, () => null, _ => { });
+
+    /// <summary>Takes what was typed; the line draws the screen again when it has to.</summary>
+    internal bool TypeQuizAnswer(string value)
     {
-        if (QuizAnswer == value)
-            return;
         QuizAnswer = value;
-        Publish();
+        return false;
     }
 
-    internal void ChangeSentenceInput(string value)
+    internal bool TypeSentence(string value)
     {
-        if (SentenceInput == value)
-            return;
         SentenceInput = value;
-        Publish();
+        return false;
     }
 
     internal void SelectQuizChoice(string value)
@@ -656,6 +658,9 @@ internal sealed partial class AppController
                 return;
             }
             NativeQuizState result;
+            // Back leaves the quiz, also from what is open over the question.
+            if (state.Overlay != NativeQuizOverlay.None)
+                quiz.DismissOverlay();
             try
             {
                 result = await quiz.BackAsync(_lifetime.Token);
@@ -750,7 +755,7 @@ internal sealed partial class AppController
     private void ScheduleAutoAdvance()
     {
         CancelAutoAdvance();
-        if (_quiz is not { } quiz || Quiz is not { Phase: NativePhase.Feedback, RequiresCorrection: false })
+        if (_quiz is not { } quiz || Quiz is not { Phase: NativePhase.Feedback, RequiresCorrection: false, WaitsForNext: false })
             return;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _autoAdvance = cancellation;

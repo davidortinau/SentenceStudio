@@ -20588,6 +20588,60 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to You choose this time, because what you typed before was wrong..
+        /// </summary>
+        internal static string VocabQuiz_WhyAfterMistake {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyAfterMistake", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You type it once to show that you still know it..
+        /// </summary>
+        internal static string VocabQuiz_WhyConfirm {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You choose the answer until you get it right 3 times..
+        /// </summary>
+        internal static string VocabQuiz_WhyFocus {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyFocus", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You type it because you mostly get it right..
+        /// </summary>
+        internal static string VocabQuiz_WhyMastery {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyMastery", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You choose the answer while the word is still new..
+        /// </summary>
+        internal static string VocabQuiz_WhyNew {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You type it because you got it right at least 3 times in a row..
+        /// </summary>
+        internal static string VocabQuiz_WhyStreak {
+            get {
+                return ResourceManager.GetString("VocabQuiz_WhyStreak", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} means “{1}”.
         /// </summary>
         internal static string VocabQuiz_WordMeans {

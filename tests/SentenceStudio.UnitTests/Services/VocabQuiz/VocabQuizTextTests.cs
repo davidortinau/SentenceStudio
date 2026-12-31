@@ -117,6 +117,7 @@ public sealed class VocabQuizTextTests
         var said = English.Sentence(grade, "익숙하다");
         Assert.Equal((true, "익숙해요 is right", "Accuracy 96%, fluency 90%"), (said.IsRight, said.Title, said.Scores));
         Assert.Equal("이 길은 이제 익숙해요", said.Correction.AnotherWay);
+        Assert.Equal("You used 시장 well", English.Sentence(grade with { Sentence = "엄마가 시장를 갔어요", CorrectedSentence = "엄마가 시장에 갔어요", TargetUsedForm = "시장를" }, "시장").Title);
         Assert.Null(English.Sentence(grade with { GradeUnavailable = true }, "익숙하다").IsRight);
         Assert.Equal("익숙하다 wasn't recognized in your sentence", English.Sentence(grade with { UsageCorrect = false, HasVerifiedTargetUse = false }, "익숙하다").Title);
     }

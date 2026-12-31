@@ -1,0 +1,286 @@
+using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Shared.Services;
+
+namespace SentenceStudio.Native.iOS.Views.Activities;
+
+/// <summary>A question and what became of its answer, chosen or typed, and how well the word is known.</summary>
+internal sealed partial class QuizComponent
+{
+    private static bool AsksWord(NativeQuizPrompt prompt) => !prompt.IsTargetLanguagePrompt;
+
+    private static bool IsAnswered(NativeQuizState state) => state.AnswerWasCorrect is not null;
+
+    private Element QuestionLayout(NativeQuizState state, NativeQuizPrompt prompt, AppStyle style)
+    {
+        var two = _screen.TwoPanes(style);
+        var typed = state.Mode == "Text";
+        // One column over the keyboard: the rows, the line, the reason and Check all have to stay in view.
+        var tight = typed && _screen.IsShort(style) && (!IsAnswered(state) || state.RequiresCorrection);
+        var verdict = Verdict(state, prompt);
+        List<Element> top = [.. Notices(state, style), Progress(state, tight, style)];
+        // A missed typed answer has the word it asks for there, and what is wrong with it below.
+        if (verdict is not null && !(typed && !verdict.IsRight))
+            top.Add(style.Sized(NativeAccess.QuizFeedback, verdict.Title, (two ? 28 : 22) * style.TextScale, 600, verdict.IsRight ? AppColors.Success : null, Speech));
+        else if (!typed)
+            top.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 26 : 21) * style.TextScale, 600));
+        var about = About(state, prompt, two, tight, style);
+        var answer = typed ? Typed(state, prompt, two, style) : Choices(state, prompt, two, style);
+        return _screen.Practice(top, about, answer, Explained(state, prompt, verdict, two, tight, style), Buttons(state, prompt, verdict, style), style);
+    }
+
+    private string Instruction(NativeQuizState state, NativeQuizPrompt prompt)
+    {
+        var word = AsksWord(prompt);
+        return _text.Question(prompt.ShowWrittenPrompt ? VocabQuizCue.Read : prompt.ShowPhoto || prompt.PhotoRequested ? VocabQuizCue.Look : VocabQuizCue.Listen,
+            word, state.Mode == "Text", word ? LanguageName : NativeName);
+    }
+
+    private (string Word, string Meaning) Sides(NativeQuizState state, NativeQuizPrompt prompt)
+    {
+        var (asked, answer) = (prompt.PromptText?.Trim() ?? string.Empty, state.CorrectAnswerAfterGrading?.Trim() ?? string.Empty);
+        return AsksWord(prompt) ? (answer, asked) : (asked, answer);
+    }
+
+    private VocabQuizVerdict? Verdict(NativeQuizState state, NativeQuizPrompt prompt)
+    {
+        if (state.AnswerWasCorrect is not { } right)
+            return null;
+        var (word, meaning) = Sides(state, prompt);
+        var chosen = right || state.Mode == "Text" ? null
+            : state.Choices.FirstOrDefault(choice => string.Equals(choice.Text, state.SelectedAnswer, StringComparison.OrdinalIgnoreCase))?.Other;
+        return _text.Verdict(word, meaning, AsksWord(prompt), right, state.Overridden, chosen, state.Overridden ? null : state.CompleteForm, state.Example);
+    }
+
+    // ---- What is asked ------------------------------------------------------------------------
+
+    private List<Element> About(NativeQuizState state, NativeQuizPrompt prompt, bool two, bool tight, AppStyle style)
+    {
+        var lines = new List<Element>();
+        var typed = state.Mode == "Text";
+        var width = _screen.SubjectWidth(style);
+        if (state.TurnId is { } turn && prompt is { PhotoRequested: true, Photo: { Bytes.Length: > 0 } photo } && !tight)
+        {
+            lines.Add(new ActionButton("native.quiz.photo.thumbnail")
+            {
+                Style = "plain",
+                IsEnabled = !controller.IsBusy && prompt.ShowPhoto,
+                Action = controller.OpenQuizPhoto,
+                Children = [new ByteImage("native.quiz.photo.image") { Data = photo.Bytes, ContentMode = "fit", Height = two ? 180 : 120, Label = Text(prompt.PhotoAccessibilityKey) }],
+            });
+            controller.QuizPhotoShown(turn);
+        }
+        var listens = prompt is { ShowWrittenPrompt: false, CanPlayPromptAudio: true };
+        if (prompt.ShowWrittenPrompt && prompt.PromptText is { Length: > 0 } written)
+            lines.Add(Asked(written.Trim(), prompt, typed, two, tight, width, style));
+        else if (listens && !prompt.ShowPhoto && !prompt.PhotoRequested)
+            lines.Add(new VStack("native.quiz.listen")
+            {
+                Spacing = 10,
+                Children =
+                [
+                    AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabQuiz_PlayAgain"), controller.PlayQuizPrompt, prominent: two ? 132 : 88),
+                    style.Sized("native.quiz.play-prompt.label", _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600),
+                ],
+            }.Frame(maxWidth: double.PositiveInfinity));
+        if (typed && !IsAnswered(state))
+            lines.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 22 : 18) * style.TextScale));
+        if (tight && IsAnswered(state))
+            return lines;
+        var tools = Tools(state, prompt, listens, style);
+        // In one column the height is the answer's: the buttons stand beside the word once there are few of them.
+        if (!two && lines.Count > 0 && tools.Count is > 0 and < 3)
+            lines[0] = new HStack("native.quiz.prompt.row")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                Children = [lines[0].Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), .. tools],
+            };
+        else if (tools.Count > 0)
+            lines.Add(new HStack("native.quiz.prompt.actions") { Spacing = 10, Children = [.. tools] });
+        lines.AddRange(SampleSentences(state, style));
+        return lines;
+    }
+
+    private Element Asked(string asked, NativeQuizPrompt prompt, bool typed, bool two, bool tight, double width, AppStyle style)
+    {
+        if (!AsksWord(prompt))
+            return Parts(style).Word(NativeAccess.QuizQuestion, asked, tight ? 48 : two ? 76 : 60, width, SquareTone.Plain, asked);
+        var longest = asked.Split(' ').Max(word => word.Length);
+        double size = tight ? 24 : two ? longest > 9 || asked.Length > 24 ? 34 : 46 : asked.Length > 24 ? 24 : 32;
+        return style.Sized(NativeAccess.QuizQuestion, asked, size * style.TextScale, 700);
+    }
+
+    /// <summary>The round buttons under the word: its sound, a sentence with it, its picture, and how well it is known.</summary>
+    private List<Element> Tools(NativeQuizState state, NativeQuizPrompt prompt, bool listens, AppStyle style)
+    {
+        var tools = new List<Element>();
+        var open = state.Phase is NativePhase.Ready or NativePhase.Feedback;
+        var busy = controller.IsBusy;
+        if (prompt.CanPlayPromptAudio && !(listens && !prompt.ShowPhoto && !prompt.PhotoRequested))
+            tools.Add(AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabWordEdit_PlayAudio"), controller.PlayQuizPrompt));
+        if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && state.Phase == NativePhase.Ready)
+            tools.Add(AnswerParts.Circle("native.quiz.hints.toggle", "text.alignleft", Text(state.SentenceHintWriting ? "VocabQuiz_SampleSentenceWriting"
+                : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"), controller.ToggleQuizSentenceHints, !busy && !state.SentenceHintWriting));
+        if (prompt.Photo is not null && (prompt.PhotoRequested || prompt.ShowPhoto || prompt.CanTogglePhoto))
+            tools.Add(AnswerParts.Circle("native.quiz.photo.toggle", prompt.ShowPhoto ? "eye.slash" : "photo",
+                Text(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), controller.ToggleQuizPhoto, !busy));
+        if (open)
+            tools.Add(AnswerParts.Circle(NativeAccess.QuizDetails, "info.circle", _text["VocabQuiz_HowWell"], controller.OpenQuizDetails, !busy));
+        return tools;
+    }
+
+    private static List<Element> SampleSentences(NativeQuizState state, AppStyle style)
+    {
+        if (state.Phase != NativePhase.Ready)
+            return [];
+        if (state.SentenceHintWriting)
+            return [new HStack("native.quiz.hints.writing")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                Children =
+                [
+                    new Progress("native.quiz.hints.writing.spinner") { Title = string.Empty, AccessibilityText = Text("VocabQuiz_SampleSentenceWriting") },
+                    style.Sized("native.quiz.hints.writing.text", Text("VocabQuiz_SampleSentenceWriting"), LabelSize * style.TextScale, color: AppColors.Secondary),
+                ],
+            }];
+        if (state.SentenceHintFailed)
+            return [style.InlineMessage("native.quiz.hints.failed", Text("VocabQuiz_SampleSentenceFailed"), NativeMessageKind.Warning, Text, compact: true)];
+        return state.SentenceHintsExpanded && !state.SentenceHints.IsDefaultOrEmpty
+            ? [.. state.SentenceHints.Select(hint => style.Sized($"native.quiz.hints.sentence.{hint.ExampleSentenceId}", hint.TargetSentence, 20 * style.TextScale))] : [];
+    }
+
+    // ---- The answer ---------------------------------------------------------------------------
+
+    private List<Element> Choices(NativeQuizState state, NativeQuizPrompt prompt, bool two, AppStyle style)
+    {
+        var hidden = state is { ChoicesHidden: true, Phase: NativePhase.Ready };
+        var answered = IsAnswered(state);
+        var lettered = AsksWord(prompt) && state.CanPlayAnswerAudio;
+        var enabled = state.Phase == NativePhase.Ready && !controller.IsBusy && (hidden || state.CanSubmit);
+        var rows = new List<Element>();
+        for (var index = 0; index < (state.Choices.IsDefault ? 0 : state.Choices.Length); index++)
+        {
+            var (at, choice) = (index, state.Choices[index]);
+            var right = answered && string.Equals(choice.Text, state.CorrectAnswerAfterGrading, StringComparison.OrdinalIgnoreCase);
+            var chosen = string.Equals(choice.Text, state.SelectedAnswer, StringComparison.OrdinalIgnoreCase);
+            var letter = ((char)('A' + index)).ToString();
+            var said = lettered && !answered ? letter : choice.Text.Trim();
+            var row = Parts(style).Listed($"{NativeAccess.QuizChoice}.{index}", said, answered ? choice.Other?.Trim() : null, right, answered && chosen && !right, answered, hidden,
+                lettered && !answered ? string.Format(AppController.Text("NativeVocabQuiz_ChooseChoice"), letter) : said, enabled, two,
+                hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text));
+            rows.Add(!lettered || hidden ? row : new HStack($"{NativeAccess.QuizChoice}.{index}.option")
+            {
+                Spacing = 10,
+                Children = [AnswerParts.Circle($"native.quiz.choice.audio.{index}", "speaker.wave.2.fill", string.Format(AppController.Text("NativeVocabQuiz_PlayChoice"), letter),
+                    () => controller.PlayQuizChoiceAudio(at), !controller.IsBusy), row],
+            });
+        }
+        return rows;
+    }
+
+    private List<Element> Typed(NativeQuizState state, NativeQuizPrompt prompt, bool two, AppStyle style)
+    {
+        const string id = NativeAccess.QuizAnswer;
+        var width = _screen.AnswerWidth(style);
+        var asksWord = AsksWord(prompt);
+        var speech = asksWord ? Speech : string.Empty;
+        // The line stays enabled while a check runs: a disabled field gives up the keyboard.
+        Element Line(double size, double room) => _line.Draw(_text.Answers.Format("DailyReview_YourAnswer", asksWord ? LanguageName : NativeName),
+            speech, wraps: false, enabled: state.Phase == NativePhase.Ready && state.CanSubmit || state.RequiresCorrection, size, room, style);
+        var wanted = two ? 76 : style.ViewportWidth >= NativeAdaptiveLayout.ActivityColumnWidth ? 104 : 58;
+        if (state.AnswerWasCorrect is not { } right)
+            return [Line(asksWord ? 56 : 40, width)];
+        var (input, correct) = (state.SelectedAnswer?.Trim() ?? string.Empty, state.CorrectAnswerAfterGrading?.Trim() ?? string.Empty);
+        return right ? [Parts(style).Right(id, input, wanted * 1.4, width)]
+            : Parts(style).Missed(id, new(input, correct, VocabQuizText.Compare(input, correct, asksWord)), wanted, width, _screen.AnswerHeight(style), two, state.RequiresCorrection ? Line : null);
+    }
+
+    // ---- What follows from it -----------------------------------------------------------------
+
+    private List<Element> Explained(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizVerdict? verdict, bool two, bool tight, AppStyle style)
+    {
+        if (verdict is null)
+            return [];
+        var lines = new List<Element>();
+        var size = (two ? 20 : 18) * style.TextScale;
+        if (state.Mode == "Text" && !verdict.IsRight)
+        {
+            var (input, correct) = (state.SelectedAnswer ?? string.Empty, state.CorrectAnswerAfterGrading ?? string.Empty);
+            if (AsksWord(prompt) && _text.Answers.Difference(AnswerComparison.Of(input, correct)) is { } difference)
+                lines.Add(style.Sized(NativeAccess.QuizFeedback, difference, size, 600));
+            if (!tight && state.RequiresCorrection)
+                lines.Add(style.Sized(NativeAccess.QuizFeedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, color: AppColors.Secondary));
+            return lines;
+        }
+        // In one column the choice says it, right above.
+        if (verdict is { Caption: { } caption, Detail: { } detail } && (two || verdict.IsRight))
+            lines.AddRange([Parts(style).Small(NativeAccess.QuizFeedback + ".caption", caption), style.Sized(NativeAccess.QuizFeedback + ".detail", detail, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech)]);
+        if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
+            lines.AddRange([Parts(style).Small("native.quiz.feedback.mnemonic.label", Text(NativeText.QuizMnemonic)), style.Sized("native.quiz.feedback.mnemonic.text", mnemonic, size)]);
+        return lines;
+    }
+
+    private Element[] Buttons(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizVerdict? verdict, AppStyle style)
+    {
+        var announcement = Announcement(state, prompt, verdict);
+        if (state.Phase == NativePhase.Error)
+            return CanRetry(state) ? [Primary("native.quiz.retry", Text(NativeText.Retry), controller.RetryQuiz, style)] : [];
+        if (state.RequiresCorrection)
+            return [_screen.Pair(style, Secondary("native.quiz.override", Text(NativeText.QuizOverride), controller.OverrideQuizAsCorrect, style),
+                Primary("native.quiz.correction", _text["DailyReview_Check"], controller.SubmitQuizCorrection, style, !string.IsNullOrWhiteSpace(controller.QuizAnswer), announcement))];
+        if (state.Phase == NativePhase.Feedback)
+            return [Next(state, announcement, style)];
+        if (state.Mode == "Text")
+            return [Primary("native.quiz.submit", _text["DailyReview_Check"], controller.SubmitQuizText, style, state.CanSubmit && !string.IsNullOrWhiteSpace(controller.QuizAnswer))];
+        return state.ChoicesHidden ? [Primary("native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), controller.RevealQuizChoices, style)] : [];
+    }
+
+    /// <summary>Right or wrong, what was answered and what is correct: VoiceOver reads it once.</summary>
+    private string Announcement(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizVerdict? verdict)
+    {
+        if (verdict is null)
+            return string.Empty;
+        if (verdict.IsRight || state.Mode != "Text")
+            return $"{verdict.Title}. {(verdict.IsRight ? null : $"{verdict.Caption} {verdict.Detail}")}".Trim();
+        var (input, correct) = (state.SelectedAnswer ?? string.Empty, state.CorrectAnswerAfterGrading ?? string.Empty);
+        return $"{_text.Answers.Format("DailyReview_YouWroteSpoken", input)} {_text.Answers.Format("DailyReview_CorrectAnswerSpoken", correct)} {(AsksWord(prompt) ? _text.Answers.Difference(AnswerComparison.Of(input, correct)) : null)}".Trim();
+    }
+
+    // ---- How well the word is known -----------------------------------------------------------
+
+    /// <summary>Over the question, which stays where it was; the answer is not shown.</summary>
+    private Element FactsLayout(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizWordFacts facts, AppStyle style)
+    {
+        const string id = NativeAccess.QuizDetails;
+        var two = _screen.TwoPanes(style);
+        List<Element> top = [Progress(state, bare: false, style)];
+        List<Element> about = [];
+        if (two)
+        {
+            top.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), 26 * style.TextScale, 600));
+            if (prompt is { ShowWrittenPrompt: true, PromptText: { Length: > 0 } written })
+                about.Add(Asked(written.Trim(), prompt, false, true, false, _screen.SubjectWidth(style), style));
+        }
+        List<Element> rows =
+        [
+            style.Sized(id + ".heading", _text["VocabQuiz_HowWell"], (two ? 26 : 22) * style.TextScale, 600),
+            style.Sized(id + ".status", _text.Status(facts.Status), 20 * style.TextScale, 600, facts.Status == SentenceStudio.Shared.Models.LearningStatus.Known ? AppColors.Success : AppColors.PrimaryText),
+        ];
+        foreach (var fact in _text.Facts(facts, DateTime.UtcNow))
+        {
+            List<Element> said = [style.Sized($"{id}.{fact.Id}.label", fact.Label, 20 * style.TextScale, 600)];
+            if (fact.Note is { } note)
+                said.Add(style.Sized($"{id}.{fact.Id}.note", note, LabelSize * style.TextScale, color: AppColors.Secondary).FixedSize(false, true));
+            Element name = new VStack($"{id}.{fact.Id}.said") { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. said] }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
+            Element row = (fact.Value.Length == 0 ? name : new HStack($"{id}.{fact.Id}")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                Children = [name, style.Sized($"{id}.{fact.Id}.value", fact.Value, 22 * style.TextScale, 600)],
+            }).AccessibilityElement(AccessibilityChildBehavior.Combine);
+            rows.AddRange([row, new Divider($"{id}.{fact.Id}.line")]);
+        }
+        rows.Add(Parts(style).Small(id + ".schedule", _text.Schedule(facts)));
+        return _screen.Practice(top, about, rows, [], [Primary(id + ".back", _text["VocabQuiz_BackToQuestion"], controller.CloseQuizOverlay, style)], style);
+    }
+}

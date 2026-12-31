@@ -148,7 +148,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("TrackLight = AppColors.Track.Light,", bar);
         Assert.Contains("Height = height,", bar);
         Assert.Contains("AppStyle.Bar(key + \".mastery\"", Source("Views/Dashboard/StudyBoardComponent.cs"));
-        Assert.Contains("AppStyle.Bar(\"native.quiz.auto-advance.progress\"", Source("Views/Activities/QuizComponent.cs"));
         foreach (var file in new[] { "Views/Dashboard/DashboardSections.cs", "Views/Dashboard/StudyBoardComponent.cs",
             "Views/Activities/QuizComponent.cs", "Views/Activities/ConversationComponent.cs",
             "Views/Sam/SamComponent.cs", "Views/Activities/ReadingComponent.cs" })
@@ -511,23 +510,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("int? weight = null)", text);
         Assert.Contains("appearance.FontWeight(weight ?? metrics.Weight, heading, strong)", text);
         Assert.Contains("appearance.FontPostScriptName(weight ?? metrics.Weight, heading, strong)", text);
-    }
-
-    // Quiz G-3/G-4 review 2 L1 and I: released macOS .btn rows center the answer with no mark,
-    // and the header with More hides while the answer shows (VocabQuiz.razor:16, :425-445).
-    [Fact]
-    public void QuizChoice_OnMacOS_IsCenteredWithoutMarkAndMoreHidesDuringAnswer()
-    {
-        var source = Source("Views/Activities/QuizComponent.cs");
-        var label = SourceSlice.Between(source, "private Element MacChoiceLabel(", "// Released SourceUiStyle.QuizPrimaryButton");
-        Assert.Contains("Alignment = \"center\"", label);
-        Assert.Contains(".MultilineTextAlignment(TextAlignment.Center)", label);
-        Assert.DoesNotContain("circle.fill", label);
-        Assert.Contains("OperatingSystem.IsMacOS() ? MacChoiceLabel(id, answer, graded, hidden) : new HStack(", source);
-        var toolbar = SourceSlice.Between(source, "private Toolbar WithToolbar(", "private Element FullPhoto(");
-        Assert.Contains("OperatingSystem.IsMacOS()", toolbar);
-        Assert.Contains("state.Phase == NativePhase.Feedback || state.RequiresCorrection || state.Sentence is not null", toolbar);
-        Assert.Contains("if (actions.Count > 0 && !macHeaderHidden)", toolbar);
     }
 
     [Theory]

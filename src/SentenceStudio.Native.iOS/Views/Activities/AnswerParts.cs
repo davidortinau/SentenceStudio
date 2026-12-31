@@ -34,12 +34,15 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
             : style.Sized(id, word, (word.Length > 14 ? side * 0.4 : side * 0.6) * Math.Min(style.TextScale, 1.5), 700, speechLanguage: word.Any(c => c > 0x2E80) ? speech : string.Empty);
 
     /// <summary>A word in squares, or in one line of text with the same marks when it is longer, has spaces or is not Korean.</summary>
-    internal Element Row(string id, IReadOnlyList<AnswerCell> cells, bool squares, double wanted, double width, SquareTone tone, string spoken)
+    /// <param name="letters">How many letters the size is for, when rows of different lengths are to look alike.</param>
+    internal Element Row(string id, IReadOnlyList<AnswerCell> cells, bool squares, double wanted, double width, SquareTone tone, string spoken, int letters = 0)
     {
         if (squares && WordSquares.Side(cells.Count, wanted, width) is { } side)
             return WordSquares.Row(id, [.. cells], side, tone, spoken, style);
-        return WordSquares.Line(id, cells, Math.Clamp(width / Math.Max(1, cells.Count), 20, 40 * style.TextScale), tone, spoken, speech, style);
+        return WordSquares.Line(id, cells, Math.Clamp(width / Math.Max(1, Math.Max(letters, Letters(cells)) * 0.6), 20, 40 * style.TextScale), tone, spoken, speech, style);
     }
+
+    private static int Letters(IEnumerable<AnswerCell> cells) => cells.Sum(cell => Math.Max(1, cell.Text.Length));
 
     /// <summary>A typed answer that is right.</summary>
     internal Element Right(string id, string input, double wanted, double width) =>
@@ -57,6 +60,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         var compared = missed.Compared;
         var right = compared?.Correct ?? [.. AnswerComparison.Cells(missed.Correct).Select(cell => new AnswerCell(cell, true))];
         var squares = compared?.FitsSquares ?? AnswerComparison.InSquares(missed.Correct);
+        var letters = Math.Max(Letters(right), Letters(compared?.Wrote ?? []));
         var stacked = ActivityScreen.Stacks(style);
         var labelWidth = stacked ? 0 : 84;
         var room = width - labelWidth - (stacked ? 0 : LayoutMetrics.ItemGap);
@@ -67,12 +71,12 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         var rows = new List<Element>();
         if (compared is not null)
             rows.Add(Labelled("wrote", "DailyReview_YouWrote", Row(id + ".wrote", compared.Wrote, squares, wanted, room,
-                SquareTone.Wrong, text.Format("DailyReview_YouWroteSpoken", missed.Input))));
+                SquareTone.Wrong, text.Format("DailyReview_YouWroteSpoken", missed.Input), letters)));
         rows.Add(Labelled("correct", "DailyReview_CorrectAnswer", Row(id + ".correct", right, squares, wanted, room,
-            SquareTone.Right, text.Format("DailyReview_CorrectAnswerSpoken", missed.Correct))));
+            SquareTone.Right, text.Format("DailyReview_CorrectAnswerSpoken", missed.Correct), letters)));
         rows.Add(Labelled("again", "DailyReview_WriteIt", line is not null
             ? line(Math.Max(32, wanted * 0.6) / Math.Clamp(style.TextScale, 1, NativeAdaptiveLayout.ActivitySideBySideMaxTextScale), room)
-            : Row(id, [.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })], squares, wanted, room, SquareTone.Right, text["DailyReview_Correct"])));
+            : Row(id, [.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })], squares, wanted, room, SquareTone.Right, text["DailyReview_Correct"], letters)));
         return rows;
 
         Element Labelled(string name, string key, Element row)
@@ -173,6 +177,44 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         var (first, second) = asksWord ? (word, meaning) : (meaning, word);
         var spoken = string.Join(", ", new[] { first, answered ? second : null, mark }.Where(part => !string.IsNullOrEmpty(part)));
         return Choice(id, row, spoken, choose, !answered, choice.IsChosen && !answered, fills: two);
+    }
+
+    /// <summary>
+    /// A choice in a plain list, with what it is in the other language under it once it is answered. A line
+    /// parts it from the next one; the right one has a solid border and a wrong one a dashed one.
+    /// </summary>
+    /// <param name="hidden">Only the place of it: nothing in it is seen or read yet.</param>
+    internal Element Listed(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose)
+    {
+        var mark = right ? text["DailyReview_Correct"] : wrong ? text["DailyReview_YourChoice"] : null;
+        List<Element> lines = [style.Sized(id + ".text", hidden ? " " : said, (answered ? two ? 26 : 20 : two ? 28 : 22) * style.TextScale, 600)];
+        if (other is { Length: > 0 })
+            lines.Add(style.Sized(id + ".other", other, (two ? 20 : LabelSize) * style.TextScale, color: AppColors.Secondary));
+        List<Element> row = [new VStack(id + ".said") { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. lines] }, new Spacer(id + ".space") { MinLength = 0 }];
+        if (mark is not null)
+        {
+            var color = right ? AppColors.Success : AppColors.Danger;
+            row.AddRange([style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600, color), AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 16)]);
+        }
+        var shape = Shape.RoundedRectangle(8);
+        Element label = new HStack(id + ".row") { Spacing = 8, Children = [.. row] }
+            .Padding(new EdgeInsets(6, 12, 6, 12))
+            .Frame(maxWidth: double.PositiveInfinity, minHeight: two ? LayoutMetrics.MinimumTouchHeight : answered ? 52 : 62, maxHeight: two ? 120 : null, alignment: Alignment.Leading);
+        if (mark is not null)
+        {
+            var line = (right ? AppColors.Success : AppColors.Danger).ToColor();
+            label = label.Background(shape.Fill(line.Opacity(0.14))).Overlay(right ? shape.StrokeBorder(line, 3) : shape.StrokeBorder(line, 3, 6, 4));
+        }
+        else if (!answered)
+            label = new VStack(id + ".ruled") { Spacing = 0, Children = [label, new Divider(id + ".rule")] };
+        label = label.ContentShape(Shape.Rectangle);
+        if (enabled || hidden)
+        {
+            var button = new ActionButton(id) { Style = "plain", FlexibleWidth = true, IsEnabled = enabled, AccessibilityText = spoken, Action = choose, Children = [label] };
+            return hidden ? new Group(id + ".hidden") { AccessibilityHidden = true, Children = [button] } : button;
+        }
+        var read = string.Join(", ", new[] { spoken, other, mark }.Where(part => !string.IsNullOrEmpty(part)));
+        return label.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(read).AccessibilityIdentifier(id);
     }
 
     // ---- Sound --------------------------------------------------------------------------------

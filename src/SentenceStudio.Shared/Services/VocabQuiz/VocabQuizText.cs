@@ -108,8 +108,8 @@ public sealed class VocabQuizText(Func<string, string> text)
             done.IsEmpty ? null : Named(done, "VocabQuiz_DoneOne", "VocabQuiz_Done", "VocabQuiz_DoneMany"));
     }
 
-    /// <summary>"You answered 24 questions in 3 rounds. 20 were right."</summary>
-    public string Totals(int questions, int rounds, int right) =>
+    /// <summary>"You answered 24 questions in 3 rounds. 20 were right." Null when every word was marked Known instead.</summary>
+    public string? Totals(int questions, int rounds, int right) => questions == 0 ? null :
         $"{Format(questions == 1 ? "VocabQuiz_AnsweredOne" : rounds == 1 ? "VocabQuiz_AnsweredInOne" : "VocabQuiz_Answered", questions, rounds)} {Format(right == 1 ? "VocabQuiz_WereRightOne" : "VocabQuiz_WereRight", right)}";
 
     private string? Answered(VocabQuizWrongAnswer? wrong) => wrong is { Text.Length: > 0 }
@@ -148,7 +148,15 @@ public sealed class VocabQuizText(Func<string, string> text)
                 facts.ProductionInStreak.ToString(culture)),
             new("next", this["VocabQuiz_FactNext"], null, facts.NextReviewDate is not { } next ? this["NotScheduled"]
                 : facts.IsDueForReview || next <= nowUtc ? this["VocabQuiz_FactDueNow"] : next.ToLocalTime().ToString("M", culture)),
-            new("why", this["VocabQuiz_FactWhy"], this[facts.WhyModeKey], string.Empty),
+            new("why", this["VocabQuiz_FactWhy"], this[facts.WhyModeKey switch
+            {
+                "NativeVocabQuiz_ModeRecognitionCheck" => "VocabQuiz_WhyAfterMistake",
+                "NativeVocabQuiz_ModeKnownConfirmation" => "VocabQuiz_WhyConfirm",
+                "NativeVocabQuiz_ModeLifetimeStreak" => "VocabQuiz_WhyStreak",
+                "NativeVocabQuiz_ModeMastery" => "VocabQuiz_WhyMastery",
+                "NativeVocabQuiz_ModeFocusRecognition" => "VocabQuiz_WhyFocus",
+                _ => "VocabQuiz_WhyNew",
+            }], string.Empty),
         ];
     }
 
@@ -172,8 +180,11 @@ public sealed class VocabQuizText(Func<string, string> text)
         if (grade.GradeUnavailable)
             return new(null, this["DailyReview_NotGraded"], null, this["NativeVocabQuiz_SentenceGradeUnavailable"], null, correction);
         var used = grade.TargetUsedForm is { Length: > 0 } form ? form : word.Trim();
+        // Well chosen, but the form of it is one of the things to change (시장를).
+        var changed = correction is { NeedsChange: true, Corrected: { } corrected } && !corrected.Contains(used, StringComparison.Ordinal);
         return new(grade.UsageCorrect,
-            !grade.HasVerifiedTargetUse ? Format("DailyReview_WordNotFound", word.Trim()) : Format(grade.UsageCorrect ? "VocabQuiz_UsedRight" : "DailyReview_NotUsedRight", used),
+            !grade.HasVerifiedTargetUse ? Format("DailyReview_WordNotFound", word.Trim()) : grade.UsageCorrect && changed ? Format("DailyReview_UsedWord", word.Trim())
+                    : Format(grade.UsageCorrect ? "VocabQuiz_UsedRight" : "DailyReview_NotUsedRight", used),
             this[grade.UsageCorrect ? "VocabQuiz_SentenceCounts" : "VocabQuiz_SentenceDoesNotCount"],
             grade.UsageExplanation,
             grade is { Accuracy: { } accuracy, Fluency: { } fluency } ? Format("VocabQuiz_SentenceScores", Math.Round(accuracy), Math.Round(fluency)) : null,

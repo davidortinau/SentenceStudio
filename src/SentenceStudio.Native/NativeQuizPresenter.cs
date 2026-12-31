@@ -100,6 +100,7 @@ public sealed partial class NativeQuizPresenter(
     // The current word was marked Known from the toolbar: it leaves the session without
     // counting as mastered in it.
     private string? _markedKnownTurnId;
+    private string? _overriddenTurnId;
     private bool _audioHeard;
     private bool _audioAvailable;
     // The turn whose prompt still autoplays once the head shows it (PlayAutoPromptAsync).
@@ -859,6 +860,9 @@ public sealed partial class NativeQuizPresenter(
         // Derived here, from the turn and the state shown, so no transition can leave it stale.
         _state = value with
         {
+            Overridden = _overriddenTurnId is not null && value.TurnId == _overriddenTurnId && value.AnswerWasCorrect == true,
+            TargetLanguage = (_turnIndex < _round.Count ? _round[_turnIndex].Word.Language : null) ?? _profile?.TargetLanguage ?? string.Empty,
+            NativeLanguage = _profile?.NativeLanguage ?? string.Empty,
             AutoPlayPending = AutoPlayEligible && value.TurnId == _turnId
                 && value.Overlay == NativeQuizOverlay.None && value.Sentence is null
                 && value.Phase is NativePhase.Ready or NativePhase.Feedback,

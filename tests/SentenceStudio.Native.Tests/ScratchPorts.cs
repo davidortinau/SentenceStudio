@@ -210,6 +210,9 @@ internal sealed class ScratchChoices : INativeQuizChoices
     {
         var correct = promptUsesNativeLanguage
             ? question.TargetLanguageTerm : question.NativeLanguageTerm;
+        string? Other(string? term) => reachableWords.Append(question)
+            .Where(word => (promptUsesNativeLanguage ? word.TargetLanguageTerm : word.NativeLanguageTerm) == term)
+            .Select(word => promptUsesNativeLanguage ? word.NativeLanguageTerm : word.TargetLanguageTerm).FirstOrDefault();
         var distractors = reachableWords
             .Where(word => word.Id != question.Id)
             .Select(word => promptUsesNativeLanguage
@@ -218,8 +221,8 @@ internal sealed class ScratchChoices : INativeQuizChoices
                 && !string.Equals(term, correct, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(3)
-            .Select(term => new NativeQuizChoice(term!));
-        return Task.FromResult(Enumerable.Repeat(new NativeQuizChoice(correct!), 1)
+            .Select(term => new NativeQuizChoice(term!) { Other = Other(term) });
+        return Task.FromResult(Enumerable.Repeat(new NativeQuizChoice(correct!) { Other = Other(correct) }, 1)
             .Concat(distractors).ToImmutableArray());
     }
 }
