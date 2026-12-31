@@ -1,31 +1,26 @@
-using System.Globalization;
 using AndroidX.Compose;
-using AndroidX.Compose.Runtime;
-using AndroidX.Compose.UI.Text.Input;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
-using ComposeButton = AndroidX.Compose.Button;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Compose Word Association (source WordAssociation.razor): word header,
-/// clue list with grades, explanations, corrections and word score, and the
-/// source input bar (clue field and add, Grade Clues, previous / position /
-/// Next or Finish Round) pinned below the scrolling content; round summary
-/// with high-score banner, Play Again and Done. The field binds a Compose
-/// TextFieldValue state, so typing (including Korean IME composition) never
-/// goes through a presenter publish. Uses only Compose members that already
-/// have R8 keep rules.
+/// Word Association (iOS WordAssociationComponent), on the screen the activities share: the word on one
+/// side, what it brings to mind on the other, then how each answer goes with it. Checking and saving are
+/// the presenter's.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
+    private static readonly ActivityScreenIds AssociationScreen = new(NativeWordAssociationAccess.Screen, NativeWordAssociationAccess.Subject, NativeWordAssociationAccess.Action);
+
+    private static readonly AssociationText AssociationWords = new(Localize);
+
+    private readonly LineDraft _associationLine = new();
+
     private NativeWordAssociationPresenter? _wordAssociation;
 
     internal NativeWordAssociationState WordAssociation { get; private set; } = new(NativePhase.Loading);
-
-    internal MutableState<TextFieldValue> WordAssociationDraft { get; } =
-        new(ComposeExtensions.NewTextFieldValue(string.Empty));
 
     private async Task OpenWordAssociationAsync(NativeActivityLaunch launch, CancellationToken cancellationToken)
     {
@@ -34,9 +29,13 @@ internal sealed partial class AndroidSliceShell
         var presenter = services.GetRequiredService<NativeWordAssociationPresenter>();
         presenter.StateChanged += OnWordAssociationChanged;
         _wordAssociation = presenter;
-        Publish(() => WordAssociation = new(NativePhase.Loading));
-        var state = await presenter.OpenAsync(launch, cancellationToken);
-        Publish(() => ApplyWordAssociation(state));
+        Publish(() =>
+        {
+            WordAssociation = new(NativePhase.Loading);
+            _associationLine.Clear();
+        });
+        await presenter.OpenAsync(launch, cancellationToken);
+        Publish(() => ShowWordAssociation(presenter));
     }
 
     private async Task ExitWordAssociationAsync(CancellationToken cancellationToken)
@@ -53,389 +52,220 @@ internal sealed partial class AndroidSliceShell
             presenter.Dispose();
         }
         _wordAssociation = null;
-        WordAssociationDraft.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
     }
 
-    private void OnWordAssociationChanged(NativeWordAssociationState state) =>
-        Publish(() => ApplyWordAssociation(state));
-
-    /// <summary>Only commands publish, so a differing draft came from an added clue or a word change.</summary>
-    private void ApplyWordAssociation(NativeWordAssociationState state)
+    private void OnWordAssociationChanged(NativeWordAssociationState state)
     {
-        WordAssociation = state;
-        if (!string.Equals(state.Draft, WordAssociationDraft.Value.Text, StringComparison.Ordinal))
-            WordAssociationDraft.Value = ComposeExtensions.NewTextFieldValue(state.Draft);
+        if (_wordAssociation is { } presenter)
+            Publish(() => ShowWordAssociation(presenter));
     }
 
-    /// <summary>Commands bypass the shell's busy gate so grading does not disable Back; the presenter serializes them.</summary>
-    private void WordAssociationCommand(
-        Func<NativeWordAssociationPresenter, CancellationToken, Task<NativeWordAssociationState>> command)
+    /// <summary>The presenter's state as it is now: a published one can be older than what was typed since. The one it leaves with is not drawn.</summary>
+    private void ShowWordAssociation(NativeWordAssociationPresenter presenter)
+    {
+        if (!ReferenceEquals(_wordAssociation, presenter) || presenter.State is not { Destination: NativeDestination.Activity } state)
+            return;
+        WordAssociation = state;
+        _associationLine.Follow(state.Draft);
+    }
+
+    private void AssociationCommand(Func<NativeWordAssociationPresenter, CancellationToken, Task> command)
     {
         if (_wordAssociation is not { } presenter)
             return;
-        presenter.SetDraft(WordAssociationDraft.Value.Text);
-        _ = RunWordAssociationAsync(presenter, command);
+        presenter.SetDraft(_associationLine.Give());
+        _ = RunActivityAsync(token => command(presenter, token), () => ShowWordAssociation(presenter));
     }
 
-    private async Task RunWordAssociationAsync(NativeWordAssociationPresenter presenter,
-        Func<NativeWordAssociationPresenter, CancellationToken, Task<NativeWordAssociationState>> command)
-    {
-        try
-        {
-            var state = await command(presenter, _lifetime.Token);
-            Publish(() =>
-            {
-                if (ReferenceEquals(_wordAssociation, presenter))
-                    ApplyWordAssociation(state);
-            });
-        }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            ShowFailure(ex);
-        }
-    }
+    /// <summary>Return adds the answer too: an association has as many as come to mind, so checking is the button's.</summary>
+    private void AddAssociation() => AssociationCommand((presenter, token) => presenter.AddClueAsync(token));
+
+    // ---- The screen ---------------------------------------------------------------------------
 
     private ComposableNode RenderWordAssociation(AndroidVisualPalette palette)
     {
         var state = WordAssociation;
-        var viewport = new Column(Arrangement.SpacedBy(12))
+        return RenderActivityScreen(AssociationScreen,
+            ScreenHeader(Localize(NativeWordAssociationText.Title), palette, back: true, backAutomationId: NativeWordAssociationAccess.Back),
+            two => AssociationPage(state, two, palette), state.IsWriting, $"{state.Phase}:{state.Index}:{state.IsChecked}", palette);
+    }
+
+    private ActivityPage AssociationPage(NativeWordAssociationState state, bool two, AndroidVisualPalette palette)
+    {
+        var notices = ActivityNotices(NativeWordAssociationAccess.Notice, state.Notices, palette);
+        switch (state)
         {
-            Modifier = Modifier.FillMaxWidth().Weight(1f)
-                .VerticalScroll(_quizScroll)
-                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 16)
-                .TestTag(NativeWordAssociationAccess.Screen),
-        };
-        if (!state.Notices.IsDefaultOrEmpty
-            && state.Phase is NativePhase.Ready or NativePhase.Empty or NativePhase.Summary)
-            if (WordAssociationNotices(state, palette) is { } notices)
-                viewport.Add(notices);
-        switch (state.Phase)
+            case { Phase: NativePhase.Idle or NativePhase.Loading }:
+                return ActivityPlain([StudyLoading(NativeWordAssociationAccess.Loading, palette, NativeWordAssociationText.Loading)], []);
+            case { Phase: NativePhase.Ready, IsChecked: true }:
+                return AssociationCheckedPage(state, notices, two, palette);
+            case { Phase: NativePhase.Ready }:
+                return AssociationLinePage(state, notices, two, palette);
+            case { Phase: NativePhase.Summary }:
+                return AssociationFinishPage(state, notices, two, palette);
+        }
+        var empty = state.Phase == NativePhase.Empty;
+        return ActivityStopped(empty ? NativeWordAssociationAccess.Empty : NativeWordAssociationAccess.Error, empty,
+            Localize(state.ErrorKey ?? NativeWordAssociationText.NoVocabulary), notices,
+            [Action(Localize(NativeWordAssociationText.GoBack), NativeWordAssociationAccess.EmptyBack, ExitActivity, !Busy.Value)], palette);
+    }
+
+    private ComposableNode AssociationProgress(NativeWordAssociationState state, bool tight, AndroidVisualPalette palette) =>
+        RoundProgress(NativeWordAssociationAccess.Progress, state.Marks, AssociationWords.Progress(state.Index + 1, state.WordCount), tight, palette);
+
+    /// <summary>The word with what it means: under it, or beside it where there is little height.</summary>
+    /// <param name="over">Over what it means.</param>
+    private ComposableNode AssociationWord(NativeWordAssociationState state, ActivityRoom room, double side, bool two, ComposableNode? over, AndroidVisualPalette palette)
+    {
+        const string id = NativeWordAssociationAccess.Target;
+        var beside = !two && state.TargetTerm.Length <= 3;
+        var word = SquaresOrText(id, state.TargetTerm, side, beside && !ActivityStacks ? room.Width * 0.6 : room.Width, SquareTone.Plain, state.TargetTerm, palette);
+        var said = new Column(Arrangement.SpacedBy(2)) { beside && !ActivityStacks ? Modifier.Weight(1f) : Modifier.FillMaxWidth() };
+        if (over is not null)
+            said.Add(over);
+        if (state.NativeTerm is { Length: > 0 } meaning)
+            said.Add(ActivitySmall(NativeWordAssociationAccess.NativeTerm, meaning, palette));
+        return beside ? ActivityBeside(Modifier.FillMaxWidth(), 14, word, said) : new Column(Arrangement.SpacedBy(10)) { Modifier.FillMaxWidth(), word, said };
+    }
+
+    // ---- What comes to mind -------------------------------------------------------------------
+
+    private ActivityPage AssociationLinePage(NativeWordAssociationState state, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
+    {
+        const string id = NativeWordAssociationAccess.Input;
+        List<ComposableNode> Top(bool tight)
         {
-            case NativePhase.Idle:
-            case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
+            List<ComposableNode> top = [.. notices, AssociationProgress(state, tight, palette)];
+            if (!tight)
+                top.Add(ActivityTitle(NativeWordAssociationAccess.Instructions, AssociationWords["WordAssoc_Ask"], two ? 26 : 21, palette.Text));
+            return top;
+        }
+        ComposableNode Line(double dp) => TypingLine(id, AssociationWords["WordAssoc_YourAnswer"], $"{state.Index}", _associationLine.Field, wraps: true, again: false,
+            enabled: !state.IsGrading, dp, AssociationTyped, AddAssociation, palette);
+        var add = new Composed(_ => Action(AssociationWords["WordAssoc_Add"], NativeWordAssociationAccess.Add, AddAssociation,
+            (state with { Draft = _associationLine.Text }).CanAddClue, primary: false, fillWidth: false));
+        var buttons = FollowingButtons(() => [AssociationMain(state with { Draft = _associationLine.Text })]);
+        List<ComposableNode> Answer(double dp, bool tight) =>
+        [
+            ActivityBeside(Modifier.FillMaxWidth().TestTag(id + ".row"), 12, new Box { ActivityStacks ? Modifier.FillMaxWidth() : Modifier.Weight(1f), Line(dp) }, add),
+            .. AssociationWaiting(state, two, tight, palette),
+        ];
+        if (two)
+        {
+            var flat = NativeAdaptiveLayout.ActivityIsShort(WindowHeightDp, WindowFontScale);
+            return new(room => new(Top(flat), [AssociationWord(state, room, flat ? 58 : 88, two, null, palette)], []),
+                room => new([], flat ? [.. FlatAnswer(id, null, room, [add, .. buttons], oneButton: false, Line, palette), .. AssociationWaiting(state, two, tight: true, palette)]
+                    : Answer(SentenceDp(36), tight: false), []), flat ? [] : buttons, Flat: flat);
+        }
+        return new(room =>
+        {
+            var tight = room.Height < ShortActivity * WindowFontScale;
+            return new([.. Top(tight), AssociationWord(state, room, 58, two, null, palette)], Answer(SentenceDp(28), tight), []);
+        }, null, buttons, Flat: true);
+    }
+
+    private void AssociationTyped() => _wordAssociation?.SetDraft(_associationLine.Give());
+
+    /// <summary>The answers that were added, each to be taken away again; before the first, what can be written.</summary>
+    private List<ComposableNode> AssociationWaiting(NativeWordAssociationState state, bool two, bool tight, AndroidVisualPalette palette)
+    {
+        const string id = NativeWordAssociationAccess.Input;
+        var waiting = state.Waiting;
+        if (waiting.IsEmpty)
+            return tight ? []
+                : [ActivitySized(id + ".hint", AssociationWords["WordAssoc_Hint"], two ? 19 : ActivityLabelSize, palette.Text), ActivitySmall(id + ".double", AssociationWords["WordAssoc_HintDouble"], palette)];
+        return [WordChips(NativeWordAssociationAccess.Clue + "s", waiting.Select(clue => new WordChip(clue.AccessibilityId + ".remove", clue.Text,
+            AssociationWords.Answers.Format("WordAssoc_Remove", clue.Text), () => AssociationCommand((presenter, token) => presenter.RemoveClueAsync(clue.Index, token)), Removes: true)),
+            20, !state.IsGrading, palette)];
+    }
+
+    private ComposableNode AssociationMain(NativeWordAssociationState state) => state switch
+    {
+        { IsGrading: true } => BusyAction(NativeWordAssociationAccess.Grade, AssociationWords["WordAssoc_Checking"]),
+        { WaitingCount: > 0 and var waiting } => Action(AssociationWords.Check(waiting), NativeWordAssociationAccess.Grade, () => AssociationCommand((presenter, token) => presenter.GradeAsync(token)), true),
+        { CanSkip: true } => Action(AssociationWords["WordAssoc_Skip"], NativeWordAssociationAccess.Skip, () => AssociationCommand((presenter, token) => presenter.SkipAsync(token)), true, primary: false),
+        _ => NextAssociation(state),
+    };
+
+    private ComposableNode NextAssociation(NativeWordAssociationState state) =>
+        Action(AssociationWords[state.IsLastWord ? "WordAssoc_SeeResult" : "WordAssoc_NextWord"], NativeWordAssociationAccess.Next,
+            () => AssociationCommand((presenter, token) => presenter.NextAsync(token)), state.CanAdvance);
+
+    // ---- The checked answers ------------------------------------------------------------------
+
+    private ActivityPage AssociationCheckedPage(NativeWordAssociationState state, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
+    {
+        var answers = state.Checked;
+        var lines = answers.Select(clue => AssociationWords.Line(clue.Grade!)).ToArray();
+        var said = AssociationWords.Checked([.. answers.Select(clue => clue.Grade!)]);
+        var title = ActivitySized(NativeWordAssociationAccess.WordScore, WholeWords(said), two ? 26 : 22, palette.Text, FontWeight.SemiBold);
+        // TalkBack meets it first, so it says how every answer did; the rows can still be read one by one.
+        title.Modifier = Modifier.TestTag(NativeWordAssociationAccess.WordScore)
+            .ClearAndSetSemantics(semantics => semantics.Heading().ContentDescription($"{said}. {string.Join(" ", lines.Select(line => line.Said))}"));
+        var rows = new List<ComposableNode>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i > 0)
+                rows.Add(new HorizontalDivider { Color = palette.Border });
+            rows.Add(AssociationRow(answers[i].AccessibilityId, lines[i], two, palette));
+        }
+        var buttons = ActivityPair(AssociationScreen, Action(AssociationWords["WordAssoc_AddMore"], NativeWordAssociationAccess.AddMore,
+            () => AssociationCommand((presenter, token) => presenter.AddMoreAsync(token)), true, primary: false), NextAssociation(state));
+        List<ComposableNode> top = [.. notices, AssociationProgress(state, tight: false, palette)];
+        return two ? new(room => new([.. top, title], [AssociationWord(state, room, 88, two, null, palette)], []), _ => new([], rows, []), buttons)
+            : new(room => new([.. top, AssociationWord(state, room, 58, two, title, palette)], rows, []), null, buttons);
+    }
+
+    /// <summary>An answer with its points, or that there is no link, and why. One element to TalkBack.</summary>
+    private ComposableNode AssociationRow(string id, AssociationLine line, bool two, AndroidVisualPalette palette)
+    {
+        var color = line.IsRelated ? palette.Success : palette.Danger;
+        var row = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(line.Said),
+            ActivityBeside(Modifier.FillMaxWidth(), 12,
+                new Box { ActivityStacks ? Modifier.FillMaxWidth() : Modifier.Weight(1f), SentenceOrMarked(id + ".text", line.Text, line.Marked, ActivityDp(two ? 24 : 21), SquareTone.Right, palette) },
+                new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
                 {
-                    Modifier = Modifier.Size(28).TestTag(NativeWordAssociationAccess.Loading)
-                });
-                viewport.Add(Body(Localize(NativeWordAssociationText.Loading), palette, secondary: true));
-                break;
-            case NativePhase.Summary:
-                viewport.Add(WordAssociationSummary(state, palette));
-                break;
-            case NativePhase.Ready:
-                viewport.Add(WordAssociationHeader(state, palette));
-                WordAssociationClues(viewport, state, palette);
-                break;
-            default:
-                var empty = state.Phase == NativePhase.Empty;
-                viewport.Add(Body(Localize(state.ErrorKey ?? NativeWordAssociationText.NoVocabulary), palette,
-                    secondary: empty,
-                    modifier: Modifier.TestTag(empty ? NativeWordAssociationAccess.Empty
-                        : NativeWordAssociationAccess.Error)));
-                viewport.Add(Action(Localize(NativeWordAssociationText.GoBack),
-                    NativeWordAssociationAccess.EmptyBack, ExitActivity, !Busy.Value, primary: false));
-                break;
-        }
-
-        var page = new Column
-        {
-            Modifier.FillMaxSize().TestTag("native.word-association.page"),
-            ScreenHeader(Localize(NativeWordAssociationText.Title), palette,
-                back: true, backAutomationId: NativeWordAssociationAccess.Back),
-            viewport,
+                    new Icon(line.IsRelated ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(20), Tint = color },
+                    ActivitySized(id + ".points", AssociationWords.PointCount(line.Points), ActivityLabelSize, color, FontWeight.SemiBold),
+                }),
         };
-        if (state.Phase == NativePhase.Ready)
-            page.Add(WordAssociationInputBar(state, palette));
-        return page;
+        if (line.Why is { } why)
+            row.Add(ActivitySmall(id + ".explanation", why, palette));
+        return row;
     }
 
-    /// <summary>Errors and warnings stay inline until the next action; success and info are the shell's snackbar.</summary>
-    private ComposableNode? WordAssociationNotices(NativeWordAssociationState state, AndroidVisualPalette palette) =>
-        MessageBanners(state.Notices, palette, index => $"{NativeWordAssociationAccess.Notice}.{index}",
-            () => WordAssociationCommand((presenter, token) => presenter.DismissNoticesAsync(token)),
-            NativeWordAssociationAccess.DismissNotices, Localize(NativeWordAssociationText.Dismiss));
+    // ---- The end of the round -----------------------------------------------------------------
 
-    private ComposableNode WordAssociationHeader(NativeWordAssociationState state, AndroidVisualPalette palette)
+    private ActivityPage AssociationFinishPage(NativeWordAssociationState state, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
     {
-        var header = new Column(Arrangement.SpacedBy(4))
+        const string id = NativeWordAssociationAccess.Summary;
+        var said = AssociationWords.Finish(state.Words, state.Best);
+        List<ComposableNode> message = [ActivityMessage(id, said.Title, two, palette)];
+        if (said.Body is { } body)
+            message.Add(ActivityUnder(id + ".body", body, two, palette));
+        List<ComposableNode> rows = [.. notices];
+        if (said.ListTitle is { } list)
+            rows.Add(ActivitySmall(id + ".list", list, palette));
+        for (var i = 0; i < said.Words.Length; i++)
         {
-            Modifier.FillMaxWidth(),
-            Body(string.Format(CultureInfo.CurrentCulture, Localize(NativeWordAssociationText.Word),
-                    state.Index + 1, state.WordCount),
-                palette, secondary: true, modifier: Modifier.TestTag(NativeWordAssociationAccess.Progress)),
-            Heading(state.TargetTerm, palette, 32,
-                Modifier.TestTag(NativeWordAssociationAccess.Target).Semantics(semantics => semantics.Heading())),
-        };
-        if (!string.IsNullOrEmpty(state.NativeTerm))
-            header.Add(Body(state.NativeTerm, palette, secondary: true,
-                modifier: Modifier.TestTag(NativeWordAssociationAccess.NativeTerm)));
-        return header;
-    }
-
-    private void WordAssociationClues(Column viewport, NativeWordAssociationState state,
-        AndroidVisualPalette palette)
-    {
-        if (state.ShowsInstructions)
-            viewport.Add(new Column(Arrangement.SpacedBy(4))
+            var (row, word) = ($"{id}.word.{i}", said.Words[i]);
+            if (i > 0)
+                rows.Add(new HorizontalDivider { Color = palette.Border });
+            var answers = ActivitySmall(row + ".answers", WholeWords(word.Answers), palette);
+            rows.Add(new Column(Arrangement.SpacedBy(2))
             {
-                Modifier.FillMaxWidth().TestTag(NativeWordAssociationAccess.Instructions),
-                Body(Localize(NativeWordAssociationText.WriteClues), palette, secondary: true),
-                Body(Localize(NativeWordAssociationText.ClueBonus), palette, secondary: true),
-            });
-        if (!state.Clues.IsDefaultOrEmpty)
-            foreach (var clue in state.Clues)
-                viewport.Add(WordAssociationClue(clue, state, palette));
-        if (state.IsGrading)
-            viewport.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.TestTag(NativeWordAssociationAccess.Grading),
-                new CircularProgressIndicator { Modifier = Modifier.Size(18) },
-                Body(Localize(NativeWordAssociationText.GradingClues), palette, secondary: true),
-            });
-        if (state.HasGraded)
-            viewport.Add(new Text(string.Format(CultureInfo.CurrentCulture,
-                Localize(NativeWordAssociationText.WordScore), state.WordScore, state.WordMax))
-            {
-                Modifier = Modifier.TestTag(NativeWordAssociationAccess.WordScore),
-                Color = palette.Text,
-                FontSize = new Sp(15),
-                FontWeight = FontWeight.SemiBold,
-            });
-    }
-
-    private ComposableNode WordAssociationClue(NativeWordAssociationClue clue,
-        NativeWordAssociationState state, AndroidVisualPalette palette)
-    {
-        var id = clue.AccessibilityId;
-        if (!clue.Graded)
-        {
-            var pendingLabel = Localize(NativeWordAssociationText.Pending);
-            var removeLabel = $"{Localize(NativeWordAssociationText.RemoveClue)} {clue.Text}";
-            var remove = new IconButton(
-                () => WordAssociationCommand((presenter, token) => presenter.RemoveClueAsync(clue.Index, token)),
-                enabled: !state.IsGrading)
-            {
-                Modifier = Modifier.TestTag($"{id}.remove")
-                    .Semantics(semantics => semantics.ContentDescription(removeLabel)),
-            };
-            remove.Add(new Icon(Icons.Default.Close, removeLabel)
-            {
-                Modifier = Modifier.Size(20),
-                Tint = palette.Danger,
-            });
-            return new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth().TestTag(id),
-                new Icon(Icons.Default.Info, pendingLabel)
-                {
-                    Modifier = Modifier.Size(20).TestTag($"{id}.status"),
-                    Tint = palette.SecondaryText,
-                },
-                Body(clue.Text, palette, modifier: Modifier.Weight(1f).TestTag($"{id}.text")),
-                remove,
-            };
-        }
-
-        var statusLabel = Localize(clue.Related ? NativeWordAssociationText.Related
-            : NativeWordAssociationText.NotRelated);
-        var top = new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
-        {
-            Body(clue.Text, palette, modifier: Modifier.TestTag($"{id}.text")),
-        };
-        if (clue.ShowsDouble)
-        {
-            var doubleLabel = Localize(NativeWordAssociationText.DoublePoints);
-            top.Add(new Text("2x")
-            {
-                Modifier = Modifier.TestTag($"{id}.double")
-                    .Semantics(semantics => semantics.ContentDescription(doubleLabel)),
-                Color = palette.Accent,
-                FontSize = new Sp(12),
-                FontWeight = FontWeight.SemiBold,
+                Modifier.FillMaxWidth().TestTag(row).ClearAndSetSemantics(SaidInTurn(word.Word, word.Points, word.Answers)),
+                ActivityBeside(Modifier.FillMaxWidth(), 12,
+                    new Box { ActivityStacks ? Modifier.FillMaxWidth() : Modifier.Weight(1f), ActivitySized(row + ".text", WholeWords(word.Word), 21, palette.Text, FontWeight.SemiBold) },
+                    ActivitySized(row + ".points", word.Points, ActivityLabelSize, palette.Text, FontWeight.SemiBold)),
+                answers,
             });
         }
-        var column = new Column(Arrangement.SpacedBy(2))
-        {
-            Modifier.Weight(1f),
-            top,
-        };
-        if (!string.IsNullOrEmpty(clue.Explanation))
-            column.Add(Body(clue.Explanation, palette, secondary: true,
-                modifier: Modifier.TestTag($"{id}.explanation")));
-        if (clue.ShowsCorrection)
-            column.Add(Body(string.Format(CultureInfo.CurrentCulture,
-                    Localize(NativeWordAssociationText.Corrected), clue.CorrectedText),
-                palette, secondary: true, modifier: Modifier.TestTag($"{id}.corrected")));
-        return new Row(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth().TestTag(id),
-            new Icon(clue.Related ? Icons.Default.CheckCircle : Icons.Default.Close, statusLabel)
-            {
-                Modifier = Modifier.Size(20).TestTag($"{id}.status"),
-                Tint = clue.Related ? palette.Success : palette.Danger,
-            },
-            column,
-        };
-    }
-
-    private ComposableNode WordAssociationInputBar(NativeWordAssociationState state, AndroidVisualPalette palette)
-    {
-        var hasText = !string.IsNullOrWhiteSpace(WordAssociationDraft.Value.Text);
-        var placeholder = Localize(NativeWordAssociationText.TypeClue);
-        var keyboard = KeyboardOptionsCompanion.Default;
-        var field = new OutlinedTextField(WordAssociationDraft, enabled: !state.IsGrading, singleLine: true)
-        {
-            Modifier = Modifier.Weight(1f).TestTag(NativeWordAssociationAccess.Input)
-                .Semantics(semantics => semantics.ContentDescription(placeholder)),
-            Label = new Text(placeholder),
-            KeyboardOptions = keyboard.Copy(
-                keyboard.Capitalization, keyboard.AutoCorrectEnabled,
-                AndroidX.Compose.KeyboardType.Text,
-                AndroidX.Compose.ImeAction.Done,
-                keyboard.PlatformImeOptions, keyboard.ShowKeyboardOnFocus,
-                keyboard.HintLocales),
-            KeyboardActions = KeyboardActionsHelper.Create(onDone: () =>
-            {
-                if (!string.IsNullOrWhiteSpace(WordAssociationDraft.Value.Text))
-                    WordAssociationCommand((presenter, token) => presenter.AddClueAsync(token));
-            }),
-        };
-        var addLabel = Localize(NativeWordAssociationText.AddClue);
-        var add = new IconButton(
-            () => WordAssociationCommand((presenter, token) => presenter.AddClueAsync(token)),
-            enabled: hasText && !state.IsGrading)
-        {
-            Modifier = Modifier.TestTag(NativeWordAssociationAccess.Add)
-                .Semantics(semantics => semantics.ContentDescription(addLabel)),
-        };
-        add.Add(new Icon(Icons.Default.Add, addLabel)
-        {
-            Modifier = Modifier.Size(24),
-            Tint = hasText ? palette.Primary : palette.SecondaryText,
-        });
-
-        var bar = new Column(Arrangement.SpacedBy(8))
-        {
-            Modifier.FillMaxWidth()
-                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8)
-                .TestTag("native.word-association.input-bar"),
-            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth(),
-                field,
-                add,
-            },
-        };
-        if (state.HasUngraded)
-            bar.Add(Action(Localize(NativeWordAssociationText.GradeClues), NativeWordAssociationAccess.Grade,
-                () => WordAssociationCommand((presenter, token) => presenter.GradeAsync(token)),
-                state.CanGrade));
-
-        var previousLabel = Localize(NativeWordAssociationText.Previous);
-        var previous = new IconButton(
-            () => WordAssociationCommand((presenter, token) => presenter.PreviousAsync(token)),
-            enabled: state.CanPrevious)
-        {
-            Modifier = Modifier.TestTag(NativeWordAssociationAccess.Previous)
-                .Semantics(semantics => semantics.ContentDescription(previousLabel)),
-        };
-        previous.Add(new Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, previousLabel)
-        {
-            Modifier = Modifier.Size(24),
-            Tint = state.CanPrevious ? palette.Text : palette.SecondaryText,
-        });
-        var position = Body(string.Format(CultureInfo.CurrentCulture, "{0} / {1}",
-                state.Index + 1, state.WordCount), palette, secondary: true,
-            modifier: Modifier.Weight(1f).TestTag(NativeWordAssociationAccess.Position));
-        var last = state.IsLastWord;
-        var advanceLabel = Localize(last ? NativeWordAssociationText.FinishRound : NativeWordAssociationText.Next);
-        ComposableNode advance;
-        Action advanceCommand = last
-            ? () => WordAssociationCommand((presenter, token) => presenter.FinishAsync(token))
-            : () => WordAssociationCommand((presenter, token) => presenter.NextAsync(token));
-        var advanceTag = last ? NativeWordAssociationAccess.Finish : NativeWordAssociationAccess.Next;
-        if (last)
-        {
-            var finish = new ComposeButton(onClick: advanceCommand, enabled: state.CanAdvance)
-            {
-                Modifier = Modifier.TestTag(advanceTag)
-                    .Semantics(semantics => semantics.ContentDescription(advanceLabel)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            };
-            finish.Add(new Text(advanceLabel));
-            advance = finish;
-        }
-        else
-        {
-            var next = new OutlinedButton(onClick: advanceCommand, enabled: state.CanAdvance)
-            {
-                Modifier = Modifier.TestTag(advanceTag)
-                    .Semantics(semantics => semantics.ContentDescription(advanceLabel)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            };
-            next.Add(new Text(advanceLabel));
-            advance = next;
-        }
-        bar.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth(),
-            previous,
-            position,
-            advance,
-        });
-        return bar;
-    }
-
-    private ComposableNode WordAssociationSummary(NativeWordAssociationState state, AndroidVisualPalette palette)
-    {
-        ComposableNode Stat(string value, string key, Color color, string tag)
-        {
-            var label = $"{Localize(key)} {value}";
-            return new Column(Arrangement.SpacedBy(2))
-            {
-                Modifier.TestTag(tag).Semantics(semantics => semantics.ContentDescription(label)),
-                new Text(value) { Color = color, FontSize = new Sp(28), FontWeight = FontWeight.SemiBold },
-                Body(Localize(key), palette, secondary: true),
-            };
-        }
-        var children = new List<ComposableNode>
-        {
-            Heading(Localize(NativeWordAssociationText.RoundComplete), palette, 24,
-                Modifier.Semantics(semantics => semantics.Heading())),
-            new Row(Arrangement.SpacedBy(24))
-            {
-                Stat(state.TotalRelated.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Related,
-                    palette.Success, NativeWordAssociationAccess.SummaryRelated),
-                Stat((state.TotalClues - state.TotalRelated).ToString(CultureInfo.CurrentCulture),
-                    NativeWordAssociationText.NotRelated, palette.Danger,
-                    NativeWordAssociationAccess.SummaryNotRelated),
-                Stat(state.TotalScore.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Score,
-                    palette.Primary, NativeWordAssociationAccess.SummaryScore),
-            },
-        };
-        if (state.HighScore != NativeWordAssociationHighScore.None)
-        {
-            var allTime = state.HighScore == NativeWordAssociationHighScore.AllTime;
-            var label = Localize(allTime ? NativeWordAssociationText.NewAllTimeHigh
-                : NativeWordAssociationText.BestWeek);
-            children.Add(new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth().TestTag(NativeWordAssociationAccess.HighScore),
-                new Icon(allTime ? Icons.Default.Star : Icons.Default.DateRange, null)
-                {
-                    Modifier = Modifier.Size(20),
-                    Tint = allTime ? palette.Success : palette.Accent,
-                },
-                Body(label, palette),
-            });
-        }
-        children.Add(Action(Localize(NativeWordAssociationText.PlayAgain), NativeWordAssociationAccess.PlayAgain,
-            () => WordAssociationCommand((presenter, token) => presenter.PlayAgainAsync(token)), !Busy.Value));
-        children.Add(Action(Localize(NativeWordAssociationText.Done), NativeWordAssociationAccess.Done,
-            ExitActivity, !Busy.Value, primary: false));
-        return Card(palette, NativeWordAssociationAccess.Summary, [.. children]);
+        return new(_ => new(ActivityChapterLabel(NativeWordAssociationAccess.Title, said.Label, palette), message, []), _ => new(rows, [], []),
+            ActivityPair(AssociationScreen, Action(AssociationWords["Cloze_Finish"], NativeWordAssociationAccess.Done, ExitActivity, !Busy.Value, primary: false),
+                Action(AssociationWords.More(NativeWordAssociationPresenter.RoundSize), NativeWordAssociationAccess.PlayAgain,
+                    () => AssociationCommand((presenter, token) => presenter.PlayAgainAsync(token)), !Busy.Value)), Chapter: true);
     }
 }
