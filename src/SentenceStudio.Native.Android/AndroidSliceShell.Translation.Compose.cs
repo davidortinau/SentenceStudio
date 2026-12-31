@@ -105,7 +105,15 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityPlain([StudyLoading(NativeTranslationAccess.Loading, palette, NativeTranslationText.Loading)], []);
+                // On the panel that then says what they are.
+                var wait = new CircularProgressIndicator
+                {
+                    Modifier = Modifier.Size(32).TestTag(NativeTranslationAccess.Loading).Semantics(semantics => semantics.ContentDescription(Localize(NativeTranslationText.Loading))),
+                    Color = palette.OnPrimary,
+                };
+                return new(_ => new(ActivityChapterLabel(NativeTranslationAccess.Title, Localize(NativeTranslationText.Title), palette),
+                        [wait, ActivityMessage(NativeTranslationAccess.Loading + ".text", TranslationWords.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), two, palette)], []),
+                    _ => new([], [], []), [], Chapter: true);
             case { Phase: NativePhase.Ready, ShowIntro: true }:
                 return TranslationStartPage(state, notices, two, palette);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
@@ -146,14 +154,12 @@ internal sealed partial class AndroidSliceShell
         List<ComposableNode> rows = [.. notices];
         if (!state.IntroVocabulary.IsDefaultOrEmpty)
         {
-            rows.Add(ActivitySmall(NativeTranslationAccess.IntroVocabulary, TranslationWords["Translation_WordsNeeded"], palette));
+            rows.Add(ActivityGroupTitle(NativeTranslationAccess.IntroVocabulary, TranslationWords["Translation_WordsNeeded"], palette));
             rows.AddRange(IntroWords(state.IntroVocabulary, ActivityStacks ? 1 : 2, palette));
         }
         if (!state.IntroGrammar.IsDefaultOrEmpty)
         {
-            if (!state.IntroVocabulary.IsDefaultOrEmpty)
-                rows.Add(new HorizontalDivider { Color = palette.Border });
-            rows.Add(ActivitySmall(NativeTranslationAccess.IntroGrammar, TranslationWords["Translation_GrammarToUse"], palette));
+            rows.Add(ActivityGroupTitle(NativeTranslationAccess.IntroGrammar, TranslationWords["Translation_GrammarToUse"], palette));
             rows.AddRange(state.IntroGrammar.Select((line, at) => ActivitySized($"{NativeTranslationAccess.IntroGrammar}.{at}", line, 18, palette.Text)));
         }
         return new(_ => new(ActivityChapterLabel(NativeTranslationAccess.Title, Localize(NativeTranslationText.Title), palette), message,

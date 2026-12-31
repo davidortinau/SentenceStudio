@@ -13,10 +13,15 @@ public sealed class AndroidClozeScreenContractTests
     public void TheBlankSaysNothingAboutTheWord()
     {
         var blank = SourceSlice.Between(Cloze, "private ComposableNode ClozeBlank(", "// ---- The answer");
-        Assert.Contains("WidthIn(min: (float)(dp * 3.4))", blank);
+        Assert.Contains("WidthIn(min: ClozeBlankWidth(state, dp))", blank);
         Assert.Contains("state.Around", blank);
         Assert.DoesNotContain("Answered", blank);
         Assert.DoesNotContain("Options", blank);
+        // With the choices on screen it has room for the widest of them, whichever is right.
+        var width = SourceSlice.Between(Cloze, "private static float ClozeBlankWidth(", "private ComposableNode ClozeBlank(");
+        Assert.Contains("Math.Max(3.4,", width);
+        Assert.Contains("state.Options.Max(Ems)", width);
+        Assert.DoesNotContain("Answered", width);
         Assert.Contains("filled is null ? state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker, Localize(NativeClozeText.Blank)",
             SourceSlice.Between(Cloze, "private ComposableNode ClozeSentence(", "private ComposableNode ClozeBlank("));
     }
@@ -41,7 +46,19 @@ public sealed class AndroidClozeScreenContractTests
 
     // Sound would give the word away, so its button is there only once the sentence is answered.
     [Fact]
-    public void TheSentenceIsHeardOnlyOnceItIsAnswered() => Assert.Matches(@"var hear = !state\.IsGraded \|\| tight \? null\s+: HearButton\(NativeClozeAccess\.Hear", Cloze);
+    public void TheSentenceIsHeardOnlyOnceItIsAnswered() => Assert.Matches(
+        @"var hear = tight \|\| ClozeIsTyped\(state\) && !state\.IsGraded \? null : !state\.IsGraded \? KeptPlace\(new Spacer\([^;]*\)\)\s+: HearButton\(NativeClozeAccess\.Hear", Cloze);
+
+    // The sentences are written by the AI: the wait shows the page to come, says what is done, and later that it goes on.
+    [Fact]
+    public void TheWaitHasTheShapeOfThePage()
+    {
+        var wait = SourceSlice.Between(Cloze, "private ActivityPage ClozeWaitPage(", "// ---- A sentence");
+        Assert.Contains("\"Sentence_Making\", NativeClozePresenter.SentenceCount", wait);
+        Assert.Contains("slow.Value ? ClozeWords[\"Sentence_MakingSlow\"] : \" \"", wait);
+        Assert.Contains("ValueAnimator.AreAnimatorsEnabled()", wait);
+        Assert.Contains("ClozeWaitPage(two, palette)", Cloze);
+    }
 
     // The wait after a right answer must not disable Back or Next, and Next is the only way on.
     [Fact]

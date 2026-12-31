@@ -133,8 +133,23 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode RenderQuiz(AndroidVisualPalette palette)
     {
         var state = Quiz;
+        // An answered choice leaves the page where the learner has it.
+        var step = QuizIsSteady(state) ? "choices" : $"{state.Phase}:{state.AnswerWasCorrect}";
         return RenderActivityScreen(QuizScreen, QuizHeader(state, palette), two => QuizPage(state, two, palette), QuizTakesText(state),
-            $"{state.Phase}:{state.QuestionScrollRequest}:{state.AnswerWasCorrect}:{state.Overlay}:{state.Sentence is not null}:{IsSentenceGraded(state)}", palette);
+            $"{step}:{state.QuestionScrollRequest}:{state.Overlay}:{state.Sentence is not null}:{IsSentenceGraded(state)}", palette);
+    }
+
+    /// <summary>A question with choices, before and after it is answered.</summary>
+    private static bool QuizIsSteady(NativeQuizState state) =>
+        state is { Prompt: not null, Sentence: null, Phase: NativePhase.Ready or NativePhase.Feedback } && state.Mode != "Text";
+
+    /// <summary>The question whose picture was there to look at, and not only shown for a right answer.</summary>
+    private string? _quizPicturedTurn;
+
+    private void NoteQuizPicture(NativeQuizState state)
+    {
+        if (state.AnswerWasCorrect is null)
+            _quizPicturedTurn = AndroidQuizPhotoPolicy.ShowsToggle(state) ? state.TurnId : null;
     }
 
     /// <summary>A field is on screen: the answer, the right one typed again, or a sentence.</summary>
@@ -149,7 +164,7 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading when state.Sentence is null:
-                return ActivityPlain([StudyLoading("native.quiz.status", palette)], []);
+                return ActivityLoading("native.quiz.status", Localize("Common_Loading"), palette);
             case NativePhase.ResumeChoice:
                 return QuizPickUpPage(state, two, palette);
             case NativePhase.Summary:

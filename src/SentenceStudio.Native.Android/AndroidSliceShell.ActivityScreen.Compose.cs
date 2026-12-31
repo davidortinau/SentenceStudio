@@ -19,6 +19,9 @@ internal sealed partial class AndroidSliceShell
     private const float ActivitySubjectShare = 0.39f;
     private const int ActivityLabelSize = 17;
 
+    /// <summary>The share of its pane that the progress and the title of a steady question have.</summary>
+    private const float SteadyTitleShare = 0.3f;
+
     /// <summary>A page with less of the window's height than this is over the keyboard.</summary>
     private const double KeyboardLeaves = 0.8;
 
@@ -40,10 +43,12 @@ internal sealed partial class AndroidSliceShell
     /// <see cref="Flat"/>: every dp of the height is needed, in one column only where there is little of it. <see cref="Halves"/>: both sides are as wide, as
     /// for a picture. <see cref="Whole"/>: one thing has all the width there is. <see cref="Main"/>: the one
     /// button that stays under a line that is typed at a large text size, where two would leave it no room.
+    /// <see cref="Steady"/>: a question with choices, in which nothing moves when it is answered: beside the
+    /// answer, what is asked begins at one height however long the title over it is.
     /// </summary>
     private sealed record ActivityPage(Func<ActivityRoom, ActivityGroups> Subject,
         Func<ActivityRoom, ActivityGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false,
-        bool Flat = false, bool Halves = false, bool Whole = false, List<ComposableNode>? Main = null);
+        bool Flat = false, bool Halves = false, bool Whole = false, List<ComposableNode>? Main = null, bool Steady = false);
 
     /// <summary>
     /// The screen of an activity under its app bar. Every step is two groups, what to look at (the subject)
@@ -74,7 +79,8 @@ internal sealed partial class AndroidSliceShell
                 : ActivityPane(ids.Subject, page.Subject, buttons, place, subjectScroll,
                     page.Whole ? null : (int)NativeAdaptiveLayout.ActivityColumnWidth, tightens: page.Flat);
             ComposableNode Subject(Modifier place) => ActivityPane(ids.Subject, page.Subject, [],
-                page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8);
+                page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8,
+                held: page.Steady);
             ComposableNode ActionSide(Modifier place) =>
                 ActivityPane(ids.Action, page.Action!, page.Buttons, place, actionScroll,
                     vertical: page.Flat ? 2 : 8);
@@ -144,7 +150,7 @@ internal sealed partial class AndroidSliceShell
     /// are always there, so the field stays the same element whatever is around it.
     /// </summary>
     private static ComposableNode ActivityPane(string key, Func<ActivityRoom, ActivityGroups> content,
-        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8, bool tightens = false)
+        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8, bool tightens = false, bool held = false)
     {
         var pane = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
         {
@@ -160,8 +166,13 @@ internal sealed partial class AndroidSliceShell
                     {
                         ActivityWidth(maxWidth).HeightIn(min: room.MaxHeight)
                             .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: inset).TestTag(key),
-                        ActivityGroup(groups.Top),
-                        ActivityGroup(groups.Middle, inset),
+                        held ? new Column
+                        {
+                            Modifier.FillMaxWidth(),
+                            new Box { Modifier.FillMaxWidth().HeightIn(min: room.MaxHeight.Value * SteadyTitleShare), ActivityGroup(groups.Top) },
+                            ActivityGroup(groups.Middle, inset),
+                        } : ActivityGroup(groups.Top),
+                        held ? new Box() : ActivityGroup(groups.Middle, inset),
                         ActivityGroup(groups.Bottom),
                     },
                 };
@@ -226,6 +237,11 @@ internal sealed partial class AndroidSliceShell
         }),
     ];
 
+    /// <summary>
+    /// The place of a button that is not there yet, so nothing moves when it comes. Neither seen nor said.
+    /// </summary>
+    private static ComposableNode KeptPlace(ComposableNode button) => new Box { Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty), button };
+
     /// <summary>The button of something that is being done: it cannot be tapped again, and shows that it goes on.</summary>
     private static ComposableNode BusyAction(string id, string title)
     {
@@ -253,6 +269,34 @@ internal sealed partial class AndroidSliceShell
         };
         button.Add(ActivitySized(id + ".title", title, ActivityLabelSize, enabled ? palette.Primary : palette.SecondaryText, FontWeight.SemiBold));
         return button;
+    }
+
+    /// <summary>Something is being fetched, and there is nothing else to look at: in the middle of the screen.</summary>
+    private ActivityPage ActivityLoading(string id, string said, AndroidVisualPalette palette)
+    {
+        var text = ActivitySmall(id + ".text", said, palette);
+        text.Align = TextAlign.Center;
+        return new(_ => new([],
+        [
+            new Column(Arrangement.SpacedBy(12), Alignment.Horizontal.CenterHorizontally)
+            {
+                Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(said),
+                new CircularProgressIndicator { Modifier = Modifier.Size(32) },
+                text,
+            },
+        ], []), null, []);
+    }
+
+    /// <summary>Over a list: a band with its name, so it is not read as one of the words or meanings under it.</summary>
+    private ComposableNode ActivityGroupTitle(string id, string title, AndroidVisualPalette palette)
+    {
+        var text = ActivitySized(id, title, ActivityLabelSize, palette.Text, FontWeight.Bold);
+        text.Modifier = Modifier.TestTag(id).Semantics(semantics => semantics.Heading());
+        return new Box
+        {
+            Modifier.FillMaxWidth().Padding(start: 0, top: 4, end: 0, bottom: 2).Background(palette.Elevated, Shape.RoundedCorners(6)).Padding(horizontal: 12, vertical: 6),
+            text,
+        };
     }
 
     /// <summary>Nothing to practice, or no owner: only going back is left.</summary>

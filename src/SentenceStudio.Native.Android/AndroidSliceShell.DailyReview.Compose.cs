@@ -36,7 +36,7 @@ internal sealed partial class AndroidSliceShell
         switch (state.Phase)
         {
             case NativePhase.Idle or NativePhase.Loading:
-                return Plain([StudyLoading(NativeDailyReviewAccess.Loading, palette)], []);
+                return ActivityLoading(NativeDailyReviewAccess.Loading, Localize("Common_Loading"), palette);
             case NativePhase.Empty:
                 var empty = DailyReviewWords.Empty(state.Mode == DailyReviewMode.Conjugation, state.Language);
                 var title = ActivitySized(NativeDailyReviewAccess.Empty, empty.Title, 22, palette.Text, FontWeight.SemiBold);

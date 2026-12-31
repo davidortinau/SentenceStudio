@@ -82,9 +82,7 @@ internal sealed partial class AndroidSliceShell
         foreach (var group in said.Groups)
         {
             var key = $"{id}.{group.Verdict.ToString().ToLowerInvariant()}";
-            if (rows.Count > 0)
-                rows.Add(new HorizontalDivider { Color = palette.Border });
-            rows.Add(ActivitySmall(key + ".title", group.Title, palette));
+            rows.Add(ActivityGroupTitle(key + ".title", group.Title, palette));
             for (var i = 0; i < group.Lines.Length; i++)
             {
                 var (row, line) = ($"{key}.{i}", group.Lines[i]);

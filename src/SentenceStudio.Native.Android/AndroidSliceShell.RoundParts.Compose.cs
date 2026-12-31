@@ -47,6 +47,39 @@ internal sealed partial class AndroidSliceShell
         return title;
     }
 
+    /// <summary>
+    /// What a question with choices asks, and then what became of the answer: in one size, with room for two
+    /// lines of either, so what is under it stays where it is. In one column a longer one ends in dots; it is
+    /// said whole, and what it leaves out stands on the right choice.
+    /// </summary>
+    private ComposableNode SteadyTitle(string tag, string value, bool two, Color color)
+    {
+        var size = ActivityDp(two ? 26 : 21);
+        var title = ActivityTitle(tag, value, two ? 26 : 21, color);
+        if (!two)
+        {
+            title.MaxLines = 2;
+            title.Overflow = TextOverflow.Ellipsis;
+        }
+        // Two lines and a little: a line with a Korean word in it comes from another font and is taller.
+        return new Box { Modifier.FillMaxWidth().HeightIn(min: (float)(size * 2.75)), title };
+    }
+
+    /// <summary>
+    /// What is said of an answer, between the question and the choices in one column. Its caption and a line
+    /// have their place before it comes, so the choices stay where they are when large text fills the page.
+    /// </summary>
+    private ComposableNode SteadyExplained(List<ComposableNode> said)
+    {
+        var group = new Column(Arrangement.SpacedBy(12))
+        {
+            Modifier.FillMaxWidth().Padding(top: 8, bottom: 8).HeightIn(min: (float)(ActivityDp(ActivityLabelSize) * 1.25 + 12 + ActivityDp(20) * 2)),
+        };
+        foreach (var line in said)
+            group.Add(line);
+        return group;
+    }
+
     /// <summary>What a chapter is called, small at its top.</summary>
     private List<ComposableNode> ActivityChapterLabel(string tag, string label, AndroidVisualPalette palette) =>
         [ActivitySized(tag, label, ActivityLabelSize, palette.OnPrimary, FontWeight.SemiBold)];
@@ -59,15 +92,15 @@ internal sealed partial class AndroidSliceShell
         ActivitySized(id, DailyReviewWords["VocabQuiz_TypeToGoOn"], ActivityLabelSize, wrongAgain ? palette.Danger : palette.SecondaryText,
             wrongAgain ? FontWeight.SemiBold : null);
 
-    /// <summary>The height of a choice. Beside the question the choices share the height there is.</summary>
-    private static double ChoiceHeight(ActivityRoom room, int count, bool answered, bool two) =>
-        two ? Math.Clamp((room.Height - 32) / Math.Max(1, count) - 12, AndroidVisualTheme.ControlHeight, 120) : answered ? 52 : 62;
+    /// <summary>The height of a choice, before and after it is answered. Beside the question the choices share the height there is.</summary>
+    private static double ChoiceHeight(ActivityRoom room, int count, bool two) =>
+        two ? Math.Clamp((room.Height - 32) / Math.Max(1, count) - 12, AndroidVisualTheme.ControlHeight, 120) : 56;
 
-    private static List<ComposableNode> ChoiceList(string id, IReadOnlyCollection<ComposableNode> rows, bool answered)
+    private static List<ComposableNode> ChoiceList(string id, IReadOnlyCollection<ComposableNode> rows)
     {
         if (rows.Count == 0)
             return [];
-        var list = new Column(Arrangement.SpacedBy(answered ? 12 : 4)) { Modifier.FillMaxWidth().TestTag(id) };
+        var list = new Column(Arrangement.SpacedBy(4)) { Modifier.FillMaxWidth().TestTag(id) };
         foreach (var row in rows)
             list.Add(row);
         return [list];
