@@ -71,8 +71,28 @@ Two things to know when a prompt changes. What a `[Description]` says reaches ap
 installed, whose prompts are older: "in the learner's own language" on an existing field turned half of their
 explanations Korean. And long descriptions of the new fields lowered the scores, so the rules are in the prompts.
 
+## Milestone 3: the Vocabulary Quiz
+
+What the learner sees is in the plan's `sheet-quiz.png`; the learning gate's items are in
+`docs/vocab-quiz-learning.md`. The rules and the wording are shared code, in
+`src/SentenceStudio.Shared/Services/VocabQuiz/`, because the web page has its own quiz logic:
+
+- **`VocabQuizRound`**: the first wrong answer to each word in a round, which words count as missed, one mark for
+  each question, and that a wrong choice waits for Next.
+- **`VocabQuizText`**: the question, the verdict, the summary, how well a word is known, and a graded sentence.
+- **`VocabQuizWordFacts`**: the facts behind "How well you know this word", with the reason the word is chosen or typed.
+
+The first wrong answer is saved with the run (`wrongAnswer`, `docs/activity-session-format.md`), so it is in the
+summary after leaving and coming back. A run saved by an app that does not keep it shows the missed word alone.
+
+`NativeQuizState` carries what the native screens need and nothing early: `Asked` and each choice's `Other` are null
+until the question is answered. `MissesComeBack` is true when the quiz is from the plan or a step of today's
+plan is finished, which is when Daily Review takes the misses.
+
+The quiz adds two things to the shared pieces: the plain list of choices (`AnswerParts.Listed` on iOS), which Cloze
+uses next, and the Next button that fills during the delay.
+
 ## Built with the activity that needs it first
 
-Daily Review has none of these, so there was nothing to take out: the Next button that fills during the
-delay (quiz), suggested words (Writing), word tiles (Translation), the list of checked answers (Word
+Daily Review has none of these, so there was nothing to take out: suggested words (Writing), word tiles (Translation), the list of checked answers (Word
 Association) and the picture beside the work (Scene).
