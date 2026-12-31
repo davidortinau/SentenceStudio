@@ -92,6 +92,7 @@ public sealed class SentenceTextTests
         Assert.Equal("What is there.", said.Lines[1].Meaning);
         // A sentence to correct comes first, whatever the grader says about the picture.
         Assert.Equal(SentenceVerdict.Change, Sentence("여자가 커피을 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture", ofPicture: true).Verdict);
+        Assert.Equal("About grammar.\nAbout accuracy.", Sentence("남자가 개를 산책하고 있어요", "남자가 개를 산책시키고 있어요", accuracy: 0, ofPicture: true).Reason);
         Assert.Equal("You wrote 커피를 마시고", new SceneText(Text).Finish([Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture",
             isTrue: "여자가 책을 읽고 있어요", ofPicture: true)]).Groups[0].Lines[0].Wrote);
         // Without a true sentence it still sends the learner back to the picture, and says why.

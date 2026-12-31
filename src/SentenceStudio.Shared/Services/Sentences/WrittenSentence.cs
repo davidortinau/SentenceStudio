@@ -53,7 +53,12 @@ public sealed partial record WrittenSentence(
         if (Text(meaning) is not null && grade.Accuracy < SaysItFrom && SentenceCorrection.Of(wrote, null, recommended).Suggested is { } better)
             return Make(SentenceVerdict.Compare, new(null, null, better, null), notes, grade.AccuracyExplanation, grade.FluencyExplanation);
         if (correction.NeedsChange)
-            return Make(SentenceVerdict.Change, correction, notes, grade.AccuracyExplanation, grade.FluencyExplanation);
+        {
+            var change = Make(SentenceVerdict.Change, correction, notes, grade.AccuracyExplanation, grade.FluencyExplanation);
+            // Wrong in the language and about the picture: the correction says only the first.
+            return ofPicture && grade.Accuracy < SaysItFrom && Text(grade.AccuracyExplanation) is { } picture && change.Reason != picture
+                ? change with { Reason = $"{change.Reason}\n{picture}" } : change;
+        }
         if (ofPicture && string.Equals(grade.LookAt?.Trim(), "picture", StringComparison.OrdinalIgnoreCase))
             return Make(SentenceVerdict.Picture, correction, grade.AccuracyExplanation, notes) with { True = TrueOf(wrote, grade) };
         // Without a correction, a recommendation that is the learner's own sentence says the same.
