@@ -173,7 +173,7 @@ internal sealed partial class QuizComponent
             var chosen = string.Equals(choice.Text, state.SelectedAnswer, StringComparison.OrdinalIgnoreCase);
             var letter = ((char)('A' + index)).ToString();
             var said = lettered && !answered ? letter : choice.Text.Trim();
-            var row = Parts(style).Listed($"{NativeAccess.QuizChoice}.{index}", said, right, answered && chosen && !right, answered, hidden,
+            var row = Parts(style).Listed($"{NativeAccess.QuizChoice}.{index}", said, right, answered && chosen && !right, hidden,
                 lettered && !answered ? string.Format(AppController.Text("NativeVocabQuiz_ChooseChoice"), letter) : said, enabled, two,
                 hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text));
             rows.Add(!lettered || hidden ? row : new HStack($"{NativeAccess.QuizChoice}.{index}.option")

@@ -310,7 +310,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         return [.. (state.Options.IsDefault ? [] : state.Options).Select((option, index) =>
         {
             var (right, wrong) = ClozeRound.MarkOf(option, state.Answered);
-            return parts.Listed($"{NativeClozeAccess.Choice}.{index}", option, right, wrong, state.IsGraded, hidden: false, option, enabled: !state.IsGraded, two,
+            return parts.Listed($"{NativeClozeAccess.Choice}.{index}", option, right, wrong, hidden: false, option, enabled: !state.IsGraded, two,
                 () => Fire(token => _presenter.ChooseAsync(option, token)), low: state.Options.Length > 4);
         })];
     }

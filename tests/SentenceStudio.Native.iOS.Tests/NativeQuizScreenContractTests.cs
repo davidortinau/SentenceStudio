@@ -71,7 +71,7 @@ public sealed class NativeQuizScreenContractTests
         foreach (var page in new[] { "QuizComponent.Question.cs", "ClozeComponent.cs" })
         {
             Assert.Contains("_screen.Steady = !typed;", Source(page));
-            Assert.DoesNotContain("two ? 28 : 22", SourceSlice.Between(Source(page), "_screen.Steady = !typed;", "_screen.Practice("));
+            Assert.Contains("top.Add(ActivityScreen.Title(", Source(page));
         }
         Assert.Contains("ActivityScreen.Kept(", Source("QuizComponent.Question.cs"));
     }

@@ -185,7 +185,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     /// </summary>
     /// <param name="hidden">Only the place of it: nothing in it is seen or read yet.</param>
     /// <param name="low">There are many of them in one column.</param>
-    internal Element Listed(string id, string said, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose, bool low = false)
+    internal Element Listed(string id, string said, bool right, bool wrong, bool hidden, string spoken, bool enabled, bool two, Action choose, bool low = false)
     {
         var mark = right ? text["DailyReview_CorrectAnswer"] : wrong ? text["DailyReview_YourChoice"] : null;
         var color = right ? AppColors.Success : AppColors.Danger;
