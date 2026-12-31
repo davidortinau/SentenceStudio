@@ -3,40 +3,17 @@
    the learner now has to read. *@
 @using SentenceStudio.Services.DailyReview
 
-<div class="practice-choices" role="group" aria-labelledby="@LabelledBy">
+<div id="@Id" class="@(Hidden ? "practice-choices practice-choices-hidden" : "practice-choices")" role="group" aria-labelledby="@LabelledBy" @onclick="RevealAsync">
     @for (var i = 0; i < Choices.Count; i++)
     {
         var index = i;
-        var (word, meaning, isRight, isChosen) = Choices[i];
-        if (!IsAnswered)
+        if (Lead is null)
         {
-            <button type="button" class="practice-option" data-testid="@($"{TestId}-{index}")" @onclick="() => OnChoose.InvokeAsync(index)">
-                @if (AsksWord)
-                {
-                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" />
-                }
-                else
-                {
-                    <span class="practice-option-text">@meaning</span>
-                }
-            </button>
+            @Row(index)
         }
         else
         {
-            var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
-                : isChosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
-            <div class="practice-option" data-testid="@($"{TestId}-{index}")" data-state="@state">
-                @if (word is { Length: > 0 })
-                {
-                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" TestId="@($"{TestId}-{index}-word")"
-                                 Tone="@(isRight ? SquareTone.Right : isChosen ? SquareTone.Wrong : SquareTone.Plain)" />
-                }
-                <span class="practice-option-text practice-option-answered">@meaning</span>
-                @if (said is not null)
-                {
-                    <span class="practice-mark"><span class="practice-mark-words">@said</span><i class="bi @icon" aria-hidden="true"></i></span>
-                }
-            </div>
+            <div class="practice-choice-with">@Lead(index) @Row(index)</div>
         }
     }
 </div>
@@ -58,4 +35,80 @@
 
     [Parameter] public string? LanguageTag { get; set; }
     [Parameter] public EventCallback<int> OnChoose { get; set; }
+
+    /// <summary>
+    /// The choices are lines of text, and once answered the row itself is outlined with the other language under what
+    /// was chosen from. Otherwise a word is in squares, and they carry the mark.
+    /// </summary>
+    [Parameter] public bool Lines { get; set; }
+
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>The element ID of each choice.</summary>
+    [Parameter] public Func<int, string>? OptionId { get; set; }
+
+    /// <summary>The choices are blurred and can be neither taken nor read out, until <see cref="OnReveal"/>.</summary>
+    [Parameter] public bool Hidden { get; set; }
+
+    [Parameter] public EventCallback OnReveal { get; set; }
+
+    /// <summary>What stands before each choice, such as the button that plays it.</summary>
+    [Parameter] public RenderFragment<int>? Lead { get; set; }
+
+    /// <summary>Said in place of a choice that is only heard until it is answered, and its accessible name.</summary>
+    [Parameter] public Func<int, (string Text, string Label)>? Covered { get; set; }
+
+    private Task RevealAsync() => Hidden ? OnReveal.InvokeAsync() : Task.CompletedTask;
+
+    private RenderFragment Row(int index) => IsAnswered ? Answered(index) : Asked(index);
+
+    private RenderFragment Asked(int index) => @<button type="button" id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")"
+            disabled="@Hidden" aria-hidden="@(Hidden ? "true" : null)" tabindex="@(Hidden ? "-1" : null)" aria-label="@Covered?.Invoke(index).Label"
+            @onclick="() => OnChoose.InvokeAsync(index)" @onclick:stopPropagation="@(!Hidden)">
+        @if (Covered is not null)
+        {
+            <span class="practice-option-text">@Covered(index).Text</span>
+        }
+        else if (!AsksWord)
+        {
+            <span class="practice-option-text">@Choices[index].Meaning</span>
+        }
+        else if (Lines)
+        {
+            <span class="practice-option-text" lang="@LanguageTag">@Choices[index].Word</span>
+        }
+        else
+        {
+            <WordSquares CssClass="word-squares-option" Word="@Choices[index].Word" Language="@LanguageTag" />
+        }
+    </button>;
+
+    private RenderFragment Answered(int index) => __builder =>
+    {
+        var (word, meaning, isRight, isChosen) = Choices[index];
+        var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
+            : isChosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
+        <div id="@OptionId?.Invoke(index)" class="@(Lines ? "practice-option practice-option-outlined" : "practice-option")" data-testid="@($"{TestId}-{index}")" data-state="@state">
+            @if (Lines)
+            {
+                <span class="practice-option-lines">
+                    <span class="practice-option-text" lang="@(AsksWord ? LanguageTag : null)">@(AsksWord ? word : meaning)</span>
+                    <span class="practice-label" lang="@(AsksWord ? null : LanguageTag)" data-testid="@($"{TestId}-{index}-other")">@(AsksWord ? meaning : word)</span>
+                </span>
+            }
+            else
+            {
+                @if (word is { Length: > 0 })
+                {
+                    <WordSquares CssClass="word-squares-option" Word="@word" Language="@LanguageTag" TestId="@($"{TestId}-{index}-word")"
+                                 Tone="@(isRight ? SquareTone.Right : isChosen ? SquareTone.Wrong : SquareTone.Plain)" />
+                }
+                <span class="practice-option-text practice-option-answered">@meaning</span>
+            }
+            @if (said is not null)
+            {
+                <span class="practice-mark"><span class="practice-mark-words">@said</span><i class="bi @icon" aria-hidden="true"></i></span>
+            }
+        </div>
+    };
 }

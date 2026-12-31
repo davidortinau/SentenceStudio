@@ -80,7 +80,7 @@ public class QuizAudioPersistenceTests
 
         var pausedSnapshots = new PausingSnapshotService(fixture.Sessions);
         SetMember(quiz, "SessionService", pausedSnapshots);
-        var next = InvokeQuizAsync(quiz, "SubmitTextInput");
+        var next = InvokeQuizAsync(quiz, "NextItem");
         await pausedSnapshots.SnapshotReached.WaitAsync(TimeSpan.FromSeconds(10));
 
         GetField<VocabularyAttempt?>(quiz, "pendingAttempt").Should().BeNull();
@@ -275,6 +275,7 @@ public class QuizAudioPersistenceTests
             SetMember(quiz, "batchPool", new List<VocabularyQuizItem> { item });
             SetMember(quiz, "vocabItems", new List<VocabularyQuizItem> { item });
             SetMember(quiz, "roundWordOrder", new List<VocabularyQuizItem> { item });
+            SetMember(quiz, "sessionItems", new List<VocabularyQuizItem> { item });
             SetMember(quiz, "userMode", "Text");
             SetMember(quiz, "userInput", "wrong");
             SetMember(quiz, "correctAnswer", "book");

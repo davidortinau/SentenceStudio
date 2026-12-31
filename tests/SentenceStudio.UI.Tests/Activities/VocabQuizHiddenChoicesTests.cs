@@ -27,7 +27,7 @@ public sealed class VocabQuizHiddenChoicesTests
         await StartMultipleChoiceTurnAsync(harness);
 
         var hidden = harness.Html();
-        Group(hidden).Should().Contain("quiz-choices-hidden", "the options start blurred");
+        Group(hidden).Should().Contain("practice-choices-hidden", "the options start blurred");
         OptionButtons(hidden).Should().NotBeEmpty().And.OnlyContain(
             b => b.Contains("disabled") && b.Contains("aria-hidden=\"true\""),
             "a hidden option can neither be picked nor read by assistive tech");
@@ -38,14 +38,14 @@ public sealed class VocabQuizHiddenChoicesTests
         await harness.DispatchAsync("RevealChoices");
 
         var shown = harness.Html();
-        Group(shown).Should().NotContain("quiz-choices-hidden");
+        Group(shown).Should().NotContain("practice-choices-hidden");
         OptionButtons(shown).Should().OnlyContain(b => !b.Contains("disabled") && !b.Contains("aria-hidden"));
         shown.Should().NotContain("id=\"quiz-show-choices\"");
 
         await StartMultipleChoiceTurnAsync(harness);
 
         var next = harness.Html();
-        Group(next).Should().Contain("quiz-choices-hidden", "each question hides its options again");
+        Group(next).Should().Contain("practice-choices-hidden", "each question hides its options again");
         next.Should().Contain("id=\"quiz-show-choices\"");
     }
 
@@ -63,16 +63,16 @@ public sealed class VocabQuizHiddenChoicesTests
             });
 
         await StartMultipleChoiceTurnAsync(harness);
-        Group(harness.Html()).Should().Contain("quiz-choices-hidden");
+        Group(harness.Html()).Should().Contain("practice-choices-hidden");
 
         // Two seconds in, the next question replaces this one's timer with its own.
         await Task.Delay(2000);
         await StartMultipleChoiceTurnAsync(harness);
         await Task.Delay(1800);
-        Group(harness.Html()).Should().Contain("quiz-choices-hidden",
+        Group(harness.Html()).Should().Contain("practice-choices-hidden",
             "the first question's timer ended with it; the new one has run under two seconds");
 
-        await harness.WaitUntilAsync(() => !Group(harness.Html()).Contains("quiz-choices-hidden"), 4000);
+        await harness.WaitUntilAsync(() => !Group(harness.Html()).Contains("practice-choices-hidden"), 4000);
         harness.Html().Should().NotContain("id=\"quiz-show-choices\"");
         OptionButtons(harness.Html()).Should().NotBeEmpty().And.OnlyContain(b => !b.Contains("disabled"));
     }
@@ -86,7 +86,7 @@ public sealed class VocabQuizHiddenChoicesTests
 
         await StartMultipleChoiceTurnAsync(harness);
         harness.Get<CancellationTokenSource?>("choicesRevealCts").Should().BeNull("tap only starts no timer");
-        Group(harness.Html()).Should().Contain("quiz-choices-hidden");
+        Group(harness.Html()).Should().Contain("practice-choices-hidden");
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class VocabQuizHiddenChoicesTests
         await StartMultipleChoiceTurnAsync(harness);
 
         var page = harness.Html();
-        Group(page).Should().NotContain("quiz-choices-hidden");
+        Group(page).Should().NotContain("practice-choices-hidden");
         page.Should().NotContain("id=\"quiz-show-choices\"");
         OptionButtons(page).Should().NotBeEmpty().And.OnlyContain(b => !b.Contains("disabled"));
     }
@@ -142,9 +142,9 @@ public sealed class VocabQuizHiddenChoicesTests
 
         harness.Services.GetRequiredService<VocabularyQuizPreferences>().HideChoicesUntilRevealed.Should().Be(hidden);
         if (hidden)
-            Group(harness.Html()).Should().Contain("quiz-choices-hidden", "Korean is the language being studied");
+            Group(harness.Html()).Should().Contain("practice-choices-hidden", "Korean is the language being studied");
         else
-            Group(harness.Html()).Should().NotContain("quiz-choices-hidden", "Spanish's own value is not Korean's");
+            Group(harness.Html()).Should().NotContain("practice-choices-hidden", "Spanish's own value is not Korean's");
     }
 
     private static async Task StartMultipleChoiceTurnAsync(ActivityPageHarness harness)

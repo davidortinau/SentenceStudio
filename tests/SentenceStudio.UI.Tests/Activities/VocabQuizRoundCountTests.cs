@@ -6,7 +6,7 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.UI.Tests.Activities;
 
 /// <summary>
-/// Issue 920: the round's "N / M" counter keeps its total for the whole round and counts up
+/// Issue 920: the round's "Question N of M" line keeps its total for the whole round and counts up
 /// one per question, even when a mastered word leaves the round.
 /// </summary>
 public sealed class VocabQuizRoundCountTests
@@ -82,7 +82,7 @@ public sealed class VocabQuizRoundCountTests
 
     private static (int Turn, int Total) Progress(string html)
     {
-        var match = Regex.Match(html, @"id=""quiz-progress""[^>]*>\s*(?<turn>\d+)\s*/\s*(?<total>\d+)\s*<");
+        var match = Regex.Match(html, @"id=""quiz-progress""[^>]*>\s*Question (?<turn>\d+) of (?<total>\d+)\s*<");
         match.Success.Should().BeTrue("the quiz shows its round counter");
         return (int.Parse(match.Groups["turn"].Value), int.Parse(match.Groups["total"].Value));
     }

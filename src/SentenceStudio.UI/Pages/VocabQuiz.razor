@@ -1,25 +1,28 @@
 @page "/vocab-quiz"
 @attribute [Authorize]
 @using SentenceStudio.Abstractions
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.Shared.Reading
 @using SentenceStudio.Shared.Services
+@using SentenceStudio.WebUI.Shared.VocabQuiz
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
 <div class="vocab-quiz-modal-host">
 <div id="vocab-quiz-activity-content"
-     class="activity-page-wrapper"
+     class="activity-page-wrapper practice"
      tabindex="-1"
      @ref="activityContentRootRef"
      @attributes="QuizContentAttributes">
 
-@if (!isSentenceShortcutMode && !showAnswer && !requireCorrectTyping)
+@if (HasOpenQuestion)
 {
     <PageHeader Title='@Localize["Activity_VocabQuiz"]' ShowBack="true" OnBack="GoBack">
         <SecondaryActions>
             <li>
-                <button class="dropdown-item" @onclick="OpenSentenceShortcut">
-                    <i class="bi bi-pencil-square me-2"></i>Use in a sentence
+                <button class="dropdown-item" id="vocab-quiz-use-in-sentence" data-testid="vocab-quiz-use-in-sentence" @onclick="OpenSentenceShortcut">
+                    <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>@Localize["NativeVocabQuiz_UseInSentence"]
                 </button>
             </li>
             @if (IsTextToggleEligible)
@@ -35,7 +38,7 @@
             }
             @* docs/known-words-plan.md: Mark Known for the word on screen,
                in Learner-led only and always enabled there. *@
-            @if (learningMode == LearningMode.LearnerLed && currentItem?.Word != null)
+            @if (learningMode == LearningMode.LearnerLed)
             {
                 <li>
                     <button class="dropdown-item" id="vocab-quiz-mark-known" data-testid="vocab-quiz-mark-known"
@@ -52,638 +55,73 @@ else
     <PageHeader Title='@Localize["Activity_VocabQuiz"]' ShowBack="true" OnBack="GoBack" />
 }
 
-<div class="activity-content">
-@if (!string.IsNullOrEmpty(launchError))
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <div class="alert alert-warning text-center" role="alert" style="max-width: 520px;">
-            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>@launchError
-        </div>
-        <button class="btn btn-ss-secondary" @onclick="GoBack">@Localize["Common_Done"]</button>
-    </div>
-}
-else if (showResumePrompt)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <div class="card card-ss p-4 text-center" style="min-width: 340px; max-width: 520px;">
-            <h2 class="ss-title1 mb-4"><i class="bi bi-clock-history me-2"></i>@($"{Localize["VocabQuiz_ResumePrompt"]}")</h2>
-            @if (resumeRejected)
-            {
+<div class="activity-content practice-content">
+    @* What the last answer was, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="quiz-announcement">@Announcement</div>
+
+    @switch (Showing)
+    {
+        case Screen.Refused:
+            <div class="practice-column">
                 <div class="alert alert-warning" role="alert">
-                    @($"{Localize["VocabQuiz_ResumeUnavailable"]}")
-                </div>
-            }
-            <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
-                @if (!resumeRejected)
-                {
-                    <button class="btn btn-ss-primary" @onclick="ResumePreviousSessionAsync">
-                        <i class="bi bi-play-circle me-1"></i>@($"{Localize["VocabQuiz_Resume"]}")
-                    </button>
-                }
-                <button class="btn btn-ss-secondary" @onclick="StartFreshSessionAsync">
-                    <i class="bi bi-arrow-clockwise me-1"></i>@($"{Localize["VocabQuiz_StartFresh"]}")
-                </button>
-            </div>
-        </div>
-    </div>
-}
-else if (showSessionSummary)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <h2 class="ss-title1 mb-4"><i class="bi bi-journal-check me-2"></i>@Localize["VocabQuiz_SessionSummary"]</h2>
-        <div class="card card-ss p-4" style="min-width: 340px;">
-            <div class="d-flex justify-content-around mb-3">
-                <div class="text-center">
-                    <div class="ss-title2 text-success">@correctCount</div>
-                    <small class="text-secondary-ss">@Localize["Common_Correct"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2">@totalTurns</div>
-                    <small class="text-secondary-ss">@Localize["VocabQuiz_Total"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2 text-success">@wordsMastered</div>
-                    <small class="text-secondary-ss">@Localize["VocabQuiz_Mastered"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2">@roundsCompleted</div>
-                    <small class="text-secondary-ss">@Localize["VocabQuiz_Rounds"]</small>
+                    <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>@launchError
                 </div>
             </div>
-            @if (sessionItems.Any())
-            {
-                <hr class="border-secondary" />
-                @foreach (var item in sessionItems)
-                {
-                    // Issue 245: a word the learner marked Known is not a wrong answer.
-                    var (iconClass, statusKey) = item.MarkedKnownByLearner
-                        ? ("bi-patch-check text-success", "Vocabulary_Known")
-                        : item.WasCorrectThisSession
-                            ? (item.ReadyToRotateOut
-                                ? ("bi-check-circle-fill text-success", "VocabQuiz_Mastered")
-                                : ("bi-check-circle text-success", "Common_Correct"))
-                            : ("bi-x-circle text-danger", "Common_Incorrect");
-                    <div class="d-flex align-items-center gap-2 py-1">
-                        <i class="bi @iconClass" role="img" title="@Localize[statusKey]" aria-label="@Localize[statusKey]"></i>
-                        <span class="ss-body1 fw-bold" style="color: var(--bs-primary);">@item.Word.TargetLanguageTerm</span>
-                        <span class="text-secondary-ss">→</span>
-                        <span class="ss-body1">@item.Word.NativeLanguageTerm</span>
-                    </div>
-                }
-            }
-        </div>
-        <button class="btn btn-ss-primary mt-4" @onclick="SetupNewRound">@Localize["VocabQuiz_ContinueQuiz"]</button>
-        <button class="btn btn-ss-secondary mt-2" @onclick="GoBack">@Localize["Common_Done"]</button>
-    </div>
-}
-else if (isBusy)
-{
-    <div class="d-flex justify-content-center p-5">
-        <div class="spinner-border text-primary" role="status"></div>
-    </div>
-}
-else if (currentItem != null)
-{
-    @if (isSentenceShortcutMode)
-    {
-        <div class="mx-auto" style="max-width: 720px;">
-            <div class="card card-ss p-4 mb-3">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-3">
-                    <div>
-                        <span class="badge bg-primary-subtle text-primary-emphasis mb-2">@Localize["VocabQuiz_SentenceShortcut"]</span>
-                        @* B70: the target word only. No translation while the learner writes with it
-                           (Captain, 2026-11-06); native heads match (departure 29 retired). *@
-                        <h2 class="ss-title2 mb-1" style="color: var(--bs-primary);">@currentItem.Word.TargetLanguageTerm</h2>
-                    </div>
-                    @* Issue 438: Continue is for a submission that was graded. When no sentence could
-                       be graded the word is still unanswered, so Cancel stays and goes back to the
-                       question, as the native heads do (issue 359). *@
-                    @if (sentenceShortcutResults.Any() && !NoSentenceCouldBeGraded)
-                    {
-                        <button type="button"
-                                class="btn btn-sm btn-ss-secondary align-self-start"
-                                disabled="@isSentenceShortcutSubmitting"
-                                @onclick="ContinueAfterSentenceShortcut">
-                            <i class="bi bi-arrow-right me-1"></i>@Localize["VocabQuiz_ContinueQuiz"]
-                        </button>
-                    }
-                    else
-                    {
-                        <button type="button"
-                                class="btn btn-sm btn-ss-secondary align-self-start"
-                                disabled="@isSentenceShortcutSubmitting"
-                                @onclick="CancelSentenceShortcut">
-                            <i class="bi bi-x-lg me-1"></i>@Localize["Common_Cancel"]
-                        </button>
-                    }
-                </div>
-
-                <p id="vocabquiz-sentence-instruction" class="ss-body1 mb-2">
-                    @GetSentenceShortcutInstruction()
-                </p>
-                <p class="ss-body2 text-secondary-ss mb-3">
-                    @Localize["VocabQuiz_OnlyMeaningful"]
-                </p>
-
-                <form @onsubmit="SubmitSentenceShortcut" @onsubmit:preventDefault>
-                    <textarea id="vocabquiz-sentence-editor"
-                              class="form-control form-control-ss mb-2"
-                              rows="5"
-                              @bind="sentenceShortcutInput"
-                              @bind:event="oninput"
-                              disabled="@isSentenceShortcutSubmitting"
-                              aria-labelledby="vocabquiz-sentence-instruction"
-                              placeholder="@GetSentenceShortcutPlaceholder()"></textarea>
-
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <span class="ss-caption1 text-secondary-ss">@Localize["VocabQuiz_SeparateMultiple"]</span>
-                        <button type="submit"
-                                class="btn btn-ss-primary"
-                                disabled="@(isSentenceShortcutSubmitting || string.IsNullOrWhiteSpace(sentenceShortcutInput))">
-                            @if (isSentenceShortcutSubmitting)
-                            {
-                                <span class="spinner-border spinner-border-sm"></span>
-                            }
-                            else
-                            {
-                                <span><i class="bi bi-send me-1"></i>@Localize[NoSentenceCouldBeGraded ? "Common_Retry" : "VocabQuiz_GradeSentences"]</span>
-                            }
-                        </button>
-                    </div>
-                </form>
+            break;
+        case Screen.PickUp:
+            <QuizPickUp Text="Text" CanGoOn="!resumeRejected" Next="@pickUpNext" OnContinue="ResumePreviousSessionAsync" />
+            break;
+        case Screen.Summary:
+            <QuizSummary Text="Text" LanguageTag="@TargetLanguageTag" NoWordsLeft="NoWordsLeft" Totals="@Text.Totals(totalTurns, roundsCompleted, correctCount)"
+                         Said="Text.Summary(RoundWords, roundsCompleted, missesComeBack)" />
+            break;
+        case Screen.Loading:
+            <div class="d-flex justify-content-center p-5">
+                <div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div>
             </div>
-
-            @if (sentenceShortcutResults.Any())
-            {
-                <div class="alert @(sentenceShortcutSuccessCount > 0 ? "alert-success" : "alert-warning") py-2">
-                    @Localize.Get("NativeVocabQuiz_SentenceResults", sentenceShortcutSuccessCount, sentenceShortcutResults.Count, currentItem.Word.TargetLanguageTerm)
+            break;
+        case Screen.Sentence:
+            <div class="practice-column practice-step" @key="@($"sentence|{TurnKey}")">
+                @ProgressView
+                <QuizSentence Text="Text" Word="@(currentItem!.Word.TargetLanguageTerm?.Trim() ?? string.Empty)" Grades="sentenceShortcutResults" IsGraded="IsSentenceGraded"
+                              IsGrading="isSentenceShortcutSubmitting" Credited="sentenceShortcutSuccessCount" Draft="@sentenceShortcutInput"
+                              DraftChanged="@(text => sentenceShortcutInput = text ?? string.Empty)" OnSubmit="SubmitSentenceShortcut"
+                              LanguageTag="@TargetLanguageTag" LanguageName="@TargetLanguageName" />
+            </div>
+            break;
+        case Screen.Facts:
+            <div class="practice-column practice-step">
+                @ProgressView
+                <div class="practice-middle">
+                    <QuizFacts Text="Text" Facts="VocabQuizWordFacts.Of(currentItem!, userMode, DueOnly)" />
                 </div>
-
-                @foreach (var result in sentenceShortcutResults)
-                {
-                    <div class="card card-ss p-3 mb-2">
-                        <div class="d-flex justify-content-between align-items-start gap-3">
-                            <div class="flex-grow-1">
-                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                    @if (result.GradeUnavailable)
-                                    {
-                                        <span class="ss-caption1 text-secondary-ss vocabquiz-sentence-ungraded">@result.UsageExplanation</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge @(result.UsageCorrect ? "bg-success" : "bg-warning text-dark")">
-                                            @(result.UsageCorrect ? Localize["VocabQuiz_CountsTowardMastery"] : Localize["VocabQuiz_NeedsAnotherTry"])
-                                        </span>
-                                        <span class="ss-caption1 text-secondary-ss">@Localize["Common_Accuracy"]: @((int)result.Accuracy)% · @Localize["Writing_Fluency"]: @((int)result.Fluency)%</span>
-                                    }
-                                </div>
-                                <p class="ss-body1 mb-1">@result.Sentence</p>
-                                @if (!result.GradeUnavailable)
-                                {
-                                    <small class="d-block text-secondary-ss"><strong>@Localize["VocabQuiz_TargetWordFeedback"]</strong> @result.UsageExplanation</small>
-                                }
-
-                                @if (!string.IsNullOrWhiteSpace(result.RecommendedSentence))
-                                {
-                                    <small class="d-block text-secondary-ss mt-1"><strong>@Localize["Common_Suggested"]</strong> @result.RecommendedSentence</small>
-                                }
-                            </div>
-
-                            @if (!result.GradeUnavailable)
-                            {
-                                <i class="bi @(result.UsageCorrect ? "bi-check-circle-fill text-success" : "bi-exclamation-circle-fill text-warning") fs-4"></i>
-                            }
-                        </div>
-
-                        @if (!string.IsNullOrWhiteSpace(result.AccuracyExplanation)
-                            || !string.IsNullOrWhiteSpace(result.FluencyExplanation)
-                            || !string.IsNullOrWhiteSpace(result.GrammarNotes))
-                        {
-                            <details class="mt-2">
-                                <summary class="ss-caption1 text-secondary-ss" style="cursor: pointer;">@Localize["Writing_ShowDetails"]</summary>
-                                <div class="mt-1">
-                                    @if (!string.IsNullOrWhiteSpace(result.AccuracyExplanation))
-                                    {
-                                        <small class="d-block text-secondary-ss"><strong>@Localize["Common_Accuracy"]:</strong> @result.AccuracyExplanation</small>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(result.FluencyExplanation))
-                                    {
-                                        <small class="d-block text-secondary-ss"><strong>@Localize["Writing_Fluency"]:</strong> @result.FluencyExplanation</small>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(result.GrammarNotes))
-                                    {
-                                        <small class="d-block text-secondary-ss"><strong>@Localize["Writing_Notes"]</strong> @result.GrammarNotes</small>
-                                    }
-                                </div>
-                            </details>
-                        }
-                    </div>
-                }
-            }
-        </div>
+            </div>
+            break;
+        case Screen.Question:
+            @* A new question is new elements: a phone's web view would keep the touch highlight on ones that stay. *@
+            <div class="practice-column practice-step" @key="TurnKey">
+                @ProgressView
+                @QuestionView
+            </div>
+            break;
+        case Screen.AllKnown:
+            <ChapterScreen Label="@Localize["Activity_VocabQuiz"]">
+                <Message><h2 class="practice-headline practice-focus" id="quiz-summary-title" tabindex="-1" data-testid="quiz-all-known">@Localize["VocabQuiz_AllVocabularyMastered"]</h2></Message>
+            </ChapterScreen>
+            break;
+        default:
+            <div class="practice-column">
+                <p class="practice-text" data-testid="quiz-empty">@Localize["VocabQuiz_NoVocab"]</p>
+            </div>
+            break;
     }
-    else
-    {
-        <div class="text-center my-4">
-            <h1 class="ss-display mb-2" style="color: var(--bs-primary);">@PromptHeading</h1>
+</div>
 
-            <div class="d-flex justify-content-center gap-3 mb-2">
-                @if (audioPromptAvailable)
-                {
-                    <button class="btn btn-outline-secondary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                            style="width: 44px; height: 44px;"
-                            title="@Localize["VocabWordEdit_PlayAudio"]"
-                            aria-label="@Localize["VocabWordEdit_PlayAudio"]"
-                            disabled="@isPlayingAudio"
-                            @onclick="PlayWordAudio">
-                        <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")"></i>
-                    </button>
-                }
-                @if (showPhotoPromptControl)
-                {
-                    <button class="btn btn-outline-secondary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                            style="width: 44px; height: 44px;"
-                            title="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
-                            aria-label="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
-                            @onclick="ToggleMnemonicImage">
-                        <i class="bi @(showMnemonicImage ? "bi-eye-slash" : "bi-image")"></i>
-                    </button>
-                }
-                <button id="quiz-info-button" class="btn btn-outline-secondary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                        style="width: 44px; height: 44px;"
-                        title="@Localize["VocabQuiz_LearningDetails"]"
-                        aria-label="@Localize["VocabQuiz_LearningDetails"]"
-                        @onclick="() => showInfoPanel = true">
-                    <i class="bi bi-info-circle"></i>
-                </button>
-                @if (ShouldShowSentenceHintButton)
-                {
-                    <button type="button"
-                            id="quiz-sentence-hint-button"
-                            class="btn btn-outline-secondary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                            style="width: 44px; height: 44px;"
-                            title="@SentenceHintToggleLabel"
-                            aria-label="@SentenceHintToggleLabel"
-                            aria-expanded="@SentenceHintAriaExpanded"
-                            aria-controls="quiz-sentence-hint-panel"
-                            aria-busy="@(IsSentenceHintWriting ? "true" : "false")"
-                            disabled="@IsSentenceHintWriting"
-                            @onclick="ToggleSentenceHintPanelAsync">
-                        @if (IsSentenceHintWriting)
-                        {
-                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        }
-                        else
-                        {
-                            <i class="bi @(sentenceHintExpanded ? "bi-chat-quote-fill" : "bi-chat-quote")" aria-hidden="true"></i>
-                        }
-                    </button>
-                }
-            </div>
-
-            @if (showMnemonicImage && !string.IsNullOrWhiteSpace(currentItem?.Word?.MnemonicImageUri))
-            {
-                <div class="mb-3">
-                    <button type="button"
-                            id="quiz-photo-thumbnail"
-                            class="btn p-0 border-0 bg-transparent"
-                            aria-label="@($"{Localize["VocabQuiz_EnlargePhoto"]}")"
-                            @ref="thumbnailButtonRef"
-                            @onclick="OpenImageFullscreen">
-                        <img src="@currentItem.Word.MnemonicImageUri"
-                             alt="@($"{Localize["VocabQuiz_PhotoHint"]}")"
-                             class="rounded shadow-sm quiz-photo-thumbnail"
-                             style="max-height: 160px; object-fit: contain; cursor: pointer;" />
-                    </button>
-                </div>
-            }
-
-            @if (showMnemonicTextHint && !string.IsNullOrWhiteSpace(currentItem?.Word?.MnemonicText))
-            {
-                <div class="alert alert-info py-2 px-3 mb-3 mx-auto" style="max-width: 560px;">
-                    <strong>@Localize["NativeVocabQuiz_Mnemonic"]:</strong> @currentItem.Word.MnemonicText
-                </div>
-            }
-
-            @if (IsSentenceHintWriting)
-            {
-                <div id="quiz-sentence-hint-panel"
-                     class="alert alert-info py-2 px-3 mb-3 mx-auto"
-                     style="max-width: 560px;"
-                     role="status">
-                    @Localize["VocabQuiz_SampleSentenceWriting"]
-                </div>
-            }
-            else if (IsSentenceHintFailed)
-            {
-                <div id="quiz-sentence-hint-panel"
-                     class="alert alert-warning py-2 px-3 mb-3 mx-auto d-flex align-items-center justify-content-between gap-3 text-start"
-                     style="max-width: 560px;"
-                     role="alert">
-                    <span>@Localize["VocabQuiz_SampleSentenceFailed"]</span>
-                    <button type="button"
-                            id="quiz-sentence-hint-retry"
-                            class="btn btn-sm btn-outline-secondary flex-shrink-0"
-                            @onclick="ToggleSentenceHintPanelAsync">
-                        @Localize["Common_Retry"]
-                    </button>
-                </div>
-            }
-            else if (sentenceHintExpanded && CurrentSentenceHints.Count > 0)
-            {
-                <section id="quiz-sentence-hint-panel"
-                         class="alert alert-info py-2 px-3 mb-3 mx-auto text-start"
-                         style="max-width: 560px;"
-                         role="region"
-                         aria-labelledby="quiz-sentence-hint-label">
-                    <strong id="quiz-sentence-hint-label" class="d-block mb-1">@($"{Localize["VocabQuiz_SampleSentencesLabel"]}")</strong>
-                    <ul class="mb-0" lang="@TargetLanguageTag">
-                        @foreach (var hint in CurrentSentenceHints)
-                        {
-                            <li data-example-sentence-id="@hint.ExampleSentenceId">@hint.TargetSentence</li>
-                        }
-                    </ul>
-                </section>
-            }
-
-            @if (showAnswer)
-            {
-                <p class="ss-title2">@correctAnswer</p>
-            }
-        </div>
-
-        @* Feedback *@
-        @if (!string.IsNullOrEmpty(feedbackMessage))
-        {
-            <div class="alert @(isCorrect ? "alert-success" : "alert-danger") text-center py-2 mb-3">
-                @feedbackMessage
-            </div>
-        }
-
-        @* Input section *@
-        @if (userMode == "MultipleChoice")
-        {
-            @* @key on wrapper forces Blazor to destroy+recreate the entire container on turn change,
-               preventing iOS WebView from carrying touch-highlight state to new buttons *@
-            @* Issue 791: with Hide answer choices on, the options are blurred, inert for picking and
-               hidden from assistive tech until Show answers (or a click on the blurred group). *@
-            var choicesHidden = ChoicesHidden;
-            <div @key="@($"mc-turn-{currentTurnInRound}")" id="quiz-choices"
-                 class="d-flex flex-column gap-2 mx-auto @(choicesHidden ? "quiz-choices-hidden" : "")"
-                 style="max-width: 500px;"
-                 @onclick="RevealChoices">
-                @for (var optionIndex = 0; optionIndex < choiceOptions.Length; optionIndex++)
-                {
-                    var optCopy = choiceOptions[optionIndex];
-                    var optionText = optCopy.Text;
-                    var optionLetter = ((char)('A' + optionIndex)).ToString();
-                    var optionLabel = Localize.Get("VocabQuiz_OptionLabel", optionLetter);
-                    var optionId = $"quiz-option-{(char)('a' + optionIndex)}";
-                    var bgClass = "";
-                    var borderStyle = "";
-
-                    if (showAnswer)
-                    {
-                        if (string.Equals(optionText, correctAnswer, StringComparison.OrdinalIgnoreCase))
-                        {
-                            bgClass = "bg-success text-white";
-                            borderStyle = "border-color: var(--bs-success) !important;";
-                        }
-                        else if (string.Equals(optionText, userGuess, StringComparison.OrdinalIgnoreCase))
-                        {
-                            bgClass = "bg-danger text-white";
-                            borderStyle = "border-color: var(--bs-danger) !important;";
-                        }
-                    }
-                    else if (string.Equals(optionText, userGuess, StringComparison.OrdinalIgnoreCase))
-                    {
-                        borderStyle = "border-color: var(--bs-primary) !important;";
-                        bgClass = "bg-opacity-10";
-                    }
-
-                    @if (ShowAudioChoiceControls)
-                    {
-                        <div class="d-flex align-items-stretch gap-2">
-                            <button type="button"
-                                    class="btn btn-outline-secondary px-3"
-                                    title="@Localize.Get("NativeVocabQuiz_PlayChoice", optionLetter)"
-                                    aria-label="@Localize.Get("NativeVocabQuiz_PlayChoice", optionLetter)"
-                                    disabled="@(isPlayingAudio || choicesHidden)"
-                                    aria-hidden="@(choicesHidden ? "true" : null)"
-                                    tabindex="@(choicesHidden ? "-1" : null)"
-                                    @onclick:stopPropagation="@(!choicesHidden)"
-                                    @onclick="() => PlayChoiceAudio(optCopy)">
-                                <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")"></i>
-                            </button>
-
-                            <button class="btn btn-outline-secondary quiz-choice-btn py-3 ss-title3 flex-grow-1 @bgClass"
-                                    id="@optionId"
-                                    style="@borderStyle"
-                                    title="@Localize.Get("NativeVocabQuiz_ChooseChoice", optionLetter)"
-                                    aria-label="@Localize.Get("NativeVocabQuiz_ChooseChoice", optionLetter)"
-                                    aria-hidden="@(choicesHidden ? "true" : null)"
-                                    tabindex="@(choicesHidden ? "-1" : null)"
-                                    disabled="@(showAnswer || choicesHidden)"
-                                    @onclick:stopPropagation="@(!choicesHidden)"
-                                    @onclick="() => SelectMultipleChoice(optionText)">
-                                @optionLabel
-                            </button>
-                        </div>
-                    }
-                    else
-                    {
-                        <button class="btn btn-outline-secondary quiz-choice-btn py-3 ss-title3 @bgClass"
-                                id="@optionId"
-                                style="@borderStyle"
-                                aria-hidden="@(choicesHidden ? "true" : null)"
-                                tabindex="@(choicesHidden ? "-1" : null)"
-                                disabled="@(showAnswer || choicesHidden)"
-                                @onclick:stopPropagation="@(!choicesHidden)"
-                                @onclick="() => SelectMultipleChoice(optionText)">
-                            @optionText
-                        </button>
-                    }
-                }
-            </div>
-            @if (choicesHidden)
-            {
-                <div class="text-center mt-3">
-                    <button type="button" id="quiz-show-choices" class="btn btn-ss-secondary px-4"
-                            @onclick="RevealChoices" @onclick:stopPropagation="true">
-                        <i class="bi bi-eye me-1" aria-hidden="true"></i>@Localize["NativeVocabQuiz_ShowChoices"]
-                    </button>
-                </div>
-            }
-        }
-        else
-        {
-            <form @onsubmit="SubmitTextInput" @onsubmit:preventDefault class="mx-auto" style="max-width: 500px;">
-                @* #261: the field's hint is its only instruction; with no label above it, the same
-                   words are its accessible name. *@
-                <input id="quiz-text-input" type="text" class="form-control form-control-ss form-control-lg"
-                       @bind="userInput"
-                       @bind:event="oninput"
-                       disabled="@(showAnswer && !requireCorrectTyping)"
-                       aria-label='@(requireCorrectTyping ? Localize["VocabQuiz_TypeCorrect"] : Localize["VocabQuiz_TypeAnswer"])'
-                       placeholder='@(requireCorrectTyping ? Localize["VocabQuiz_TypeCorrect"] : Localize["VocabQuiz_TypeAnswer"])' />
-                @* #192 — explicit Submit button for text-entry mode (mirrors Enter key). Hidden once feedback is shown
-                   in non-correction mode; in requireCorrectTyping mode it still drives the submit handler. *@
-                @if (!showAnswer || requireCorrectTyping)
-                {
-                    <div class="text-center mt-3">
-                        <button type="submit" class="btn btn-ss-primary px-5" disabled="@(string.IsNullOrWhiteSpace(userInput))">
-                            @Localize["VocabQuiz_SubmitAnswer"] <i class="bi bi-check2 ms-1"></i>
-                        </button>
-                    </div>
-                }
-            </form>
-        }
-
-        @* Next / Override buttons *@
-        @if (showAnswer && !requireCorrectTyping)
-        {
-            <div class="text-center mt-4">
-                <button class="btn btn-ss-primary px-5" @onclick="NextItem">@Localize["VocabQuiz_Next"] <i class="bi bi-chevron-right ms-1"></i></button>
-            </div>
-        }
-        else if (showAnswer && requireCorrectTyping)
-        {
-            <div class="text-center mt-3">
-                <button class="btn btn-outline-success btn-sm" @onclick="OverrideAsCorrect">
-                    <i class="bi bi-check2 me-1"></i>@Localize["VocabQuiz_IWasCorrect"]
-                </button>
-            </div>
-        }
-    }
-}
-else
+@if (Buttons is { } buttons)
 {
-    <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss">@Localize["VocabQuiz_NoVocab"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+    <div class="activity-footer">
+        <div class="practice-column practice-buttons">@buttons</div>
     </div>
-}
-</div> @* end activity-content *@
-
-@if (currentItem != null && !showSessionSummary && !isSentenceShortcutMode)
-{
-    <div class="activity-footer d-flex justify-content-between align-items-center">
-        <span id="quiz-progress" class="ss-body1 text-secondary-ss">@RoundTurnNumber / @RoundTurnTotal</span>
-        <span id="quiz-correct-count" class="badge bg-success rounded-pill px-3"><i class="bi bi-check-lg me-1"></i>@string.Format(Localize["VocabQuiz_CorrectCount"], correctCount)</span>
-    </div>
-}
-
-@* Word info diagnostic panel *@
-@if (showInfoPanel && currentItem != null)
-{
-    <div id="quiz-info-panel" class="offcanvas offcanvas-bottom show" tabindex="-1"
-         style="height: auto; max-height: 70vh; border-radius: var(--bs-border-radius-xl) var(--bs-border-radius-xl) 0 0; z-index: 1050;">
-        <div class="offcanvas-header pb-1 border-bottom">
-            <h5 class="ss-title3 mb-0"><i class="bi bi-info-circle me-2"></i>@Localize["VocabQuiz_LearningDetails"]</h5>
-            <button type="button" class="btn-close" aria-label="@Localize["Common_Close"]" @onclick="() => showInfoPanel = false"></button>
-        </div>
-        <div class="offcanvas-body pt-2" style="overflow-y: auto;">
-            @{
-                var p = currentItem.Progress;
-                var status = VocabularyKnownRule.Status(p, learningMode);
-                var statusBadge = status switch
-                {
-                    LearningStatus.Known => "bg-success",
-                    LearningStatus.Learning => "bg-warning text-dark",
-                    _ => "bg-secondary"
-                };
-                var whyModeKey = WhyModeKey(currentItem);
-            }
-            @* #194 anti-cheat: Do NOT render TargetLanguageTerm or NativeLanguageTerm here —
-               this panel is opened mid-quiz and showing either side leaks the answer.
-               Only stats, status, and metadata may appear in the Learning Details panel. *@
-            <div class="mb-3">
-                <span class="badge @statusBadge">@Localize[StatusKey(status)]</span>
-            </div>
-
-            @* #189: Render only the streak-based truth fields. Legacy/obsolete metadata
-               (IsKnown, IsUserDeclared, VerificationState, ProductionAttempts, RecognitionAttempts)
-               is intentionally NOT shown — those readouts misled users about quiz state.
-               Schema fields remain on VocabularyProgress for backward compat.
-               Labels match the native Learning Details (QuizLearningDetailsView). *@
-            <div class="row g-2 mb-3">
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_TotalAttempts"]</small>
-                    <span class="ss-body2 fw-bold">@(p?.TotalAttempts ?? 0)</span>
-                </div>
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_CorrectAttempts"]</small>
-                    <span class="ss-body2 fw-bold">@(p?.CorrectAttempts ?? 0)</span>
-                </div>
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["Accuracy"]</small>
-                    <span class="ss-body2 fw-bold">@((p?.Accuracy ?? 0f).ToString("P0", Localize.Culture))</span>
-                </div>
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_CurrentStreak"]</small>
-                    <span class="ss-body2 fw-bold">@((p?.CurrentStreak ?? 0f).ToString("F1", Localize.Culture))</span>
-                </div>
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_ProductionInStreak"]</small>
-                    <span class="ss-body2 fw-bold">@(p?.ProductionInStreak ?? 0) / 2</span>
-                </div>
-                <div class="col-4">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_EffectiveStreak"]</small>
-                    <span class="ss-body2 fw-bold">@((p?.EffectiveStreak ?? 0f).ToString("F1", Localize.Culture))</span>
-                </div>
-                <div class="col-12">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_MasteryScore"]</small>
-                    <span class="ss-body2 fw-bold">@((p?.MasteryScore ?? 0f).ToString("P0", Localize.Culture))</span>
-                </div>
-            </div>
-
-            <hr class="border-secondary my-2" />
-            <h6 class="ss-caption1 text-secondary-ss mb-2">@Localize["NativeVocabQuiz_Details_SrsSchedule"]</h6>
-            <div class="row g-2 mb-3">
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["VocabWordEdit_NextReviewLabel"]</small>
-                    <span class="ss-body2 fw-bold">@(p?.NextReviewDate?.ToLocalTime().ToString("d", Localize.Culture) ?? Localize["NotScheduled"])</span>
-                </div>
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_ReviewInterval"]</small>
-                    <span class="ss-body2 fw-bold">@Localize.Get("NativeVocabQuiz_Details_Days", p?.ReviewInterval ?? 1)</span>
-                </div>
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_EaseFactor"]</small>
-                    <span class="ss-body2 fw-bold">@((p?.EaseFactor ?? 2.5f).ToString("F2", Localize.Culture))</span>
-                </div>
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_IsDueForReview"]</small>
-                    <span class="ss-body2 fw-bold @(p?.IsDueForReview == true ? "text-warning" : "")">@Localize[p?.IsDueForReview == true ? "Yes" : "No"]</span>
-                </div>
-            </div>
-
-            <hr class="border-secondary my-2" />
-            <h6 class="ss-caption1 text-secondary-ss mb-2">@Localize["NativeVocabQuiz_Details_QuizContext"]</h6>
-            <div class="row g-2">
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_QuizMode"]</small>
-                    <span class="ss-body2 fw-bold">@Localize[userMode == "Text" ? "NativeVocabQuiz_Details_TextMode" : "NativeVocabQuiz_Details_MultipleChoiceMode"]</span>
-                </div>
-                <div class="col-6">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_DueOnly"]</small>
-                    <span class="ss-body2 fw-bold">@Localize[DueOnly ? "Yes" : "No"]</span>
-                </div>
-                <div class="col-12">
-                    <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_WhyMode"]</small>
-                    <span class="ss-body2 fw-bold">@Localize[whyModeKey]</span>
-                </div>
-                @if (whyModeKey == "NativeVocabQuiz_ModeFocusRecognition")
-                {
-                    <div class="col-12">
-                        <small class="text-secondary-ss d-block">@Localize["NativeVocabQuiz_Details_RecognitionDemonstrations"]</small>
-                        <span class="ss-body2 fw-bold">@Math.Clamp(currentItem.Progress?.QuizRecognitionDemonstrations ?? 0, 0, 3)/3</span>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-    <div class="offcanvas-backdrop fade show" style="z-index: 1049;" @onclick="() => showInfoPanel = false"></div>
 }
 
 </div> @* end activity-page-wrapper *@
@@ -761,14 +199,445 @@ else
     [Inject] private SentenceStudio.Data.Stores.IExampleSentenceStore ExampleSentenceRepo { get; set; } = default!;
     [Inject] private VocabularyExampleGenerationService ExampleGeneration { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
-    [Inject] private SentenceStudio.Services.LanguageSegmentation.LanguageSegmenterFactory LanguageSegmenters { get; set; } = default!;
 
     private const int BatchSize = VocabQuizSourcePolicy.BatchSize;
     private const int ActiveWordCount = 10;
     private const int TurnsPerRound = 10;
 
+    // ---- What is on screen ----
+
+    private enum Screen { Empty, AllKnown, Refused, PickUp, Summary, Loading, Sentence, Facts, Question }
+
+    private Screen Showing => !string.IsNullOrEmpty(launchError) ? Screen.Refused
+        : showResumePrompt ? Screen.PickUp
+        : showSessionSummary ? Screen.Summary
+        : isBusy ? Screen.Loading
+        : currentItem is null ? allKnown ? Screen.AllKnown : Screen.Empty
+        : isSentenceShortcutMode ? Screen.Sentence
+        : showInfoPanel ? Screen.Facts : Screen.Question;
+
+    private bool HasOpenQuestion => Showing == Screen.Question && !showAnswer;
+
+    private VocabQuizText? text;
+    private VocabQuizText Text => text ??= new(key => Localize[key]);
+
+    /// <summary>The word is asked for, and its meaning is given; otherwise the other way round.</summary>
+    private bool AsksWord => promptUsesNativeLanguage;
+
+    private bool IsTyped => userMode == "Text";
+
+    private string TurnKey => $"{roundsCompleted}|{RoundTurnNumber}";
+
+    private string TargetLanguageName => Localize.LanguageName(currentItem?.Word?.Language ?? targetLanguage);
+    private string AnswerLanguageName => AsksWord ? TargetLanguageName : Localize.LanguageName(nativeLanguage);
+
+    // The question is part of the round until it is answered; a sentence with its word does not change that.
+    private RenderFragment ProgressView => @<QuizProgress Line="@Text.Progress(RoundTurnNumber, RoundTurnTotal)"
+        Marks="VocabQuizRound.Marks(sessionItems, roundWordOrder.Skip(currentTurnInRound).ToList(), showAnswer)" />;
+
+    private string Instruction => Text.Question(ShowsWrittenPrompt ? VocabQuizCue.Read : showPhotoPromptControl ? VocabQuizCue.Look : VocabQuizCue.Listen,
+        AsksWord, IsTyped, AnswerLanguageName);
+
+    /// <summary>What the answer came to; null before there is one.</summary>
+    private VocabQuizVerdict? Verdict
+    {
+        get
+        {
+            if (!showAnswer || currentItem is null)
+                return null;
+            var chosen = isCorrect || IsTyped ? null : choiceOptions.FirstOrDefault(option => IsAnswer(option, userGuess));
+            var other = chosen is null ? null : AsksWord ? chosen.Word.NativeLanguageTerm : chosen.Word.TargetLanguageTerm;
+            return Text.Verdict(currentItem.Word.TargetLanguageTerm ?? string.Empty, currentItem.Word.NativeLanguageTerm ?? string.Empty, AsksWord, isCorrect, overridden, other,
+                overridden ? null : completeForm,
+                isCorrect && sentenceHintsByWordId.TryGetValue(currentItem.Word.Id, out var examples) && examples.Count > 0 ? examples[0].TargetSentence : null);
+        }
+    }
+
+    private static bool IsAnswer(QuizChoiceOption option, string answer) => string.Equals(option.Text.Trim(), answer.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Right or wrong, what was answered and what is correct, for a screen reader.</summary>
+    private string Announcement
+    {
+        get
+        {
+            if (Showing == Screen.Sentence && IsSentenceGraded)
+            {
+                var said = sentenceShortcutResults.Select(grade => Text.Sentence(grade, currentItem!.Word.TargetLanguageTerm ?? string.Empty)).ToArray();
+                return string.Join(' ', said.Select(sentence => $"{sentence.Title}. {sentence.Counts} {sentence.Why}"));
+            }
+            if (Showing != Screen.Question || Verdict is not { } verdict)
+                return string.Empty;
+            if (verdict.IsRight || !IsTyped)
+                return $"{verdict.Title}. {(verdict.IsRight ? null : $"{verdict.Caption} {verdict.Detail}")}".Trim();
+            return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", userGuess)} {Text.Answers.Format("DailyReview_CorrectAnswerSpoken", correctAnswer.Trim())} {TypedDifference}".Trim();
+        }
+    }
+
+    private string? TypedDifference => AsksWord && IsTyped && showAnswer && !isCorrect
+        ? Text.Answers.Difference(AnswerComparison.Of(userGuess, correctAnswer)) : null;
+
+    private RenderFragment QuestionView => __builder =>
+    {
+        var verdict = Verdict;
+        // A typed question has its word or meaning first and what to do under it. A missed one keeps that: what is
+        // wrong with the answer stands under the answer.
+        @if (verdict is not null && (verdict.IsRight || !IsTyped))
+        {
+            <h2 class="practice-instruction practice-focus @(verdict.IsRight ? "text-success" : null)" id="quiz-instruction" tabindex="-1" data-testid="quiz-verdict">@verdict.Title</h2>
+        }
+        else if (!IsTyped)
+        {
+            <h2 class="practice-instruction practice-focus" id="quiz-instruction" tabindex="-1" data-testid="quiz-instruction">@Instruction</h2>
+        }
+        @AskedView
+        <div class="practice-middle" data-testid="quiz-answer-area">
+            @if (IsTyped)
+            {
+                <QuizTyped Text="Text" AsksWord="AsksWord" IsRight="@(showAnswer && isCorrect)" IsMissed="@(showAnswer && !isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
+                           Answered="@userGuess" Correct="@correctAnswer" Draft="@userInput" DraftChanged="@(text => userInput = text ?? string.Empty)" OnSubmit="SubmitTextInput"
+                           LanguageTag="@(AsksWord ? TargetLanguageTag : null)" LanguageName="@AnswerLanguageName" />
+            }
+            else
+            {
+                <AnswerChoices Text="Text.Answers" Lines="true" Id="quiz-choices" TestId="quiz-choice" OptionId="@(index => $"quiz-option-{(char)('a' + index)}")"
+                               LabelledBy="quiz-instruction" LanguageTag="@TargetLanguageTag" AsksWord="AsksWord" IsAnswered="showAnswer" Hidden="ChoicesHidden"
+                               OnReveal="RevealChoices" OnChoose="@(index => SelectMultipleChoice(choiceOptions[index].Text))" Choices="AnswerChoiceRows"
+                               Lead="@(ShowAudioChoiceControls ? ChoiceAudioButton : null)" Covered="@(ShowAudioChoiceControls ? CoveredChoice : null)" />
+            }
+        </div>
+        @if (verdict is not null)
+        {
+            <QuizExplained Text="Text" Verdict="verdict" Difference="@TypedDifference" MustRetype="requireCorrectTyping" LanguageTag="@TargetLanguageTag"
+                           Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
+        }
+    };
+
+    private AnswerChoice[] AnswerChoiceRows =>
+    [
+        .. choiceOptions.Select(option => new AnswerChoice(option.Word.TargetLanguageTerm?.Trim(), option.Word.NativeLanguageTerm?.Trim(),
+            IsAnswer(option, correctAnswer), IsAnswer(option, userGuess))),
+    ];
+
+    private static string ChoiceLetter(int index) => ((char)('A' + index)).ToString();
+
+    private (string Text, string Label) CoveredChoice(int index) =>
+        (Localize.Get("VocabQuiz_OptionLabel", ChoiceLetter(index)), Localize.Get("NativeVocabQuiz_ChooseChoice", ChoiceLetter(index)));
+
+    private RenderFragment ChoiceAudioButton(int index) => @<button type="button" class="practice-circle"
+            title="@Localize.Get("NativeVocabQuiz_PlayChoice", ChoiceLetter(index))"
+            aria-label="@Localize.Get("NativeVocabQuiz_PlayChoice", ChoiceLetter(index))"
+            disabled="@(isPlayingAudio || ChoicesHidden)"
+            aria-hidden="@(ChoicesHidden ? "true" : null)"
+            tabindex="@(ChoicesHidden ? "-1" : null)"
+            @onclick:stopPropagation="@(!ChoicesHidden)"
+            @onclick="() => PlayChoiceAudio(choiceOptions[index])">
+        <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")" aria-hidden="true"></i>
+    </button>;
+
+    // ---- What is asked ----
+
+    private bool ShowsPhoto => showMnemonicImage && HasPromptImage;
+
+    /// <summary>The sound is the question: playing it again takes the place of the word.</summary>
+    private bool IsListening => !ShowsWrittenPrompt && !showPhotoPromptControl && audioPromptAvailable;
+
+    private RenderFragment AskedView => __builder =>
+    {
+        // Few buttons stand beside the word, so the height is left to the answer.
+        var tools = (audioPromptAvailable && !IsListening ? 1 : 0) + (showPhotoPromptControl ? 1 : 0) + (HasSentenceHintButton ? 1 : 0) + 1;
+        <div class="quiz-asked @(tools < 3 && !IsListening ? "quiz-asked-beside" : null)">
+            <div class="practice-asked-lines" id="quiz-prompt">
+                @if (ShowsPhoto)
+                {
+                    <button type="button"
+                            id="quiz-photo-thumbnail"
+                            class="btn p-0 border-0 bg-transparent align-self-start"
+                            aria-label="@($"{Localize["VocabQuiz_EnlargePhoto"]}")"
+                            @ref="thumbnailButtonRef"
+                            @onclick="OpenImageFullscreen">
+                        <img src="@currentItem!.Word.MnemonicImageUri"
+                             alt="@($"{Localize["VocabQuiz_PhotoHint"]}")"
+                             class="quiz-photo-thumbnail" />
+                    </button>
+                }
+                @if (ShowsWrittenPrompt && !AsksWord)
+                {
+                    <WordSquares CssClass="word-squares-prompt" Word="@questionText.Trim()" Language="@TargetLanguageTag" TestId="quiz-prompt" />
+                }
+                else if (ShowsWrittenPrompt)
+                {
+                    <div class="practice-prompt" data-testid="quiz-prompt">@questionText.Trim()</div>
+                }
+                else if (IsListening)
+                {
+                    <div class="quiz-listen">
+                        <button type="button" id="quiz-play-prompt" class="practice-circle quiz-listen-button" data-testid="quiz-play-prompt" aria-label="@Text["VocabQuiz_PlayAgain"]"
+                                disabled="@isPlayingAudio" @onclick="PlayWordAudio">
+                            <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                        </button>
+                        <div class="practice-text fw-semibold" aria-hidden="true">@Text["VocabQuiz_PlayAgain"]</div>
+                    </div>
+                }
+                @if (IsTyped && !showAnswer)
+                {
+                    <h2 class="practice-question" id="quiz-instruction" data-testid="quiz-instruction">@Instruction</h2>
+                }
+            </div>
+            <div class="quiz-tools">
+                @if (audioPromptAvailable && !IsListening)
+                {
+                    <button type="button" id="quiz-play-prompt" class="practice-circle" data-testid="quiz-play-prompt"
+                            title="@Localize["VocabWordEdit_PlayAudio"]"
+                            aria-label="@Localize["VocabWordEdit_PlayAudio"]"
+                            disabled="@isPlayingAudio"
+                            @onclick="PlayWordAudio">
+                        <i class="bi @(isPlayingAudio ? "bi-volume-up-fill" : "bi-volume-up")" aria-hidden="true"></i>
+                    </button>
+                }
+                @if (HasSentenceHintButton)
+                {
+                    <button type="button"
+                            id="quiz-sentence-hint-button"
+                            class="practice-circle"
+                            title="@SentenceHintToggleLabel"
+                            aria-label="@SentenceHintToggleLabel"
+                            aria-expanded="@SentenceHintAriaExpanded"
+                            aria-controls="quiz-sentence-hint-panel"
+                            aria-busy="@(IsSentenceHintWriting ? "true" : "false")"
+                            disabled="@IsSentenceHintWriting"
+                            @onclick="ToggleSentenceHintPanelAsync">
+                        @if (IsSentenceHintWriting)
+                        {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="bi @(sentenceHintExpanded ? "bi-chat-quote-fill" : "bi-chat-quote")" aria-hidden="true"></i>
+                        }
+                    </button>
+                }
+                @if (showPhotoPromptControl)
+                {
+                    <button type="button" id="quiz-photo-toggle" class="practice-circle"
+                            title="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
+                            aria-label="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
+                            @onclick="ToggleMnemonicImage">
+                        <i class="bi @(showMnemonicImage ? "bi-eye-slash" : "bi-image")" aria-hidden="true"></i>
+                    </button>
+                }
+                <button type="button" id="quiz-info-button" class="practice-circle" data-testid="quiz-info-button"
+                        title="@Localize["VocabQuiz_HowWell"]"
+                        aria-label="@Localize["VocabQuiz_HowWell"]"
+                        @onclick="OpenFacts">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        @SentenceHintView
+    };
+
+    // A sample sentence helps with the question; the answer shows its own.
+    private bool HasSentenceHintButton => ShouldShowSentenceHintButton && !showAnswer;
+
+    private RenderFragment SentenceHintView => __builder =>
+    {
+        if (showAnswer)
+            return;
+        @if (IsSentenceHintWriting)
+        {
+            <div id="quiz-sentence-hint-panel" class="practice-label" role="status">@Localize["VocabQuiz_SampleSentenceWriting"]</div>
+        }
+        else if (IsSentenceHintFailed)
+        {
+            <div id="quiz-sentence-hint-panel"
+                 class="alert alert-warning py-2 px-3 mb-0 d-flex align-items-center justify-content-between gap-3"
+                 role="alert">
+                <span>@Localize["VocabQuiz_SampleSentenceFailed"]</span>
+                <button type="button"
+                        id="quiz-sentence-hint-retry"
+                        class="btn btn-sm btn-ss-secondary flex-shrink-0"
+                        @onclick="ToggleSentenceHintPanelAsync">
+                    @Localize["Common_Retry"]
+                </button>
+            </div>
+        }
+        else if (sentenceHintExpanded && CurrentSentenceHints.Count > 0)
+        {
+            <section id="quiz-sentence-hint-panel" aria-labelledby="quiz-sentence-hint-label">
+                <div id="quiz-sentence-hint-label" class="practice-label">@($"{Localize["VocabQuiz_SampleSentencesLabel"]}")</div>
+                <ul class="list-unstyled practice-text mb-0" lang="@TargetLanguageTag">
+                    @foreach (var hint in CurrentSentenceHints)
+                    {
+                        <li data-example-sentence-id="@hint.ExampleSentenceId">@hint.TargetSentence</li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    // ---- The buttons under it ----
+
+    private RenderFragment? Buttons => Showing switch
+    {
+        Screen.Refused => @<button type="button" class="btn btn-ss-primary" @onclick="GoBack">@Localize["Common_Done"]</button>,
+        Screen.PickUp => @<button type="button" id="quiz-start-fresh" class="btn @(resumeRejected ? "btn-ss-primary" : "btn-ss-secondary")" data-testid="quiz-start-fresh"
+            @onclick="StartFreshSessionAsync">@Localize["VocabQuiz_StartFresh"]</button>,
+        // With no word left there is no round to go on to, and finishing says that the quiz is complete.
+        Screen.Summary when NoWordsLeft => @<button type="button" id="quiz-finish" class="btn btn-ss-primary" data-testid="quiz-finish" @onclick="SetupNewRound">@Text["VocabQuiz_FinishQuiz"]</button>,
+        Screen.Summary => @<text>
+            <button type="button" id="quiz-finish" class="btn btn-ss-secondary" data-testid="quiz-finish" @onclick="GoBack">@Text["VocabQuiz_FinishQuiz"]</button>
+            <button type="button" id="quiz-next-round" class="btn btn-ss-primary" data-testid="quiz-next-round" @onclick="SetupNewRound">@Text["VocabQuiz_NextRound"]</button>
+        </text>,
+        Screen.AllKnown => @<button type="button" id="quiz-finish" class="btn btn-ss-primary" data-testid="quiz-finish" @onclick="GoBack">@Text["VocabQuiz_FinishQuiz"]</button>,
+        Screen.Empty => @<button type="button" class="btn btn-ss-primary" @onclick="GoBack">@Localize["Common_GoBack"]</button>,
+        Screen.Facts => @<button type="button" id="quiz-info-back" class="btn btn-ss-primary" data-testid="quiz-info-back" @onclick="() => showInfoPanel = false">@Text["VocabQuiz_BackToQuestion"]</button>,
+        Screen.Sentence => SentenceButtons,
+        Screen.Question => QuestionButtons,
+        _ => null,
+    };
+
+    private RenderFragment SentenceButtons => __builder =>
+    {
+        if (IsSentenceGraded)
+        {
+            <button type="button" id="vocabquiz-sentence-continue" class="btn btn-ss-primary" data-testid="vocabquiz-sentence-continue"
+                    @onclick="ContinueAfterSentenceShortcut">@Text["VocabQuiz_BackToQuiz"]</button>
+            return;
+        }
+        // Until a sentence is graded the word is unanswered: Cancel goes back to its question.
+        <button type="button" id="vocabquiz-sentence-cancel" class="btn btn-ss-secondary" data-testid="vocabquiz-sentence-cancel" disabled="@isSentenceShortcutSubmitting"
+                @onclick="CancelSentenceShortcut">@Localize["Common_Cancel"]</button>
+        @CheckButton("vocabquiz-sentence-form", "vocabquiz-sentence-check", sentenceShortcutInput, isSentenceShortcutSubmitting,
+            Localize[isSentenceShortcutSubmitting ? "DailyReview_Grading" : NoSentenceCouldBeGraded ? "Common_Retry" : "DailyReview_Check"])
+    };
+
+    private RenderFragment? QuestionButtons
+    {
+        get
+        {
+            if (requireCorrectTyping)
+                return @<text>
+                    <button type="button" id="quiz-override" class="btn btn-ss-secondary" data-testid="quiz-override" @onclick="OverrideAsCorrect">@Localize["VocabQuiz_IWasCorrect"]</button>
+                    @CheckButton("quiz-text-form", "quiz-check", userInput, false, Localize["DailyReview_Check"])
+                </text>;
+            if (showAnswer)
+                return @<button type="button" id="quiz-next" class="btn btn-ss-primary @(isCountingDown ? "quiz-next-filling" : null)" data-testid="quiz-next" @ref="nextButtonRef"
+                    style="@(isCountingDown ? $"--fill-time: {QuizPrefs.AutoAdvanceDuration}ms" : null)" @onclick="NextItem">@Localize["VocabQuiz_Next"]</button>;
+            if (IsTyped)
+                return CheckButton("quiz-text-form", "quiz-check", userInput, false, Localize["DailyReview_Check"]);
+            return ChoicesHidden ? @<button type="button" id="quiz-show-choices" class="btn btn-ss-primary" data-testid="quiz-show-choices"
+                @onclick="RevealChoices">@Localize["NativeVocabQuiz_ShowChoices"]</button> : null;
+        }
+    }
+
+    // Only marked as off while the field is empty: a form with a disabled submit button ignores Enter, and on
+    // the web the button would come on a moment after a one-syllable answer. It does not take the focus when
+    // pressed, so a phone's keyboard stays up for the next try.
+    private static RenderFragment CheckButton(string form, string id, string draft, bool isBusy, string title) =>
+        @<button type="submit" form="@form" id="@id" class="btn btn-ss-primary @(string.IsNullOrWhiteSpace(draft) ? "disabled" : "")" data-testid="@id"
+                 aria-disabled="@(string.IsNullOrWhiteSpace(draft) ? "true" : null)" disabled="@isBusy" @onmousedown:preventDefault="true">
+            @if (isBusy)
+            {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            }
+            @title
+        </button>;
+
+    private void OpenFacts()
+    {
+        // The question waits while its word is looked at.
+        StopCountdown();
+        showInfoPanel = true;
+    }
+
+    // ---- The end of a round ----
+
+    private bool missesComeBack;
+
+    // There was nothing to ask, because the learner knows every word already.
+    private bool allKnown;
+
+    /// <summary>Every word of the quiz is done, so there is no other round.</summary>
+    private bool NoWordsLeft => batchPool.All(item => item.ReadyToRotateOut);
+
+    // A word that is no longer in the pool has left the quiz, also when it did in another app.
+    private IReadOnlyCollection<VocabQuizRoundWord> RoundWords =>
+        [.. sessionItems.Select(item => VocabQuizRound.Word(item) is var word && batchPool.Contains(item) ? word : word with { Done = true })];
+
+    /// <summary>
+    /// Daily Review takes the misses of the last day whose plan had a finished step. Finishing a quiz from
+    /// the plan finishes one.
+    /// </summary>
+    private async Task FindWhetherMissesComeBackAsync()
+    {
+        missesComeBack = !string.IsNullOrWhiteSpace(PlanItemId);
+        if (missesComeBack)
+            return;
+        try
+        {
+            var plan = await PlanProgressService.GetCachedPlanAsync();
+            missesComeBack = !string.IsNullOrEmpty(GetActiveUserId()) && plan?.Items.Any(item => item.IsCompleted) == true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Today's plan could not be read for the quiz summary.");
+        }
+    }
+
+    private async Task ShowSummaryAsync()
+    {
+        roundsCompleted++;
+        showSessionSummary = true;
+        StudyTime.RoundOver(PlanItemId);
+        // The last clip never plays over the summary. The summary is set first, so a Play tap
+        // handled while the clip is being stopped is refused.
+        await EndPromptAudioAsync();
+        await FindWhetherMissesComeBackAsync();
+    }
+
+    // ---- Where the focus goes ----
+
+    private ElementReference nextButtonRef;
+    private string? focusedFor;
+
+    // An answered question moves on to its button, and any other new screen to what it says. A field takes the
+    // keyboard by itself (TypingLine).
+    private async Task FocusAsync(bool isTaken)
+    {
+        var (key, target) = Showing switch
+        {
+            Screen.PickUp => ("pick-up", "quiz-pick-up-title"),
+            Screen.Summary or Screen.AllKnown => ($"summary|{roundsCompleted}", "quiz-summary-title"),
+            Screen.Facts => ($"{TurnKey}|facts", "quiz-info-title"),
+            Screen.Sentence => IsSentenceGraded ? ($"{TurnKey}|sentence", "vocabquiz-sentence-title") : ($"{TurnKey}|writes", null),
+            Screen.Question when showAnswer && !requireCorrectTyping => ($"{TurnKey}|next", "quiz-next"),
+            Screen.Question => ($"{TurnKey}|asked", IsTyped ? null : "quiz-instruction"),
+            _ => (null, (string?)null),
+        };
+        if (key == focusedFor)
+            return;
+        focusedFor = key;
+        if (target is null || isTaken)
+            return;
+        try
+        {
+            if (target == "quiz-next")
+            {
+                await nextButtonRef.FocusAsync(preventScroll: true);
+                return;
+            }
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            await module.InvokeVoidAsync("focusElement", target);
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, or it was already on the next question.
+        }
+    }
+
     // State
-    private bool isBusy;
+    // Loading from the start: until the words are read there is nothing to say about them.
+    private bool isBusy = true;
     private bool showAnswer;
     // Issue 791: set by Show answers; cleared each turn so the next question hides its options again.
     private bool choicesRevealed;
@@ -826,7 +695,6 @@ else
     private bool showMnemonicImage;
     private bool promptUsesNativeLanguage;
     private bool showTextPrompt = true;
-    private bool showAudioPromptControl = true;
     private bool showPhotoPromptControl;
     private bool showMnemonicTextHint;
     private bool audioPromptAvailable = true;
@@ -834,6 +702,7 @@ else
     private bool showInfoPanel;
     private bool showResumePrompt;
     private bool resumeRejected;
+    private string? pickUpNext;
     private bool showTextWithPhoto;
     private bool isSavingTextToggle;
     private bool sentenceHintExpanded;
@@ -865,10 +734,13 @@ else
     private string userInput = "";
     private string userGuess = "";
     private string userMode = "MultipleChoice";
-    private string promptTitle = "";
     private string questionText = "";
     private string correctAnswer = "";
-    private string feedbackMessage = "";
+    // The whole answer, when what was typed is only as good as right.
+    private string? completeForm;
+    private bool overridden;
+    // Next fills while it counts down to going on by itself.
+    private bool isCountingDown;
     private QuizChoiceOption[] choiceOptions = Array.Empty<QuizChoiceOption>();
 
     private List<VocabularyQuizItem> batchPool = new();
@@ -920,34 +792,18 @@ else
     private bool isSentenceShortcutSubmitting;
     private string sentenceShortcutInput = "";
     private int sentenceShortcutSuccessCount;
-    private List<SentenceShortcutResult> sentenceShortcutResults = new();
+    private List<VocabQuizSentenceGrade> sentenceShortcutResults = new();
 
     private readonly Random random = new();
     private System.Diagnostics.Stopwatch responseTimer = new();
     private VocabularyAttempt? pendingAttempt;
 
-    private sealed record QuizChoiceOption(string Text, string AudioText, string AudioLanguage);
-    private sealed record SentenceShortcutResult(
-        string Sentence,
-        bool UsageCorrect,
-        string UsageExplanation,
-        double Accuracy,
-        double Fluency,
-        string AccuracyExplanation,
-        string FluencyExplanation,
-        string RecommendedSentence,
-        string GrammarNotes)
-    {
-        /// <summary>
-        /// The grading call failed (no network, the service down), so the sentence has no grade.
-        /// Not set for a graded sentence whose target word could not be confirmed.
-        /// </summary>
-        public bool GradeUnavailable { get; init; }
-    }
-
+    private sealed record QuizChoiceOption(VocabularyWord Word, string Text, string AudioLanguage);
     /// <summary>Every sentence of the shown submission came back without a grade.</summary>
     private bool NoSentenceCouldBeGraded => sentenceShortcutResults.Count > 0
         && sentenceShortcutResults.All(result => result.GradeUnavailable);
+
+    private bool IsSentenceGraded => sentenceShortcutResults.Count > 0 && !NoSentenceCouldBeGraded;
 
     private bool ShowAudioChoiceControls => userMode == "MultipleChoice"
         && promptUsesNativeLanguage
@@ -985,17 +841,7 @@ else
 
     private string SentenceHintAriaExpanded => sentenceHintExpanded ? "true" : "false";
 
-    private string? TargetLanguageTag
-    {
-        get
-        {
-            var language = currentItem?.Word?.Language ?? targetLanguage;
-            return LanguageSegmenters.HasSpecificSegmenter(language)
-                ? LanguageSegmenters.GetSegmenter(language).LanguageCode
-                : null;
-        }
-    }
-
+    private string? TargetLanguageTag => ReadingText.PassageLanguageTag(currentItem?.Word?.Language ?? targetLanguage, null);
 
     private IDisposable? _coachScreen;
 
@@ -1012,9 +858,9 @@ else
         if (isSentenceShortcutMode)
             return new([SentenceStudio.WebUI.Services.CoachScreenDescription.Item(kind, word.Id, word.TargetLanguageTerm, focus: true)],
                 Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("mode", "sentence")]);
-        // The prompt text goes in only when it is the heading the learner reads: an audio or
+        // The prompt text goes in only when the learner reads it: an audio or
         // photo prompt shows an instruction instead, and its word is what they must recognize.
-        var shownPrompt = showAnswer || PromptHeading == questionText ? questionText : null;
+        var shownPrompt = ShowsWrittenPrompt ? questionText : null;
         return new(
             [SentenceStudio.WebUI.Services.CoachScreenDescription.Item(kind, word.Id, shownPrompt,
                 showAnswer ? correctAnswer : null, focus: true)],
@@ -1115,13 +961,12 @@ else
         if (session != null)
         {
             resumableSession = session;
-            if (!TryDeserializeSnapshot(session.StateJson, out var snapshot)
-                || snapshot is null)
+            if (TryReadSavedState(session.StateJson) is not { } saved)
             {
-                showResumePrompt = true;
                 RejectResume(1);
                 return;
             }
+            var snapshot = saved.Snapshot;
 
             var reachableWords = prevalidatedPlanWords
                 ?? await LoadVocabularyWordsForCurrentLaunchAsync(activeUserId);
@@ -1137,7 +982,9 @@ else
                 validatedSkillId,
                 reachableWords.Select(word => word.Id));
 
+            pickUpNext = PickUpNext(saved);
             showResumePrompt = true;
+            isBusy = false;
             if (rejectedReferenceCount > 0)
                 RejectResume(rejectedReferenceCount);
 
@@ -1145,6 +992,18 @@ else
         }
 
         await LoadVocabulary();
+    }
+
+    /// <summary>The question of the round it goes on with, or the round that is finished.</summary>
+    private string PickUpNext(VocabQuizSavedState saved)
+    {
+        var snapshot = saved.Snapshot;
+        // A question another client was grading is moved past.
+        var turn = snapshot.CurrentTurnInRound + (saved.HasUnfinishedTurn ? 1 : 0);
+        if (saved.SummaryVisible || turn >= Math.Min(snapshot.RoundWordOrder.Count, TurnsPerRound))
+            return Text.Answers.Format("VocabQuiz_PickUpRound", Math.Max(1, snapshot.RoundsCompleted));
+        var started = Math.Max(snapshot.SessionItemsWordIds.Count, snapshot.RoundWordOrder.Count);
+        return Text.Answers.Format("VocabQuiz_PickUpNext", started - snapshot.RoundWordOrder.Count + turn + 1, started);
     }
 
     private async Task LoadVocabulary()
@@ -1155,6 +1014,7 @@ else
             cancelPendingLoad: true,
             clearCache: true);
         isBusy = true;
+        allKnown = false;
         sessionMarkedComplete = false;
         scoredAnswerThisRun = false;
         try
@@ -1238,7 +1098,9 @@ else
 
             if (!batchPool.Any())
             {
-                Toast.ShowInfo(Localize["VocabQuiz_AllVocabularyMastered"]);
+                allKnown = nonFocusSelection?.AllMastered == true;
+                if (!allKnown)
+                    Toast.ShowInfo(Localize["VocabQuiz_AllVocabularyMastered"]);
                 isBusy = false;
                 return;
             }
@@ -1436,6 +1298,7 @@ else
                 item.PendingRecognitionCheck = itemSnapshot.PendingRecognitionCheck;
                 item.LostKnownThisSession = itemSnapshot.LostKnownThisSession;
                 item.WasCorrectThisSession = itemSnapshot.WasCorrectThisSession;
+                item.WrongAnswer = itemSnapshot.WrongAnswer;
                 item.IsDueOnlySession = itemSnapshot.IsDueOnlySession;
                 item.RequiresFullSessionDemonstration = itemSnapshot.RequiresFullSessionDemonstration;
                 item.UseKnownWordShortcut = itemSnapshot.UseKnownWordShortcut;
@@ -1474,6 +1337,10 @@ else
                 .Cast<VocabularyQuizItem>()
                 .ToList();
 
+            // A word leaves the pool once it is answered right often enough, and nothing else of it is saved.
+            foreach (var item in sessionItems.Except(batchPool))
+                item.WasCorrectThisSession = true;
+
             // A client saves the round's full list as the session list. An older save holds the
             // previous round's: the words on screen are this round's, so their count is the
             // total and the next save keeps it.
@@ -1502,6 +1369,7 @@ else
 
                 showSessionSummary = true;
                 currentItem = null;
+                await FindWhetherMissesComeBackAsync();
                 return;
             }
 
@@ -1645,6 +1513,7 @@ else
         PendingRecognitionCheck = item.PendingRecognitionCheck,
         LostKnownThisSession = item.LostKnownThisSession,
         WasCorrectThisSession = item.WasCorrectThisSession,
+        WrongAnswer = item.WrongAnswer,
         IsDueOnlySession = item.IsDueOnlySession,
         RequiresFullSessionDemonstration = item.RequiresFullSessionDemonstration,
         UseKnownWordShortcut = item.UseKnownWordShortcut,
@@ -1733,12 +1602,6 @@ else
             .Concat(sessionItems)
             .Select(item => item.Word.Id);
         return await LearningContexts.QuizRoundWasScoredAsync(userId, roundWordIds, run.StartedAt);
-    }
-
-    private bool TryDeserializeSnapshot(string stateJson, out VocabQuizSessionSnapshot? snapshot)
-    {
-        snapshot = TryReadSavedState(stateJson)?.Snapshot;
-        return snapshot is not null;
     }
 
     /// <summary>The run's saved state when it is valid and belongs to this learner and launch.</summary>
@@ -2123,8 +1986,6 @@ else
 
     private async Task SetupNewRound()
     {
-        showSessionSummary = false;
-
         // Remove mastered words from the batch pool
         batchPool.RemoveAll(i => i.ReadyToRotateOut);
 
@@ -2136,15 +1997,16 @@ else
                     Toast.ShowSuccess(Localize["VocabQuiz_AllMasteredSessionComplete"]);
                     break;
                 case SessionCompletion.Failed:
-                    // The summary stays, so Continue tries the save again.
+                    // The summary stays, so finishing tries the save again.
                     showSessionSummary = true;
                     return;
                 case SessionCompletion.Refused:
                     return;
             }
-            await GoBack();
+            await LeaveAsync(completes: false);
             return;
         }
+        showSessionSummary = false;
 
         // F1: need-weighted sampling WITHOUT replacement across rounds.
         // batchPool stays in SRS-need order (most-overdue first) from plan selection,
@@ -2168,9 +2030,10 @@ else
 
         roundWordOrder = vocabItems.OrderBy(_ => Guid.NewGuid()).ToList();
         roundStartCount = roundWordOrder.Count;
-        // Saved as the round's full list, as the native clients save it, so a resume keeps the
-        // counter's total; the summary replaces it when the round ends.
-        sessionItems = vocabItems.ToList();
+        // The round's full list in the order it is asked, as the native clients save it: a resume keeps the
+        // counter's total, and the marks and the summary have the words that leave the round.
+        sessionItems = roundWordOrder.ToList();
+        VocabQuizRound.Begin(batchPool);
         currentTurnInRound = 0;
         await LoadCurrentItem();
         await PersistSnapshotAsync();
@@ -2216,13 +2079,7 @@ else
 
         if (currentTurnInRound >= roundWordOrder.Count || currentTurnInRound >= TurnsPerRound)
         {
-            // Round complete
-            roundsCompleted++;
-            await HandleMasteredWords();
-
-            sessionItems = vocabItems.ToList();
-            showSessionSummary = true;
-            StudyTime.RoundOver(PlanItemId);
+            await ShowSummaryAsync();
             return false;
         }
 
@@ -2237,7 +2094,9 @@ else
         userGuess = "";
         showAnswer = false;
         choicesRevealed = false;
-        feedbackMessage = "";
+        completeForm = null;
+        overridden = false;
+        isCountingDown = false;
         isCorrect = false;
         requireCorrectTyping = false;
 
@@ -2279,7 +2138,7 @@ else
             return;
 
         ResetSentenceHintFeature(VocabQuizSentenceHintTransition.SentenceShortcut);
-        autoAdvanceCts?.Cancel();
+        StopCountdown();
         pendingAttempt = null;
         isSentenceShortcutMode = true;
         isSentenceShortcutSubmitting = false;
@@ -2313,21 +2172,13 @@ else
         await NextItem();
     }
 
-    private string GetSentenceShortcutInstruction() =>
-        string.Format(Localize["VocabQuiz_WriteOneSentence"], currentItem?.Word?.TargetLanguageTerm ?? "");
-
-    private string GetSentenceShortcutPlaceholder()
-    {
-        var targetWord = currentItem?.Word?.TargetLanguageTerm ?? "the word";
-        return string.Format(Localize["VocabQuiz_SentencePlaceholder"], targetWord);
-    }
-
     private async Task SubmitSentenceShortcut()
     {
-        if (currentItem?.Word == null)
+        // Enter can come again while the sentence is being graded.
+        if (currentItem?.Word == null || isSentenceShortcutSubmitting)
             return;
 
-        var sentenceEntries = SplitSentenceEntries(sentenceShortcutInput);
+        var sentenceEntries = VocabQuizSentenceUsagePolicy.SplitEntries(sentenceShortcutInput);
         if (sentenceEntries.Count == 0)
         {
             Toast.ShowWarning(Localize["VocabQuiz_WriteSentenceFirst"]);
@@ -2350,62 +2201,20 @@ else
 
             var updatedProgress = currentItem.Progress;
             var responseTimeMs = responseTimer.IsRunning ? (int)responseTimer.ElapsedMilliseconds : 0;
-            var gradedResults = new List<SentenceShortcutResult>(sentenceEntries.Count);
-            var gradingFailureCount = 0;
+            var gradedResults = new List<VocabQuizSentenceGrade>(sentenceEntries.Count);
 
             foreach (var sentenceText in sentenceEntries)
             {
                 try
                 {
                     var grade = await TeacherSvc.GradeTargetWordSentence(sentenceText, currentItem.Word, targetLanguage, nativeLanguage);
-                    var targetAnalysis = SentenceStudio.Shared.Services.VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, currentItem.Word, targetLanguage);
-
-                    if (targetAnalysis == null)
-                    {
-                        gradingFailureCount++;
-                        gradedResults.Add(new SentenceShortcutResult(
-                            sentenceText,
-                            false,
-                            Localize.Get("NativeVocabQuiz_SentenceTargetUnconfirmed", currentItem.Word.TargetLanguageTerm),
-                            grade?.Accuracy ?? 0,
-                            grade?.Fluency ?? 0,
-                            grade?.AccuracyExplanation ?? string.Empty,
-                            grade?.FluencyExplanation ?? string.Empty,
-                            grade?.GrammarNotes?.RecommendedTranslation ?? string.Empty,
-                            grade?.GrammarNotes?.Explanation ?? string.Empty));
-                        continue;
-                    }
-
-                    var usageCorrect = targetAnalysis.UsageCorrect;
-                    var usageExplanation = string.IsNullOrWhiteSpace(targetAnalysis.UsageExplanation)
-                        ? usageCorrect
-                            ? Localize.Get("NativeVocabQuiz_SentenceMeaningful", currentItem.Word.TargetLanguageTerm)
-                            : Localize.Get("NativeVocabQuiz_SentenceUnclear", currentItem.Word.TargetLanguageTerm)
-                        : targetAnalysis.UsageExplanation;
-
-                    gradedResults.Add(new SentenceShortcutResult(
-                        sentenceText,
-                        usageCorrect,
-                        usageExplanation,
-                        grade?.Accuracy ?? 0,
-                        grade?.Fluency ?? 0,
-                        grade?.AccuracyExplanation ?? string.Empty,
-                        grade?.FluencyExplanation ?? string.Empty,
-                        grade?.GrammarNotes?.RecommendedTranslation ?? string.Empty,
-                        grade?.GrammarNotes?.Explanation ?? string.Empty));
+                    gradedResults.Add(ReadGrade(sentenceText, grade, currentItem.Word));
                 }
                 catch (Exception sentenceEx)
                 {
                     Logger.LogWarning(sentenceEx, "Failed to grade sentence \"{Sentence}\" for word {Word}", sentenceText, currentItem.Word.TargetLanguageTerm);
-                    gradingFailureCount++;
-                    gradedResults.Add(new SentenceShortcutResult(
-                        sentenceText,
-                        false,
-                        Localize["NativeVocabQuiz_SentenceGradeUnavailable"],
-                        0, 0, string.Empty, string.Empty, string.Empty, string.Empty)
-                    {
-                        GradeUnavailable = true
-                    });
+                    gradedResults.Add(new VocabQuizSentenceGrade(sentenceText, false, Localize["NativeVocabQuiz_SentenceGradeUnavailable"],
+                        null, null, string.Empty, string.Empty, string.Empty, string.Empty, GradeUnavailable: true));
                 }
             }
 
@@ -2445,6 +2254,8 @@ else
             // Fix 1: Mark as correct if any sentences passed
             if (sentenceShortcutSuccessCount > 0)
                 currentItem.WasCorrectThisSession = true;
+            else if (gradedResults.FirstOrDefault(result => !result.GradeUnavailable) is { } wrong)
+                VocabQuizRound.Miss(currentItem, wrong.Sentence, typed: true);
             
             // A sentence whose grade was unavailable is not a turn: sent again once grading is
             // back, it counts once. One whose target word was unconfirmed was graded and is a
@@ -2458,28 +2269,6 @@ else
             // it again; Cancel still discards it.
             if (!NoSentenceCouldBeGraded)
                 sentenceShortcutInput = string.Empty;
-
-            if (sentenceShortcutSuccessCount == sentenceShortcutResults.Count)
-            {
-                Toast.ShowSuccess(Localize.Get("NativeVocabQuiz_SentenceResults",
-                    sentenceShortcutSuccessCount, sentenceShortcutResults.Count, currentItem.Word.TargetLanguageTerm));
-            }
-            else if (sentenceShortcutSuccessCount > 0)
-            {
-                var counted = Localize.Get("NativeVocabQuiz_SentenceResults",
-                    sentenceShortcutSuccessCount, sentenceShortcutResults.Count, currentItem.Word.TargetLanguageTerm);
-                Toast.ShowInfo(gradingFailureCount > 0
-                    ? $"{counted} {Localize["VocabQuiz_SomeSentencesUngraded"]}"
-                    : counted);
-            }
-            else if (gradingFailureCount == sentenceShortcutResults.Count)
-            {
-                Toast.ShowWarning(Localize["VocabQuiz_SentencesGradeUnavailable"]);
-            }
-            else
-            {
-                Toast.ShowWarning(Localize.Get("VocabQuiz_SentenceTryAnother", currentItem.Word.TargetLanguageTerm));
-            }
         }
         catch (Exception ex)
         {
@@ -2492,19 +2281,26 @@ else
         }
     }
 
-    private static List<string> SplitSentenceEntries(string input)
+    /// <summary>What the grader said of the sentence and of the word in it. Without a word it recognized, the sentence does not count.</summary>
+    private VocabQuizSentenceGrade ReadGrade(string sentence, GradeResponse? grade, VocabularyWord word)
     {
-        if (string.IsNullOrWhiteSpace(input))
-            return new List<string>();
-
-        return System.Text.RegularExpressions.Regex
-            .Split(input.Trim(), @"(?:\r?\n)+|(?<=[.!?。！？])")
-            .Select(part => part.Trim())
-            .Where(part => !string.IsNullOrWhiteSpace(part))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var analysis = VocabQuizSentenceUsagePolicy.GetTargetWordAnalysis(grade, word, targetLanguage);
+        var isRight = analysis is { UsageCorrect: true };
+        var why = analysis?.UsageExplanation;
+        if (string.IsNullOrWhiteSpace(why))
+            why = Localize.Get(analysis is null ? "NativeVocabQuiz_SentenceTargetUnconfirmed" : isRight ? "NativeVocabQuiz_SentenceMeaningful" : "NativeVocabQuiz_SentenceUnclear",
+                word.TargetLanguageTerm);
+        return new(sentence, isRight, why, grade?.Accuracy, grade?.Fluency, grade?.AccuracyExplanation ?? string.Empty, grade?.FluencyExplanation ?? string.Empty,
+            grade?.GrammarNotes?.RecommendedTranslation ?? string.Empty, grade?.GrammarNotes?.Explanation ?? string.Empty)
+        {
+            CorrectedSentence = grade?.CorrectedSentence,
+            // This page credits a use the grader recognized, so that is what the learner is told; the form is named
+            // only where it stands in the sentence.
+            HasVerifiedTargetUse = analysis is not null,
+            TargetUsedForm = analysis is not null && VocabQuizSentenceUsagePolicy.HasVerifiedTargetUse(sentence, word, targetLanguage, analysis.UsedForm)
+                ? analysis.UsedForm : null,
+        };
     }
-
 
     private QuizChoiceOption[] GenerateChoiceOptions(VocabularyQuizItem item)
     {
@@ -2518,7 +2314,7 @@ else
         return VocabQuizSourcePolicy.CreateMultipleChoiceOptions(
                 item.Word, pool.ToList(), promptUsesNativeLanguage)
             .Select(option => new QuizChoiceOption(
-                option.Text, option.Text,
+                option.Word, option.Text,
                 promptUsesNativeLanguage
                     ? option.Word.Language ?? targetLanguage
                     : nativeLanguage))
@@ -2534,10 +2330,31 @@ else
 
     private async Task SubmitTextInput()
     {
-        if (requireCorrectTyping)
-            await NextItem();
-        else
-            await CheckAnswer();
+        if (!requireCorrectTyping)
+        {
+            if (!showAnswer)
+                await CheckAnswer();
+            return;
+        }
+        if (!IsTypedRight(userInput))
+            return;
+        requireCorrectTyping = false;
+        userInput = "";
+        StartCountdown();
+    }
+
+    /// <summary>
+    /// The right answer typed after a miss passes when it would have passed as the answer. In German the article may
+    /// be what was missed, so it is written too.
+    /// </summary>
+    private bool IsTypedRight(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer))
+            return false;
+        var language = AsksWord ? currentItem?.Word.Language ?? targetLanguage : null;
+        return string.Equals(answer.Trim(), correctAnswer.Trim(), StringComparison.OrdinalIgnoreCase)
+            || (GermanAnswerMatcher.Applies(language) ? GermanAnswerMatcher.IsWrittenRight(answer, correctAnswer)
+                : VocabQuizSourcePolicy.EvaluateAnswer("Text", answer, correctAnswer).IsCorrect);
     }
 
     private async Task CheckAnswer()
@@ -2553,7 +2370,8 @@ else
             promptUsesNativeLanguage ? currentItem.Word.Language ?? targetLanguage : null,
             distractorScope.Where(word => word.Id != currentItem.Word.Id).Select(word => word.TargetLanguageTerm ?? string.Empty));
         isCorrect = matchResult.IsCorrect;
-        var fuzzyCompleteForm = userMode == "Text" ? matchResult.CompleteForm : null;
+        completeForm = isCorrect && userMode == "Text" ? matchResult.CompleteForm : null;
+        userGuess = answer.Trim();
         // TODO: Log near-misses (IsCorrect == false but low Levenshtein distance) for future training data (#150)
         showAnswer = true;
         sentenceHintExpanded = VocabQuizSentenceHintPolicy.GetExpandedState(
@@ -2578,6 +2396,7 @@ else
         }
         else
         {
+            VocabQuizRound.Miss(currentItem, answer, typed: userMode == "Text");
             // Wrong text answer → gentle demotion: force MC next appearance (spec §1.2.1)
             if (userMode == "Text")
                 currentItem.PendingRecognitionCheck = true;
@@ -2588,13 +2407,6 @@ else
         }
 
         if (isCorrect) currentItem.WasCorrectThisSession = true;
-
-        if (isCorrect && fuzzyCompleteForm != null)
-            feedbackMessage = Localize.Get("NativeVocabQuiz_FuzzyFeedback", fuzzyCompleteForm);
-        else if (isCorrect)
-            feedbackMessage = Localize["NativeVocabQuiz_CorrectFeedback"];
-        else
-            feedbackMessage = Localize.Get("NativeVocabQuiz_IncorrectFeedback", correctAnswer);
 
         showMnemonicTextHint = showAnswer && isCorrect && QuizPrefs.ShowMnemonicImage
             && !string.IsNullOrWhiteSpace(currentItem.Word.MnemonicText);
@@ -2637,26 +2449,36 @@ else
             userInput = "";
         }
 
-        // Auto-advance after showing the answer (skip if user must retype)
-        if (!requireCorrectTyping)
+        if (!requireCorrectTyping && !VocabQuizRound.WaitsForNext(userMode, isCorrect))
+            StartCountdown();
+    }
+
+    /// <summary>Goes on by itself after the learner's delay.</summary>
+    private void StartCountdown()
+    {
+        StopCountdown();
+        isCountingDown = true;
+        autoAdvanceCts = new CancellationTokenSource();
+        var token = autoAdvanceCts.Token;
+        _ = InvokeAsync(async () =>
         {
-            autoAdvanceCts?.Cancel();
-            autoAdvanceCts = new CancellationTokenSource();
-            var token = autoAdvanceCts.Token;
-            _ = InvokeAsync(async () =>
+            try
             {
-                try
+                await Task.Delay(QuizPrefs.AutoAdvanceDuration, token);
+                if (!token.IsCancellationRequested)
                 {
-                    await Task.Delay(QuizPrefs.AutoAdvanceDuration, token);
-                    if (!token.IsCancellationRequested)
-                    {
-                        await NextItem();
-                        StateHasChanged();
-                    }
+                    await NextItem();
+                    StateHasChanged();
                 }
-                catch (TaskCanceledException) { }
-            });
-        }
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private void StopCountdown()
+    {
+        autoAdvanceCts?.Cancel();
+        isCountingDown = false;
     }
 
     private bool isMarkingKnown;
@@ -2689,7 +2511,7 @@ else
             item.Progress = await ProgressService.GetProgressAsync(word.Id, userId) ?? item.Progress;
             CacheService.InvalidateVocabSummary();
             ResetSentenceHintFeature(VocabQuizSentenceHintTransition.LoadCurrentItem);
-            autoAdvanceCts?.Cancel();
+            StopCountdown();
             pendingAttempt = null;
             // A marked word is not one mastered in this session.
             await AdvanceFromCurrentItemAsync(countMastered: false);
@@ -2709,7 +2531,7 @@ else
     private async Task NextItem()
     {
         ResetSentenceHintFeature(VocabQuizSentenceHintTransition.LoadCurrentItem);
-        autoAdvanceCts?.Cancel();
+        StopCountdown();
         await CloseImageFullscreenAsync(restoreFocus: true);
         await RecordPendingAttemptAsync();
         await AdvanceFromCurrentItemAsync();
@@ -2729,16 +2551,10 @@ else
             // If that was the last word in the round, trigger round summary
             if (roundWordOrder.Count == 0 || currentTurnInRound >= roundWordOrder.Count)
             {
-                roundsCompleted++;
-                sessionItems = vocabItems.ToList();
-                showSessionSummary = true;
-                StudyTime.RoundOver(PlanItemId);
                 requireCorrectTyping = false;
                 showMnemonicImage = false;
                 showInfoPanel = false;
-                // Its clip never plays over the summary. The summary is set first, so a Play
-                // tap handled while the clip is being stopped is refused.
-                await EndPromptAudioAsync();
+                await ShowSummaryAsync();
                 await PersistSnapshotAsync();
                 return;
             }
@@ -2815,10 +2631,11 @@ else
     private async Task OverrideAsCorrect()
     {
         if (currentItem is null) return;
-        autoAdvanceCts?.Cancel();
+        StopCountdown();
         isCorrect = true;
+        overridden = true;
         requireCorrectTyping = false;
-        feedbackMessage = Localize["VocabQuiz_MarkedCorrect"];
+        userInput = "";
 
         // Apply session-state mutations via the shared method on
         // VocabularyQuizItem so the regression tests bind to the same code.
@@ -2833,35 +2650,7 @@ else
         await RecordPendingAttemptAsync();
 
         correctCount++;
-        StateHasChanged();
-
-        // Auto-advance after override
-        autoAdvanceCts = new CancellationTokenSource();
-        var token = autoAdvanceCts.Token;
-        _ = InvokeAsync(async () =>
-        {
-            try
-            {
-                await Task.Delay(QuizPrefs.AutoAdvanceDuration, token);
-                if (!token.IsCancellationRequested)
-                {
-                    await NextItem();
-                    StateHasChanged();
-                }
-            }
-            catch (TaskCanceledException) { }
-        });
-    }
-
-    private async Task HandleMasteredWords()
-    {
-        var mastered = vocabItems.Where(i => i.ReadyToRotateOut).ToList();
-        foreach (var item in mastered)
-        {
-            vocabItems.Remove(item);
-            batchPool.Remove(item);
-            wordsMastered++;
-        }
+        StartCountdown();
     }
 
     private string[] ParseResourceIds()
@@ -2874,14 +2663,16 @@ else
             .ToArray();
     }
 
-    private async Task GoBack()
+    private Task GoBack() => LeaveAsync(completes: showSessionSummary);
+
+    private async Task LeaveAsync(bool completes)
     {
         // Leaving the quiz also ends any clip still being made.
         _audioDisposed = true;
         _audioLifetime.Cancel();
         await EndPromptAudioAsync();
         await CloseImageFullscreenAsync(restoreFocus: false);
-        if (showSessionSummary)
+        if (completes)
             await CompleteActiveSessionAsync();
 
         CancelActivityTimerStart();
@@ -2959,6 +2750,7 @@ else
     //   https://learn.microsoft.com/aspnet/core/blazor/components/lifecycle#after-component-render-onafterrenderasync
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await FocusAsync(isTaken: pendingFocusIntoFullscreen || pendingFocusRestoreToThumbnail || isImageFullscreen);
         if (pendingFocusIntoFullscreen && isImageFullscreen)
         {
             pendingFocusIntoFullscreen = false;
@@ -3105,7 +2897,7 @@ else
         await PlayAudioTextAsync(GetPromptAudioText(currentItem.Word), GetPromptAudioLanguage(currentItem.Word));
     }
 
-    private Task PlayChoiceAudio(QuizChoiceOption option) => PlayAudioTextAsync(option.AudioText, option.AudioLanguage);
+    private Task PlayChoiceAudio(QuizChoiceOption option) => PlayAudioTextAsync(option.Text, option.AudioLanguage);
 
     private async Task PlayAudioTextAsync(string text, string language)
     {
@@ -3364,23 +3156,15 @@ else
     private void ApplyPromptPreferences()
     {
         showTextPrompt = QuizPrefs.UseTextPrompt || (QuizPrefs.UseAudioPrompt && !audioPromptAvailable);
-        showAudioPromptControl = QuizPrefs.UseAudioPrompt && audioPromptAvailable;
         showPhotoPromptControl = HasPromptImage && QuizPrefs.UsePhotoPrompt;
         showMnemonicTextHint = false;
 
-        if (!showTextPrompt && !showAudioPromptControl && !showPhotoPromptControl)
+        if (!showTextPrompt && !showPhotoPromptControl && !(QuizPrefs.UseAudioPrompt && audioPromptAvailable))
         {
             showTextPrompt = true;
         }
 
         showMnemonicImage = HasPromptImage && QuizPrefs.UsePhotoPrompt;
-        promptTitle = showTextPrompt
-            ? questionText
-            : showPhotoPromptControl && showAudioPromptControl
-                ? Localize["VocabQuiz_ListenLookAnswer"]
-                : showPhotoPromptControl
-                    ? Localize["VocabQuiz_LookAndAnswer"]
-                    : Localize["VocabQuiz_ListenAndAnswer"];
     }
 
     private bool HasPromptImage => !string.IsNullOrWhiteSpace(currentItem?.Word?.MnemonicImageUri);
@@ -3425,35 +3209,17 @@ else
         }
     }
 
-    // Photo-hide policy takes precedence over promptTitle because promptTitle contains
-    // questionText whenever UseTextPrompt is enabled.
-    private string PromptHeading
-    {
-        get
-        {
-            return VocabQuizPhotoTextPolicy.GetPromptHeadingKind(
-                textPromptActive: showTextPrompt,
-                hasImage: HasPromptImage,
-                photoPromptActive: showPhotoPromptControl,
-                imageVisible: showMnemonicImage,
-                promptIsNativeLanguage: promptUsesNativeLanguage,
-                showTextOverride: showTextWithPhoto,
-                isAnswerFeedbackVisible: showAnswer,
-                audioPromptActive: showAudioPromptControl) switch
-            {
-                VocabQuizPromptHeadingKind.QuestionText => questionText,
-                VocabQuizPromptHeadingKind.LookAndAnswerInstruction
-                    => $"{Localize["VocabQuiz_LookAndAnswer"]}",
-                VocabQuizPromptHeadingKind.ListenLookAndAnswerInstruction
-                    => $"{Localize["VocabQuiz_ListenLookAnswer"]}",
-                _ => promptTitle
-            };
-        }
-    }
-
-    private string GetTargetAudioText(VocabularyWord word) => word.TargetLanguageTerm ?? "";
-
-    private string GetTargetAudioLanguage(VocabularyWord word) => word.Language ?? targetLanguage;
+    /// <summary>
+    /// The word or meaning that is asked about can be read. A sound or a picture asks alone until there is an answer.
+    /// </summary>
+    private bool ShowsWrittenPrompt => showAnswer || VocabQuizPhotoTextPolicy.ShouldDisplayText(
+        textPromptActive: showTextPrompt,
+        hasImage: HasPromptImage,
+        photoPromptActive: showPhotoPromptControl,
+        imageVisible: showMnemonicImage,
+        promptIsNativeLanguage: promptUsesNativeLanguage,
+        showTextOverride: showTextWithPhoto,
+        isAnswerFeedbackVisible: false);
 
     // #193 anti-cheat: prompt audio MUST follow the prompt direction. When prompt is native (e.g. "to turn"),
     // playing target audio (털) leaks the answer. These helpers return the side actually shown as the prompt.
@@ -3472,7 +3238,7 @@ else
 
         foreach (var option in options)
         {
-            if (!await CanPlayAudioAsync(option.AudioText, option.AudioLanguage))
+            if (!await CanPlayAudioAsync(option.Text, option.AudioLanguage))
                 return false;
         }
 
@@ -3519,24 +3285,4 @@ else
     private string GetAnswerText(VocabularyWord word) => promptUsesNativeLanguage
         ? word.TargetLanguageTerm ?? ""
         : word.NativeLanguageTerm ?? "";
-
-    /// <summary>Why this word is in its mode; the same rule and keys as the native Learning Details.</summary>
-    private string WhyModeKey(VocabularyQuizItem item) => item.PendingRecognitionCheck
-        ? "NativeVocabQuiz_ModeRecognitionCheck"
-        : userMode == "Text"
-            ? item.RequiresFullSessionDemonstration && item.UseKnownWordShortcut
-                ? "NativeVocabQuiz_ModeKnownConfirmation"
-                : (item.Progress?.CurrentStreak ?? 0f) >= 3f
-                    ? "NativeVocabQuiz_ModeLifetimeStreak"
-                    : "NativeVocabQuiz_ModeMastery"
-            : item.RequiresFullSessionDemonstration
-                ? "NativeVocabQuiz_ModeFocusRecognition"
-                : "NativeVocabQuiz_ModeBuildingRecognition";
-
-    private static string StatusKey(LearningStatus status) => status switch
-    {
-        LearningStatus.Known => "VocabWordEdit_StatusKnown",
-        LearningStatus.Learning => "VocabWordEdit_StatusLearning",
-        _ => "VocabWordEdit_StatusUnknown"
-    };
 }

@@ -1,0 +1,36 @@
+@* Under the answer: what the learner can take from it. A wrong choice says it itself, right above. *@
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.Shared.Services
+
+<div data-testid="quiz-explained">
+    @if (Difference is not null)
+    {
+        <div class="practice-text practice-difference fw-semibold" data-testid="quiz-difference">@Difference</div>
+    }
+    @if (MustRetype)
+    {
+        <div class="practice-label" data-testid="quiz-type-to-go-on">@Text["VocabQuiz_TypeToGoOn"]</div>
+    }
+    @if (Verdict is { IsRight: true, Caption: { } caption, Detail: { } example })
+    {
+        <div class="practice-label">@caption</div>
+        <div class="practice-text fw-semibold" lang="@LanguageTag" data-testid="quiz-example">@example</div>
+    }
+    @if (Mnemonic is { Length: > 0 })
+    {
+        <div class="practice-label">@Text["NativeVocabQuiz_Mnemonic"]</div>
+        <div class="practice-text" data-testid="quiz-mnemonic">@Mnemonic</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public VocabQuizVerdict Verdict { get; set; } = default!;
+
+    /// <summary>How a missed word differs from the right one, where that can be said.</summary>
+    [Parameter] public string? Difference { get; set; }
+
+    [Parameter] public bool MustRetype { get; set; }
+    [Parameter] public string? Mnemonic { get; set; }
+    [Parameter] public string? LanguageTag { get; set; }
+}

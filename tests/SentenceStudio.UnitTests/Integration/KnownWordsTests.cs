@@ -6,6 +6,7 @@ using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.UnitTests.PlanGeneration;
+using SentenceStudio.Shared.Services;
 using Xunit;
 
 namespace SentenceStudio.UnitTests.Integration;
@@ -251,18 +252,9 @@ public class KnownWordsTests : IClassFixture<PlanGenerationTestFixture>
         Item(marked, LearningMode.PracticeLed).MarkedKnownByLearner.Should().BeFalse(
             "Practice-led has no Mark Known");
 
-        // The summary row on the shared Razor page asks the mark before the answer.
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src", "SentenceStudio.UI")))
-            directory = directory.Parent;
-        directory.Should().NotBeNull();
-        var page = File.ReadAllText(Path.Combine(
-            directory!.FullName, "src", "SentenceStudio.UI", "Pages", "VocabQuiz.razor"));
-        var row = page.IndexOf("item.MarkedKnownByLearner", StringComparison.Ordinal);
-        var wrong = page.IndexOf("\"bi-x-circle text-danger\"", StringComparison.Ordinal);
-        row.Should().BePositive();
-        wrong.Should().BeGreaterThan(row);
-        page[row..wrong].Should().Contain("(\"bi-patch-check text-success\", \"Vocabulary_Known\")");
+        // The summary of every client asks this rule, which looks at the mark before the answer.
+        VocabQuizRound.Word(item).Should().Match<VocabQuizRoundWord>(word => word.Known && !word.Missed);
+        VocabQuizRound.Word(Item(unmarked, LearningMode.LearnerLed)).Should().Match<VocabQuizRoundWord>(word => !word.Known && word.Missed);
     }
 
     [Fact]

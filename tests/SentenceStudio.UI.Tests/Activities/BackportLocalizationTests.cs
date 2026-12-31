@@ -22,9 +22,7 @@ public sealed class BackportLocalizationTests
         { "VocabQuiz.razor", "VocabQuiz_AllVocabularyMastered", "\"All vocabulary in this resource is mastered!\"" },
         { "VocabQuiz.razor", "VocabQuiz_WriteSentenceFirst", "\"Write at least one sentence first.\"" },
         { "VocabQuiz.razor", "VocabQuiz_SentenceGradeFailedNoChange", "No progress was changed. Please try again.\"" },
-        { "VocabQuiz.razor", "VocabQuiz_MarkedCorrect", "Marked correct" + " \u2713" },
-        { "VocabQuiz.razor", "NativeVocabQuiz_Details_TotalAttempts", ">TotalAttempts<" },
-        { "VocabQuiz.razor", "NativeVocabQuiz_Details_WhyMode", "Why This Mode" },
+        { "VocabQuiz.razor", "NativeVocabQuiz_UseInSentence", "</i>Use in a sentence" },
     };
 
     [Theory]

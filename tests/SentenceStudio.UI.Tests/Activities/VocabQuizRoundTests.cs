@@ -1,0 +1,277 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Api;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.UI.Tests.Activities;
+
+/// <summary>
+/// What a round of the real page keeps of its answers and says of them, through the rules every client shares: the
+/// marks, a wrong choice, how well a word is known, the summary, and the same after leaving and resuming.
+/// </summary>
+public sealed class VocabQuizRoundTests
+{
+    [Fact]
+    public async Task AWrongChoice_WaitsForNext_AndEveryChoiceShowsItsOtherLanguage()
+    {
+        await using var harness = await OpenAsync(choices: true, delayMs: 1000);
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var other = await ChooseWrongAsync(harness);
+
+        var page = harness.Html();
+        Row(page, "wrong").Should().Contain(other.TargetLanguageTerm).And.Contain(other.NativeLanguageTerm).And.Contain("Your answer");
+        Row(page, "right").Should().Contain(word.TargetLanguageTerm).And.Contain(word.NativeLanguageTerm).And.Contain("Correct");
+        Regex.Matches(page, @"data-testid=""quiz-choice-\d-other""").Count.Should().Be(4);
+        page.Should().Contain($"{word.TargetLanguageTerm} means “{word.NativeLanguageTerm}”").And.Contain("id=\"quiz-next\"").And.NotContain("quiz-next-filling");
+        Marks(page).Should().Equal("wrong", "ahead", "ahead", "ahead");
+
+        await Task.Delay(1400);
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().Be(word.Id, "it is looked at for as long as the learner wants");
+        await harness.DispatchAsync("NextItem");
+        harness.Get<VocabularyQuizItem>("currentItem").Word.Id.Should().NotBe(word.Id);
+    }
+
+    [Fact]
+    public async Task ARightChoice_GoesOnByItself()
+    {
+        await using var harness = await OpenAsync(choices: true, delayMs: 1000);
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+
+        await harness.DispatchAsync("SelectMultipleChoice", word.TargetLanguageTerm);
+
+        var page = harness.Html();
+        page.Should().Contain("quiz-next-filling").And.Contain("--fill-time: 1000ms");
+        Marks(page).Should().Equal("right", "ahead", "ahead", "ahead");
+        await harness.WaitUntilAsync(() => harness.Get<VocabularyQuizItem>("currentItem").Word.Id != word.Id, 4000);
+    }
+
+    [Fact]
+    public async Task BeforeAnAnswer_NothingOnThePageGivesItAway()
+    {
+        await using var harness = await OpenAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        harness.Html().Should().NotContain(word.TargetLanguageTerm);
+        Told(harness).Should().Contain(word.NativeLanguageTerm).And.NotContain(word.TargetLanguageTerm);
+
+        await harness.DispatchAsync("OpenFacts");
+        var facts = harness.Html();
+        facts.Should().Contain("How well you know this word").And.Contain("Back to the question").And.Contain("Right answers").And.Contain("None yet")
+            .And.NotContain(word.TargetLanguageTerm).And.NotContain($">{word.NativeLanguageTerm}<");
+
+        harness.Set("showInfoPanel", false);
+        await harness.DispatchAsync("StateHasChanged");
+        harness.Html().Should().Contain("id=\"quiz-text-input\"", "the question is as it was");
+    }
+
+    [Fact]
+    public async Task WithOnlySound_TheWordIsNotShownUntilItIsAnswered_OnScreenOrToSam()
+    {
+        await using var harness = await OpenAsync(beforeRender: h =>
+        {
+            var preferences = h.Services.GetRequiredService<VocabularyQuizPreferences>();
+            preferences.UseTextPrompt = false;
+            preferences.UseAudioPrompt = true;
+            preferences.UsePhotoPrompt = false;
+        });
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var page = harness.Html();
+        page.Should().Contain("Listen, then write the word in Korean").And.Contain("aria-label=\"Play again\"")
+            .And.NotContain(word.NativeLanguageTerm).And.NotContain(word.TargetLanguageTerm);
+        Told(harness).Should().NotContain(word.NativeLanguageTerm).And.NotContain(word.TargetLanguageTerm);
+
+        harness.Set("userInput", "가나");
+        await harness.DispatchAsync("SubmitTextInput");
+        harness.Html().Should().Contain(word.NativeLanguageTerm);
+        Told(harness).Should().Contain(word.NativeLanguageTerm).And.Contain(word.TargetLanguageTerm);
+    }
+
+    [Fact]
+    public async Task ARoundLeftAndResumed_EndsInASummaryOfAllOfIt()
+    {
+        await using var harness = await OpenAsync();
+        var order = harness.Get<List<VocabularyQuizItem>>("roundWordOrder").Select(item => item.Word).ToList();
+        harness.Get<List<VocabularyQuizItem>>("sessionItems").Select(item => item.Word.Id).Should().Equal(order.Select(word => word.Id), "the marks are in the order asked");
+
+        await TypeAsync(harness, "가나");
+        await harness.DispatchAsync("NextItem");
+        await TypeAsync(harness, order[1].TargetLanguageTerm!);
+        await harness.DispatchAsync("NextItem");
+
+        await ResumeAsync(harness);
+        Marks(harness.Html()).Should().Equal("wrong", "right", "current", "ahead");
+        foreach (var word in order.Skip(2))
+        {
+            await TypeAsync(harness, word.TargetLanguageTerm!);
+            await harness.DispatchAsync("NextItem");
+        }
+
+        var summary = harness.Html();
+        summary.Should().Contain("Vocabulary Quiz, round 1").And.Contain("3 of 4 right").And.Contain($"{order[0].TargetLanguageTerm}").And.Contain("It comes back in a later round.")
+            .And.Contain("You wrote 가나").And.Contain("3 right").And.Contain("Next round").And.Contain("Finish quiz")
+            .And.NotContain("tomorrow", "no step of today's plan is done");
+
+        // The summary itself is resumed with what was answered.
+        await ResumeAsync(harness);
+        harness.Html().Should().Contain("3 of 4 right").And.Contain("You wrote 가나");
+
+        await harness.DispatchAsync("SetupNewRound");
+        harness.Get<List<VocabularyQuizItem>>("batchPool").Should().OnlyContain(item => item.WrongAnswer == null, "what was answered belongs to its round");
+        Marks(harness.Html()).Should().Equal("current", "ahead", "ahead", "ahead");
+    }
+
+    [Theory]
+    [InlineData("plan-step")]
+    [InlineData(null)]
+    public async Task TomorrowsDailyReview_IsNamedOnlyWhenTheMissesCanBeInIt(string? planItem)
+    {
+        await using var harness = await OpenAsync();
+        await TypeAsync(harness, "가나");
+        harness.Set("PlanItemId", planItem);
+        harness.Set("currentTurnInRound", 3);
+        await harness.DispatchAsync("NextItem");
+
+        if (planItem is null)
+            harness.Html().Should().NotContain("Daily Review");
+        else
+            harness.Html().Should().Contain("tomorrow’s Daily Review");
+    }
+
+    [Fact]
+    public async Task AWordAnotherAppTookOutOfTheRound_WasRight_AndIsDone()
+    {
+        await using var harness = await OpenAsync();
+        var (sessions, key) = (harness.Services.GetRequiredService<IActivitySessionService>(), harness.Get<string>("launchContextKey"));
+        var saved = VocabQuizSavedState.Deserialize((await sessions.GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key))!.StateJson);
+        var gone = saved.Snapshot.RoundWordOrder[0];
+        var other = saved with
+        {
+            SummaryVisible = true,
+            Snapshot = saved.Snapshot with
+            {
+                BatchPool = saved.Snapshot.BatchPool.Where(word => word.WordId != gone)
+                    .Select(word => word with { WrongAnswer = new("to lend", false) }).ToList(),
+                RoundWordOrder = saved.Snapshot.RoundWordOrder.Skip(1).ToList(),
+                CurrentTurnInRound = 3, RoundsCompleted = 1,
+            },
+        };
+        await sessions.SaveSnapshotAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key, other.Serialize());
+
+        await ResumeAsync(harness);
+
+        harness.Html().Should().Contain("1 of 4 right").And.Contain("You chose “to lend”").And.Contain("is done for this quiz.");
+    }
+
+    [Fact]
+    public async Task WithNoWordLeft_TheQuizIsFinished_AndSaysWhatItCameTo()
+    {
+        await using var harness = await OpenAsync();
+        foreach (var item in harness.Get<List<VocabularyQuizItem>>("roundWordOrder").ToList())
+        {
+            item.SessionMCCorrect = item.SessionTextCorrect = 3;
+            await TypeAsync(harness, item.Word.TargetLanguageTerm!);
+            await harness.DispatchAsync("NextItem");
+        }
+        harness.Html().Should().Contain("Every word here is done").And.Contain("You answered 4 questions. 4 were right.").And.Contain("Finish quiz").And.NotContain("Next round");
+    }
+
+    [Fact]
+    public async Task ASavedQuiz_IsOfferedWithItsNextQuestion_AndOneThatCannotBeUsedOnlyStartsAgain()
+    {
+        await using var harness = await OpenAsync();
+        await TypeAsync(harness, "가나");
+        await harness.DispatchAsync("NextItem");
+        await harness.DispatchAsync("OnInitializedAsync");
+
+        harness.Html().Should().Contain("Pick up where you left off").And.Contain("Question 2 of 4 is next.").And.Contain("id=\"quiz-resume\"").And.Contain("Start fresh")
+            .And.NotContain("Use in a sentence", "no question is on screen");
+
+        await harness.DispatchAsync("RejectResume", 1);
+        harness.Html().Should().Contain("cannot be resumed").And.NotContain("id=\"quiz-resume\"").And.Contain("Start fresh");
+    }
+
+    [Fact]
+    public async Task ASentenceThatDoesNotCount_IsAMiss_AndMarksOnlyWhatChanged()
+    {
+        ActivityPageHarness? opened = null;
+        var ai = new ScriptedAiGateway();
+        await using var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(beforeRender: created => opened = created, configure: services =>
+        {
+            services.AddSingleton<IAiGatewayClient>(ai);
+            services.AddSingleton<SentenceStudio.Abstractions.IFileSystemService>(_ => new TemplateFiles(opened!.AppData.FullName));
+        });
+        var item = harness.Get<VocabularyQuizItem>("currentItem");
+        var term = item.Word.TargetLanguageTerm!;
+        ai.Respond = _ => new GradeResponse
+        {
+            Accuracy = 60, Fluency = 70, CorrectedSentence = $"{term}에 갔어요",
+            VocabularyAnalysis = [new() { UsedForm = term, DictionaryForm = term, UsageCorrect = false, UsageExplanation = "It needs another particle." }],
+        };
+        await harness.DispatchAsync("OpenSentenceShortcut");
+        harness.Set("sentenceShortcutInput", $"{term}를 갔어요");
+
+        await harness.DispatchAsync("SubmitSentenceShortcut");
+
+        var page = harness.Html();
+        page.Should().Contain("fit here yet").And.Contain("count yet").And.Contain("It needs another particle.").And.Contain("Accuracy 60%, fluency 70%");
+        Regex.Match(page, @"word-part word-wrong""[^>]*>(?<text>[^<]*)<").Groups["text"].Value.Should().Be("를");
+        Regex.Match(page, @"word-part word-right""[^>]*>(?<text>[^<]*)<").Groups["text"].Value.Should().Be("에");
+        item.WrongAnswer.Should().Be(new VocabQuizWrongAnswer($"{term}를 갔어요", true));
+        harness.Get<int>("totalTurns").Should().Be(1);
+        (await harness.WithDbAsync(db => Task.FromResult(db.VocabularyLearningContexts.Count()))).Should().Be(0, "only a sentence that counts is recorded");
+    }
+
+    private static async Task<ActivityPageHarness> OpenAsync(bool choices = false, int delayMs = 60000, Action<ActivityPageHarness>? beforeRender = null)
+    {
+        var harness = await VocabQuizSentenceShortcutTests.OpenQuizAsync(beforeRender: created =>
+        {
+            created.Services.GetRequiredService<VocabularyQuizPreferences>().AutoAdvanceDuration = delayMs;
+            beforeRender?.Invoke(created);
+        });
+        if (choices)
+        {
+            harness.Get<VocabularyQuizItem>("currentItem").PendingRecognitionCheck = true;
+            await harness.DispatchAsync("ShowCurrentItemAsync", false);
+        }
+        else
+            harness.Set("userMode", "Text");
+        await harness.DispatchAsync("StateHasChanged");
+        return harness;
+    }
+
+    private static async Task TypeAsync(ActivityPageHarness harness, string answer)
+    {
+        harness.Set("userMode", "Text");
+        harness.Set("userInput", answer);
+        await harness.DispatchAsync("CheckAnswer");
+    }
+
+    private static async Task<VocabularyWord> ChooseWrongAsync(ActivityPageHarness harness)
+    {
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        var other = harness.Get<List<VocabularyWord>>("distractorScope").First(candidate => candidate.Id != word.Id);
+        await harness.DispatchAsync("SelectMultipleChoice", other.TargetLanguageTerm);
+        return other;
+    }
+
+    private static async Task ResumeAsync(ActivityPageHarness harness)
+    {
+        harness.Set("resumableSession", await harness.Services.GetRequiredService<IActivitySessionService>()
+            .GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", harness.Get<string>("launchContextKey")));
+        harness.Set("showSessionSummary", false);
+        await harness.DispatchAsync("ResumePreviousSessionAsync");
+        harness.Get<bool>("resumeRejected").Should().BeFalse();
+    }
+
+    /// <summary>What Sam is told of the screen.</summary>
+    private static string Told(ActivityPageHarness harness)
+    {
+        var described = harness.Call<SentenceStudio.WebUI.Services.CoachScreenDescription>("DescribeForSam");
+        return System.Text.Json.JsonSerializer.Serialize(described, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
+    private static string[] Marks(string html) => Regex.Matches(html, @"data-mark=""(?<mark>[a-z]+)""").Select(match => match.Groups["mark"].Value).ToArray();
+
+    private static string Row(string html, string state) =>
+        Regex.Match(html, $@"data-state=""{state}"".*?(?=data-state=|data-testid=""quiz-explained"")", RegexOptions.Singleline).Value;
+}

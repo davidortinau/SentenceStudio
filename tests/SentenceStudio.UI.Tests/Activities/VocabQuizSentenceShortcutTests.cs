@@ -16,6 +16,7 @@ using SentenceStudio.Services.LanguageSegmentation;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Services.Timer;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 using SentenceStudio.WebUI.Pages;
 
 namespace SentenceStudio.UI.Tests.Activities;
@@ -48,14 +49,11 @@ public sealed class VocabQuizSentenceShortcutTests
         var card = harness.Html();
         AssertTargetOnly(card, word);
         AssertNoPromptAudioControl(card);
-        var instruction = Regex.Match(card,
-            @"<p id=""vocabquiz-sentence-instruction""[^>]*>\s*(?<text>[^<]*?)\s*</p>");
-        instruction.Success.Should().BeTrue();
-        instruction.Groups["text"].Value.Should().Be($"Write one or more sentences using {word.TargetLanguageTerm}.");
+        card.Should().MatchRegex(@"id=""vocabquiz-sentence-instruction""[^>]*>\s*Use it in a sentence\s*<");
         var editor = Regex.Match(card, @"<textarea[^>]*>").Value;
         editor.Should().Contain("id=\"vocabquiz-sentence-editor\"")
-            .And.Contain("aria-labelledby=\"vocabquiz-sentence-instruction\"")
-            .And.Contain(word.TargetLanguageTerm, "the placeholder names the target word");
+            .And.Contain("aria-label=\"Your sentence in Korean\"")
+            .And.Contain("aria-describedby=\"vocabquiz-sentence-instruction vocabquiz-sentence-word\"", "the word is read with the field");
 
         await ShowGradedResultAsync(harness, word.TargetLanguageTerm);
 
@@ -445,7 +443,7 @@ public sealed class VocabQuizSentenceShortcutTests
 
         var card = harness.Html();
         card.Should().Contain("grade this sentence right now", "the sentence came back ungraded");
-        card.Should().NotContain("Continue quiz", "nothing was graded, so the word is not passed");
+        card.Should().NotContain("Back to the quiz", "nothing was graded, so the word is not passed");
         HeaderCancelButton(card).Should().NotBeEmpty("the card keeps its way back to the question");
 
         // A Continue that still arrives (a click on a page drawn before the results) is refused.
@@ -483,10 +481,9 @@ public sealed class VocabQuizSentenceShortcutTests
 
         var card = harness.Html();
         card.Should().Contain("grade this sentence right now");
-        card.Should().NotContain("Needs another try", "the sentence was not graded, so it is not a wrong one")
-            .And.NotContain("0% accuracy")
-            .And.NotContain("Target-word feedback")
-            .And.NotContain("bi-exclamation-circle-fill");
+        card.Should().Contain("Not graded this time").And.NotContain("count yet", "the sentence was not graded, so it is not a wrong one")
+            .And.NotContain("Accuracy")
+            .And.NotContain("bi-x-circle-fill");
     }
 
     /// <summary>
@@ -507,7 +504,7 @@ public sealed class VocabQuizSentenceShortcutTests
         var card = harness.Html();
         card.Should().Contain("grade this sentence right now")
             .And.Contain($"Graded: {word.TargetLanguageTerm}")
-            .And.Contain("Continue quiz");
+            .And.Contain("Back to the quiz");
         HeaderCancelButton(card).Should().BeEmpty("a graded submission goes on, not back");
     }
 
@@ -534,7 +531,7 @@ public sealed class VocabQuizSentenceShortcutTests
         var submit = Regex.Match(card, @"<button[^>]*type=""submit""[^>]*>(?<label>.*?)</button>", RegexOptions.Singleline);
         submit.Success.Should().BeTrue();
         submit.Value.Should().NotContain("disabled", "the kept sentence can be sent again");
-        submit.Groups["label"].Value.Should().Contain("Retry").And.NotContain("Grade sentences");
+        submit.Groups["label"].Value.Should().Contain("Retry").And.NotContain("Check");
 
         await harness.DispatchAsync("CancelSentenceShortcut");
         harness.Get<string>("sentenceShortcutInput").Should().BeEmpty("Cancel discards it");
@@ -552,7 +549,7 @@ public sealed class VocabQuizSentenceShortcutTests
 
     /// <summary>The sentence card's Cancel button (its start tag and label), or empty when it has none.</summary>
     private static string HeaderCancelButton(string html) =>
-        Regex.Match(html, @"<button[^>]*>\s*<i class=""bi bi-x-lg me-1""></i>\s*Cancel\s*</button>").Value;
+        Regex.Match(html, @"<button[^>]*>\s*Cancel\s*</button>").Value;
 
     /// <summary>
     /// Issue 437: a sentence whose grade was unavailable is not a turn. Sent while grading is
@@ -604,13 +601,12 @@ public sealed class VocabQuizSentenceShortcutTests
         harness.Get<int>("correctCount").Should().Be(1, "the graded sentence used the word correctly");
         harness.Get<int>("totalTurns").Should().Be(1, "one sentence was graded, once");
 
-        // The round summary is where the learner reads the total.
+        // The end of the quiz is where the learner reads the total.
+        foreach (var item in harness.Get<List<VocabularyQuizItem>>("batchPool").ToList())
+            harness.Get<List<VocabularyQuizItem>>("batchPool").Remove(item);
         harness.Set("showSessionSummary", true);
         await harness.DispatchAsync("OnCultureChanged");
-        var total = Regex.Match(harness.Html(),
-            @"<div class=""ss-title2"">(?<count>\d+)</div>\s*<small[^>]*>Total</small>");
-        total.Success.Should().BeTrue("the summary shows the session's total");
-        total.Groups["count"].Value.Should().Be("1");
+        harness.Html().Should().Contain("You answered 1 question. 1 was right.");
     }
 
     /// <summary>
@@ -677,10 +673,10 @@ public sealed class VocabQuizSentenceShortcutTests
         await ShowGradedResultAsync(harness, word.TargetLanguageTerm);
 
         var html = harness.Html();
-        html.Should().NotContain("counted toward mastery").And.NotContain("% accuracy")
-            .And.NotContain("% fluency");
-        html.Should().Contain($"{word.TargetLanguageTerm}에 대해 1개 문장 중 1개가 숙달도에 반영되었습니다.");
-        html.Should().Contain("정확도: 90%").And.Contain("유창성: 85%");
+        html.Should().NotContain("This counts").And.NotContain("Accuracy").And.NotContain("Back to the quiz").And.NotContain("You wrote");
+        var korean = new VocabQuizText(harness.Services.GetRequiredService<SentenceStudio.WebUI.Services.BlazorLocalizationService>().Get);
+        html.Should().Contain(korean["VocabQuiz_SentenceCounts"]).And.Contain(korean.Answers.Format("VocabQuiz_SentenceScores", 90, 85));
+        korean["VocabQuiz_SentenceCounts"].Should().MatchRegex("[가-힣]");
     }
 
     private static void AssertTargetOnly(string html, VocabularyWord word)
@@ -759,10 +755,8 @@ public sealed class VocabQuizSentenceShortcutTests
     /// <summary>A graded sentence, as SubmitSentenceShortcut leaves it, then the page drawn again.</summary>
     private static async Task ShowGradedResultAsync(ActivityPageHarness harness, string target)
     {
-        var resultType = typeof(VocabQuiz).GetNestedType("SentenceShortcutResult", BindingFlags.NonPublic)!;
-        var result = Activator.CreateInstance(resultType,
-            $"Graded: {target}", true, $"{target} is used correctly.", 90.0, 85.0, "", "", "", "")!;
-        harness.Get<IList>("sentenceShortcutResults").Add(result);
+        harness.Get<IList>("sentenceShortcutResults").Add(new VocabQuizSentenceGrade(
+            $"Graded: {target}", true, $"{target} is used correctly.", 90, 85, "", "", "", "") { HasVerifiedTargetUse = true });
         harness.Set("sentenceShortcutSuccessCount", 1);
         await harness.DispatchAsync("OnCultureChanged");
     }

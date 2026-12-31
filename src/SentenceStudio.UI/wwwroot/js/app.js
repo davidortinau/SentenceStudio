@@ -505,7 +505,8 @@ export function fitAboveKeyboard(field) {
     if (!page || !view) return;
 
     const fit = () => {
-        const bottom = page.parentElement ? page.parentElement.getBoundingClientRect().bottom + window.scrollY : 0;
+        const room = page.closest('main') ?? page.parentElement;
+        const bottom = room ? room.getBoundingClientRect().bottom + window.scrollY : 0;
         const covered = field.isConnected && view.scale < 1.05 ? Math.round(bottom - view.height) : 0;
         // Less than this is a browser's bar coming and going, not a keyboard.
         if (covered > 100) {

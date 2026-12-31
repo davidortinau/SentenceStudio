@@ -1,0 +1,36 @@
+@* A quiz that was left: go on with it, or start a new one. One that cannot be gone on with says so. *@
+@using SentenceStudio.Shared.Services
+
+<ChapterScreen Label="@Text["Activity_VocabQuiz"]">
+    <Message>
+        <h2 class="practice-headline practice-focus @(CanGoOn ? null : "practice-headline-long")" id="quiz-pick-up-title" tabindex="-1" data-testid="quiz-pick-up-title">@Text[CanGoOn ? "VocabQuiz_PickUpTitle" : "VocabQuiz_ResumeUnavailable"]</h2>
+        @if (CanGoOn && Next is not null)
+        {
+            <p class="practice-under" data-testid="quiz-pick-up-next">@Next</p>
+        }
+    </Message>
+    <Foot>
+        @if (CanGoOn)
+        {
+            <button type="button" id="quiz-resume" class="btn practice-chapter-button" data-testid="quiz-resume" @onclick="OnContinue">@Text["DailyReview_Continue"]</button>
+        }
+    </Foot>
+    <ChildContent>
+        @if (CanGoOn)
+        {
+            <div class="practice-label">@Text["VocabQuiz_Or"]</div>
+        }
+        <div class="quiz-new-round">@Text["VocabQuiz_NewRound"]</div>
+        <div class="practice-label">@Text["VocabQuiz_NewRoundNote"]</div>
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter] public bool CanGoOn { get; set; }
+
+    /// <summary>Which question or round it goes on with.</summary>
+    [Parameter] public string? Next { get; set; }
+
+    [Parameter] public EventCallback OnContinue { get; set; }
+}

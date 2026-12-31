@@ -146,6 +146,10 @@ public sealed class ActivityPageHarness : IAsyncDisposable
     public T Get<T>(string member) =>
         _renderer.Dispatcher.InvokeAsync(() => (T)Member(_page!, member)!).GetAwaiter().GetResult();
 
+    /// <summary>What a page method without arguments answers.</summary>
+    public T Call<T>(string method) =>
+        _renderer.Dispatcher.InvokeAsync(() => (T)FindMethod(_page!.GetType(), method).Invoke(_page, null)!).GetAwaiter().GetResult();
+
     public void Set(string member, object? value) =>
         _renderer.Dispatcher.InvokeAsync(() => SetMember(_page!, member, value)).GetAwaiter().GetResult();
 

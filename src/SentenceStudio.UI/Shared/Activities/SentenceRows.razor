@@ -19,7 +19,7 @@
         }
         @if (Example is { Length: > 0 })
         {
-            <div class="practice-label mt-3">@Text["DailyReview_ExampleTitle"]</div>
+            <div class="practice-label mt-3">@(ExampleTitle ?? Text["DailyReview_ExampleTitle"])</div>
             <div class="word-sentence word-sentence-example" lang="@LanguageTag" data-testid="@($"{TestId}-example")">@Example</div>
         }
     }
@@ -34,6 +34,9 @@
 
     [Parameter] public string? Correct { get; set; }
     [Parameter] public string? Example { get; set; }
+
+    /// <summary>What <see cref="Example"/> is, when it is not simply an example.</summary>
+    [Parameter] public string? ExampleTitle { get; set; }
 
     /// <summary>The sentences are "{TestId}-answer", "-corrected" and "-example".</summary>
     [Parameter, EditorRequired] public string TestId { get; set; } = string.Empty;

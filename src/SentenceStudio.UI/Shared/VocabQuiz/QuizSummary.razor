@@ -1,0 +1,69 @@
+@* The end of a round: how much of it was right, what to try again with what was answered, and the rest by name. When no
+   word is left to ask it is the end of the quiz, and says what the whole of it came to. *@
+@using SentenceStudio.Shared.Services
+
+<ChapterScreen Label="@(NoWordsLeft ? Text["VocabQuiz_FinishedLabel"] : Said.Label)">
+    <Message>
+        <h2 class="practice-headline practice-focus" id="quiz-summary-title" tabindex="-1" data-testid="quiz-summary-title">@(NoWordsLeft ? Text["VocabQuiz_EveryWordDone"] : Said.Title)</h2>
+        @if ((NoWordsLeft ? Totals : Said.Body) is { } body)
+        {
+            <p class="practice-under" data-testid="quiz-summary-body">@body</p>
+        }
+    </Message>
+    <Foot>
+        @if (!NoWordsLeft && Said.Foot is { } foot)
+        {
+            <div class="practice-chapter-small" data-testid="quiz-summary-tomorrow">@foot</div>
+        }
+    </Foot>
+    <ChildContent>
+        @if (!Said.Missed.IsEmpty)
+        {
+            <section class="quiz-group" data-testid="quiz-summary-missed">
+                <h3 class="practice-label fw-normal mb-0">@Text["VocabQuiz_TryAgain"]</h3>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var word in Said.Missed)
+                    {
+                        <li class="quiz-missed">
+                            <span>
+                                <span class="quiz-missed-word" lang="@LanguageTag">@word.Word</span>
+                                <span class="practice-label d-block">@word.Meaning</span>
+                            </span>
+                            @if (word.Answered is { } answered)
+                            {
+                                <span class="quiz-missed-answer text-danger">@answered</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @Named(Said.Right, Text.Answers.Format("VocabQuiz_RightCount", Said.Right.Length), "quiz-summary-right")
+        @Named(Said.Known, Text["Vocabulary_Known"], "quiz-summary-known")
+        @if (!NoWordsLeft && Said.Done is { } done)
+        {
+            <p class="practice-label text-success mt-auto mb-0" data-testid="quiz-summary-done">@done</p>
+        }
+    </ChildContent>
+</ChapterScreen>
+
+@code {
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public VocabQuizSummaryText Said { get; set; } = default!;
+    [Parameter] public bool NoWordsLeft { get; set; }
+
+    /// <summary>What the whole quiz came to.</summary>
+    [Parameter] public string? Totals { get; set; }
+
+    [Parameter] public string? LanguageTag { get; set; }
+
+    private RenderFragment Named(IReadOnlyCollection<VocabQuizRoundWord> words, string title, string testId) => __builder =>
+    {
+        if (words.Count == 0)
+            return;
+        <section class="quiz-group" data-testid="@testId">
+            <h3 class="practice-text fw-semibold mb-0">@title</h3>
+            <p class="practice-label mb-0" lang="@LanguageTag">@string.Join(", ", words.Select(word => word.Word))</p>
+        </section>
+    };
+}

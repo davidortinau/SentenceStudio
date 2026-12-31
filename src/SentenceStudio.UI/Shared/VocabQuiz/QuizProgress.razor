@@ -1,0 +1,17 @@
+@* One mark for each question of the round, and which one this is. The marks differ in shape as well as in colour. *@
+@using SentenceStudio.Shared.Services
+
+<div class="practice-progress" role="img" aria-label="@Line" data-testid="quiz-progress-marks">
+    <div class="quiz-marks">
+        @foreach (var mark in Marks)
+        {
+            <span class="quiz-mark" data-mark="@mark.ToString().ToLowerInvariant()"></span>
+        }
+    </div>
+    <div class="practice-label" id="quiz-progress" data-testid="quiz-progress">@Line</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Line { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<VocabQuizMark> Marks { get; set; } = [];
+}

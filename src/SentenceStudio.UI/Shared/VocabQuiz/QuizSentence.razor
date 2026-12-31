@@ -1,0 +1,101 @@
+@* "Use it in a sentence": one line to write on, then the sentence put right. The word stands alone, without its meaning.
+   Several sentences are told apart by how they end. *@
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.Shared.Services
+
+@if (!IsGraded)
+{
+    <h2 class="practice-instruction" id="vocabquiz-sentence-instruction">@Text["VocabQuiz_UseTitle"]</h2>
+    <div class="practice-asked-lines quiz-sentence-word" id="vocabquiz-sentence-word">
+        <WordSquares CssClass="word-squares-prompt" Word="@Word" Language="@LanguageTag" TestId="vocabquiz-sentence-word" />
+        <div class="practice-label">@Text["VocabQuiz_AnyForm"]</div>
+    </div>
+    <div class="practice-middle">
+        <div class="practice-label" aria-hidden="true">@YourSentence</div>
+        <TypingLine FormId="vocabquiz-sentence-form" InputId="vocabquiz-sentence-editor" DescribedBy="vocabquiz-sentence-instruction vocabquiz-sentence-word" Draft="@Draft"
+                    DraftChanged="DraftChanged" OnSubmit="OnSubmit" ReadOnly="IsGrading" Wraps="true" Language="@LanguageTag" Label="@YourSentence" />
+    </div>
+    @if (Grades.Count > 0)
+    {
+        <div role="alert" data-testid="vocabquiz-sentence-ungraded">
+            <div class="practice-text fw-semibold"><i class="bi bi-info-circle-fill text-secondary-ss me-2" aria-hidden="true"></i>@Text["DailyReview_NotGraded"]</div>
+            <div class="practice-text">@Text["NativeVocabQuiz_SentenceGradeUnavailable"]</div>
+        </div>
+    }
+}
+else
+{
+    var said = Grades.Select(grade => Text.Sentence(grade, Word)).ToArray();
+    var one = said.Length == 1 ? said[0] : null;
+    <div data-testid="vocabquiz-sentence-result">
+        <h2 class="practice-instruction practice-focus" id="vocabquiz-sentence-title" tabindex="-1">@Icon(one is null ? Credited > 0 : one.IsRight)@(one?.Title
+            ?? Text.Answers.Format("NativeVocabQuiz_SentenceResults", Credited, said.Length, Word))</h2>
+        @if (one?.Counts is { } counts)
+        {
+            <div class="practice-text mt-1">@counts</div>
+        }
+    </div>
+    <div class="practice-middle">
+        @for (var i = 0; i < said.Length; i++)
+        {
+            var (sentence, wrote) = (said[i], Grades[i].Sentence);
+            var correction = sentence.Correction;
+            <div class="quiz-sentence" data-testid="@($"vocabquiz-sentence-{i}")">
+                @if (one is null)
+                {
+                    <div class="practice-text fw-semibold">@Icon(sentence.IsRight)@sentence.Title</div>
+                    @if (sentence.Why is { Length: > 0 } reason)
+                    {
+                        <div class="practice-label">@reason</div>
+                    }
+                }
+                <SentenceRows Text="Text.Answers" TestId="@($"vocabquiz-sentence-{i}")" LanguageTag="@LanguageTag" Wrote="@wrote"
+                              Compared="@(correction.NeedsChange ? correction.Compared : null)" Correct="@correction.Corrected"
+                              Example="@(correction.Suggested ?? correction.AnotherWay)"
+                              ExampleTitle="@(correction.Suggested is null ? Text["VocabQuiz_AnotherWay"] : Text["Common_Suggested"].TrimEnd(':'))" />
+            </div>
+        }
+    </div>
+    @if (one is not null)
+    {
+        <div>
+            @if (one.Why is { Length: > 0 } why)
+            {
+                <p class="practice-text mb-1" data-testid="vocabquiz-sentence-why">@why</p>
+            }
+            @if (one.Scores is { } scores)
+            {
+                <p class="practice-label mb-0" data-testid="vocabquiz-sentence-scores">@scores</p>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public string Word { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<VocabQuizSentenceGrade> Grades { get; set; } = [];
+
+    /// <summary>At least one of the sentences was graded.</summary>
+    [Parameter] public bool IsGraded { get; set; }
+
+    [Parameter] public bool IsGrading { get; set; }
+
+    /// <summary>How many of the sentences count.</summary>
+    [Parameter] public int Credited { get; set; }
+
+    [Parameter] public string Draft { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string?> DraftChanged { get; set; }
+    [Parameter] public EventCallback OnSubmit { get; set; }
+    [Parameter] public string? LanguageTag { get; set; }
+    [Parameter] public string LanguageName { get; set; } = string.Empty;
+
+    private string YourSentence => Text.Answers.Format("DailyReview_YourSentence", LanguageName);
+
+    private static RenderFragment Icon(bool? isRight) => @<i class="bi @(isRight switch
+    {
+        true => "bi-check-circle-fill text-success",
+        false => "bi-x-circle-fill text-danger",
+        null => "bi-info-circle-fill text-secondary-ss",
+    }) me-2" aria-hidden="true"></i>;
+}

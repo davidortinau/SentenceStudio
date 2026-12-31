@@ -1,0 +1,29 @@
+@* How well the word is known, in the answer's place. It names neither side of the word: it can be opened before
+   there is an answer. *@
+@using SentenceStudio.Shared.Services
+
+<div id="quiz-info-panel" data-testid="quiz-info-panel">
+    <h2 class="practice-instruction practice-focus" id="quiz-info-title" tabindex="-1">@Text["VocabQuiz_HowWell"]</h2>
+    <div class="practice-text fw-semibold @(Facts.Status == LearningStatus.Known ? "text-success" : "quiz-status")" data-testid="quiz-info-status">@Text.Status(Facts.Status)</div>
+    <dl class="quiz-facts">
+        @foreach (var fact in Text.Facts(Facts, DateTime.UtcNow))
+        {
+            <div class="quiz-fact" data-testid="@($"quiz-info-{fact.Id}")">
+                <dt>
+                    <span class="practice-text fw-semibold d-block">@fact.Label</span>
+                    @if (fact.Note is { } note && fact.Value.Length > 0)
+                    {
+                        <span class="practice-label d-block">@note</span>
+                    }
+                </dt>
+                <dd class="@(fact.Value.Length > 0 ? "quiz-fact-value" : "practice-label")">@(fact.Value.Length > 0 ? fact.Value : fact.Note)</dd>
+            </div>
+        }
+    </dl>
+    <p class="practice-label mb-0" data-testid="quiz-info-schedule">@Text.Schedule(Facts)</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public VocabQuizWordFacts Facts { get; set; } = default!;
+}
