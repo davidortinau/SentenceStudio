@@ -276,7 +276,7 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
     public void TheStartViewNamesTheLanguage_AndKeepsTheSwitchInReach()
     {
         var welcome = SourceSlice.FromTo(Source("AndroidSliceShell.Compose.cs"),
-            "private ComposableNode RenderNewLearner(", "private ComposableNode RenderQuiz(");
+            "private ComposableNode RenderNewLearner(", "private void HandleBackAction(");
         Assert.Contains("NativeStudyStart.Title(state, Localize)", welcome);
         Assert.Contains("NativeStudyStart.Description(state, Localize)", welcome);
         Assert.Contains("if (OffersStudyLanguageSwitch)", welcome);

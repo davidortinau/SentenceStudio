@@ -1,6 +1,5 @@
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
-using System.Globalization;
 using ComposeButton = AndroidX.Compose.Button;
 
 namespace SentenceStudio.Native.Android;
@@ -14,17 +13,6 @@ internal sealed partial class AndroidSliceShell
         Color = palette.Text,
         FontSize = new Sp(size),
         FontWeight = FontWeight.SemiBold,
-    };
-
-    private static Text QuizPromptHeading(string value, AndroidVisualPalette palette) => new(value)
-    {
-        Modifier = Modifier.FillMaxWidth().Padding(vertical: 14)
-            .TestTag(NativeAccess.QuizQuestion)
-            .Semantics(semantics => semantics.ContentDescription(value)),
-        Color = palette.Primary,
-        FontSize = new Sp(AndroidVisualTheme.QuizPromptSize),
-        FontWeight = FontWeight.Bold,
-        Align = TextAlign.Center,
     };
 
     private static Text Body(string value, AndroidVisualPalette palette,
@@ -180,106 +168,6 @@ internal sealed partial class AndroidSliceShell
         };
         icon.Tint = palette.Text;
         button.Add(icon);
-        return button;
-    }
-
-    private static ComposableNode ProgressBar(float progress,
-        AndroidVisualPalette palette, bool completed = false) =>
-        new LinearProgressIndicator
-        {
-            Modifier = Modifier.FillMaxWidth().Height(8)
-                .Clip(4),
-            Progress = Math.Clamp(progress, 0f, 1f),
-            Color = progress <= 0f
-                ? completed ? palette.Elevated : palette.Border
-                : completed ? palette.Success : palette.Primary,
-            TrackColor = completed ? palette.Elevated : palette.Border,
-        };
-
-    private static ComposableNode SummaryStatistic(
-        int value, string label, AndroidVisualPalette palette)
-    {
-        var number = Heading(value.ToString(CultureInfo.CurrentCulture),
-            palette, 22, Modifier.FillMaxWidth());
-        number.Align = TextAlign.Center;
-        var caption = Body(label, palette, secondary: true,
-            modifier: Modifier.FillMaxWidth());
-        caption.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
-        caption.Align = TextAlign.Center;
-        return new Column(Arrangement.SpacedBy(2),
-            Alignment.Horizontal.CenterHorizontally)
-        {
-            Modifier.Weight(1f),
-            number,
-            caption,
-        };
-    }
-
-    /// <summary>
-    /// One multiple-choice option. With <paramref name="letter"/> (target-language
-    /// answer audio) the option shows only its letter, so the written answer is
-    /// not on screen until it is graded; its accessible name is "Choose option A".
-    /// </summary>
-    private static ComposableNode ChoiceAction(IComposer composer,
-        AndroidVisualPalette palette, NativeQuizChoice choice, int index,
-        NativeQuizState state, Action<string> answer, bool enabled,
-        string? letter = null, bool hidden = false)
-    {
-        var graded = state.Phase == NativePhase.Feedback;
-        var correct = graded && string.Equals(choice.Text,
-            state.CorrectAnswerAfterGrading, StringComparison.OrdinalIgnoreCase);
-        var selectedWrong = graded && !correct && string.Equals(choice.Text,
-            state.SelectedAnswer, StringComparison.OrdinalIgnoreCase);
-        var selected = string.Equals(choice.Text, state.SelectedAnswer,
-            StringComparison.OrdinalIgnoreCase);
-        var color = selectedWrong ? palette.DangerSurface : palette.Card;
-        var border = correct ? palette.Success
-            : selectedWrong ? palette.Danger
-            : selected ? palette.Primary : palette.Border;
-        var caption = correct ? $" - {Localize(NativeText.QuizCorrect)}"
-            : selectedWrong ? $" - {Localize(NativeText.QuizIncorrect)}" : string.Empty;
-        // Issue 485 (as issue 328 on iOS): a term can be stored with white space around it,
-        // and a line break after it put the option's result on a line of its own. Only what
-        // is shown and read out is trimmed; the option still answers with the stored term,
-        // which the turn is graded and saved by.
-        var shown = NativeShownTerm.Of(choice.Text);
-        var label = (letter ?? shown) + caption;
-        var accessibleName = (letter is null ? shown
-            : string.Format(CultureInfo.CurrentCulture,
-                Localize("NativeVocabQuiz_ChooseChoice"), letter)) + caption;
-        // Issue 757: a hidden option keeps its tile (the layout does not jump) with the text
-        // drawn at alpha 0 and cleared from TalkBack; the tile is named Show answers and a tap
-        // shows the options. The Compose binding has no blur modifier.
-        if (hidden)
-            accessibleName = Localize("NativeVocabQuiz_ShowChoices");
-        var button = new ComposeButton(() => answer(choice.Text), enabled: enabled)
-        {
-            Modifier = Modifier.FillMaxWidth()
-                .HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .Border(graded && (correct || selectedWrong) ? 2 : 1,
-                    border, AndroidVisualTheme.ControlRadius)
-                .TestTag($"{NativeAccess.QuizChoice}.{index}")
-                .Semantics(semantics =>
-                {
-                    semantics.ContentDescription(accessibleName);
-                    semantics.Selected(selected);
-                }),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Colors = composer.ButtonColors(
-                containerColor: color,
-                contentColor: palette.Text,
-                disabledContainerColor: color,
-                disabledContentColor: palette.Text),
-        };
-        if (hidden)
-        {
-            button.Add(new Text(label)
-            {
-                Modifier = Modifier.Alpha(0f).ClearAndSetSemantics(string.Empty)
-            });
-            return button;
-        }
-        button.Add(new Text(label));
         return button;
     }
 }

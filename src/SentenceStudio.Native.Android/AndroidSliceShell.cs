@@ -78,9 +78,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     internal MutableState<bool> Remember { get; } = new(false);
     internal MutableState<bool> ShowPassword { get; } = new(false);
     internal MutableState<bool> ShowConfirmPassword { get; } = new(false);
-    internal MutableState<TextFieldValue> Answer { get; } =
+    // The quiz's two fields. Each question has its own: a keyboard ends an open Korean syllable after the
+    // answer is sent, and that must not land in the next question's field.
+    internal MutableState<TextFieldValue> Answer { get; private set; } =
         new(ComposeExtensions.NewTextFieldValue(string.Empty));
-    internal MutableState<TextFieldValue> Correction { get; } =
+    internal MutableState<TextFieldValue> Correction { get; private set; } =
         new(ComposeExtensions.NewTextFieldValue(string.Empty));
     internal MutableState<string> Error { get; } = new(string.Empty);
     internal MutableState<bool> Busy { get; } = new(false);
@@ -144,8 +146,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             return true;
         if (HandleSettingsBack())
             return true;
-        // Back closes the photo viewer or the Learning Details sheet first and
-        // returns focus to the control that opened it.
+        // Back closes the photo viewer or "How well you know this word" first:
+        // that returns to the question.
         if (_photoDialog is not null
             || Destination == NativeDestination.VocabularyQuiz
                 && Quiz.Overlay != NativeQuizOverlay.None)
@@ -416,8 +418,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         _quizLaunch = launch;
         Publish(() =>
         {
-            Answer.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
-            Correction.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
+            Answer = new(ComposeExtensions.NewTextFieldValue(string.Empty));
+            Correction = new(ComposeExtensions.NewTextFieldValue(string.Empty));
             ResetQuizHeadState();
             Quiz = new(NativePhase.Loading, NativeDestination.VocabularyQuiz);
             Destination = NativeDestination.VocabularyQuiz;
@@ -433,20 +435,30 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await ApplyQuizStateAsync(
             await RequiredQuiz().StartFreshAsync(cancellationToken), cancellationToken));
 
-    public void AnswerQuiz(string response) => Execute(async cancellationToken =>
+    public void AnswerQuiz(string response)
     {
+        var turnId = Quiz.TurnId;
+        Execute(cancellationToken => AnswerQuizAsync(response, turnId, cancellationToken));
+    }
+
+    private async Task AnswerQuizAsync(string response, string? turnId, CancellationToken cancellationToken)
+    {
+        // A second tap or Return waits behind the first and then finds the question answered.
+        if (RequiredQuiz().State is not { Phase: NativePhase.Ready } current || current.TurnId != turnId)
+            return;
         if (Quiz is { Phase: NativePhase.Ready, Mode: "MultipleChoice" })
             Publish(() => Quiz = Quiz with { SelectedAnswer = response });
-        var previous = Quiz.TurnId;
         var state = await RequiredQuiz().AnswerAsync(response, cancellationToken);
         NoteQuizResult(AndroidQuizFailedCommand.Answer, state);
         await ApplyQuizStateAsync(state, cancellationToken);
-        if (!_preview && state.Phase == NativePhase.Feedback && !state.RequiresCorrection
-            && state.TurnId == previous)
-            _ = AutoAdvanceAsync(previous);
-    });
+        AdvanceAfter(state, turnId);
+    }
 
-    public void SubmitTextAnswer() => AnswerQuiz(Answer.Value.Text ?? string.Empty);
+    public void SubmitTextAnswer()
+    {
+        if (!Busy.Value && Quiz is { Phase: NativePhase.Ready, CanSubmit: true } && !string.IsNullOrWhiteSpace(Answer.Value.Text))
+            AnswerQuiz(Answer.Value.Text);
+    }
 
     // Scoped to the displayed feedback turn: a repeated Next is ignored instead of stopping
     // the next turn's audio and being refused.
@@ -455,13 +467,21 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ? await RequiredQuiz().NextAsync(displayed, cancellationToken)
             : await RequiredQuiz().NextAsync(cancellationToken), cancellationToken));
 
-    public void SubmitCorrection() => Execute(async cancellationToken =>
+    public void SubmitCorrection()
     {
-        var state = await RequiredQuiz().SubmitCorrectionAsync(
-            Correction.Value.Text ?? string.Empty, cancellationToken);
-        NoteQuizResult(AndroidQuizFailedCommand.Correction, state);
-        await ApplyQuizStateAsync(state, cancellationToken);
-    });
+        if (Busy.Value || !Quiz.RequiresCorrection || string.IsNullOrWhiteSpace(Correction.Value.Text))
+            return;
+        var turnId = Quiz.TurnId;
+        Execute(async cancellationToken =>
+        {
+            if (RequiredQuiz().State is not { RequiresCorrection: true } current || current.TurnId != turnId)
+                return;
+            var state = await RequiredQuiz().SubmitCorrectionAsync(Correction.Value.Text ?? string.Empty, cancellationToken);
+            NoteQuizResult(AndroidQuizFailedCommand.Correction, state);
+            await ApplyQuizStateAsync(state, cancellationToken);
+            AdvanceAfter(state, turnId);
+        });
+    }
 
     public void OverrideQuiz() => Execute(async cancellationToken =>
     {
@@ -469,9 +489,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         var state = await RequiredQuiz().OverrideAsCorrectAsync(cancellationToken);
         NoteQuizResult(AndroidQuizFailedCommand.Override, state);
         await ApplyQuizStateAsync(state, cancellationToken);
-        if (!_preview && state.Phase == NativePhase.Feedback
-            && !state.RequiresCorrection && state.TurnId == turnId)
-            _ = AutoAdvanceAsync(turnId);
+        AdvanceAfter(state, turnId);
     });
 
     public void ContinueRound() => Execute(async cancellationToken =>
@@ -605,6 +623,13 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                     visible, turnId, cancellationToken), cancellationToken);
     });
 
+    /// <summary>Goes on by itself after a right answer. A wrong choice waits for Next.</summary>
+    private void AdvanceAfter(NativeQuizState state, string? turnId)
+    {
+        if (!_preview && state is { Phase: NativePhase.Feedback, RequiresCorrection: false, WaitsForNext: false } && state.TurnId == turnId)
+            _ = AutoAdvanceAsync(turnId);
+    }
+
     private async Task AutoAdvanceAsync(string? turnId)
     {
         if (turnId is null || _quiz is null)
@@ -617,7 +642,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             await _actions.WaitAsync(_lifetime.Token);
             try
             {
-                // Source and iOS: the advance closes an open details sheet or photo.
+                // Source and iOS: the advance closes what is open over the question.
                 if (!_disposed && ReferenceEquals(_quiz, quiz)
                     && Auth.UserId == owner
                     && AndroidRoutePolicy.HandlesBack(Destination)
@@ -771,8 +796,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         RestoreSentenceDraft(state);
         if (AndroidQuizInputPolicy.ShouldClearForNewTurn(_displayedQuizTurnId, state))
         {
-            Answer.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
-            Correction.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
+            Answer = new(ComposeExtensions.NewTextFieldValue(string.Empty));
+            Correction = new(ComposeExtensions.NewTextFieldValue(string.Empty));
             _displayedQuizTurnId = state.TurnId;
         }
         else if (state.Phase is NativePhase.ResumeChoice or NativePhase.Summary

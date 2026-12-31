@@ -89,7 +89,7 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains("return new Column", compose[start..modes]);
         var welcome = SourceSlice.Between(compose,
             "private ComposableNode RenderNewLearner(",
-            "private ComposableNode RenderQuiz(");
+            "private void HandleBackAction(");
         // The title and the description name the language when it is one with nothing in it yet.
         Assert.Contains("NativeStudyStart.Title(state, Localize)", welcome);
         Assert.Contains("NativeStudyStart.Description(state, Localize)", welcome);

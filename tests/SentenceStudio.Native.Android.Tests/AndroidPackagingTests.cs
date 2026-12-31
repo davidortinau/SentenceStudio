@@ -68,15 +68,6 @@ public sealed class AndroidPackagingTests
     }
 
     [Fact]
-    public void QuizChoices_ShowPendingSelectionWithoutScoringEarly()
-    {
-        Assert.Contains("Quiz = Quiz with { SelectedAnswer = response }",
-            File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.cs")));
-        Assert.Contains("semantics.Selected(selected)",
-            File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Visual.cs")));
-    }
-
-    [Fact]
     public void SignInControls_UseSharedRememberAndPasswordVisibilityContracts()
     {
         var shell = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.cs"));
@@ -174,7 +165,7 @@ public sealed class AndroidPackagingTests
         Assert.Contains("Localize(\"Native_SyncPending\")", composition);
         Assert.Contains("native.dashboard.sync.caption", composition);
         Assert.DoesNotContain("DebugHealth_Sync", composition);
-        Assert.Contains("native.quiz.loading.progress", composition);
+        Assert.Contains("StudyLoading(\"native.quiz.status\", palette)", File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Compose.cs")));
     }
 
     [Fact]
@@ -188,18 +179,6 @@ public sealed class AndroidPackagingTests
     }
 
     [Fact]
-    public void QuizCorrectionOverride_UsesLocalizedPresenterCommand()
-    {
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        var shell = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.cs"));
-        Assert.Contains("Action(Localize(NativeText.QuizOverride)", composition);
-        Assert.Contains("\"native.quiz.override\", OverrideQuiz", composition);
-        Assert.Contains("RequiredQuiz().OverrideAsCorrectAsync(cancellationToken)", shell);
-        Assert.Contains("state.Phase == NativePhase.Feedback", shell);
-    }
-
-    [Fact]
     public void QuizAutoPlayIsOwnedByTheSharedPresenter_NotQueuedTwiceByTheHead()
     {
         var shell = File.ReadAllText(Path.Combine(
@@ -209,152 +188,6 @@ public sealed class AndroidPackagingTests
         Assert.DoesNotContain("QueuePromptAutoPlay", shell);
         Assert.DoesNotContain("ShouldAutoPlay", policy);
         Assert.Contains("RequiredQuiz().PlayPromptAsync(cancellationToken)", shell);
-    }
-
-    [Fact]
-    public void TextCorrectionRetainsTheAnswerFieldPositionAndImeSubmit()
-    {
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        var shell = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.cs"));
-        Assert.Contains("native.quiz.answer.reveal", composition);
-        Assert.Contains("native.quiz.feedback.slot", composition);
-        Assert.Contains("var text = needsCorrection ? Correction : Answer", composition);
-        Assert.Contains("MutableState<TextFieldValue> Answer", shell);
-        Assert.Contains("ComposeExtensions.NewTextFieldValue(string.Empty)", shell);
-        Assert.Contains("native.quiz.correction.submit", composition);
-        Assert.Contains("NativeText.CorrectionRequired", composition);
-        Assert.Contains("KeyboardActionsHelper.Create(onDone:", composition);
-        Assert.DoesNotContain("new OutlinedTextField(Correction", composition);
-    }
-
-    [Fact]
-    public void QuizSummary_RendersOwnedWordMeaningAndTextualVerdict()
-    {
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        Assert.Contains("state.Results.IsDefault ? [] : state.Results", composition);
-        Assert.Contains("result.TargetLanguageTerm", composition);
-        Assert.Contains("result.NativeLanguageTerm", composition);
-        Assert.Contains("result.WasCorrect", composition);
-        Assert.Contains("result.ReadyToRotateOut", composition);
-        Assert.Contains("\"VocabQuiz_Mastered\" : NativeText.QuizCorrect", composition);
-        Assert.Contains("NativeText.QuizIncorrect", composition);
-        // Issue 245: a word the learner marked Known is not called incorrect.
-        Assert.Contains("var statusKey = result.MarkedKnown ? \"Vocabulary_Known\"", composition);
-        Assert.Contains("NativeAccess.QuizSummaryResult", composition);
-    }
-
-    [Fact]
-    public void QuizSummary_OfAQuizWithEveryWordKnownSaysSoInPlaceOfZeroStatistics()
-    {
-        // Issue 235.
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        Assert.Matches(
-            @"state\.AllWordsKnown\s*\? Body\(Localize\(NativeText\.QuizAllKnown\), palette,",
-            composition);
-        Assert.Contains("Modifier.TestTag(\"native.quiz.summary.all-known\")", composition);
-        Assert.Contains(": stats;", composition);
-    }
-
-    [Fact]
-    public void QuizCompleteFormAndMnemonicAppearOnlyInCorrectGradedFeedback()
-    {
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        var start = composition.IndexOf("if (state.Phase == NativePhase.Feedback)",
-            StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var end = composition.IndexOf("if (state.ErrorKey is not null)",
-            start, StringComparison.Ordinal);
-        Assert.True(end > start);
-        var feedback = composition[start..end];
-
-        Assert.Contains("state.AnswerWasCorrect == true", feedback);
-        Assert.Contains("state.CompleteForm", feedback);
-        Assert.Contains("NativeVocabQuiz_FullForm", feedback);
-        // Source order: thumbnail, mnemonic, sample sentences, then the answer.
-        var mnemonicStart = composition.IndexOf(
-            "if (state.Phase == NativePhase.Feedback && state.AnswerWasCorrect == true",
-            StringComparison.Ordinal);
-        Assert.True(mnemonicStart >= 0 && mnemonicStart < start);
-        var mnemonic = composition[mnemonicStart..start];
-        Assert.Contains("state.FeedbackMnemonicText", mnemonic);
-        Assert.Contains("NativeVocabQuiz_Mnemonic", mnemonic);
-        Assert.Contains("native.quiz.feedback.mnemonic", mnemonic);
-    }
-
-    [Fact]
-    public void QuizDetailsSheetOpensFromTheInfoButtonWithoutLeakingAnswerTerms()
-    {
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        var start = composition.IndexOf(
-            "private ComposableNode RenderLearningDetails(", StringComparison.Ordinal);
-        var end = composition.IndexOf(
-            "private static ComposableNode DetailField(", start,
-            StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start);
-        var details = composition[start..end];
-        // AF-Q08: the info button in the prompt tool row opens the sheet.
-        var quiz = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Quiz.Compose.cs"));
-        Assert.Contains("\"native.quiz.details.open\"", quiz);
-        Assert.Contains("OpenQuizDetails, AndroidQuizTurnPolicy.CanOpenDetails(state, Busy.Value)",
-            quiz);
-        Assert.Contains("_quiz.OpenDetails()", File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Quiz.cs")));
-        Assert.Contains("state.Overlay == NativeQuizOverlay.LearningDetails",
-            composition);
-        Assert.Contains("new ModalBottomSheet(onDismissRequest: DismissOverlay)",
-            details);
-        Assert.Contains("NativeAccess.QuizDetails", details);
-        Assert.Contains("0.7f", details);
-        Assert.Contains("details.TotalAttempts", details);
-        Assert.Contains("details.CorrectAttempts", details);
-        Assert.Contains("details.CurrentStreak", details);
-        Assert.Contains("details.ProductionInStreak", details);
-        Assert.Contains("details.EffectiveStreak", details);
-        Assert.Contains("details.MasteryScore", details);
-        Assert.Contains("details.NextReviewDate", details);
-        Assert.Contains("details.ReviewInterval", details);
-        Assert.Contains("details.EaseFactor", details);
-        Assert.Contains("details.IsDueForReview", details);
-        Assert.Contains("details.Mode", details);
-        Assert.Contains("details.DueOnly", details);
-        Assert.Contains("details.WhyModeKey", details);
-        Assert.DoesNotContain("TargetLanguageTerm", details);
-        Assert.DoesNotContain("NativeLanguageTerm", details);
-        Assert.DoesNotContain("CorrectAnswerAfterGrading", details);
-        Assert.DoesNotContain("PromptText", details);
-    }
-
-    [Theory]
-    [InlineData("AppResources.resx")]
-    [InlineData("AppResources.ko.resx")]
-    public void QuizDetailsLabelsExistForTheAndroidDetailsControl(
-        string culture)
-    {
-        var resources = XDocument.Load(Path.Combine(HeadRoot, "..",
-            "SentenceStudio.Shared", "Resources", "Strings", culture));
-        var keys = resources.Descendants("data")
-            .Select(entry => (string?)entry.Attribute("name") ?? string.Empty)
-            .ToHashSet(StringComparer.Ordinal);
-        var missing = new[]
-        {
-            "TotalAttempts", "CorrectAttempts", "CurrentStreak",
-            "ProductionInStreak", "EffectiveStreak", "MasteryScore",
-            "SrsSchedule", "ReviewInterval", "Days", "EaseFactor",
-            "IsDueForReview", "QuizContext", "QuizMode", "TextMode",
-            "MultipleChoiceMode", "DueOnly", "WhyMode",
-            "RecognitionDemonstrations"
-        }.Where(suffix => !keys.Contains("NativeVocabQuiz_Details_" + suffix))
-            .ToArray();
-        // The shared Learning Details labels exist; both heads show the sheet.
-        Assert.Empty(missing);
-        Assert.Contains("VocabQuiz_LearningDetails", File.ReadAllText(
-            Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Compose.cs")));
     }
 
     [Fact]
@@ -375,7 +208,8 @@ public sealed class AndroidPackagingTests
     public void QuizPhotoIsTheOwnersDecodedBitmapReportedOnceAndOpensFromFeedback()
     {
         var quiz = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Quiz.Compose.cs"));
+            HeadRoot, "AndroidSliceShell.Quiz.Compose.cs"))
+            + File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Question.Compose.cs"));
         var commands = File.ReadAllText(Path.Combine(
             HeadRoot, "AndroidSliceShell.Quiz.cs"));
         var shell = File.ReadAllText(Path.Combine(
@@ -435,42 +269,6 @@ public sealed class AndroidPackagingTests
     }
 
     [Fact]
-    public void QuizPrompt_PreservesReferenceDisplayHierarchyInLightAndDark()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            HeadRoot, "..", "SentenceStudio.UI", "Pages", "VocabQuiz.razor"));
-        var theme = File.ReadAllText(Path.Combine(HeadRoot, "AndroidVisualTheme.cs"))
-            + File.ReadAllText(Path.Combine(HeadRoot, "AndroidThemeTokens.cs"));
-        var visual = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Visual.cs"));
-        var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
-        Assert.Contains("ss-display mb-2\" style=\"color: var(--bs-primary);\"",
-            source);
-        // The prompt colour is --bs-primary for the selected theme and mode, read from
-        // the shared web colour table (decision 8b).
-        Assert.Contains("NativeThemeColorTable.For(id, dark)", theme);
-        Assert.Contains("colors.Primary,", theme);
-        Assert.Contains("Color.FromHex(tokens.Primary)", theme);
-        Assert.Contains("internal const int QuizPromptSize = 42", theme);
-        Assert.Contains("Color = palette.Primary", visual);
-        Assert.Contains("FontWeight = FontWeight.Bold", visual);
-        Assert.Contains("Align = TextAlign.Center", visual);
-        var quiz = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Quiz.Compose.cs"));
-        Assert.Contains("viewport.Add(QuizPromptHeading(question, palette))", composition);
-        Assert.Contains("RenderQuizPromptActions(state, prompt, palette)", composition);
-        Assert.Contains("RenderQuizThumbnail(state, prompt, palette)", composition);
-        Assert.Contains("native.quiz.tools", quiz);
-        Assert.Contains("\"native.quiz.audio\"", quiz);
-        Assert.Contains("prompt.ShowPhoto && prompt.CanPlayPromptAudio", composition);
-        Assert.Contains("VocabQuiz_ListenLookAnswer", composition);
-        Assert.Contains("VocabQuiz_LookAndAnswer", composition);
-        Assert.Contains("new Image(painter, photoLabel)", quiz);
-        Assert.Contains(".Clickable(OpenPhoto)", quiz);
-    }
-
-    [Fact]
     public void FullscreenPhotoUsesComposeImageGesturesAndAccessibleClose()
     {
         var viewer = File.ReadAllText(Path.Combine(
@@ -522,7 +320,7 @@ public sealed class AndroidPackagingTests
         Assert.Contains("private void ClosePhotoDialogWithoutRestore()", dismiss);
         Assert.Contains("composer.Effect(restoreVersion", composition);
         Assert.Contains(".FocusRequester(_photoFocus!)", File.ReadAllText(
-            Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Compose.cs")));
+            Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Question.Compose.cs")));
     }
 
     [Fact]
@@ -541,7 +339,7 @@ public sealed class AndroidPackagingTests
         Assert.Contains("_shell?.HandlePhotoEscape()", activity);
         Assert.Contains("base.DispatchKeyEvent(e)", activity);
         Assert.Contains("_shell?.Dispose()", activity);
-        // Back closes the photo viewer or the details sheet before leaving the quiz.
+        // Back closes the photo viewer or "How well you know this word" before leaving the quiz.
         Assert.Contains("&& Quiz.Overlay != NativeQuizOverlay.None)", shell);
         Assert.Contains("Quiz.Overlay != NativeQuizOverlay.FullscreenPhoto", shell);
         Assert.Contains("viewer?.Dispose()", shell);

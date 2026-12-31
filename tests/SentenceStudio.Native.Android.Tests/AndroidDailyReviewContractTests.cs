@@ -98,13 +98,13 @@ public sealed class AndroidDailyReviewContractTests
     [Fact]
     public void AMissedAnswerStandsOverTheRightOne_AndSquaresAreMarkedByTheirLineToo()
     {
-        var answered = SourceSlice.Between(Source(Parts), "private List<ComposableNode> MissedAnswerRows(", "private List<ComposableNode> CorrectedSentence(");
+        var answered = SourceSlice.Between(Source(Parts), "private List<ComposableNode> MissedAnswerRows(", "private List<ComposableNode> FlatAnswer(");
         var rows = new[] { "\"DailyReview_YouWrote\", SquaresOrLine(id + \".wrote\"", "\"DailyReview_CorrectAnswer\", SquaresOrLine(id + \".correct\"", "\"DailyReview_WriteIt\"" }
             .Select(row => answered.IndexOf(row, StringComparison.Ordinal)).ToArray();
         Assert.All(rows, position => Assert.True(position >= 0));
         Assert.Equal(rows.Order().ToArray(), rows);
         // On a phone on its side the same two stand beside each other over the field, whose place the keyboard never changes.
-        var flat = SourceSlice.Between(Source(Typed), "private List<ComposableNode> DailyReviewFlatAnswer(", "private ComposableNode DailyReviewLine(");
+        var flat = SourceSlice.Between(Source(Parts), "private List<ComposableNode> FlatAnswer(", "private List<ComposableNode> CorrectedSentence(");
         Assert.True(flat.IndexOf("id + \".wrote\"", StringComparison.Ordinal) is > 0 and var wrote
             && wrote < flat.IndexOf("id + \".correct\"", StringComparison.Ordinal));
         Assert.Contains("NativeAdaptiveLayout.ActivityIsShort(WindowHeightDp, WindowFontScale)", Source(Typed));

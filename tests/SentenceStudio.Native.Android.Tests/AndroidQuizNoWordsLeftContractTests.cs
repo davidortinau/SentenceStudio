@@ -15,43 +15,29 @@ public sealed class AndroidQuizNoWordsLeftContractTests
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!, file));
 
-    private static string Summary() => SourceSlice.Between(
-        Head("AndroidSliceShell.Compose.cs"),
-        "var noWordsLeft = ", "else if (state.Sentence is not null)");
-
     [Fact]
-    public void Summary_WithNoWordsLeft_SaysSoWithATestTag()
+    public void WithNoWordsLeft_ItSaysSoAndOffersFreshWords_NotAnotherRound()
     {
-        var summary = Summary();
-
-        // The notice follows NoWordsLeft alone, so the summary returned with a save error
-        // (Phase Error) keeps it; only the actions are gated on the Summary phase.
-        Assert.Contains("var noWordsLeft = state.NoWordsLeft;", summary);
-        Assert.DoesNotContain("state.Phase == NativePhase.Summary && state.NoWordsLeft", summary);
-        Assert.Contains("Localize(NativeText.QuizNoWordsLeft)", summary);
-        Assert.Contains("native.quiz.summary.no-words-left", summary);
+        // It follows NoWordsLeft alone, so the summary returned with a save error (Phase Error) keeps it.
+        Assert.Contains("return state.NoWordsLeft ? QuizDonePage(state, two, palette)", Head("AndroidSliceShell.Quiz.Compose.cs"));
+        var rounds = Head("AndroidSliceShell.Quiz.Rounds.Compose.cs");
+        var done = SourceSlice.Between(rounds, "private ActivityPage QuizDonePage(", "private ActivityPage QuizAllKnownPage(");
+        Assert.Contains("id + \".no-words-left\", QuizWords[\"VocabQuiz_EveryWordDone\"]", done);
+        Assert.Contains("id + \".fresh-words\", FreshWordsQuiz", done);
+        Assert.DoesNotContain("ContinueRound", done);
+        var summary = SourceSlice.Between(rounds, "private ActivityPage QuizSummaryPage(", "private List<ComposableNode> QuizEnding(");
+        Assert.Contains("id + \".continue\", ContinueRound", summary);
     }
 
     [Fact]
-    public void Summary_WithNoWordsLeft_OffersFreshWordsAndDone_NotContinue()
+    public void AfterAFailedFinish_OnlyRetryIsOffered()
     {
-        var actions = SourceSlice.Between(Summary(),
-            "if (noWordsLeft)\n            {",
-            "viewport.Add(Action(Localize(NativeText.Done)")
-            .ReplaceLineEndings("\n");
-
-        // Fresh words and Continue are offered only in the Summary phase, which is where
-        // StartFreshWordsAsync and ContinueRoundAsync accept them; an error summary keeps Done
-        // and the Retry that repeats the completion.
-        Assert.Matches(@"if \(inSummary\)\s+viewport\.Add\(Action\(Localize\(NativeText\.QuizFreshWords\)", actions);
-        Assert.Contains("\"native.quiz.summary.fresh-words\", FreshWordsQuiz", actions);
-        // Continue sits only on the else branch of the no-words-left check.
-        Assert.Matches(@"else if \(inSummary\)\s+viewport\.Add\(Action\(Localize\(""VocabQuiz_ContinueQuiz""\)", actions);
-        Assert.Contains("\"native.quiz.summary.continue\", ContinueRound", actions);
-        Assert.Contains("\"native.quiz.summary.done\"", Summary());
-        Assert.Contains("QuizRetryAction() is { } retry", Summary());
-        Assert.Matches(@"Destination == NativeDestination\.QuizSummary\)\s+return AndroidQuizRetry\.Done",
-            Head("AndroidQuizTurnPolicy.cs"));
+        // Fresh words and another round are accepted only in the Summary phase.
+        var ending = SourceSlice.Between(Head("AndroidSliceShell.Quiz.Rounds.Compose.cs"),
+            "private List<ComposableNode> QuizEnding(", "private ComposableNode QuizMissedRow(");
+        Assert.Matches(@"if \(state\.Phase == NativePhase\.Error\)\s+return QuizRetryButtons\(\);", ending);
+        Assert.Contains("NativeAccess.QuizSummary + \".done\", DoneQuiz", ending);
+        Assert.Matches(@"Destination == NativeDestination\.QuizSummary\)\s+return AndroidQuizRetry\.Done", Head("AndroidQuizTurnPolicy.cs"));
     }
 
     [Fact]
@@ -67,11 +53,10 @@ public sealed class AndroidQuizNoWordsLeftContractTests
     [Fact]
     public void NoFreshWords_IsAPlainNoticeWithItsOwnTag()
     {
-        var status = SourceSlice.Between(Head("AndroidSliceShell.Compose.cs"),
-            "Localize(state.ErrorKey ?? NativeText.QuizUnavailable)", "QuizHeader(state, palette),");
+        var failure = SourceSlice.Between(Head("AndroidSliceShell.Quiz.Compose.cs"),
+            "private ActivityPage QuizFailurePage(", "private static List<ComposableNode> QuizNotices(");
 
-        Assert.Contains("error: state.Phase is NativePhase.Error or NativePhase.Blocked", status);
-        Assert.Contains("state.ErrorKey == NativeText.QuizNoFreshWords", status);
-        Assert.Contains("native.quiz.no-fresh-words", status);
+        Assert.Contains("if (state.Phase != NativePhase.Empty)", failure);
+        Assert.Contains("error == NativeText.QuizNoFreshWords ? \"native.quiz.no-fresh-words\"", failure);
     }
 }
