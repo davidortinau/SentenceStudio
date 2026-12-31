@@ -1,23 +1,31 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Shared.Reading;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
-// The Translation page (source TranslationScreen): the intro, then the feedback card over the
-// docked prompt bar (prompt, word blocks, the answer row and the previous / next row).
+/// <summary>
+/// Translation, in the screen the activities share: what will be needed, then each sentence on one side
+/// and its translation, typed or put together from tiles, on the other. Grading and saving are the presenter's.
+/// </summary>
 internal sealed class TranslationComponent : Component, IActivityPage, IActivityPractice
 {
     private readonly ActivityHost _host;
     private readonly NativeTranslationPresenter _presenter;
-    private long _toastClosedId;
-    private bool _inputFocused;
+    private readonly TranslationText _text = new(AppController.Text);
+    private readonly Announcer _announcer = new();
+    private readonly ActivityScreen _screen;
+    private readonly TypingLine _line;
+    private NativeTranslationState _state = new(NativePhase.Loading);
 
     internal TranslationComponent(ActivityHost host)
     {
         _host = host;
+        _screen = new(host, new(NativeTranslationAccess.Screen, NativeTranslationAccess.Subject, NativeTranslationAccess.Action, NativeTranslationAccess.Title));
+        _line = new(host, NativeTranslationAccess.Answer, () => _state.Input, Typed, Grade);
         _presenter = host.Services.GetRequiredService<NativeTranslationPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -26,18 +34,23 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
 
     Component IActivityPage.Component => this;
 
-    public bool HasPracticed => _presenter.State.GradedCount > 0;
+    public bool HasPracticed => _state.Sentences.Length > 0;
 
-    public bool IsRoundOver => _presenter.State.Phase == NativePhase.Summary;
+    public bool IsRoundOver => _state.Phase == NativePhase.Summary;
 
-    public Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
-        _presenter.OpenAsync(launch, cancellationToken);
+    public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>
+        _state = await _presenter.OpenAsync(launch, cancellationToken);
 
-    public Task ExitAsync(CancellationToken cancellationToken) => _presenter.ExitAsync(cancellationToken);
+    public async Task ExitAsync(CancellationToken cancellationToken) =>
+        _state = await _presenter.ExitAsync(cancellationToken);
 
-    private static string Text(string key) => AppController.Text(key);
-
-    private void OnStateChanged(NativeTranslationState state) => _host.Publish();
+    private void OnStateChanged(NativeTranslationState state)
+    {
+        _state = state;
+        // The keyboard comes with the line, not with the tiles, and again after a sentence that could not be graded.
+        _line.FocusFor(state is { IsWriting: true, IsGrading: false, ShowsBlocks: false } ? state.Index.ToString() : null);
+        _host.Publish();
+    }
 
     // Grading can take seconds and must not disable Back; the presenter serializes commands.
     private void Fire(Func<CancellationToken, Task<NativeTranslationState>> action) => _ = FireAsync(action);
@@ -46,7 +59,7 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
     {
         try
         {
-            await action(_host.Lifetime);
+            _state = await action(_host.Lifetime);
         }
         catch (OperationCanceledException) when (_host.Lifetime.IsCancellationRequested)
         {
@@ -54,356 +67,144 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         }
         catch (Exception ex)
         {
-            // Source: the presenter reports its own failures; an unexpected one is only logged.
-            _host.Logger?.LogError(ex, "Next Translation action failed.");
+            _host.Logger?.LogError(ex, "Translation action failed.");
+            _state = _state with { Notice = NativeMessage.Error(NativeText.UnexpectedError) };
         }
         _host.Publish();
-    }
-
-    // The field reports its focus; a change draws the page again, so a later clear reaches the field.
-    private void ChangeFocus(bool focused)
-    {
-        if (_inputFocused == focused)
-            return;
-        _inputFocused = focused;
-        _host.Publish();
-    }
-
-    private void ClearFocus() => ChangeFocus(false);
-
-    protected override Element Body()
-    {
-        var state = _presenter.State;
-        var style = _host.Style();
-        var items = new List<Element>();
-        var ready = false;
-        if (state.Phase != NativePhase.Blocked
-            && ActivityParts.Banners("native.message.banner", NativeTranslationAccess.Notice,
-                NativeMessages.Banners(state.Notice), style) is { } banner)
-            items.Add(banner);
-        switch (state.Phase)
-        {
-            case NativePhase.Idle:
-            case NativePhase.Loading:
-                items.AddRange(ActivityParts.Loading(NativeTranslationAccess.Loading,
-                    Text(NativeTranslationText.Loading), style));
-                break;
-            case NativePhase.Summary:
-                items.Add(Summary(state, style));
-                break;
-            case NativePhase.Ready when state.ShowIntro:
-                items.Add(Intro(state, style));
-                break;
-            case NativePhase.Ready:
-                if (state.Feedback is { } feedback)
-                    items.Add(Feedback(state, feedback, style));
-                ready = true;
-                break;
-            default:
-                // Empty, Blocked and Error offer only Go Back (source empty state).
-                var empty = state.Phase == NativePhase.Empty;
-                items.AddRange(ActivityParts.EmptyOrError(empty,
-                    empty ? NativeTranslationAccess.Empty : NativeTranslationAccess.Error,
-                    Text(state.ErrorKey ?? NativeTranslationText.NoSentences), NativeTranslationAccess.EmptyBack,
-                    _host.Exit, style));
-                break;
-        }
-        var scroll = ActivityParts.Page(NativeTranslationAccess.Screen, "native.translation.content",
-            Text(NativeTranslationText.Title), items, style, clearFocus: ClearFocus);
-        // The root stays the same BottomInset on every path; only an active sentence adds the bar.
-        var inset = new AppBottomInset("native.translation.inset")
-        {
-            Spacing = 0,
-            BackgroundLight = AppColors.Page.Light,
-            BackgroundDark = AppColors.Page.Dark,
-            Children = ready ? [scroll, InputBar(state, style)] : [scroll],
-        };
-        var toast = state.Phase != NativePhase.Blocked
-            && NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
-                ? latest : null;
-        return style.MessageToast("native.translation.toast", toast, id =>
-        {
-            if (id <= _toastClosedId)
-                return;
-            _toastClosedId = id;
-            _host.Publish();
-        }, inset);
-    }
-
-    private Surface Intro(NativeTranslationState state, AppStyle style)
-    {
-        var rows = new List<Element>();
-        if (!string.IsNullOrWhiteSpace(state.IntroResourceTitle))
-            rows.Add(style.Text(NativeTranslationAccess.IntroResource,
-                $"{Text(NativeTranslationText.IntroResource)}: {state.IntroResourceTitle}",
-                TextRole.Caption1, AppTextTone.Secondary));
-        if (!state.IntroVocabulary.IsDefaultOrEmpty)
-        {
-            rows.Add(Heading("native.translation.intro.vocabulary.heading", "list.bullet.rectangle",
-                NativeTranslationText.IntroVocabulary, style));
-            rows.Add(new Surface(NativeTranslationAccess.IntroVocabulary)
-            {
-                Spacing = 4,
-                FlexibleWidth = true,
-                Alignment = "leading",
-                Children = [.. state.IntroVocabulary.Select((word, index) => Bullet(
-                    $"{NativeTranslationAccess.IntroVocabulary}.{index}",
-                    string.IsNullOrEmpty(word.Native) ? word.Target : $"{word.Target} — {word.Native}",
-                    true, style))],
-            });
-        }
-        if (!state.IntroGrammar.IsDefaultOrEmpty)
-        {
-            rows.Add(Heading("native.translation.intro.grammar.heading", "graduationcap",
-                NativeTranslationText.IntroGrammar, style));
-            rows.Add(new Surface(NativeTranslationAccess.IntroGrammar)
-            {
-                Spacing = 4,
-                FlexibleWidth = true,
-                Alignment = "leading",
-                Children = [.. state.IntroGrammar.Select((line, index) => Bullet(
-                    $"{NativeTranslationAccess.IntroGrammar}.{index}", line, false, style))],
-            });
-        }
-        return new Surface(NativeTranslationAccess.Intro)
-        {
-            Spacing = 24,
-            FlexibleWidth = true,
-            // The reference build draws the intro title at the leading edge.
-            Alignment = "leading",
-            FrameAlignment = "leading",
-            Children =
-            [
-                ActivityParts.Heading("native.translation.intro.title", "bookmark.fill",
-                    Text(NativeTranslationText.IntroTitle), style, AppColors.Primary),
-                // Source style.Card(card, maxWidth: 560) (Features/Activities/TranslationScreen.cs:162).
-                style.Card("native.translation.intro.card", [.. rows], spacing: LayoutMetrics.ItemGap,
-                    maxWidth: 560),
-                AppStyle.CenteredRow("native.translation.start.frame",
-                    style.Button(NativeTranslationAccess.Start, Text(NativeTranslationText.Start),
-                        () => Fire(_presenter.StartAsync))),
-            ],
-        };
-    }
-
-    private static Surface Heading(string key, string symbol, string textKey, AppStyle style) => new(key)
-    {
-        Axis = "horizontal",
-        Spacing = 8,
-        Children =
-        [
-            AppStyle.Glyph(key + ".icon", symbol, AppColors.Text, imageScale: AppStyle.SourceImageScale),
-            style.Text(key + ".text", Text(textKey), TextRole.Title3, heading: true),
-        ],
-    };
-
-    private static Surface Bullet(string key, string line, bool strong, AppStyle style) => new(key)
-    {
-        Axis = "horizontal",
-        Spacing = 6,
-        FlexibleWidth = true,
-        Alignment = "top",
-        Children =
-        [
-            style.Text(key + ".dot", "•", TextRole.Body2, AppTextTone.Secondary),
-            style.Text(key + ".text", line, TextRole.Body2, strong: strong),
-        ],
-    };
-
-    private Surface Feedback(NativeTranslationState state, NativeTranslationFeedback feedback, AppStyle style)
-    {
-        var rows = new List<Element>();
-        if (!string.IsNullOrWhiteSpace(feedback.SubmittedInput))
-            rows.Add(new Surface(NativeTranslationAccess.FeedbackInput)
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                FlexibleWidth = true,
-                Children =
-                [
-                    AppStyle.Glyph(NativeTranslationAccess.FeedbackInput + ".icon", "quote.bubble",
-                        AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
-                    style.Text(NativeTranslationAccess.FeedbackInput + ".text", feedback.SubmittedInput,
-                        TextRole.Body1, speechLanguage: "ko-KR"),
-                ],
-            });
-        var scores = new List<Element>();
-        if (feedback.Accuracy > 0)
-            scores.Add(ActivityParts.Score(NativeTranslationAccess.Accuracy, feedback.Accuracy,
-                Text(NativeTranslationText.Accuracy), style));
-        if (feedback.Fluency > 0)
-            scores.Add(ActivityParts.Score(NativeTranslationAccess.Fluency, feedback.Fluency,
-                Text(NativeTranslationText.Fluency), style));
-        if (scores.Count > 0)
-            rows.Add(new Surface("native.translation.feedback.scores.frame")
-            {
-                FlexibleWidth = true,
-                FrameAlignment = "trailing",
-                Children = [new Surface("native.translation.feedback.scores")
-                {
-                    Axis = "horizontal",
-                    Spacing = 16,
-                    Children = [.. scores],
-                }],
-            });
-        if (!string.IsNullOrEmpty(feedback.RecommendedTranslation))
-            rows.Add(style.Text(NativeTranslationAccess.Suggested,
-                $"{Text(NativeTranslationText.Suggested)} {feedback.RecommendedTranslation}",
-                TextRole.Small, AppTextTone.Secondary));
-        if (state.ShowsSaveToWords)
-        {
-            // Saved: the same control, disabled and selected, so the state is read by touch and by
-            // VoiceOver and the sentence cannot be added twice.
-            var saved = state.IsSavedToWords;
-            rows.Add(style.Button(NativeTranslationAccess.SaveToWords,
-                Text(saved ? NativeTranslationText.SavedToWords : NativeTranslationText.SaveToWords),
-                () => Fire(_presenter.SaveToWordsAsync), AppButtonRole.Outline,
-                enabled: state.CanSaveToWords, symbol: saved ? "checkmark" : "text.badge.plus",
-                compact: true, selected: saved));
-        }
-        if (feedback.HasDetails)
-        {
-            rows.Add(new ActionButton(NativeTranslationAccess.DetailsToggle)
-            {
-                Style = "plain",
-                AccessibilityText = Text(NativeTranslationText.ShowDetails),
-                AccessibilitySelected = state.DetailsExpanded,
-                Action = () => Fire(_presenter.ToggleDetailsAsync),
-                Children =
-                [
-                    new Surface(NativeTranslationAccess.DetailsToggle + ".row")
-                    {
-                        Axis = "horizontal",
-                        Spacing = 6,
-                        Children =
-                        [
-                            AppStyle.Glyph(NativeTranslationAccess.DetailsToggle + ".icon",
-                                state.DetailsExpanded ? "chevron.down" : "chevron.right", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
-                            style.Text(NativeTranslationAccess.DetailsToggle + ".text",
-                                Text(NativeTranslationText.ShowDetails), TextRole.Caption1,
-                                AppTextTone.Secondary),
-                        ],
-                    },
-                ],
-            });
-            if (state.DetailsExpanded)
-            {
-                var details = new List<Element>();
-                void Detail(string id, string label, string value)
-                {
-                    if (!string.IsNullOrEmpty(value))
-                        details.Add(style.Text(id, $"{label} {value}", TextRole.Small, AppTextTone.Secondary));
-                }
-                Detail(NativeTranslationAccess.Details + ".accuracy", $"{Text(NativeTranslationText.Accuracy)}:",
-                    feedback.AccuracyExplanation);
-                Detail(NativeTranslationAccess.Details + ".fluency", $"{Text(NativeTranslationText.Fluency)}:",
-                    feedback.FluencyExplanation);
-                Detail(NativeTranslationAccess.Details + ".notes", Text(NativeTranslationText.Notes),
-                    feedback.GrammarNotes);
-                rows.Add(new Surface(NativeTranslationAccess.Details)
-                {
-                    Spacing = 4,
-                    FlexibleWidth = true,
-                    Alignment = "leading",
-                    Children = [.. details],
-                });
-            }
-        }
-        return style.Card(NativeTranslationAccess.Feedback, [.. rows], spacing: LayoutMetrics.ItemGap, padding: 12);
-    }
-
-    private Surface InputBar(NativeTranslationState state, AppStyle style)
-    {
-        var rows = new List<Element>
-        {
-            style.Text(NativeTranslationAccess.Prompt, state.Prompt, TextRole.Title3),
-        };
-        if (state.ShowsBlocks)
-            rows.Add(AppFlowLayout.Make(NativeTranslationAccess.Blocks, 8, 8, [.. state.Blocks.Select((block, index) => (Element)style.Button(
-                    $"{NativeTranslationAccess.Block}.{index}", block,
-                    () => Fire(token => _presenter.UseBlockAsync(index, token)), AppButtonRole.Outline,
-                    accessibilityText: block, textRole: TextRole.Small))]));
-
-        var placeholder = string.Format(CultureInfo.CurrentCulture, Text(NativeTranslationText.TranslateTo),
-            state.TargetLanguage);
-        var field = ActivityParts.Field(NativeTranslationAccess.Answer, placeholder, state.Input, value =>
-        {
-            // Store only; re-render only when Grade's availability changes, so a Hangul
-            // composition is not replaced on each key.
-            var could = _presenter.State.CanGrade;
-            _presenter.SetInput(value);
-            if (_presenter.State.CanGrade != could)
-                _host.Publish();
-        }, Grade, true, _inputFocused, ChangeFocus);
-        Element grade = state.IsGrading
-            ? ActivityParts.BusyButton(NativeTranslationAccess.Grading, Text(NativeTranslationText.Grade), style)
-            : style.Button(NativeTranslationAccess.Grade, Text(NativeTranslationText.Grade), Grade,
-                enabled: state.CanGrade, customAvailability: true);
-        rows.Add(new Surface("native.translation.answer.row")
-        {
-            Axis = "horizontal",
-            Spacing = LayoutMetrics.ItemGap,
-            FlexibleWidth = true,
-            Alignment = "center",
-            Children =
-            [
-                style.InputBox("native.translation.answer.box", field),
-                style.Button(NativeTranslationAccess.ModeToggle,
-                    Text(state.BlocksMode ? NativeTranslationText.Type : NativeTranslationText.Blocks),
-                    () => Fire(_presenter.ToggleInputModeAsync), AppButtonRole.Secondary),
-                grade,
-            ],
-        });
-        rows.Add(ActivityParts.Navigator("native.translation.navigator", NativeTranslationAccess.Previous,
-            NativeTranslationAccess.Position, NativeTranslationAccess.Next, state.Index, state.Count,
-            state.CanGoPrevious, !state.IsGrading, () => Fire(_presenter.PreviousAsync),
-            () => Fire(_presenter.NextAsync), style, bordered: false));
-        // Source: the bar is padded 10 and the gutter on the card surface.
-        return ActivityParts.DockedBar("native.translation.input-bar", [.. rows], style,
-            LayoutMetrics.ItemGap, 10, AppColors.Card);
     }
 
     private void Grade()
     {
-        _inputFocused = false;
-        Fire(_presenter.GradeAsync);
+        if (_state.CanGrade)
+            Fire(_presenter.GradeAsync);
     }
 
-    private Surface Summary(NativeTranslationState state, AppStyle style)
+    /// <summary>Takes what was typed. It is drawn again when that uses another tile.</summary>
+    private bool Typed(string text)
     {
-        var appearance = style.Appearance;
-        return new Surface(NativeTranslationAccess.Summary)
+        var before = _state;
+        _presenter.SetInput(text);
+        _state = _presenter.State;
+        return _state.ShowsBlocks && !before.Tiles.SequenceEqual(_state.Tiles);
+    }
+
+    private string Speech => ReadingText.PassageLanguageTag(_state.TargetLanguage, null) ?? string.Empty;
+    private string Target => AppController.LanguageName(_state.TargetLanguage);
+
+    protected override Element Body() => _screen.Root(Layout(_state, _host.Style()));
+
+    private Element Layout(NativeTranslationState state, AppStyle style)
+    {
+        var parts = new SentenceParts(_screen, Speech, style);
+        var notices = ActivityScreen.Notices(NativeTranslationAccess.Notice, state.Notice is { } notice ? [notice] : [], style);
+        switch (state)
         {
-            Spacing = LayoutMetrics.PageGap,
-            FlexibleWidth = true,
-            Alignment = "center",
-            FrameAlignment = "center",
-            Children =
-            [
-                ActivityParts.Heading("native.translation.summary.title", "checkmark.rectangle.stack",
-                    Text(NativeTranslationText.SessionComplete), style),
-                // Source style.Card(stats, maxWidth: 340) (Features/Activities/TranslationScreen.cs:373).
-                ActivityParts.StatsCard("native.translation.summary.card",
+            case { Phase: NativePhase.Idle or NativePhase.Loading }:
+                return _screen.Plain(ActivityParts.Loading(NativeTranslationAccess.Loading, AppController.Text(NativeTranslationText.Loading), style), []);
+            case { Phase: NativePhase.Ready, ShowIntro: true }:
+                return StartLayout(state, notices, style);
+            case { Phase: NativePhase.Ready, Feedback: { } feedback }:
+                _screen.Question = state.Index + 1;
+                var said = _text.Sentence.Feedback(feedback, Target);
+                var next = style.Button(NativeTranslationAccess.Next, _text["DailyReview_Next"], () => Fire(_presenter.NextAsync), fullWidth: true,
+                    announcement: said.Spoken, announcementRequest: _announcer.Request(said.Spoken));
+                return parts.Feedback(NativeTranslationAccess.Feedback, said, [.. notices, Progress(state, false, style)], null, [state.ShowsSaveToWords
+                    ? _screen.Pair(style, style.Button(NativeTranslationAccess.SaveToWords, AppController.Text(state.IsSavedToWords ? NativeTranslationText.SavedToWords : "Translation_SaveToMyWords"),
+                        () => Fire(_presenter.SaveToWordsAsync), AppButtonRole.Secondary, state.CanSaveToWords, fullWidth: true, customAvailability: true), next)
+                    : next]);
+            case { Phase: NativePhase.Ready }:
+                return WriteLayout(state, notices, style);
+            case { Phase: NativePhase.Summary }:
+                _screen.Question = state.Count + 1;
+                return parts.Finish(NativeTranslationAccess.Summary, _text.Finish(state.Sentences), notices, null,
                 [
-                    ActivityParts.Stat(NativeTranslationAccess.SummaryGraded,
-                        state.GradedCount.ToString(CultureInfo.CurrentCulture), Text(NativeTranslationText.Graded),
-                        appearance.Success, style),
-                    ActivityParts.Stat(NativeTranslationAccess.SummaryAccuracy, $"{state.AverageAccuracy}%",
-                        Text(NativeTranslationText.AvgAccuracy), appearance.Primary, style),
-                    ActivityParts.Stat(NativeTranslationAccess.SummaryFluency, $"{state.AverageFluency}%",
-                        Text(NativeTranslationText.AvgFluency), appearance.InfoAlertText, style),
-                ], 24, LayoutMetrics.LargeCardInset, 340),
-                AppStyle.CenteredRow("native.translation.repeat.frame",
-                    style.Button(NativeTranslationAccess.Repeat, Text(NativeTranslationText.Repeat),
-                        () => Fire(_presenter.RepeatAsync))),
-                AppStyle.CenteredRow("native.translation.continue.frame",
-                    style.Button(NativeTranslationAccess.Continue, Text(NativeTranslationText.GetFreshSentences),
-                        () => Fire(_presenter.ContinueAsync), AppButtonRole.Secondary)),
-                AppStyle.CenteredRow("native.translation.done.frame",
-                    style.Button(NativeTranslationAccess.Done, Text(NativeTranslationText.Done), _host.Exit,
-                        AppButtonRole.Secondary)),
-            ],
-        };
+                    style.Button(NativeTranslationAccess.Continue, _text.More(NativeTranslationPresenter.SentenceCount), () => Fire(_presenter.ContinueAsync), fullWidth: true),
+                    _screen.Pair(style, style.Button(NativeTranslationAccess.Done, _text["Cloze_Finish"], _host.Exit, AppButtonRole.Secondary, fullWidth: true),
+                        style.Button(NativeTranslationAccess.Repeat, _text.Again(state.Count), () => Fire(_presenter.RepeatAsync), AppButtonRole.Secondary, fullWidth: true)),
+                ]);
+        }
+        var error = AppController.Text(state.ErrorKey ?? NativeTranslationText.NoSentences);
+        return _screen.Plain(
+            [.. notices, state.Phase == NativePhase.Empty ? style.Text(NativeTranslationAccess.Empty, error, TextRole.Title2, heading: true)
+                : style.InlineMessage(NativeTranslationAccess.Error, error, NativeMessageKind.Error, AppController.Text, compact: true)],
+            [style.Button(NativeTranslationAccess.EmptyBack, AppController.Text(NativeTranslationText.GoBack), _host.Exit, fullWidth: true)]);
+    }
+
+    /// <summary>What will be needed, before the first sentence.</summary>
+    private Element StartLayout(NativeTranslationState state, List<Element> notices, AppStyle style)
+    {
+        var two = _screen.TwoPanes(style);
+        List<Element> message = [ActivityScreen.Message(NativeTranslationAccess.Intro, _text.Start(state.Count, Target), two, style)];
+        if (state.IntroResourceTitle.Length > 0)
+            message.Add(ActivityScreen.Under(NativeTranslationAccess.IntroResource, $"{AppController.Text(NativeTranslationText.IntroResource)} {state.IntroResourceTitle}", two, style));
+        var rows = new List<Element>();
+        if (!state.IntroVocabulary.IsDefaultOrEmpty)
+        {
+            const string id = NativeTranslationAccess.IntroVocabulary;
+            rows.Add(ActivityScreen.Small(id, _text["Translation_WordsNeeded"], style));
+            rows.Add(new VGrid(id + ".grid")
+            {
+                Columns = ActivityScreen.Stacks(style) ? 1 : 2,
+                Spacing = 12,
+                RowSpacing = 10,
+                Children = [.. state.IntroVocabulary.Select((word, at) => new VStack($"{id}.{at}")
+                {
+                    Spacing = 0,
+                    Alignment = HorizontalAlignment.Leading,
+                    Children =
+                    [
+                        style.Sized($"{id}.{at}.word", word.Target, 20 * style.TextScale, 600, speechLanguage: Speech).FixedSize(false, true),
+                        ActivityScreen.Small($"{id}.{at}.meaning", word.Native, style),
+                    ],
+                }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading).AccessibilityElement(AccessibilityChildBehavior.Combine))],
+            });
+        }
+        if (!state.IntroGrammar.IsDefaultOrEmpty)
+        {
+            const string id = NativeTranslationAccess.IntroGrammar;
+            if (rows.Count > 0)
+                rows.Add(new Divider(id + ".divider"));
+            rows.Add(ActivityScreen.Small(id, _text["Translation_GrammarToUse"], style));
+            rows.AddRange(state.IntroGrammar.Select((line, at) => style.Sized($"{id}.{at}", line, 18 * style.TextScale).FixedSize(false, true)));
+        }
+        return _screen.Chapter(new(AppController.Text(NativeTranslationText.Title), message,
+            [ActivityScreen.ChapterButton(NativeTranslationAccess.Start, AppController.Text(NativeTranslationText.Start), () => Fire(_presenter.StartAsync), style)]), notices, rows, [], [], style);
+    }
+
+    private Element Progress(NativeTranslationState state, bool tight, AppStyle style) =>
+        RoundParts.Progress(NativeTranslationAccess.Progress, state.Marks, _text.Progress(state.Index + 1, state.Count), tight, style);
+
+    private Element WriteLayout(NativeTranslationState state, List<Element> notices, AppStyle style)
+    {
+        var two = _screen.TwoPanes(style);
+        var tight = _screen.IsShort(style);
+        _screen.Question = 0;
+        List<Element> top = [.. notices, Progress(state, tight, style)];
+        if (!tight)
+            top.Add(ActivityScreen.Small(NativeTranslationAccess.Instruction, _text.Instruction(state.ShowsBlocks, Target), style));
+        var prompt = style.Sized(NativeTranslationAccess.Prompt, state.Prompt, (two ? 30 : tight ? 22 : 26) * Math.Min(style.TextScale, tight ? 1.3 : 3), 600).FixedSize(false, true);
+        var width = _screen.AnswerWidth(style);
+        List<Element> answer = [_line.Draw(_text.Sentence.Format("DailyReview_YourSentence", Target), Speech, wraps: true, enabled: !state.IsGrading, two ? 38 : 28, width, style)];
+        if (state.ShowsBlocks)
+            answer.Add(WordChips.Draw(NativeTranslationAccess.Blocks, state.Tiles.Select(tile => new WordChip(tile.AccessibilityId, tile.Text,
+                tile.Used ? _text.Sentence.Format("Translation_TileUsed", tile.Text) : tile.Text, () => Fire(token => _presenter.UseBlockAsync(tile.Index, token)), tile.Used)),
+                two ? 24 : 21, width, !state.IsGrading, Speech, style).Padding(new EdgeInsets(12, 0, 0, 0)));
+        return _screen.Practice(top, [prompt], answer, [], Buttons(state, style), style);
+    }
+
+    private Element[] Buttons(NativeTranslationState state, AppStyle style)
+    {
+        if (state.IsGrading)
+            return [ActivityParts.BusyButton(NativeTranslationAccess.Grade, _text["DailyReview_Grading"], style)];
+        Element Skip() => style.Button(NativeTranslationAccess.Skip, _text["Translation_Skip"], () => Fire(_presenter.SkipAsync), AppButtonRole.Secondary, fullWidth: true);
+        var check = style.Button(NativeTranslationAccess.Grade, _text["DailyReview_Check"], Grade, enabled: state.CanGrade, fullWidth: true, customAvailability: true);
+        // Checking failed: it can be tried again or passed.
+        if (state.GradeFailed && state.CanGrade)
+            return [_screen.Pair(style, Skip(), check)];
+        var main = state.CanSkip ? Skip() : check;
+        return state.Blocks.IsDefaultOrEmpty ? [main]
+            : [_screen.Pair(style, style.Button(NativeTranslationAccess.ModeToggle, _text[state.BlocksMode ? "Cloze_TypeInstead" : "Translation_UseTiles"],
+                () => Fire(_presenter.ToggleInputModeAsync), AppButtonRole.Secondary, fullWidth: true), main)];
     }
 
     public void Dispose()

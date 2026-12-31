@@ -1,25 +1,32 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Shared.Reading;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Activities;
 
-// The Word Association page (source WordAssociationScreen): the word header and its clue list
-// over the docked clue bar (field, add, Grade Clues, previous / position / Next or Finish), and
-// the round summary.
+/// <summary>
+/// Word Association, in the screen the activities share: the word on one side, what it brings to mind on
+/// the other, then how each answer goes with it. Checking and saving are the presenter's.
+/// </summary>
 internal sealed class WordAssociationComponent : Component, IActivityPage
 {
     private readonly ActivityHost _host;
     private readonly NativeWordAssociationPresenter _presenter;
+    private readonly AssociationText _text = new(AppController.Text);
+    private readonly Announcer _announcer = new();
+    private readonly ActivityScreen _screen;
+    private readonly TypingLine _line;
     private NativeWordAssociationState _state = new(NativePhase.Loading);
-    private long _toastClosedId;
-    private bool _inputFocused;
 
     internal WordAssociationComponent(ActivityHost host)
     {
         _host = host;
+        _screen = new(host, new(NativeWordAssociationAccess.Screen, NativeWordAssociationAccess.Subject, NativeWordAssociationAccess.Action, NativeWordAssociationAccess.Title));
+        _line = new(host, NativeWordAssociationAccess.Input, () => _state.Draft, Typed, Add);
         _presenter = host.Services.GetRequiredService<NativeWordAssociationPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -34,11 +41,11 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
     public async Task ExitAsync(CancellationToken cancellationToken) =>
         _state = await _presenter.ExitAsync(cancellationToken);
 
-    private static string Text(string key) => AppController.Text(key);
-
     private void OnStateChanged(NativeWordAssociationState state)
     {
         _state = state;
+        // The keyboard comes with each word's line, and again after answers that could not be checked.
+        _line.FocusFor(state is { IsWriting: true, IsGrading: false } ? state.Index.ToString() : null);
         _host.Publish();
     }
 
@@ -56,401 +63,181 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         }
         catch (Exception ex)
         {
-            _host.Logger?.LogError(ex, "Next Word Association action failed.");
+            _host.Logger?.LogError(ex, "Word Association action failed.");
             _state = _state with { Notices = [new(NativeMessageKind.Error, NativeText.UnexpectedError)] };
         }
         _host.Publish();
     }
 
-    // The field reports its focus; a change draws the page again, so a later clear reaches the field.
-    private void ChangeFocus(bool focused)
+    private void Add()
     {
-        if (_inputFocused == focused)
-            return;
-        _inputFocused = focused;
-        _host.Publish();
+        if (_state.CanAddClue)
+            Fire(_presenter.AddClueAsync);
     }
 
-    private void ClearFocus() => ChangeFocus(false);
-
-    protected override Element Body()
+    private bool Typed(string text)
     {
-        var state = _state;
-        var style = _host.Style();
-        var items = new List<Element>();
-        if (state.Phase is NativePhase.Ready or NativePhase.Empty or NativePhase.Summary
-            && ActivityParts.Banners(NativeWordAssociationAccess.Notices, NativeWordAssociationAccess.Notice,
-                NativeMessages.Banners(state.Notices), style, () => Fire(_presenter.DismissNoticesAsync),
-                NativeWordAssociationAccess.DismissNotices, Text(NativeWordAssociationText.Dismiss)) is { } banners)
-            items.Add(banners);
-        switch (state.Phase)
+        _presenter.SetDraft(text);
+        _state = _presenter.State;
+        return false;
+    }
+
+    private string Speech => ReadingText.PassageLanguageTag(_state.TargetLanguage, null) ?? string.Empty;
+
+    protected override Element Body() => _screen.Root(Layout(_state, _host.Style()));
+
+    private Element Layout(NativeWordAssociationState state, AppStyle style)
+    {
+        var notices = ActivityScreen.Notices(NativeWordAssociationAccess.Notice, state.Notices, style);
+        switch (state)
         {
-            case NativePhase.Idle:
-            case NativePhase.Loading:
-                items.AddRange(ActivityParts.Loading(NativeWordAssociationAccess.Loading,
-                    Text(NativeWordAssociationText.Loading), style));
-                break;
-            case NativePhase.Summary:
-                items.Add(Summary(state, style));
-                break;
-            case NativePhase.Ready:
-                items.Add(WordHeader(state, style));
-                items.Add(ClueList(state, style));
-                break;
-            default:
-                var empty = state.Phase == NativePhase.Empty;
-                items.AddRange(ActivityParts.EmptyOrError(empty,
-                    empty ? NativeWordAssociationAccess.Empty : NativeWordAssociationAccess.Error,
-                    Text(state.ErrorKey ?? NativeWordAssociationText.NoVocabulary),
-                    NativeWordAssociationAccess.EmptyBack, _host.Exit, style));
-                break;
+            case { Phase: NativePhase.Idle or NativePhase.Loading }:
+                return _screen.Plain(ActivityParts.Loading(NativeWordAssociationAccess.Loading, AppController.Text(NativeWordAssociationText.Loading), style), []);
+            case { Phase: NativePhase.Ready, IsChecked: true }:
+                return CheckedLayout(state, notices, style);
+            case { Phase: NativePhase.Ready }:
+                return WriteLayout(state, notices, style);
+            case { Phase: NativePhase.Summary }:
+                return FinishLayout(state, notices, style);
         }
-        var scroll = ActivityParts.Page(NativeWordAssociationAccess.Screen, "native.word-association.content",
-            Text(NativeWordAssociationText.Title), items, style,
-            centered: false, clearFocus: ClearFocus);
-        // The root stays the same BottomInset on every path; only Ready adds the clue bar.
-        var inset = new AppBottomInset("native.word-association.inset")
-        {
-            Spacing = 0,
-            BackgroundLight = AppColors.Page.Light,
-            BackgroundDark = AppColors.Page.Dark,
-            Children = state.Phase == NativePhase.Ready ? [scroll, InputBar(state, style)] : [scroll],
-        };
-        var toast = NativeMessages.LatestToast(state.Notices) is { } latest && latest.Id > _toastClosedId
-            ? latest : null;
-        return style.MessageToast("native.word-association.toast", toast, id =>
-        {
-            if (id <= _toastClosedId)
-                return;
-            _toastClosedId = id;
-            _host.Publish();
-        }, inset);
+        var error = AppController.Text(state.ErrorKey ?? NativeWordAssociationText.NoVocabulary);
+        return _screen.Plain(
+            [.. notices, state.Phase == NativePhase.Empty ? style.Text(NativeWordAssociationAccess.Empty, error, TextRole.Title2, heading: true)
+                : style.InlineMessage(NativeWordAssociationAccess.Error, error, NativeMessageKind.Error, AppController.Text, compact: true)],
+            [style.Button(NativeWordAssociationAccess.EmptyBack, AppController.Text(NativeWordAssociationText.GoBack), _host.Exit, fullWidth: true)]);
     }
 
-    private static Surface WordHeader(NativeWordAssociationState state, AppStyle style)
+    private Element Progress(NativeWordAssociationState state, bool tight, AppStyle style) =>
+        RoundParts.Progress(NativeWordAssociationAccess.Progress, state.Marks, _text.Progress(state.Index + 1, state.WordCount), tight, style);
+
+    /// <summary>The word with what it means: under it, or beside it where there is little height.</summary>
+    /// <param name="over">Over what it means.</param>
+    private Element Word(NativeWordAssociationState state, bool two, Element? over, AppStyle style)
     {
-        var rows = new List<Element>
-        {
-            style.Text(NativeWordAssociationAccess.Progress, string.Format(CultureInfo.CurrentCulture,
-                Text(NativeWordAssociationText.Word), state.Index + 1, state.WordCount), TextRole.Body2,
-                AppTextTone.Secondary),
-            style.Text(NativeWordAssociationAccess.Target, state.TargetTerm, TextRole.Display, heading: true,
-                speechLanguage: "ko-KR"),
-        };
-        if (!string.IsNullOrEmpty(state.NativeTerm))
-            rows.Add(style.Text(NativeWordAssociationAccess.NativeTerm, state.NativeTerm, TextRole.Body1,
-                AppTextTone.Secondary));
-        return new Surface("native.word-association.header")
-        {
-            Spacing = 4,
-            FlexibleWidth = true,
-            Alignment = "leading",
-            FrameAlignment = "leading",
-            Children = [.. rows],
-        };
+        var word = new AnswerParts(_text.Answers, Speech, style).Word(NativeWordAssociationAccess.Target, state.TargetTerm, two ? 88 : 58, _screen.SubjectWidth(style), SquareTone.Plain, state.TargetTerm);
+        List<Element> said = over is null ? [] : [over];
+        if (state.NativeTerm is { } meaning)
+            said.Add(ActivityScreen.Small(NativeWordAssociationAccess.NativeTerm, meaning, style));
+        var beside = new VStack(NativeWordAssociationAccess.Target + ".said") { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. said] };
+        return two || state.TargetTerm.Length > 3
+            ? new VStack(NativeWordAssociationAccess.Target + ".word") { Spacing = 10, Alignment = HorizontalAlignment.Leading, Children = [word, beside] }
+            : AnswerParts.Beside(NativeWordAssociationAccess.Target + ".word", 14, style, word, beside);
     }
 
-    private Surface ClueList(NativeWordAssociationState state, AppStyle style)
+    private Element WriteLayout(NativeWordAssociationState state, List<Element> notices, AppStyle style)
     {
+        var two = _screen.TwoPanes(style);
+        var tight = _screen.IsShort(style);
+        _screen.Question = 0;
+        List<Element> top = [.. notices, Progress(state, tight, style)];
+        if (!tight)
+            top.Add(style.Sized(NativeWordAssociationAccess.Instructions, _text["WordAssoc_Ask"], (two ? 26 : 21) * style.TextScale, 600));
+        var width = _screen.AnswerWidth(style);
+        var add = style.Button(NativeWordAssociationAccess.Add, _text["WordAssoc_Add"], Add, AppButtonRole.Secondary, state.CanAddClue, customAvailability: true);
+        var label = _text["WordAssoc_YourAnswer"];
+        List<Element> answer =
+        [
+            AnswerParts.Beside(NativeWordAssociationAccess.Input + ".row", 12, style,
+                _line.Draw(label, Speech, wraps: true, enabled: !state.IsGrading, two ? 36 : 28, width - 80, style).Frame(maxWidth: double.PositiveInfinity), add),
+        ];
+        var waiting = state.Waiting;
+        if (waiting.IsEmpty && !tight)
+            answer.AddRange(
+            [
+                style.Sized(NativeWordAssociationAccess.Input + ".hint", _text["WordAssoc_Hint"], (two ? 19 : ActivityScreen.LabelSize) * style.TextScale).FixedSize(false, true),
+                ActivityScreen.Small(NativeWordAssociationAccess.Input + ".double", _text["WordAssoc_HintDouble"], style),
+            ]);
+        else if (!waiting.IsEmpty)
+            answer.Add(WordChips.Draw(NativeWordAssociationAccess.Clue + "s", waiting.Select(clue => new WordChip(clue.AccessibilityId + ".remove", clue.Text, _text.Answers.Format("WordAssoc_Remove", clue.Text),
+                () => Fire(token => _presenter.RemoveClueAsync(clue.Index, token)), Removes: true)), 20, width, !state.IsGrading, Speech, style));
+        return _screen.Practice(top, [Word(state, two, null, style)], answer, [], [Main(state, style)], style);
+    }
+
+    private Element Main(NativeWordAssociationState state, AppStyle style) => state switch
+    {
+        { IsGrading: true } => ActivityParts.BusyButton(NativeWordAssociationAccess.Grade, _text["WordAssoc_Checking"], style),
+        { WaitingCount: > 0 and var waiting } => style.Button(NativeWordAssociationAccess.Grade, _text.Check(waiting), () => Fire(_presenter.GradeAsync), fullWidth: true),
+        { CanSkip: true } => style.Button(NativeWordAssociationAccess.Skip, _text["WordAssoc_Skip"], () => Fire(_presenter.SkipAsync), AppButtonRole.Secondary, fullWidth: true),
+        _ => Next(state, style),
+    };
+
+    private Element Next(NativeWordAssociationState state, AppStyle style, string announcement = "") =>
+        style.Button(NativeWordAssociationAccess.Next, _text[state.IsLastWord ? "WordAssoc_SeeResult" : "WordAssoc_NextWord"], () => Fire(_presenter.NextAsync), enabled: state.CanAdvance,
+            fullWidth: true, customAvailability: true, announcement: announcement, announcementRequest: _announcer.Request(announcement));
+
+    private Element CheckedLayout(NativeWordAssociationState state, List<Element> notices, AppStyle style)
+    {
+        var two = _screen.TwoPanes(style);
+        var answers = state.Checked;
+        var lines = answers.Select(clue => _text.Line(clue.Grade!)).ToArray();
+        var said = _text.Checked([.. answers.Select(clue => clue.Grade!)]);
+        _screen.Question = state.Index * 100 + answers.Length;
+        var title = style.Sized(NativeWordAssociationAccess.WordScore, said, (two ? 26 : 22) * style.TextScale, 600);
+        var width = _screen.AnswerWidth(style);
         var rows = new List<Element>();
-        if (state.ShowsInstructions)
-            rows.Add(new Surface(NativeWordAssociationAccess.Instructions)
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var (id, line) = (answers[i].AccessibilityId, lines[i]);
+            var color = line.IsRelated ? AppColors.Success : AppColors.Danger;
+            var size = (two ? 24 : 21) * style.TextScale;
+            // The points keep their place beside an answer that goes on to the next line.
+            var room = ActivityScreen.Stacks(style) ? width : width - 110;
+            var text = line.Marked is { } marked ? WordSquares.Sentence(id + ".text", marked, size, room, SquareTone.Right, line.Text, Speech, style)
+                : style.Sized(id + ".text", line.Text, size, 600, speechLanguage: Speech).FixedSize(false, true);
+            var points = new HStack(id + ".points")
             {
-                Spacing = 4,
-                FlexibleWidth = true,
-                Alignment = "leading",
-                FrameAlignment = "leading",
-                Children =
-                [
-                    style.Text(NativeWordAssociationAccess.Instructions + ".write",
-                        Text(NativeWordAssociationText.WriteClues), TextRole.Body2, AppTextTone.Secondary),
-                    style.Text(NativeWordAssociationAccess.Instructions + ".bonus",
-                        Text(NativeWordAssociationText.ClueBonus), TextRole.Small, AppTextTone.Secondary),
-                ],
-            });
-        if (!state.Clues.IsDefaultOrEmpty)
-            foreach (var clue in state.Clues)
-                rows.Add(ClueRow(clue, state, style));
-        if (state.IsGrading)
-            rows.Add(new Surface(NativeWordAssociationAccess.Grading)
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                Alignment = "center",
-                Children =
-                [
-                    new Progress(NativeWordAssociationAccess.Grading + ".progress")
-                    {
-                        Title = string.Empty,
-                        AccessibilityText = Text(NativeWordAssociationText.GradingClues),
-                    },
-                    style.Text(NativeWordAssociationAccess.Grading + ".text",
-                        Text(NativeWordAssociationText.GradingClues), TextRole.Body2, AppTextTone.Secondary),
-                ],
-            });
-        if (state.HasGraded)
-            rows.Add(style.Text(NativeWordAssociationAccess.WordScore, string.Format(CultureInfo.CurrentCulture,
-                Text(NativeWordAssociationText.WordScore), state.WordScore, state.WordMax), TextRole.Body1Strong));
-        return new Surface("native.word-association.clues")
-        {
-            Spacing = 8,
-            FlexibleWidth = true,
-            Alignment = "leading",
-            FrameAlignment = "leading",
-            Children = [.. rows],
-        };
-    }
-
-    private Surface ClueRow(NativeWordAssociationClue clue, NativeWordAssociationState state, AppStyle style)
-    {
-        var id = clue.AccessibilityId;
-        var appearance = style.Appearance;
-        if (!clue.Graded)
-            return new Surface(id)
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                FlexibleWidth = true,
-                Alignment = "center",
-                Children =
-                [
-                    new AppSymbol($"{id}.status")
-                    {
-                        Name = "clock",
-                        ColorLight = AppColors.Secondary.Light,
-                        ColorDark = AppColors.Secondary.Dark,
-                        ImageScale = AppStyle.SourceImageScale,
-                        AccessibilityText = Text(NativeWordAssociationText.Pending),
-                    },
-                    new Surface($"{id}.text.frame")
-                    {
-                        FlexibleWidth = true,
-                        FrameAlignment = "leading",
-                        Children = [style.Text($"{id}.text", clue.Text, TextRole.Body1)],
-                    },
-                    new ActionButton($"{id}.remove")
-                    {
-                        ImageScale = AppStyle.SourceImageScale,
-                        Style = "bordered",
-                        IsEnabled = !state.IsGrading,
-                        Children = [TallIcon($"{id}.remove.label", "xmark")],
-                        ForegroundLight = appearance.Danger.Light,
-                        ForegroundDark = appearance.Danger.Dark,
-                        AccessibilityText = $"{Text(NativeWordAssociationText.RemoveClue)} {clue.Text}",
-                        Action = () => Fire(token => _presenter.RemoveClueAsync(clue.Index, token)),
-                    },
-                ],
-            };
-        var line = new List<Element> { style.Text($"{id}.text", clue.Text, TextRole.Body1) };
-        if (clue.ShowsDouble)
-            line.Add(new Surface($"{id}.double")
-            {
-                PaddingTop = 2,
-                PaddingBottom = 2,
-                PaddingLeading = 6,
-                PaddingTrailing = 6,
-                CornerRadius = appearance.BootstrapRadius,
-                FillLight = AppColors.Primary.Light,
-                FillDark = AppColors.Primary.Dark,
-                BorderLight = AppColors.Primary.Light,
-                BorderDark = AppColors.Primary.Dark,
-                BorderWidth = 1,
-                AccessibilityText = Text(NativeWordAssociationText.DoublePoints),
-                Children = [style.Text($"{id}.double.text", "2x", TextRole.BadgeSmall, AppTextTone.OnPrimary)],
-            });
-        var body = new List<Element>
-        {
-            new Surface($"{id}.line") { Axis = "horizontal", Spacing = 6, Alignment = "center", Children = [.. line] },
-        };
-        if (!string.IsNullOrEmpty(clue.Explanation))
-            body.Add(style.Text($"{id}.explanation", clue.Explanation, TextRole.Small, AppTextTone.Secondary));
-        if (clue.ShowsCorrection)
-            body.Add(style.Text($"{id}.corrected", string.Format(CultureInfo.CurrentCulture,
-                Text(NativeWordAssociationText.Corrected), clue.CorrectedText), TextRole.Small,
-                AppTextTone.Secondary));
-        return new Surface(id)
-        {
-            Axis = "horizontal",
-            Spacing = 8,
-            FlexibleWidth = true,
-            Alignment = "center",
-            Children =
-            [
-                new AppSymbol($"{id}.status")
-                {
-                    Name = clue.Related ? "checkmark.circle.fill" : "xmark.circle.fill",
-                    ColorLight = clue.Related ? AppColors.Success.Light : AppColors.Danger.Light,
-                    ColorDark = clue.Related ? AppColors.Success.Dark : AppColors.Danger.Dark,
-                    ImageScale = AppStyle.SourceImageScale,
-                    AccessibilityText = Text(clue.Related ? NativeWordAssociationText.Related
-                        : NativeWordAssociationText.NotRelated),
-                },
-                new Surface($"{id}.body")
-                {
-                    Spacing = 2,
-                    FlexibleWidth = true,
-                    Alignment = "leading",
-                    FrameAlignment = "leading",
-                    Children = [.. body],
-                },
-            ],
-        };
-    }
-
-    private Surface InputBar(NativeWordAssociationState state, AppStyle style)
-    {
-        var placeholder = Text(NativeWordAssociationText.TypeClue);
-        var field = ActivityParts.Field(NativeWordAssociationAccess.Input, placeholder, state.Draft, value =>
-        {
-            // Store only; re-render only when Add availability changes (keeps a Hangul composition).
-            var before = _state.CanAddClue;
-            _presenter.SetDraft(value);
-            _state = _state with { Draft = value };
-            if (_state.CanAddClue != before)
-                _host.Publish();
-        }, AddClue, !state.IsGrading, _inputFocused, ChangeFocus);
-        var add = style.Button(NativeWordAssociationAccess.Add, string.Empty, AddClue, enabled: state.CanAddClue,
-            symbol: "plus", accessibilityText: Text(NativeWordAssociationText.AddClue), customAvailability: true,
-            horizontalPadding: 14, imageScale: AppStyle.SourceImageScale);
-        var rows = new List<Element>
-        {
-            new Surface("native.word-association.input.row")
-            {
-                Axis = "horizontal",
-                Spacing = 8,
-                FlexibleWidth = true,
-                Alignment = "center",
-                Children = [style.InputBox("native.word-association.input.box", field), add],
-            },
-        };
-        if (state.HasUngraded)
-            rows.Add(style.Button(NativeWordAssociationAccess.Grade, Text(NativeWordAssociationText.GradeClues),
-                () => Fire(_presenter.GradeAsync), enabled: state.CanGrade,
-                symbol: "checkmark.circle", customAvailability: true, iconSpacing: 4));
-        // Issue 463 / 640: the row offers Next / Finish round what is left before the position
-        // beside it, at every text size; it wraps only when even that is too little. The position
-        // keeps its own width, or at Accessibility5 on an iPhone the priority stacks "5 / 5" one
-        // character per line (seen on an iPhone 17e simulator).
-        var advance = state.IsLastWord
-            ? style.Button(NativeWordAssociationAccess.Finish, Text(NativeWordAssociationText.FinishRound),
-                () => Fire(_presenter.FinishAsync), enabled: state.CanAdvance, customAvailability: true,
-                layoutPriority: 1)
-            : style.Button(NativeWordAssociationAccess.Next, Text(NativeWordAssociationText.Next),
-                () => Fire(_presenter.NextAsync), AppButtonRole.Secondary, state.CanAdvance,
-                customAvailability: true, layoutPriority: 1);
-        rows.Add(new Surface("native.word-association.nav")
-        {
-            Axis = "horizontal",
-            FlexibleWidth = true,
-            Alignment = "center",
-            Children =
-            [
-                new ActionButton(NativeWordAssociationAccess.Previous)
-                {
-                    ImageScale = AppStyle.SourceImageScale,
-                    Style = "bordered",
-                    IsEnabled = state.CanPrevious,
-                    Children = [TallIcon(NativeWordAssociationAccess.Previous + ".label", "chevron.left")],
-                    AccessibilityText = Text(NativeWordAssociationText.Previous),
-                    Action = () => Fire(_presenter.PreviousAsync),
-                },
-                new Surface(NativeWordAssociationAccess.Position + ".frame")
-                {
-                    FlexibleWidth = true,
-                    FixedWidth = true,
-                    FrameAlignment = "center",
-                    Children =
-                    [
-                        style.Text(NativeWordAssociationAccess.Position, string.Format(CultureInfo.CurrentCulture,
-                            "{0} / {1}", state.Index + 1, state.WordCount), TextRole.Body2,
-                            AppTextTone.Secondary),
-                    ],
-                },
-                advance,
-            ],
-        });
-        return ActivityParts.DockedBar("native.word-association.input-bar", [.. rows], style);
-    }
-
-    private void AddClue()
-    {
-        if (!_state.CanAddClue)
-            return;
-        // The released app's keyboard is closed after Add (measured), so the field gives up focus.
-        ClearFocus();
-        Fire(_presenter.AddClueAsync);
-    }
-
-    // The released bridge puts the 44-pt minimum on the button label (SwiftUINode.swift buttonLabel), so
-    // the bordered capsule grows to it; a frame outside the Button only adds space around a short capsule.
-    private static Element TallIcon(string key, string symbol) =>
-        ((Element)new AppSymbol(key) { Name = symbol, ImageScale = AppStyle.SourceImageScale, AccessibilityHidden = true })
-            .Frame(minHeight: LayoutMetrics.MinimumTouchHeight)
-            .ContentShape(Shape.Rectangle);
-
-    private Surface Summary(NativeWordAssociationState state, AppStyle style)
-    {
-        var appearance = style.Appearance;
-        Surface Stat(string value, string key, ColorPair color, string id) =>
-            ActivityParts.Stat(id, value, Text(key), color, style, 0);
-        var rows = new List<Element>
-        {
-            ActivityParts.Heading("native.word-association.summary.title", "trophy",
-                Text(NativeWordAssociationText.RoundComplete), style),
-            // Source style.Card(stats, maxWidth: 340) (Features/Activities/WordAssociationScreen.cs:407).
-            ActivityParts.StatsCard("native.word-association.summary.stats",
-            [
-                Stat(state.TotalRelated.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Related,
-                    appearance.Success, NativeWordAssociationAccess.SummaryRelated),
-                Stat((state.TotalClues - state.TotalRelated).ToString(CultureInfo.CurrentCulture),
-                    NativeWordAssociationText.NotRelated, appearance.Danger,
-                    NativeWordAssociationAccess.SummaryNotRelated),
-                Stat(state.TotalScore.ToString(CultureInfo.CurrentCulture), NativeWordAssociationText.Score,
-                    appearance.Primary, NativeWordAssociationAccess.SummaryScore),
-            ], 32, LayoutMetrics.CardInset, 340),
-        };
-        if (state.HighScore != NativeWordAssociationHighScore.None)
-        {
-            var allTime = state.HighScore == NativeWordAssociationHighScore.AllTime;
-            var kind = allTime ? NativeMessageKind.Success : NativeMessageKind.Info;
-            var ink = style.AlertColors(kind).Text;
-            rows.Add(style.AlertPanel(NativeWordAssociationAccess.HighScore,
-            [
-                new Surface(NativeWordAssociationAccess.HighScore + ".row")
-                {
-                    Axis = "horizontal",
-                    Spacing = 4,
-                    Alignment = "center",
-                    Children =
-                    [
-                        new AppSymbol(NativeWordAssociationAccess.HighScore + ".icon")
-                        {
-                            Name = allTime ? "star.fill" : "calendar.badge.plus",
-                            ColorLight = ink.Light,
-                            ColorDark = ink.Dark,
-                            ImageScale = AppStyle.SourceImageScale,
-                        },
-                        style.Text(NativeWordAssociationAccess.HighScore + ".text",
-                            Text(allTime ? NativeWordAssociationText.NewAllTimeHigh : NativeWordAssociationText.BestWeek),
-                            TextRole.Body2, color: ink),
-                    ],
-                },
-            ], kind));
+                Spacing = 6,
+                Children = [AppStyle.Glyph(id + ".mark", line.IsRelated ? "checkmark" : "xmark", color, size: 14), style.Sized(id + ".points.text", _text.PointCount(line.Points), ActivityScreen.LabelSize * style.TextScale, 600, color)],
+            }.FixedSize(true, false);
+            List<Element> row = [AnswerParts.Beside(id + ".row", 12, style, text.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), points)];
+            if (line.Why is { } why)
+                row.Add(ActivityScreen.Small(id + ".explanation", why, style));
+            rows.Add(new VStack(id) { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. row] }
+                .AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(line.Said).AccessibilityIdentifier(id));
+            if (i < lines.Length - 1)
+                rows.Add(new Divider(id + ".divider"));
         }
-        rows.Add(AppStyle.CenteredRow("native.word-association.play-again.frame",
-            style.Button(NativeWordAssociationAccess.PlayAgain, Text(NativeWordAssociationText.PlayAgain),
-                () => Fire(_presenter.PlayAgainAsync))));
-        rows.Add(AppStyle.CenteredRow("native.word-association.done.frame",
-            style.Button(NativeWordAssociationAccess.Done, Text(NativeWordAssociationText.Done), _host.Exit,
-                AppButtonRole.Secondary)));
-        return new Surface(NativeWordAssociationAccess.Summary)
+        var more = style.Button(NativeWordAssociationAccess.AddMore, _text["WordAssoc_AddMore"], () => Fire(_presenter.AddMoreAsync), AppButtonRole.Secondary, fullWidth: true);
+        List<Element> top = [.. notices, Progress(state, false, style)];
+        if (two)
+            top.Add(title);
+        return _screen.Practice(top, [Word(state, two, two ? null : title, style)], rows, [],
+            [_screen.Pair(style, more, Next(state, style, $"{said}. {string.Join(" ", lines.Select(line => line.Said))}"))], style);
+    }
+
+    private Element FinishLayout(NativeWordAssociationState state, List<Element> notices, AppStyle style)
+    {
+        const string id = NativeWordAssociationAccess.Summary;
+        var two = _screen.TwoPanes(style);
+        var said = _text.Finish(state.Words, state.Best);
+        _screen.Question = state.WordCount * 100 + 99;
+        List<Element> message = [ActivityScreen.Message(id, said.Title, two, style)];
+        if (said.Body is { } body)
+            message.Add(ActivityScreen.Under(id + ".body", body, two, style));
+        var rows = new List<Element>();
+        if (said.ListTitle is { } list)
+            rows.Add(ActivityScreen.Small(id + ".list", list, style));
+        for (var i = 0; i < said.Words.Length; i++)
         {
-            Spacing = LayoutMetrics.PageGap,
-            FlexibleWidth = true,
-            Alignment = "center",
-            FrameAlignment = "center",
-            Children = [.. rows],
-        };
+            var (row, word) = ($"{id}.word.{i}", said.Words[i]);
+            if (i > 0)
+                rows.Add(new Divider(row + ".divider"));
+            rows.Add(new VStack(row)
+            {
+                Spacing = 2,
+                Alignment = HorizontalAlignment.Leading,
+                Children =
+                [
+                    AnswerParts.Beside(row + ".top", 12, style,
+                        style.Sized(row + ".text", word.Word, 21 * style.TextScale, 600, speechLanguage: Speech).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
+                        style.Sized(row + ".points", word.Points, ActivityScreen.LabelSize * style.TextScale, 600)),
+                    ActivityScreen.Small(row + ".answers", word.Answers, style),
+                ],
+            }.AccessibilityElement(AccessibilityChildBehavior.Combine));
+        }
+        return _screen.Chapter(new(said.Label, message, []), notices, rows, [],
+            [_screen.Pair(style, style.Button(NativeWordAssociationAccess.Done, _text["Cloze_Finish"], _host.Exit, AppButtonRole.Secondary, fullWidth: true),
+                style.Button(NativeWordAssociationAccess.PlayAgain, _text.More(NativeWordAssociationPresenter.RoundSize), () => Fire(_presenter.PlayAgainAsync), fullWidth: true))], style);
     }
 
     public void Dispose()

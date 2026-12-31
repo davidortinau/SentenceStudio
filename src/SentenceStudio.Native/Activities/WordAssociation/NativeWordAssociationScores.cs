@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -14,16 +15,16 @@ public sealed class NativeWordAssociationScores(
     INativeWordAssociationScoreStore scores, ILogger<NativeWordAssociationScores> logger)
 {
     /// <summary>Source CheckHighScoreAsync, evaluated before the round is saved.</summary>
-    public async Task<NativeWordAssociationHighScore> CheckHighScoreAsync(
+    public async Task<AssociationBest> CheckHighScoreAsync(
         string owner, int score, DateTime localNow, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(owner))
-            return NativeWordAssociationHighScore.None;
+            return AssociationBest.None;
         var allTime = await scores.BestScoreAsync(owner, null, cancellationToken);
         if (score > allTime)
-            return NativeWordAssociationHighScore.AllTime;
+            return AssociationBest.Ever;
         var weekly = await scores.BestScoreAsync(owner, WeekStartUtc(localNow), cancellationToken);
-        return score > weekly ? NativeWordAssociationHighScore.Weekly : NativeWordAssociationHighScore.None;
+        return score > weekly ? AssociationBest.Week : AssociationBest.None;
     }
 
     /// <summary>Source SaveRoundScoreAsync. Returns false when the row could not be written.</summary>

@@ -7,14 +7,15 @@ using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
 /// <summary>
 /// Describe a Scene (source UI/Pages/Scene.razor, activities.md 7). A random
-/// image from the owner's gallery, a one-line description graded by the
-/// source GradeMyDescription prompt, a newest-first list of graded cards with
-/// More/Less details, a new-scene button, and the gallery overlay (switch
+/// image from the owner's gallery to look at, sentences about it graded by the
+/// source GradeMyDescription prompt with the feedback on each, a finish that
+/// lists them before the picture changes, and the gallery overlay (switch
 /// image, add by URL or system photo picker, multi-select delete). Every
 /// grade writes a SceneDescription UserActivity and scores the owner's whole
 /// vocabulary through ExtractAndScoreVocabularyAsync (weight 1.5), as the
@@ -37,6 +38,7 @@ public sealed class NativeScenePresenter(
     public const float DifficultyWeight = 1.5f;
     /// <summary>Gallery thumbnails kept in memory; the current image is always kept.</summary>
     public const int ImageCacheLimit = 24;
+    private const int SamePictureTries = 12;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
@@ -44,7 +46,7 @@ public sealed class NativeScenePresenter(
     private readonly NativeActivityLoad _imageLoad = new();
     private readonly NativeActivityLoad _galleryLoad = new();
     private readonly List<VocabularyWord> _vocabulary = [];
-    private readonly List<NativeSceneResult> _results = [];
+    private readonly List<WrittenSentence> _written = [];
     private readonly Dictionary<string, byte[]?> _bytes = new(StringComparer.Ordinal);
     private readonly LinkedList<string> _bytesOrder = new();
     private readonly List<SceneImage> _gallery = [];
@@ -56,8 +58,12 @@ public sealed class NativeScenePresenter(
     private bool _currentFailed;
     private string _draft = string.Empty;
     private string _newUrl = string.Empty;
-    private int _expanded = -1;
-    private int _nextResult;
+    private string _targetLanguage = string.Empty;
+    private NativeSceneStep _step = NativeSceneStep.Look;
+    /// <summary>The sentences about this picture are being looked back on.</summary>
+    private bool _finished;
+    /// <summary>The picture chosen for after the finish; null for any other one.</summary>
+    private SceneImage? _next;
     private bool _grading;
     private bool _galleryOpen;
     private bool _galleryLoading;
@@ -96,6 +102,7 @@ public sealed class NativeScenePresenter(
             var userId = launch.UserId;
             try
             {
+                (_targetLanguage, _) = await LanguagesAsync(userId);
                 // Source loads the whole vocabulary for scoring; native loads only the owner's.
                 _vocabulary.AddRange(await resources.GetVocabularyWordsInTargetLanguageAsync(userId));
             }
@@ -118,6 +125,9 @@ public sealed class NativeScenePresenter(
     /// <summary>Typing updates the draft without publishing, so a re-render never interrupts IME composition.</summary>
     public void SetDraft(string? value)
     {
+        // After the sentence is graded the field may still report it, and that is not the next one.
+        if (!_state.IsWriting)
+            return;
         _draft = value ?? string.Empty;
         _state = _state with { Draft = _draft };
     }
@@ -130,7 +140,65 @@ public sealed class NativeScenePresenter(
             _state = _state with { Gallery = gallery with { NewImageUrl = _newUrl } };
     }
 
-    /// <summary>Source LoadNewScene (refresh button): another random image; the graded list stays.</summary>
+    /// <summary>From the picture, or the feedback, to the line.</summary>
+    public Task<NativeSceneState> WriteAsync(CancellationToken cancellationToken = default) =>
+        StepAsync(state => state.CanWrite && state.Step != NativeSceneStep.Write, NativeSceneStep.Write, cancellationToken);
+
+    /// <summary>From the line back to the whole picture. What is typed stays.</summary>
+    public Task<NativeSceneState> LookCloserAsync(CancellationToken cancellationToken = default) =>
+        StepAsync(state => state.IsWriting && !state.IsGrading, NativeSceneStep.Look, cancellationToken);
+
+    private async Task<NativeSceneState> StepAsync(Func<NativeSceneState, bool> can, NativeSceneStep step, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (Exited)
+                return State;
+            if (!Active())
+                return Refuse();
+            if (!can(_state))
+                return State;
+            _step = step;
+            _notices = [];
+            return PublishPage();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The finish: every sentence about this picture.</summary>
+    public async Task<NativeSceneState> FinishAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (Exited)
+                return State;
+            if (!Active())
+                return Refuse();
+            return _state.CanFinish ? Finish(null) : State;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private NativeSceneState Finish(SceneImage? next)
+    {
+        _finished = true;
+        _next = next;
+        _notices = [];
+        return PublishPage();
+    }
+
+    /// <summary>
+    /// Another random picture. After sentences were written it goes through the finish first, whose "Next
+    /// picture" is this too, so nothing written disappears unseen.
+    /// </summary>
     public async Task<NativeSceneState> NewSceneAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -142,8 +210,17 @@ public sealed class NativeScenePresenter(
                 return Refuse();
             if (!_state.CanChangeScene)
                 return State;
+            if (_written.Count > 0 && !_finished)
+                return Finish(null);
             _notices = [];
-            if (!await PickRandomAsync(_launch!.UserId, cancellationToken))
+            var next = _next;
+            StartPicture();
+            if (next is not null)
+            {
+                SetCurrent(next);
+                PublishPage();
+            }
+            else if (!await PickRandomAsync(_launch!.UserId, cancellationToken))
                 return Refuse();
         }
         finally
@@ -153,8 +230,16 @@ public sealed class NativeScenePresenter(
         return await LoadCurrentImageAsync();
     }
 
+    private void StartPicture()
+    {
+        _written.Clear();
+        _finished = false;
+        _next = null;
+        _step = NativeSceneStep.Look;
+    }
+
     /// <summary>
-    /// Source SubmitDescription. The input clears at once (as the source); the
+    /// Source SubmitDescription. What was typed stays until it is graded; the
     /// AI call runs outside the gate, and an exit or owner change while it runs
     /// discards the grade without writing anything.
     /// </summary>
@@ -171,11 +256,10 @@ public sealed class NativeScenePresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready || _current is null || _grading
+            if (!_state.IsWriting || _current is null || _grading
                 || string.IsNullOrWhiteSpace(_draft))
                 return State;
             input = _draft.Trim();
-            _draft = string.Empty;
             _grading = true;
             _notices = [];
             userId = _launch!.UserId;
@@ -225,28 +309,6 @@ public sealed class NativeScenePresenter(
                 return PublishPage();
             }
             return await ApplyGradeAsync(userId, input, grade);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    /// <summary>Source ToggleExpand: one card's details open at a time.</summary>
-    public async Task<NativeSceneState> ToggleDetailsAsync(int index,
-        CancellationToken cancellationToken = default)
-    {
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (Exited)
-                return State;
-            if (!Active())
-                return Refuse();
-            _expanded = _expanded == index ? -1 : index;
-            // A message stays until the learner's next action.
-            _notices = [];
-            return PublishPage();
         }
         finally
         {
@@ -313,6 +375,9 @@ public sealed class NativeScenePresenter(
             if (!Active())
                 return Refuse();
             CloseGallery();
+            // The picture they are about was deleted: what is left is to look back on the sentences.
+            if (_current is null && _written.Count > 0)
+                return Finish(null);
             _notices = [];
             return PublishPage();
         }
@@ -347,7 +412,7 @@ public sealed class NativeScenePresenter(
 
     /// <summary>
     /// Source OnGalleryItemClick: in select mode toggles the check; otherwise
-    /// makes the image current, clears the graded list and closes the gallery.
+    /// makes the image current, after the finish when sentences were written, and closes the gallery.
     /// While a grade is in flight the scene does not change.
     /// </summary>
     public async Task<NativeSceneState> TapGalleryItemAsync(string id,
@@ -371,9 +436,16 @@ public sealed class NativeScenePresenter(
             }
             if (_grading)
                 return State;
-            SetCurrent(image);
-            _results.Clear();
-            _expanded = -1;
+            if (image.Id != _current?.Id && _written.Count > 0)
+            {
+                CloseGallery();
+                return Finish(image);
+            }
+            if (image.Id != _current?.Id)
+            {
+                SetCurrent(image);
+                StartPicture();
+            }
             CloseGallery();
             _notices = [];
             PublishPage();
@@ -557,11 +629,9 @@ public sealed class NativeScenePresenter(
 
     private async Task<NativeSceneState> ApplyGradeAsync(string userId, string input, GradeResponse grade)
     {
-        _results.Insert(0, new NativeSceneResult(
-            _nextResult++, input, grade.Accuracy, grade.Fluency,
-            grade.AccuracyExplanation, grade.FluencyExplanation,
-            grade.GrammarNotes?.RecommendedTranslation ?? grade.RecommendedTranslation,
-            grade.GrammarNotes?.Explanation));
+        _written.Add(WrittenSentence.Of(input, grade, ofPicture: true));
+        _step = NativeSceneStep.Feedback;
+        _draft = string.Empty;
 
         var saveFailed = false;
         using (var scope = scopes.CreateScope())
@@ -607,14 +677,7 @@ public sealed class NativeScenePresenter(
 
         if (!owner.IsActive(userId))
             return Refuse();
-        var percent = ((int)grade.Accuracy).ToString(CultureInfo.InvariantCulture);
-        var label = grade.Accuracy >= 80 ? NativeSceneText.GradeExcellent
-            : grade.Accuracy >= 50 ? NativeSceneText.GradeGood
-            : NativeSceneText.GradeKeepPracticing;
-        _notices = saveFailed
-            ? [new(NativeMessageKind.Success, label, percent),
-                new(NativeMessageKind.Error, NativeText.SaveFailed)]
-            : [new(NativeMessageKind.Success, label, percent)];
+        _notices = saveFailed ? [new(NativeMessageKind.Error, NativeText.SaveFailed)] : [];
         return PublishPage();
     }
 
@@ -623,11 +686,17 @@ public sealed class NativeScenePresenter(
     {
         try
         {
+            var before = _current?.Id;
             var scene = await images.GetRandomAsync(userId, cancellationToken);
+            // "Another picture" that brings the same one looks like a button that does nothing.
+            for (var again = 0; again < SamePictureTries && scene is not null && scene.Id == before; again++)
+                scene = await images.GetRandomAsync(userId, cancellationToken);
             if (!Active())
                 return false;
             if (scene is null)
                 _notices = [new(NativeMessageKind.Warning, NativeSceneText.NoImagesFound)];
+            else if (scene.Id == before)
+                _notices = [new(NativeMessageKind.Info, NativeSceneText.OnlyPicture)];
             else
                 SetCurrent(scene);
         }
@@ -903,10 +972,11 @@ public sealed class NativeScenePresenter(
                 })],
                 _selecting, _selected.Count, _newUrl, _saving);
         return new(
-            _current is null ? NativePhase.Empty : NativePhase.Ready,
+            _finished ? NativePhase.Summary : _current is null ? NativePhase.Empty : NativePhase.Ready,
             Image: image,
-            Results: [.. _results],
-            ExpandedIndex: _expanded,
+            Step: _step,
+            Sentences: [.. _written],
+            TargetLanguage: _targetLanguage,
             Draft: _draft,
             IsGrading: _grading,
             Gallery: gallery,

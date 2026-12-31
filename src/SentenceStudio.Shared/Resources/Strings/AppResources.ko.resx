@@ -9559,4 +9559,7 @@
   <data name="WordAssoc_Checking" xml:space="preserve">
     <value>답을 확인하는 중</value>
   </data>
+  <data name="Scene_OnlyPicture" xml:space="preserve">
+    <value>그림이 하나뿐이에요. 내 그림에서 더 추가할 수 있어요.</value>
+  </data>
 </root>

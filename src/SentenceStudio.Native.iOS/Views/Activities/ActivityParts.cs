@@ -70,31 +70,6 @@ internal static class ActivityParts
         ],
     };
 
-    /// <summary>
-    /// Source style.Card(stats, maxWidth): the card is as wide as the page up to maxWidth,
-    /// centred, with the stats row centred in it.
-    /// </summary>
-    internal static Surface StatsCard(string key, Element[] stats, double statSpacing, double padding,
-        double maxWidth) =>
-        AppStyle.CenteredRow(key + ".frame", new Surface(key)
-        {
-            Alignment = "center",
-            FlexibleWidth = true,
-            MaxWidth = maxWidth,
-            FrameAlignment = "center",
-            PaddingTop = padding,
-            PaddingBottom = padding,
-            PaddingLeading = padding,
-            PaddingTrailing = padding,
-            CornerRadius = 16,
-            FillLight = AppColors.Card.Light,
-            FillDark = AppColors.Card.Dark,
-            Children =
-            [
-                new Surface(key + ".row") { Axis = "horizontal", Spacing = statSpacing, Children = stats },
-            ],
-        });
-
     /// <summary>Source summary heading: the symbol and the Title1 heading, centred.</summary>
     internal static Surface Heading(string key, string symbol, string title, AppStyle style,
         ColorPair? symbolRole = null) =>
@@ -110,61 +85,11 @@ internal static class ActivityParts
             ],
         });
 
-    /// <summary>
-    /// Source navigation row: chevron.left, "i / total" in Body2 secondary centred, chevron.right.
-    /// </summary>
-    internal static Surface Navigator(string key, string previousId, string positionId, string nextId,
-        int index, int total, bool canPrevious, bool canNext, Action previous, Action next, AppStyle style,
-        bool bordered)
-    {
-        // A plain button takes taps only on its label, and a frame outside it does not widen that,
-        // so the chevron's label is framed to the full touch target inside the button, the glyph
-        // kept at the outer edge where it was (issue 890).
-        ActionButton Chevron(string id, string symbol, string label, bool enabled, Action action, string edge) => new(id)
-        {
-            Title = string.Empty,
-            Symbol = symbol,
-            ImageScale = AppStyle.SourceImageScale,
-            Style = bordered ? "bordered" : "plain",
-            IsEnabled = enabled,
-            MinHeight = LayoutMetrics.MinimumTouchHeight,
-            AccessibilityText = label,
-            Action = action,
-            Children = bordered ? [] :
-            [
-                new Symbol(id + ".label") { Name = symbol, AccessibilityText = label }
-                    .Frame(minWidth: LayoutMetrics.MinimumTouchHeight, minHeight: LayoutMetrics.MinimumTouchHeight,
-                        alignment: AppPalette.FrameAlignment(edge))
-                    .ContentShape(Shape.Rectangle),
-            ],
-        };
-        return new Surface(key)
-        {
-            Axis = "horizontal",
-            FlexibleWidth = true,
-            Alignment = "center",
-            Children =
-            [
-                Chevron(previousId, "chevron.left", Text("Common_Previous"), canPrevious, previous, "leading"),
-                new Surface(positionId + ".frame")
-                {
-                    FlexibleWidth = true,
-                    FrameAlignment = "center",
-                    Children =
-                    [
-                        style.Text(positionId, string.Format(CultureInfo.CurrentCulture, "{0} / {1}",
-                            index + 1, total), TextRole.Body2, AppTextTone.Secondary),
-                    ],
-                },
-                Chevron(nextId, "chevron.right", Text("Common_Next"), canNext, next, "trailing"),
-            ],
-        };
-    }
-
     /// <summary>Source: while grading, Grade is the disabled custom button with only a spinner in it.</summary>
     internal static Surface BusyButton(string id, string label, AppStyle style) => new(id)
     {
         MinHeight = LayoutMetrics.MinimumTouchHeight,
+        FlexibleWidth = true,
         Alignment = "center",
         FrameAlignment = "center",
         PaddingLeading = 14,
@@ -177,30 +102,6 @@ internal static class ActivityParts
         AccessibilityText = label,
         Children = [new Progress(id + ".progress")],
     };
-
-    /// <summary>Source score: the percent in Body2Strong (80+ success, 50+ warning, else danger) over the label.</summary>
-    internal static Surface Score(string id, double value, string label, AppStyle style)
-    {
-        var appearance = style.Appearance;
-        var color = NativeTranslationFeedback.Tone(value) switch
-        {
-            NativeScoreTone.Success => appearance.Success,
-            NativeScoreTone.Warning => appearance.Warning,
-            _ => appearance.Danger,
-        };
-        var percent = $"{(int)value}%";
-        return new Surface(id)
-        {
-            Spacing = 2,
-            Alignment = "center",
-            AccessibilityText = $"{label} {percent}",
-            Children =
-            [
-                style.Text(id + ".value", percent, TextRole.Body2Strong, color: color),
-                style.Text(id + ".label", label, TextRole.Small, AppTextTone.Secondary),
-            ],
-        };
-    }
 
     /// <summary>Source empty state: the message, then Go Back.</summary>
     internal static IEnumerable<Element> EmptyOrError(bool empty, string id, string message, string backId,
@@ -234,26 +135,6 @@ internal static class ActivityParts
             Submitted = _ => submit(),
             Changed = changed,
         };
-
-    /// <summary>Source DockedBar: the bar padded 8 and the gutter on the page colour.</summary>
-    internal static Surface DockedBar(string key, Element[] rows, AppStyle style, double spacing = 8,
-        double vertical = 8, ColorPair? fill = null)
-    {
-        var gutter = LayoutMetrics.PageGutter(style.ViewportWidth);
-        return new Surface(key)
-        {
-            Spacing = spacing,
-            FlexibleWidth = true,
-            Alignment = "leading",
-            PaddingTop = vertical,
-            PaddingBottom = vertical,
-            PaddingLeading = gutter,
-            PaddingTrailing = gutter,
-            FillLight = (fill ?? AppColors.Page).Light,
-            FillDark = (fill ?? AppColors.Page).Dark,
-            Children = rows,
-        };
-    }
 
     /// <summary>Source MessageBanners: errors and warnings on their alert surfaces, with an optional Dismiss.</summary>
     internal static Element? Banners(string key, string rowPrefix, IReadOnlyList<NativeMessage> banners,

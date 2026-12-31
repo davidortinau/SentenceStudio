@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -80,10 +81,29 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <paramref name="explained"/> on one side, the <paramref name="answer"/> and the buttons on the
     /// other; or all of it in one column, with the answer in the middle.
     /// </summary>
-    internal Element Practice(List<Element> top, List<Element> about, List<Element> answer, List<Element> explained, Element[] buttons, AppStyle style) =>
+    /// <param name="over">Over the answer: what is asked, when a picture has the side it would be on.</param>
+    /// <param name="halves">Both sides are as wide, as for a picture.</param>
+    internal Element Practice(List<Element> top, List<Element> about, List<Element> answer, List<Element> explained, Element[] buttons, AppStyle style,
+        List<Element>? over = null, bool halves = false) =>
         TwoPanes(style)
-            ? Panes(Spread(ids.Subject, top, about, explained, [], style), Spread(ids.Action, [], answer, [], buttons, style), SubjectShare, NativeAdaptiveLayout.ActivityMaxWidth)
-            : Spread(ids.Subject, [.. top, .. about], answer, explained, buttons, style, OneColumnMaxWidth);
+            ? Panes(Spread(ids.Subject, top, about, explained, [], style), Spread(ids.Action, over ?? [], answer, [], buttons, style), halves ? 0.5 : SubjectShare, NativeAdaptiveLayout.ActivityMaxWidth)
+            : Spread(ids.Subject, [.. top, .. about, .. over ?? []], answer, explained, buttons, style, OneColumnMaxWidth);
+
+    /// <summary>One thing with all the room over the buttons: it is given the width and height there are.</summary>
+    internal Element Whole(List<Element> top, Func<double, double, Element> fills, Element[] buttons, AppStyle style)
+    {
+        var room = _room.TryGetValue(ids.Subject, out var known) ? known : (style.ViewportWidth, style.ViewportHeight * 0.6);
+        return new VStack(ids.Subject)
+        {
+            Spacing = LayoutMetrics.ItemGap,
+            Children = [.. top, fills(Math.Max(1, room.Item1 - 2 * PaneInset), Math.Max(1, room.Item2 - 16))],
+        }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset)).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .Background(AppColors.Page.ToColor()).OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height))
+            .SafeAreaInset(VerticalEdge.Bottom, 0, [Column(ids.Subject + ".buttons", buttons, 0, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
+    }
+
+    /// <summary>The height what is asked has; before it was measured, what the screen's own size suggests.</summary>
+    internal double SubjectHeight(AppStyle style) => Height(ids.Subject) is > 0 and var height ? height : style.ViewportHeight * 0.6;
 
     /// <summary>The two groups beside each other, or on both sides of a fold, where they are always halves. A coloured one goes to the edge of a wide screen.</summary>
     private Element Panes(Element subject, Element action, double subjectShare, double maxWidth) => NativeDeviceIdiom.IsPhone || host.HingePartlyOpen()
@@ -182,8 +202,28 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
         Children = items,
     };
 
+    /// <summary>What went well or wrong, over whatever is on screen: "{id}.{index}".</summary>
+    internal static List<Element> Notices(string id, ImmutableArray<NativeMessage> notices, AppStyle style) =>
+        [.. (notices.IsDefault ? [] : notices).Select((notice, index) => style.InlineMessage($"{id}.{index}", notice.Format(AppController.Text), notice.Kind, AppController.Text, compact: true))];
+
+    /// <summary>A caption, a meaning or a count.</summary>
+    internal static Element Small(string id, string value, AppStyle style, ColorPair? color = null) =>
+        style.Sized(id, value, LabelSize * style.TextScale, color: color ?? AppColors.Secondary).FixedSize(false, true);
+
+    /// <summary>Something that can be done but is not the point of the screen: text alone.</summary>
+    internal static Element Quiet(string id, string title, Action action, bool enabled, AppStyle style) => new ActionButton(id)
+    {
+        Style = "plain",
+        IsEnabled = enabled,
+        DisabledOpacity = 0.45,
+        AccessibilityText = title,
+        Action = action,
+        Children = [style.Sized(id + ".title", title, LabelSize * style.TextScale, 600, AppColors.PrimaryText).Frame(minHeight: LayoutMetrics.MinimumTouchHeight).ContentShape(Shape.Rectangle)],
+    };
+
     /// <summary>Two buttons side by side, or one above the other when the text is too large for that.</summary>
-    internal Element Pair(AppStyle style, Element first, Element second) => new Surface(ids.Action + ".pair")
+    /// <param name="name">Tells two pairs on one screen apart.</param>
+    internal Element Pair(AppStyle style, Element first, Element second, string name = ".pair") => new Surface(ids.Action + name)
     {
         Axis = style.TextScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale ? "vertical" : "horizontal",
         Spacing = LayoutMetrics.ItemGap,

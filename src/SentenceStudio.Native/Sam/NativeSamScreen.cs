@@ -2,6 +2,7 @@ using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Native.Features.Skills;
 using SentenceStudio.Native.Features.Vocabulary;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -142,13 +143,20 @@ public static class NativeSamScreen
                 Facts: [("card", $"{state.CurrentIndex + 1}/{state.Total}")]);
 
     private static NativeSamScreenSnapshot Translation(NativeTranslationState state) =>
-        new([Item(Text, null, state.Prompt, state.Feedback?.RecommendedTranslation, focus: true)],
-            AnswerHidden: state.Feedback is null && state.Phase == NativePhase.Ready,
+        new([Item(Text, null, state.Prompt, state.Feedback is { } feedback ? Written(feedback, string.Empty).Detail ?? feedback.Wrote : null, focus: true)],
+            AnswerHidden: state.IsWriting,
             Facts: [("draft", state.Input), ("item", $"{state.Index + 1}/{state.Count}")]);
 
     private static NativeSamScreenSnapshot Writing(NativeWritingState state) =>
-        new([Item(Text, null, state.Draft, focus: true)],
-            Facts: [("sentencesWritten", state.Sentences.IsDefaultOrEmpty ? "0" : state.Sentences.Length.ToString())]);
+        new([Written(state.Feedback, state.Draft)], Facts: [("sentencesWritten", state.GradedCount.ToString())]);
+
+    /// <summary>The sentence whose feedback is on screen with the one to compare it with, or the one being written.</summary>
+    private static CoachClientScreenItem Written(WrittenSentence? feedback, string draft) =>
+        Item(Text, null, feedback?.Wrote ?? draft, feedback is null ? null : feedback.True?.Text ?? feedback.Correction switch
+        {
+            { NeedsChange: true, Corrected: { } corrected } => corrected,
+            var correction => correction.Suggested ?? correction.AnotherWay,
+        }, focus: true);
 
     private static NativeSamScreenSnapshot Reading(NativeReadingState state)
     {
@@ -181,12 +189,11 @@ public static class NativeSamScreen
     }
 
     private static NativeSamScreenSnapshot Scene(NativeSceneState state) =>
-        new([Item(Text, null, state.Draft, focus: true)],
-            Facts: [("descriptions", state.Results.IsDefaultOrEmpty ? "0" : state.Results.Length.ToString())]);
+        new([Written(state.Feedback, state.Draft)], Facts: [("descriptions", state.WrittenCount.ToString())]);
 
     private static NativeSamScreenSnapshot WordAssociation(NativeWordAssociationState state) =>
         new([Item(Vocab, null, state.TargetTerm, state.NativeTerm, focus: true)],
-            Facts: [("draft", state.Draft), ("word", $"{state.Index + 1}/{state.WordCount}")]);
+            Facts: [("draft", state.Draft), ("answers", string.Join("; ", (state.Clues.IsDefault ? [] : state.Clues).Select(clue => clue.Text))), ("word", $"{state.Index + 1}/{state.WordCount}")]);
 
     private static NativeSamScreenSnapshot HowDoYouSay(NativeHowDoYouSayState state) =>
         new([Item(Text, null, state.Input, focus: true)]);

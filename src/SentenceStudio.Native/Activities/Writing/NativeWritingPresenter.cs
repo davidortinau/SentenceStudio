@@ -13,9 +13,8 @@ namespace SentenceStudio.Native;
 /// <summary>
 /// Writing (source UI/Pages/Writing.razor, activities.md 6). Four
 /// target-language Word blocks, free sentence entry, AI grading with the
-/// source GradeSentence prompt, a translate helper, the in-session list of
-/// graded sentences, "End session" after three, and a summary with Continue /
-/// Done. Every graded sentence writes a Writer UserActivity and scores the
+/// source GradeSentence prompt, a translate helper, the feedback on each
+/// sentence, and after three of them a finish that lists what was written. Every graded sentence writes a Writer UserActivity and scores the
 /// loaded vocabulary through ExtractAndScoreVocabularyAsync (weight 1.5).
 /// Unlike the source, every read and write is bound to the launch owner and
 /// refused when that owner is absent or no longer active.
@@ -37,7 +36,7 @@ public sealed class NativeWritingPresenter(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<VocabularyWord> _vocabulary = [];
-    private readonly List<NativeWritingSentence> _sentences = [];
+    private readonly List<WrittenSentence> _sentences = [];
     private List<VocabularyWord> _blocks = [];
     private NativeActivityLaunch? _launch;
     private NativeWritingState _state = new(NativePhase.Idle);
@@ -46,9 +45,10 @@ public sealed class NativeWritingPresenter(
     private bool _usingFocus;
     private bool _grading;
     private bool _translating;
-    private int _graded;
-    private double _accuracySum;
-    private double _fluencySum;
+    private WrittenSentence? _feedback;
+    private NativeWritingMeaning? _meaning;
+    private string _targetLanguage = string.Empty;
+    private string _nativeLanguage = string.Empty;
     private long _generation;
     private bool _disposed;
     private bool _exited;
@@ -91,8 +91,15 @@ public sealed class NativeWritingPresenter(
     /// </summary>
     public void SetDraft(string? value)
     {
-        _draft = value ?? string.Empty;
-        _state = _state with { Draft = _draft };
+        // After the sentence is graded the field may still report it, and that is not the next one.
+        if (!_state.IsWriting)
+            return;
+        var text = value ?? string.Empty;
+        // The meaning is of the sentence it was asked for.
+        if (text != _draft)
+            _meaning = null;
+        _draft = text;
+        _state = _state with { Draft = _draft, Meaning = _meaning };
     }
 
     /// <summary>Source UseVocab: tapping a block appends its word to the sentence.</summary>
@@ -106,10 +113,11 @@ public sealed class NativeWritingPresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready || index < 0 || index >= _blocks.Count)
+            if (!_state.IsWriting || _grading || index < 0 || index >= _blocks.Count)
                 return State;
             var word = NativeShownTerm.Of(_blocks[index].TargetLanguageTerm);
-            _draft = string.IsNullOrEmpty(_draft) ? word : $"{_draft} {word}";
+            _draft = string.IsNullOrEmpty(_draft) ? word : $"{_draft.TrimEnd()} {word}";
+            _meaning = null;
             // A message stays until the learner's next action.
             _notices = [];
             return PublishReady();
@@ -134,7 +142,7 @@ public sealed class NativeWritingPresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready)
+            if (!_state.IsWriting)
                 return State;
             Shuffle();
             // A message stays until the learner's next action.
@@ -185,7 +193,7 @@ public sealed class NativeWritingPresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready || _grading
+            if (!_state.IsWriting || _grading
                 || string.IsNullOrWhiteSpace(_draft))
                 return State;
             _grading = true;
@@ -277,7 +285,7 @@ public sealed class NativeWritingPresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready || _translating
+            if (!_state.IsWriting || _translating
                 || string.IsNullOrWhiteSpace(_draft))
                 return State;
             _translating = true;
@@ -364,7 +372,9 @@ public sealed class NativeWritingPresenter(
             {
                 // An owned word's term is shown without the white space it was stored with
                 // (issue 356); the lookup history below trims what it records for itself.
-                _notices = [new(NativeMessageKind.Info, null, NativeShownTerm.Of(translation))];
+                // The sentence was changed while it was being translated: what came back is not about it.
+                if (text == _draft && _feedback is null)
+                    _meaning = new(NativeShownTerm.Of(translation), origin == VocabularyLookupOrigin.OwnedNativeTerm);
                 shown = PublishSession();
             }
         }
@@ -402,7 +412,29 @@ public sealed class NativeWritingPresenter(
         }
     }
 
-    /// <summary>Source "End session" (three or more graded sentences).</summary>
+    /// <summary>From the feedback on to the next sentence, with other words.</summary>
+    public async Task<NativeWritingState> WriteAnotherAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (Exited)
+                return State;
+            if (!Active())
+                return Refuse();
+            if (_state.Phase != NativePhase.Ready || _feedback is null)
+                return State;
+            _feedback = null;
+            _notices = [];
+            return PublishReady();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The finish, from three graded sentences on.</summary>
     public async Task<NativeWritingState> EndSessionAsync(
         CancellationToken cancellationToken = default)
     {
@@ -416,6 +448,7 @@ public sealed class NativeWritingPresenter(
             if (!_state.CanEndSession)
                 return State;
             _notices = [];
+            _feedback = null;
             return Publish(Snapshot(NativePhase.Summary));
         }
         finally
@@ -439,9 +472,6 @@ public sealed class NativeWritingPresenter(
                 return State;
             _generation++;
             _sentences.Clear();
-            _graded = 0;
-            _accuracySum = 0;
-            _fluencySum = 0;
             Publish(new(NativePhase.Loading));
             return await LoadCoreAsync(cancellationToken);
         }
@@ -483,15 +513,10 @@ public sealed class NativeWritingPresenter(
     private async Task<NativeWritingState> ApplyGradeAsync(
         string userId, string sentence, GradeResponse grade)
     {
-        var notices = new List<NativeMessage>();
-        _sentences.Add(new NativeWritingSentence(
-            _sentences.Count, sentence, grade.Accuracy, grade.Fluency,
-            grade.GrammarNotes?.RecommendedTranslation,
-            grade.AccuracyExplanation, grade.FluencyExplanation,
-            grade.GrammarNotes?.Explanation));
-        _graded++;
-        _accuracySum += grade.Accuracy;
-        _fluencySum += grade.Fluency;
+        var written = WrittenSentence.Of(sentence, grade);
+        _sentences.Add(written);
+        if (_state.Phase == NativePhase.Ready)
+            _feedback = written;
 
         var saveFailed = false;
         using (var scope = scopes.CreateScope())
@@ -537,15 +562,11 @@ public sealed class NativeWritingPresenter(
 
         if (!owner.IsActive(userId))
             return Refuse();
-        if (saveFailed)
-            notices.Add(new(NativeMessageKind.Error, NativeText.SaveFailed));
-        // Source GradeMe clears userInput after every grade, including text typed
-        // while the grade was in flight (its field stays enabled while grading).
+        // The next sentence begins with an empty line and other words.
         _draft = string.Empty;
+        _meaning = null;
         Shuffle();
-        notices.Add(new(NativeMessageKind.Success, NativeWritingText.GradedAccuracy,
-            ((int)grade.Accuracy).ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        _notices = [.. notices];
+        _notices = saveFailed ? [new(NativeMessageKind.Error, NativeText.SaveFailed)] : [];
         return PublishSession();
     }
 
@@ -566,9 +587,12 @@ public sealed class NativeWritingPresenter(
         _blocks = [];
         _notices = [];
         _draft = string.Empty;
+        _meaning = null;
+        _feedback = null;
         _usingFocus = false;
         try
         {
+            (_targetLanguage, _nativeLanguage) = await LanguagesAsync(userId);
             if (!launch.FocusVocabularyIds.IsDefaultOrEmpty)
             {
                 var owned = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
@@ -641,12 +665,13 @@ public sealed class NativeWritingPresenter(
             new NativeWritingBlock(index, word.Id, NativeShownTerm.Of(word.TargetLanguageTerm)))
             .ToImmutableArray(),
         Sentences: [.. _sentences],
+        Feedback: _feedback,
+        Meaning: _meaning,
         Draft: _draft,
         IsGrading: _grading,
         IsTranslating: _translating,
-        GradedCount: _graded,
-        AverageAccuracy: _graded > 0 ? (int)(_accuracySum / _graded) : 0,
-        AverageFluency: _graded > 0 ? (int)(_fluencySum / _graded) : 0,
+        TargetLanguage: _targetLanguage,
+        NativeLanguage: _nativeLanguage,
         Notices: _notices,
         HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId));
 

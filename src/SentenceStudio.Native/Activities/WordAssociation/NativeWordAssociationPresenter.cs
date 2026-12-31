@@ -6,6 +6,7 @@ using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -13,10 +14,9 @@ namespace SentenceStudio.Native;
 /// Word Association (source UI/Pages/WordAssociation.razor and
 /// WordAssociationService, activities.md 14). A round is five random words
 /// from every selected resource (Known words are not asked while others remain). The
-/// learner writes clues for each word, grades them with the source
-/// GradeWordAssociation prompt (Reasoning tier), moves between words, and
-/// finishes with a scored summary and the all-time / weekly high-score
-/// banner. Each grade records one vocabulary attempt (WordAssociation, Text,
+/// learner writes answers for each word, has them checked with the source
+/// GradeWordAssociation prompt (Reasoning tier), and ends on the points, the
+/// answers of each word and whether the round is the best one. Each grade records one vocabulary attempt (WordAssociation, Text,
 /// Association, weight 1.0, correct when at least half of the word's graded
 /// clues are related) and a WordAssociation UserActivity. Choose My Own only:
 /// the source starts no activity timer, so none is started here.
@@ -51,6 +51,8 @@ public sealed class NativeWordAssociationPresenter(
     private string _draft = string.Empty;
     private int _index;
     private bool _grading;
+    private bool _checked;
+    private string _targetLanguage = string.Empty;
     private long _generation;
     private bool _disposed;
     private bool _exited;
@@ -95,6 +97,9 @@ public sealed class NativeWordAssociationPresenter(
     /// </summary>
     public void SetDraft(string? value)
     {
+        // Once they are being checked, a field that still reports its text would add the answer twice.
+        if (!_state.IsWriting || _grading)
+            return;
         _draft = value ?? string.Empty;
         _state = _state with { Draft = _draft };
     }
@@ -103,10 +108,9 @@ public sealed class NativeWordAssociationPresenter(
     public Task<NativeWordAssociationState> AddClueAsync(CancellationToken cancellationToken = default) =>
         CommandAsync(() =>
         {
-            if (_state.Phase != NativePhase.Ready || _grading || string.IsNullOrWhiteSpace(_draft))
+            if (!_state.IsWriting || _grading || string.IsNullOrWhiteSpace(_draft))
                 return State;
-            Current.Add(new Clue(_draft.Trim()));
-            _draft = string.Empty;
+            TakeDraft();
             _notices = [];
             return PublishReady();
         }, cancellationToken);
@@ -117,36 +121,66 @@ public sealed class NativeWordAssociationPresenter(
         CommandAsync(() =>
         {
             var clues = Current;
-            if (_state.Phase != NativePhase.Ready || _grading
-                || index < 0 || index >= clues.Count || clues[index].Graded)
+            if (!_state.IsWriting || _grading
+                || index < 0 || index >= clues.Count || clues[index].Grade is not null)
                 return State;
             clues.RemoveAt(index);
             _notices = [];
             return PublishReady();
         }, cancellationToken);
 
-    public Task<NativeWordAssociationState> PreviousAsync(CancellationToken cancellationToken = default) =>
+    /// <summary>Back to the line for the same word. What was checked stays so and is not checked again.</summary>
+    public Task<NativeWordAssociationState> AddMoreAsync(CancellationToken cancellationToken = default) =>
         CommandAsync(() =>
         {
-            if (!_state.CanPrevious)
+            if (_state.Phase != NativePhase.Ready || _grading || !_checked)
                 return State;
-            _index--;
-            _draft = string.Empty;
+            _checked = false;
             _notices = [];
             return PublishReady();
         }, cancellationToken);
 
-    /// <summary>Source NextWord: enabled only when every clue of the word is graded.</summary>
+    /// <summary>The next word, or after the last one the finish, once this word's answers are checked.</summary>
     public Task<NativeWordAssociationState> NextAsync(CancellationToken cancellationToken = default) =>
-        CommandAsync(() =>
+        AdvanceAsync(state => state.CanAdvance && !state.Checked.IsEmpty, cancellationToken);
+
+    /// <summary>Goes on without an answer to this word.</summary>
+    public Task<NativeWordAssociationState> SkipAsync(CancellationToken cancellationToken = default) =>
+        AdvanceAsync(state => state.CanSkip, cancellationToken);
+
+    private async Task<NativeWordAssociationState> AdvanceAsync(Func<NativeWordAssociationState, bool> can, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
         {
-            if (!_state.CanAdvance || _state.IsLastWord)
+            if (Exited)
                 return State;
+            if (!Active())
+                return Refuse();
+            if (!can(_state))
+                return State;
+            if (_state.IsLastWord)
+                return await FinishCoreAsync(cancellationToken);
             _index++;
+            _checked = false;
             _draft = string.Empty;
             _notices = [];
             return PublishReady();
-        }, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>What is on the line joins the answers; under the gate, so a second tap finds the line empty.</summary>
+    private void TakeDraft()
+    {
+        if (string.IsNullOrWhiteSpace(_draft))
+            return;
+        Current.Add(new Clue(_draft.Trim()));
+        _draft = string.Empty;
+    }
 
     public Task<NativeWordAssociationState> DismissNoticesAsync(CancellationToken cancellationToken = default) =>
         CommandAsync(() =>
@@ -156,7 +190,8 @@ public sealed class NativeWordAssociationPresenter(
         }, cancellationToken);
 
     /// <summary>
-    /// Source GradeCurrentWord. The AI call runs outside the gate so Back
+    /// Check: what is still on the line joins the answers, and all that were not
+    /// checked yet are checked together. The AI call runs outside the gate so Back
     /// stays responsive; an exit or owner change while it runs discards the
     /// result without writing anything.
     /// </summary>
@@ -174,9 +209,10 @@ public sealed class NativeWordAssociationPresenter(
                 return State;
             if (!Active())
                 return Refuse();
-            if (_state.Phase != NativePhase.Ready || _grading)
+            if (!_state.IsWriting || _grading)
                 return State;
-            pending = Current.Where(clue => !clue.Graded).ToList();
+            TakeDraft();
+            pending = Current.Where(clue => clue.Grade is null).ToList();
             if (pending.Count == 0)
                 return State;
             _grading = true;
@@ -234,7 +270,9 @@ public sealed class NativeWordAssociationPresenter(
                 return PublishReady();
             }
             for (var i = 0; i < pending.Count && i < entries.Count; i++)
-                pending[i].Apply(entries[i]);
+                pending[i].Grade = entries[i];
+            // Answers the grader left out can be checked again.
+            _checked = pending.All(clue => clue.Grade is not null);
             return await RecordAsync(userId, word, texts);
         }
         finally
@@ -245,55 +283,38 @@ public sealed class NativeWordAssociationPresenter(
 
     /// <summary>
     /// Source FinishRound: totals over every graded clue, the high-score check
-    /// against earlier rounds, then the round row. Enabled like Next.
+    /// against earlier rounds, then the round row. Under the gate.
     /// </summary>
-    public async Task<NativeWordAssociationState> FinishAsync(CancellationToken cancellationToken = default)
+    private async Task<NativeWordAssociationState> FinishCoreAsync(CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken);
+        var graded = _clues.Values.SelectMany(list => list).Where(clue => clue.Grade is not null).ToList();
+        var score = graded.Sum(clue => AssociationText.Points(clue.Grade!));
+        var userId = _launch!.UserId;
+        var high = AssociationBest.None;
         try
         {
-            if (Exited)
-                return State;
-            if (!Active())
-                return Refuse();
-            if (!_state.CanAdvance || !_state.IsLastWord)
-                return State;
-            var graded = _clues.Values.SelectMany(list => list).Where(clue => clue.Graded).ToList();
-            var related = graded.Count(clue => clue.Related);
-            var score = graded.Where(clue => clue.Related).Sum(clue => clue.IsCloze ? 2 : 1);
-            var userId = _launch!.UserId;
-            var high = NativeWordAssociationHighScore.None;
-            try
-            {
-                high = await scores.CheckHighScoreAsync(userId, score, DateTime.Now, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Word Association could not read earlier high scores.");
-            }
-            if (!owner.IsActive(userId))
-                return Refuse();
-            var saved = await scores.SaveAsync(userId, score, graded.Count,
-                _words.Select(word => word.Id).ToList(), cancellationToken);
-            if (!owner.IsActive(userId))
-                return Refuse();
-            if (saved)
-                pendingWrites.MarkPending(userId);
-            _generation++;
-            _notices = saved ? [] : [new(NativeMessageKind.Error, NativeText.SaveFailed)];
-            return Publish(new(NativePhase.Summary,
-                WordCount: _words.Count,
-                TotalRelated: related,
-                TotalClues: graded.Count,
-                TotalScore: score,
-                HighScore: high,
-                Notices: _notices,
-                HasPendingSync: pendingWrites.IsPending(userId)));
+            high = await scores.CheckHighScoreAsync(userId, score, DateTime.Now, cancellationToken);
         }
-        finally
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _gate.Release();
+            logger.LogError(ex, "Word Association could not read earlier high scores.");
         }
+        if (!owner.IsActive(userId))
+            return Refuse();
+        var saved = await scores.SaveAsync(userId, score, graded.Count,
+            _words.Select(word => word.Id).ToList(), cancellationToken);
+        if (!owner.IsActive(userId))
+            return Refuse();
+        if (saved)
+            pendingWrites.MarkPending(userId);
+        _generation++;
+        _notices = saved ? [] : [new(NativeMessageKind.Error, NativeText.SaveFailed)];
+        return Publish(new(NativePhase.Summary,
+            WordCount: _words.Count,
+            Words: Words(),
+            Best: high,
+            Notices: _notices,
+            HasPendingSync: pendingWrites.IsPending(userId)));
     }
 
     /// <summary>Source PlayAgain: clear the round and load five new words.</summary>
@@ -351,8 +372,8 @@ public sealed class NativeWordAssociationPresenter(
     private async Task<NativeWordAssociationState> RecordAsync(
         string userId, VocabularyWord word, IReadOnlyList<string> texts)
     {
-        var graded = Current.Where(clue => clue.Graded).ToList();
-        var related = graded.Count(clue => clue.Related);
+        var graded = Current.Where(clue => clue.Grade is not null).ToList();
+        var related = graded.Count(clue => clue.Grade!.Related);
         var wasCorrect = graded.Count > 0 && (float)related / graded.Count >= 0.5f;
         var notices = new List<NativeMessage>();
         var saveFailed = false;
@@ -438,8 +459,10 @@ public sealed class NativeWordAssociationPresenter(
         _notices = [];
         _draft = string.Empty;
         _index = 0;
+        _checked = false;
         try
         {
+            (_targetLanguage, _) = await LanguagesAsync(userId);
             var all = new List<VocabularyWord>();
             foreach (var id in _launch.ResourceIds.IsDefault ? [] : _launch.ResourceIds)
             {
@@ -536,9 +559,19 @@ public sealed class NativeWordAssociationPresenter(
             Clues: Current.Select((clue, index) => clue.Snapshot(index)).ToImmutableArray(),
             Draft: _draft,
             IsGrading: _grading,
+            IsChecked: _checked,
+            Answered: [.. Enumerable.Range(0, _words.Count).Select(at => _clues.TryGetValue(at, out var clues) && clues.Any(clue => clue.Grade is not null))],
+            TargetLanguage: _targetLanguage,
             Notices: _notices,
             HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId)));
     }
+
+    /// <summary>The words that were answered, in the round's order; a skipped one is not among them.</summary>
+    private ImmutableArray<AssociationWord> Words() =>
+        [.. _words.Select((word, at) => new AssociationWord(NativeShownTerm.Of(word.TargetLanguageTerm),
+                string.IsNullOrWhiteSpace(word.NativeLanguageTerm) ? null : NativeShownTerm.Of(word.NativeLanguageTerm),
+                [.. (_clues.GetValueOrDefault(at) ?? []).Select(clue => clue.Grade).OfType<ClueGrade>()]))
+            .Where(word => word.Answers.Length > 0)];
 
     private NativeWordAssociationState Refuse()
     {
@@ -570,22 +603,17 @@ public sealed class NativeWordAssociationPresenter(
     private sealed class Clue(string text)
     {
         public string Text { get; } = text;
-        public bool Graded { get; private set; }
-        public bool Related { get; private set; }
-        public bool IsCloze { get; private set; }
-        public string? Explanation { get; private set; }
-        public string? CorrectedText { get; private set; }
 
-        public void Apply(ClueGrade grade)
+        /// <summary>The verdict, about the learner's own text whatever the grader repeats.</summary>
+        public ClueGrade? Grade
         {
-            Graded = true;
-            Related = grade.Related;
-            IsCloze = grade.IsCloze;
-            Explanation = grade.Explanation;
-            CorrectedText = grade.CorrectedText;
+            get;
+            set => field = value is null ? null : new()
+            {
+                Text = Text, Related = value.Related, IsCloze = value.IsCloze, Explanation = value.Explanation, CorrectedText = value.CorrectedText,
+            };
         }
 
-        public NativeWordAssociationClue Snapshot(int index) =>
-            new(index, Text, Graded, Related, IsCloze, Explanation, CorrectedText);
+        public NativeWordAssociationClue Snapshot(int index) => new(index, Text, Grade);
     }
 }

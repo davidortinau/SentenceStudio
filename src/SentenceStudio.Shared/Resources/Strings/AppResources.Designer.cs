@@ -17347,6 +17347,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to This is your only picture. You can add more under Your pictures..
+        /// </summary>
+        internal static string Scene_OnlyPicture {
+            get {
+                return ResourceManager.GetString("Scene_OnlyPicture", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Paste image URL to add....
         /// </summary>
         internal static string Scene_PasteImageURL {

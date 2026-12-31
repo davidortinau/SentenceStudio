@@ -55,9 +55,9 @@ public sealed class NativeTranslationPresenter(
     private string _targetLanguage = "Korean";
     private string _profileTargetLanguage = "Korean";
     private CancellationTokenSource? _grading;
-    private int _gradedCount;
-    private double _accuracySum;
-    private double _fluencySum;
+    private WrittenSentence?[] _written = [];
+    /// <summary>What the grader recommended for the sentence on screen; "Save to my words" may keep it.</summary>
+    private string _recommended = string.Empty;
     private bool _disposed;
     private bool _exited;
 
@@ -108,54 +108,44 @@ public sealed class NativeTranslationPresenter(
     /// </summary>
     public void SetInput(string? text)
     {
-        if (!_exited && IsActive(_state))
+        if (!_exited && _state.IsWriting)
             _state = _state with { Input = text ?? string.Empty };
     }
 
-    /// <summary>Source ToggleInputMode: Type (default per sentence) / Blocks.</summary>
+    /// <summary>Source ToggleInputMode, "Use word tiles" and "Type it instead": Type (default per sentence) / Blocks.</summary>
     public Task<NativeTranslationState> ToggleInputModeAsync(CancellationToken cancellationToken = default) =>
         MutateAsync(state => IsActive(state)
             ? state with { BlocksMode = !state.BlocksMode } : state, cancellationToken);
 
-    /// <summary>Source UseVocabBlock: appends the block to the answer, space separated.</summary>
+    /// <summary>Puts a tile's word at the end of the line, or takes it out again.</summary>
     public Task<NativeTranslationState> UseBlockAsync(int index, CancellationToken cancellationToken = default) =>
         MutateAsync(state =>
         {
-            if (!IsActive(state) || !state.ShowsBlocks || state.IsGrading
-                || index < 0 || index >= state.Blocks.Length)
+            if (!IsActive(state) || !state.ShowsBlocks || state.IsGrading || index < 0 || index >= state.Blocks.Length)
                 return state;
-            var block = state.Blocks[index];
+            var tapped = state.TappedBlocks.IsDefault ? [] : state.TappedBlocks;
             return state with
             {
-                Input = string.IsNullOrEmpty(state.Input) ? block : $"{state.Input} {block}"
+                Input = TranslationTiles.Tap(state.Blocks, index, state.Input, tapped),
+                TappedBlocks = tapped.Contains(index) ? tapped.Remove(index) : tapped.Add(index),
             };
         }, cancellationToken);
-
-    public Task<NativeTranslationState> ToggleDetailsAsync(CancellationToken cancellationToken = default) =>
-        MutateAsync(state => state.Feedback is { HasDetails: true }
-            ? state with { DetailsExpanded = !state.DetailsExpanded } : state, cancellationToken);
 
     public Task<NativeTranslationState> DismissNoticeAsync(CancellationToken cancellationToken = default) =>
         MutateAsync(state => state with { Notice = null }, cancellationToken);
 
-    /// <summary>Previous chevron; disabled on the first sentence and while grading.</summary>
-    public Task<NativeTranslationState> PreviousAsync(CancellationToken cancellationToken = default) =>
-        MutateAsync(state => IsActive(state) && state.CanGoPrevious
-            ? SentenceState(state.Index - 1) : state, cancellationToken);
-
-    /// <summary>Next chevron; on the last sentence it opens the session summary (grading is optional).</summary>
+    /// <summary>From the feedback on to the next sentence, or after the last one to the finish.</summary>
     public Task<NativeTranslationState> NextAsync(CancellationToken cancellationToken = default) =>
-        MutateAsync(state =>
-        {
-            if (!IsActive(state) || state.IsGrading)
-                return state;
-            if (state.Index < _sentences.Count - 1)
-                return SentenceState(state.Index + 1);
-            return new(NativePhase.Summary, GradedCount: _gradedCount,
-                AverageAccuracy: Average(_accuracySum),
-                AverageFluency: Average(_fluencySum),
-                HasPendingSync: HasPending());
-        }, cancellationToken);
+        MutateAsync(state => IsActive(state) && state.Feedback is not null ? After(state) : state, cancellationToken);
+
+    /// <summary>Passes a sentence without an answer. It is not counted at the finish.</summary>
+    public Task<NativeTranslationState> SkipAsync(CancellationToken cancellationToken = default) =>
+        MutateAsync(state => IsActive(state) && state.CanSkip ? After(state) : state, cancellationToken);
+
+    private NativeTranslationState After(NativeTranslationState state) => state.Index < _sentences.Count - 1
+        ? SentenceState(state.Index + 1)
+        : new(NativePhase.Summary, Index: state.Index, Count: _sentences.Count, TargetLanguage: _targetLanguage,
+            Written: [.. _written], HasPendingSync: HasPending());
 
     /// <summary>Grade button / keyboard submit (source GradeMe).</summary>
     public async Task<NativeTranslationState> GradeAsync(CancellationToken cancellationToken = default)
@@ -186,7 +176,7 @@ public sealed class NativeTranslationPresenter(
             _grading = grading;
             Publish(state with
             {
-                IsGrading = true, Feedback = null, DetailsExpanded = false, Notice = null,
+                IsGrading = true, GradeFailed = false, Notice = null,
                 SaveableWordCount = 0, Save = NativeTranslationSave.Available
             });
         }
@@ -241,6 +231,7 @@ public sealed class NativeTranslationPresenter(
                 return Publish(_state with
                 {
                     IsGrading = false,
+                    GradeFailed = true,
                     Notice = NativeMessage.Error(NativeTranslationText.GradeFailed)
                 });
             }
@@ -253,21 +244,18 @@ public sealed class NativeTranslationPresenter(
     }
 
     /// <summary>
-    /// Summary "Repeat": the same sentences again from the first, counters zeroed, input and feedback
-    /// cleared, no intro; nothing is regenerated and the timer keeps running.
+    /// "Same 5 again": the same sentences from the first, nothing written yet, no start screen; nothing is regenerated and the timer keeps running.
     /// </summary>
     public Task<NativeTranslationState> RepeatAsync(CancellationToken cancellationToken = default) =>
         MutateAsync(state =>
         {
             if (state.Phase != NativePhase.Summary || _sentences.Count == 0)
                 return state;
-            _gradedCount = 0;
-            _accuracySum = 0;
-            _fluencySum = 0;
+            _written = new WrittenSentence?[_sentences.Count];
             return SentenceState(0);
         }, cancellationToken);
 
-    /// <summary>Summary "Get fresh sentences": counters reset and a fresh set loads; the timer keeps running.</summary>
+    /// <summary>"5 new sentences": a fresh set loads; the timer keeps running.</summary>
     public async Task<NativeTranslationState> ContinueAsync(CancellationToken cancellationToken = default)
     {
         NativeActivityLaunch launch;
@@ -281,9 +269,7 @@ public sealed class NativeTranslationPresenter(
                 || _state.Destination != NativeDestination.Activity)
                 return State;
             launch = _launch;
-            _gradedCount = 0;
-            _accuracySum = 0;
-            _fluencySum = 0;
+            _written = new WrittenSentence?[_sentences.Count];
             Publish(new(NativePhase.Loading));
             ticket = _load.Begin(cancellationToken);
         }
@@ -346,12 +332,11 @@ public sealed class NativeTranslationPresenter(
         var recommended = !string.IsNullOrWhiteSpace(feedback.RecommendedTranslation)
             ? feedback.RecommendedTranslation!
             : feedback.GrammarNotes?.RecommendedTranslation ?? string.Empty;
-        _gradedCount++;
-        _accuracySum += feedback.Accuracy;
-        _fluencySum += feedback.Fluency;
+        _recommended = recommended;
+        var written = WrittenSentence.Of(input, feedback, _state.Prompt);
+        _written[index] = written;
 
-        NativeMessage notice = NativeMessage.Success(NativeTranslationText.GradedAccuracy,
-            ((int)feedback.Accuracy).ToString(System.Globalization.CultureInfo.CurrentCulture));
+        NativeMessage? notice = null;
         try
         {
             using var scope = scopes.CreateScope();
@@ -382,11 +367,9 @@ public sealed class NativeTranslationPresenter(
         return Publish(state with
         {
             IsGrading = false,
-            Feedback = new(input, feedback.Accuracy, feedback.Fluency, recommended,
-                feedback.AccuracyExplanation ?? string.Empty,
-                feedback.FluencyExplanation ?? string.Empty,
-                feedback.GrammarNotes?.Explanation ?? string.Empty),
-            DetailsExpanded = false,
+            GradeFailed = false,
+            Feedback = written,
+            Written = [.. _written],
             Notice = notice,
             HasPendingSync = HasPending(),
             SaveableWordCount = vocabulary.Count,
@@ -414,7 +397,7 @@ public sealed class NativeTranslationPresenter(
             var challenge = _sentences[state.Index];
             var feedback = state.Feedback!;
             var (sentence, source) = TranslationExampleSentences.Choose(
-                feedback.SubmittedInput, feedback.Accuracy, feedback.RecommendedTranslation, challenge.SentenceText);
+                feedback.Wrote, feedback.Accuracy, _recommended, challenge.SentenceText);
             var words = (challenge.Vocabulary ?? []).Where(word => _ownedWordIds.Contains(word.Id)).ToList();
             Publish(state with { Save = NativeTranslationSave.Saving });
             try
@@ -491,6 +474,7 @@ public sealed class NativeTranslationPresenter(
 
             _sentences.Clear();
             _sentences.AddRange(content.Sentences);
+            _written = new WrittenSentence?[_sentences.Count];
             _ownedWordIds.Clear();
             _ownedWordIds.UnionWith(content.OwnedWordIds);
             _nativeLanguage = content.NativeLanguage;
@@ -699,7 +683,7 @@ public sealed class NativeTranslationPresenter(
             Blocks: TranslationSentenceBlocks.Build(challenge.SentenceText,
                     (challenge.Vocabulary ?? []).Select(word => word.TargetLanguageTerm))
                 .ToImmutableArray(),
-            GradedCount: _gradedCount,
+            Written: [.. _written],
             HasPendingSync: HasPending());
     }
 
@@ -766,8 +750,6 @@ public sealed class NativeTranslationPresenter(
     private static bool IsActive(NativeTranslationState state) =>
         state.Phase == NativePhase.Ready && !state.ShowIntro
         && state.Destination == NativeDestination.Activity;
-
-    private int Average(double sum) => _gradedCount > 0 ? (int)(sum / _gradedCount) : 0;
 
     private bool HasPending() => _launch is not null && pendingWrites.IsPending(_launch.UserId);
 

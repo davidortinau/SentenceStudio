@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -14,22 +15,25 @@ public static class NativeWritingAccess
     /// <summary>Notices are "native.writing.notice.{index}".</summary>
     public const string Notice = "native.writing.notice";
     public const string DismissNotices = "native.writing.notices.dismiss";
-    public const string Sentences = "native.writing.sentences";
-    /// <summary>Graded sentence cards are "native.writing.sentence.{index}" with ".accuracy", ".fluency", ".suggested", ".details", ".details.toggle" suffixes.</summary>
-    public const string Sentence = "native.writing.sentence";
+    public const string Subject = "native.writing.subject";
+    public const string Action = "native.writing.action";
+    public const string Title = "native.writing.title";
+    public const string Progress = "native.writing.progress";
     public const string ChooseVocab = "native.writing.choose";
     /// <summary>Vocabulary blocks are "native.writing.block.{index}".</summary>
     public const string Block = "native.writing.block";
     public const string Shuffle = "native.writing.shuffle";
     public const string Input = "native.writing.input";
     public const string Translate = "native.writing.translate";
+    /// <summary>What the sentence says in the other language.</summary>
+    public const string Meaning = "native.writing.meaning";
     public const string Grade = "native.writing.grade";
-    public const string Count = "native.writing.count";
+    /// <summary>The feedback on a sentence, with ".title", ".reason", ".scores" and its lines' ids as suffixes.</summary>
+    public const string Feedback = "native.writing.feedback";
+    public const string WriteAnother = "native.writing.another";
     public const string EndSession = "native.writing.end-session";
+    /// <summary>The finish; its sentences are "native.writing.summary.{group}.{index}".</summary>
     public const string Summary = "native.writing.summary";
-    public const string SummaryGraded = "native.writing.summary.graded";
-    public const string SummaryAccuracy = "native.writing.summary.accuracy";
-    public const string SummaryFluency = "native.writing.summary.fluency";
     public const string Continue = "native.writing.continue";
     public const string Done = "native.writing.done";
     public const string Back = "native.writing.back";
@@ -39,26 +43,8 @@ public static class NativeWritingText
 {
     public const string Title = "Activity_Writing";
     public const string Loading = "Writing_LoadingVocab";
-    public const string ChooseVocab = "Writing_ChooseVocab";
     public const string NoVocabulary = "Writing_NoVocab";
-    public const string WriteSentence = "Writing_WriteSentence";
-    public const string Grade = "Writing_Grade";
-    public const string SentencesWritten = "Writing_SentencesWritten";
-    public const string EndSession = "Writing_EndSession";
-    public const string ShowDetails = "Writing_ShowDetails";
-    public const string Fluency = "Writing_Fluency";
-    public const string Notes = "Writing_Notes";
-    public const string Accuracy = "Common_Accuracy";
-    public const string Suggested = "Common_Suggested";
-    public const string SessionComplete = "Common_SessionComplete";
-    public const string Graded = "Common_Graded";
-    public const string AvgAccuracy = "Common_AvgAccuracy";
-    public const string AvgFluency = "Common_AvgFluency";
-    public const string ContinuePractice = "Common_ContinuePractice";
-    public const string Done = "Common_Done";
     public const string GoBack = "Common_GoBack";
-    public const string Translate = "Writing_Translate";
-    public const string Shuffle = "Writing_Shuffle";
     public const string NoMoreVocabulary = "Writing_NoMoreVocab";
     public const string Dismiss = "Writing_DismissNotices";
     // Source toasts (Writing.razor), localized instead of hard-coded English.
@@ -66,10 +52,6 @@ public static class NativeWritingText
     public const string NoResourceVocabulary = "Writing_NoResourceVocab";
     public const string LoadFailed = "Writing_LoadFailed";
     public const string GradeFailed = "Writing_GradeFailed";
-    /// <summary>Format: {0} = whole accuracy percent.</summary>
-    public const string GradedAccuracy = "Writing_GradedAccuracy";
-    public const string ProbeConfirmed = "Writing_ProbeConfirmed";
-    public const string ProbeTricky = "Writing_ProbeTricky";
     public const string TranslateFailed = "Writing_TranslateFailed";
     public const string Unavailable = "NativeActivity_LaunchUnavailable";
 }
@@ -80,26 +62,12 @@ public sealed record NativeWritingBlock(int Index, string WordId, string Text)
     public string AccessibilityId => $"{NativeWritingAccess.Block}.{Index}";
 }
 
-/// <summary>A graded sentence card, in source order (newest last).</summary>
-public sealed record NativeWritingSentence(
-    int Index,
-    string Answer,
-    double Accuracy,
-    double Fluency,
-    string? RecommendedSentence,
-    string? AccuracyExplanation,
-    string? FluencyExplanation,
-    string? GrammarNotes)
-{
-    public string AccessibilityId => $"{NativeWritingAccess.Sentence}.{Index}";
-
-    /// <summary>Source shows the collapsible details only when grammar notes exist.</summary>
-    public bool HasDetails => !string.IsNullOrEmpty(GrammarNotes);
-}
+/// <summary>What the sentence says in the other language. <paramref name="InTarget"/> when the learner wrote it in their own.</summary>
+public sealed record NativeWritingMeaning(string Text, bool InTarget);
 
 /// <summary>
-/// Phases: Loading (spinner), Ready (blocks + input bar), Summary (session
-/// complete), Empty (no usable vocabulary or load failure; Go Back), Blocked
+/// Phases: Loading (spinner), Ready (a sentence to write, or the feedback on
+/// the last one), Summary (the finish), Empty (no usable vocabulary or load failure; Go Back), Blocked
 /// (owner absent/changed or launch refused). Destination becomes TodaysPlan
 /// after Back/Done.
 /// </summary>
@@ -107,34 +75,45 @@ public sealed record NativeWritingState(
     NativePhase Phase,
     NativeDestination Destination = NativeDestination.Activity,
     ImmutableArray<NativeWritingBlock> Blocks = default,
-    ImmutableArray<NativeWritingSentence> Sentences = default,
+    ImmutableArray<WrittenSentence> Sentences = default,
+    WrittenSentence? Feedback = null,
+    NativeWritingMeaning? Meaning = null,
     string Draft = "",
     bool IsGrading = false,
     bool IsTranslating = false,
-    int GradedCount = 0,
-    int AverageAccuracy = 0,
-    int AverageFluency = 0,
+    string TargetLanguage = "",
+    string NativeLanguage = "",
     ImmutableArray<NativeMessage> Notices = default,
     string? ErrorKey = null,
     bool HasPendingSync = false)
 {
-    public const int EndSessionThreshold = 3;
+    public const int EndSessionThreshold = WritingText.Sentences;
 
-    public bool CanGrade => Phase == NativePhase.Ready && !IsGrading
+    public int GradedCount => Sentences.IsDefault ? 0 : Sentences.Length;
+
+    /// <summary>A sentence is being written; otherwise the last one's feedback is on screen.</summary>
+    public bool IsWriting => Phase == NativePhase.Ready && Feedback is null;
+
+    /// <summary>The sentence on screen, from 1.</summary>
+    public int Number => GradedCount + (Feedback is null ? 1 : 0);
+
+    public ImmutableArray<VocabQuizMark> Marks => WritingText.Marks(GradedCount, Feedback is null);
+
+    public bool CanGrade => IsWriting && !IsGrading
         && !string.IsNullOrWhiteSpace(Draft);
 
-    public bool CanTranslate => Phase == NativePhase.Ready && !IsTranslating
+    public bool CanTranslate => IsWriting && !IsGrading && !IsTranslating && Meaning is null
         && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>
-    /// Source shows "End session" after three graded sentences, also while a
-    /// grade is in flight; that grade still lands in the summary's counts.
+    /// After three graded sentences, also while a grade is in flight; that
+    /// grade still lands in the finish.
     /// </summary>
     public bool CanEndSession => Phase == NativePhase.Ready
-        && !Sentences.IsDefault && Sentences.Length >= EndSessionThreshold;
+        && GradedCount >= EndSessionThreshold;
 
     /// <summary>
-    /// Summary "Continue practice" waits for an in-flight grade, so the grade is
+    /// "Keep writing" waits for an in-flight grade, so the grade is
     /// recorded and counted in the session it was submitted in, not the next.
     /// </summary>
     public bool CanContinue => Phase == NativePhase.Summary && !IsGrading;
