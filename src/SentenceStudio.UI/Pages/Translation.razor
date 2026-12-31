@@ -1,5 +1,6 @@
 @page "/translation"
 @attribute [Authorize]
+@using System.Collections.Immutable
 @using SentenceStudio.Shared.Reading
 @using SentenceStudio.Shared.Services
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
@@ -131,7 +132,7 @@
     // The tiles, and those that were tapped, which tells two tiles with the same word apart.
     private bool usesTiles;
     private List<string> vocabBlocks = new();
-    private readonly HashSet<int> tappedTiles = [];
+    private ImmutableArray<int> tappedTiles = [];
     // The line takes the keyboard when this changes; choosing tiles leaves it as it is.
     private int lineFocus;
 
@@ -459,7 +460,7 @@
         _gradedWords = new();
         ResetExampleSave();
         usesTiles = false;
-        tappedTiles.Clear();
+        tappedTiles = [];
         lineFocus++;
 
         // The sentence's own words, never the plan's focus words (issue 233).
@@ -488,9 +489,7 @@
     {
         if (phase != Phase.Write || isGrading || !usesTiles || at >= vocabBlocks.Count)
             return;
-        userInput = TranslationTiles.Tap(vocabBlocks, at, userInput, tappedTiles);
-        if (!tappedTiles.Remove(at))
-            tappedTiles.Add(at);
+        (userInput, tappedTiles) = TranslationTiles.Tap(vocabBlocks, at, userInput, tappedTiles);
     }
 
     private async Task GradeMe()

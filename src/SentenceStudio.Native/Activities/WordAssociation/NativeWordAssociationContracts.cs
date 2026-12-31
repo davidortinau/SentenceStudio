@@ -50,6 +50,7 @@ public static class NativeWordAssociationText
     public const string NoResourceVocabulary = "WordAssoc_NoResourceVocab";
     public const string LoadFailed = "WordAssoc_LoadFailed";
     public const string GradeFailed = "WordAssoc_GradeFailed";
+    public const string SomeNotChecked = "WordAssoc_SomeNotChecked";
     public const string Dismiss = "Writing_DismissNotices";
     public const string Unavailable = "NativeActivity_LaunchUnavailable";
 }

@@ -200,9 +200,9 @@ internal sealed partial class AndroidSliceShell
     /// </summary>
     private static ComposableNode? MessageBanners(ImmutableArray<NativeMessage> messages,
         AndroidVisualPalette palette, Func<int, string> rowTag, Action? dismiss = null,
-        string? dismissTag = null, string? dismissLabel = null)
+        string? dismissTag = null, string? dismissLabel = null, bool all = false)
     {
-        var banners = NativeMessages.Banners(messages);
+        var banners = !all ? NativeMessages.Banners(messages) : messages.IsDefault ? [] : messages;
         if (banners.IsEmpty)
             return null;
         var list = new Column(Arrangement.SpacedBy(6))

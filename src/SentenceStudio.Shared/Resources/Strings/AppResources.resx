@@ -9752,4 +9752,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Translation_ToLearnFromOne" xml:space="preserve">
     <value>1 sentence to learn from</value>
   </data>
+  <data name="WordAssoc_SomeNotChecked" xml:space="preserve">
+    <value>Some answers could not be checked. Check them again.</value>
+  </data>
 </root>

@@ -659,8 +659,13 @@
 
     private async Task OpenGallery()
     {
-        if (phase is not (Phase.Look or Phase.Nothing) || showGallery || !OwnerStillActive())
+        if (phase is not (Phase.Look or Phase.Nothing) || showGallery)
             return;
+        if (!OwnerStillActive())
+        {
+            notice = ("Vocabulary_NoActiveProfile", ToastType.Error);
+            return;
+        }
         showGallery = galleryOnScreen = true;
         lookFocus = GalleryButton;
         isLoadingGallery = true;

@@ -481,6 +481,7 @@ public sealed class NativeWordAssociationPresenterTests
 
         Assert.False(state.IsChecked);
         Assert.Equal("둘", Assert.Single(state.Waiting).Text);
+        Assert.Equal(NativeWordAssociationText.SomeNotChecked, Assert.Single(state.Notices).Key);
         Assert.True(state.CanGrade);
     }
 

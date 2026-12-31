@@ -179,7 +179,8 @@ internal sealed partial class AndroidSliceShell
             Modifier.FillMaxWidth().FillMaxHeight(0.94f).Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 0).ImePadding(),
             SceneGalleryHeader(gallery, palette),
         };
-        foreach (var notice in ActivityNotices(NativeSceneAccess.Notice, state.Notices, palette))
+        // The sheet covers the shell's toast, so what went well is said in it too.
+        foreach (var notice in ActivityNotices(NativeSceneAccess.Notice, state.Notices, palette, all: true))
             content.Add(notice);
         if (_scenePasting && !gallery.IsSelecting)
             content.Add(SceneLinkRow(gallery));

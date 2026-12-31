@@ -9324,4 +9324,7 @@
   <data name="Translation_ToLearnFromOne" xml:space="preserve">
     <value>배울 것이 있는 문장 1개</value>
   </data>
+  <data name="WordAssoc_SomeNotChecked" xml:space="preserve">
+    <value>확인하지 못한 답이 있어요. 다시 확인해 주세요.</value>
+  </data>
 </root>

@@ -261,8 +261,8 @@ internal sealed partial class AndroidSliceShell
         ActivityPlain([.. notices, empty ? ActivityTitle(id, said, 22, palette.Text) : MessageBlock(said, NativeMessageKind.Error, palette, id, compact: true)], buttons);
 
     /// <summary>Errors and warnings, over whatever is on screen: "{id}.{index}". Success and info are the shell's toast.</summary>
-    private static List<ComposableNode> ActivityNotices(string id, ImmutableArray<NativeMessage> notices, AndroidVisualPalette palette) =>
-        MessageBanners(notices, palette, index => $"{id}.{index}") is { } banners ? [banners] : [];
+    private static List<ComposableNode> ActivityNotices(string id, ImmutableArray<NativeMessage> notices, AndroidVisualPalette palette, bool all = false) =>
+        MessageBanners(notices, palette, index => $"{id}.{index}", all: all) is { } banners ? [banners] : [];
 
     /// <summary>
     /// Runs a command of an activity outside the shell's busy gate: grading takes seconds and must not

@@ -77,14 +77,18 @@ public static class TranslationTiles
         return [.. used];
     }
 
-    /// <summary>The line with the tile's word put at its end, or, for a used tile, with that word taken out again.</summary>
-    public static string Tap(IReadOnlyList<string> tiles, int index, string? line, IReadOnlyCollection<int> tapped)
+    /// <summary>
+    /// The line with the tile's word put at its end, or, for a used tile, with that word taken out again, and
+    /// the tiles that are now tapped.
+    /// </summary>
+    public static (string Line, ImmutableArray<int> Tapped) Tap(IReadOnlyList<string> tiles, int index, string? line, ImmutableArray<int> tapped)
     {
         var text = (line ?? string.Empty).Trim();
         if (!Used(tiles, text, tapped)[index])
-            return text.Length == 0 ? tiles[index] : $"{text} {tiles[index]}";
+            // Its place in the list may be left from a line that was erased since.
+            return (text.Length == 0 ? tiles[index] : $"{text} {tiles[index]}", [.. tapped.Remove(index), index]);
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
         words.RemoveAt(words.FindLastIndex(word => TranslationSentenceBlocks.SentenceWords(word) is [var bare] && string.Equals(bare, tiles[index], StringComparison.OrdinalIgnoreCase)));
-        return string.Join(' ', words);
+        return (string.Join(' ', words), tapped.Remove(index));
     }
 }

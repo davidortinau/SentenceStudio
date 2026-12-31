@@ -167,9 +167,12 @@ public sealed class SentenceTextTests
         string[] tiles = ["않아요", "동네가", "이", "이"];
         Assert.Equal([false, true, true, false], TranslationTiles.Used(tiles, "이 동네가,", []).AsEnumerable());
         Assert.Equal([false, false, false, true], TranslationTiles.Used(tiles, "이", [3]).AsEnumerable());
-        Assert.Equal("이 동네가", TranslationTiles.Tap(tiles, 1, "이 ", [2]));
-        Assert.Equal("이", TranslationTiles.Tap(tiles, 1, "이 동네가", [2, 1]));
+        Assert.Equal("이 동네가", TranslationTiles.Tap(tiles, 1, "이 ", [2]).Line);
+        Assert.Equal("이", TranslationTiles.Tap(tiles, 1, "이 동네가", [2, 1]).Line);
         // The last one goes out, and what else was typed stays.
-        Assert.Equal("이 아직", TranslationTiles.Tap(tiles, 3, "이 아직 이", [2, 3]));
+        Assert.Equal("이 아직", TranslationTiles.Tap(tiles, 3, "이 아직 이", [2, 3]).Line);
+        // Tapped, erased by hand and tapped again, it is still the one that is used.
+        var (line, tapped) = TranslationTiles.Tap(tiles, 3, "", [3]);
+        Assert.Equal([false, false, false, true], TranslationTiles.Used(tiles, line, tapped).AsEnumerable());
     }
 }

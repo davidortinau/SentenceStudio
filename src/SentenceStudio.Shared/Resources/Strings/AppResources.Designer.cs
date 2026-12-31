@@ -23431,6 +23431,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Some answers could not be checked. Check them again..
+        /// </summary>
+        internal static string WordAssoc_SomeNotChecked {
+            get {
+                return ResourceManager.GetString("WordAssoc_SomeNotChecked", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} of your {1} answers went with the word..
         /// </summary>
         internal static string WordAssoc_WentWith {

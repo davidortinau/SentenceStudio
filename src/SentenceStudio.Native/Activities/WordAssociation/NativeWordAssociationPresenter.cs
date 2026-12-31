@@ -437,6 +437,8 @@ public sealed class NativeWordAssociationPresenter(
             return Refuse();
         if (saveFailed)
             notices.Add(new(NativeMessageKind.Error, NativeText.SaveFailed));
+        if (!_checked)
+            notices.Add(new(NativeMessageKind.Warning, NativeWordAssociationText.SomeNotChecked));
         _notices = [.. notices];
         return PublishReady();
     }

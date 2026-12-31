@@ -123,11 +123,8 @@ public sealed class NativeTranslationPresenter(
             if (!IsActive(state) || !state.ShowsBlocks || state.IsGrading || index < 0 || index >= state.Blocks.Length)
                 return state;
             var tapped = state.TappedBlocks.IsDefault ? [] : state.TappedBlocks;
-            return state with
-            {
-                Input = TranslationTiles.Tap(state.Blocks, index, state.Input, tapped),
-                TappedBlocks = tapped.Contains(index) ? tapped.Remove(index) : tapped.Add(index),
-            };
+            var (line, now) = TranslationTiles.Tap(state.Blocks, index, state.Input, tapped);
+            return state with { Input = line, TappedBlocks = now };
         }, cancellationToken);
 
     public Task<NativeTranslationState> DismissNoticeAsync(CancellationToken cancellationToken = default) =>
