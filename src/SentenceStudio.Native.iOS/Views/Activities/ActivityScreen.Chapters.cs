@@ -19,13 +19,14 @@ internal sealed partial class ActivityScreen
     /// The coloured pane beside the rest, or over it: in one column it takes the upper half and grows
     /// with what it says.
     /// </summary>
-    internal Element Chapter(ActivityChapter chapter, List<Element> notices, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style)
+    /// <param name="lists">What stands beside the message is a list, which begins at the top.</param>
+    internal Element Chapter(ActivityChapter chapter, List<Element> notices, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style, bool lists = false)
     {
         var label = style.Sized(ids.Title, chapter.Label, LabelSize * style.TextScale, 600, Ink);
         if (TwoPanes(style))
             return Panes(
                 Spread(ids.Subject, [.. notices, label], chapter.Message, chapter.Foot, [], style, fill: AppColors.Primary),
-                Spread(ids.Action, [], middle, bottom, buttons, style), 0.5, double.PositiveInfinity);
+                Spread(ids.Action, lists ? middle : [], lists ? [] : middle, bottom, buttons, style), 0.5, double.PositiveInfinity);
 
         var height = Height(ids.Subject);
         Element Block(string name, List<Element> items) => new VStack(ids.Subject + name)

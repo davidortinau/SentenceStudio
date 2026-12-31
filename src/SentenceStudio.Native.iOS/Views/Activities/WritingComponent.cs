@@ -101,7 +101,7 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Plain(ActivityParts.Loading(NativeWritingAccess.Loading, AppController.Text(NativeWritingText.Loading), style), []);
+                return _screen.Loading(NativeWritingAccess.Loading, AppController.Text(NativeWritingText.Loading), style);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
                 _screen.Shows(state.GradedCount);
                 var said = _text.Sentence.Feedback(feedback, Target);

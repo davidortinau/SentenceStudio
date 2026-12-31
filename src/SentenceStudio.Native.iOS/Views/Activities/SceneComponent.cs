@@ -124,7 +124,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Plain(ActivityParts.Loading(NativeSceneAccess.Loading, Text(NativeSceneText.Loading), style), []);
+                return _screen.Loading(NativeSceneAccess.Loading, Text(NativeSceneText.Loading), style);
             case { Phase: NativePhase.Ready, Image: { } image, Step: NativeSceneStep.Look }:
                 return LookLayout(state, image, notices, style);
             case { Phase: NativePhase.Ready, Image: { } image, Feedback: { } feedback }:

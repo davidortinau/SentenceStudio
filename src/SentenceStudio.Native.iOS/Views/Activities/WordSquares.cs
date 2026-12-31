@@ -18,6 +18,9 @@ internal static class WordSquares
 {
     internal const double Gap = 4;
 
+    /// <summary>The room beside an answer that is marked whole.</summary>
+    internal const double MarkInset = 12;
+
     /// <summary>The smallest square a syllable is still easy to tell apart in.</summary>
     internal const double Smallest = 48;
 
@@ -57,7 +60,9 @@ internal static class WordSquares
             {
                 var line = (tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success).ToColor();
                 var shape = Shape.RoundedRectangle(4);
-                part = part.Background(shape.Fill(line.Opacity(0.14)))
+                // A whole answer in one box has room around it; a few letters inside a word stay close to the rest.
+                var (side, over) = from == 0 && to == cells.Count ? (MarkInset, 4d) : (3d, 0d);
+                part = part.Padding(new EdgeInsets(over, side, over, side)).Background(shape.Fill(line.Opacity(0.14)))
                     .Overlay(tone == SquareTone.Wrong || text.Length == 0 ? shape.StrokeBorder(line, 2, 6, 4) : shape.StrokeBorder(line, 2));
             }
             parts.Add(part);

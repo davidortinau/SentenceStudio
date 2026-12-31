@@ -92,7 +92,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Plain(ActivityParts.Loading(NativeWordAssociationAccess.Loading, AppController.Text(NativeWordAssociationText.Loading), style), []);
+                return _screen.Loading(NativeWordAssociationAccess.Loading, AppController.Text(NativeWordAssociationText.Loading), style);
             case { Phase: NativePhase.Ready, IsChecked: true }:
                 return CheckedLayout(state, notices, style);
             case { Phase: NativePhase.Ready }:
@@ -216,7 +216,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
             message.Add(ActivityScreen.Under(id + ".body", body, two, style));
         var rows = new List<Element>();
         if (said.ListTitle is { } list)
-            rows.Add(ActivityScreen.Small(id + ".list", list, style));
+            rows.Add(ActivityScreen.Group(id + ".list", list, style));
         for (var i = 0; i < said.Words.Length; i++)
         {
             var (row, word) = ($"{id}.word.{i}", said.Words[i]);
@@ -237,7 +237,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         }
         return _screen.Chapter(new(said.Label, message, []), notices, rows, [],
             [_screen.Pair(style, style.Button(NativeWordAssociationAccess.Done, _text["Cloze_Finish"], _host.Exit, AppButtonRole.Secondary, fullWidth: true),
-                style.Button(NativeWordAssociationAccess.PlayAgain, _text.More(NativeWordAssociationPresenter.RoundSize), () => Fire(_presenter.PlayAgainAsync), fullWidth: true))], style);
+                style.Button(NativeWordAssociationAccess.PlayAgain, _text.More(NativeWordAssociationPresenter.RoundSize), () => Fire(_presenter.PlayAgainAsync), fullWidth: true))], style, lists: true);
     }
 
     public void Dispose()

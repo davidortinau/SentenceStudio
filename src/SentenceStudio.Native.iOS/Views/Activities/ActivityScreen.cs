@@ -21,6 +21,7 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     private const double PaneInset = 16;
     private const double ShortPane = 400;
     private const double KeyboardLeaves = 480;
+    private const double SteadyTitleShare = 0.3;
 
     /// <summary>The smallest text on these screens.</summary>
     internal const double LabelSize = 17;
@@ -33,6 +34,12 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
 
     /// <summary>What has to be in view when <see cref="Question"/> changes, in place of the top: at large text the line to type on is below it.</summary>
     internal string? Reveals { get; set; }
+
+    /// <summary>
+    /// A question with choices. Nothing in it moves when it is answered: what is asked keeps its place under the
+    /// title, and in one column the choices stand on the buttons with the explanation in the space over them.
+    /// </summary>
+    internal bool Steady { get; set; }
 
     // The room each pane has: the screen's size alone does not say what the keyboard and buttons leave.
     private readonly Dictionary<string, (double Width, double Height)> _room = [];
@@ -102,7 +109,18 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
         List<Element>? over = null, bool halves = false) =>
         TwoPanes(style)
             ? Panes(Spread(ids.Subject, top, about, explained, [], style), Spread(ids.Action, over ?? [], answer, [], buttons, style), halves ? 0.5 : SubjectShare, NativeAdaptiveLayout.ActivityMaxWidth)
+            : Steady ? Spread(ids.Subject, [.. top, .. about], explained, answer, buttons, style, OneColumnMaxWidth)
             : Spread(ids.Subject, [.. top, .. about, .. over ?? []], answer, explained, buttons, style, OneColumnMaxWidth);
+
+    /// <summary>What is asked, and then what became of the answer, in the same size and with room for two lines of either.</summary>
+    internal static Element Title(string id, string text, bool two, AppStyle style, ColorPair? color = null, string speech = "")
+    {
+        var points = (two ? 26 : 21) * style.TextScale;
+        return style.Sized(id, text, points, 600, color, speech).FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, minHeight: points * 2.45, alignment: Alignment.TopLeading);
+    }
+
+    /// <summary>The place of a button that is not there yet, so what is over it does not move when it comes.</summary>
+    internal static Element Kept(Element button) => new Group(button.Key + ".kept") { AccessibilityHidden = true, Children = [button.Opacity(0)] };
 
     /// <summary>One thing with all the room over the buttons: it is given the width and height there are.</summary>
     internal Element Whole(List<Element> top, Func<double, double, Element> fills, Element[] buttons, AppStyle style)
@@ -147,6 +165,25 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
         }.Frame(maxWidth: maxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .Background(AppColors.Page.ToColor());
 
+    /// <summary>Something is being fetched or written, and there is nothing else to look at: in the middle of the screen.</summary>
+    internal Element Loading(string id, string message, AppStyle style) => new Scroll(ids.Subject)
+    {
+        TitleDisplayMode = "inline",
+        TabBarHidden = true,
+        Title = string.Empty,
+        Padding = 0,
+        BackgroundLight = AppColors.Page.Light,
+        BackgroundDark = AppColors.Page.Dark,
+        Children =
+        [
+            new VStack(ids.Subject + ".loading")
+            {
+                Spacing = 12,
+                Children = [new Progress(id) { Title = string.Empty, AccessibilityText = message }, style.Sized(id + ".text", message, LabelSize * style.TextScale, color: AppColors.Secondary)],
+            }.Padding(new EdgeInsets(16, PaneInset, 16, PaneInset)).Frame(maxWidth: double.PositiveInfinity, minHeight: Height(ids.Subject)),
+        ],
+    }.OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height));
+
     /// <summary>One scrolling group from the top, as for a message, with its buttons over the bottom.</summary>
     internal Element Plain(IEnumerable<Element> items, Element[] buttons)
     {
@@ -173,6 +210,8 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     private Element Spread(string key, List<Element> top, List<Element> middle, List<Element> bottom, Element[] buttons, AppStyle style, double maxWidth = 0,
         ColorPair? fill = null)
     {
+        // Beside the answer, what is asked begins at one height however long the title over it is.
+        var held = Steady && fill is null && key == ids.Subject && TwoPanes(style);
         Element pane = new Scroll(key)
         {
             ScrollTarget = Question == 0 ? string.Empty : Reveals ?? key + ".spread",
@@ -193,7 +232,8 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
                     Alignment = HorizontalAlignment.Leading,
                     Children =
                     [
-                        Group(".top", top), new Spacer(key + ".above") { MinLength = 8 },
+                        held ? Group(".top", top).Frame(maxWidth: double.PositiveInfinity, minHeight: Height(key) * SteadyTitleShare, alignment: Alignment.TopLeading) : Group(".top", top),
+                        held ? new VStack(key + ".gap") { Children = [] }.Frame(height: 8) : new Spacer(key + ".above") { MinLength = 8 },
                         Group(".middle", middle), new Spacer(key + ".below") { MinLength = 8 },
                         Group(".bottom", bottom),
                     ],
@@ -236,6 +276,19 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <summary>A caption, a meaning or a count.</summary>
     internal static Element Small(string id, string value, AppStyle style, ColorPair? color = null) =>
         style.Sized(id, value, LabelSize * style.TextScale, color: color ?? AppColors.Secondary).FixedSize(false, true);
+
+    /// <summary>Over a list: a band with its name, so it is not read as one of the words or meanings under it.</summary>
+    internal static Element Group(string id, string title, AppStyle style) =>
+        style.Sized(id, title, LabelSize * style.TextScale, 700).FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Padding(new EdgeInsets(6, 12, 6, 12)).Background(Shape.RoundedRectangle(6).Fill(AppColors.Elevated.ToColor()))
+            .Padding(new EdgeInsets(4, 0, 2, 0));
+
+    /// <summary>Where a line of text will stand; it grows lighter and darker with <paramref name="lit"/>, and stays still without motion.</summary>
+    /// <param name="share">Of the width there is.</param>
+    internal static Element Coming(string id, double share, double height, double width, bool lit) =>
+        new VStack(id) { Children = [] }.Frame(width: width * share, height: height)
+            .Background(Shape.RoundedRectangle(6).Fill(AppColors.Border.ToColor())).Opacity(lit ? 0.9 : 0.35)
+            .Animation(Microsoft.SwiftUI.Elements.Animation.EaseInOut(0.9), lit);
 
     /// <summary>Something that can be done but is not the point of the screen: text alone.</summary>
     internal static Element Quiet(string id, string title, Action action, bool enabled, AppStyle style) => new ActionButton(id)

@@ -39,7 +39,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     {
         if (squares && WordSquares.Side(cells.Count, wanted, width) is { } side)
             return WordSquares.Row(id, [.. cells], side, tone, spoken, style);
-        return WordSquares.Line(id, cells, Math.Clamp(width / Math.Max(1, cells.All(cell => cell.Text.Length < 2) ? cells.Count : Math.Max(letters, Letters(cells)) * 0.6), 20, 40 * style.TextScale), tone, spoken, speech, style);
+        return WordSquares.Line(id, cells, Math.Clamp((width - 2 * WordSquares.MarkInset) / Math.Max(1, cells.All(cell => cell.Text.Length < 2) ? cells.Count : Math.Max(letters, Letters(cells)) * 0.6), 20, 40 * style.TextScale), tone, spoken, speech, style);
     }
 
     private static int Letters(IEnumerable<AnswerCell> cells) => cells.Sum(cell => Math.Max(1, cell.Text.Length));
@@ -180,46 +180,36 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     }
 
     /// <summary>
-    /// A choice in a plain list, with what it is in the other language under it once it is answered. A line
-    /// parts it from the next one; the right one has a solid border and a wrong one a dashed one.
+    /// A choice in a plain list. Once it is answered the right one has a solid border and a check, and a wrong one a
+    /// dashed border and a cross; every row keeps its size and its text, so nothing moves.
     /// </summary>
     /// <param name="hidden">Only the place of it: nothing in it is seen or read yet.</param>
-    internal Element Listed(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose)
+    internal Element Listed(string id, string said, bool right, bool wrong, bool answered, bool hidden, string spoken, bool enabled, bool two, Action choose)
     {
         var mark = right ? text["DailyReview_CorrectAnswer"] : wrong ? text["DailyReview_YourChoice"] : null;
-        List<Element> lines = [style.Sized(id + ".text", hidden ? " " : said, (answered ? two ? 26 : 20 : two ? 28 : 22) * style.TextScale, 600)];
-        if (other is { Length: > 0 })
-            lines.Add(style.Sized(id + ".other", other, (two ? 20 : LabelSize) * style.TextScale, color: AppColors.Secondary));
-        List<Element> row = [new VStack(id + ".said") { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. lines] }, new Spacer(id + ".space") { MinLength = 0 }];
-        if (mark is not null)
-        {
-            var color = right ? AppColors.Success : AppColors.Danger;
-            Element[] marked = [style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600, color), AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 16)];
-            // Large text needs the width: what the choice was stands under it.
-            if (ActivityScreen.Stacks(style))
-                row = [new VStack(id + ".marked") { Spacing = 4, Alignment = HorizontalAlignment.Leading, Children = [row[0], new HStack(id + ".mark.row") { Spacing = 8, Children = marked }] }, row[1]];
-            else
-                row.AddRange(marked);
-        }
+        var color = right ? AppColors.Success : AppColors.Danger;
+        var line = color.ToColor();
         var shape = Shape.RoundedRectangle(8);
-        Element label = new HStack(id + ".row") { Spacing = 8, Children = [.. row] }
-            .Padding(new EdgeInsets(6, 12, 6, 12))
-            .Frame(maxWidth: double.PositiveInfinity, minHeight: two ? LayoutMetrics.MinimumTouchHeight : answered ? 52 : 62, maxHeight: two ? 120 : null, alignment: Alignment.Leading);
-        if (mark is not null)
+        const double markWidth = 24;
+        Element label = new HStack(id + ".row")
         {
-            var line = (right ? AppColors.Success : AppColors.Danger).ToColor();
+            Spacing = 8,
+            Children =
+            [
+                style.Sized(id + ".text", hidden ? " " : said, (two ? 28 : 22) * style.TextScale, 600).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
+                new HStack(id + ".mark.place") { Children = mark is null ? [] : [AppStyle.Glyph(id + ".mark", right ? "checkmark" : "xmark", color, size: 18)] }.Frame(width: markWidth),
+            ],
+        }.Padding(new EdgeInsets(6, 12, 6, 12))
+            .Frame(maxWidth: double.PositiveInfinity, minHeight: two ? LayoutMetrics.MinimumTouchHeight : 56, maxHeight: two ? 120 : null, alignment: Alignment.Leading);
+        if (mark is not null)
             label = label.Background(shape.Fill(line.Opacity(0.14))).Overlay(right ? shape.StrokeBorder(line, 3) : shape.StrokeBorder(line, 3, 6, 4));
-        }
-        else if (!answered)
-            label = new VStack(id + ".ruled") { Spacing = 0, Children = [label, new Divider(id + ".rule")] };
-        label = label.ContentShape(Shape.Rectangle);
+        label = new VStack(id + ".ruled") { Spacing = 0, Children = [label, new Divider(id + ".rule")] }.ContentShape(Shape.Rectangle);
         if (enabled || hidden)
         {
             var button = new ActionButton(id) { Style = "plain", FlexibleWidth = true, IsEnabled = enabled, AccessibilityText = spoken, Action = choose, Children = [label] };
             return hidden ? new Group(id + ".hidden") { AccessibilityHidden = true, Children = [button] } : button;
         }
-        var read = string.Join(", ", new[] { spoken, other, mark }.Where(part => !string.IsNullOrEmpty(part)));
-        return label.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(read).AccessibilityIdentifier(id);
+        return label.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(mark is null ? spoken : $"{spoken}, {mark}").AccessibilityIdentifier(id);
     }
 
     // ---- Sound --------------------------------------------------------------------------------

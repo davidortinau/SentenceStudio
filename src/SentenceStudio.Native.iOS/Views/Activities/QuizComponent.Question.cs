@@ -20,11 +20,12 @@ internal sealed partial class QuizComponent
         var tight = typed && _screen.IsShort(style) && (!IsAnswered(state) || state.RequiresCorrection);
         var verdict = Verdict(state, prompt);
         List<Element> top = [.. Notices(state, style), Progress(state, tight, style)];
+        _screen.Steady = !typed;
         // A missed typed answer has the word it asks for there, and what is wrong with it below.
         if (verdict is not null && !(typed && !verdict.IsRight))
-            top.Add(style.Sized(NativeAccess.QuizFeedback, verdict.Title, (two ? 28 : 22) * style.TextScale, 600, verdict.IsRight ? AppColors.Success : null, Speech));
+            top.Add(ActivityScreen.Title(NativeAccess.QuizFeedback, verdict.Title, two, style, verdict.IsRight ? AppColors.Success : null, Speech));
         else if (!typed)
-            top.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), (two ? 26 : 21) * style.TextScale, 600));
+            top.Add(ActivityScreen.Title("native.quiz.instruction", Instruction(state, prompt), two, style));
         var about = About(state, prompt, two, tight, style);
         var answer = typed ? Typed(state, prompt, two, style) : Choices(state, prompt, two, style);
         return _screen.Practice(top, about, answer, Explained(state, prompt, verdict, two, tight, style), Buttons(state, prompt, verdict, style), style);
@@ -125,9 +126,9 @@ internal sealed partial class QuizComponent
         var busy = controller.IsBusy;
         if (prompt.CanPlayPromptAudio && !(listens && !prompt.ShowPhoto && !prompt.PhotoRequested))
             tools.Add(AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabWordEdit_PlayAudio"), controller.PlayQuizPrompt));
-        if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && state.Phase == NativePhase.Ready)
+        if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && (state.Phase == NativePhase.Ready || state.Mode != "Text"))
             tools.Add(AnswerParts.Circle("native.quiz.hints.toggle", "text.alignleft", Text(state.SentenceHintWriting ? "VocabQuiz_SampleSentenceWriting"
-                : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"), controller.ToggleQuizSentenceHints, !busy && !state.SentenceHintWriting));
+                : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"), controller.ToggleQuizSentenceHints, !busy && !state.SentenceHintWriting && state.Phase == NativePhase.Ready));
         if (prompt.Photo is not null && (prompt.PhotoRequested || prompt.ShowPhoto || prompt.CanTogglePhoto))
             tools.Add(AnswerParts.Circle("native.quiz.photo.toggle", prompt.ShowPhoto ? "eye.slash" : "photo",
                 Text(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), controller.ToggleQuizPhoto, !busy));
@@ -172,7 +173,7 @@ internal sealed partial class QuizComponent
             var chosen = string.Equals(choice.Text, state.SelectedAnswer, StringComparison.OrdinalIgnoreCase);
             var letter = ((char)('A' + index)).ToString();
             var said = lettered && !answered ? letter : choice.Text.Trim();
-            var row = Parts(style).Listed($"{NativeAccess.QuizChoice}.{index}", said, answered ? choice.Other?.Trim() : null, right, answered && chosen && !right, answered, hidden,
+            var row = Parts(style).Listed($"{NativeAccess.QuizChoice}.{index}", said, right, answered && chosen && !right, answered, hidden,
                 lettered && !answered ? string.Format(AppController.Text("NativeVocabQuiz_ChooseChoice"), letter) : said, enabled, two,
                 hidden ? controller.RevealQuizChoices : () => controller.SelectQuizChoice(choice.Text));
             rows.Add(!lettered || hidden ? row : new HStack($"{NativeAccess.QuizChoice}.{index}.option")
@@ -221,8 +222,8 @@ internal sealed partial class QuizComponent
                 lines.Add(style.Sized(NativeAccess.QuizFeedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, again ? 600 : 400, again ? AppColors.Danger : AppColors.Secondary));
             return lines;
         }
-        // In one column the choice says it, right above.
-        if (verdict is { Caption: { } caption, Detail: { } detail } && (two || verdict.IsRight))
+        // Only the word that was mixed up with this one is named: the others may still be asked.
+        if (verdict is { Caption: { } caption, Detail: { } detail })
             lines.AddRange([Parts(style).Small(NativeAccess.QuizFeedback + ".caption", caption), style.Sized(NativeAccess.QuizFeedback + ".detail", detail, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech)]);
         if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
             lines.AddRange([Parts(style).Small("native.quiz.feedback.mnemonic.label", Text(NativeText.QuizMnemonic)), style.Sized("native.quiz.feedback.mnemonic.text", mnemonic, size)]);
@@ -241,7 +242,8 @@ internal sealed partial class QuizComponent
             return [Next(state, announcement, style)];
         if (state.Mode == "Text")
             return [Primary("native.quiz.submit", _text["DailyReview_Check"], controller.SubmitQuizText, style, state.CanSubmit && !string.IsNullOrWhiteSpace(controller.QuizAnswer))];
-        return state.ChoicesHidden ? [Primary("native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), controller.RevealQuizChoices, style)] : [];
+        return [state.ChoicesHidden ? Primary("native.quiz.choices.reveal", Text("NativeVocabQuiz_ShowChoices"), controller.RevealQuizChoices, style)
+            : ActivityScreen.Kept(Primary("native.quiz.next.place", _text["DailyReview_Next"], static () => { }, style))];
     }
 
     /// <summary>Right or wrong, what was answered and what is correct: VoiceOver reads it once.</summary>

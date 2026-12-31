@@ -39,6 +39,7 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
         // A line to type on is brought into view over the keyboard by its focus.
         _screen.Reveals = state is { Mode: "Text", Sentence: null, RequiresCorrection: true } && ActivityScreen.Stacks(controller.QuizHost.Style()) ? NativeAccess.QuizAnswer + ".line" : null;
         _screen.Question = (state.Mode == "Text" || state.Sentence is not null) && _screen.Reveals is null ? 0 : state.QuestionScrollRequest;
+        _screen.Steady = false;
         // The root keys stay the same on every render; only what is in them changes.
         return new Cover("native.quiz.photo.cover")
         {
@@ -56,7 +57,7 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
         {
             case NativePhase.Idle:
             case NativePhase.Loading when state.Sentence is null:
-                return _screen.Plain(ActivityParts.Loading("native.quiz.status", Text("Common_Loading"), style), []);
+                return _screen.Loading("native.quiz.status", Text("Common_Loading"), style);
             case NativePhase.ResumeChoice:
                 return PickUpLayout(state, style);
             case NativePhase.Summary:

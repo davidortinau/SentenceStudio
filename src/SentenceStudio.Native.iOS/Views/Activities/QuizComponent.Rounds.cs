@@ -40,14 +40,14 @@ internal sealed partial class QuizComponent
         var rows = new List<Element>();
         if (!said.Missed.IsEmpty)
         {
-            rows.Add(Parts(style).Small(id + ".missed.title", _text["VocabQuiz_TryAgain"]));
+            rows.Add(ActivityScreen.Group(id + ".missed.title", _text["VocabQuiz_TryAgain"], style));
             rows.AddRange(said.Missed.Select((word, index) => MissedRow($"{NativeAccess.QuizSummaryResult}.missed.{index}", word, two, style)));
         }
-        rows.AddRange(Words("right", two ? _text["VocabQuiz_RightGroup"] : _text.Answers.Format("VocabQuiz_RightCount", said.Right.Length), said.Right, rows.Count > 0, two, style));
-        rows.AddRange(Words("known", Text("Vocabulary_Known"), said.Known, rows.Count > 0, two, style));
+        rows.AddRange(Words("right", two ? _text["VocabQuiz_RightGroup"] : _text.Answers.Format("VocabQuiz_RightCount", said.Right.Length), said.Right, two, style));
+        rows.AddRange(Words("known", Text("Vocabulary_Known"), said.Known, two, style));
         List<Element> done = said.Done is { } leaves ? [style.Sized(id + ".done", leaves, LabelSize * style.TextScale, color: AppColors.Success)] : [];
         return _screen.Chapter(new(said.Label, message, foot), Notices(state, style), rows, done, Ending(state,
-            Primary("native.quiz.continue", _text["VocabQuiz_NextRound"], controller.ContinueQuizRound, style), style), style);
+            Primary("native.quiz.continue", _text["VocabQuiz_NextRound"], controller.ContinueQuizRound, style), style), style, lists: true);
     }
 
     private static ColorPair Ink => ActivityScreen.Ink;
@@ -72,13 +72,12 @@ internal sealed partial class QuizComponent
     };
 
     /// <summary>Words with nothing to say about them: in two columns with their meanings, or in one column named in a line.</summary>
-    private List<Element> Words(string name, string title, ImmutableArray<VocabQuizRoundWord> words, bool divided, bool two, AppStyle style)
+    private List<Element> Words(string name, string title, ImmutableArray<VocabQuizRoundWord> words, bool two, AppStyle style)
     {
         if (words.IsEmpty)
             return [];
         var id = $"{NativeAccess.QuizSummaryResult}.{name}";
-        List<Element> rows = divided ? [new Divider(id + ".divider")] : [];
-        rows.Add(two ? Parts(style).Small(id + ".title", title) : style.Sized(id + ".title", title, LabelSize * style.TextScale, 600));
+        List<Element> rows = [ActivityScreen.Group(id + ".title", title, style)];
         if (!two)
             rows.Add(style.Sized(id + ".words", string.Join(", ", words.Select(word => word.Word)), LabelSize * style.TextScale, speechLanguage: Speech));
         for (var at = 0; two && at < words.Length; at += 2)

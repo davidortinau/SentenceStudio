@@ -63,7 +63,7 @@ internal sealed class SentenceParts(ActivityScreen screen, string speech, AppSty
         if (said.Body is { } body)
             message.Add(ActivityScreen.Under(id + ".body", body, two, style));
         List<Element> foot = said.Average is { } average ? [style.Sized(id + ".average", average, LabelSize * style.TextScale, color: ActivityScreen.Ink)] : [];
-        return screen.Chapter(new(said.Label, message, foot), notices, Sentences(id, said), [], buttons, style);
+        return screen.Chapter(new(said.Label, message, foot), notices, Sentences(id, said), [], buttons, style, lists: true);
     }
 
     private List<Element> Sentences(string id, SentenceFinishText said)
@@ -74,9 +74,7 @@ internal sealed class SentenceParts(ActivityScreen screen, string speech, AppSty
         foreach (var group in said.Groups)
         {
             var key = $"{id}.{group.Verdict.ToString().ToLowerInvariant()}";
-            if (rows.Count > 0)
-                rows.Add(new Divider(key + ".divider"));
-            rows.Add(Small(key + ".title", group.Title));
+            rows.Add(ActivityScreen.Group(key + ".title", group.Title, style));
             for (var i = 0; i < group.Lines.Length; i++)
             {
                 var (row, line) = ($"{key}.{i}", group.Lines[i]);

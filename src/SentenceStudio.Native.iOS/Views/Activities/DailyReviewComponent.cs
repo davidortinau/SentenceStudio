@@ -102,6 +102,8 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
                 _ => ShownLayout(state, state.Step, style),
             };
         }
+        if (state.Phase is NativePhase.Idle or NativePhase.Loading)
+            return _screen.Loading(NativeDailyReviewAccess.Loading, AppController.Text("Common_Loading"), style);
         var (items, buttons) = Content(state, style);
         return _screen.Plain(items, buttons);
     }
@@ -119,13 +121,12 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
 
     // ---- Content ------------------------------------------------------------------------------
 
-    /// <summary>Loading, nothing to review, and what cannot be opened.</summary>
+    /// <summary>Nothing to review, and what cannot be opened.</summary>
     private (List<Element> Items, Element[] Buttons) Content(NativeDailyReviewState state, AppStyle style)
     {
         var empty = _text.Empty(state.Mode == DailyReviewMode.Conjugation, state.Language);
         return state.Phase switch
         {
-            NativePhase.Idle or NativePhase.Loading => ([.. ActivityParts.Loading(NativeDailyReviewAccess.Loading, AppController.Text("Common_Loading"), style)], []),
             NativePhase.Empty => (
             [
                 Title(state, style),

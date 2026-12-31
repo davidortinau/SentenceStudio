@@ -9327,4 +9327,10 @@
   <data name="WordAssoc_SomeNotChecked" xml:space="preserve">
     <value>확인하지 못한 답이 있어요. 다시 확인해 주세요.</value>
   </data>
+  <data name="Sentence_Making" xml:space="preserve">
+    <value>내 단어로 문장 {0}개를 만들고 있어요</value>
+  </data>
+  <data name="Sentence_MakingSlow" xml:space="preserve">
+    <value>조금 걸릴 수 있어요.</value>
+  </data>
 </root>

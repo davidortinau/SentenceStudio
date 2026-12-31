@@ -100,7 +100,10 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Plain(ActivityParts.Loading(NativeTranslationAccess.Loading, AppController.Text(NativeTranslationText.Loading), style), []);
+                // On the panel that then says what they are.
+                return _screen.Chapter(new(AppController.Text(NativeTranslationText.Title),
+                    [ActivityScreen.Waiting(NativeTranslationAccess.Loading), ActivityScreen.Message(NativeTranslationAccess.Loading + ".text", _text.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), _screen.TwoPanes(style), style)], []),
+                    [], [], [], [], style);
             case { Phase: NativePhase.Ready, ShowIntro: true }:
                 return StartLayout(state, notices, style);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
@@ -141,7 +144,7 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         if (!state.IntroVocabulary.IsDefaultOrEmpty)
         {
             const string id = NativeTranslationAccess.IntroVocabulary;
-            rows.Add(ActivityScreen.Small(id, _text["Translation_WordsNeeded"], style));
+            rows.Add(ActivityScreen.Group(id, _text["Translation_WordsNeeded"], style));
             rows.Add(new VGrid(id + ".grid")
             {
                 Columns = ActivityScreen.Stacks(style) ? 1 : 2,
@@ -162,13 +165,11 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         if (!state.IntroGrammar.IsDefaultOrEmpty)
         {
             const string id = NativeTranslationAccess.IntroGrammar;
-            if (rows.Count > 0)
-                rows.Add(new Divider(id + ".divider"));
-            rows.Add(ActivityScreen.Small(id, _text["Translation_GrammarToUse"], style));
+            rows.Add(ActivityScreen.Group(id, _text["Translation_GrammarToUse"], style));
             rows.AddRange(state.IntroGrammar.Select((line, at) => style.Sized($"{id}.{at}", line, 18 * style.TextScale).FixedSize(false, true)));
         }
         return _screen.Chapter(new(AppController.Text(NativeTranslationText.Title), message,
-            [ActivityScreen.ChapterButton(NativeTranslationAccess.Start, AppController.Text(NativeTranslationText.Start), () => Fire(_presenter.StartAsync), style)]), notices, rows, [], [], style);
+            [ActivityScreen.ChapterButton(NativeTranslationAccess.Start, AppController.Text(NativeTranslationText.Start), () => Fire(_presenter.StartAsync), style)]), notices, rows, [], [], style, lists: true);
     }
 
     private Element Progress(NativeTranslationState state, bool tight, AppStyle style) =>

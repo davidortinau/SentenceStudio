@@ -9755,4 +9755,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="WordAssoc_SomeNotChecked" xml:space="preserve">
     <value>Some answers could not be checked. Check them again.</value>
   </data>
+  <data name="Sentence_Making" xml:space="preserve">
+    <value>Writing {0} sentences with your words</value>
+  </data>
+  <data name="Sentence_MakingSlow" xml:space="preserve">
+    <value>This can take a little while.</value>
+  </data>
 </root>

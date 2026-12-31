@@ -17347,6 +17347,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Writing {0} sentences with your words.
+        /// </summary>
+        internal static string Sentence_Making {
+            get {
+                return ResourceManager.GetString("Sentence_Making", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This can take a little while..
+        /// </summary>
+        internal static string Sentence_MakingSlow {
+            get {
+                return ResourceManager.GetString("Sentence_MakingSlow", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Nothing to change.
         /// </summary>
         internal static string Sentence_NothingToChange {
