@@ -104,7 +104,7 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
             case { Phase: NativePhase.Ready, ShowIntro: true }:
                 return StartLayout(state, notices, style);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
-                _screen.Question = state.Index + 1;
+                _screen.Shows(state.Index + 1);
                 var said = _text.Sentence.Feedback(feedback, Target);
                 var next = style.Button(NativeTranslationAccess.Next, _text["DailyReview_Next"], () => Fire(_presenter.NextAsync), fullWidth: true,
                     announcement: said.Spoken, announcementRequest: _announcer.Request(said.Spoken));
@@ -115,7 +115,7 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
             case { Phase: NativePhase.Ready }:
                 return WriteLayout(state, notices, style);
             case { Phase: NativePhase.Summary }:
-                _screen.Question = state.Count + 1;
+                _screen.Shows(state.Count + 1);
                 return parts.Finish(NativeTranslationAccess.Summary, _text.Finish(state.Sentences), notices, null,
                 [
                     style.Button(NativeTranslationAccess.Continue, _text.More(NativeTranslationPresenter.SentenceCount), () => Fire(_presenter.ContinueAsync), fullWidth: true),
@@ -178,7 +178,7 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
     {
         var two = _screen.TwoPanes(style);
         var tight = _screen.IsShort(style);
-        _screen.Question = 0;
+        _screen.Typing(NativeTranslationAccess.Answer, state.Index + 1, style);
         List<Element> top = [.. notices, Progress(state, tight, style)];
         if (!tight)
             top.Add(ActivityScreen.Small(NativeTranslationAccess.Instruction, _text.Instruction(state.ShowsBlocks, Target), style));
@@ -200,10 +200,10 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         var check = style.Button(NativeTranslationAccess.Grade, _text["DailyReview_Check"], Grade, enabled: state.CanGrade, fullWidth: true, customAvailability: true);
         // Checking failed: it can be tried again or passed.
         if (state.GradeFailed && state.CanGrade)
-            return [_screen.Pair(style, Skip(), check)];
+            return [_screen.UnderLine(style, Skip(), check)];
         var main = state.CanSkip ? Skip() : check;
         return state.Blocks.IsDefaultOrEmpty ? [main]
-            : [_screen.Pair(style, style.Button(NativeTranslationAccess.ModeToggle, _text[state.BlocksMode ? "Cloze_TypeInstead" : "Translation_UseTiles"],
+            : [_screen.UnderLine(style, style.Button(NativeTranslationAccess.ModeToggle, _text[state.BlocksMode ? "Cloze_TypeInstead" : "Translation_UseTiles"],
                 () => Fire(_presenter.ToggleInputModeAsync), AppButtonRole.Secondary, fullWidth: true), main)];
     }
 

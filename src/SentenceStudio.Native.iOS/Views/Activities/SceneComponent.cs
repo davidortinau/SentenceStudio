@@ -128,7 +128,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
             case { Phase: NativePhase.Ready, Image: { } image, Step: NativeSceneStep.Look }:
                 return LookLayout(state, image, notices, style);
             case { Phase: NativePhase.Ready, Image: { } image, Feedback: { } feedback }:
-                _screen.Question = state.WrittenCount;
+                _screen.Shows(state.WrittenCount);
                 var said = _text.Sentence.Feedback(feedback, Target);
                 return parts.Feedback(NativeSceneAccess.Feedback, said, notices, Picture(image, _screen.SubjectWidth(style), _screen.SubjectHeight(style) * (two ? 0.5 : 0.3), style),
                 [
@@ -139,7 +139,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
             case { Phase: NativePhase.Ready, Image: { } image }:
                 return WriteLayout(state, image, notices, style);
             case { Phase: NativePhase.Summary }:
-                _screen.Question = state.WrittenCount + 1;
+                _screen.Shows(state.WrittenCount + 1);
                 return parts.Finish(NativeSceneAccess.Summary, _text.Finish(state.Sentences), notices,
                     state.Image is { } seen ? Picture(seen, _screen.SubjectWidth(style), two ? _screen.SubjectHeight(style) * 0.4 : 150, style) : null,
                     [_screen.Pair(style, style.Button(NativeSceneAccess.Done, _text["Cloze_Finish"], _host.Exit, AppButtonRole.Secondary, fullWidth: true),
@@ -167,7 +167,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
     {
         var two = _screen.TwoPanes(style);
         var tight = _screen.IsShort(style);
-        _screen.Question = 0;
+        _screen.Typing(NativeSceneAccess.Input, state.Number, style);
         var asked = _text.Sentence.Format("DailyReview_YourSentence", Target);
         List<Element> over = [];
         if (!tight)
@@ -181,7 +181,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
         var check = state.IsGrading ? ActivityParts.BusyButton(NativeSceneAccess.Grade, _text["DailyReview_Grading"], style)
             : (Element)style.Button(NativeSceneAccess.Grade, _text["DailyReview_Check"], Grade, enabled: state.CanGrade, fullWidth: true, customAvailability: true);
         return _screen.Practice([], two ? [picture] : [.. notices, picture], answer, [], [state.IsGrading ? check
-            : _screen.Pair(style, style.Button(NativeSceneAccess.LookCloser, _text["Scene_LookCloser"], () => Fire(_presenter.LookCloserAsync), AppButtonRole.Secondary, fullWidth: true), check)],
+            : _screen.UnderLine(style, style.Button(NativeSceneAccess.LookCloser, _text["Scene_LookCloser"], () => Fire(_presenter.LookCloserAsync), AppButtonRole.Secondary, fullWidth: true), check)],
             style, two ? [.. notices, .. over] : over, halves: true);
     }
 
