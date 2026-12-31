@@ -42,6 +42,29 @@ public class ActivitySessionService : IActivitySessionService
             .FirstOrDefaultAsync();
     }
 
+    public async Task<ActivitySession?> GetResumableForPlanItemAsync(string userId, string activityType, string planItemId)
+    {
+        if (string.IsNullOrEmpty(userId) || string.IsNullOrWhiteSpace(planItemId))
+        {
+            _logger.LogWarning("GetResumableForPlanItemAsync called with no userId or plan item for activity {ActivityType}; returning null.", activityType);
+            return null;
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var key = $"plan={planItemId.Trim()}|";
+        return await db.ActivitySessions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId
+                && s.ActivityType == activityType
+                && s.LaunchContextKey.StartsWith(key)
+                && s.Status == ActivitySessionStatus.InProgress)
+            .OrderByDescending(s => s.UpdatedAt)
+            .ThenByDescending(s => s.StartedAt)
+            .ThenByDescending(s => s.Id)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task<ActivitySession?> SaveSnapshotAsync(string userId, string activityType, string launchContextKey, string stateJson)
     {
         if (string.IsNullOrEmpty(userId))

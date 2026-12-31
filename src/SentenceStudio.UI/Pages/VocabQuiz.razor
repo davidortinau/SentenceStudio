@@ -756,6 +756,8 @@ else
         new Dictionary<string, IReadOnlyList<VocabQuizSentenceHint>>(StringComparer.Ordinal);
     private IReadOnlyList<string> focusVocabularyIds = Array.Empty<string>();
     private bool usingFocusVocabularyIds;
+    // The words of a plan step's round that is taken up again, when the plan has fewer now.
+    private string? resumedFocusVocabularyIds;
     // The learner's Learning mode, which the Known rule needs (docs/known-words-plan.md).
     private LearningMode learningMode;
     // #190 — full vocabulary scope used as the distractor pool, so MC always has 4 options
@@ -915,7 +917,7 @@ else
         targetCefrLevel = (await UserProfileRepo.GetLanguageSettingsAsync(activeUserId))?.Studied?.CurrentCefr;
         showTextWithPhoto = userProfile.VocabQuizShowTextWithPhoto;
 
-        focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);
+        focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(resumedFocusVocabularyIds ?? FocusVocabularyIdsParam);
         List<VocabularyWord>? prevalidatedPlanWords = null;
         if (!string.IsNullOrWhiteSpace(PlanItemId))
         {
@@ -952,7 +954,10 @@ else
             DueOnly,
             validatedSkillId);
 
-        var session = await SessionService.GetResumableAsync(activeUserId, "VocabularyReview", launchContextKey);
+        var session = await SessionService.GetResumableAsync(activeUserId, "VocabularyReview", launchContextKey)
+            ?? await FindRunOfPlanStepAsync();
+        if (resumedFocusVocabularyIds is not null)
+            prevalidatedPlanWords = null;
         if (!IsPreferenceUser(activeUserId))
         {
             RefuseLaunch(1);
@@ -1136,7 +1141,7 @@ else
             return [];
         }
 
-        focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);
+        focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(resumedFocusVocabularyIds ?? FocusVocabularyIdsParam);
         usingFocusVocabularyIds = focusVocabularyIds.Count > 0;
         var allWords = new List<VocabularyWord>();
 
@@ -1399,8 +1404,31 @@ else
         }
     }
 
+    /// <summary>
+    /// The unfinished round of this plan step. Its words may have left the plan since, because practising them made
+    /// them not due: the round is then taken up with the words it began with.
+    /// </summary>
+    private async Task<ActivitySession?> FindRunOfPlanStepAsync()
+    {
+        if (string.IsNullOrWhiteSpace(PlanItemId)
+            || await SessionService.GetResumableForPlanItemAsync(activeUserId, ActivitySessionTypes.VocabularyReview, PlanItemId) is not { } run
+            || !VocabQuizSavedState.TryDeserialize(run.StateJson, out var saved) || saved!.UserId != activeUserId || saved.LaunchContextKey != run.LaunchContextKey
+            || saved.PlanDate != PlanDateContext.ToUserLocal(DateTime.UtcNow)
+            || !focusVocabularyIds.All(saved.Snapshot.FocusVocabularyIds.Contains)
+            || VocabQuizSessionSnapshot.BuildLaunchContextKey(PlanItemId, saved.Snapshot.FocusVocabularyIds, validatedResourceIds, DueOnly, validatedSkillId) != run.LaunchContextKey)
+            return null;
+        focusVocabularyIds = saved.Snapshot.FocusVocabularyIds;
+        resumedFocusVocabularyIds = string.Join(',', focusVocabularyIds);
+        launchContextKey = run.LaunchContextKey;
+        return run;
+    }
+
     private async Task StartFreshSessionAsync()
     {
+        // A new round has the words of the plan as it is now.
+        resumedFocusVocabularyIds = null;
+        focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(resumedFocusVocabularyIds ?? FocusVocabularyIdsParam);
+        launchContextKey = VocabQuizSessionSnapshot.BuildLaunchContextKey(PlanItemId, focusVocabularyIds, validatedResourceIds, DueOnly, validatedSkillId);
         await CloseImageFullscreenAsync(restoreFocus: true);
         ResetSentenceHintFeature(
             VocabQuizSentenceHintTransition.Restart,

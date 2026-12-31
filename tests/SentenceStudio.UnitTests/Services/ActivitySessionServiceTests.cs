@@ -52,6 +52,22 @@ public sealed class ActivitySessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task APlanStepsRun_IsFoundWhateverWordsItWasLaunchedWith_AndOnlyForItsOwner()
+    {
+        var sut = GetService();
+        await sut.SaveSnapshotAsync(UserA, ActivityType, "plan=step-1|focus=a,b,c|res=|due=true|skill=", """{"turn":2}""");
+        await sut.SaveSnapshotAsync(UserA, ActivityType, "plan=step-10|focus=a|res=|due=true|skill=", """{"turn":9}""");
+        await sut.SaveSnapshotAsync(UserB, ActivityType, "plan=step-1|focus=a|res=|due=true|skill=", """{"turn":5}""");
+
+        (await sut.GetResumableForPlanItemAsync(UserA, ActivityType, "step-1"))!.StateJson.Should().Be("""{"turn":2}""");
+        (await sut.GetResumableForPlanItemAsync(UserA, ActivityType, "step-2")).Should().BeNull();
+        (await sut.GetResumableForPlanItemAsync(string.Empty, ActivityType, "step-1")).Should().BeNull();
+
+        await sut.CompleteAsync(UserA, ActivityType, "plan=step-1|focus=a,b,c|res=|due=true|skill=");
+        (await sut.GetResumableForPlanItemAsync(UserA, ActivityType, "step-1")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task SaveSnapshotAsync_InsertsThenUpdatesAndAbandonsOlderDuplicateForSameContext()
     {
         var sut = GetService();
