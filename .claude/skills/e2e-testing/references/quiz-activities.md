@@ -197,7 +197,7 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
    - The list has the target-language `lang` attribute when the word's language metadata is recognized.
    - The panel text contains only the three `TargetSentence` values. Assert `document.body.innerText` does not contain `DO-NOT-RENDER-native-translation`, and no hint control exposes translation or answer-side audio.
 3. Click the toggle again. Assert `aria-expanded="false"` and the panel is removed from the DOM rather than CSS-hidden.
-4. Open the panel, submit a correct answer, and assert the panel stays open with the same target-only rows throughout feedback. Repeat on another target-prompt turn with an incorrect answer.
+4. Open the panel, submit a correct answer, and assert the panel stays as it is, with the same target-only rows, throughout feedback. Repeat on another target-prompt turn with an incorrect answer: the word it was mixed up with (`[data-testid=quiz-mixed-up]`) takes the panel's place.
 5. Advance with Next or wait for auto-advance. Assert the next turn starts collapsed and the panel is absent.
 6. Reach the second target-prompt word with zero eligible hints. Assert `#quiz-sentence-hint-button` is absent, not disabled.
 7. Set `DisplayDirection=NativeToTarget`. On every turn assert the hint button and panel are absent, including during correct and incorrect feedback.
