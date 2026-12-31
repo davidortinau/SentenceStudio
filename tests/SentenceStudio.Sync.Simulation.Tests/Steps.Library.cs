@@ -66,8 +66,22 @@ internal static class LibrarySteps
             .Select(word => word.Id).ToList();
         if (known.Count < 3 && random.Next(10) is not (3 or 4))
             return "library action skipped (too few words of its own on the device)";
-        switch (known.Count < 3 ? 3 : random.Next(10))
+        switch (known.Count < 3 ? 3 : random.Next(11))
         {
+            case 10:
+            {
+                // A word taken out of one of its resources: out of its last it goes into My Words, which keeps it.
+                var id = known[random.Next(known.Count)];
+                var held = await device.QueryAsync(
+                    """
+                    SELECT m."ResourceId" FROM "ResourceVocabularyMapping" m JOIN "LearningResource" r ON r."Id" = m."ResourceId"
+                    WHERE m."VocabularyWordId" = @w AND r."IsSmartResource" = 0 ORDER BY m."ResourceId"
+                    """, r => r.GetString(0), ("@w", id));
+                if (held.Count == 0)
+                    return $"unlink {id[..8]} skipped (in no resource here)";
+                var from = held[random.Next(held.Count)];
+                return $"takes {id[..8]} out of {from[..8]}: {await store.RemoveVocabularyAsync(owner, from, id, default)}";
+            }
             case < 3:
             {
                 // Any word the device holds, deleted or merged away on another device or not: a later edit
@@ -91,7 +105,7 @@ internal static class LibrarySteps
                 var meaning = random.Next(3) == 0 ? "another sense" : "new word";
                 var made = await store.CreateOwnedVocabularyAsync(owner,
                     new NativeVocabularyEditDraft(string.Empty, default, target, meaning, null, "Korean", null, null, null,
-                        LexicalUnitType.Word, [resources[random.Next(resources.Count)]]), default);
+                        LexicalUnitType.Word, random.Next(3) == 0 ? [] : [resources[random.Next(resources.Count)]]), default);
                 if (made.WordId is not null)
                     model.Words.Add(made.WordId);
                 return $"creates {target} ({made.WordId?[..8]}): {made.Status}";
@@ -190,6 +204,12 @@ internal static class LibrarySteps
                 Assert.Empty(await device.QueryAsync("SELECT \"Id\" FROM \"VocabularyWord\" WHERE \"Id\" = @id",
                     r => r.GetString(0), ("@id", id)));
         }
+        // Every word left is in a resource of the learner's own making or in the one My Words list.
+        Assert.Empty(await db.VocabularyWords.AsNoTracking().Where(word => word.UserProfileId == owner
+                && !db.ResourceVocabularyMappings.Any(link => link.VocabularyWordId == word.Id && !link.Resource.IsSmartResource))
+            .Select(word => word.Id).ToListAsync());
+        Assert.True(await db.LearningResources.CountAsync(resource => resource.UserProfileId == owner
+            && resource.Tags == MyWords.Tag) <= 1);
         // A hidden word's progress is out of every read but still holds its answers.
         var answers = await db.VocabularyLearningContexts.AsNoTracking()
             .Join(db.VocabularyProgresses.AsNoTracking().IgnoreQueryFilters()

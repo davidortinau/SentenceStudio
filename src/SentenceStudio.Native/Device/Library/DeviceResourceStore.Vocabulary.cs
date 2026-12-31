@@ -208,16 +208,19 @@ public sealed partial class DeviceResourceStore
                 return NativeVocabularySaveStatus.NotFoundOrForbidden;
             var current = await connection.QueryAsync(transaction,
                 """
-                SELECT DISTINCT m."ResourceId", r."IsSmartResource" FROM "ResourceVocabularyMapping" m
+                SELECT DISTINCT m."ResourceId", r."IsSmartResource", r."Language" FROM "ResourceVocabularyMapping" m
                 JOIN "LearningResource" r ON r."Id" = m."ResourceId"
                 WHERE m."VocabularyWordId" = @word AND r."UserProfileId" = @owner
-                """, r => (Id: r.Str("ResourceId"), Smart: r.Bool("IsSmartResource")), cancellationToken,
+                """, r => (Id: r.Str("ResourceId"), Smart: r.Bool("IsSmartResource"),
+                    Language: r.StrOrNull("Language")), cancellationToken,
                 ("@word", draft.Id), ("@owner", owner)).ConfigureAwait(false);
             var currentIds = current.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
             // A smart list fills itself: its links are never added or removed here.
             if (selected.Any(resource => resource.Smart && !currentIds.Contains(resource.Id))
                 || current.Any(row => row.Smart && !selectedIds.Contains(row.Id)))
                 return NativeVocabularySaveStatus.Invalid;
+            if (selected.All(resource => resource.Smart) && current.Any(row => MyWords.Is(row.Id)))
+                return NativeVocabularySaveStatus.LastResource;
             if (await HasOwnedDuplicateAsync(connection, transaction, owner, draft.Id, draft.TargetTerm, draft.NativeTerm, cancellationToken).ConfigureAwait(false))
                 return NativeVocabularySaveStatus.Duplicate;
 
@@ -272,6 +275,8 @@ public sealed partial class DeviceResourceStore
                 await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [draft.Id], true,
                     now, cancellationToken).ConfigureAwait(false);
             }
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, [draft.Id],
+                current.FirstOrDefault(row => removed.Contains(row.Id)).Language, cancellationToken).ConfigureAwait(false);
             return NativeVocabularySaveStatus.Saved;
         }, cancellationToken);
 
@@ -310,6 +315,8 @@ public sealed partial class DeviceResourceStore
                         .ConfigureAwait(false);
                 await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, owner, word.Id,
                     DeviceLibraryRows.WordFields(word), selectedIds.ToList(), now, cancellationToken).ConfigureAwait(false);
+                await DeviceMyWords.EnsureAsync(connection, transaction, owner, [word.Id], null, cancellationToken)
+                    .ConfigureAwait(false);
                 return new NativeVocabularyCreateResult(NativeVocabularySaveStatus.Saved, word.Id);
             }, cancellationToken);
 

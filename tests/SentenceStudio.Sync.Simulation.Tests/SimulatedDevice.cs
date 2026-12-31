@@ -100,6 +100,10 @@ internal sealed class SimulatedDevice : IDisposable
         return await connection.QueryAsync(sql, map, default, args);
     }
 
+    /// <summary>A write as another build of the app would make it, its queued changes included.</summary>
+    public async Task WriteAsync(Func<SqliteConnection, SqliteTransaction, Task> write) =>
+        await (await Databases.ForOwnerAsync(Owner, default)).WriteAsync(write, default);
+
     /// <summary>Every synced table's rows, as text, by table: what the comparison at the end reads.</summary>
     public async Task<SortedDictionary<string, List<string>>> SnapshotAsync()
     {

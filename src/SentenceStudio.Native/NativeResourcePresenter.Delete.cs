@@ -56,8 +56,12 @@ public sealed partial class NativeResourcePresenter
                 _detail = _detail with {
                     Phase = NativeResourceDetailPhase.Ready,
                     ShowDeleteConfirmation = false,
-                    ErrorKey = result == NativeResourceMutationResult.Failed
-                        ? "NativeResources_DeleteFailed" : MutationErrorKey(result)
+                    ErrorKey = result switch
+                    {
+                        NativeResourceMutationResult.Failed or NativeResourceMutationResult.LastResource =>
+                            ListDeleteErrorKey(result),
+                        _ => MutationErrorKey(result)
+                    }
                 };
                 return result;
             }
@@ -112,6 +116,11 @@ public sealed partial class NativeResourcePresenter
             Volatile.Write(ref _deleting, 0);
         }
     }
+
+    /// <summary>What a list says when one of its resources was not deleted.</summary>
+    internal static string ListDeleteErrorKey(NativeResourceMutationResult result) =>
+        result == NativeResourceMutationResult.LastResource
+            ? "MyWords_DeleteRefused" : "NativeResources_DeleteFailed";
 
     /// <summary>
     /// Deletes a listed resource (a list row's Delete, after the person confirmed): the same

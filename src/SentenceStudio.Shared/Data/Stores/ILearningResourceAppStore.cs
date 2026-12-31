@@ -38,6 +38,19 @@ public interface ILearningResourceAppStore : ILearningResourceStore
     Task<bool> BulkAssociateWordsWithResourceAsync(
         string resourceId, List<string> vocabularyWordIds, string? userProfileId = null);
 
+    /// <summary>
+    /// Puts each of the learner's words that is in none of their resources (smart lists do not
+    /// count) into My Words (<see cref="SentenceStudio.Services.MyWords"/>). A page that saves a word
+    /// and links it itself calls this when it is done. False when it could not be saved.
+    /// </summary>
+    Task<bool> EnsureWordsHaveResourceAsync(IReadOnlyCollection<string> wordIds, string? userProfileId = null);
+
+    /// <summary>
+    /// How many of the learner's words (or whether <paramref name="wordId"/>) are in this resource
+    /// and no other. While there are any, My Words is not deleted and such a word is not taken out of it.
+    /// </summary>
+    Task<int> CountWordsOnlyInResourceAsync(string resourceId, string? wordId = null, string? userProfileId = null);
+
     Task<ResourceVocabularyWriteStatus> CreateAndAttachOwnedVocabularyAsync(
         string resourceId, VocabularyWord word, string language, string userProfileId,
         CancellationToken cancellationToken = default);

@@ -104,7 +104,8 @@ public sealed partial class DeviceLearningResourceStore
 
     /// <summary>
     /// Saves a word for the owner: a new one is theirs (<c>vocabulary.create</c>), an existing one
-    /// is updated only when it is theirs (<c>vocabulary.update</c> of the fields that changed).
+    /// is updated only when it is theirs (<c>vocabulary.update</c> of the fields that changed). Its
+    /// links are the caller's, who ends with <see cref="EnsureWordsHaveResourceAsync"/>.
     /// 1 when saved; -1, logged, for another learner's word or no owner.
     /// </summary>
     public Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null) =>

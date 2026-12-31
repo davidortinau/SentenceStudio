@@ -58,6 +58,38 @@ public sealed class VocabularyNewWordTests
     }
 
     [Fact]
+    public async Task Browser_SaysMyWordsWhileNoResourceIsChosen()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        fixture.Activate(A);
+        using var browser = Create(fixture);
+        Assert.True(await browser.OpenAsync(A));
+
+        await browser.OpenNewWordAsync();
+        Assert.Equal("MyWords_NoResourceNote", browser.EditState.ResourceNoteKey);
+        browser.ToggleResource(fixture.ResourceId(A), true);
+        Assert.Null(browser.EditState.ResourceNoteKey);
+
+        // A smart list is not a resource the learner chose; a word taken out of My Words needs another first.
+        var edit = browser.EditState;
+        var list = SentenceStudio.Services.SyncIds.MyWords(A, "Korean");
+        NativeVocabularyResource[] resources = [new(list, "My Words", "Korean", false), new("smart", "New Words", "Korean", true)];
+        var inMyWords = edit with
+        {
+            Detail = edit.Detail! with { AvailableResources = resources, Draft = edit.Draft! with { ResourceIds = [list, "smart"] } },
+            Draft = edit.Draft! with { ResourceIds = [list, "smart"] },
+        };
+        Assert.Null(inMyWords.ResourceNoteKey);
+        Assert.Equal("MyWords_WordLastResource",
+            (inMyWords with { Draft = edit.Draft! with { ResourceIds = ["smart"] } }).ResourceNoteKey);
+        Assert.Equal("MyWords_WordLastResource",
+            VocabularyBrowser.SaveErrorKey(NativeVocabularySaveStatus.LastResource, edit.Detail!, edit.Draft!));
+        Assert.Equal("MyWords_DeleteRefused",
+            NativeResourcePresenter.ListDeleteErrorKey(NativeResourceMutationResult.LastResource));
+    }
+
+    [Fact]
     public async Task Browser_RefusesADuplicateOfTheOwnersWord_AndKeepsTheDraft()
     {
         using var fixture = new NativeSliceFixture();

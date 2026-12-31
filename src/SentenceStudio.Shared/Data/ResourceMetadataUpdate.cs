@@ -29,7 +29,10 @@ public sealed record ResourceCreationResult(ResourceCreationStatus Status, strin
 
 public enum ResourceVocabularyWriteStatus
 {
-    Success, NotFoundOrForbidden, SmartReadOnly, Invalid, AlreadyPresent
+    Success, NotFoundOrForbidden, SmartReadOnly, Invalid, AlreadyPresent,
+
+    /// <summary>Refused: a word would be left in no resource, and this is already its My Words list.</summary>
+    LastResource
 }
 
 public sealed record ResourceVocabularyImportResult(

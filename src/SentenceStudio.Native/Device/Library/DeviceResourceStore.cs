@@ -266,6 +266,7 @@ public sealed partial class DeviceResourceStore(
             {
                 ResourceVocabularyWriteStatus.Success => NativeResourceMutationResult.Success,
                 ResourceVocabularyWriteStatus.SmartReadOnly => NativeResourceMutationResult.SmartReadOnly,
+                ResourceVocabularyWriteStatus.LastResource => NativeResourceMutationResult.LastResource,
                 _ => NativeResourceMutationResult.NotFoundOrForbidden,
             }, cancellationToken);
 
@@ -422,10 +423,14 @@ public sealed partial class DeviceResourceStore(
         string owner, string resourceId, string wordId, CancellationToken cancellationToken) =>
         WriteAsync(owner, NativeResourceMutationResult.NotFoundOrForbidden, async (connection, transaction) =>
         {
-            var (_, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
+            var (language, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
                 cancellationToken).ConfigureAwait(false);
             if (refusal != NativeResourceMutationResult.Success)
                 return refusal;
+            if (MyWords.Is(resourceId)
+                && await DeviceMyWords.CountOnlyInAsync(connection, transaction, owner, resourceId, wordId, cancellationToken)
+                    .ConfigureAwait(false) > 0)
+                return NativeResourceMutationResult.LastResource;
             // Only a link to the learner's own word.
             var removed = await connection.ExecuteAsync(transaction,
                 """
@@ -436,6 +441,8 @@ public sealed partial class DeviceResourceStore(
                 return NativeResourceMutationResult.NotFoundOrForbidden;
             await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [wordId], false,
                 DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, [wordId], language, cancellationToken)
+                .ConfigureAwait(false);
             return NativeResourceMutationResult.Success;
         }, cancellationToken);
 

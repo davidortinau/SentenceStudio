@@ -286,6 +286,7 @@ public static partial class DeviceSyncEndpoints
         }
         foreach (var id in removedScenes)
             await Media.ScenePhotoEndpoints.RemovePhotoAsync(photos, owner, id, logger, cancellationToken);
+        await PutWordsInMyWordsAsync(db, owner, request.Changes, cancellationToken);
         if (repairs is not null)
             await repairs.RunAsync(db, owner, touched, cancellationToken);
         return new SyncPushResponse(results);
@@ -431,8 +432,11 @@ public static partial class DeviceSyncEndpoints
                 {
                     SyncChangeKinds.RowUpsert => await UpsertRowAsync(connection, npgsqlTransaction, owner,
                         change.Data.Deserialize<SyncRowUpsert>(Json) ?? throw Malformed(), at, cancellationToken),
-                    SyncChangeKinds.RowDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
-                        change.Data.Deserialize<SyncRowDelete>(Json) ?? throw Malformed(), at, cancellationToken),
+                    SyncChangeKinds.RowDelete => Read<SyncRowDelete>(change) is { Table: "LearningResource" } resource
+                        ? await DeleteResourceAsync(db, connection, npgsqlTransaction, owner, resource.Id, at,
+                            cancellationToken)
+                        : await DeleteRowAsync(connection, npgsqlTransaction, owner, Read<SyncRowDelete>(change), at,
+                            cancellationToken),
                     SyncChangeKinds.PlanProgress => await ApplyPlanProgressAsync(connection, npgsqlTransaction, owner,
                         change.Data.Deserialize<SyncPlanProgress>(Json) ?? throw Malformed(), at, cancellationToken),
                     SyncChangeKinds.VocabularyAttempt => await ApplyAttemptAsync(db, owner,
@@ -454,8 +458,8 @@ public static partial class DeviceSyncEndpoints
                         Read<SyncVocabularyMark>(change), at, logger, cancellationToken),
                     SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
                         Read<SyncResourceCreate>(change), at, cancellationToken),
-                    SyncChangeKinds.ResourceDelete => await DeleteRowAsync(connection, npgsqlTransaction, owner,
-                        new SyncRowDelete("LearningResource", Read<SyncResourceDelete>(change).Id), at, cancellationToken),
+                    SyncChangeKinds.ResourceDelete => await DeleteResourceAsync(db, connection, npgsqlTransaction,
+                        owner, Read<SyncResourceDelete>(change).Id, at, cancellationToken),
                     SyncChangeKinds.ResourceLink => await LinkAsync(connection, npgsqlTransaction, owner,
                         Read<SyncResourceLinks>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceUnlink => await UnlinkAsync(connection, npgsqlTransaction, owner,

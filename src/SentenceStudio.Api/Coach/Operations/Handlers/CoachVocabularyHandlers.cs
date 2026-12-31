@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Api.Coach.Tools;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Coach.Operations.Handlers;
@@ -191,6 +192,7 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
                 _logger.LogError(
                     "[Coach] A vocabulary entry created for a link that failed could not be removed ({Result}). Entity {EntityId}.",
                     cleanup, word.Id);
+                await _resources.EnsureWordsHaveResourceAsync([word.Id], userProfileId).ConfigureAwait(false);
             }
 
             throw DataAccessFailure(new InvalidOperationException("The vocabulary entry could not be linked."));
@@ -247,6 +249,33 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
                 NothingChanged: true);
         }
 
+        // Only a word this operation brought into existence is deleted. One the learner already
+        // had is merely unlinked, because the undo is of the addition, not of their collection.
+        // It is deleted with its link, not unlinked first: a word left without a resource would go
+        // into My Words. The delete runs to the end even if the request is cancelled meanwhile.
+        if (prior.CreatedWord
+            && await _resources.CountWordsOnlyInResourceAsync(resource.Id, prior.WordId, userProfileId)
+                .ConfigureAwait(false) > 0)
+        {
+            var result = await _resources.DeleteVocabularyWordAsync(prior.WordId, userProfileId, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (result == VocabularyWordDeleteResult.Failed)
+            {
+                _logger.LogError("[Coach] Undo could not remove the vocabulary entry it created. Entity {EntityId}.",
+                    prior.WordId);
+                throw DataAccessFailure(new InvalidOperationException("The vocabulary entry was not removed."));
+            }
+            if (result == VocabularyWordDeleteResult.Deleted)
+            {
+                return Removed();
+            }
+
+            // A word another learner's data or a Minimal Pairs answer still uses stays (B66), and
+            // only its link goes.
+            _logger.LogInformation("[Coach] Undo kept a vocabulary entry others still use ({Result}). Entity {EntityId}.",
+                result, prior.WordId);
+        }
+
         // The link is what this operation created, so failing to remove it means the undo did not
         // happen. Reporting Undone anyway would leave the word attached and the learner told it
         // was not.
@@ -257,34 +286,9 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             throw DataAccessFailure(new InvalidOperationException("The vocabulary link was not removed."));
         }
 
-        // Only a word this operation brought into existence is deleted. One the learner already
-        // had is merely unlinked, because the undo is of the addition, not of their collection.
-        if (prior.CreatedWord)
-        {
-            var remaining = await _ownership.CountAllLinksAsync(prior.WordId, cancellationToken)
-                .ConfigureAwait(false);
-            // A word another learner's data or a Minimal Pairs answer still uses stays (B66):
-            // the link this operation made is gone, which is the undo. Only a failure is one.
-            // The word was created by this operation, so it is recorded to the learner and the
-            // delete needs no link to find its owner. The unlink is committed, so the delete
-            // runs to the end even if the request is cancelled meanwhile (review 4).
-            if (remaining == 0)
-            {
-                var result = await _resources.DeleteVocabularyWordAsync(prior.WordId, userProfileId, CancellationToken.None)
-                    .ConfigureAwait(false);
-                if (result == VocabularyWordDeleteResult.Failed)
-                {
-                    _logger.LogError("[Coach] Undo could not remove the vocabulary entry it created. Entity {EntityId}.",
-                        prior.WordId);
-                    throw DataAccessFailure(new InvalidOperationException("The vocabulary entry was not removed."));
-                }
-                if (result != VocabularyWordDeleteResult.Deleted)
-                    _logger.LogInformation("[Coach] Undo kept a vocabulary entry others still use ({Result}). Entity {EntityId}.",
-                        result, prior.WordId);
-            }
-        }
+        return Removed();
 
-        return new CoachWriteExecution(
+        CoachWriteExecution Removed() => new(
             $"Removed that word from {Clean(resource.Title, 60)}",
             Array.Empty<string>(),
             prior.WordId,
@@ -665,8 +669,9 @@ public sealed class CoachVocabularyRemovalHandler : CoachWriteHandlerBase<CoachV
         // Kept: the word stays in the learner's vocabulary (every word of theirs is listed there,
         // linked or not), so it is only unlinked from their resources, and the reply says so and
         // why (review of bf701c42, finding 4), in their interface language.
-        var owned = await _ownership.OwnedResourceIdsForWordAsync(userProfileId, word.Id, cancellationToken)
-            .ConfigureAwait(false);
+        // Taken out of the last of them it goes into My Words, so it is never taken out of that.
+        var owned = (await _ownership.OwnedResourceIdsForWordAsync(userProfileId, word.Id, cancellationToken)
+            .ConfigureAwait(false)).Where(id => !MyWords.Is(id)).ToList();
         foreach (var resourceId in owned)
         {
             // Every one of these has to succeed. A partial unlink that reports "removed from

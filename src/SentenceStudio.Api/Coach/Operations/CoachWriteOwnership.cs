@@ -173,14 +173,6 @@ public sealed class CoachWriteOwnership
                          r => r.Id == m.ResourceId && r.UserProfileId == userProfileId),
                 cancellationToken);
 
-    /// <summary>Counts every mapping onto a word, including other learners'.</summary>
-    /// <remarks>
-    /// A word can be mapped by more than one learner. Deleting the row outright would remove it
-    /// from under them, so removal unlinks instead whenever this count exceeds the learner's own.
-    /// </remarks>
-    public Task<int> CountAllLinksAsync(string wordId, CancellationToken cancellationToken) =>
-        _db.ResourceVocabularyMappings.CountAsync(m => m.VocabularyWordId == wordId, cancellationToken);
-
     /// <summary>The learner's own resources that carry a word.</summary>
     public async Task<IReadOnlyList<string>> OwnedResourceIdsForWordAsync(
         string userProfileId, string wordId, CancellationToken cancellationToken)

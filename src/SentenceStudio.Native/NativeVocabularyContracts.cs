@@ -150,7 +150,10 @@ public enum NativeVocabularyDeleteBlock
 public enum NativeVocabularySaveStatus
 {
     Saved, SavedSyncUnconfirmed, NotFoundOrForbidden,
-    Invalid, Duplicate, Conflict
+    Invalid, Duplicate, Conflict,
+
+    /// <summary>Refused: the edit takes the word out of My Words and leaves it in no resource.</summary>
+    LastResource
 }
 
 /// <summary>A new word's save: its status and, once saved, the word's ID.</summary>

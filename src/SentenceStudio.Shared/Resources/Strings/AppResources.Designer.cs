@@ -11434,6 +11434,33 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to My Words holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first..
+        /// </summary>
+        internal static string MyWords_DeleteRefused {
+            get {
+                return ResourceManager.GetString("MyWords_DeleteRefused", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No resource chosen: this word goes into My Words..
+        /// </summary>
+        internal static string MyWords_NoResourceNote {
+            get {
+                return ResourceManager.GetString("MyWords_NoResourceNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This word is in no other resource, so it stays in My Words. Add it to another resource first, or delete the word..
+        /// </summary>
+        internal static string MyWords_WordLastResource {
+            get {
+                return ResourceManager.GetString("MyWords_WordLastResource", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Name.
         /// </summary>
         internal static string Name {
@@ -22824,15 +22851,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_NoResources {
             get {
                 return ResourceManager.GetString("VocabWordEdit_NoResources", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to This word isn&apos;t in any resource yet..
-        /// </summary>
-        internal static string VocabWordEdit_NoResourcesSelected {
-            get {
-                return ResourceManager.GetString("VocabWordEdit_NoResourcesSelected", resourceCulture);
             }
         }
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using SentenceStudio.Api.Coach.Tools;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Coach.Operations.Handlers;
@@ -388,13 +389,14 @@ public sealed class CoachResourceRemovalHandler : CoachWriteHandlerBase<CoachRes
     {
         var resource = await _ownership.FindResourceAsync(userProfileId, args.ResourceId, cancellationToken)
             .ConfigureAwait(false) ?? throw NotFoundOrNotOwned();
+        await RefuseLastResourceAsync(userProfileId, resource.Id).ConfigureAwait(false);
 
         return new CoachWritePreview(
             $"Delete the resource \u201c{Clean(resource.Title, 60)}\u201d",
             new[]
             {
                 $"Title: {Clean(resource.Title, 120)}",
-                "Its vocabulary links go with it.",
+                "Its vocabulary links go with it. Words in no other resource go into My Words.",
                 "This cannot be undone."
             },
             resource.Id,
@@ -407,6 +409,8 @@ public sealed class CoachResourceRemovalHandler : CoachWriteHandlerBase<CoachRes
         var resource = await _ownership.FindResourceAsync(userProfileId, args.ResourceId, cancellationToken)
             .ConfigureAwait(false) ?? throw NotFoundOrNotOwned();
 
+        await RefuseLastResourceAsync(userProfileId, resource.Id).ConfigureAwait(false);
+
         var title = Clean(resource.Title, 60);
         if (await _resources.DeleteResourceAsync(resource, userProfileId).ConfigureAwait(false) <= 0)
         {
@@ -418,5 +422,17 @@ public sealed class CoachResourceRemovalHandler : CoachWriteHandlerBase<CoachRes
             Array.Empty<string>(),
             resource.Id,
             PriorStateJson: null);
+    }
+
+    /// <summary>My Words stays while it is some word's only resource (<see cref="MyWords"/>).</summary>
+    private async Task RefuseLastResourceAsync(string userProfileId, string resourceId)
+    {
+        if (MyWords.Is(resourceId)
+            && await _resources.CountWordsOnlyInResourceAsync(resourceId, userProfileId: userProfileId)
+                .ConfigureAwait(false) > 0)
+        {
+            throw InvalidArgument("My Words holds words that are in no other resource. They need another "
+                + "resource, or to be deleted, before it can be deleted.");
+        }
     }
 }

@@ -211,6 +211,25 @@ public static class SyncIds
         return HashedId("sr:", userId, smartResourceType);
     }
 
+    internal const string MyWordsPrefix = "mw:";
+
+    /// <summary>
+    /// One My Words list per learner and language (<see cref="SentenceStudio.Services.MyWords"/>). "mw:" and the first 16
+    /// bytes, as lower-case hex, of the SHA-256 of the UTF-8 text <c>owner U+001F language</c>,
+    /// where language is trimmed and lower-cased (invariant). When that list was given another
+    /// language, the next one is used: <c>owner U+001F language U+001F number</c>, with number 1,
+    /// 2 and so on. Every client must build it the same way.
+    /// </summary>
+    public static string MyWords(string userId, string language, int number = 0)
+    {
+        Require(userId, nameof(userId));
+        Require(language, nameof(language));
+        var key = language.Trim().ToLowerInvariant();
+        return number == 0
+            ? HashedId(MyWordsPrefix, userId, key)
+            : HashedId(MyWordsPrefix, userId, key, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     /// <summary>
     /// One link per smart list and word. Every client refills the smart lists from the learner's
     /// progress, so two that add the same word to the same list before they sync must make the

@@ -225,6 +225,10 @@ public partial class LearningResourceRepository
                 await RestoreUnchangedAsync(db, record, userId, ct);
             decision.UndoneAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
+            // A copy brought back, or the kept word, can be left without a resource (one deleted since).
+            var ids = (record?.Words ?? []).Select(snapshot => snapshot.Id).ToArray();
+            await MyWordsLinks.EnsureAsync(db, userId,
+                ids.Concat(ids.Select(id => SyncIds.RestoredDuplicateCopy(decision.Id, id))), null, ct);
             return true;
         }
         finally
@@ -377,6 +381,7 @@ public partial class LearningResourceRepository
             var keeper = await db.VocabularyWords.OwnedBy(userId).SingleAsync(word => word.Id == keeperId, ct);
             VocabularyDuplicateFields.Clarify(keeper, meaning, language);
             await db.SaveChangesAsync(ct);
+            await MyWordsLinks.EnsureAsync(db, userId, [keeperId], null, ct);
             var after = await SnapshotAsync(db, [keeperId], userId, ct);
             await RecordAsync(db, decisionId, userId, termKey, VocabularyDuplicateDecisionKind.Merged, copyIds,
                 keeperId, decidedBy, reason, new VocabularyDuplicateUndoRecord(before, after).ToJson(), ct);
@@ -447,6 +452,7 @@ public partial class LearningResourceRepository
         foreach (var set in sets)
             VocabularyDuplicateFields.Clarify(byId[set.CopyIds[0]], set.Meaning, set.Language);
         await db.SaveChangesAsync(ct);
+        await MyWordsLinks.EnsureAsync(db, userId, changing, null, ct);
         var record = before is null ? null
             : new VocabularyDuplicateUndoRecord(before, await SnapshotAsync(db, changing, userId, ct)).ToJson();
         await RecordAsync(db, SyncIds.VocabularyDuplicateDecision(userId, VocabularyDuplicateDecisionKind.KeptApart,

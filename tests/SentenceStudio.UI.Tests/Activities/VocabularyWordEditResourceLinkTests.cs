@@ -112,7 +112,69 @@ public sealed class VocabularyWordEditResourceLinkTests
         fixture.Toasts.Should().Contain(t => t.Type == ToastType.Success);
         fixture.Navigation.Visited.Should().ContainSingle().Which.Should().Be("/vocabulary");
         (await fixture.RowsAsync<ResourceVocabularyMapping>())
-            .Should().NotContain(m => m.VocabularyWordId == words[0].Id);
+            .Where(m => m.VocabularyWordId == words[0].Id).Select(m => m.ResourceId)
+            .Should().Equal(SyncIds.MyWords(ActivityPageFixture.OwnerA, "Korean"));
+    }
+
+    [Fact]
+    public async Task Save_WithNoResourceChosen_SaysMyWordsAndPutsTheWordThere()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = "0" }));
+        fixture.Renderer.RenderedText(id).Should().Contain("No resource chosen: this word goes into My Words.");
+        Members.Set(page, "targetLanguageTerm", "하늘");
+        Members.Set(page, "nativeLanguageTerm", "sky");
+        Members.Set(page, "wordLanguage", "Korean");
+
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+
+        fixture.Toasts.Should().Contain(t => t.Type == ToastType.Success);
+        var word = (await fixture.RowsAsync<VocabularyWord>()).Single(w => w.TargetLanguageTerm == "하늘");
+        (await fixture.RowsAsync<ResourceVocabularyMapping>()).Where(m => m.VocabularyWordId == word.Id)
+            .Select(m => m.ResourceId).Should().Equal(SyncIds.MyWords(ActivityPageFixture.OwnerA, "Korean"));
+    }
+
+    [Fact]
+    public async Task Save_MovingAWordToAnotherResource_DoesNotAlsoPutItInMyWords()
+    {
+        await using var fixture = await CreateAsync();
+        var (resource, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var (other, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("산", "mountain"));
+        var (_, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = words[0].Id }));
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+        {
+            Members.Get<HashSet<string>>(page, "selectedResourceIds").Remove(resource.Id);
+            Members.Get<HashSet<string>>(page, "selectedResourceIds").Add(other.Id);
+        });
+
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+
+        (await fixture.RowsAsync<ResourceVocabularyMapping>()).Where(m => m.VocabularyWordId == words[0].Id)
+            .Select(m => m.ResourceId).Should().Equal(other.Id);
+    }
+
+    [Fact]
+    public async Task Save_TakingAWordOutOfMyWordsWithNoOther_IsRefusedWithTheReason()
+    {
+        await using var fixture = await CreateAsync();
+        var (resource, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var repository = fixture.Services.GetRequiredService<LearningResourceRepository>();
+        (await repository.RemoveVocabularyFromResourceAsync(resource.Id, words[0].Id, ActivityPageFixture.OwnerA)).Should().BeTrue();
+        var list = SyncIds.MyWords(ActivityPageFixture.OwnerA, "Korean");
+        var (_, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = words[0].Id }));
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+            Members.Get<HashSet<string>>(page, "selectedResourceIds").Remove(list));
+
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+
+        Members.Get<string>(page, "errorMessage").Should().Be("This word is in no other resource, so it stays in My Words. "
+            + "Add it to another resource first, or delete the word.");
+        fixture.Navigation.Visited.Should().BeEmpty();
+        (await fixture.RowsAsync<ResourceVocabularyMapping>()).Should().ContainSingle(m => m.VocabularyWordId == words[0].Id)
+            .Which.ResourceId.Should().Be(list);
     }
 
     [Fact]

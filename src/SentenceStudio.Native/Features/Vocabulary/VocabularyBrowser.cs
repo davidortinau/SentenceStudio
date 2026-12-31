@@ -91,6 +91,15 @@ internal sealed record VocabularyBrowserEdit(
                 draft.ResourceIds.Contains(resource.Id, StringComparer.Ordinal)).ToArray();
 
     /// <summary>
+    /// The line under the word's resources when none is chosen (a smart list does not count): the
+    /// word goes into My Words when saved, or, taken out of My Words, it needs another resource
+    /// first. Null when it has one.
+    /// </summary>
+    internal string? ResourceNoteKey =>
+        Draft is null || SelectedResources.Any(resource => !resource.IsSmartResource) ? null
+            : Detail!.Draft.ResourceIds.Any(MyWords.Is) ? "MyWords_WordLastResource" : "MyWords_NoResourceNote";
+
+    /// <summary>
     /// The resources Add to Resource offers: the learner's others, not smart ones (a smart
     /// resource fills itself; ToggleResource refuses it).
     /// </summary>
@@ -803,6 +812,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
                 ? "NativeVocabulary_ConstituentsLocked"
                 : "VocabWordEdit_SaveFailed",
         NativeVocabularySaveStatus.Conflict => "NativeVocabulary_Conflict",
+        NativeVocabularySaveStatus.LastResource => "MyWords_WordLastResource",
         _ => "VocabWordEdit_NotFound"
     };
 

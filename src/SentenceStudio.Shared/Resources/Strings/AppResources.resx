@@ -7725,10 +7725,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Remove from {0}</value>
     <comment>Vocabulary word editor: accessible name of the button that removes the word from resource {0}</comment>
   </data>
-  <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
-    <value>This word isn't in any resource yet.</value>
-    <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
-  </data>
   <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
     <value>The word was saved, but its resources or parts could not be updated. Save again to retry.</value>
     <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
@@ -9756,5 +9752,17 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Sentence_MakingSlow" xml:space="preserve">
     <value>This can take a little while.</value>
+  </data>
+  <data name="MyWords_NoResourceNote" xml:space="preserve">
+    <value>No resource chosen: this word goes into My Words.</value>
+    <comment>Word form, web and native: under the resources when none is chosen. My Words is the list's title, the same in every language.</comment>
+  </data>
+  <data name="MyWords_WordLastResource" xml:space="preserve">
+    <value>This word is in no other resource, so it stays in My Words. Add it to another resource first, or delete the word.</value>
+    <comment>Taking a word out of the My Words list when it is in no other resource</comment>
+  </data>
+  <data name="MyWords_DeleteRefused" xml:space="preserve">
+    <value>My Words holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first.</value>
+    <comment>Deleting the My Words list while it is the only resource of some of its words</comment>
   </data>
 </root>

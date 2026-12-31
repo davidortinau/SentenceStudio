@@ -297,6 +297,7 @@ internal static class DeviceLibraryWrites
             cancellationToken, [("@owner", owner), .. copyArgs]).ConfigureAwait(false);
         await DeviceOutbox.EnqueueVocabularyMergeAsync(connection, transaction, owner, keeperId, copyIds, now,
             cancellationToken, decision).ConfigureAwait(false);
+        await DeviceMyWords.EnsureAsync(connection, transaction, owner, [keeperId], null, cancellationToken).ConfigureAwait(false);
         return new VocabularyMergeResult(copyIds.Count, true);
     }
 
@@ -455,12 +456,16 @@ internal static class DeviceLibraryWrites
             .ConfigureAwait(false);
     }
 
-    /// <summary>One column changed on each of the owner's named words, queued as one field-by-field update per word; the count changed.</summary>
+    /// <summary>
+    /// One column changed on each of the owner's named words, queued as one field-by-field update per
+    /// word; the count changed. A changed language can move a word to another My Words list.
+    /// </summary>
     internal static async Task<int> BulkEditWordsAsync(SqliteConnection connection, SqliteTransaction transaction,
         string owner, IEnumerable<string> wordIds, Func<VocabularyWord, (string Column, object? Value, object? Before)?> change,
         CancellationToken cancellationToken)
     {
         var changed = 0;
+        var otherLanguage = new List<string>();
         foreach (var chunk in wordIds.Distinct(StringComparer.Ordinal).Chunk(500))
         {
             var ids = Sql.InList("w", chunk);
@@ -478,9 +483,12 @@ internal static class DeviceLibraryWrites
                     .ConfigureAwait(false);
                 await DeviceOutbox.EnqueueVocabularyUpdateAsync(connection, transaction, owner, word.Id,
                     [(edit.Column, edit.Value, edit.Before)], now, cancellationToken).ConfigureAwait(false);
+                if (edit.Column == "Language")
+                    otherLanguage.Add(word.Id);
                 changed++;
             }
         }
+        await DeviceMyWords.EnsureAsync(connection, transaction, owner, otherLanguage, null, cancellationToken).ConfigureAwait(false);
         return changed;
     }
 
@@ -517,20 +525,8 @@ internal static class DeviceLibraryWrites
                 """, cancellationToken, ("@owner", owner), ("@language", resource.Language)).ConfigureAwait(false))
             return ResourceCreationStatus.AlreadyExists;
 
-        await connection.ExecuteAsync(transaction,
-            """
-            INSERT INTO "LearningResource" ("Id", "SkillID", "IsSmartResource", "CreatedAt", "UpdatedAt",
-                "UserProfileId", "Title", "Description", "MediaType", "MediaUrl", "Transcript", "Translation",
-                "Language", "Tags")
-            VALUES (@id, @skill, 0, @created, @updated, @owner, @title, @description, @mediaType, @mediaUrl,
-                @transcript, @translation, @language, @tags)
-            """, cancellationToken,
-            ("@id", resource.Id), ("@skill", resource.SkillID), ("@created", resource.CreatedAt),
-            ("@updated", resource.UpdatedAt), ("@owner", owner), ("@title", resource.Title),
-            ("@description", resource.Description), ("@mediaType", resource.MediaType),
-            ("@mediaUrl", resource.MediaUrl), ("@transcript", resource.Transcript),
-            ("@translation", resource.Translation), ("@language", resource.Language),
-            ("@tags", resource.Tags)).ConfigureAwait(false);
+        resource.UserProfileId = owner;
+        await DeviceLibraryRows.InsertResourceAsync(connection, transaction, resource, cancellationToken).ConfigureAwait(false);
         foreach (var word in words)
         {
             await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, cancellationToken)
@@ -550,21 +546,30 @@ internal static class DeviceLibraryWrites
 
     /// <summary>
     /// Deletes the owner's resource and its links (its words stay, with their progress and history),
-    /// queued as <c>resource.delete</c>. A smart list is the server's: SmartReadOnly, nothing changed.
+    /// queued as <c>resource.delete</c>; a word that was in no other resource goes into My Words. A
+    /// smart list is the server's: SmartReadOnly, nothing changed. My Words with such a word:
+    /// LastResource, nothing changed.
     /// </summary>
     internal static async Task<ResourceVocabularyWriteStatus> DeleteOwnedResourceAsync(SqliteConnection connection,
         SqliteTransaction transaction, string owner, string resourceId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(resourceId))
             return ResourceVocabularyWriteStatus.NotFoundOrForbidden;
-        var smart = await connection.FirstOrDefaultAsync(transaction,
-            "SELECT \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-            r => (bool?)r.Bool("IsSmartResource"), cancellationToken, ("@id", resourceId), ("@owner", owner))
-            .ConfigureAwait(false);
-        if (smart is null)
+        var stored = await connection.FirstOrDefaultAsync(transaction,
+            "SELECT \"IsSmartResource\", \"Language\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+            r => (Smart: r.Bool("IsSmartResource"), Language: r.StrOrNull("Language"), Found: true), cancellationToken,
+            ("@id", resourceId), ("@owner", owner)).ConfigureAwait(false);
+        if (!stored.Found)
             return ResourceVocabularyWriteStatus.NotFoundOrForbidden;
-        if (smart.Value)
+        if (stored.Smart)
             return ResourceVocabularyWriteStatus.SmartReadOnly;
+        if (MyWords.Is(resourceId)
+            && await DeviceMyWords.CountOnlyInAsync(connection, transaction, owner, resourceId, null, cancellationToken)
+                .ConfigureAwait(false) > 0)
+            return ResourceVocabularyWriteStatus.LastResource;
+        var words = await connection.QueryAsync(transaction,
+            "SELECT \"VocabularyWordId\" FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @id",
+            r => r.Str("VocabularyWordId"), cancellationToken, ("@id", resourceId)).ConfigureAwait(false);
         await connection.ExecuteAsync(transaction,
             "DELETE FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @id", cancellationToken,
             ("@id", resourceId)).ConfigureAwait(false);
@@ -573,6 +578,8 @@ internal static class DeviceLibraryWrites
             ("@id", resourceId), ("@owner", owner)).ConfigureAwait(false);
         await DeviceOutbox.EnqueueResourceDeleteAsync(connection, transaction, owner, resourceId, DateTime.UtcNow,
             cancellationToken).ConfigureAwait(false);
+        await DeviceMyWords.EnsureAsync(connection, transaction, owner, words, stored.Language, cancellationToken)
+            .ConfigureAwait(false);
         return ResourceVocabularyWriteStatus.Success;
     }
 }

@@ -157,6 +157,66 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
         Links().Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undoing_an_add_that_made_the_word_removes_the_word_and_does_not_put_it_in_My_Words(bool inASmartList)
+    {
+        var args = System.Text.Json.JsonSerializer.Serialize(
+            new CoachVocabularyEntryArgs(ResourceId, "배", "pear", null), CoachNormalizedJson.Options);
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, args, CancellationToken.None);
+        if (inASmartList)
+        {
+            Sql($"INSERT INTO LearningResource (Id, Title, UserProfileId, IsSmartResource, CreatedAt, UpdatedAt) VALUES ('new-words', 'New Words', '{Owner}', 1, '2026-01-01', '2026-01-01')");
+            Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-smart', 'new-words', '{execution.EntityId}')");
+        }
+
+        await handler.UndoAsync(Owner, args, execution.PriorStateJson!, CancellationToken.None);
+
+        using var scope = _provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.VocabularyWords.Select(word => word.Id).Should().Equal(WordId);
+        db.ResourceVocabularyMappings.Should().BeEmpty();
+        db.LearningResources.Should().NotContain(resource => resource.Title == SentenceStudio.Services.MyWords.Title);
+    }
+
+    [Fact]
+    public async Task Undoing_an_add_the_learner_moved_since_keeps_the_word()
+    {
+        var args = System.Text.Json.JsonSerializer.Serialize(
+            new CoachVocabularyEntryArgs(ResourceId, "배", "pear", null), CoachNormalizedJson.Options);
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, args, CancellationToken.None);
+        Sql($"INSERT INTO LearningResource (Id, Title, UserProfileId, IsSmartResource, CreatedAt, UpdatedAt) VALUES ('other', 'Other', '{Owner}', 0, '2026-01-01', '2026-01-01')");
+        Sql($"INSERT INTO ResourceVocabularyMapping (Id, ResourceId, VocabularyWordId) VALUES ('m-other', 'other', '{execution.EntityId}')");
+
+        await handler.UndoAsync(Owner, args, execution.PriorStateJson!, CancellationToken.None);
+
+        using var scope = _provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ResourceVocabularyMappings
+            .Where(link => link.VocabularyWordId == execution.EntityId).Select(link => link.ResourceId)
+            .Should().Equal("other");
+    }
+
+    [Fact]
+    public async Task Sam_does_not_delete_My_Words_while_a_word_is_in_no_other_resource_and_says_why()
+    {
+        var resources = new LearningResourceRepository(
+            _provider, NullLogger<LearningResourceRepository>.Instance, new StubFileSystem());
+        (await resources.EnsureWordsHaveResourceAsync([WordId], Owner)).Should().BeTrue();
+        var handler = new CoachResourceRemovalHandler(resources, new CoachWriteOwnership(
+            _provider.CreateScope().ServiceProvider.GetRequiredService<ApplicationDbContext>()));
+        var args = System.Text.Json.JsonSerializer.Serialize(
+            new CoachResourceRemovalArgs(SentenceStudio.Services.SyncIds.MyWords(Owner, "Korean")), CoachNormalizedJson.Options);
+
+        var act = () => handler.PrepareAsync(Owner, args, CancellationToken.None);
+
+        var refusal = (await act.Should().ThrowAsync<CoachToolException>()).Which;
+        refusal.Kind.Should().Be(CoachToolFailureKind.InvalidArgument);
+        refusal.Reason.Should().Contain("in no other resource");
+    }
+
     [Fact]
     public async Task Undoing_an_add_that_made_the_link_still_removes_it()
     {
