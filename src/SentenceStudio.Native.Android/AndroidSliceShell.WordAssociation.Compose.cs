@@ -96,7 +96,7 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityPlain([StudyLoading(NativeWordAssociationAccess.Loading, palette, NativeWordAssociationText.Loading)], []);
+                return ActivityLoading(NativeWordAssociationAccess.Loading, Localize(NativeWordAssociationText.Loading), palette);
             case { Phase: NativePhase.Ready, IsChecked: true }:
                 return AssociationCheckedPage(state, notices, two, palette);
             case { Phase: NativePhase.Ready }:
@@ -247,7 +247,7 @@ internal sealed partial class AndroidSliceShell
             message.Add(ActivityUnder(id + ".body", body, two, palette));
         List<ComposableNode> rows = [.. notices];
         if (said.ListTitle is { } list)
-            rows.Add(ActivitySmall(id + ".list", list, palette));
+            rows.Add(ActivityGroupTitle(id + ".list", list, palette));
         for (var i = 0; i < said.Words.Length; i++)
         {
             var (row, word) = ($"{id}.word.{i}", said.Words[i]);

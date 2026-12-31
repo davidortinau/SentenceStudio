@@ -104,7 +104,7 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityPlain([StudyLoading(NativeWritingAccess.Loading, palette, NativeWritingText.Loading)], []);
+                return ActivityLoading(NativeWritingAccess.Loading, Localize(NativeWritingText.Loading), palette);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:
                 var another = Action(WritingWords["Sentence_WriteAnother"], NativeWritingAccess.WriteAnother,
                     () => WritingCommand((presenter, token) => presenter.WriteAnotherAsync(token)), true);

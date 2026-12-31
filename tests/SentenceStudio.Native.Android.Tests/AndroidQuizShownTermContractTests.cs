@@ -41,7 +41,6 @@ public sealed class AndroidQuizShownTermContractTests
             "private List<ComposableNode> QuizChoices(", "private List<ComposableNode> QuizTyped(");
 
         Assert.Contains("NativeShownTerm.Of(choice.Text)", choices);
-        Assert.Contains("NativeShownTerm.Of(choice.Other)", choices);
         // The answer, and the marks that compare it, keep the term as stored.
         Assert.Contains("AnswerQuiz(choice.Text)", choices);
         Assert.Contains("string.Equals(choice.Text, state.CorrectAnswerAfterGrading,", choices);

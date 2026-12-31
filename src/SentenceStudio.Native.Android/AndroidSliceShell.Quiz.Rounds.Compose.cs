@@ -41,14 +41,14 @@ internal sealed partial class AndroidSliceShell
         var rows = new List<ComposableNode>();
         if (!said.Missed.IsEmpty)
         {
-            rows.Add(ActivitySmall(id + ".missed.title", QuizWords["VocabQuiz_TryAgain"], palette));
+            rows.Add(ActivityGroupTitle(id + ".missed.title", QuizWords["VocabQuiz_TryAgain"], palette));
             rows.AddRange(said.Missed.Select((word, index) => QuizMissedRow($"{NativeAccess.QuizSummaryResult}.missed.{index}", word, two, palette)));
         }
         rows.AddRange(QuizRoundWords("right", two ? QuizWords["VocabQuiz_RightGroup"] : QuizWords.Answers.Format("VocabQuiz_RightCount", said.Right.Length),
-            said.Right, rows.Count > 0, two, palette));
-        rows.AddRange(QuizRoundWords("known", Localize("Vocabulary_Known"), said.Known, rows.Count > 0, two, palette));
+            said.Right, two, palette));
+        rows.AddRange(QuizRoundWords("known", Localize("Vocabulary_Known"), said.Known, two, palette));
         List<ComposableNode> done = said.Done is { } leaves ? [ActivitySized(id + ".done-words", leaves, ActivityLabelSize, palette.Success)] : [];
-        return new(_ => new(QuizLabel(said.Label, palette), message, foot), _ => new(QuizNotices(state, palette), rows, done),
+        return new(_ => new(QuizLabel(said.Label, palette), message, foot), _ => new([.. QuizNotices(state, palette), .. rows], [], done),
             QuizEnding(state, QuizButton(QuizWords["VocabQuiz_NextRound"], id + ".continue", ContinueRound)), Chapter: true);
     }
 
@@ -81,19 +81,17 @@ internal sealed partial class AndroidSliceShell
     };
 
     /// <summary>Words with nothing to say about them: in two columns with their meanings, or in one column named in a line.</summary>
-    private List<ComposableNode> QuizRoundWords(string name, string title, ImmutableArray<VocabQuizRoundWord> words, bool divided, bool two, AndroidVisualPalette palette)
+    private List<ComposableNode> QuizRoundWords(string name, string title, ImmutableArray<VocabQuizRoundWord> words, bool two, AndroidVisualPalette palette)
     {
         if (words.IsEmpty)
             return [];
         var id = $"{NativeAccess.QuizSummaryResult}.{name}";
-        List<ComposableNode> rows = divided ? [new HorizontalDivider { Color = palette.Border }] : [];
+        List<ComposableNode> rows = [ActivityGroupTitle(id + ".title", title, palette)];
         if (!two)
         {
-            rows.Add(ActivitySized(id + ".title", title, ActivityLabelSize, palette.Text, FontWeight.SemiBold));
             rows.Add(ActivitySized(id + ".words", string.Join(", ", words.Select(word => NativeShownTerm.Of(word.Word))), ActivityLabelSize, palette.Text));
             return rows;
         }
-        rows.Add(ActivitySmall(id + ".title", title, palette));
         for (var at = 0; at < words.Length; at += 2)
         {
             var row = new Row(Arrangement.SpacedBy(12)) { Modifier.FillMaxWidth() };

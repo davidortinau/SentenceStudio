@@ -165,7 +165,7 @@ public sealed class AndroidPackagingTests
         Assert.Contains("Localize(\"Native_SyncPending\")", composition);
         Assert.Contains("native.dashboard.sync.caption", composition);
         Assert.DoesNotContain("DebugHealth_Sync", composition);
-        Assert.Contains("StudyLoading(\"native.quiz.status\", palette)", File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Compose.cs")));
+        Assert.Contains("ActivityLoading(\"native.quiz.status\", Localize(\"Common_Loading\"), palette)", File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Quiz.Compose.cs")));
     }
 
     [Fact]

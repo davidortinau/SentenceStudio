@@ -807,6 +807,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         }
         Quiz = state;
         ScheduleChoicesReveal(state);
+        NoteQuizPicture(state);
         NoteQuiz(state);
     }
 

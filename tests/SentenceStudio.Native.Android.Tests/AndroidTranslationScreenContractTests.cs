@@ -44,6 +44,11 @@ public sealed class AndroidTranslationScreenContractTests
         Assert.DoesNotContain("PreviousAsync", Translation);
     }
 
+    // The wait for the AI is on the panel that then says what is to be translated.
+    [Fact]
+    public void TheWaitSaysWhatIsBeingWritten() =>
+        Assert.Contains("\"Sentence_Making\", NativeTranslationPresenter.SentenceCount", Translation);
+
     [Fact]
     public void AGradedSentenceLeadsToTheStudyTimeOffer() =>
         Assert.Contains("NotePractice(!translation.Sentences.IsEmpty, translation.Phase == NativePhase.Summary);", Source("StudyTime"));

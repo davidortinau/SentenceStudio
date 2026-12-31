@@ -16,6 +16,9 @@ internal sealed partial class AndroidSliceShell
 
     private const int SquareGap = 4;
 
+    /// <summary>The room beside an answer that is marked whole.</summary>
+    private const int MarkInset = 12;
+
     /// <summary>The smallest square a syllable is still easy to tell apart in.</summary>
     private const double SmallestSquare = 48;
 
@@ -82,7 +85,8 @@ internal sealed partial class AndroidSliceShell
             for (to = from + 1; to < cells.Count && cells[to].Differs == cells[from].Differs;)
                 to++;
             var text = string.Concat(cells.Skip(from).Take(to - from).Select(cell => cell.Text));
-            row.Add(Boxed($"{key}.{from}", text.Length == 0 ? " " : text, dp, cells[from].Differs, tone, dashed: text.Length == 0, palette));
+            row.Add(Boxed($"{key}.{from}", text.Length == 0 ? " " : text, dp, cells[from].Differs, tone, dashed: text.Length == 0, palette,
+                whole: from == 0 && to == cells.Count));
         }
         return row;
     }
@@ -104,14 +108,15 @@ internal sealed partial class AndroidSliceShell
         return flow;
     }
 
-    private Text Boxed(string key, string value, double dp, bool differs, SquareTone tone, bool dashed, AndroidVisualPalette palette)
+    private Text Boxed(string key, string value, double dp, bool differs, SquareTone tone, bool dashed, AndroidVisualPalette palette, bool whole = false)
     {
         var text = ActivityFixed(key, value, dp, palette.Text, FontWeight.SemiBold);
         if (!differs || tone == SquareTone.Plain)
             return text;
         var line = tone == SquareTone.Wrong ? palette.Danger : palette.Success;
         text.Modifier = Modifier.TestTag(key).DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 2, dashed || tone == SquareTone.Wrong))
-            .Padding(horizontal: 3, vertical: 0);
+            // A few letters inside a word stay close to the rest of it.
+            .Padding(horizontal: whole ? MarkInset : 3, vertical: whole ? 4 : 0);
         return text;
     }
 
@@ -121,7 +126,7 @@ internal sealed partial class AndroidSliceShell
         SquareTone tone, string spoken, AndroidVisualPalette palette, double ems = 0) =>
         squares && SquareSide(cells.Count, wanted, width) is { } side
             ? SquareRow(key, cells, side, tone, spoken, palette)
-            : SquareLine(key, cells, Math.Clamp(width / Math.Max(1, Math.Max(ems, LineEms(cells))), 20, ems > 0 ? Math.Min(ActivityDp(40), Math.Max(20, wanted * 0.72)) : ActivityDp(40)), tone, spoken, palette);
+            : SquareLine(key, cells, Math.Clamp((width - 2 * MarkInset) / Math.Max(1, Math.Max(ems, LineEms(cells))), 20, ems > 0 ? Math.Min(ActivityDp(40), Math.Max(20, wanted * 0.72)) : ActivityDp(40)), tone, spoken, palette);
 
     /// <summary>How wide a row is as text, in its own size: a place for each cell, and a whole answer in one cell by its letters.</summary>
     private static double LineEms(IReadOnlyList<AnswerCell> cells) =>

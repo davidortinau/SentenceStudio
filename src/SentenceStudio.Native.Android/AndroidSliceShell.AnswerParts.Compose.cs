@@ -234,12 +234,12 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>
-    /// A choice in a plain list, with what it is in the other language under it once it is answered. A line
-    /// parts it from the next one; the right one has a solid border and a wrong one a dashed one.
+    /// A choice in a plain list. Once it is answered the right one has a solid border and a check, and a wrong
+    /// one a dashed border and a cross. Every row keeps its size, its text and its line, so nothing moves.
     /// </summary>
     /// <param name="hidden">Only the place of it: nothing in it is seen or read yet, and a tap shows the choices.</param>
     /// <param name="outcome">What became of the answer, on the choice that was taken: TalkBack is on it.</param>
-    private ComposableNode ListedChoice(string id, string said, string? other, bool right, bool wrong, bool answered, bool hidden, bool chosen,
+    private ComposableNode ListedChoice(string id, string said, bool right, bool wrong, bool answered, bool hidden, bool chosen,
         string spoken, string? outcome, bool enabled, bool two, double height, Action choose, AndroidVisualPalette palette) => new Composed(composer =>
         {
             var mark = right ? DailyReviewWords["DailyReview_CorrectAnswer"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
@@ -253,7 +253,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = hidden ? place.ClearAndSetSemantics(string.Empty) : place.Semantics(semantics =>
                 {
-                    semantics.ContentDescription(JoinSaid(", ", spoken, other));
+                    semantics.ContentDescription(spoken);
                     semantics.Selected(chosen);
                     if (JoinSaid(". ", mark, outcome == mark ? null : outcome) is { Length: > 0 } state)
                         semantics.StateDescription(state);
@@ -263,32 +263,13 @@ internal sealed partial class AndroidSliceShell
                     disabledContainerColor: Color.Transparent, disabledContentColor: palette.Text),
                 ContentPadding = new PaddingValues(12, 6),
             };
-            var words = new Column(Arrangement.SpacedBy(2))
-            {
-                Modifier.Weight(1f),
-                ActivitySized(id + ".text", hidden ? " " : said, answered ? two ? 26 : 20 : two ? 28 : 22, palette.Text, FontWeight.SemiBold),
-            };
-            if (other is { Length: > 0 })
-                words.Add(ActivitySized(id + ".other", other, two ? 20 : ActivityLabelSize, palette.SecondaryText));
-            var row = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), words };
+            var text = ActivitySized(id + ".text", hidden ? " " : said, two ? 28 : 22, palette.Text, FontWeight.SemiBold);
+            text.Modifier = Modifier.Weight(1f).TestTag(id + ".text");
+            var marked = new Box { Modifier.Size(24) };
             if (mark is not null)
-            {
-                var marked = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-                {
-                    ActivitySized(id + ".mark.text", mark, ActivityLabelSize, line, FontWeight.SemiBold),
-                    new Icon(right ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(20).TestTag(id + ".mark"), Tint = line },
-                };
-                // Beside large text it would leave the words no room.
-                if (ActivityStacks)
-                    words.Add(marked);
-                else
-                    row.Add(marked);
-            }
-            button.Add(row);
-            var ruled = new Column { Modifier.FillMaxWidth(), button };
-            if (!answered)
-                ruled.Add(new HorizontalDivider { Color = palette.Border });
-            return ruled;
+                marked.Add(new Icon(right ? Icons.Default.Check : Icons.Default.Close, null) { Modifier = Modifier.Size(24).TestTag(id + ".mark"), Tint = line });
+            button.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), text, marked });
+            return new Column { Modifier.FillMaxWidth(), button, new HorizontalDivider { Color = palette.Border } };
         });
 
     // ---- Sound --------------------------------------------------------------------------------

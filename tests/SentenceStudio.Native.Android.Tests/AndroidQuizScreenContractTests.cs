@@ -57,7 +57,8 @@ public sealed class AndroidQuizScreenContractTests
     public void NothingGivesTheAnswerAwayBeforeItIsGiven()
     {
         var choices = SourceSlice.Between(Question, "private List<ComposableNode> QuizChoices(", "private List<ComposableNode> QuizTyped(");
-        Assert.Contains("answered ? NativeShownTerm.Of(choice.Other) : null", choices);
+        // Nor after it: the other choices may still be asked.
+        Assert.DoesNotContain("choice.Other", choices);
         Assert.Contains("lettered && !answered ? letter : NativeShownTerm.Of(choice.Text)", choices);
         Assert.Contains("lettered && !answered ? string.Format(CultureInfo.CurrentCulture, Localize(\"NativeVocabQuiz_ChooseChoice\"), letter)", choices);
         var verdict = SourceSlice.Between(Question, "private static VocabQuizVerdict? QuizVerdict(", "private static MissedAnswer? QuizMissed(");
@@ -109,6 +110,51 @@ public sealed class AndroidQuizScreenContractTests
         var choice = SourceSlice.Between(Source("AndroidSliceShell.AnswerParts.Compose.cs"), "private ComposableNode ListedChoice(", "private static ComposableNode HearButton(");
         Assert.Contains("semantics.Selected(chosen);", choice);
         Assert.Contains("chosen && !answered && !hidden", choice);
+    }
+
+    // A choice is answered where the finger is: nothing on the page moves, and what is new stands in a place
+    // that was kept for it.
+    [Fact]
+    public void NothingMovesWhenAChoiceIsAnswered()
+    {
+        var parts = Source("AndroidSliceShell.AnswerParts.Compose.cs");
+        var choice = SourceSlice.Between(parts, "private ComposableNode ListedChoice(", "private static ComposableNode HearButton(");
+        Assert.Contains("hidden ? \" \" : said, two ? 28 : 22,", choice);
+        Assert.Contains("var marked = new Box { Modifier.Size(24) };", choice);
+        Assert.Contains("button, new HorizontalDivider { Color = palette.Border } };", choice);
+        Assert.Contains("ControlHeight, 120) : 56;", Source("AndroidSliceShell.RoundParts.Compose.cs"));
+        Assert.Contains("KeptPlace(Action(Localize(NativeText.QuizNext), \"native.quiz.next.place\"", Question);
+        Assert.Contains("SteadyTitle(NativeAccess.QuizFeedback, verdict.Title, two", Question);
+        Assert.Contains("SteadyTitle(\"native.quiz.instruction\", QuizInstruction(state, prompt), two", Question);
+        Assert.Contains("Steady: !typed", Question);
+        // An answer is not another page, which would begin at its top.
+        Assert.Contains("QuizIsSteady(state) ? \"choices\" :", Source("AndroidSliceShell.Quiz.Compose.cs"));
+    }
+
+    // The word that was mixed up with this one is named, in one column too.
+    [Fact]
+    public void TheMixedUpWordIsNamed() =>
+        Assert.Contains("if (verdict is { Caption: { } caption, Detail: { } detail })\n", Question);
+
+    // Over a list stands a band with its name, not one more meaning.
+    [Fact]
+    public void GroupsHaveABandWithTheirName()
+    {
+        var band = SourceSlice.Between(Source("AndroidSliceShell.ActivityScreen.Compose.cs"), "private ComposableNode ActivityGroupTitle(", "private ActivityPage ActivityStopped(");
+        Assert.Contains("FontWeight.Bold", band);
+        Assert.Contains("palette.Elevated", band);
+        Assert.Contains("semantics.Heading()", band);
+        foreach (var part in new[] { "Quiz.Rounds", "Cloze", "SentenceParts", "Translation", "WordAssociation" })
+            Assert.Contains("ActivityGroupTitle(", Source($"AndroidSliceShell.{part}.Compose.cs"));
+    }
+
+    // An answer that is marked whole has room inside its box, which the size of its text leaves free.
+    [Fact]
+    public void AnAnswerMarkedWholeHasRoomAroundIt()
+    {
+        var squares = Source("AndroidSliceShell.WordSquares.Compose.cs");
+        Assert.Contains("whole ? MarkInset : 3, vertical: whole ? 4 : 0", squares);
+        Assert.Contains("(width - 2 * MarkInset) /", squares);
     }
 
     // Issue 235: a quiz that opens with every word Known says so, not "0 of 0 right". Issue 245: a word

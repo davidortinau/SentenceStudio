@@ -104,7 +104,7 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityPlain([StudyLoading(NativeSceneAccess.Loading, palette, NativeSceneText.Loading)], []);
+                return ActivityLoading(NativeSceneAccess.Loading, Localize(NativeSceneText.Loading), palette);
             case { Phase: NativePhase.Ready, Image: { } image, Step: NativeSceneStep.Look }:
                 return SceneLookPage(state, image, notices, two, palette);
             case { Phase: NativePhase.Ready, Image: { } image, Feedback: { } feedback }:
