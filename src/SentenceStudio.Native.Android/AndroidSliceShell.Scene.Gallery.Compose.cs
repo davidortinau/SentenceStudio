@@ -196,7 +196,7 @@ internal sealed partial class AndroidSliceShell
                 VerticalArrangement = Arrangement.SpacedBy(12),
                 HorizontalArrangement = Arrangement.SpacedBy(12),
             });
-        content.Add(SceneGalleryButtons(gallery));
+        content.Add(SceneGalleryButtons(gallery, palette));
         var sheet = new ModalBottomSheet(() => SceneCommand((scene, token) => scene.CloseGalleryAsync(token)), open)
         {
             Modifier = PopupWindowSemantics(Modifier.TestTag(id)),
@@ -248,13 +248,13 @@ internal sealed partial class AndroidSliceShell
         };
     });
 
-    private ComposableNode SceneGalleryButtons(NativeSceneGallery gallery)
+    private ComposableNode SceneGalleryButtons(NativeSceneGallery gallery, AndroidVisualPalette palette)
     {
         var bar = new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth().Padding(bottom: 12).TestTag(NativeSceneAccess.Gallery + ".buttons") };
         if (gallery.IsSelecting)
         {
-            bar.Add(Action(string.Format(CultureInfo.CurrentCulture, Localize(NativeSceneText.Delete), gallery.SelectedCount), NativeSceneAccess.GalleryDelete,
-                () => SceneCommand((scene, token) => scene.DeleteSelectedAsync(token)), gallery.CanDelete));
+            bar.Add(DangerAction(string.Format(CultureInfo.CurrentCulture, Localize(NativeSceneText.Delete), gallery.SelectedCount), NativeSceneAccess.GalleryDelete,
+                () => SceneCommand((scene, token) => scene.DeleteSelectedAsync(token)), gallery.CanDelete, palette));
             return bar;
         }
         var add = Action(SceneWords["Scene_AddPhoto"], NativeSceneAccess.GalleryPickPhoto, PickScenePhoto, !gallery.IsSaving);
