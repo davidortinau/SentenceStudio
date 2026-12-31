@@ -31,8 +31,8 @@ public sealed class VocabQuizSampleSentenceTests
                 .DisplayDirection = "TargetToNative");
 
     [Theory]
-    [InlineData("en", "Writing a sample sentence…", "Sample sentences")]
-    [InlineData("ko", "예문을 만드는 중…", "예문")]
+    [InlineData("en", "Writing a sample sentence…", "In a sentence")]
+    [InlineData("ko", "예문을 만드는 중…", "문장에서는")]
     public async Task WordWithoutSentences_HasOneWrittenSavedAndShown_InTheTargetLanguageOnly(
         string culture, string writingText, string panelHeading)
     {
@@ -155,6 +155,49 @@ public sealed class VocabQuizSampleSentenceTests
         Panel(harness.Html()).Should().Contain("kept by the learner");
         ai.Prompts.Should().BeEmpty("the word has a sentence of its own");
         (await harness.WithDbAsync(db => db.ExampleSentences.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AnOpenSentence_StaysAsItIsAfterARightAnswer_AndGivesItsPlaceToAMixUp()
+    {
+        var ai = new ScriptedAiGateway { Respond = _ => Reply };
+        await using var harness = await OpenTargetPromptQuizAsync(ai);
+        harness.Set("userMode", "MultipleChoice");
+        await harness.DispatchAsync("ToggleSentenceHintPanelAsync");
+        var open = Panel(harness.Html());
+        open.Should().Contain("In a sentence").And.Contain(Sentence).And.Contain("aria-labelledby=\"quiz-sentence-hint-panel-label\"");
+
+        await harness.DispatchAsync("SelectMultipleChoice", harness.Get<string>("correctAnswer"));
+        var right = harness.Html();
+        Panel(right).Should().Be(open, "it is the same piece before and after");
+        Regex.Matches(right, Regex.Escape(Sentence)).Count.Should().Be(1);
+        Button(right).Should().Contain("disabled").And.Contain("aria-expanded=\"true\"").And.Contain("aria-controls=\"quiz-sentence-hint-panel\"");
+
+        await harness.DispatchAsync("NextItem");
+        harness.Set("userMode", "MultipleChoice");
+        await harness.DispatchAsync("ToggleSentenceHintPanelAsync");
+        Panel(harness.Html()).Should().Contain(Sentence);
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        await harness.DispatchAsync("SelectMultipleChoice", harness.Get<List<VocabularyWord>>("distractorScope").First(other => other.Id != word.Id).NativeLanguageTerm);
+        var wrong = harness.Html();
+        Panel(wrong).Should().BeEmpty();
+        wrong.Should().Contain("data-testid=\"quiz-mixed-up\"").And.NotContain(Sentence);
+        Button(wrong).Should().Contain("aria-expanded=\"false\"");
+    }
+
+    [Fact]
+    public async Task ARightAnswer_ShowsTheWordInASentence_InTheSamePiece()
+    {
+        var ai = new ScriptedAiGateway { Respond = _ => Reply };
+        await using var harness = await OpenTargetPromptQuizAsync(ai);
+        harness.Set("userMode", "MultipleChoice");
+        await harness.DispatchAsync("ToggleSentenceHintPanelAsync");
+        var open = Panel(harness.Html());
+        await harness.DispatchAsync("ToggleSentenceHintPanelAsync");
+
+        await harness.DispatchAsync("SelectMultipleChoice", harness.Get<string>("correctAnswer"));
+
+        Panel(harness.Html()).Should().Be(open);
     }
 
     [Fact]

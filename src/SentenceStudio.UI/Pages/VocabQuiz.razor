@@ -259,10 +259,7 @@
         {
             @* The choices stand over the buttons, and what helps or explains is in the space over them, so nothing moves
                when one is taken. *@
-            <div class="practice-between" data-testid="quiz-between">
-                @SentenceHintView
-                @ExplainedView(verdict)
-            </div>
+            <div class="practice-between" data-testid="quiz-between">@ExplainedView(verdict)</div>
             <div data-testid="quiz-answer-area">
                 <AnswerChoices Text="Text.Answers" Lines="true" Id="quiz-choices" TestId="quiz-choice" OptionId="@(index => $"quiz-option-{(char)('a' + index)}")"
                                LabelledBy="quiz-instruction" LanguageTag="@TargetLanguageTag" AsksWord="AsksWord" IsAnswered="showAnswer" Hidden="ChoicesHidden"
@@ -271,7 +268,6 @@
             </div>
             return;
         }
-        @SentenceHintView
         <div class="practice-middle" data-testid="quiz-answer-area">
                 <TypedWord Name="quiz" Text="Text.Answers" IsRight="@(showAnswer && isCorrect)" Types="@(!showAnswer || requireCorrectTyping)"
                            Compared="@(showAnswer && !isCorrect ? VocabQuizText.Compare(userGuess, correctAnswer, AsksWord) : null)"
@@ -281,14 +277,37 @@
         @ExplainedView(verdict)
     };
 
+    /// <summary>
+    /// The sample sentences on screen: the ones the learner opened, which stay as they are after a right answer, or the
+    /// one that a right answer shows. After a wrong one the word it was mixed up with has their place.
+    /// </summary>
+    private IEnumerable<VocabQuizSentenceHint> ShownSentences => Verdict switch
+    {
+        null when sentenceHintExpanded && !IsSentenceHintWriting && !IsSentenceHintFailed => CurrentSentenceHints,
+        { IsRight: true } when sentenceHintExpanded && CurrentSentenceHints.Count > 0 => CurrentSentenceHints,
+        { IsRight: true, Detail: not null } when currentItem is not null => sentenceHintsByWordId[currentItem.Word.Id].Take(1),
+        _ => [],
+    };
+
+    /// <summary>What helps with the question, and then what explains the answer, in one place.</summary>
     private RenderFragment ExplainedView(VocabQuizVerdict? verdict) => __builder =>
     {
-        @if (verdict is not null)
+        var sentences = ShownSentences.ToList();
+        var mnemonic = showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null;
+        @if (sentences.Count > 0)
+        {
+            <QuizSampleSentences Id="@(ShouldShowSentenceHintButton ? "quiz-sentence-hint-panel" : "quiz-example")" Text="Text" Sentences="sentences" LanguageTag="@TargetLanguageTag" />
+        }
+        @if (verdict is null)
+        {
+            @SentenceHintStatus
+        }
+        else if (sentences.Count == 0 || mnemonic is { Length: > 0 })
         {
             @* Only the word that was mixed up with this one is named: the others may still be asked. *@
-            <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@verdict.Caption" Detail="@verdict.Detail" DetailId="@(verdict.IsRight ? "example" : "mixed-up")"
-                             Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@(!verdict.IsRight && AsksWord ? null : TargetLanguageTag)"
-                             Mnemonic="@(showMnemonicTextHint ? currentItem?.Word?.MnemonicText : null)" />
+            <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@(verdict.IsRight ? null : verdict.Caption)" Detail="@(verdict.IsRight ? null : verdict.Detail)" DetailId="mixed-up"
+                             Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@(AsksWord ? null : TargetLanguageTag)"
+                             Mnemonic="@mnemonic" />
         }
     };
 
@@ -448,13 +467,12 @@
     // A sample sentence helps with the question; the answer shows its own. With choices the button keeps its place, turned off.
     private bool HasSentenceHintButton => ShouldShowSentenceHintButton && (!showAnswer || !IsTyped);
 
-    private RenderFragment SentenceHintView => __builder =>
+    /// <summary>A sample sentence is being written, or could not be.</summary>
+    private RenderFragment SentenceHintStatus => __builder =>
     {
-        if (showAnswer)
-            return;
         @if (IsSentenceHintWriting)
         {
-            <div id="quiz-sentence-hint-panel" class="practice-label" role="status">@Localize["VocabQuiz_SampleSentenceWriting"]</div>
+            <div id="quiz-sentence-hint-panel" class="practice-label" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@Localize["VocabQuiz_SampleSentenceWriting"]</div>
         }
         else if (IsSentenceHintFailed)
         {
@@ -469,18 +487,6 @@
                     @Localize["Common_Retry"]
                 </button>
             </div>
-        }
-        else if (sentenceHintExpanded && CurrentSentenceHints.Count > 0)
-        {
-            <section id="quiz-sentence-hint-panel" aria-labelledby="quiz-sentence-hint-label">
-                <div id="quiz-sentence-hint-label" class="practice-label">@($"{Localize["VocabQuiz_SampleSentencesLabel"]}")</div>
-                <ul class="list-unstyled practice-text mb-0" lang="@TargetLanguageTag">
-                    @foreach (var hint in CurrentSentenceHints)
-                    {
-                        <li data-example-sentence-id="@hint.ExampleSentenceId">@hint.TargetSentence</li>
-                    }
-                </ul>
-            </section>
         }
     };
 
@@ -842,7 +848,7 @@
         ? $"{Localize["VocabQuiz_HideSampleSentences"]}"
         : $"{Localize["VocabQuiz_ShowSampleSentences"]}";
 
-    private string SentenceHintAriaExpanded => sentenceHintExpanded ? "true" : "false";
+    private string SentenceHintAriaExpanded => ShownSentences.Any() ? "true" : "false";
 
     private string? TargetLanguageTag => ReadingText.PassageLanguageTag(currentItem?.Word?.Language ?? targetLanguage, null);
 

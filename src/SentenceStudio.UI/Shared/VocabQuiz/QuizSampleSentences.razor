@@ -1,0 +1,21 @@
+@* The word in a sentence: the same before the answer, when it was asked for, and after a right one. *@
+@using SentenceStudio.Shared.Services
+
+<section id="@Id" data-testid="@Id" aria-labelledby="@($"{Id}-label")">
+    <div id="@($"{Id}-label")" class="practice-label">@Text["VocabQuiz_InASentence"]</div>
+    <ul class="list-unstyled practice-text fw-semibold mb-0" lang="@LanguageTag">
+        @foreach (var sentence in Sentences)
+        {
+            <li @key="sentence.ExampleSentenceId" data-example-sentence-id="@sentence.ExampleSentenceId">@sentence.TargetSentence</li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>The element ID, which the button that opens it names.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public VocabQuizText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public IEnumerable<VocabQuizSentenceHint> Sentences { get; set; } = [];
+    [Parameter] public string? LanguageTag { get; set; }
+}

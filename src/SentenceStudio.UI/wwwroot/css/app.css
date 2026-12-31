@@ -4606,13 +4606,20 @@ body:has(.sam-fab) .shared-ingest-toast {
 .practice-between {
     flex: 1 0 calc(5rem * var(--practice-scale));
     height: 0;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
     overflow-y: auto;
 }
 
+/* In the middle, and what comes after it under it, so the first of them stays where it was. */
 .practice-between > * {
-    margin-block: auto;
+    grid-row: 2;
+    min-width: 0;
+}
+
+.practice-between > * + * {
+    grid-row: 3;
+    padding-top: 0.5rem;
 }
 
 /* In the middle of the page. */
