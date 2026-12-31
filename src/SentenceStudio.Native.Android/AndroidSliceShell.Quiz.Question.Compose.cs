@@ -26,9 +26,9 @@ internal sealed partial class AndroidSliceShell
             List<ComposableNode> top = [.. QuizNotices(state, palette), QuizProgress(state, tight, palette)];
             // A missed typed answer has the word it asks for there, and what is wrong with it below.
             if (verdict is not null && !(typed && !verdict.IsRight))
-                top.Add(QuizTitle(NativeAccess.QuizFeedback, verdict.Title, two ? 28 : 22, verdict.IsRight ? palette.Success : palette.Text));
+                top.Add(ActivityTitle(NativeAccess.QuizFeedback, verdict.Title, two ? 28 : 22, verdict.IsRight ? palette.Success : palette.Text));
             else if (!typed)
-                top.Add(QuizTitle("native.quiz.instruction", QuizInstruction(state, prompt), two ? 26 : 21, palette.Text));
+                top.Add(ActivityTitle("native.quiz.instruction", QuizInstruction(state, prompt), two ? 26 : 21, palette.Text));
             return top;
         }
         if (two)
@@ -271,8 +271,7 @@ internal sealed partial class AndroidSliceShell
         var lettered = AndroidQuizTurnPolicy.UsesAudioChoices(state);
         var enabled = hidden ? !Busy.Value : AndroidQuizTurnPolicy.CanChoose(state, Busy.Value);
         var title = QuizVerdict(state, prompt)?.Title;
-        // Beside the question the choices share the height.
-        var height = two ? Math.Clamp((room.Height - 32) / Math.Max(1, choices.Length) - 12, AndroidVisualTheme.ControlHeight, 120) : answered ? 52 : 62;
+        var height = ChoiceHeight(room, choices.Length, answered, two);
         var rows = new List<ComposableNode>();
         for (var index = 0; index < choices.Length; index++)
         {
@@ -295,12 +294,7 @@ internal sealed partial class AndroidSliceShell
                 new Box { Modifier.Weight(1f), row },
             });
         }
-        if (rows.Count == 0)
-            return rows;
-        var list = new Column(Arrangement.SpacedBy(answered ? 12 : 4)) { Modifier.FillMaxWidth().TestTag("native.quiz.choices") };
-        foreach (var row in rows)
-            list.Add(row);
-        return [list];
+        return ChoiceList("native.quiz.choices", rows, answered);
     }
 
     private List<ComposableNode> QuizTyped(NativeQuizState state, NativeQuizPrompt prompt, ActivityRoom room, bool two, AndroidVisualPalette palette)
@@ -356,8 +350,7 @@ internal sealed partial class AndroidSliceShell
             if (!(again && tight) && QuizDifference(missed, prompt) is { } difference)
                 lines.Add(ActivitySized(id, difference, size, palette.Text, FontWeight.SemiBold));
             if ((!tight || again) && state.RequiresCorrection)
-                lines.Add(again ? ActivitySized(id + ".go-on", QuizWords["VocabQuiz_TypeToGoOn"], ActivityLabelSize, palette.Danger, FontWeight.SemiBold)
-                    : ActivitySmall(id + ".go-on", QuizWords["VocabQuiz_TypeToGoOn"], palette));
+                lines.Add(TypeToGoOn(id + ".go-on", again, palette));
             return lines;
         }
         // In one column the choice says it, right above.
@@ -399,7 +392,7 @@ internal sealed partial class AndroidSliceShell
         List<ComposableNode> buttons = [QuizButton(QuizWords["VocabQuiz_BackToQuestion"], id + ".back", DismissOverlay)];
         List<ComposableNode> rows =
         [
-            QuizTitle(id + ".heading", QuizWords["VocabQuiz_HowWell"], two ? 26 : 22, palette.Text),
+            ActivityTitle(id + ".heading", QuizWords["VocabQuiz_HowWell"], two ? 26 : 22, palette.Text),
             ActivitySized(id + ".status", QuizWords.Status(facts.Status), 20, facts.Status == LearningStatus.Known ? palette.Success : palette.Primary, FontWeight.SemiBold),
         ];
         foreach (var fact in QuizWords.Facts(facts, DateTime.UtcNow))
@@ -421,7 +414,7 @@ internal sealed partial class AndroidSliceShell
         if (!two)
             return new(_ => new([QuizProgress(state, bare: false, palette)], rows, []), null, buttons);
         var asked = QuizWritten(state, prompt);
-        return new(room => new([QuizProgress(state, bare: false, palette), QuizTitle("native.quiz.instruction", QuizInstruction(state, prompt), 26, palette.Text)],
+        return new(room => new([QuizProgress(state, bare: false, palette), ActivityTitle("native.quiz.instruction", QuizInstruction(state, prompt), 26, palette.Text)],
                 asked.Length > 0 ? [QuizAsked(asked, prompt, room.Width, two, tight: false, palette)] : [], []),
             _ => new([], rows, []), buttons);
     }

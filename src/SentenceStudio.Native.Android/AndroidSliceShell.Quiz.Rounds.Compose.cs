@@ -8,8 +8,7 @@ namespace SentenceStudio.Native.Android;
 /// <summary>The screens around the questions: picking up a saved quiz, the end of a round, and no words left.</summary>
 internal sealed partial class AndroidSliceShell
 {
-    private List<ComposableNode> QuizLabel(string label, AndroidVisualPalette palette) =>
-        [ActivitySized("native.quiz.title.label", label, ActivityLabelSize, palette.OnPrimary, FontWeight.SemiBold)];
+    private List<ComposableNode> QuizLabel(string label, AndroidVisualPalette palette) => ActivityChapterLabel("native.quiz.title.label", label, palette);
 
     private ActivityPage QuizPickUpPage(NativeQuizState state, bool two, AndroidVisualPalette palette)
     {

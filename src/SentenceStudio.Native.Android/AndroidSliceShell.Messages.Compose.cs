@@ -20,7 +20,6 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The newest success or info message in the open activity's state.</summary>
     private NativeMessage? ActivityToastCandidate() => _activityRoute switch
     {
-        NativeActivityCatalog.Cloze => NativeMessages.LatestToast(Cloze.Notice),
         NativeActivityCatalog.Translation => Translation.Phase == NativePhase.Blocked ? null
             : NativeMessages.LatestToast(Translation.Notice),
         NativeActivityCatalog.Writing => NativeMessages.LatestToast(Writing.Notices),

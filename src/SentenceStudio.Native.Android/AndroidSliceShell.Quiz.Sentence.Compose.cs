@@ -36,7 +36,7 @@ internal sealed partial class AndroidSliceShell
         {
             List<ComposableNode> top = [.. QuizNotices(state, palette), QuizProgress(state, tight, palette)];
             if (!tight)
-                top.Add(QuizTitle(id + ".title", QuizWords["VocabQuiz_UseTitle"], two ? 26 : 21, palette.Text));
+                top.Add(ActivityTitle(id + ".title", QuizWords["VocabQuiz_UseTitle"], two ? 26 : 21, palette.Text));
             return top;
         }
         ComposableNode Line(double dp) => TypingLine(id + ".input", label, state.TurnId, SentenceDraft, wraps: true, again: false,
