@@ -248,6 +248,13 @@
     // keyboard by itself (TypingLine).
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Opened in the live page only: a prerender would wait for the sentences, and have them written a second time.
+        if (firstRender)
+        {
+            await OpenAsync();
+            StateHasChanged();
+            return;
+        }
         var (key, target) = phase switch
         {
             Phase.Summary => ($"{turn}|summary", "cloze-summary-title"),
@@ -279,10 +286,14 @@
 
     // ---- Opening a round ----
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+    }
+
+    private async Task OpenAsync()
+    {
         Logger.LogInformation("Cloze initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
         activityTimerLease = ActivityTimer.StartSession("Cloze", PlanItemId, ResourceIdParam, SkillIdParam);
         await LoadAsync();

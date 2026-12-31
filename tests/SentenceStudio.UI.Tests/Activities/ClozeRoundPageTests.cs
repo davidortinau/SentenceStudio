@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using SentenceStudio.Abstractions;
 using SentenceStudio.Data;
@@ -132,6 +134,18 @@ public sealed class ClozeRoundPageTests
         cloze.Fixture.Navigation.Visited.Should().Equal("/");
         cloze.Text().Should().Contain("Sentence 1 of 3");
         cloze.Fixture.Renderer.Unhandled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APrerender_AsksForNoSentences()
+    {
+        await using var fixture = await CreateAsync();
+        await using var prerender = new HtmlRenderer(fixture.Services, fixture.Services.GetRequiredService<ILoggerFactory>());
+
+        var page = await prerender.Dispatcher.InvokeAsync(async () => (await prerender.RenderComponentAsync<ClozePage>()).ToHtmlString());
+
+        page.Should().Contain("Loading sentences...");
+        fixture.Ai.Prompts.Should().BeEmpty();
     }
 
     [Fact]
