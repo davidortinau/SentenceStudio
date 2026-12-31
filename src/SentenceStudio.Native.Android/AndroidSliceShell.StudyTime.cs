@@ -42,7 +42,7 @@ internal sealed partial class AndroidSliceShell
         switch (_activityRoute)
         {
             case NativeActivityCatalog.Cloze when _cloze?.State is { } cloze:
-                NotePractice(cloze.SessionTotal > 0, cloze.Phase == NativePhase.Summary);
+                NotePractice(!cloze.Results.IsDefaultOrEmpty, cloze.Phase == NativePhase.Summary);
                 break;
             case NativeActivityCatalog.Writing when _writing?.State is { } writing:
                 NotePractice(writing.GradedCount > 0, writing.Phase == NativePhase.Summary);

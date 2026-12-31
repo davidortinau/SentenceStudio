@@ -2,7 +2,6 @@ using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using SentenceStudio.Native;
 using SentenceStudio.Shared.Services;
-using ComposeButton = AndroidX.Compose.Button;
 
 namespace SentenceStudio.Native.Android;
 
@@ -144,15 +143,13 @@ internal sealed partial class AndroidSliceShell
         && (state.Sentence is not null ? !IsSentenceGraded(state) : state.Mode == "Text" && (state.AnswerWasCorrect is null || state.RequiresCorrection))
         || state is { Sentence: not null, IsSentenceSubmitting: true };
 
-    private static ActivityPage QuizPlain(List<ComposableNode> items, List<ComposableNode> buttons) => new(_ => new(items, [], []), null, buttons);
-
     private ActivityPage QuizPage(NativeQuizState state, bool two, AndroidVisualPalette palette)
     {
         switch (state.Phase)
         {
             case NativePhase.Idle:
             case NativePhase.Loading when state.Sentence is null:
-                return QuizPlain([StudyLoading("native.quiz.status", palette)], []);
+                return ActivityPlain([StudyLoading("native.quiz.status", palette)], []);
             case NativePhase.ResumeChoice:
                 return QuizPickUpPage(state, two, palette);
             case NativePhase.Summary:
@@ -174,11 +171,11 @@ internal sealed partial class AndroidSliceShell
     {
         var error = state.ErrorKey ?? NativeText.QuizUnavailable;
         if (state.Phase != NativePhase.Empty)
-            return QuizPlain([MessageBlock(Localize(error), NativeMessageKind.Error, palette, "native.quiz.error")], QuizRetryButtons());
+            return ActivityPlain([MessageBlock(Localize(error), NativeMessageKind.Error, palette, "native.quiz.error")], QuizRetryButtons());
         var tag = error == NativeText.QuizNoFreshWords ? "native.quiz.no-fresh-words" : "native.quiz.empty";
         var said = ActivitySized(tag, Localize(error), 22, palette.Text, FontWeight.SemiBold);
         said.Modifier = Modifier.TestTag(tag).Semantics(semantics => semantics.Heading());
-        return QuizPlain([said], []);
+        return ActivityPlain([said], []);
     }
 
     /// <summary>What went wrong with saving or sound, over whatever is on screen.</summary>
@@ -200,83 +197,10 @@ internal sealed partial class AndroidSliceShell
 
     // ---- Shared by the screens ----------------------------------------------------------------
 
-    /// <summary>One mark for each question, and which one this is. The marks differ in shape as well as colour.</summary>
-    private ComposableNode QuizProgress(NativeQuizState state, bool bare, AndroidVisualPalette palette)
-    {
-        const string id = "native.quiz.progress";
-        var line = QuizWords.Progress(state.CurrentTurn, state.TurnsInRound);
-        var marks = new Row(Arrangement.SpacedBy(4)) { Modifier.FillMaxWidth() };
-        foreach (var mark in state.Marks.IsDefault ? [] : state.Marks)
-        {
-            var bar = Modifier.Weight(1f).Height(7);
-            marks.Add(new Box
-            {
-                mark switch
-                {
-                    VocabQuizMark.Right => bar.Background(palette.Primary, Shape.RoundedCorners(3)),
-                    VocabQuizMark.Wrong => bar.Border(2, palette.Danger, 3),
-                    VocabQuizMark.Current => bar.Background(palette.Text, Shape.RoundedCorners(3)),
-                    _ => bar.Background(palette.Border, Shape.RoundedCorners(3)),
-                },
-            });
-        }
-        var column = new Column(Arrangement.SpacedBy(4))
-        {
-            Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(semantics => semantics.ContentDescription(line)),
-            marks,
-        };
-        if (!bare)
-            column.Add(ActivitySmall(id + ".line", line, palette));
-        return column;
-    }
+    private ComposableNode QuizProgress(NativeQuizState state, bool bare, AndroidVisualPalette palette) =>
+        RoundProgress("native.quiz.progress", state.Marks, QuizWords.Progress(state.CurrentTurn, state.TurnsInRound), bare, palette);
 
-    /// <summary>What a question or the page is called: large, and a heading to TalkBack.</summary>
-    private Text QuizTitle(string tag, string value, double sp, Color color)
-    {
-        var title = ActivitySized(tag, value, sp, color, FontWeight.SemiBold);
-        title.Modifier = Modifier.TestTag(tag).Semantics(semantics => semantics.Heading());
-        return title;
-    }
-
-    /// <summary>Next, filling while it counts down to going on by itself. Without motion it stays still; the time is the same.</summary>
-    private ComposableNode QuizNext(NativeQuizState state, AndroidVisualPalette palette)
-    {
-        const string id = "native.quiz.next";
-        var title = Localize(NativeText.QuizNext);
-        if (state is not { WaitsForNext: false, FeedbackStartedAt: { } started, AutoAdvanceDurationMs: > 0 and var duration }
-            || !global::Android.Animation.ValueAnimator.AreAnimatorsEnabled())
-            return QuizButton(title, id, NextQuestion);
-        float Done() => (float)Math.Clamp((DateTimeOffset.UtcNow - started).TotalMilliseconds / duration, 0, 1);
-        var enabled = !Busy.Value;
-        var density = WindowDensity;
-        return new Composed(composer =>
-        {
-            var done = composer.Remember(() => new MutableState<float>(Done()), state.TurnId);
-            composer.Effect(AndroidEffectKey.Of(id, state.TurnId, started), async cancellationToken =>
-            {
-                while (done.Value < 1)
-                {
-                    await Task.Delay(33, cancellationToken);
-                    done.Value = Done();
-                }
-            });
-            var filled = done.Value;
-            var button = new ComposeButton(NextQuestion, enabled: enabled)
-            {
-                Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
-                    .DrawBehind(scope =>
-                    {
-                        var corner = new CornerRadius(AndroidVisualTheme.ControlRadius * density);
-                        scope.DrawRoundRect(palette.Primary.WithOpacity(0.8f), corner);
-                        scope.ClipRect(new Rect(0, 0, scope.Size.Width * filled, scope.Size.Height), part => part.DrawRoundRect(palette.Primary, corner));
-                    })
-                    .TestTag(id).Semantics(semantics => semantics.ContentDescription(title)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-                Colors = composer.ButtonColors(containerColor: Color.Transparent, contentColor: palette.OnPrimary,
-                    disabledContainerColor: Color.Transparent, disabledContentColor: palette.OnPrimary),
-            };
-            button.Add(new Text(title));
-            return button;
-        });
-    }
+    private ComposableNode QuizNext(NativeQuizState state, AndroidVisualPalette palette) =>
+        FillingNext("native.quiz.next", Localize(NativeText.QuizNext), state.WaitsForNext ? null : state.FeedbackStartedAt, state.AutoAdvanceDurationMs,
+            NextQuestion, !Busy.Value, WindowDensity, palette);
 }

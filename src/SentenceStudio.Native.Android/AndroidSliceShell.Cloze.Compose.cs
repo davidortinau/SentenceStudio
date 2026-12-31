@@ -1,28 +1,32 @@
-using System.Globalization;
 using AndroidX.Compose;
 using AndroidX.Compose.Runtime;
 using AndroidX.Compose.UI.Text.Input;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
+using SentenceStudio.Services.DailyReview;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// Compose Cloze (source Cloze.razor): sentence with blank and native
-/// translation, inline feedback, then the input bar with the five choices
-/// (Choices mode) or the typed answer (Type mode), the Type/Choices toggle,
-/// Go, and the previous / n of total / next row; summary with Continue
-/// practice and Done.
+/// Cloze (iOS ClozeComponent), on the screen the activities share: the sentence with its blank and what it
+/// means on one side, the word typed or chosen on the other. The sentences, answers and recording are the presenter's.
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
+    private static readonly ActivityScreenIds ClozeScreen = new(NativeClozeAccess.Screen, NativeClozeAccess.Subject, NativeClozeAccess.Action);
+
+    private static readonly ClozeText ClozeWords = new(Localize);
+
     private NativeClozePresenter? _cloze;
-    private int _clozeFieldGeneration = -1;
 
     internal NativeClozeState Cloze { get; private set; } = new(NativePhase.Loading);
 
-    internal MutableState<TextFieldValue> ClozeAnswer { get; } =
-        new(ComposeExtensions.NewTextFieldValue(string.Empty));
+    /// <summary>The answer being typed; the blank of the sentence shows it too. A Compose TextFieldValue keeps Korean composition local.</summary>
+    internal MutableState<TextFieldValue> ClozeAnswer { get; } = new(ComposeExtensions.NewTextFieldValue(string.Empty));
+
+    /// <summary>The right word typed again after a miss: another field, with its own text.</summary>
+    internal MutableState<TextFieldValue> ClozeRetype { get; } = new(ComposeExtensions.NewTextFieldValue(string.Empty));
 
     private async Task OpenClozeAsync(NativeActivityLaunch launch, CancellationToken cancellationToken)
     {
@@ -31,13 +35,13 @@ internal sealed partial class AndroidSliceShell
         var presenter = services.GetRequiredService<NativeClozePresenter>();
         presenter.StateChanged += OnClozeChanged;
         _cloze = presenter;
-        Publish(() => Cloze = new(NativePhase.Loading));
-        var state = await presenter.OpenAsync(launch, cancellationToken);
         Publish(() =>
         {
-            if (ReferenceEquals(_cloze, presenter))
-                Cloze = state;
+            Cloze = new(NativePhase.Loading);
+            ClearClozeDrafts();
         });
+        var state = await presenter.OpenAsync(launch, cancellationToken);
+        Publish(() => ShowCloze(presenter, state));
     }
 
     private async Task ExitClozeAsync(CancellationToken cancellationToken)
@@ -54,18 +58,32 @@ internal sealed partial class AndroidSliceShell
             presenter.Dispose();
         }
         _cloze = null;
-        _clozeFieldGeneration = -1;
     }
 
-    private void OnClozeChanged(NativeClozeState state) =>
-        Publish(() => Cloze = state);
+    private void OnClozeChanged(NativeClozeState state)
+    {
+        if (_cloze is { } presenter)
+            Publish(() => ShowCloze(presenter, state));
+    }
 
-    /// <summary>Answers and navigation bypass the shell's busy gate so the 1.2 s advance does not disable Back; the presenter serializes them.</summary>
+    private void ShowCloze(NativeClozePresenter presenter, NativeClozeState state)
+    {
+        if (!ReferenceEquals(_cloze, presenter))
+            return;
+        // Another sentence, or none: what was typed for the last one goes.
+        if (state.Generation != Cloze.Generation)
+            ClearClozeDrafts();
+        Cloze = state;
+    }
+
+    private void ClearClozeDrafts() =>
+        ClozeAnswer.Value = ClozeRetype.Value = ComposeExtensions.NewTextFieldValue(string.Empty);
+
+    /// <summary>Commands do not take the shell's busy gate: the wait after a right answer must not disable Back. The presenter serializes them.</summary>
     private void ClozeCommand(Func<NativeClozePresenter, CancellationToken, Task<NativeClozeState>> command)
     {
-        if (_cloze is not { } presenter)
-            return;
-        _ = RunClozeAsync(presenter, command);
+        if (_cloze is { } presenter)
+            _ = RunClozeAsync(presenter, command);
     }
 
     private async Task RunClozeAsync(NativeClozePresenter presenter,
@@ -74,11 +92,7 @@ internal sealed partial class AndroidSliceShell
         try
         {
             var state = await command(presenter, _lifetime.Token);
-            Publish(() =>
-            {
-                if (ReferenceEquals(_cloze, presenter))
-                    Cloze = state;
-            });
+            Publish(() => ShowCloze(presenter, state));
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -89,272 +103,292 @@ internal sealed partial class AndroidSliceShell
         }
     }
 
+    /// <summary>The presenter's own state says which field counts: a second Return after a miss finds the empty one, not the missed answer.</summary>
     private void SubmitCloze() => ClozeCommand((presenter, token) =>
     {
-        presenter.SetTypedAnswer(ClozeAnswer.Value.Text);
+        presenter.SetTypedAnswer((presenter.State.MustRetype ? ClozeRetype : ClozeAnswer).Value.Text);
         return presenter.SubmitAsync(token);
     });
+
+    private void NextCloze() => ClozeCommand((presenter, token) => presenter.NextAsync(token));
+
+    private void ToggleClozeMode() => ClozeCommand((presenter, token) => presenter.ToggleModeAsync(token));
+
+    // ---- The screen ---------------------------------------------------------------------------
 
     private ComposableNode RenderCloze(AndroidVisualPalette palette)
     {
         var state = Cloze;
-        // A new sentence (or reload) clears the typed answer, as the source does.
-        if (state.Generation != _clozeFieldGeneration)
-        {
-            _clozeFieldGeneration = state.Generation;
-            ClozeAnswer.Value = ComposeExtensions.NewTextFieldValue(state.TypedAnswer);
-        }
-        var viewport = new Column(Arrangement.SpacedBy(12))
-        {
-            Modifier = Modifier.FillMaxWidth().Weight(1f)
-                .VerticalScroll(_quizScroll)
-                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 16)
-                .TestTag(NativeClozeAccess.Screen),
-        };
+        return RenderActivityScreen(ClozeScreen, ScreenHeader(Localize(NativeClozeText.Title), palette, back: true, backAutomationId: NativeClozeAccess.Back),
+            two => ClozePage(state, two, palette), state.Types, $"{state.Phase}:{state.Generation}:{state.IsGraded}:{state.MustRetype}", palette);
+    }
+
+    private ActivityPage ClozePage(NativeClozeState state, bool two, AndroidVisualPalette palette)
+    {
         switch (state.Phase)
         {
-            case NativePhase.Idle:
-            case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeClozeAccess.Loading)
-                });
-                viewport.Add(Body(Localize(NativeClozeText.Loading), palette, secondary: true));
-                break;
+            case NativePhase.Idle or NativePhase.Loading:
+                return ActivityPlain([StudyLoading(NativeClozeAccess.Loading, palette, NativeClozeText.Loading)], []);
+            case NativePhase.Ready when state.Total > 0:
+                return ClozeSentencePage(state, two, palette);
             case NativePhase.Summary:
-                viewport.Add(ClozeSummary(state, palette));
-                break;
-            case NativePhase.Ready:
-                ClozeSentence(viewport, state, palette);
-                break;
-            default:
-                var empty = state.Phase == NativePhase.Empty;
-                viewport.Add(StatusAlert(Localize(state.ErrorKey ?? NativeClozeText.NoSentences),
-                    palette, error: !empty,
-                    automationId: empty ? NativeClozeAccess.Empty : NativeClozeAccess.Error));
-                viewport.Add(Action(Localize(NativeClozeText.GoBack), NativeClozeAccess.EmptyBack,
-                    ExitActivity, !Busy.Value, primary: false));
-                break;
+                return ClozeSummaryPage(state, two, palette);
         }
-
-        var page = new Column
-        {
-            Modifier.FillMaxSize().TestTag("native.cloze.page"),
-            ScreenHeader(Localize(NativeClozeText.Title), palette,
-                back: true, backAutomationId: NativeClozeAccess.Back),
-            viewport,
-        };
-        // Source: the activity-input-bar sits outside activity-content, docked at the bottom.
-        if (state.Phase == NativePhase.Ready)
-        {
-            var bar = new Column(Arrangement.SpacedBy(8))
-            {
-                Modifier.FillMaxWidth()
-                    .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8)
-                    .TestTag(NativeClozeAccess.InputBar),
-            };
-            ClozeInputBar(bar, state, palette);
-            page.Add(bar);
-        }
-        return page;
+        // Nothing to ask, sentences that could not be written, or no owner: only going back is left.
+        var error = Localize(state.ErrorKey ?? NativeClozeText.NoSentences);
+        return ActivityPlain(
+            [state.Phase == NativePhase.Empty ? ActivityTitle(NativeClozeAccess.Empty, error, 22, palette.Text)
+                : MessageBlock(error, NativeMessageKind.Error, palette, NativeClozeAccess.Error, compact: true)],
+            [Action(Localize(NativeClozeText.GoBack), NativeClozeAccess.EmptyBack, ExitActivity, !Busy.Value)]);
     }
 
-    private void ClozeSentence(Column viewport, NativeClozeState state, AndroidVisualPalette palette)
+    /// <summary>What went wrong with saving or sound, over whatever is on screen.</summary>
+    private static List<ComposableNode> ClozeNotices(NativeClozeState state, AndroidVisualPalette palette)
     {
-        // TalkBack reads the blank as a word, never as underscores or the answer.
-        var spoken = state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker,
-            Localize(NativeClozeText.Blank), StringComparison.Ordinal);
-        viewport.Add(Heading(state.DisplaySentence, palette, 28,
-            Modifier.FillMaxWidth().TestTag(NativeClozeAccess.Sentence)
-                .Semantics(semantics => semantics.ContentDescription(spoken))));
-        if (state.Translation.Length > 0)
-            viewport.Add(Body(state.Translation, palette, secondary: true,
-                Modifier.FillMaxWidth().TestTag(NativeClozeAccess.Translation)));
-        if (state.IsGraded)
-            viewport.Add(StatusAlert(state.LastWasCorrect == true
-                    ? Localize(NativeClozeText.Correct)
-                    : string.Format(CultureInfo.CurrentCulture,
-                        Localize(NativeClozeText.AnswerWas), state.CorrectAnswer),
-                palette, error: state.LastWasCorrect != true,
-                automationId: NativeClozeAccess.Feedback, success: state.LastWasCorrect == true));
-        // The probe outcome is a success/info snackbar (shell), never inline.
-        if (MessageBanners(state.Notice, palette, NativeClozeAccess.Notice) is { } banner)
-            viewport.Add(banner);
+        var notices = new List<ComposableNode>();
         if (state.ErrorKey is { } error)
-            viewport.Add(StatusAlert(Localize(error), palette, error: true,
-                automationId: NativeClozeAccess.Error));
+            notices.Add(MessageBlock(Localize(error), NativeMessageKind.Error, palette, NativeClozeAccess.Error, compact: true));
+        if (state.Notice is { } notice)
+            notices.Add(MessageBlock(notice.Format(Localize), notice.Kind, palette, NativeClozeAccess.Notice, compact: true));
+        return notices;
     }
 
-    private void ClozeInputBar(Column bar, NativeClozeState state, AndroidVisualPalette palette)
+    // ---- A sentence ---------------------------------------------------------------------------
+
+    private ActivityPage ClozeSentencePage(NativeClozeState state, bool two, AndroidVisualPalette palette)
     {
-        var choices = state.InputMode == NativeClozeInputMode.MultipleChoice;
-        if (choices && !state.Options.IsDefaultOrEmpty)
+        var typed = state.Answered?.Typed ?? state.InputMode == NativeClozeInputMode.Text;
+        var verdict = state.Answered is { } answered ? ClozeWords.Verdict(answered) : null;
+        var buttons = ClozeButtons(state, palette);
+        List<ComposableNode> Top(bool tight)
         {
-            var columns = WindowWidthDp > 768 ? 5 : 2;
-            for (var start = 0; start < state.Options.Length; start += columns)
+            List<ComposableNode> top = [.. ClozeNotices(state, palette),
+                RoundProgress(NativeClozeAccess.Progress, state.Marks, ClozeWords.Progress(state.Index + 1, state.Total), tight, palette)];
+            if (verdict is null)
             {
-                var row = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-                {
-                    Modifier.FillMaxWidth(),
-                };
-                for (var index = start; index < start + columns; index++)
-                    row.Add(index < state.Options.Length
-                        ? ClozeChoice(state, palette, state.Options[index], index)
-                        : new Box { Modifier.Weight(1f) });
-                bar.Add(row);
+                if (!tight)
+                    top.Add(ActivityTitle(NativeClozeAccess.Instruction, ClozeWords.Question(typed), two ? 26 : 21, palette.Text));
+            }
+            // A typed miss says it with the rows; the sentence takes the room.
+            else if (verdict.IsRight || !typed)
+                top.Add(ActivityTitle(NativeClozeAccess.Feedback, verdict.Title, two ? 28 : 22, verdict.IsRight ? palette.Success : palette.Text));
+            return top;
+        }
+        if (two)
+        {
+            // Over the keyboard of a phone on its side there is room for two lines, as in the quiz.
+            var flat = state.Types && NativeAdaptiveLayout.ActivityIsShort(WindowHeightDp, WindowFontScale);
+            return new(_ => new(Top(flat), ClozeAbout(state, two, flat, palette), ClozeExplained(state, verdict, two, flat, palette)),
+                room => new([], !typed ? ClozeChoices(state, verdict, room, two, palette)
+                    : flat ? FlatAnswer(NativeClozeAccess.Answer, ClozeMissed(state), room, buttons, oneButton: state.MustRetype, dp => ClozeLine(state, dp, palette), palette)
+                    : ClozeTyped(state, room, two, palette), []), flat ? [] : buttons, Flat: flat);
+        }
+        return new(room =>
+        {
+            // Over the keyboard the sentence, the rows, the line and Check all have to stay in view.
+            var tight = state.Types && room.Height < ShortActivity * WindowFontScale;
+            return new([.. Top(tight), .. ClozeAbout(state, two, tight, palette)],
+                typed ? ClozeTyped(state, room, two, palette) : ClozeChoices(state, verdict, room, two, palette), ClozeExplained(state, verdict, two, tight, palette));
+        }, null, buttons);
+    }
+
+    private List<ComposableNode> ClozeAbout(NativeClozeState state, bool two, bool tight, AndroidVisualPalette palette)
+    {
+        // Short of room the question grows less than the learner's text size, so the answer stays in view.
+        double Size(double sp) => tight ? Math.Min(ActivityDp(sp), sp * 1.3) : ActivityDp(sp);
+        // Missed, over the keyboard, the rows say the word: what the sentence means is enough beside them.
+        List<ComposableNode> lines = tight && state.MustRetype && state.Translation.Length > 0 ? []
+            : [ClozeSentence(state, Size(tight ? 24 : two ? 32 : 28), palette)];
+        var means = state.Translation.Length > 0
+            ? ActivityFixed(NativeClozeAccess.Translation, state.Translation, Size(ActivityLabelSize), palette.SecondaryText) : null;
+        var hear = !state.IsGraded || tight ? null
+            : HearButton(NativeClozeAccess.Hear, ClozeWords.Answers.Format("DailyReview_Hear", state.DisplaySentence), state.Sound == NativeClozeSound.Loading,
+                state.Sound == NativeClozeSound.Playing, enabled: true, () => ClozeCommand((presenter, token) => presenter.HearAsync(token)), palette);
+        // In one column the height is the answer's, so the button stands beside what the sentence means, as in the quiz.
+        if (means is not null && hear is not null && !two && !ActivityStacks)
+            lines.Add(new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth().TestTag(NativeClozeAccess.Translation + ".row"), new Box { Modifier.Weight(1f), means }, hear,
+            });
+        else
+            lines.AddRange(new ComposableNode?[] { means, hear }.OfType<ComposableNode>());
+        return lines;
+    }
+
+    /// <summary>
+    /// The sentence with its blank, which holds what is typed so far; once answered, with the right word in it.
+    /// The blank is as wide for every word, so it does not tell how long the word is. One element to TalkBack.
+    /// </summary>
+    private ComposableNode ClozeSentence(NativeClozeState state, double dp, AndroidVisualPalette palette)
+    {
+        const string id = NativeClozeAccess.Sentence;
+        var filled = state.Answered?.Sentence.Word;
+        var spoken = filled is null ? state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker, Localize(NativeClozeText.Blank), StringComparison.Ordinal)
+            : state.DisplaySentence;
+        var flow = new FlowRow { Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(spoken) };
+        var word = new List<ComposableNode>();
+        var at = 0;
+        for (var i = 0; i < state.Around.Length; i++)
+        {
+            if (i > 0)
+                word.Add(filled is not null ? Part(filled, palette.Success, FontWeight.Bold) : ClozeBlank($"{id}.{at++}", state, dp, palette));
+            var parts = state.Around[i].Split(' ');
+            for (var part = 0; part < parts.Length; part++)
+            {
+                if (part > 0)
+                    EndWord();
+                if (parts[part].Length > 0)
+                    word.Add(Part(parts[part], palette.Text, FontWeight.SemiBold));
             }
         }
+        EndWord();
+        return flow;
 
-        var actions = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+        // On one baseline: a full stop after a Korean word comes from another font, with a line of another height.
+        Text Part(string value, Color color, FontWeight weight)
         {
-            Modifier.FillMaxWidth(),
-        };
-        if (!choices)
-        {
-            var label = Localize(NativeClozeText.TypeMissingWord);
-            actions.Add(new OutlinedTextField(ClozeAnswer, enabled: !state.IsGraded, singleLine: true)
-            {
-                Modifier = Modifier.Weight(1f).TestTag(NativeClozeAccess.Answer)
-                    .Semantics(semantics => semantics.ContentDescription(label)),
-                Placeholder = new Text(label),
-                KeyboardActions = KeyboardActionsHelper.Create(onDone: SubmitCloze),
-            });
+            var text = ActivityFixed($"{id}.{at++}", value, dp, color, weight);
+            text.Modifier = text.Modifier!.AlignByBaseline();
+            return text;
         }
-        var toggleLabel = Localize(choices ? NativeClozeText.Type : NativeClozeText.Choices);
-        var toggle = new OutlinedButton(
-            onClick: () => ClozeCommand((presenter, token) => presenter.ToggleModeAsync(token)),
-            enabled: true)
-        {
-            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(NativeClozeAccess.ModeToggle)
-                .Semantics(semantics => semantics.ContentDescription(toggleLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-        };
-        toggle.Add(new Text(toggleLabel));
-        actions.Add(toggle);
-        var goLabel = Localize(NativeClozeText.Go);
-        var go = new AndroidX.Compose.Button(onClick: SubmitCloze, enabled: !state.IsGraded)
-        {
-            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(NativeClozeAccess.Submit)
-                .Semantics(semantics => semantics.ContentDescription(goLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-        };
-        go.Add(new Text(goLabel));
-        actions.Add(go);
-        bar.Add(actions);
 
-        bar.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+        void EndWord()
         {
-            Modifier.FillMaxWidth(),
-            ClozeChevron(Icons.AutoMirrored.Default.KeyboardArrowLeft, NativeClozeText.Previous,
-                NativeClozeAccess.Previous, state.CanGoPrevious, palette,
-                (presenter, token) => presenter.PreviousAsync(token)),
-            new Text(string.Format(CultureInfo.CurrentCulture, "{0} / {1}", state.Index + 1, state.Total))
-            {
-                Modifier = Modifier.Weight(1f).TestTag(NativeClozeAccess.Position),
-                Color = palette.SecondaryText,
-                FontSize = new Sp(14),
-                Align = TextAlign.Center,
-            },
-            ClozeChevron(Icons.AutoMirrored.Default.KeyboardArrowRight, NativeClozeText.Next,
-                NativeClozeAccess.Next, true, palette,
-                (presenter, token) => presenter.NextAsync(token)),
+            if (word.Count == 0)
+                return;
+            // Not a row, where a word longer than the line would leave no room for what follows it.
+            var whole = new FlowRow { Modifier.AlignByBaseline().Padding(end: (int)(dp * 0.28), bottom: 4) };
+            foreach (var part in word)
+                whole.Add(part);
+            flow.Add(whole);
+            word.Clear();
+        }
+    }
+
+    /// <summary>Only this follows the text, so a letter does not draw the rest of the sentence again.</summary>
+    private ComposableNode ClozeBlank(string id, NativeClozeState state, double dp, AndroidVisualPalette palette)
+    {
+        var rule = 2 * WindowDensity;
+        // One of the sentence's own letters, not to be seen, gives the empty blank the height of a typed one: its line stays where it is.
+        var letter = state.Around.SelectMany(part => part).FirstOrDefault(char.IsLetter);
+        return new Composed(_ =>
+        {
+            var typed = state.Types ? (ClozeAnswer.Value.Text ?? string.Empty).Trim() : string.Empty;
+            var blank = typed.Length > 0 ? ActivityFixed(id, typed, dp, palette.Primary, FontWeight.SemiBold)
+                : ActivityFixed(id, letter == default ? " " : letter.ToString(), dp, Color.Transparent, FontWeight.SemiBold);
+            blank.Modifier = Modifier.TestTag(id).AlignByBaseline().WidthIn(min: (float)(dp * 3.4))
+                .DrawBehind(scope => scope.DrawRect(palette.Primary, new Offset(0, scope.Size.Height - rule), new AndroidX.Compose.Size(scope.Size.Width, rule)));
+            return blank;
         });
     }
 
-    private ComposableNode ClozeChevron(AndroidX.Compose.UI.Graphics.Vector.ImageVector icon, string labelKey, string tag, bool enabled,
-        AndroidVisualPalette palette, Func<NativeClozePresenter, CancellationToken, Task<NativeClozeState>> command)
+    // ---- The answer ---------------------------------------------------------------------------
+
+    private static MissedAnswer? ClozeMissed(NativeClozeState state) => state.Answered is { IsRight: false, Typed: true } missed
+        ? new(missed.Answer, missed.Sentence.Word, AnswerComparison.Of(missed.Answer, missed.Sentence.Word)) : null;
+
+    private List<ComposableNode> ClozeTyped(NativeClozeState state, ActivityRoom room, bool two, AndroidVisualPalette palette)
     {
-        var label = Localize(labelKey);
-        var button = new OutlinedButton(onClick: () => ClozeCommand(command), enabled: enabled)
-        {
-            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(tag)
-                .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-        };
-        // An Icon without a Tint drew nothing here (the arrows were missing); set it as Translation does.
-        button.Add(new Icon(icon, label)
-        {
-            Modifier = Modifier.Size(20), Tint = enabled ? palette.Text : palette.SecondaryText,
-        });
-        return button;
+        const string id = NativeClozeAccess.Answer;
+        ComposableNode Line(double dp, double width) => ClozeLine(state, Math.Min(dp, width / SyllablesOnALine), palette);
+        var wanted = two ? 76 : room.Width >= NativeAdaptiveLayout.ActivityColumnWidth - 2 * AndroidVisualTheme.PagePadding ? 104 : 58;
+        if (state.Answered is not { } answered)
+            return [Line(ActivityDp(56), room.Width)];
+        if (ClozeMissed(state) is { } missed)
+            return MissedAnswerRows(id, missed, room, wanted, two, state.MustRetype ? Line : null, palette);
+        return [SquaresOrLine(id, [.. AnswerComparison.Cells(answered.Answer).Select(cell => new AnswerCell(cell, true))], AnswerComparison.InSquares(answered.Answer),
+            wanted * 1.2 * WindowFontScale, room.Width, SquareTone.Right, ClozeWords.Answers.Format("DailyReview_YouWroteSpoken", answered.Answer), palette)];
     }
 
-    private ComposableNode ClozeChoice(NativeClozeState state, AndroidVisualPalette palette,
-        string option, int index)
+    /// <summary>TalkBack goes to the line when it appears, so for a missed answer it first says what was wrong.</summary>
+    private ComposableNode ClozeLine(NativeClozeState state, double dp, AndroidVisualPalette palette)
     {
-        var correct = state.IsGraded && option == state.CorrectAnswer;
-        var wrong = state.IsGraded && !correct && option == state.SelectedOption;
-        var selected = option == state.SelectedOption;
-        var border = correct ? palette.Success : wrong ? palette.Danger
-            : selected ? palette.Primary : palette.Border;
-        var modifier = Modifier.Weight(1f).HeightIn(min: AndroidVisualTheme.ControlHeight)
-            .Border(1, border, AndroidVisualTheme.ControlRadius)
-            .TestTag($"{NativeClozeAccess.Choice}.{index}");
-        modifier = state.IsGraded
-            ? modifier.Semantics(semantics =>
-            {
-                semantics.ContentDescription(option);
-                semantics.Selected(selected);
-            })
-            : modifier.Clickable(() => ClozeCommand(
-                    (presenter, token) => presenter.ChooseAsync(option, token)))
-                .Semantics(semantics =>
+        var again = state.MustRetype;
+        var label = !again || state.Answered is not { } missed ? ClozeWords.Question(typed: true)
+            : JoinSaid(" ", ClozeWords.Answers.Format("DailyReview_YouWroteSpoken", missed.Answer), ClozeWords.Answers.Format("DailyReview_CorrectAnswerSpoken", missed.Sentence.Word),
+                ClozeWords.Difference(missed), ClozeWords["VocabQuiz_TypeToGoOn"]);
+        return TypingLine(NativeClozeAccess.Answer, label, $"{state.Generation}", again ? ClozeRetype : ClozeAnswer, wraps: false, again, state.Types, dp,
+            () => { }, SubmitCloze, palette);
+    }
+
+    private List<ComposableNode> ClozeChoices(NativeClozeState state, VocabQuizVerdict? verdict, ActivityRoom room, bool two, AndroidVisualPalette palette)
+    {
+        var options = state.Options.IsDefault ? [] : state.Options;
+        var height = ChoiceHeight(room, options.Length, state.IsGraded, two);
+        return ChoiceList(NativeClozeAccess.Choice + "s", [.. options.Select((option, index) =>
+        {
+            var right = option == state.Answered?.Sentence.Word;
+            var chosen = option == state.Answered?.Answer;
+            return ListedChoice($"{NativeClozeAccess.Choice}.{index}", option, null, right, chosen && !right, state.IsGraded, hidden: false, chosen, option,
+                chosen ? verdict?.Title : null, enabled: !state.IsGraded, two, height, () => ClozeCommand((presenter, token) => presenter.ChooseAsync(option, token)), palette);
+        })], state.IsGraded);
+    }
+
+    private List<ComposableNode> ClozeExplained(NativeClozeState state, VocabQuizVerdict? verdict, bool two, bool tight, AndroidVisualPalette palette)
+    {
+        const string id = NativeClozeAccess.Feedback;
+        if (verdict is null || state.Answered is not { } answered)
+            return [];
+        if (verdict is { Caption: { } caption, Detail: { } detail })
+            return [ActivitySmall(id + ".caption", caption, palette), ActivityWords(id + ".detail", detail, two ? 22 : 19, palette.Text, FontWeight.SemiBold)];
+        var lines = new List<ComposableNode>();
+        if (ClozeWords.Difference(answered) is { } difference && !(tight && state.IsWrongAgain))
+            lines.Add(ActivitySized(id, difference, two ? tight ? 17 : 20 : 18, palette.Text, FontWeight.SemiBold));
+        if (state.MustRetype && (!tight || state.IsWrongAgain))
+            lines.Add(TypeToGoOn(id + ".go-on", state.IsWrongAgain, palette));
+        return lines;
+    }
+
+    private List<ComposableNode> ClozeButtons(NativeClozeState state, AndroidVisualPalette palette)
+    {
+        // Check follows the field on its own, so the other letters redraw nothing.
+        ComposableNode Check() => new Composed(_ => Action(ClozeWords["DailyReview_Check"], NativeClozeAccess.Submit, SubmitCloze,
+            !string.IsNullOrWhiteSpace((state.MustRetype ? ClozeRetype : ClozeAnswer).Value.Text)));
+        if (state.MustRetype)
+            return [Check()];
+        if (state.IsGraded)
+            return [FillingNext(NativeClozeAccess.Next, ClozeWords["DailyReview_Next"], state.FeedbackStartedAt, state.AutoAdvanceDurationMs, NextCloze, true, WindowDensity, palette)];
+        return state.InputMode == NativeClozeInputMode.Text
+            ? ActivityPair(ClozeScreen, Action(ClozeWords["Cloze_ShowChoices"], NativeClozeAccess.ShowChoices, ToggleClozeMode, true, primary: false), Check())
+            : [Action(ClozeWords["Cloze_TypeInstead"], NativeClozeAccess.TypeInstead, ToggleClozeMode, true, primary: false)];
+    }
+
+    // ---- The end of the round -----------------------------------------------------------------
+
+    private ActivityPage ClozeSummaryPage(NativeClozeState state, bool two, AndroidVisualPalette palette)
+    {
+        const string id = NativeClozeAccess.Summary;
+        var said = ClozeWords.Summary(state.Results);
+        List<ComposableNode> message = [ActivityMessage(id, said.Title, two, palette)];
+        if (said.Body is { } body)
+            message.Add(ActivityUnder(id + ".again", body, two, palette));
+        var rows = new List<ComposableNode>();
+        if (!said.Missed.IsEmpty)
+            rows.Add(ActivitySmall(id + ".missed.title", ClozeWords["Cloze_ReadAgain"], palette));
+        for (var i = 0; i < said.Missed.Length; i++)
+        {
+            var (row, missed) = ($"{id}.missed.{i}", said.Missed[i]);
+            rows.AddRange(
+            [
+                new Column(Arrangement.SpacedBy(2))
                 {
-                    semantics.ContentDescription(option);
-                    semantics.Role(SemanticsRole.Button);
-                    semantics.Selected(selected);
-                });
-        var surface = new Surface
-        {
-            Modifier = modifier,
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = correct ? palette.Success : wrong ? palette.Danger : palette.Background,
-        };
-        surface.Add(new Box
-        {
-            Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight),
-            new Text(option)
-            {
-                Modifier = Modifier.Align(Alignment.Center).FillMaxWidth().Padding(8),
-                Color = correct || wrong ? palette.OnPrimary : palette.Text,
-                FontSize = new Sp(16),
-                Align = TextAlign.Center,
-            },
-        });
-        return surface;
-    }
-
-    private ComposableNode ClozeSummary(NativeClozeState state, AndroidVisualPalette palette)
-    {
-        ComposableNode Stat(string value, string key, Color color, string tag)
-        {
-            var label = $"{Localize(key)} {value}";
-            return new Column(Arrangement.SpacedBy(2))
-            {
-                Modifier.TestTag(tag).Semantics(semantics => semantics.ContentDescription(label)),
-                new Text(value) { Color = color, FontSize = new Sp(28), FontWeight = FontWeight.SemiBold },
-                Body(Localize(key), palette, secondary: true),
-            };
+                    Modifier.FillMaxWidth().TestTag(row).ClearAndSetSemantics(JoinSaid(" ", missed.Sentence, missed.Translation, missed.Answered)),
+                    ActivityWords(row + ".sentence", missed.Sentence, 20, palette.Text, FontWeight.SemiBold),
+                    ActivitySmall(row + ".translation", missed.Translation, palette),
+                    ActivitySized(row + ".answered", missed.Answered, ActivityLabelSize, palette.Danger),
+                },
+                new HorizontalDivider { Color = palette.Border },
+            ]);
         }
-        return Card(palette, NativeClozeAccess.Summary,
-            Heading(Localize(NativeClozeText.SessionComplete), palette, 24,
-                Modifier.Semantics(semantics => semantics.Heading())),
-            new Row(Arrangement.SpacedBy(32))
-            {
-                Stat(state.SessionCorrect.ToString(CultureInfo.CurrentCulture),
-                    NativeClozeText.CorrectCount, palette.Success, NativeClozeAccess.SummaryCorrect),
-                Stat(state.SessionIncorrect.ToString(CultureInfo.CurrentCulture),
-                    NativeClozeText.IncorrectCount, palette.Danger, NativeClozeAccess.SummaryIncorrect),
-                Stat(string.Format(CultureInfo.CurrentCulture, "{0}%", state.AccuracyPercent),
-                    NativeClozeText.Accuracy, palette.Primary, NativeClozeAccess.SummaryAccuracy),
-            },
-            Action(Localize(NativeClozeText.ContinuePractice), NativeClozeAccess.ContinuePractice,
-                () => ClozeCommand((presenter, token) => presenter.ContinuePracticeAsync(token)),
-                !Busy.Value),
-            Action(Localize(NativeClozeText.Done), NativeClozeAccess.Done, ExitActivity,
-                !Busy.Value, primary: false));
+        if (!said.Right.IsEmpty)
+            rows.AddRange(
+            [
+                ActivitySized(id + ".right.title", ClozeWords.RightCount(said.Right.Length), ActivityLabelSize, palette.Text, FontWeight.SemiBold),
+                ActivityWords(id + ".right.words", string.Join(", ", said.Right), ActivityLabelSize, palette.Text),
+            ]);
+        return new(_ => new(ActivityChapterLabel(NativeClozeAccess.Title, said.Label, palette), message, []), _ => new(ClozeNotices(state, palette), rows, []),
+            ActivityPair(ClozeScreen, Action(ClozeWords["Cloze_Finish"], NativeClozeAccess.Done, ExitActivity, !Busy.Value, primary: false),
+                Action(ClozeWords.More(NativeClozePresenter.SentenceCount), NativeClozeAccess.ContinuePractice,
+                    () => ClozeCommand((presenter, token) => presenter.ContinuePracticeAsync(token)), !Busy.Value)), Chapter: true);
     }
 }

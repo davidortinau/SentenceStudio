@@ -1147,9 +1147,9 @@ internal sealed partial class AndroidSliceShell
         return text;
     }
 
-    private ComposableNode StudyLoading(string tag, AndroidVisualPalette palette)
+    private ComposableNode StudyLoading(string tag, AndroidVisualPalette palette, string textKey = "Common_Loading")
     {
-        var label = Localize("Common_Loading");
+        var label = Localize(textKey);
         return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth().Padding(vertical: 8).TestTag(tag)

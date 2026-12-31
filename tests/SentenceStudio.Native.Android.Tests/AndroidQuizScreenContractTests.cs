@@ -95,9 +95,12 @@ public sealed class AndroidQuizScreenContractTests
 
     // Animations turned off in the system replace the filling button with a still one.
     [Fact]
-    public void NextFillsOnlyWithMotion() =>
-        Assert.Matches(@"!global::Android\.Animation\.ValueAnimator\.AreAnimatorsEnabled\(\)\)\s+return QuizButton\(title, id, NextQuestion\);",
-            Source("AndroidSliceShell.Quiz.Compose.cs"));
+    public void NextFillsOnlyWithMotion()
+    {
+        Assert.Matches(@"!global::Android\.Animation\.ValueAnimator\.AreAnimatorsEnabled\(\)\)\s+return Action\(title, id, next, enabled\);",
+            Source("AndroidSliceShell.RoundParts.Compose.cs"));
+        Assert.Contains("state.WaitsForNext ? null : state.FeedbackStartedAt", Source("AndroidSliceShell.Quiz.Compose.cs"));
+    }
 
     [Fact]
     public void AChoiceIsMarkedWhileItIsChecked_WithoutScoringItEarly()

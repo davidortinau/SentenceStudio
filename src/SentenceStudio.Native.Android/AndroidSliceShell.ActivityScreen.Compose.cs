@@ -264,11 +264,20 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The message: large, and smaller for a longer one, so it does not push the button out.</summary>
     private ComposableNode ActivityMessage(string key, string value, bool two, AndroidVisualPalette palette)
     {
-        // Android breaks a line inside a Korean word; at this size its words stay whole.
-        var whole = string.Concat(value.Select((letter, i) => i > 0 && !char.IsWhiteSpace(letter) && !char.IsWhiteSpace(value[i - 1])
-            ? "\u2060" + letter : letter.ToString()));
-        var text = ActivitySized(key, whole, two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
+        var text = ActivitySized(key, WholeWords(value), two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
         text.Modifier = Modifier.TestTag(key).ClearAndSetSemantics(semantics => semantics.Heading().ContentDescription(value));
+        return text;
+    }
+
+    /// <summary>Android breaks a line inside a Korean word; joined, its words stay whole. The text then needs a spoken name of its own.</summary>
+    private static string WholeWords(string value) => string.Concat(value.Select((letter, i) =>
+        i > 0 && !char.IsWhiteSpace(letter) && !char.IsWhiteSpace(value[i - 1]) ? "\u2060" + letter : letter.ToString()));
+
+    /// <summary>Text in the language that is learned, with its words whole.</summary>
+    private Text ActivityWords(string key, string value, double sp, Color color, FontWeight? weight = null)
+    {
+        var text = ActivitySized(key, WholeWords(value), sp, color, weight);
+        text.Modifier = Modifier.TestTag(key).ClearAndSetSemantics(value);
         return text;
     }
 
