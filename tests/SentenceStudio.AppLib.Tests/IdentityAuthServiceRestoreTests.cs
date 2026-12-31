@@ -84,6 +84,63 @@ public class IdentityAuthServiceRestoreTests
     }
 
     [Fact]
+    public async Task An_expired_session_whose_renewal_gets_no_answer_stays_signed_in_offline_for_its_learner()
+    {
+        var (sut, storage, _, handler, _) = Build(storedOwner: Owner, activeOwner: Owner, offline: true, expired: true);
+
+        var result = await sut.SignInAsync();
+
+        result.Should().NotBeNull("the learner's data is on the device; Sign In would need the same network");
+        handler.RefreshCount.Should().Be(1);
+        sut.IsSignedIn.Should().BeTrue();
+        (await storage.GetAsync("auth_refresh")).Should().Be("R1");
+        (await sut.GetAccessTokenAsync([])).Should().BeNull("no server call is sent an expired token");
+
+        handler.Offline = false;
+        var renewed = await sut.SignInAsync();
+
+        renewed!.AccessToken.Should().Be(handler.IssuedToken);
+        sut.IsSignedIn.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task An_offline_session_ends_when_the_server_refuses_its_renewal()
+    {
+        var (sut, _, _, handler, _) = Build(storedOwner: Owner, activeOwner: Owner, offline: true, expired: true);
+        (await sut.SignInAsync()).Should().NotBeNull();
+
+        handler.Offline = false;
+        handler.Refuse = true;
+        var refused = await sut.SignInAsync();
+
+        refused.Should().BeNull();
+        sut.IsSignedIn.Should().BeFalse("a refused renewal goes to Sign In");
+    }
+
+    [Fact]
+    public async Task An_expired_session_whose_renewal_the_server_refuses_is_not_kept()
+    {
+        var (sut, _, _, handler, _) = Build(storedOwner: Owner, activeOwner: Owner, expired: true);
+        handler.Refuse = true;
+
+        var result = await sut.SignInAsync();
+
+        result.Should().BeNull();
+        sut.IsSignedIn.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task An_expired_session_for_another_learner_is_not_kept_offline()
+    {
+        var (sut, _, _, _, _) = Build(storedOwner: Owner, activeOwner: OtherOwner, offline: true, expired: true);
+
+        var result = await sut.SignInAsync();
+
+        result.Should().BeNull();
+        sut.IsSignedIn.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Two_restores_at_once_refresh_once()
     {
         var (sut, _, preferences, handler, _) = Build(storedOwner: Owner, activeOwner: null);
@@ -96,18 +153,20 @@ public class IdentityAuthServiceRestoreTests
     }
 
     private static (IdentityAuthService Sut, MemorySecureStorage Storage, MemoryPreferences Preferences,
-        RefreshHandler Handler, Mock<RecordingSync> Sync) Build(string storedOwner, string? activeOwner, bool offline = false)
+        RefreshHandler Handler, Mock<RecordingSync> Sync) Build(string storedOwner, string? activeOwner, bool offline = false,
+        bool expired = false)
     {
+        var storedExpires = expired ? DateTime.UtcNow.AddMinutes(-10) : DateTime.UtcNow.AddHours(1);
         var storage = new MemorySecureStorage();
-        storage.SetAsync("auth_jwt", Jwt(storedOwner, "stored")).Wait();
+        storage.SetAsync("auth_jwt", Jwt(storedOwner, "stored", storedExpires)).Wait();
         storage.SetAsync("auth_refresh", "R1").Wait();
-        storage.SetAsync("auth_expires", DateTimeOffset.UtcNow.AddHours(1).ToString("O")).Wait();
+        storage.SetAsync("auth_expires", new DateTimeOffset(storedExpires).ToString("O")).Wait();
 
         var preferences = new MemoryPreferences();
         if (activeOwner is not null)
             preferences.Set(ActiveProfile.PreferenceKey, activeOwner);
 
-        var handler = new RefreshHandler(Jwt(storedOwner, "issued"), storedOwner, offline);
+        var handler = new RefreshHandler(Jwt(storedOwner, "issued"), storedOwner) { Offline = offline };
         var factory = new Mock<IHttpClientFactory>();
         factory.Setup(f => f.CreateClient(It.IsAny<string>()))
             .Returns(() => new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("https://localhost:5001") });
@@ -118,11 +177,12 @@ public class IdentityAuthServiceRestoreTests
         return (sut, storage, preferences, handler, sync);
     }
 
-    private static string Jwt(string owner, string label) =>
+    private static string Jwt(string owner, string label, DateTime? expires = null) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             issuer: "test",
             claims: [new Claim(AuthClaimTypes.UserProfileId, owner), new Claim("label", label)],
-            expires: DateTime.UtcNow.AddHours(1)));
+            notBefore: (expires ?? DateTime.UtcNow).AddHours(-2),
+            expires: expires ?? DateTime.UtcNow.AddHours(1)));
 
     /// <summary>A sync service whose trigger the test can wait for.</summary>
     public class RecordingSync : ISyncService
@@ -140,8 +200,10 @@ public class IdentityAuthServiceRestoreTests
         public Task WaitForTriggerAsync() => _triggered.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private sealed class RefreshHandler(string issuedToken, string owner, bool offline) : HttpMessageHandler
+    private sealed class RefreshHandler(string issuedToken, string owner) : HttpMessageHandler
     {
+        public bool Offline { get; set; }
+        public bool Refuse { get; set; }
         private int _refreshCount;
         public string IssuedToken => issuedToken;
         public int RefreshCount => Volatile.Read(ref _refreshCount);
@@ -152,8 +214,10 @@ public class IdentityAuthServiceRestoreTests
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             Interlocked.Increment(ref _refreshCount);
             await Task.Delay(50, cancellationToken);
-            if (offline)
+            if (Offline)
                 throw new HttpRequestException("No network.");
+            if (Refuse)
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
             var json = JsonSerializer.Serialize(new
             {
                 token = issuedToken,

@@ -22,6 +22,13 @@ public interface IAuthService
     Task<bool> ChangePasswordAsync(string currentPassword, string newPassword);
     Task<string?> GetAccessTokenAsync(string[] scopes);
     bool IsSignedIn { get; }
+
+    /// <summary>
+    /// The learner of a session kept offline: the start-up renewal got no answer from the server,
+    /// so the saved, expired token's owner stays signed in on this device until a renewal
+    /// succeeds or the server refuses it. Null when the session is not offline.
+    /// </summary>
+    string? OfflineSessionOwner => null;
     string? UserName { get; }
 
     /// <summary>

@@ -12,7 +12,13 @@ public static class JwtOwnerClaim
     /// The owner of an unexpired token that names exactly one profile, else null. The token is
     /// not validated here; the server validates it on every request.
     /// </summary>
-    public static string? Parse(string? jwt)
+    public static string? Parse(string? jwt) => Parse(jwt, allowExpired: false);
+
+    /// <summary>
+    /// As <see cref="Parse(string?)"/>; with <paramref name="allowExpired"/> an expired token's
+    /// owner too, for the offline session that keeps the owner of a token it could not renew.
+    /// </summary>
+    public static string? Parse(string? jwt, bool allowExpired)
     {
         if (string.IsNullOrWhiteSpace(jwt))
             return null;
@@ -22,7 +28,7 @@ public static class JwtOwnerClaim
             var owners = token.Claims
                 .Where(claim => claim.Type == AuthClaimTypes.UserProfileId)
                 .ToArray();
-            return token.ValidTo > DateTime.UtcNow && owners.Length == 1
+            return (allowExpired || token.ValidTo > DateTime.UtcNow) && owners.Length == 1
                 && !string.IsNullOrWhiteSpace(owners[0].Value)
                 ? owners[0].Value : null;
         }

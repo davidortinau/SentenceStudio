@@ -236,6 +236,51 @@ public sealed class NativeAuthReadinessBootstrapTests
     }
 
     [Fact]
+    public async Task ExpiredSessionRenewalWithoutAnAnswer_OpensAsTheSavedOwner()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(
+                NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        fixture.Restart();
+        await fixture.SecureStorage.SetAsync(
+            AuthTokenStore.ExpiresKey,
+            DateTimeOffset.UtcNow.AddMinutes(-10).ToString("O"));
+        fixture.SetAuthOffline(true);
+
+        var restored = await fixture.Auth.RestoreAsync();
+
+        Assert.Equal(NativePhase.Ready, restored.Phase);
+        Assert.Equal(NativeDestination.Dashboard, restored.Destination);
+        Assert.Equal(NativeSliceFixture.UserA, restored.UserId);
+        Assert.True(fixture.UserScope.TryGetUserProfileId(out var owner));
+        Assert.Equal(NativeSliceFixture.UserA, owner);
+        Assert.NotNull(await fixture.SecureStorage.GetAsync(AuthTokenStore.RefreshKey));
+    }
+
+    [Fact]
+    public async Task ExpiredSessionRenewalTheServerRefuses_GoesToSignIn()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        Assert.Equal(NativePhase.Ready,
+            (await fixture.Auth.SignInAsync(
+                NativeSliceFixture.EmailA, "fixture-password")).Phase);
+        fixture.Restart();
+        await fixture.SecureStorage.SetAsync(
+            AuthTokenStore.ExpiresKey,
+            DateTimeOffset.UtcNow.AddMinutes(-10).ToString("O"));
+        fixture.SetAuthStatus(HttpStatusCode.Unauthorized);
+
+        var restored = await fixture.Auth.RestoreAsync();
+
+        Assert.Equal(NativeDestination.SignIn, restored.Destination);
+        Assert.Null(restored.UserId);
+        Assert.False(fixture.UserScope.TryGetUserProfileId(out _));
+    }
+
+    [Fact]
     public async Task OwnerlessOfflineRestore_RetryStaysPendingInsteadOfInvalidCredentials()
     {
         using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
@@ -244,6 +289,8 @@ public sealed class NativeAuthReadinessBootstrapTests
             (await fixture.Auth.SignInAsync(
                 NativeSliceFixture.EmailA, "fixture-password")).Phase);
         fixture.Restart();
+        // Without a saved owner the kept session has nobody to open for (issue 916).
+        fixture.LoseOwner();
         await fixture.SecureStorage.SetAsync(
             AuthTokenStore.ExpiresKey,
             DateTimeOffset.UtcNow.AddMinutes(-10).ToString("O"));
