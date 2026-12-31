@@ -132,7 +132,7 @@ internal sealed partial class AndroidSliceShell
     private ActivityPage WritingLinePage(NativeWritingState state, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
     {
         var asked = WritingWords.Sentence.Format("DailyReview_YourSentence", LanguageName(state.TargetLanguage));
-        var buttons = FollowingButtons(() => WritingButtons(state with { Draft = _writingLine.Text }));
+        var buttons = FollowingButtons(() => WritingButtons(state with { Draft = _writingLine.Text }, alone: false));
         Text Title(bool tight) => ActivityTitle(NativeWritingAccess.ChooseVocab, WritingWords[tight ? "Writing_AskShort" : "Writing_Ask"], two ? tight ? 21 : 26 : tight ? 19 : 21, palette.Text);
         List<ComposableNode> Top(bool tight) => [.. notices, WritingProgress(state, tight, palette)];
         ComposableNode Line(double dp) => TypingLine(NativeWritingAccess.Input, asked, $"{state.Number}", _writingLine.Field, wraps: true, again: false,
@@ -158,7 +158,7 @@ internal sealed partial class AndroidSliceShell
                 : [new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), new Box { Modifier.Weight(1f), Title(tight) }, other }, Words()];
             return new([.. Top(tight), .. about],
                 [LabelledLine(NativeWritingAccess.Input, asked, Line(SentenceDp(28)), bare: tight, palette), .. meaning], []);
-        }, null, buttons, Flat: true);
+        }, null, buttons, Flat: true, Main: FollowingButtons(() => WritingButtons(state with { Draft = _writingLine.Text }, alone: true)));
     }
 
     /// <summary>What the sentence says in the other language, under it until it is changed.</summary>
@@ -169,11 +169,12 @@ internal sealed partial class AndroidSliceShell
             ActivitySized(NativeWritingAccess.Meaning, meaning.Text, two ? 22 : 19, palette.Text, FontWeight.SemiBold),
         ];
 
-    private List<ComposableNode> WritingButtons(NativeWritingState state)
+    /// <param name="alone">There is room for the main one only.</param>
+    private List<ComposableNode> WritingButtons(NativeWritingState state, bool alone)
     {
         var check = state.IsGrading ? BusyAction(NativeWritingAccess.Grade, WritingWords["DailyReview_Grading"])
             : Action(WritingWords["DailyReview_Check"], NativeWritingAccess.Grade, GradeWriting, state.CanGrade);
-        if (state.Meaning is not null || state.IsGrading)
+        if (alone || state.Meaning is not null || state.IsGrading)
             return [check];
         // With nothing written there is nothing to see in the other language, and after three sentences there is a finish to go to.
         if (state.CanEndSession && string.IsNullOrWhiteSpace(state.Draft))

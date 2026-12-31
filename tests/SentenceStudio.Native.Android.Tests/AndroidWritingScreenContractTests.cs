@@ -66,6 +66,15 @@ public sealed class AndroidWritingScreenContractTests
     public void TheFieldStaysTheSameOneWhenItsCaptionGoes() =>
         Assert.Contains("new Box { bare ? new Box() : new Box {", SourceSlice.Between(Source("TypingLine.Compose"), "private ComposableNode LabelledLine(", "private static void TypeOnLine("));
 
+    // At a large text size two buttons one above the other would leave the line no room over the keyboard.
+    [Fact]
+    public void AtLargeTextOnlyTheMainButtonStaysUnderTheLine()
+    {
+        Assert.Contains("page.Main is { } main && ActivityStacks && height <", Source("ActivityScreen.Compose"));
+        foreach (var part in new[] { "Writing", "Translation", "Scene" })
+            Assert.Contains("alone: true)", Source(part + ".Compose"));
+    }
+
     // TalkBack: the feedback is said whole at its title, and each sentence of the finish is one element.
     [Fact]
     public void FeedbackAndTheRowsOfTheFinishAreEachReadAsOne()

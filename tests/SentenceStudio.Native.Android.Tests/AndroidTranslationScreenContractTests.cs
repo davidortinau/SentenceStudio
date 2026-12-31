@@ -38,7 +38,7 @@ public sealed class AndroidTranslationScreenContractTests
     public void ASentenceCanBeSkipped_AndNothingElsePassesIt()
     {
         var buttons = SourceSlice.From(Translation, "private List<ComposableNode> TranslationButtons(");
-        Assert.Matches(@"if \(state\.GradeFailed && state\.CanGrade\)\s+return ActivityPair\(TranslationScreen, Skip\(\), check\);", buttons);
+        Assert.Matches(@"if \(state\.GradeFailed && state\.CanGrade\)\s+return alone \? \[check\] : ActivityPair\(TranslationScreen, Skip\(\), check\);", buttons);
         Assert.Contains("var main = state.CanSkip ? Skip() : check;", buttons);
         Assert.DoesNotContain("KeyboardArrow", Translation);
         Assert.DoesNotContain("PreviousAsync", Translation);

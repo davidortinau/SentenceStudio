@@ -19,6 +19,9 @@ internal sealed partial class AndroidSliceShell
     private const float ActivitySubjectShare = 0.39f;
     private const int ActivityLabelSize = 17;
 
+    /// <summary>A page with less of the window's height than this is over the keyboard.</summary>
+    private const double KeyboardLeaves = 0.8;
+
     /// <summary>Under this height one column gives the room around its groups to them, too.</summary>
     private const float TightPane = 280;
 
@@ -35,11 +38,12 @@ internal sealed partial class AndroidSliceShell
     /// A screen: its groups are made for the room they get. Without <see cref="Action"/> the subject holds
     /// everything, in one column. <see cref="Chapter"/>: the subject is on the theme's own colour.
     /// <see cref="Flat"/>: every dp of the height is needed, in one column only where there is little of it. <see cref="Halves"/>: both sides are as wide, as
-    /// for a picture. <see cref="Whole"/>: one thing has all the width there is.
+    /// for a picture. <see cref="Whole"/>: one thing has all the width there is. <see cref="Main"/>: the one
+    /// button that stays under a line that is typed at a large text size, where two would leave it no room.
     /// </summary>
     private sealed record ActivityPage(Func<ActivityRoom, ActivityGroups> Subject,
         Func<ActivityRoom, ActivityGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false,
-        bool Flat = false, bool Halves = false, bool Whole = false);
+        bool Flat = false, bool Halves = false, bool Whole = false, List<ComposableNode>? Main = null);
 
     /// <summary>
     /// The screen of an activity under its app bar. Every step is two groups, what to look at (the subject)
@@ -65,9 +69,9 @@ internal sealed partial class AndroidSliceShell
             var subjectScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
             var actionScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
 
-            ComposableNode OneColumn(Modifier place) => page.Chapter
+            ComposableNode OneColumn(Modifier place, List<ComposableNode> buttons) => page.Chapter
                 ? ActivityChapterColumn(ids, page, place, subjectScroll, palette)
-                : ActivityPane(ids.Subject, page.Subject, page.Buttons, place, subjectScroll,
+                : ActivityPane(ids.Subject, page.Subject, buttons, place, subjectScroll,
                     page.Whole ? null : (int)NativeAdaptiveLayout.ActivityColumnWidth, tightens: page.Flat);
             ComposableNode Subject(Modifier place) => ActivityPane(ids.Subject, page.Subject, [],
                 page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8);
@@ -84,7 +88,7 @@ internal sealed partial class AndroidSliceShell
                     book ? Modifier.Width((int)Math.Round(fold.FirstDp)).FillMaxHeight()
                         : Modifier.FillMaxWidth().Height((int)Math.Round(fold.FirstDp)),
                     header,
-                    alone ? OneColumn(Modifier.FillMaxWidth().Weight(1f)) : Subject(Modifier.FillMaxWidth().Weight(1f)),
+                    alone ? OneColumn(Modifier.FillMaxWidth().Weight(1f), page.Buttons) : Subject(Modifier.FillMaxWidth().Weight(1f)),
                 };
                 var gap = (int)Math.Round(fold.GapDp);
                 if (book)
@@ -105,7 +109,7 @@ internal sealed partial class AndroidSliceShell
             }
             var share = page.Chapter || page.Halves ? 0.5f : ActivitySubjectShare;
             var wide = Modifier.FillMaxWidth().Weight(1f).TestTag(ids.Screen + ".columns");
-            var body = two && page.Action is not null
+            ComposableNode Body(float height) => two && page.Action is not null
                 ? new Row
                 {
                     // The colour of a chapter goes to the edge of a wide window.
@@ -114,7 +118,8 @@ internal sealed partial class AndroidSliceShell
                     Subject(Modifier.Weight(share).FillMaxHeight()),
                     ActionSide(Modifier.Weight(1f - share).FillMaxHeight()),
                 }
-                : OneColumn(Modifier.FillMaxWidth().Weight(1f));
+                : OneColumn(Modifier.FillMaxWidth().Weight(1f),
+                    page.Main is { } main && ActivityStacks && height < WindowHeightDp * KeyboardLeaves ? main : page.Buttons);
             // Over the keyboard of a phone on its side the bar gives its room to the field; the box in
             // its place keeps the field the same one, so it does not lose the keyboard.
             return new BoxWithConstraints(room => new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
@@ -125,7 +130,7 @@ internal sealed partial class AndroidSliceShell
                     Modifier.FillMaxWidth(),
                     NativeAdaptiveLayout.ActivityHidesBar(room.MaxHeight.Value, types) ? new Box() : header,
                 },
-                body,
+                Body(room.MaxHeight.Value),
             })
             {
                 Modifier = Modifier.FillMaxSize().TestTag(ids.Screen),

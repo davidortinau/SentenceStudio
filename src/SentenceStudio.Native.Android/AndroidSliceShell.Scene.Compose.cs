@@ -147,7 +147,7 @@ internal sealed partial class AndroidSliceShell
     private ActivityPage SceneLinePage(NativeSceneState state, NativeSceneImage image, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
     {
         var asked = SceneWords.Sentence.Format("DailyReview_YourSentence", LanguageName(state.TargetLanguage));
-        var buttons = FollowingButtons(() => SceneButtons(state with { Draft = _sceneLine.Text }));
+        var buttons = FollowingButtons(() => SceneButtons(state with { Draft = _sceneLine.Text }, alone: false));
         ComposableNode Line(double dp) => TypingLine(NativeSceneAccess.Input, asked, $"{state.Number}", _sceneLine.Field, wraps: true, again: false,
             enabled: !state.IsGrading, dp, () => _scene?.SetDraft(_sceneLine.Give()), GradeScene, palette);
         List<ComposableNode> over = [ActivitySmall(NativeSceneAccess.Progress, SceneWords.Progress(state.Number), palette),
@@ -165,10 +165,15 @@ internal sealed partial class AndroidSliceShell
             var tight = room.Height < ShortActivity * WindowFontScale;
             var picture = ScenePicture(image, room.Width, room.Height * (tight ? 0.45 : 0.5), palette);
             return new(tight ? [.. notices, picture] : [.. notices, picture, .. over], [Line(SentenceDp(27))], []);
-        }, null, buttons, Flat: true);
+        }, null, buttons, Flat: true, Main: FollowingButtons(() => SceneButtons(state with { Draft = _sceneLine.Text }, alone: true)));
     }
 
-    private List<ComposableNode> SceneButtons(NativeSceneState state) => state.IsGrading ? [BusyAction(NativeSceneAccess.Grade, SceneWords["DailyReview_Grading"])]
-        : ActivityPair(SceneScreen, Action(SceneWords["Scene_LookCloser"], NativeSceneAccess.LookCloser, () => SceneCommand((scene, token) => scene.LookCloserAsync(token)), true, primary: false),
-            Action(SceneWords["DailyReview_Check"], NativeSceneAccess.Grade, GradeScene, state.CanGrade));
+    /// <param name="alone">There is room for the main one only.</param>
+    private List<ComposableNode> SceneButtons(NativeSceneState state, bool alone)
+    {
+        if (state.IsGrading)
+            return [BusyAction(NativeSceneAccess.Grade, SceneWords["DailyReview_Grading"])];
+        var check = Action(SceneWords["DailyReview_Check"], NativeSceneAccess.Grade, GradeScene, state.CanGrade);
+        return alone ? [check] : ActivityPair(SceneScreen, Action(SceneWords["Scene_LookCloser"], NativeSceneAccess.LookCloser, () => SceneCommand((scene, token) => scene.LookCloserAsync(token)), true, primary: false), check);
+    }
 }

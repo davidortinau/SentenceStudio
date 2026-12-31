@@ -190,7 +190,7 @@ internal sealed partial class AndroidSliceShell
     private ActivityPage TranslationLinePage(NativeTranslationState state, List<ComposableNode> notices, bool two, AndroidVisualPalette palette)
     {
         var language = LanguageName(state.TargetLanguage);
-        var buttons = FollowingButtons(() => TranslationButtons(state with { Input = _translationLine.Text }));
+        var buttons = FollowingButtons(() => TranslationButtons(state with { Input = _translationLine.Text }, alone: false));
         List<ComposableNode> Top(bool tight)
         {
             List<ComposableNode> top = [.. notices, TranslationProgress(state, tight, palette)];
@@ -216,10 +216,11 @@ internal sealed partial class AndroidSliceShell
         {
             var tight = room.Height < ShortActivity * WindowFontScale;
             return new([.. Top(tight), Prompt(tight ? 22 : 26)], [Line(SentenceDp(28)), .. tiles], []);
-        }, null, buttons, Flat: true);
+        }, null, buttons, Flat: true, Main: state.ShowsBlocks ? null : FollowingButtons(() => TranslationButtons(state with { Input = _translationLine.Text }, alone: true)));
     }
 
-    private List<ComposableNode> TranslationButtons(NativeTranslationState state)
+    /// <param name="alone">There is room for the main one only.</param>
+    private List<ComposableNode> TranslationButtons(NativeTranslationState state, bool alone)
     {
         if (state.IsGrading)
             return [BusyAction(NativeTranslationAccess.Grade, TranslationWords["DailyReview_Grading"])];
@@ -227,9 +228,9 @@ internal sealed partial class AndroidSliceShell
         var check = Action(TranslationWords["DailyReview_Check"], NativeTranslationAccess.Grade, GradeTranslation, state.CanGrade);
         // Checking failed: it can be tried again or passed.
         if (state.GradeFailed && state.CanGrade)
-            return ActivityPair(TranslationScreen, Skip(), check);
+            return alone ? [check] : ActivityPair(TranslationScreen, Skip(), check);
         var main = state.CanSkip ? Skip() : check;
-        return state.Blocks.IsDefaultOrEmpty ? [main]
+        return alone || state.Blocks.IsDefaultOrEmpty ? [main]
             : ActivityPair(TranslationScreen, Action(TranslationWords[state.BlocksMode ? "Cloze_TypeInstead" : "Translation_UseTiles"], NativeTranslationAccess.ModeToggle,
                 () => TranslationCommand((presenter, token) => presenter.ToggleInputModeAsync(token)), true, primary: false), main);
     }
