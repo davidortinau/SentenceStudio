@@ -329,10 +329,8 @@
 
     // ---- Writing ----
 
-    // Writing activity practices producing original sentences — phrases and full sentences
-    // from the user's vocabulary aren't appropriate building blocks here. Filter to Word-type
-    // entries only. (Per Captain directive, June 2026 — "Filter to Word for now".)
-    // See WritingActivityVocabularyFilter for the canonical implementation + tests.
+    // Sentences are the learner's own here, so phrases and full sentences are no building blocks: only words are offered
+    // (WritingActivityVocabularyFilter).
     private static List<VocabularyWord> FilterToWordsOnly(IEnumerable<VocabularyWord> source) =>
         WritingActivityVocabularyFilter.FilterToWordsOnly(source);
 
@@ -519,7 +517,7 @@
         else if (lookup is null && IsCurrent())
             notice = ("Writing_TranslateFailed", ToastType.Error);
 
-        // A successful translation joins the lookup history (decision 4 B), after it is shown,
+        // A successful translation joins the lookup history, after it is shown,
         // even when the learner moved on; never after leaving or for another profile.
         if (lookup is not null && !_leaving && OwnerStillActive()
             && string.Equals(owner, _owner, StringComparison.Ordinal))
