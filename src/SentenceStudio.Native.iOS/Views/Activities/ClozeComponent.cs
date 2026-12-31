@@ -242,13 +242,15 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
 
     /// <summary>
     /// The sentence with its blank, which holds what is typed so far; once answered, with the right word in it.
-    /// The blank is as wide for every word, so it does not tell how long the word is.
+    /// The blank is as wide for every word, so it does not tell how long the word is. With choices it is as wide as the
+    /// widest of them, also once it is filled, so the sentence keeps its lines.
     /// </summary>
     private Element Sentence(NativeClozeState state, double points, double width, AppStyle style)
     {
         var typed = state.Types ? state.TypedAnswer.Trim() : string.Empty;
         var filled = state.Answered?.Sentence.Word;
-        var blankWidth = points * 3.4;
+        var choosing = _screen.Steady && !state.Options.IsDefaultOrEmpty;
+        var blankWidth = Math.Min(width, choosing ? state.Options.Max(option => WordSquares.Wide(option, points)) : points * 3.4);
         var words = new List<List<(string Text, bool Blank)>> { new() };
         for (var i = 0; i < state.Around.Length; i++)
         {
@@ -264,7 +266,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             }
         }
         var spoken = filled is null ? state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker, AppController.Text(NativeClozeText.Blank), StringComparison.Ordinal) : state.DisplaySentence;
-        double Wide((string Text, bool Blank) part) => part.Blank && filled is null ? Math.Max(blankWidth, WordSquares.Wide(part.Text, points)) : WordSquares.Wide(part.Text, points);
+        double Wide((string Text, bool Blank) part) => part.Blank && (filled is null || choosing) ? Math.Max(blankWidth, WordSquares.Wide(part.Text, points)) : WordSquares.Wide(part.Text, points);
         return WordSquares.Flow(NativeClozeAccess.Sentence, words.Where(word => word.Count > 0).SelectMany((word, index) =>
         {
             // A word wider than the line, or a sentence written without spaces, goes on to the next line between its letters.
@@ -275,15 +277,15 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         }), points, width, spoken);
 
         Element Part(string id, string text, bool blank) => !blank ? style.Sized(id, text, points, 600, speechLanguage: Speech)
-            : filled is not null ? style.Sized(id, text, points, 700, AppColors.Success, Speech)
+            : filled is not null && !choosing ? style.Sized(id, text, points, 700, AppColors.Success, Speech)
             : new VStack(id)
             {
                 Spacing = 0,
                 Alignment = HorizontalAlignment.Leading,
                 Children =
                 [
-                    style.Sized(id + ".typed", text.Length == 0 ? " " : text, points, 600, AppColors.PrimaryText, Speech),
-                    new VStack(id + ".rule") { Children = [] }.Frame(maxWidth: double.PositiveInfinity, minHeight: 2, maxHeight: 2).Background(AppColors.PrimaryText.ToColor()),
+                    style.Sized(id + ".typed", text.Length == 0 ? " " : text, points, filled is null ? 600 : 700, filled is null ? AppColors.PrimaryText : AppColors.Success, Speech),
+                    new VStack(id + ".rule") { Children = [] }.Frame(maxWidth: double.PositiveInfinity, minHeight: 2, maxHeight: 2).Background((filled is null ? AppColors.PrimaryText : AppColors.Success).ToColor()),
                 ],
             }.Frame(width: Math.Max(blankWidth, WordSquares.Wide(text, points)));
     }
