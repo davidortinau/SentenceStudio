@@ -46,19 +46,24 @@ public sealed class StudyTimePracticeTests
     }
 
     [Fact]
-    public async Task Writing_OffersWhenTheSessionIsEnded_AfterAGrade()
+    public async Task Writing_OffersOverTheFinish_AfterThreeGrades()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
-        var (_, page) = await fixture.Renderer.RenderAsync<WritingPage>();
+        var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        await using var writing = await OpenActivity.OpenAsync<WritingPage>(fixture, "writing", "LoadVocabulary", ("ResourceIdParam", resource.Id));
         fixture.Ai.Respond = _ => new GradeResponse { Accuracy = 90, Fluency = 90 };
-        var visit = await OpenedAsync(fixture, page);
+        var visit = await OpenedAsync(fixture, writing.Component);
 
-        await fixture.Renderer.InvokeAsync(page, "ShowSummary");
+        for (var i = 0; i < 3; i++)
+        {
+            await fixture.Renderer.InvokeAsync(writing.Component, "ShowSummary");
+            writing.Has("finish-title").Should().BeFalse("the finish comes after three sentences");
+            if (i > 0)
+                await writing.ClickAsync("another");
+            await writing.WriteAsync("바다가 좋아요");
+        }
         visit.Offer.Should().BeNull();
-        await fixture.Renderer.Dispatcher.InvokeAsync(() => Members.Set(page, "userInput", "바다가 좋아요"));
-        await fixture.Renderer.InvokeAsync(page, "GradeMe");
-        visit.Offer.Should().BeNull();
-        await fixture.Renderer.InvokeAsync(page, "ShowSummary");
+        await writing.ClickAsync("finish");
 
         visit.Offer.Should().NotBeNull();
     }
@@ -66,7 +71,7 @@ public sealed class StudyTimePracticeTests
     [Fact]
     public async Task Translation_OffersOverTheSummary_AfterAGrade()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         var (_, page) = await fixture.Renderer.RenderAsync<TranslationPage>();
         fixture.Ai.Respond = type => type == typeof(TranslationResponse)

@@ -74,8 +74,7 @@ public sealed class ScenePhotoSourceTests
     {
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
-            services.AddSingleton<DeviceUserScopeProvider>();
-            services.AddSingleton<IUserScopeProvider>(sp => sp.GetRequiredService<DeviceUserScopeProvider>());
+            OpenActivity.Services(services);
             services.AddSingleton<SceneImageService>();
             if (source is not null)
                 services.AddSingleton(source);

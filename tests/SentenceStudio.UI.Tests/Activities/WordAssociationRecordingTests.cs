@@ -12,12 +12,10 @@ namespace SentenceStudio.UI.Tests.Activities;
 /// </summary>
 public sealed class WordAssociationRecordingTests
 {
-    private const string GradeFailed = "Error grading clues. Please try again.";
-
     [Fact]
     public async Task Grade_AiReturnsNoVerdicts_RecordsNothingAndKeepsTheCluePending()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var page = await OpenWithWordAsync(fixture);
         fixture.Ai.Respond = _ => new WordAssociationGradeResponse();
 
@@ -27,14 +25,14 @@ public sealed class WordAssociationRecordingTests
         (await fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty("no verdict is not a wrong answer");
         (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
         PendingClueCount(page).Should().Be(1, "the learner can grade the clue again");
-        fixture.Toasts.Should().Contain(t => t.Text == GradeFailed && t.Type == ToastType.Error);
+        Notice(page).Should().Be("WordAssoc_GradeFailed");
         Members.Get<bool>(page, "isGrading").Should().BeFalse();
     }
 
     [Fact]
     public async Task Grade_AiCallFails_RecordsNothing()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var page = await OpenWithWordAsync(fixture);
         fixture.Ai.Respond = _ => throw new HttpRequestException("AI unavailable");
 
@@ -43,13 +41,13 @@ public sealed class WordAssociationRecordingTests
         (await fixture.RowsAsync<VocabularyProgress>()).Should().BeEmpty();
         (await fixture.RowsAsync<UserActivity>()).Should().BeEmpty();
         PendingClueCount(page).Should().Be(1);
-        fixture.Toasts.Should().Contain(t => t.Text == GradeFailed);
+        Notice(page).Should().Be("WordAssoc_GradeFailed");
     }
 
     [Fact]
     public async Task Grade_WithVerdicts_RecordsTheAttemptAndActivityForTheOwner()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var page = await OpenWithWordAsync(fixture);
         fixture.Ai.Respond = _ => new WordAssociationGradeResponse
         {
@@ -70,7 +68,7 @@ public sealed class WordAssociationRecordingTests
     [Fact]
     public async Task Grade_ProfileChangedWhileGrading_DiscardsTheGrade()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var page = await OpenWithWordAsync(fixture);
         fixture.Ai.Respond = _ => new WordAssociationGradeResponse
         {
@@ -91,7 +89,7 @@ public sealed class WordAssociationRecordingTests
     [Fact]
     public async Task NoActiveProfile_LoadsNoRoundAndSavesNoScore()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         fixture.Preferences.ActiveId = string.Empty;
 
@@ -102,14 +100,14 @@ public sealed class WordAssociationRecordingTests
         await fixture.Renderer.InvokeAsync(page, "FinishRound");
 
         (await fixture.RowsAsync<WordAssociationScore>()).Should().BeEmpty("an empty profile id is never written");
-        Members.Get<bool>(page, "showSessionSummary").Should().BeFalse();
+        Phase(page).Should().Be("Nothing");
         fixture.Ai.Prompts.Should().BeEmpty();
     }
 
     [Fact]
     public async Task FinishRound_ForTheOwner_SavesTheRoundScore()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var page = await OpenWithWordAsync(fixture);
         fixture.Ai.Respond = _ => new WordAssociationGradeResponse
         {
@@ -122,13 +120,13 @@ public sealed class WordAssociationRecordingTests
         var score = (await fixture.RowsAsync<WordAssociationScore>()).Should().ContainSingle().Subject;
         score.UserProfileId.Should().Be(ActivityPageFixture.OwnerA);
         score.RoundScore.Should().Be(2);
-        Members.Get<bool>(page, "showSessionSummary").Should().BeTrue();
+        Phase(page).Should().Be("Summary");
     }
 
     [Fact]
     public async Task Service_RefusesAnAbsentOwner()
     {
-        await using var fixture = await ActivityPageFixture.CreateAsync();
+        await using var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
         var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         var service = fixture.Services.GetRequiredService<WordAssociationService>();
 
@@ -142,28 +140,19 @@ public sealed class WordAssociationRecordingTests
     /// <summary>Opens the page for owner A with one owned word and one pending clue.</summary>
     private static async Task<WordAssociationPage> OpenWithWordAsync(ActivityPageFixture fixture)
     {
-        var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
-        var (_, page) = await fixture.Renderer.RenderAsync<WordAssociationPage>();
-        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
-        {
-            Members.Set(page, "words", words);
-            Members.Set(page, "currentWordIndex", 0);
-            Members.Set(page, "userInput", "물");
-        });
-        await fixture.Renderer.InvokeAsync(page, "AddClue");
-        fixture.Toasts.Clear();
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var round = await OpenActivity.OpenAsync<WordAssociationPage>(fixture, "association", "LoadWords", ("ResourceIdParam", resource.Id));
+        await round.WriteAsync("물");
+        var page = (WordAssociationPage)round.Component;
         PendingClueCount(page).Should().Be(1);
         return page;
     }
 
-    private static int PendingClueCount(WordAssociationPage page)
-    {
-        var clues = Members.Get<System.Collections.IDictionary>(page, "allClues");
-        var count = 0;
-        foreach (System.Collections.IEnumerable list in clues.Values)
-            foreach (var clue in list)
-                if (!(bool)clue.GetType().GetProperty("Graded")!.GetValue(clue)!)
-                    count++;
-        return count;
-    }
+    private static int PendingClueCount(WordAssociationPage page) =>
+        Members.Get<System.Collections.IEnumerable[]>(page, "answers").SelectMany(list => list.Cast<object>())
+            .Count(answer => Members.Get<ClueGrade?>(answer, "Grade") is null);
+
+    private static string Phase(WordAssociationPage page) => Members.Get<Enum>(page, "phase").ToString();
+
+    private static string? Notice(WordAssociationPage page) => Members.Get<(string Key, ToastType Kind)?>(page, "notice")?.Key;
 }

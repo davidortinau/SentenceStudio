@@ -1,9 +1,10 @@
 @* Sends the line an answer is typed on. It is only marked as off while the line is empty: a form with a disabled submit
-   button ignores Enter, and on the web the button would come on a moment after a one-syllable answer. It does not take
-   the focus when pressed, so a phone's keyboard stays up for the next try. *@
-@{ var isEmpty = string.IsNullOrWhiteSpace(Draft); }
-<button type="submit" form="@Form" id="@Id" class="btn btn-ss-primary @(isEmpty ? "disabled" : "")" data-testid="@Id"
-        aria-disabled="@(isEmpty ? "true" : null)" disabled="@IsBusy" @onmousedown:preventDefault="true">
+   button ignores Enter, and on the web the button would come on a moment after a one-syllable answer. So it is while
+   an answer is checked, when the page takes no other: disabling it would drop the focus of someone at a keyboard. It
+   does not take the focus when pressed, so a phone's keyboard stays up for the next try. *@
+@{ var isOff = IsBusy || string.IsNullOrWhiteSpace(Draft); }
+<button type="submit" form="@Form" id="@Id" class="btn btn-ss-primary @(isOff ? "disabled" : "")" data-testid="@Id"
+        aria-disabled="@(isOff ? "true" : null)" @onmousedown:preventDefault="true">
     @if (IsBusy)
     {
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>

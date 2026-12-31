@@ -1,0 +1,31 @@
+@* Puts the focus where a new screen begins, so a keyboard goes on from there and a screen reader reads it. A line to
+   type on takes the focus by itself (TypingLine). Placed after what it names. *@
+@inject IJSRuntime JS
+
+@code {
+    /// <summary>The screen; the focus moves when this changes.</summary>
+    [Parameter, EditorRequired] public string? Screen { get; set; }
+
+    /// <summary>The element ID; null leaves the focus alone.</summary>
+    [Parameter] public string? Target { get; set; }
+
+    private string? focusedFor;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Screen == focusedFor)
+            return;
+        focusedFor = Screen;
+        if (Screen is null || Target is null)
+            return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            await module.InvokeVoidAsync("focusElement", Target);
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, or it was already on the next screen.
+        }
+    }
+}
