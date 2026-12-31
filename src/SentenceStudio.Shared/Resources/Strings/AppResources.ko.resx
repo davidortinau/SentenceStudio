@@ -9562,4 +9562,7 @@
   <data name="Scene_OnlyPicture" xml:space="preserve">
     <value>그림이 하나뿐이에요. 내 그림에서 더 추가할 수 있어요.</value>
   </data>
+  <data name="Sentence_PictureShowsElse" xml:space="preserve">
+    <value>그림에는 다른 것이 있어요.</value>
+  </data>
 </root>

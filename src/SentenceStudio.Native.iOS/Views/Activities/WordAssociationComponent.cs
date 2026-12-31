@@ -141,13 +141,13 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
                 _line.Draw(label, Speech, wraps: true, enabled: !state.IsGrading, two ? 36 : 28, width - 80, style).Frame(maxWidth: double.PositiveInfinity), add),
         ];
         var waiting = state.Waiting;
-        if (waiting.IsEmpty && !tight)
-            answer.AddRange(
-            [
-                style.Sized(NativeWordAssociationAccess.Input + ".hint", _text["WordAssoc_Hint"], (two ? 19 : ActivityScreen.LabelSize) * style.TextScale).FixedSize(false, true),
-                ActivityScreen.Small(NativeWordAssociationAccess.Input + ".double", _text["WordAssoc_HintDouble"], style),
-            ]);
-        else if (!waiting.IsEmpty)
+        if (waiting.IsEmpty)
+        {
+            if (!tight)
+                answer.Add(style.Sized(NativeWordAssociationAccess.Input + ".hint", _text["WordAssoc_Hint"], (two ? 19 : ActivityScreen.LabelSize) * style.TextScale).FixedSize(false, true));
+            answer.Add(ActivityScreen.Small(NativeWordAssociationAccess.Input + ".double", _text["WordAssoc_HintDouble"], style));
+        }
+        else
             answer.Add(WordChips.Draw(NativeWordAssociationAccess.Clue + "s", waiting.Select(clue => new WordChip(clue.AccessibilityId + ".remove", clue.Text, _text.Answers.Format("WordAssoc_Remove", clue.Text),
                 () => Fire(token => _presenter.RemoveClueAsync(clue.Index, token)), Removes: true)), 20, width, !state.IsGrading, Speech, style));
         return _screen.Practice(top, [Word(state, two, null, style)], answer, [], [Main(state, style)], style);

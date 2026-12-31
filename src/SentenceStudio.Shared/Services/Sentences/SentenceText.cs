@@ -55,7 +55,8 @@ public sealed class SentenceText(Func<string, string> text)
             _ => correction.Suggested is null ? "Sentence_Checked" : "Sentence_Compare",
         }];
         var reason = sentence.Verdict == SentenceVerdict.Picture
-            ? string.Join(' ', new[] { Format("Sentence_LanguageIsRight", language), sentence.Reason }.Where(part => part is not null)) : sentence.Reason;
+            // The two sentences say what is different. Without one that is true, the grader does.
+            ? $"{Format("Sentence_LanguageIsRight", language)} {(sentence is { True: null, Reason: { } why } ? why : this["Sentence_PictureShowsElse"])}" : sentence.Reason;
         var lines = ImmutableArray.CreateBuilder<SentenceLine>();
         void Wrote(ImmutableArray<SentenceWord>? marked, string? meaning) => lines.Add(new("wrote", this["DailyReview_YouWrote"], sentence.Wrote, marked, true, meaning));
         switch (sentence)
@@ -126,8 +127,16 @@ public sealed class SentenceText(Func<string, string> text)
     {
         if (compared is null)
             return Format("VocabQuiz_YouWrote", sentence);
-        var changed = compared.Wrote.Where(word => word.Parts.Any(part => part.Differs) && word.Text.Length > 0).Select(word => AnswerComparison.Bare(word.Text)).ToList();
-        return changed.Count == 0 ? null : Format("VocabQuiz_YouWrote", changed.Count > MostWordsInAPhrase ? sentence : string.Join(", ", changed));
+        var words = compared.Wrote.Where(word => word.Text.Length > 0).ToList();
+        var (changed, before) = (string.Empty, -1);
+        var count = 0;
+        for (var at = 0; at < words.Count; at++)
+            if (words[at].Parts.Any(part => part.Differs))
+            {
+                changed += (before < 0 ? string.Empty : at == before + 1 ? " " : ", ") + AnswerComparison.Bare(words[at].Text);
+                (before, count) = (at, count + 1);
+            }
+        return count == 0 ? null : Format("VocabQuiz_YouWrote", count > MostWordsInAPhrase ? sentence : changed);
     }
 
     /// <summary>What the corrections have in common, or the corrected words as they stand in the sentence. Null when neither is short.</summary>

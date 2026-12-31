@@ -56,7 +56,7 @@ public sealed class AssociationText(Func<string, string> text)
             compared = null;
         var why = string.Join(' ', new[] { Text(answer.Explanation), compared is null ? null : Answers.Format("DailyReview_YouWroteSpoken", wrote) }.Where(part => part is not null));
         var shown = compared is null ? wrote : answer.CorrectedText!.Trim();
-        return new(shown, compared?.Correct, Points(answer), why.Length == 0 ? null : why, $"{shown}. {PointCount(Points(answer))}. {why}".Trim());
+        return new(shown, compared?.Correct, Points(answer), why.Length == 0 ? null : why, $"{shown.TrimEnd('.')}. {PointCount(Points(answer))}. {why}".Trim());
 
         static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim() is var said && char.IsLetterOrDigit(said[^1]) ? said + "." : value.Trim();
     }
@@ -79,7 +79,7 @@ public sealed class AssociationText(Func<string, string> text)
             body += ' ' + Answers.Count("WordAssoc_Sentences", sentences);
         return new(this["WordAssoc_FinishedLabel"], title, body, words.Count == 0 ? null : this["WordAssoc_WhatYouLinked"],
             [.. words.Select(word => new AssociationWordLine(word.Word, PointCount(word.Points),
-                string.Join(", ", word.Answers.Where(answer => answer.Related).DefaultIfEmpty().Select(answer => answer is null ? string.Join(", ", word.Answers.Select(wrote => wrote.Text.Trim())) : Line(answer).Text))))]);
+                string.Join(", ", word.Answers.Where(answer => answer.Related).DefaultIfEmpty().Select(answer => answer is null ? string.Join(", ", word.Answers.Select(wrote => wrote.Text.Trim())) : Line(answer).Text.TrimEnd('.')))))]);
     }
 
     public string More(int words) => Answers.Count("WordAssoc_MoreWords", words);

@@ -17599,6 +17599,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The picture shows something else..
+        /// </summary>
+        internal static string Sentence_PictureShowsElse {
+            get {
+                return ResourceManager.GetString("Sentence_PictureShowsElse", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} is the one to remember..
         /// </summary>
         internal static string Sentence_RememberOne {

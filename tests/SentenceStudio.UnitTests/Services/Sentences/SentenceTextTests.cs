@@ -87,13 +87,16 @@ public sealed class SentenceTextTests
         var said = new SceneText(Text).Sentence.Feedback(Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", accuracy: 60, lookAt: "picture",
             isTrue: "여자가 책을 읽고 있어요", ofPicture: true), "Korean");
         Assert.Equal("Look at the picture again", said.Title);
-        Assert.Equal("Your Korean is right. About accuracy.", said.Reason);
+        Assert.Equal("Your Korean is right. The picture shows something else.", said.Reason);
         Assert.Equal(["You wrote", "In the picture"], said.Lines.Select(line => line.Caption));
         Assert.Equal("What is there.", said.Lines[1].Meaning);
         // A sentence to correct comes first, whatever the grader says about the picture.
         Assert.Equal(SentenceVerdict.Change, Sentence("여자가 커피을 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture", ofPicture: true).Verdict);
-        // Without a true sentence it still sends the learner back to the picture.
-        Assert.Single(new SceneText(Text).Sentence.Feedback(Sentence("비가 와요", "비가 와요", lookAt: "picture", ofPicture: true), "Korean").Lines);
+        Assert.Equal("You wrote 커피를 마시고", new SceneText(Text).Finish([Sentence("여자가 커피를 마시고 있어요", "여자가 커피를 마시고 있어요", lookAt: "picture",
+            isTrue: "여자가 책을 읽고 있어요", ofPicture: true)]).Groups[0].Lines[0].Wrote);
+        // Without a true sentence it still sends the learner back to the picture, and says why.
+        said = new SceneText(Text).Sentence.Feedback(Sentence("비가 와요", "비가 와요", lookAt: "picture", ofPicture: true), "Korean");
+        Assert.Equal((1, "Your Korean is right. About accuracy."), (said.Lines.Length, said.Reason));
         // Elsewhere there is no picture to look at.
         Assert.Equal(SentenceVerdict.Right, Sentence("비가 와요", "비가 와요", lookAt: "picture").Verdict);
     }

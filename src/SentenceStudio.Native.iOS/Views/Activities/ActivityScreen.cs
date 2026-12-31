@@ -92,13 +92,25 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <summary>One thing with all the room over the buttons: it is given the width and height there are.</summary>
     internal Element Whole(List<Element> top, Func<double, double, Element> fills, Element[] buttons, AppStyle style)
     {
-        var room = _room.TryGetValue(ids.Subject, out var known) ? known : (style.ViewportWidth, style.ViewportHeight * 0.6);
-        return new VStack(ids.Subject)
+        // Before it was measured, small: what is wider than the room would widen it for good.
+        var room = _room.TryGetValue(ids.Subject, out var known) ? known : (style.ViewportWidth * 0.5, style.ViewportHeight * 0.5);
+        return new Scroll(ids.Subject)
         {
-            Spacing = LayoutMetrics.ItemGap,
-            Children = [.. top, fills(Math.Max(1, room.Item1 - 2 * PaneInset), Math.Max(1, room.Item2 - 16))],
-        }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset)).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-            .Background(AppColors.Page.ToColor()).OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height))
+            TitleDisplayMode = "inline",
+            TabBarHidden = true,
+            Title = string.Empty,
+            Padding = 0,
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children =
+            [
+                new VStack(ids.Subject + ".whole")
+                {
+                    Spacing = LayoutMetrics.ItemGap,
+                    Children = [.. top, fills(Math.Max(1, room.Item1 - 2 * PaneInset), Math.Max(1, room.Item2 - 16))],
+                }.Padding(new EdgeInsets(8, PaneInset, 8, PaneInset)).Frame(maxWidth: double.PositiveInfinity, minHeight: Height(ids.Subject)),
+            ],
+        }.OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height))
             .SafeAreaInset(VerticalEdge.Bottom, 0, [Column(ids.Subject + ".buttons", buttons, 0, 8, LayoutMetrics.ItemGap, AppColors.Page)]);
     }
 
