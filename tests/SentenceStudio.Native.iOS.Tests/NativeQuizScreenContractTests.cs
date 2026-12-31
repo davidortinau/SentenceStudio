@@ -63,6 +63,14 @@ public sealed class NativeQuizScreenContractTests
     }
 
     [Fact]
+    public void ASentenceLooksTheSameBeforeAndAfterTheAnswer()
+    {
+        var explained = SourceSlice.Between(Source("QuizComponent.Question.cs"), "private List<Element> Explained(", "private Element[] Buttons(");
+        Assert.Contains("SampleSentences(state, two, style)", explained);
+        Assert.Contains("InASentence(state.SentenceHints", explained);
+    }
+
+    [Fact]
     public void AnsweringAChoiceMovesNothing()
     {
         var row = SourceSlice.Between(Source("AnswerParts.cs"), "internal Element Listed(", "// ---- Sound");

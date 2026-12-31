@@ -103,7 +103,6 @@ internal sealed partial class QuizComponent
             };
         else if (tools.Count > 0)
             lines.Add(new HStack("native.quiz.prompt.actions") { Spacing = 10, Children = [.. tools] });
-        lines.AddRange(SampleSentences(state, style));
         return lines;
     }
 
@@ -137,10 +136,15 @@ internal sealed partial class QuizComponent
         return tools;
     }
 
-    private static List<Element> SampleSentences(NativeQuizState state, AppStyle style)
+    /// <summary>A sentence with the word, asked for before the answer or shown after a right one: the same piece in the same place.</summary>
+    private List<Element> InASentence(IEnumerable<string> sentences, bool two, AppStyle style) =>
+    [
+        Parts(style).Small(NativeAccess.QuizFeedback + ".caption", _text["VocabQuiz_InASentence"]),
+        .. sentences.Select((sentence, at) => style.Sized($"{NativeAccess.QuizFeedback}.detail{(at == 0 ? string.Empty : $".{at}")}", sentence, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech).FixedSize(false, true)),
+    ];
+
+    private List<Element> SampleSentences(NativeQuizState state, bool two, AppStyle style)
     {
-        if (state.Phase != NativePhase.Ready)
-            return [];
         if (state.SentenceHintWriting)
             return [new HStack("native.quiz.hints.writing")
             {
@@ -154,7 +158,7 @@ internal sealed partial class QuizComponent
         if (state.SentenceHintFailed)
             return [style.InlineMessage("native.quiz.hints.failed", Text("VocabQuiz_SampleSentenceFailed"), NativeMessageKind.Warning, Text, compact: true)];
         return state.SentenceHintsExpanded && !state.SentenceHints.IsDefaultOrEmpty
-            ? [.. state.SentenceHints.Select(hint => style.Sized($"native.quiz.hints.sentence.{hint.ExampleSentenceId}", hint.TargetSentence, 20 * style.TextScale))] : [];
+            ? InASentence(state.SentenceHints.Select(hint => hint.TargetSentence), two, style) : [];
     }
 
     // ---- The answer ---------------------------------------------------------------------------
@@ -208,7 +212,7 @@ internal sealed partial class QuizComponent
     private List<Element> Explained(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizVerdict? verdict, bool two, bool tight, AppStyle style)
     {
         if (verdict is null)
-            return [];
+            return state.Phase == NativePhase.Ready && prompt.IsTargetLanguagePrompt ? SampleSentences(state, two, style) : [];
         var lines = new List<Element>();
         var size = (two ? 20 : 18) * style.TextScale;
         if (state.Mode == "Text" && !verdict.IsRight)
@@ -223,7 +227,10 @@ internal sealed partial class QuizComponent
             return lines;
         }
         // Only the word that was mixed up with this one is named: the others may still be asked.
-        if (verdict is { Caption: { } caption, Detail: { } detail })
+        // What was opened before the answer stays as it is.
+        if (verdict.IsRight && state is { SentenceHintsExpanded: true, SentenceHints.IsDefaultOrEmpty: false })
+            lines.AddRange(InASentence(state.SentenceHints.Select(hint => hint.TargetSentence), two, style));
+        else if (verdict is { Caption: { } caption, Detail: { } detail })
             lines.AddRange([Parts(style).Small(NativeAccess.QuizFeedback + ".caption", caption), style.Sized(NativeAccess.QuizFeedback + ".detail", detail, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech)]);
         if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
             lines.AddRange([Parts(style).Small("native.quiz.feedback.mnemonic.label", Text(NativeText.QuizMnemonic)), style.Sized("native.quiz.feedback.mnemonic.text", mnemonic, size)]);
