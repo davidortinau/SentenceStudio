@@ -259,10 +259,14 @@ Set every row's `NativeSentence` to the sentinel `DO-NOT-RENDER-native-translati
 
 | Step | Action | Verify |
 |------|--------|--------|
-| 1 | Navigate to cloze URL | Sentence with blank; MCQ or text input |
-| 2 | Select/type correct answer | "Correct!"; auto-advances after 1.2s |
-| 3 | Select/type wrong answer | Correct answer revealed |
-| 4 | Complete round | Summary with accuracy |
+| 1 | Navigate to cloze URL | "Sentence 1 of 8", a sentence with a blank, its meaning; no sound button |
+| 2 | Type | What is typed also stands in the blank |
+| 3 | Type or choose the right answer | "Correct", the whole sentence; Next fills for the quiz's delay, then goes on |
+| 4 | Type the word without its particle | Right, and the form in the sentence is shown |
+| 5 | Type a wrong answer | You wrote / Correct / Write it; Check only, until the word is typed; one wrong attempt in the database |
+| 6 | "Show choices", choose a wrong one | "The missing word is …", the choice in the sentence; waits for Next |
+| 7 | Play the sentence | Heard; the countdown stops |
+| 8 | Complete round | "6 of 8 right", each missed sentence with what was answered, "8 more sentences" |
 
 **DB:** `VocabularyProgress` records with `Activity = 'Clozure'`.
 

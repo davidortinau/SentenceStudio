@@ -37,7 +37,8 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
             ? $"{state.TurnId}:{state.RequiresCorrection}" : null);
         _sentence.FocusFor(state.Sentence is not null && !IsGraded(state) ? state.TurnId : null);
         // A line to type on is brought into view over the keyboard by its focus.
-        _screen.Question = state.Mode == "Text" || state.Sentence is not null ? 0 : state.QuestionScrollRequest;
+        _screen.Reveals = state is { Mode: "Text", Sentence: null, RequiresCorrection: true } && ActivityScreen.Stacks(controller.QuizHost.Style()) ? NativeAccess.QuizAnswer + ".line" : null;
+        _screen.Question = (state.Mode == "Text" || state.Sentence is not null) && _screen.Reveals is null ? 0 : state.QuestionScrollRequest;
         // The root keys stay the same on every render; only what is in them changes.
         return new Cover("native.quiz.photo.cover")
         {

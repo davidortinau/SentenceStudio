@@ -92,6 +92,25 @@ plan is finished, which is when Daily Review takes the misses.
 The quiz adds two things to the shared pieces: the plain list of choices (`AnswerParts.Listed` on iOS), which Cloze
 uses next, and the Next button that fills during the delay.
 
+## Milestone 4: Cloze
+
+What the learner sees is in the plan's `sheet-cloze.png`; the learning gate's items are in `docs/cloze-learning.md`.
+The rules and the wording are shared code, in `src/SentenceStudio.Shared/Services/Cloze/`:
+
+- **`ClozeSentence`**: the sentence with its blank, and the sentence with something else in the blank.
+- **`ClozeRound`**: which answer is right (a typed one may have another particle, a choice may not) and a mark for
+  each sentence.
+- **`ClozeText`**: the question, the verdict, what differs and the finish.
+
+Only the first answer to a sentence is recorded and counted. Typing the word again records nothing. A round is not
+saved: leaving ends it, as before.
+
+The marks and the filling Next are now pieces that the quiz and Cloze share (`RoundParts.cs` on iOS). Cloze uses the
+quiz's delay and its setting. At large text the line to type on is brought into view after a miss, in the quiz too
+(`ActivityScreen.Reveals`).
+
+The arrows are gone: a sentence is left by answering it, and an answered one is in the finish.
+
 ## Built with the activity that needs it first
 
 Daily Review has none of these, so there was nothing to take out: suggested words (Writing), word tiles (Translation), the list of checked answers (Word

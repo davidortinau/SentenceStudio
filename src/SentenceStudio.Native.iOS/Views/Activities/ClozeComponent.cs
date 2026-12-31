@@ -153,7 +153,8 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         var tight = state.Types && _screen.IsShort(style);
         var verdict = answered is null ? null : _text.Verdict(answered);
         // A line to type on is brought into view over the keyboard by its focus.
-        _screen.Question = state.Types ? 0 : state.Generation;
+        _screen.Reveals = state.MustRetype && ActivityScreen.Stacks(style) ? NativeClozeAccess.Answer + ".line" : null;
+        _screen.Question = state.Types && _screen.Reveals is null ? 0 : state.Generation;
         List<Element> top = [.. Notices(state, style), RoundParts.Progress(NativeClozeAccess.Progress, state.Marks, _text.Progress(state.Index + 1, state.Total), tight, style)];
         if (verdict is null)
         {

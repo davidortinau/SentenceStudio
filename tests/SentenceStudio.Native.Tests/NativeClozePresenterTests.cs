@@ -369,6 +369,30 @@ public sealed class NativeClozePresenterTests
     }
 
     [Fact]
+    public async Task LeavingDuringTheAdvanceDelay_StaysLeft_AndCheckPressedTwiceIsOneAnswer()
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true);
+        var owner = NativeSliceFixture.UserA;
+        fixture.ResourceAi.ClozeResponder = _ => Reply(owner, 8);
+        await fixture.SeedAsync(owner, wordCount: 10);
+        await SignInAsync(fixture, NativeSliceFixture.EmailA);
+        using var cloze = fixture.Provider.GetRequiredService<NativeClozePresenter>();
+        cloze.AdvanceDelay = TimeSpan.FromMilliseconds(300);
+        await cloze.OpenAsync(ChooseOwnLaunch(fixture, owner));
+
+        cloze.SetTypedAnswer(Answer(owner, 0));
+        var first = cloze.SubmitAsync();
+        var second = cloze.SubmitAsync();
+        await WaitForAsync(() => cloze.State.IsGraded);
+        var left = await cloze.ExitAsync();
+        await Task.WhenAll(first, second);
+
+        Assert.NotEqual(NativeDestination.Activity, left.Destination);
+        Assert.Equal(0, cloze.State.Index);
+        Assert.Equal(1, await fixture.AttemptCountAsync(owner));
+    }
+
+    [Fact]
     public async Task ExitDuringAHungSentenceLoad_ReturnsAtOnceAndSavesTheTimerRow()
     {
         using var fixture = new NativeSliceFixture(resourceAiEnabled: true);

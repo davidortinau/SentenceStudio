@@ -26,6 +26,9 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     /// <summary>Changes with each question, which then opens at its top and not where the last one was left. 0 leaves the panes alone.</summary>
     internal int Question { get; set; }
 
+    /// <summary>What has to be in view when <see cref="Question"/> changes, in place of the top: at large text the line to type on is below it.</summary>
+    internal string? Reveals { get; set; }
+
     // The room each pane has: the screen's size alone does not say what the keyboard and buttons leave.
     private readonly Dictionary<string, (double Width, double Height)> _room = [];
 
@@ -125,8 +128,8 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     {
         Element pane = new Scroll(key)
         {
-            ScrollTarget = Question == 0 ? string.Empty : key + ".spread",
-            ScrollAnchor = "top",
+            ScrollTarget = Question == 0 ? string.Empty : Reveals ?? key + ".spread",
+            ScrollAnchor = Reveals is null ? "top" : "bottom",
             ScrollRequest = Question,
             TitleDisplayMode = "inline",
             TabBarHidden = true,
