@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Android.Util;
 using AndroidX.Compose;
@@ -18,6 +19,9 @@ internal sealed partial class AndroidSliceShell
     private const float ActivitySubjectShare = 0.39f;
     private const int ActivityLabelSize = 17;
 
+    /// <summary>Under this height one column gives the room around its groups to them, too.</summary>
+    private const float TightPane = 280;
+
     /// <summary>The room a pane's content has, in dp: its width inside the edges, and its height above the buttons and the keyboard.</summary>
     private sealed record ActivityRoom(double Width, double Height);
 
@@ -30,11 +34,12 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// A screen: its groups are made for the room they get. Without <see cref="Action"/> the subject holds
     /// everything, in one column. <see cref="Chapter"/>: the subject is on the theme's own colour.
-    /// <see cref="Flat"/>: every dp of the height is needed.
+    /// <see cref="Flat"/>: every dp of the height is needed, in one column only where there is little of it. <see cref="Halves"/>: both sides are as wide, as
+    /// for a picture. <see cref="Whole"/>: one thing has all the width there is.
     /// </summary>
     private sealed record ActivityPage(Func<ActivityRoom, ActivityGroups> Subject,
         Func<ActivityRoom, ActivityGroups>? Action, List<ComposableNode> Buttons, bool Chapter = false,
-        bool Flat = false);
+        bool Flat = false, bool Halves = false, bool Whole = false);
 
     /// <summary>
     /// The screen of an activity under its app bar. Every step is two groups, what to look at (the subject)
@@ -63,7 +68,7 @@ internal sealed partial class AndroidSliceShell
             ComposableNode OneColumn(Modifier place) => page.Chapter
                 ? ActivityChapterColumn(ids, page, place, subjectScroll, palette)
                 : ActivityPane(ids.Subject, page.Subject, page.Buttons, place, subjectScroll,
-                    (int)NativeAdaptiveLayout.ActivityColumnWidth);
+                    page.Whole ? null : (int)NativeAdaptiveLayout.ActivityColumnWidth, tightens: page.Flat);
             ComposableNode Subject(Modifier place) => ActivityPane(ids.Subject, page.Subject, [],
                 page.Chapter ? place.Background(palette.Primary) : place, subjectScroll, vertical: page.Flat ? 2 : 8);
             ComposableNode ActionSide(Modifier place) =>
@@ -98,7 +103,7 @@ internal sealed partial class AndroidSliceShell
                     alone ? new Spacer(Modifier.Weight(1f)) : ActionSide(Modifier.Weight(1f).FillMaxWidth()),
                 };
             }
-            var share = page.Chapter ? 0.5f : ActivitySubjectShare;
+            var share = page.Chapter || page.Halves ? 0.5f : ActivitySubjectShare;
             var wide = Modifier.FillMaxWidth().Weight(1f).TestTag(ids.Screen + ".columns");
             var body = two && page.Action is not null
                 ? new Row
@@ -134,13 +139,14 @@ internal sealed partial class AndroidSliceShell
     /// are always there, so the field stays the same element whatever is around it.
     /// </summary>
     private static ComposableNode ActivityPane(string key, Func<ActivityRoom, ActivityGroups> content,
-        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8)
+        List<ComposableNode> buttons, Modifier place, ComposeScrollState scroll, int? maxWidth = null, int vertical = 8, bool tightens = false)
     {
         var pane = new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
         {
             place,
             new BoxWithConstraints(room =>
             {
+                var inset = tightens && room.MaxHeight.Value < TightPane ? 2 : vertical;
                 var groups = content(ActivityRoomOf(room, maxWidth));
                 return new Column(Arrangement.Top, Alignment.Horizontal.CenterHorizontally)
                 {
@@ -148,9 +154,9 @@ internal sealed partial class AndroidSliceShell
                     new Column(Arrangement.SpaceBetween)
                     {
                         ActivityWidth(maxWidth).HeightIn(min: room.MaxHeight)
-                            .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: vertical).TestTag(key),
+                            .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: inset).TestTag(key),
                         ActivityGroup(groups.Top),
-                        ActivityGroup(groups.Middle, vertical),
+                        ActivityGroup(groups.Middle, inset),
                         ActivityGroup(groups.Bottom),
                     },
                 };
@@ -190,17 +196,88 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>Two buttons side by side, or one above the other when the text is too large for that.</summary>
-    private List<ComposableNode> ActivityPair(ActivityScreenIds ids, ComposableNode first, ComposableNode second) =>
+    /// <param name="name">Tells two pairs on one screen apart.</param>
+    private List<ComposableNode> ActivityPair(ActivityScreenIds ids, ComposableNode first, ComposableNode second, string name = ".pair") =>
         WindowFontScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale ? [first, second]
         :
         [
             new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
             {
-                Modifier.FillMaxWidth().TestTag(ids.Action + ".pair"),
+                Modifier.FillMaxWidth().TestTag(ids.Action + name),
                 new Box { Modifier.Weight(1f), first },
                 new Box { Modifier.Weight(1f), second },
             },
         ];
+
+    /// <summary>Buttons that follow what is typed: only they are drawn again for a letter.</summary>
+    private static List<ComposableNode> FollowingButtons(Func<List<ComposableNode>> buttons) =>
+    [
+        new Composed(_ =>
+        {
+            var stack = new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth() };
+            foreach (var button in buttons())
+                stack.Add(button);
+            return stack;
+        }),
+    ];
+
+    /// <summary>The button of something that is being done: it cannot be tapped again, and shows that it goes on.</summary>
+    private static ComposableNode BusyAction(string id, string title)
+    {
+        var button = new ComposeButton(() => { }, enabled: false)
+        {
+            Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id)
+                .Semantics(semantics => semantics.ContentDescription(title)),
+            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+        };
+        button.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+        {
+            new CircularProgressIndicator { Modifier = Modifier.Size(18) },
+            new Text(title),
+        });
+        return button;
+    }
+
+    /// <summary>Something that can be done but is not the point of the screen: text alone.</summary>
+    private ComposableNode QuietAction(string id, string title, Action command, bool enabled, AndroidVisualPalette palette)
+    {
+        var button = new TextButton(command, enabled: enabled)
+        {
+            Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id).Semantics(semantics => semantics.ContentDescription(title)),
+            ContentPadding = new PaddingValues(4, 4),
+        };
+        button.Add(ActivitySized(id + ".title", title, ActivityLabelSize, enabled ? palette.Primary : palette.SecondaryText, FontWeight.SemiBold));
+        return button;
+    }
+
+    /// <summary>Nothing to practice, or no owner: only going back is left.</summary>
+    /// <param name="id">The empty or the error text, by <paramref name="empty"/>.</param>
+    private ActivityPage ActivityStopped(string id, bool empty, string said, List<ComposableNode> notices, List<ComposableNode> buttons, AndroidVisualPalette palette) =>
+        ActivityPlain([.. notices, empty ? ActivityTitle(id, said, 22, palette.Text) : MessageBlock(said, NativeMessageKind.Error, palette, id, compact: true)], buttons);
+
+    /// <summary>Errors and warnings, over whatever is on screen: "{id}.{index}". Success and info are the shell's toast.</summary>
+    private static List<ComposableNode> ActivityNotices(string id, ImmutableArray<NativeMessage> notices, AndroidVisualPalette palette) =>
+        MessageBanners(notices, palette, index => $"{id}.{index}") is { } banners ? [banners] : [];
+
+    /// <summary>
+    /// Runs a command of an activity outside the shell's busy gate: grading takes seconds and must not
+    /// disable Back. The presenter serializes its commands.
+    /// </summary>
+    private async Task RunActivityAsync(Func<CancellationToken, Task> command, Action show)
+    {
+        try
+        {
+            await command(_lifetime.Token);
+            Publish(show);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            ShowFailure(ex);
+        }
+    }
 
     // ---- Chapters: the screens that start or finish something ---------------------------------
 

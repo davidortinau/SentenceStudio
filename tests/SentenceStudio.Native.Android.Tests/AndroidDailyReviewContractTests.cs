@@ -66,7 +66,7 @@ public sealed class AndroidDailyReviewContractTests
     [Fact]
     public void EveryAnswerIsTypedOnOneLargeLine_WithoutAutocorrect_AndReturnSendsIt()
     {
-        var line = SourceSlice.Between(Source(Line), "private ComposableNode TypingLine(", "return again ?");
+        var line = SourceSlice.Between(Source(Line), "private ComposableNode TypingLine(", "return again ||");
         Assert.Contains("Java.Lang.Boolean.False", line);
         Assert.Contains("AndroidX.Compose.ImeAction.Done", line);
         Assert.Contains("KeyboardActionsHelper.Create(onDone: submit)", line);
