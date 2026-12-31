@@ -3,7 +3,7 @@
    the learner now has to read. *@
 @using SentenceStudio.Services.DailyReview
 
-<div id="@Id" class="@(Hidden ? "practice-choices practice-choices-hidden" : "practice-choices")" role="group" aria-labelledby="@LabelledBy" @onclick="RevealAsync">
+<div id="@Id" class="@("practice-choices" + (Lines ? " practice-choices-lines" : null) + (Hidden ? " practice-choices-hidden" : null))" role="group" aria-labelledby="@LabelledBy" @onclick="RevealAsync">
     @for (var i = 0; i < Choices.Count; i++)
     {
         var index = i;

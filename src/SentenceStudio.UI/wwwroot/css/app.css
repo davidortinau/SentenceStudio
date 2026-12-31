@@ -5055,11 +5055,12 @@ button.practice-option:hover {
     .practice-mark-short { display: none; }
 }
 
-/* The row says what became of it: its line carries the meaning as well as the colour. */
-.practice-option-outlined {
+/* As high before the answer as with two lines after it. */
+.practice-choices-lines .practice-option {
     min-height: 60px;
 }
 
+/* The row says what became of it: its line carries the meaning as well as the colour. */
 .practice-option-outlined[data-state="other"] {
     border-color: transparent;
     background-color: transparent;
