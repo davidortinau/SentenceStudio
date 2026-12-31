@@ -25,7 +25,10 @@ public static class NativeClozeAccess
     /// <summary>Plays the whole sentence, once it is answered.</summary>
     public const string Hear = "native.cloze.hear";
     public const string Submit = "native.cloze.go";
+    public const string Next = "native.cloze.next";
     public const string Summary = "native.cloze.summary";
+    public const string ContinuePractice = "native.cloze.continue";
+    public const string Done = "native.cloze.done";
     public const string Empty = "native.cloze.empty";
     public const string EmptyBack = "native.cloze.empty.back";
     public const string Error = "native.cloze.error";

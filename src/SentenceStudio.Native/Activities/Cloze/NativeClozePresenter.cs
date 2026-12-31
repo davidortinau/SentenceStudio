@@ -413,7 +413,7 @@ public sealed class NativeClozePresenter(
             {
                 if (!_mustRetype || chosen is not null)
                     return State;
-                _wrongAgain = !ClozeRound.IsRight(answer, _sentences[_index].Answer, typed: true);
+                _wrongAgain = !ClozeRound.IsRight(answer, _answered.Sentence.Word, typed: true);
                 _mustRetype = _wrongAgain;
                 _feedbackStartedAt = _wrongAgain ? null : DateTimeOffset.UtcNow;
                 PublishGame();

@@ -51,7 +51,7 @@ public sealed class ClozeText(Func<string, string> text)
         var right = answered.Where(answer => answer.IsRight).Select(answer => answer.Sentence.Word).ToImmutableArray();
         return new(
             this["Cloze_FinishedLabel"], Format("VocabQuiz_RoundRight", right.Length, answered.Count),
-            missed.IsEmpty ? null : _quiz.NeedAnotherTry([.. missed.Select(answer => answer.Sentence.Word)]),
+            missed.IsEmpty ? null : _quiz.NeedAnotherTry([.. missed.Select(answer => answer.Sentence.Dictionary).Distinct()]),
             [.. missed.Select(answer => new ClozeMissedLine(answer.Sentence.Text, answer.Sentence.Translation,
                 Format(answer.Typed ? "VocabQuiz_YouWrote" : "Cloze_YouChoseWord", answer.Answer.Trim())))],
             right);

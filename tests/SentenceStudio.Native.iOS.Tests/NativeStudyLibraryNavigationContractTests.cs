@@ -8,7 +8,7 @@ public sealed class NativeStudyLibraryNavigationContractTests
 {
     [Theory]
     [InlineData("VocabularyMatching", "VocabularyMatchingComponent", "native.matching.toolbar")]
-    [InlineData("Cloze", "ClozeComponent", "native.cloze.inset")]
+    [InlineData("Cloze", "ClozeComponent", "NativeClozeAccess.Screen")]
     [InlineData("Translation", "TranslationComponent", "native.translation.inset")]
     [InlineData("NumberDrill", "NumberDrillComponent", "native.numberdrill.inset")]
     [InlineData("Writing", "WritingComponent", "native.writing.inset")]
@@ -20,7 +20,7 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Contains($"NativeActivityCatalog.{route}", activities[..activities.IndexOf("Create(", StringComparison.Ordinal)]);
         Assert.Contains($"NativeActivityCatalog.{route} => new {component}(host),", activities);
         Assert.DoesNotContain($"//NativeActivityCatalog.{route}", activities);
-        Assert.Contains($"\"{rootKey}", page);
+        Assert.Contains(rootKey, page);
         Assert.DoesNotContain("UIKit", page);
     }
 

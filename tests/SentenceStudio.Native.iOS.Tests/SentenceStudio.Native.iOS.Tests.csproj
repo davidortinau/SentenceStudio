@@ -47,6 +47,8 @@
              Link="NativePreviewFixture.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../SentenceStudio.Native.Tests/NativeSliceFixture.cs"
              Link="NativeSliceFixture.cs" Condition="'$(Configuration)' == 'Debug'" />
+    <Compile Include="../SentenceStudio.Native.Tests/ScratchShadowingSpeech.cs"
+             Link="ScratchShadowingSpeech.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../SentenceStudio.Native.Tests/DeviceInterpreterQueryGuard.cs"
              Link="DeviceInterpreterQueryGuard.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../SentenceStudio.Native.Tests/ScratchPorts.cs"

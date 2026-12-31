@@ -71,34 +71,18 @@ internal static class WordSquares
     /// </summary>
     internal static Element Sentence(string key, IReadOnlyList<SentenceWord> words, double points, double width, SquareTone tone, string spoken, string speech, AppStyle style)
     {
-        double Wide(string text) => text.Sum(c => c > 0x2E80 ? 0.92 : 0.58) * points;
-        var space = points * 0.28;
-        var lines = new List<List<Element>> { new() };
-        var used = 0.0;
+        var drawn = new List<(double, Element[])>();
         for (var i = 0; i < words.Count; i++)
         {
             var word = words[i];
             if (word.Parts.Length == 0)
                 continue;
             // Parts wrap each on its own, so a word longer than the line is marked whole.
-            if (word.Parts.Length > 1 && Wide(word.Text) > width)
+            if (word.Parts.Length > 1 && Wide(word.Text, points) > width)
                 word = new([new(word.Text, true)]);
-            var parts = word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part)).ToArray();
-            var wide = Wide(word.Text) + word.Parts.Count(part => part.Differs) * 6;
-            if (used > 0 && used + space + wide > width)
-            {
-                lines.Add([]);
-                used = 0;
-            }
-            lines[^1].Add(parts is [var whole] ? whole : new HStack($"{key}.{i}") { Spacing = 0, Children = parts });
-            used += (used > 0 ? space : 0) + wide;
+            drawn.Add((Wide(word.Text, points) + word.Parts.Count(part => part.Differs) * 6, [.. word.Parts.Select((part, at) => Part($"{key}.{i}.{at}", part))]));
         }
-        return new VStack(key)
-        {
-            Spacing = 4,
-            Alignment = HorizontalAlignment.Leading,
-            Children = [.. lines.Select((line, i) => (Element)new HStack($"{key}.line.{i}") { Spacing = space, Children = [.. line] })],
-        }.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(spoken).AccessibilityIdentifier(key);
+        return Flow(key, drawn, points, width, spoken);
 
         Element Part(string id, AnswerCell part)
         {
@@ -110,6 +94,35 @@ internal static class WordSquares
             return drawn.Padding(new EdgeInsets(0, 3, 0, 3)).Background(shape.Fill(line.Opacity(0.14)))
                 .Overlay(tone == SquareTone.Wrong ? shape.StrokeBorder(line, 2, 6, 4) : shape.StrokeBorder(line, 2));
         }
+    }
+
+    /// <summary>About how wide a text is at a size: Hangul and the like are as wide as they are high.</summary>
+    internal static double Wide(string text, double points) => text.Sum(c => c > 0x2E80 ? 0.92 : 0.58) * points;
+
+    /// <summary>Words that are drawn in parts, on as many lines as they need. One element to VoiceOver.</summary>
+    internal static Element Flow(string key, IEnumerable<(double Width, Element[] Parts)> words, double points, double width, string spoken)
+    {
+        var space = points * 0.28;
+        var lines = new List<List<Element>> { new() };
+        var used = 0.0;
+        var at = 0;
+        foreach (var (wide, parts) in words)
+        {
+            if (used > 0 && used + space + wide > width)
+            {
+                lines.Add([]);
+                used = 0;
+            }
+            lines[^1].Add(parts is [var whole] ? whole : new HStack($"{key}.word.{at}") { Spacing = 0, Children = parts });
+            used += (used > 0 ? space : 0) + wide;
+            at++;
+        }
+        return new VStack(key)
+        {
+            Spacing = 4,
+            Alignment = HorizontalAlignment.Leading,
+            Children = [.. lines.Select((line, i) => (Element)new HStack($"{key}.line.{i}") { Spacing = space, Children = [.. line] })],
+        }.AccessibilityElement(AccessibilityChildBehavior.Ignore).AccessibilityLabel(spoken).AccessibilityIdentifier(key);
     }
 
     // The line carries the meaning as well as the colour: dashed is wrong or missing, solid and thick is right.

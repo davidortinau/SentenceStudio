@@ -56,8 +56,12 @@ public sealed class NativeQuizScreenContractTests
 
     // Reduced motion replaces the filling button with a still one.
     [Fact]
-    public void NextFillsOnlyWithMotion() =>
-        Assert.Contains("AutoAdvanceDurationMs: > 0 } || NativeMotion.IsReduced)", SourceSlice.Between(Source("QuizComponent.cs"), "private Element Next(", "var done ="));
+    public void NextFillsOnlyWithMotion()
+    {
+        Assert.Contains("durationMs > 0 && !NativeMotion.IsReduced", SourceSlice.Between(Source("RoundParts.cs"), "double? Waited(", "internal static Element Filling("));
+        foreach (var page in new[] { "QuizComponent.cs", "ClozeComponent.cs" })
+            Assert.Contains("RoundParts.Waited(state.FeedbackStartedAt, state.AutoAdvanceDurationMs) is { } done", Source(page));
+    }
 
     private static string Source(string file) => File.ReadAllText(Path.GetFullPath(Path.Combine(
         Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS/Views/Activities", file)));

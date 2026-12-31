@@ -140,31 +140,8 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
 
     // ---- Shared by the screens ----------------------------------------------------------------
 
-    /// <summary>One mark for each question, and which one this is. The marks differ in shape as well as colour.</summary>
-    private Surface Progress(NativeQuizState state, bool bare, AppStyle style)
-    {
-        var line = _text.Progress(state.CurrentTurn, state.TurnsInRound);
-        List<Element> rows =
-        [
-            new HStack("native.quiz.progress.marks") { Spacing = 4, Children = [.. state.Marks.Select((mark, index) => Mark($"native.quiz.progress.{index}", mark))] },
-        ];
-        if (!bare)
-            rows.Add(style.Text("native.quiz.progress.line", line, TextRole.Small, AppTextTone.Secondary));
-        return new Surface("native.quiz.progress") { Spacing = 4, FlexibleWidth = true, AccessibilityText = line, Children = [.. rows] };
-    }
-
-    private static Element Mark(string id, VocabQuizMark mark)
-    {
-        var shape = Shape.RoundedRectangle(3);
-        var bar = new VStack(id) { Children = [] }.Frame(maxWidth: double.PositiveInfinity, minHeight: 7, maxHeight: 7);
-        return mark switch
-        {
-            VocabQuizMark.Right => bar.Background(shape.Fill(AppColors.Primary.ToColor())),
-            VocabQuizMark.Wrong => bar.Overlay(shape.StrokeBorder(AppColors.Danger.ToColor(), 2)),
-            VocabQuizMark.Current => bar.Background(shape.Fill(AppColors.Text.ToColor())),
-            _ => bar.Background(shape.Fill(AppColors.Border.ToColor())),
-        };
-    }
+    private Surface Progress(NativeQuizState state, bool bare, AppStyle style) =>
+        RoundParts.Progress("native.quiz.progress", state.Marks, _text.Progress(state.CurrentTurn, state.TurnsInRound), bare, style);
 
     private Element Primary(string key, string title, Action action, AppStyle style, bool enabled = true, string announcement = "") =>
         style.Button(key, title, action, enabled: enabled && !controller.IsBusy, fullWidth: true, customAvailability: true,
@@ -173,34 +150,11 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
     private Element Secondary(string key, string title, Action action, AppStyle style, bool enabled = true) =>
         style.Button(key, title, action, AppButtonRole.Secondary, enabled && !controller.IsBusy, fullWidth: true);
 
-    /// <summary>Next, filling while it counts down to going on by itself. Without motion it stays still; the time is the same.</summary>
     private Element Next(NativeQuizState state, string announcement, AppStyle style)
     {
-        const string id = "native.quiz.next";
         var title = Text(NativeText.QuizNext);
-        if (state is not { FeedbackStartedAt: not null, AutoAdvanceDurationMs: > 0 } || NativeMotion.IsReduced)
-            return Primary(id, title, controller.NextQuizTurn, style, announcement: announcement);
-        var done = Math.Clamp(controller.QuizCountdownElapsedMs(state) / state.AutoAdvanceDurationMs, 0, 1);
-        var radius = style.Appearance.BootstrapRadius;
-        var shape = Shape.RoundedRectangle(radius);
-        var fill = AppColors.Primary.ToColor();
-        var metrics = Typography.For(TextRole.Button, style.ViewportWidth, 1, style.Appearance.Selection.ThemeId);
-        return new ActionButton(id)
-        {
-            Style = "plain",
-            FullWidth = true,
-            IsEnabled = !controller.IsBusy,
-            AccessibilityText = title,
-            Announcement = announcement,
-            AnnouncementRequest = _announcer.Request(announcement),
-            Action = controller.NextQuizTurn,
-            Children =
-            [
-                style.Sized(id + ".title", title, metrics.Size * style.TextScale, style.Appearance.FontWeight(metrics.Weight), AppColors.OnPrimary)
-                    .Padding(new EdgeInsets(10, 0, 10, 0)).Frame(maxWidth: double.PositiveInfinity, minHeight: LayoutMetrics.MinimumTouchHeight)
-                    .Background(new LinearGradient(new GradientStop[] { new(fill, 0), new(fill, done), new(fill.Opacity(0.8), done), new(fill.Opacity(0.8), 1) }, UnitPoint.Leading, UnitPoint.Trailing))
-                    .ClipShape(shape).Overlay(shape.StrokeBorder(fill, 2)).ContentShape(shape),
-            ],
-        };
+        return RoundParts.Waited(state.FeedbackStartedAt, state.AutoAdvanceDurationMs) is { } done
+            ? RoundParts.Filling("native.quiz.next", title, controller.NextQuizTurn, !controller.IsBusy, done, announcement, _announcer.Request(announcement), style)
+            : Primary("native.quiz.next", title, controller.NextQuizTurn, style, announcement: announcement);
     }
 }

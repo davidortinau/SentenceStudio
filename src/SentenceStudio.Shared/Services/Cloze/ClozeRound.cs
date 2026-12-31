@@ -5,15 +5,17 @@ namespace SentenceStudio.Shared.Services;
 
 /// <summary>
 /// A sentence with a word taken out. <paramref name="Blanked"/> has <see cref="ClozureAnswerHelper.BlankMarker"/>
-/// in every place the word was; <paramref name="Word"/> is the word as it stands in the sentence.
+/// in every place the word was; <paramref name="Word"/> is the word as it stands in the sentence, and
+/// <paramref name="Dictionary"/> as it is learned.
 /// </summary>
-public sealed record ClozeSentence(string Text, string Translation, string Word, string Blanked)
+public sealed record ClozeSentence(string Text, string Translation, string Word, string Blanked, string Dictionary)
 {
     /// <summary>Null when the word is not in the sentence: shown without a blank, it would give the answer away.</summary>
     public static ClozeSentence? Of(string? text, string? translation, string? wordAsUsed, string? dictionaryForm) =>
         ClozureAnswerHelper.TryBlankSentence(text, wordAsUsed, dictionaryForm) is not { } blanked ? null
             : new(text!.Trim(), translation?.Trim() ?? string.Empty,
-                (text.Contains(wordAsUsed!, StringComparison.Ordinal) ? wordAsUsed! : dictionaryForm!).Trim(), blanked.Trim());
+                (text.Contains(wordAsUsed!, StringComparison.Ordinal) ? wordAsUsed! : dictionaryForm!).Trim(), blanked.Trim(),
+                (string.IsNullOrWhiteSpace(dictionaryForm) ? wordAsUsed! : dictionaryForm).Trim());
 
     /// <summary>What stands around the blanks, in order: a blank is between each two of them.</summary>
     public ImmutableArray<string> Around => [.. Blanked.Split(ClozureAnswerHelper.BlankMarker)];

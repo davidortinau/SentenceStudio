@@ -49,11 +49,11 @@ public sealed class ClozeTextTests
         Assert.Equal("One syllable is different: 렸, not 었.", English.Difference(new(Book, false, "빌었어요", Typed: true)));
 
     [Fact]
-    public void TheRoundNamesTheWordsAsTheyStandInTheirSentences()
+    public void TheRoundNamesTheWordsAsTheyAreLearned()
     {
         var password = ClozeSentence.Of("비밀번호를 잊어버렸어요.", "I forgot the password.", "잊어버렸어요", "잊어버리다")!;
         var said = English.Summary([new(Book, false, "빌었어요", true), new(password, false, "잃어버렸어요", false), new(Book, true, "빌렸어요", true)]);
-        Assert.Equal(("Cloze finished", "1 of 3 right", "빌렸어요 and 잊어버렸어요 need another try."), (said.Label, said.Title, said.Body));
+        Assert.Equal(("Cloze finished", "1 of 3 right", "빌리다 and 잊어버리다 need another try."), (said.Label, said.Title, said.Body));
         Assert.Equal(["You wrote 빌었어요", "You chose 잃어버렸어요"], said.Missed.Select(line => line.Answered));
         Assert.Equal(["빌렸어요"], said.Right.AsEnumerable());
         Assert.Null(English.Summary([new(Book, true, "빌렸어요", true)]).Body);
