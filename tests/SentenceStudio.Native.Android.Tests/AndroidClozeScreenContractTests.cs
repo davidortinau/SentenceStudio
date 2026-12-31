@@ -59,6 +59,14 @@ public sealed class AndroidClozeScreenContractTests
     public void AnAnswerAndTheSummaryLeadToTheStudyTimeOffer() =>
         Assert.Contains("NotePractice(!cloze.Results.IsDefaultOrEmpty, cloze.Phase == NativePhase.Summary);", Source("AndroidSliceShell.StudyTime.cs"));
 
+    // R8 removes the getter behind AlignByBaseline: only a Release build would fail, at the first sentence.
+    [Fact]
+    public void TheBaselineOfTheSentenceSurvivesR8()
+    {
+        Assert.Contains("AlignByBaseline()", Cloze);
+        Assert.Contains("getFirstBaseline();", SourceSlice.From(Source("proguard-compose-jni.cfg"), "class androidx.compose.ui.layout.AlignmentLineKt {"));
+    }
+
     private static string Cloze => Source("AndroidSliceShell.Cloze.Compose.cs");
 
     private static string Source(string file) => File.ReadAllText(Path.Combine(typeof(AndroidClozeScreenContractTests).Assembly
