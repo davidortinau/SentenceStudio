@@ -1,13 +1,35 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 
 namespace SentenceStudio.Shared.Services;
 
 /// <summary>What Translation asks and how it ends, the same on every client.</summary>
-public sealed class TranslationText(Func<string, string> text)
+public sealed partial class TranslationText(Func<string, string> text)
 {
     public SentenceText Sentence { get; } = new(text);
 
     public string this[string key] => text(key);
+
+    /// <summary>The lines of a skill's description to show before the start, up to its examples. The hyphen of an ending (-지 않다) is no bullet.</summary>
+    public static ImmutableArray<string> Grammar(string? description)
+    {
+        const int most = 8;
+        var lines = ImmutableArray.CreateBuilder<string>();
+        foreach (var raw in (description ?? string.Empty).Split('\n'))
+        {
+            var line = Bullet().Replace(raw.Trim(), string.Empty);
+            if (line.Length == 0)
+                continue;
+            if (line.StartsWith("###", StringComparison.Ordinal) || line.StartsWith("Examples", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("Example:", StringComparison.OrdinalIgnoreCase) || lines.Count == most)
+                break;
+            lines.Add(line);
+        }
+        return lines.ToImmutable();
+    }
+
+    [GeneratedRegex(@"^(?:[-*•]+(?:\s+|$))+")]
+    private static partial Regex Bullet();
 
     /// <param name="language">The language being learned.</param>
     public string Start(int sentences, string language) => Sentence.Answers.Count("Translation_StartTitle", sentences, language);

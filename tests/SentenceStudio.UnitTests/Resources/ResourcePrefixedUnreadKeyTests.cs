@@ -138,6 +138,14 @@ public class ResourcePrefixedUnreadKeyTests
                      "StartReturning", "StartOnlyReturning", "LeftReturning", "MissedTimes", "Practiced", "AllThisTime",
                  })
             yield return $"DailyReview_{counted}One";
+
+        // The same Count, called by the texts in src/SentenceStudio.Shared/Services/Sentences and WordAssociation.
+        foreach (var counted in new[]
+                 {
+                     "Sentence_WereRight", "Writing_YouWrote", "Translation_StartTitle", "Translation_NewSentences", "Translation_SameAgain", "Translation_ToLearnFrom", "Scene_DescribedIn",
+                     "WordAssoc_Check", "WordAssoc_Points", "WordAssoc_BestEver", "WordAssoc_BestWeekPoints", "WordAssoc_Sentences", "WordAssoc_MoreWords",
+                 })
+            yield return counted + "One";
         yield return "Conjugation_FinishBodyOne";
 
         // "Coach_Alternative_" + alternative in src/SentenceStudio.Native.iOS/Features/Sam/SamView.cs

@@ -422,7 +422,7 @@
             if (!string.IsNullOrEmpty(skillId))
             {
                 var profile = await SkillProfileRepo.GetSkillProfileAsync(skillId, _owner);
-                introGrammarBullets = ParseGrammarBullets(profile?.Description);
+                introGrammarBullets = [.. TranslationText.Grammar(profile?.Description)];
             }
 
             introVocabulary = FocusVocabularySelection.BuildRequiredFirstPromptVocabulary(
@@ -435,24 +435,6 @@
         {
             Logger.LogWarning(ex, "Failed to build translation intro context");
         }
-    }
-
-    private static List<string> ParseGrammarBullets(string? description)
-    {
-        if (string.IsNullOrWhiteSpace(description)) return new List<string>();
-
-        var bullets = new List<string>();
-        foreach (var raw in description.Split('\n'))
-        {
-            var line = raw.Trim().TrimStart('-', '*', '•', ' ', '\t');
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            // Stop at example/heading sections so we don't dump example sentences into the intro
-            if (line.StartsWith("###") || line.StartsWith("Examples", StringComparison.OrdinalIgnoreCase)
-                || line.StartsWith("Example:", StringComparison.OrdinalIgnoreCase)) break;
-            bullets.Add(line);
-            if (bullets.Count >= 8) break;
-        }
-        return bullets;
     }
 
     private void StartFromIntro()

@@ -33,10 +33,11 @@ public sealed class NativeTranslationPresenterTests
     [Fact]
     public void GrammarBullets_FollowTheSourceParser()
     {
-        var bullets = NativeTranslationPresenter.ParseGrammarBullets(SkillDescription);
+        var bullets = TranslationText.Grammar(SkillDescription);
         Assert.Equal(["Use -고 싶다 to express wants", "Polite -아요/어요 endings"], bullets.ToArray());
-        Assert.Empty(NativeTranslationPresenter.ParseGrammarBullets(null));
-        Assert.Equal(8, NativeTranslationPresenter.ParseGrammarBullets(
+        Assert.Equal(["-지 않다 for what is not so", "-기 때문에"], TranslationText.Grammar("- -지 않다 for what is not so\n-기 때문에\n---\n### Examples\n- 가지 않아요").ToArray());
+        Assert.Empty(TranslationText.Grammar(null));
+        Assert.Equal(8, TranslationText.Grammar(
             string.Join('\n', Enumerable.Range(1, 12).Select(i => $"- rule {i}"))).Length);
     }
 
