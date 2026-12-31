@@ -2540,36 +2540,52 @@ else
     /// <summary>Moves from the answered current item to the next one or the round summary.</summary>
     private async Task AdvanceFromCurrentItemAsync(bool countMastered = true)
     {
-        // Immediate rotation check (spec §1.3): remove word mid-round if mastered
-        if (currentItem != null && currentItem.ReadyToRotateOut)
-        {
-            roundWordOrder.Remove(currentItem);
-            batchPool.Remove(currentItem);
-            if (countMastered)
-                wordsMastered++;
-
-            // If that was the last word in the round, trigger round summary
-            if (roundWordOrder.Count == 0 || currentTurnInRound >= roundWordOrder.Count)
-            {
-                requireCorrectTyping = false;
-                showMnemonicImage = false;
-                showInfoPanel = false;
-                await ShowSummaryAsync();
-                await PersistSnapshotAsync();
-                return;
-            }
-            // Don't increment currentTurnInRound — next word slides into current index
-        }
-        else
-        {
-            currentTurnInRound++;
-        }
-
+        var rotated = StepPastCurrentItem(countMastered);
         requireCorrectTyping = false;
         showMnemonicImage = false;
         showInfoPanel = false;
-        await LoadCurrentItem();
+        if (rotated && RoundIsOver)
+            await ShowSummaryAsync();
+        else
+            await LoadCurrentItem();
         await PersistSnapshotAsync();
+    }
+
+    private bool RoundIsOver => currentTurnInRound >= roundWordOrder.Count || currentTurnInRound >= TurnsPerRound;
+
+    /// <summary>Takes the current item's turn as done; true when the word is mastered and leaves the round, so the next one takes its place.</summary>
+    private bool StepPastCurrentItem(bool countMastered)
+    {
+        if (currentItem is not { ReadyToRotateOut: true })
+        {
+            currentTurnInRound++;
+            return false;
+        }
+        roundWordOrder.Remove(currentItem);
+        batchPool.Remove(currentItem);
+        if (countMastered)
+            wordsMastered++;
+        return true;
+    }
+
+    /// <summary>
+    /// Leaving on an answered question: its answer is recorded, so the saved round goes on from the next one.
+    /// Asked again it would be scored twice.
+    /// </summary>
+    private void SavePastAnsweredItem()
+    {
+        var answered = showAnswer || IsSentenceGraded;
+        if (!answered || currentItem is null || showSessionSummary || showResumePrompt)
+            return;
+        StepPastCurrentItem(countMastered: true);
+        if (RoundIsOver)
+        {
+            roundsCompleted++;
+            showSessionSummary = true;
+            return;
+        }
+        promptUsesNativeLanguage = ShouldUseNativePrompt();
+        userMode = roundWordOrder[currentTurnInRound].ChooseInteractionMode();
     }
 
     /// <summary>
@@ -3049,6 +3065,7 @@ else
 
             await CloseImageFullscreenAsync(restoreFocus: false);
             await RecordPendingAttemptAsync();
+            SavePastAnsweredItem();
             await PersistSnapshotAsync();
         }
         finally

@@ -121,6 +121,36 @@ public sealed class VocabQuizRoundTests
     }
 
     [Theory]
+    [InlineData(1, false)]
+    [InlineData(4, true)]
+    public async Task LeavingOnAnAnsweredQuestion_GoesOnFromTheNextOne(int answers, bool finished)
+    {
+        await using var harness = await OpenAsync();
+        var order = harness.Get<List<VocabularyQuizItem>>("roundWordOrder").Select(item => item.Word).ToList();
+        for (var i = 0; i < answers; i++)
+        {
+            if (i > 0)
+                await harness.DispatchAsync("NextItem");
+            await TypeAsync(harness, "가나");
+        }
+        var key = harness.Get<string>("launchContextKey");
+        await harness.DispatchAsync("RecordPendingAttemptAsync");
+        await harness.DispatchAsync("SavePastAnsweredItem");
+        await harness.DispatchAsync("PersistSnapshotAsync");
+
+        // Asked again, the answer would be scored twice.
+        var saved = VocabQuizSavedState.Deserialize((await harness.Services.GetRequiredService<IActivitySessionService>()
+            .GetResumableAsync(ActivityPageHarness.OwnerA, "VocabularyReview", key))!.StateJson);
+        saved.Snapshot.CurrentTurnInRound.Should().Be(answers);
+        saved.Snapshot.TotalTurns.Should().Be(answers);
+        saved.SummaryVisible.Should().Be(finished);
+        saved.Snapshot.RoundsCompleted.Should().Be(finished ? 1 : 0);
+        saved.Snapshot.BatchPool.Count(word => word.WrongAnswer is not null).Should().Be(answers);
+        if (!finished)
+            saved.Snapshot.UserMode.Should().Be(harness.Get<List<VocabularyQuizItem>>("roundWordOrder")[answers].ChooseInteractionMode());
+    }
+
+    [Theory]
     [InlineData("plan-step")]
     [InlineData(null)]
     public async Task TomorrowsDailyReview_IsNamedOnlyWhenTheMissesCanBeInIt(string? planItem)
