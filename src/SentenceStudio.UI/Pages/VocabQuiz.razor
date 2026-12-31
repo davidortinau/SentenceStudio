@@ -302,14 +302,22 @@
         {
             @SentenceHintStatus
         }
-        else if (sentences.Count == 0 || mnemonic is { Length: > 0 })
+        else if (sentences.Count == 0 || mnemonic is { Length: > 0 } || PictureCame)
         {
             @* Only the word that was mixed up with this one is named: the others may still be asked. *@
             <AnswerExplained Name="quiz" Text="Text.Answers" Caption="@(verdict.IsRight ? null : verdict.Caption)" Detail="@(verdict.IsRight ? null : verdict.Detail)" DetailId="mixed-up"
                              Difference="@TypedDifference" MustRetype="requireCorrectTyping" IsWrongAgain="wrongRetype is not null" LanguageTag="@(AsksWord ? null : TargetLanguageTag)"
-                             Mnemonic="@mnemonic" />
+                             Mnemonic="@mnemonic" Picture="@(PictureCame ? CamePicture : null)" />
         }
     };
+
+    private RenderFragment CamePicture => @<div class="quiz-photo-came">
+        @if (ShowsPhoto)
+        {
+            @PhotoThumbnail
+        }
+        @PhotoToggle
+    </div>;
 
     private AnswerChoice[] AnswerChoiceRows =>
     [
@@ -367,29 +375,61 @@
 
     private bool ShowsPhoto => showMnemonicImage && HasPromptImage;
 
-    /// <summary>The sound is the question: playing it again takes the place of the word.</summary>
-    private bool IsListening => !ShowsWrittenPrompt && !showPhotoPromptControl && audioPromptAvailable;
+    /// <summary>The picture came with the answer to a choice: it and its button stand with what is said of the answer, where they move nothing.</summary>
+    private bool PictureCame => pictureCameWithAnswer && !IsTyped;
+
+    private RenderFragment PhotoThumbnail => @<button type="button"
+        id="quiz-photo-thumbnail"
+        class="btn p-0 border-0 bg-transparent align-self-start"
+        aria-label="@($"{Localize["VocabQuiz_EnlargePhoto"]}")"
+        @ref="thumbnailButtonRef"
+        @onclick="OpenImageFullscreen">
+    <img src="@currentItem!.Word.MnemonicImageUri"
+         alt="@($"{Localize["VocabQuiz_PhotoHint"]}")"
+         class="quiz-photo-thumbnail" />
+</button>;
+
+    private RenderFragment PhotoToggle => @<button type="button" id="quiz-photo-toggle" class="practice-circle"
+        title="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
+        aria-label="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
+        @onclick="ToggleMnemonicImage">
+    <i class="bi @(showMnemonicImage ? "bi-eye-slash" : "bi-image")" aria-hidden="true"></i>
+</button>;
+
+    /// <summary>
+    /// The sound is the question: playing it again takes the place of the word. Answered with a choice, the word stands
+    /// where the button said to play it again.
+    /// </summary>
+    private bool IsListening => audioPromptAvailable && !IsAskedInWriting && !(showPhotoPromptControl && !pictureCameWithAnswer) && !(showAnswer && IsTyped);
 
     private RenderFragment AskedView => __builder =>
     {
         // Few buttons stand beside the word, so the height is left to the answer.
-        var tools = (audioPromptAvailable && !IsListening ? 1 : 0) + (showPhotoPromptControl ? 1 : 0) + (HasSentenceHintButton ? 1 : 0) + 1;
+        var tools = (audioPromptAvailable && !IsListening ? 1 : 0) + (showPhotoPromptControl && !PictureCame ? 1 : 0) + (HasSentenceHintButton ? 1 : 0) + 1;
         <div class="quiz-asked @(tools < 3 && !IsListening ? "quiz-asked-beside" : null)">
             <div class="practice-asked-lines" id="quiz-prompt">
-                @if (ShowsPhoto)
+                @if (ShowsPhoto && !PictureCame)
                 {
-                    <button type="button"
-                            id="quiz-photo-thumbnail"
-                            class="btn p-0 border-0 bg-transparent align-self-start"
-                            aria-label="@($"{Localize["VocabQuiz_EnlargePhoto"]}")"
-                            @ref="thumbnailButtonRef"
-                            @onclick="OpenImageFullscreen">
-                        <img src="@currentItem!.Word.MnemonicImageUri"
-                             alt="@($"{Localize["VocabQuiz_PhotoHint"]}")"
-                             class="quiz-photo-thumbnail" />
-                    </button>
+                    @PhotoThumbnail
                 }
-                @if (ShowsWrittenPrompt && !AsksWord)
+                @if (IsListening)
+                {
+                    <div class="quiz-listen">
+                        <button type="button" id="quiz-play-prompt" class="practice-circle quiz-listen-button" data-testid="quiz-play-prompt" aria-label="@Text["VocabQuiz_PlayAgain"]"
+                                disabled="@isPlayingAudio" @onclick="PlayWordAudio">
+                            <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                        </button>
+                        @if (ShowsWrittenPrompt)
+                        {
+                            <div class="practice-text fw-semibold" lang="@(AsksWord ? null : TargetLanguageTag)" data-testid="quiz-prompt">@questionText.Trim()</div>
+                        }
+                        else
+                        {
+                            <div class="practice-text fw-semibold" aria-hidden="true">@Text["VocabQuiz_PlayAgain"]</div>
+                        }
+                    </div>
+                }
+                else if (ShowsWrittenPrompt && !AsksWord)
                 {
                     <WordSquares CssClass="word-squares-prompt" Word="@questionText.Trim()" Language="@TargetLanguageTag" TestId="quiz-prompt" />
                 }
@@ -397,15 +437,10 @@
                 {
                     <div class="practice-prompt" data-testid="quiz-prompt">@questionText.Trim()</div>
                 }
-                else if (IsListening)
+                else if (!IsTyped)
                 {
-                    <div class="quiz-listen">
-                        <button type="button" id="quiz-play-prompt" class="practice-circle quiz-listen-button" data-testid="quiz-play-prompt" aria-label="@Text["VocabQuiz_PlayAgain"]"
-                                disabled="@isPlayingAudio" @onclick="PlayWordAudio">
-                            <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
-                        </button>
-                        <div class="practice-text fw-semibold" aria-hidden="true">@Text["VocabQuiz_PlayAgain"]</div>
-                    </div>
+                    @* What is only seen has its place under the picture before it comes. *@
+                    <div class="practice-prompt invisible" aria-hidden="true">&nbsp;</div>
                 }
                 @if (IsTyped && !showAnswer)
                 {
@@ -445,14 +480,9 @@
                         }
                     </button>
                 }
-                @if (showPhotoPromptControl)
+                @if (showPhotoPromptControl && !PictureCame)
                 {
-                    <button type="button" id="quiz-photo-toggle" class="practice-circle"
-                            title="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
-                            aria-label="@Localize[showMnemonicImage ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"]"
-                            @onclick="ToggleMnemonicImage">
-                        <i class="bi @(showMnemonicImage ? "bi-eye-slash" : "bi-image")" aria-hidden="true"></i>
-                    </button>
+                    @PhotoToggle
                 }
                 <button type="button" id="quiz-info-button" class="practice-circle" data-testid="quiz-info-button"
                         title="@Localize["VocabQuiz_HowWell"]"
@@ -698,6 +728,9 @@
     private bool requireCorrectTyping;
     private bool isPlayingAudio;
     private bool showMnemonicImage;
+
+    /// <summary>The question had no picture to look at; its answer brought one.</summary>
+    private bool pictureCameWithAnswer;
     private bool promptUsesNativeLanguage;
     private bool showTextPrompt = true;
     private bool showPhotoPromptControl;
@@ -2464,6 +2497,7 @@
 
         if (HasPromptImage && QuizPrefs.ShowMnemonicImage)
         {
+            pictureCameWithAnswer = !showPhotoPromptControl;
             showPhotoPromptControl = true;
             showMnemonicImage = QuizPrefs.UsePhotoPrompt || isCorrect;
         }
@@ -3237,6 +3271,7 @@
     {
         showTextPrompt = QuizPrefs.UseTextPrompt || (QuizPrefs.UseAudioPrompt && !audioPromptAvailable);
         showPhotoPromptControl = HasPromptImage && QuizPrefs.UsePhotoPrompt;
+        pictureCameWithAnswer = false;
         showMnemonicTextHint = false;
 
         if (!showTextPrompt && !showPhotoPromptControl && !(QuizPrefs.UseAudioPrompt && audioPromptAvailable))
@@ -3292,10 +3327,13 @@
     /// <summary>
     /// The word or meaning that is asked about can be read. A sound or a picture asks alone until there is an answer.
     /// </summary>
-    private bool ShowsWrittenPrompt => showAnswer || VocabQuizPhotoTextPolicy.ShouldDisplayText(
+    private bool ShowsWrittenPrompt => showAnswer || IsAskedInWriting;
+
+    /// <summary>As the question was put, whatever its answer shows.</summary>
+    private bool IsAskedInWriting => VocabQuizPhotoTextPolicy.ShouldDisplayText(
         textPromptActive: showTextPrompt,
         hasImage: HasPromptImage,
-        photoPromptActive: showPhotoPromptControl,
+        photoPromptActive: showPhotoPromptControl && !pictureCameWithAnswer,
         imageVisible: showMnemonicImage,
         promptIsNativeLanguage: promptUsesNativeLanguage,
         showTextOverride: showTextWithPhoto,

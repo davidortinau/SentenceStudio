@@ -144,9 +144,9 @@ internal sealed partial class AndroidSliceShell
         return lines;
     }
 
-    /// <summary>The picture was not there while the question was open: a right answer showed it, so it stands with what is said of the answer.</summary>
+    /// <summary>The picture came with the answer to a choice: it and its button stand with what is said of the answer, where they move nothing.</summary>
     private bool QuizPictureCame(NativeQuizState state) =>
-        QuizIsSteady(state) && state.AnswerWasCorrect is not null && AndroidQuizPhotoPolicy.ShowsThumbnail(state) && _quizPicturedTurn != state.TurnId;
+        QuizIsSteady(state) && state.AnswerWasCorrect is not null && AndroidQuizPhotoPolicy.ShowsToggle(state) && _quizPicturedTurn != state.TurnId;
 
     private ComposableNode QuizAsked(string asked, NativeQuizPrompt prompt, double width, bool two, bool tight, AndroidVisualPalette palette)
     {
@@ -189,13 +189,16 @@ internal sealed partial class AndroidSliceShell
                     : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"),
                 ToggleQuizSentenceHints, state.Phase == NativePhase.Ready && AndroidQuizTurnPolicy.CanToggleSentenceHints(state, Busy.Value), palette));
         if (AndroidQuizPhotoPolicy.ShowsToggle(state) && !QuizPictureCame(state))
-            tools.Add(QuizTool("native.quiz.photo.toggle", prompt.ShowPhoto ? Resource.Drawable.ic_visibility_off : Resource.Drawable.ic_image,
-                Localize(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), ToggleQuizPhotoVisible, !Busy.Value, palette));
+            tools.Add(QuizPhotoToggle(prompt, palette));
         if (state.Phase is NativePhase.Ready or NativePhase.Feedback)
             tools.Add(QuizTool("native.quiz.details.open", null, QuizWords["VocabQuiz_HowWell"], OpenQuizDetails,
                 AndroidQuizTurnPolicy.CanOpenDetails(state, Busy.Value), palette, _detailsFocus));
         return tools;
     }
+
+    private ComposableNode QuizPhotoToggle(NativeQuizPrompt prompt, AndroidVisualPalette palette) =>
+        QuizTool("native.quiz.photo.toggle", prompt.ShowPhoto ? Resource.Drawable.ic_visibility_off : Resource.Drawable.ic_image,
+            Localize(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), ToggleQuizPhotoVisible, !Busy.Value, palette);
 
     /// <param name="icon">Null for the information sign.</param>
     private static ComposableNode QuizTool(string id, int? icon, string label, Action command, bool enabled, AndroidVisualPalette palette, FocusRequester? focus = null)
@@ -382,8 +385,28 @@ internal sealed partial class AndroidSliceShell
             said = QuizInASentence(state.SentenceHints.Select(hint => hint.TargetSentence), two, palette);
         else if (verdict is { Caption: { } caption, Detail: { } detail })
             said.AddRange([ActivitySmall(id + ".caption", caption, palette), ActivityWords(id + ".detail", detail, two ? 24 : 20, palette.Text, FontWeight.SemiBold)]);
-        if (QuizPictureCame(state) && RenderQuizThumbnail(state, prompt, two ? 140 : 96, palette) is { } photo)
-            lines.Add(photo);
+        if (QuizPictureCame(state))
+        {
+            var came = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth().TestTag("native.quiz.photo.came") };
+            var photo = RenderQuizThumbnail(state, prompt, two ? 140 : 56, palette);
+            if (two)
+            {
+                if (photo is not null)
+                    came.Add(new Box { Modifier.Weight(1f), photo });
+                came.Add(QuizPhotoToggle(prompt, palette));
+                lines.Add(came);
+            }
+            else
+            {
+                // Over the choices there is little height: small, beside what is said. It opens large.
+                var beside = new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f) };
+                foreach (var line in said)
+                    beside.Add(line);
+                came.Add(beside);
+                came.Add(photo is null ? QuizPhotoToggle(prompt, palette) : new Box { Modifier.Size(80, 56), photo });
+                said = [came];
+            }
+        }
         if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
             lines.Add(new Column(Arrangement.SpacedBy(4))
             {

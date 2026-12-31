@@ -15,6 +15,7 @@
         <div class="practice-label">@Caption</div>
         <div class="practice-text fw-semibold" lang="@LanguageTag" data-testid="@($"{Name}-{DetailId}")">@Detail</div>
     }
+    @Picture
     @if (Mnemonic is { Length: > 0 })
     {
         <div class="practice-label">@Text["NativeVocabQuiz_Mnemonic"]</div>
@@ -45,5 +46,9 @@
     [Parameter] public bool IsWrongAgain { get; set; }
 
     [Parameter] public string? Mnemonic { get; set; }
+
+    /// <summary>A picture of the word that came with the answer.</summary>
+    [Parameter] public RenderFragment? Picture { get; set; }
+
     [Parameter] public string? LanguageTag { get; set; }
 }

@@ -81,7 +81,10 @@ public sealed class NativeQuizScreenContractTests
             Assert.Contains("_screen.Steady = !typed;", Source(page));
             Assert.Contains("top.Add(ActivityScreen.Title(", Source(page));
         }
-        Assert.Contains("ActivityScreen.Kept(", Source("QuizComponent.Question.cs"));
+        var quiz = Source("QuizComponent.Question.cs");
+        Assert.Contains("ActivityScreen.Kept(", quiz);
+        Assert.Contains("PictureCame(state, prompt)", SourceSlice.Between(quiz, "private List<Element> Explained(", "private Element[] Buttons("));
+        Assert.Contains("_screen.Steady = two && state.Mode != \"Text\";", quiz);
     }
 
     // Reduced motion replaces the filling button with a still one.

@@ -21,6 +21,8 @@ internal sealed partial class QuizComponent
         var verdict = Verdict(state, prompt);
         List<Element> top = [.. Notices(state, style), Progress(state, tight, style)];
         _screen.Steady = !typed;
+        if (!IsAnswered(state))
+            _picturedTurn = HasPicture(prompt) ? state.TurnId : null;
         // A missed typed answer has the word it asks for there, and what is wrong with it below.
         if (verdict is not null && !(typed && !verdict.IsRight))
             top.Add(ActivityScreen.Title(NativeAccess.QuizFeedback, verdict.Title, two, style, verdict.IsRight ? AppColors.Success : null, Speech));
@@ -56,36 +58,64 @@ internal sealed partial class QuizComponent
 
     // ---- What is asked ------------------------------------------------------------------------
 
+    /// <summary>The question that had a picture before it was answered.</summary>
+    private string? _picturedTurn;
+
+    private static bool HasPicture(NativeQuizPrompt prompt) => prompt.Photo is not null && (prompt.PhotoRequested || prompt.ShowPhoto || prompt.CanTogglePhoto);
+
+    /// <summary>The picture came with the answer to a choice: it and its button stand with what is said of the answer, where they move nothing.</summary>
+    private bool PictureCame(NativeQuizState state, NativeQuizPrompt prompt) =>
+        state.Mode != "Text" && IsAnswered(state) && HasPicture(prompt) && _picturedTurn != state.TurnId;
+
+    private Element? Thumbnail(NativeQuizState state, NativeQuizPrompt prompt, double height)
+    {
+        if (state.TurnId is not { } turn || prompt is not { PhotoRequested: true, Photo: { Bytes.Length: > 0 } photo })
+            return null;
+        controller.QuizPhotoShown(turn);
+        return new ActionButton("native.quiz.photo.thumbnail")
+        {
+            Style = "plain",
+            IsEnabled = !controller.IsBusy && prompt.ShowPhoto,
+            Action = controller.OpenQuizPhoto,
+            Children = [new ByteImage("native.quiz.photo.image") { Data = photo.Bytes, ContentMode = "fit", Height = height, Label = Text(prompt.PhotoAccessibilityKey) }],
+        };
+    }
+
+    private Element PhotoToggle(NativeQuizPrompt prompt) => AnswerParts.Circle("native.quiz.photo.toggle", prompt.ShowPhoto ? "eye.slash" : "photo",
+        Text(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), controller.ToggleQuizPhoto, !controller.IsBusy);
+
     private List<Element> About(NativeQuizState state, NativeQuizPrompt prompt, bool two, bool tight, AppStyle style)
     {
         var lines = new List<Element>();
         var typed = state.Mode == "Text";
         var width = _screen.SubjectWidth(style);
-        if (state.TurnId is { } turn && prompt is { PhotoRequested: true, Photo: { Bytes.Length: > 0 } photo } && !(tight && IsAnswered(state)))
-        {
-            lines.Add(new ActionButton("native.quiz.photo.thumbnail")
-            {
-                Style = "plain",
-                IsEnabled = !controller.IsBusy && prompt.ShowPhoto,
-                Action = controller.OpenQuizPhoto,
-                Children = [new ByteImage("native.quiz.photo.image") { Data = photo.Bytes, ContentMode = "fit", Height = tight ? 64 : two ? 180 : 120, Label = Text(prompt.PhotoAccessibilityKey) }],
-            });
-            controller.QuizPhotoShown(turn);
-        }
+        var came = PictureCame(state, prompt);
+        if (!came && !(tight && IsAnswered(state)) && Thumbnail(state, prompt, tight ? 64 : two ? 180 : 120) is { } photo)
+            lines.Add(photo);
         var written = state.Asked ?? (prompt.ShowWrittenPrompt ? prompt.PromptText?.Trim() : null);
-        var listens = written is null && prompt.CanPlayPromptAudio;
-        if (written is { Length: > 0 })
-            lines.Add(Asked(written, prompt, typed, two, tight, width, style));
-        else if (listens && !prompt.ShowPhoto && !prompt.PhotoRequested)
+        var pictured = !came && (prompt.ShowPhoto || prompt.PhotoRequested);
+        // Answered with a choice, a word that was heard stands where its button said to play it again.
+        var listens = prompt.CanPlayPromptAudio && !pictured && (written is null || !typed && !prompt.ShowWrittenPrompt);
+        if (listens)
             lines.Add(new VStack("native.quiz.listen")
             {
                 Spacing = 10,
                 Children =
                 [
                     AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabQuiz_PlayAgain"), controller.PlayQuizPrompt, prominent: two ? 132 : tight ? 64 : 88),
-                    .. tight ? [] : new Element[] { style.Sized("native.quiz.play-prompt.label", _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600) },
+                    .. tight ? [] : new Element[]
+                    {
+                        // The word is in another font than the label, and its line is taller.
+                        style.Sized("native.quiz.play-prompt.label", written ?? _text["VocabQuiz_PlayAgain"], 20 * style.TextScale, 600,
+                            speechLanguage: written is not null && !AsksWord(prompt) ? Speech : string.Empty).Frame(minHeight: 30 * style.TextScale),
+                    },
                 ],
             }.Frame(maxWidth: double.PositiveInfinity));
+        else if (written is { Length: > 0 })
+            lines.Add(Asked(written, prompt, typed, two, tight, width, style));
+        else if (pictured && !typed)
+            // A word that is only seen has its place under the picture before it comes.
+            lines.Add(ActivityScreen.Kept(Asked("가", prompt, typed, two, tight, width, style)));
         // Over the keyboard the picture is small, beside the word.
         if (tight && lines.Count == 2)
             lines = [new HStack("native.quiz.photo.row") { Spacing = LayoutMetrics.ItemGap, Children = [.. lines] }];
@@ -123,14 +153,13 @@ internal sealed partial class QuizComponent
         var tools = new List<Element>();
         var open = state.Phase is NativePhase.Ready or NativePhase.Feedback;
         var busy = controller.IsBusy;
-        if (prompt.CanPlayPromptAudio && !(listens && !prompt.ShowPhoto && !prompt.PhotoRequested))
+        if (prompt.CanPlayPromptAudio && !listens)
             tools.Add(AnswerParts.Circle("native.quiz.play-prompt", "speaker.wave.2.fill", Text("VocabWordEdit_PlayAudio"), controller.PlayQuizPrompt));
         if (prompt.IsTargetLanguagePrompt && state.CanShowSentenceHints && (state.Phase == NativePhase.Ready || state.Mode != "Text"))
             tools.Add(AnswerParts.Circle("native.quiz.hints.toggle", "text.alignleft", Text(state.SentenceHintWriting ? "VocabQuiz_SampleSentenceWriting"
                 : state.SentenceHintsExpanded ? "VocabQuiz_HideSampleSentences" : "VocabQuiz_ShowSampleSentences"), controller.ToggleQuizSentenceHints, !busy && !state.SentenceHintWriting && state.Phase == NativePhase.Ready));
-        if (prompt.Photo is not null && (prompt.PhotoRequested || prompt.ShowPhoto || prompt.CanTogglePhoto))
-            tools.Add(AnswerParts.Circle("native.quiz.photo.toggle", prompt.ShowPhoto ? "eye.slash" : "photo",
-                Text(prompt.ShowPhoto ? "NativeVocabQuiz_HideImage" : "NativeVocabQuiz_ShowImage"), controller.ToggleQuizPhoto, !busy));
+        if (HasPicture(prompt) && !PictureCame(state, prompt))
+            tools.Add(PhotoToggle(prompt));
         if (open)
             tools.Add(AnswerParts.Circle(NativeAccess.QuizDetails, "info.circle", _text["VocabQuiz_HowWell"], controller.OpenQuizDetails, !busy));
         return tools;
@@ -226,15 +255,34 @@ internal sealed partial class QuizComponent
                 lines.Add(style.Sized(NativeAccess.QuizFeedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, again ? 600 : 400, again ? AppColors.Danger : AppColors.Secondary));
             return lines;
         }
+        List<Element> said = [];
         // Only the word that was mixed up with this one is named: the others may still be asked.
         // What was opened before the answer stays as it is.
         if (verdict.IsRight && state is { SentenceHintsExpanded: true, SentenceHints.IsDefaultOrEmpty: false })
-            lines.AddRange(InASentence(state.SentenceHints.Select(hint => hint.TargetSentence), two, style));
+            said.AddRange(InASentence(state.SentenceHints.Select(hint => hint.TargetSentence), two, style));
         else if (verdict is { Caption: { } caption, Detail: { } detail })
-            lines.AddRange([Parts(style).Small(NativeAccess.QuizFeedback + ".caption", caption), style.Sized(NativeAccess.QuizFeedback + ".detail", detail, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech)]);
+            said.AddRange([Parts(style).Small(NativeAccess.QuizFeedback + ".caption", caption), style.Sized(NativeAccess.QuizFeedback + ".detail", detail, (two ? 24 : 20) * style.TextScale, 600, speechLanguage: Speech)]);
+        if (PictureCame(state, prompt))
+        {
+            var photo = Thumbnail(state, prompt, two ? 140 : 56);
+            if (two)
+                lines.Add(new HStack("native.quiz.photo.came") { Spacing = LayoutMetrics.ItemGap, Children = photo is null ? [PhotoToggle(prompt)] : [photo, PhotoToggle(prompt)] });
+            else
+                // Over the choices there is little height: small, beside what is said. It opens large.
+                said = [new HStack("native.quiz.photo.came")
+                {
+                    Spacing = LayoutMetrics.ItemGap,
+                    Children =
+                    [
+                        new VStack("native.quiz.photo.said") { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. said] }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
+                        photo?.Frame(maxWidth: 96) ?? PhotoToggle(prompt),
+                    ],
+                }];
+        }
         if (state.FeedbackMnemonicText is { Length: > 0 } mnemonic)
             lines.AddRange([Parts(style).Small("native.quiz.feedback.mnemonic.label", Text(NativeText.QuizMnemonic)), style.Sized("native.quiz.feedback.mnemonic.text", mnemonic, size)]);
-        return lines;
+        // Beside the choices this ends at the foot of its pane, and under the word it begins there: the rest goes where it moves less.
+        return two ? [.. lines, .. said] : [.. said, .. lines];
     }
 
     private Element[] Buttons(NativeQuizState state, NativeQuizPrompt prompt, VocabQuizVerdict? verdict, AppStyle style)
@@ -273,9 +321,12 @@ internal sealed partial class QuizComponent
         var two = _screen.TwoPanes(style);
         List<Element> top = [Progress(state, bare: false, style)];
         List<Element> about = [];
+        // The word stays at the height it has in its question.
+        _screen.Steady = two && state.Mode != "Text";
         if (two)
         {
-            top.Add(style.Sized("native.quiz.instruction", Instruction(state, prompt), 26 * style.TextScale, 600));
+            top.Add(_screen.Steady ? ActivityScreen.Title("native.quiz.instruction", Instruction(state, prompt), two, style)
+                : style.Sized("native.quiz.instruction", Instruction(state, prompt), 26 * style.TextScale, 600));
             if (prompt is { ShowWrittenPrompt: true, PromptText: { Length: > 0 } written })
                 about.Add(Asked(written.Trim(), prompt, false, true, false, _screen.SubjectWidth(style), style));
         }

@@ -94,6 +94,31 @@ public sealed class VocabQuizRoundTests
     }
 
     [Fact]
+    public async Task ASoundAnsweredWithAChoice_KeepsItsButton_AndAPictureComesWithWhatIsSaidOfTheAnswer()
+    {
+        await using var harness = await OpenAsync(beforeRender: h =>
+        {
+            var preferences = h.Services.GetRequiredService<VocabularyQuizPreferences>();
+            preferences.UseTextPrompt = false;
+            preferences.UseAudioPrompt = true;
+            preferences.UsePhotoPrompt = false;
+            preferences.ShowMnemonicImage = true;
+        });
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        word.MnemonicImageUri = "https://example.invalid/word.png";
+        harness.Set("userMode", "MultipleChoice");
+        await harness.DispatchAsync("StateHasChanged");
+        harness.Html().Should().Contain("quiz-listen-button").And.NotContain("quiz-photo-t");
+
+        await harness.DispatchAsync("SelectMultipleChoice", harness.Get<string>("correctAnswer"));
+        var answered = harness.Html();
+        answered.Should().Contain("quiz-listen-button").And.Contain(word.NativeLanguageTerm);
+        var asked = answered[answered.IndexOf("class=\"quiz-asked", StringComparison.Ordinal)..answered.IndexOf("data-testid=\"quiz-between\"", StringComparison.Ordinal)];
+        asked.Should().NotContain("quiz-photo-t", "nothing is added beside what was asked");
+        answered.Should().Contain("id=\"quiz-photo-thumbnail\"").And.Contain("id=\"quiz-photo-toggle\"");
+    }
+
+    [Fact]
     public async Task ARoundLeftAndResumed_EndsInASummaryOfAllOfIt()
     {
         await using var harness = await OpenAsync();

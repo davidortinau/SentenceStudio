@@ -5748,6 +5748,16 @@ button.practice-option:not([aria-disabled]):hover {
     gap: 0.625rem;
 }
 
+.quiz-photo-came {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.quiz-photo-came .quiz-photo-thumbnail {
+    max-height: 96px;
+}
+
 .quiz-listen {
     display: flex;
     flex-direction: column;

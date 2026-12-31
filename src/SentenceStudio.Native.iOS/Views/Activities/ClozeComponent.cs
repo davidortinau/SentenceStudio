@@ -224,16 +224,18 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         List<Element> lines = retypes && state.Translation.Length > 0 ? [] : [Sentence(state, points, width, style)];
         if (state.Translation.Length > 0)
             lines.Add(style.Sized(NativeClozeAccess.Translation, state.Translation, LabelSize * (tight ? Math.Min(style.TextScale, 1.3) : style.TextScale), color: AppColors.Secondary));
-        var choosing = _screen.Steady && !two && !ActivityScreen.Stacks(style) && lines.Count > 1;
-        if ((state.Answered is not null || choosing) && !tight)
+        var beside = _screen.Steady && !two && !ActivityScreen.Stacks(style) && lines.Count > 1;
+        if ((state.Answered is not null || _screen.Steady) && !tight)
         {
             Element hear = AnswerParts.Circle(NativeClozeAccess.Hear, state.Sound switch
             {
                 NativeClozeSound.Playing => "stop.fill", NativeClozeSound.Loading => "ellipsis", _ => "speaker.wave.2.fill",
             }, _text.Answers.Format("DailyReview_Hear", state.DisplaySentence), () => Fire(_presenter.HearAsync));
-            // In one column with choices it stands beside the meaning, and its place is there before it is.
-            if (choosing)
-                lines[^1] = new HStack(NativeClozeAccess.Translation + ".row") { Spacing = 10, Children = [lines[^1].FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), state.Answered is null ? ActivityScreen.Kept(hear) : hear] };
+            // With choices its place is there before it is; in one column that is beside the meaning.
+            if (state.Answered is null)
+                hear = ActivityScreen.Kept(hear);
+            if (beside)
+                lines[^1] = new HStack(NativeClozeAccess.Translation + ".row") { Spacing = 10, Children = [lines[^1].FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), hear] };
             else
                 lines.Add(hear);
         }
@@ -266,7 +268,9 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             }
         }
         var spoken = filled is null ? state.DisplaySentence.Replace(NativeClozeChallenge.BlankMarker, AppController.Text(NativeClozeText.Blank), StringComparison.Ordinal) : state.DisplaySentence;
-        double Wide((string Text, bool Blank) part) => part.Blank && (filled is null || choosing) ? Math.Max(blankWidth, WordSquares.Wide(part.Text, points)) : WordSquares.Wide(part.Text, points);
+        // A word wider than the line goes on to the next one inside its place.
+        double Place(string text) => Math.Min(width, Math.Max(blankWidth, WordSquares.Wide(text, points)));
+        double Wide((string Text, bool Blank) part) => part.Blank && (filled is null || choosing) ? Place(part.Text) : WordSquares.Wide(part.Text, points);
         return WordSquares.Flow(NativeClozeAccess.Sentence, words.Where(word => word.Count > 0).SelectMany((word, index) =>
         {
             // A word wider than the line, or a sentence written without spaces, goes on to the next line between its letters.
@@ -284,10 +288,10 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
                 Alignment = HorizontalAlignment.Leading,
                 Children =
                 [
-                    style.Sized(id + ".typed", text.Length == 0 ? " " : text, points, filled is null ? 600 : 700, filled is null ? AppColors.PrimaryText : AppColors.Success, Speech),
+                    style.Sized(id + ".typed", text.Length == 0 ? " " : text, points, filled is null ? 600 : 700, filled is null ? AppColors.PrimaryText : AppColors.Success, Speech).FixedSize(false, true),
                     new VStack(id + ".rule") { Children = [] }.Frame(maxWidth: double.PositiveInfinity, minHeight: 2, maxHeight: 2).Background((filled is null ? AppColors.PrimaryText : AppColors.Success).ToColor()),
                 ],
-            }.Frame(width: Math.Max(blankWidth, WordSquares.Wide(text, points)));
+            }.Frame(width: Place(text));
     }
 
     // ---- The answer ---------------------------------------------------------------------------
@@ -323,9 +327,19 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             return [];
         var size = (two ? 20 : 18) * style.TextScale;
         var lines = new List<Element>();
-        // One column with choices has no room to spare: it goes in one line of small text.
+        // One column with choices has no room to spare: both are small and close together. They stay two texts, as the
+        // sentence is read in its own language.
         if (verdict is { Caption: { } said, Detail: { } wrong } && _screen.Steady && !two)
-            return [ActivityScreen.Small(NativeClozeAccess.Feedback + ".detail", $"{said}: {wrong}", style, AppColors.Text)];
+            return [new VStack(NativeClozeAccess.Feedback + ".chosen")
+            {
+                Spacing = 2,
+                Alignment = HorizontalAlignment.Leading,
+                Children =
+                [
+                    ActivityScreen.Small(NativeClozeAccess.Feedback + ".caption", said, style),
+                    style.Sized(NativeClozeAccess.Feedback + ".detail", wrong, LabelSize * style.TextScale, speechLanguage: Speech).FixedSize(false, true),
+                ],
+            }];
         if (verdict is { Caption: { } caption, Detail: { } detail })
             return [Parts(style).Small(NativeClozeAccess.Feedback + ".caption", caption), style.Sized(NativeClozeAccess.Feedback + ".detail", detail, (two ? 22 : 19) * style.TextScale, 600, speechLanguage: Speech)];
         if (_text.Difference(answered) is { } difference && !(tight && state.IsWrongAgain))
