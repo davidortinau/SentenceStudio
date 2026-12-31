@@ -50,7 +50,7 @@ public sealed class SentenceText(Func<string, string> text)
         var title = this[sentence.Verdict switch
         {
             SentenceVerdict.Right => "Sentence_NothingToChange",
-            SentenceVerdict.Change => correction.Compared!.Places == 1 ? "Sentence_OneToChange" : "Sentence_SomeToChange",
+            SentenceVerdict.Change => IsOne(correction.Compared!) ? "Sentence_OneToChange" : "Sentence_SomeToChange",
             SentenceVerdict.Picture => "Sentence_LookAgain",
             _ => correction.Suggested is null ? "Sentence_Checked" : "Sentence_Compare",
         }];
@@ -69,9 +69,11 @@ public sealed class SentenceText(Func<string, string> text)
                 lines.Add(new("true", this["Sentence_InPicture"], seen.Text, seen.Compared?.Correct, false, seen.Meaning));
                 break;
             default:
-                Wrote(null, sentence.Meaning);
+                // What it was asked to say belongs to the sentence that says it.
+                var says = sentence is { Verdict: SentenceVerdict.Compare, Asked: true } && correction.Suggested is not null;
+                Wrote(null, says ? null : sentence.Meaning);
                 if (correction.Suggested is { } suggested)
-                    lines.Add(new("suggested", this["Common_Suggested"].TrimEnd(':'), suggested, null, false, null));
+                    lines.Add(new("suggested", this["Common_Suggested"].TrimEnd(':'), suggested, null, false, says ? sentence.Meaning : null));
                 else if (correction.AnotherWay is { } other)
                     lines.Add(new("another", this["VocabQuiz_AnotherWay"], other, null, false, null, Quiet: true));
                 break;
@@ -80,6 +82,10 @@ public sealed class SentenceText(Func<string, string> text)
             Format("VocabQuiz_SentenceScores", (int)Math.Round(sentence.Accuracy), (int)Math.Round(sentence.Fluency)),
             string.Join(' ', new[] { title + "." }.Concat(lines.Select(line => $"{line.Caption}: {line.Text}")).Append(reason).Where(part => !string.IsNullOrWhiteSpace(part))));
     }
+
+    // Words side by side are one place, but two that are missing are not one thing.
+    private static bool IsOne(SentenceComparison compared) =>
+        compared.Places == 1 && compared.Wrote.Zip(compared.Correct).Count(pair => pair.First.Parts.IsEmpty != pair.Second.Parts.IsEmpty) <= 1;
 
     // ---- The finish -----------------------------------------------------------------------------
 

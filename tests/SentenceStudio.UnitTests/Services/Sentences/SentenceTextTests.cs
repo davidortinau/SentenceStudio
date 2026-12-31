@@ -36,9 +36,12 @@ public sealed class SentenceTextTests
         Assert.Contains("Corrected: 친구가 약속에 늦었어요", said.Spoken);
     }
 
-    [Fact]
-    public void MoreChanges_AreAFewThings() =>
-        Assert.Equal("A few things to change", Writing.Sentence.Feedback(Sentence("친구가 약속을 늦어요 어제", "친구가 약속에 늦었어요 어제"), "Korean").Title);
+    [Theory]
+    [InlineData("친구가 약속을 늦어요 어제", "친구가 약속에 늦었어요 어제", "A few things to change")]
+    [InlineData("이", "이 문제는 어려워요", "A few things to change")]
+    [InlineData("한국어를 배우고있어요", "한국어를 배우고 있어요", "One thing to change")]
+    public void HowMuchThereIsToChange(string wrote, string corrected, string title) =>
+        Assert.Equal(title, Writing.Sentence.Feedback(Sentence(wrote, corrected), "Korean").Title);
 
     [Fact]
     public void NothingToChange_ShowsTheSentenceOnce_AndAnotherWayOnlyWhenItDiffers()
@@ -114,6 +117,20 @@ public sealed class SentenceTextTests
     [InlineData("제가 먹은 밥", "제가 먹는 밥", "먹는 밥 is the one to remember.")]
     public void WhatToRemember_IsAsItStandsInTheSentence(string wrote, string corrected, string expected) =>
         Assert.Equal(expected, Writing.Finish([Sentence(wrote, corrected)]).Body);
+
+    [Fact]
+    public void ATranslationThatSaysSomethingElse_IsComparedWithOneThatSaysIt()
+    {
+        const string asked = "I am walking in the park now.";
+        var written = Sentence("나는 시장을 갔어요", "나는 시장에 갔어요", "나는 지금 공원에서 걷고 있어요.", accuracy: 0, meaning: asked);
+        var said = Translation.Sentence.Feedback(written, "Korean");
+        Assert.Equal("Compare the two", said.Title);
+        Assert.Equal([("나는 시장을 갔어요", null), ("나는 지금 공원에서 걷고 있어요.", asked)], said.Lines.Select(line => (line.Text, line.Meaning)));
+        var line = Assert.Single(Assert.Single(Translation.Finish([written]).Groups).Lines);
+        Assert.Equal(("나는 지금 공원에서 걷고 있어요.", asked, "You wrote 나는 시장을 갔어요"), (line.Text, line.Meaning, line.Wrote));
+        // A mistake that costs points but leaves it understood is still a correction.
+        Assert.Equal(SentenceVerdict.Change, Sentence("약속을 늦었어요", "약속에 늦었어요", "약속에 늦었어요", accuracy: 60, meaning: "I was late.").Verdict);
+    }
 
     [Fact]
     public void Translation_CountsWhatNeededNoChange()
