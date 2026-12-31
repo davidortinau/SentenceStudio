@@ -32,9 +32,16 @@ public sealed class NativeQuizScreenContractTests
     {
         Assert.Matches(@"_screen\.Question = .* \? 0 : state\.QuestionScrollRequest;", Source("QuizComponent.cs"));
         var pane = SourceSlice.From(Source("ActivityScreen.cs"), "private Element Spread(");
-        Assert.Contains("ScrollAnchor = \"top\"", pane);
+        Assert.Contains("ScrollAnchor = Reveals is null ? \"top\" : \"bottom\"", pane);
         Assert.Contains("ScrollRequest = Question", pane);
     }
+
+    // At large text the rows over a missed answer push the line to type on out of view.
+    [Theory]
+    [InlineData("QuizComponent.cs", "RequiresCorrection: true")]
+    [InlineData("ClozeComponent.cs", "state.MustRetype")]
+    public void TheLineToTypeAgainOnIsBroughtIntoView(string page, string missed) =>
+        Assert.Contains(missed, SourceSlice.Between(Source(page), "_screen.Reveals =", ";"));
 
     // Issue 788: at large text sizes a word and what was answered to it go over each other.
     [Fact]
