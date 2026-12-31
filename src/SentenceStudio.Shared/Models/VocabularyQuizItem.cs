@@ -161,6 +161,9 @@ public class VocabularyQuizItem
     public bool IsReadyToSkipInCurrentPhase { get; set; }
     public bool WasCorrectThisSession { get; set; }
 
+    /// <summary>The first wrong answer to it in the round on screen (<see cref="SentenceStudio.Shared.Services.VocabQuizRound"/>).</summary>
+    public VocabQuizWrongAnswer? WrongAnswer { get; set; }
+
     /// <summary>
     /// Apply the in-session state mutations that happen when the user marks
     /// a graded-wrong answer as correct via the "I was correct" override.
@@ -196,6 +199,7 @@ public class VocabularyQuizItem
         // forced MC "recognition check" in the same session.
         PendingRecognitionCheck = false;
         WasCorrectThisSession = true;
+        WrongAnswer = null;
     }
 
     // Status helpers

@@ -9142,4 +9142,232 @@
   <data name="DailyReview_StemKept" xml:space="preserve">
     <value>{0}은(는) {1} 앞에서 그대로예요.</value>
   </data>
+  <data name="VocabQuiz_QuestionOf" xml:space="preserve">
+    <value>{1}문제 중 {0}번째</value>
+  </data>
+  <data name="VocabQuiz_ListenChooseMeaning" xml:space="preserve">
+    <value>듣고 뜻을 고르세요</value>
+  </data>
+  <data name="VocabQuiz_ListenWriteMeaning" xml:space="preserve">
+    <value>듣고 뜻을 {0}(으)로 쓰세요</value>
+  </data>
+  <data name="VocabQuiz_ListenChooseWord" xml:space="preserve">
+    <value>듣고 단어를 고르세요</value>
+  </data>
+  <data name="VocabQuiz_ListenWriteWord" xml:space="preserve">
+    <value>듣고 단어를 {0}(으)로 쓰세요</value>
+  </data>
+  <data name="VocabQuiz_LookChooseMeaning" xml:space="preserve">
+    <value>그림을 보고 뜻을 고르세요</value>
+  </data>
+  <data name="VocabQuiz_LookWriteMeaning" xml:space="preserve">
+    <value>그림을 보고 뜻을 {0}(으)로 쓰세요</value>
+  </data>
+  <data name="VocabQuiz_LookChooseWord" xml:space="preserve">
+    <value>그림을 보고 단어를 고르세요</value>
+  </data>
+  <data name="VocabQuiz_LookWriteWord" xml:space="preserve">
+    <value>그림을 보고 단어를 {0}(으)로 쓰세요</value>
+  </data>
+  <data name="VocabQuiz_AskWriteMeaning" xml:space="preserve">
+    <value>무슨 뜻이에요? {0}(으)로 써 보세요.</value>
+  </data>
+  <data name="VocabQuiz_AskChooseWord" xml:space="preserve">
+    <value>어떤 단어예요?</value>
+  </data>
+  <data name="VocabQuiz_WordMeans" xml:space="preserve">
+    <value>{0}의 뜻은 “{1}”</value>
+  </data>
+  <data name="VocabQuiz_YouChoseMeaningOf" xml:space="preserve">
+    <value>내가 고른 뜻의 단어</value>
+  </data>
+  <data name="VocabQuiz_YouChoseWordFor" xml:space="preserve">
+    <value>내가 고른 단어의 뜻</value>
+  </data>
+  <data name="VocabQuiz_InASentence" xml:space="preserve">
+    <value>문장에서는</value>
+  </data>
+  <data name="VocabQuiz_TypeToGoOn" xml:space="preserve">
+    <value>계속하려면 정답을 써 보세요.</value>
+  </data>
+  <data name="VocabQuiz_RoundLabel" xml:space="preserve">
+    <value>어휘 퀴즈, {0}라운드</value>
+  </data>
+  <data name="VocabQuiz_RoundRight" xml:space="preserve">
+    <value>{1}개 중 {0}개 정답</value>
+  </data>
+  <data name="VocabQuiz_Two" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="VocabQuiz_Three" xml:space="preserve">
+    <value>{0}, {1}, {2}</value>
+  </data>
+  <data name="VocabQuiz_NeedTryOne" xml:space="preserve">
+    <value>{0}은(는) 한 번 더 해 봐요.</value>
+  </data>
+  <data name="VocabQuiz_NeedTry" xml:space="preserve">
+    <value>{0}은(는) 한 번 더 해 봐요.</value>
+  </data>
+  <data name="VocabQuiz_NeedTryMany" xml:space="preserve">
+    <value>단어 {0}개는 한 번 더 해 봐요.</value>
+  </data>
+  <data name="VocabQuiz_LaterRoundOne" xml:space="preserve">
+    <value>다음에 이어질 라운드에서 다시 나와요.</value>
+  </data>
+  <data name="VocabQuiz_LaterRound" xml:space="preserve">
+    <value>다음에 이어질 라운드에서 다시 나와요.</value>
+  </data>
+  <data name="VocabQuiz_TomorrowOne" xml:space="preserve">
+    <value>여기서 멈추면 내일 데일리 리뷰에 다시 나올 수 있어요.</value>
+  </data>
+  <data name="VocabQuiz_Tomorrow" xml:space="preserve">
+    <value>여기서 멈추면 내일 데일리 리뷰에 다시 나올 수 있어요.</value>
+  </data>
+  <data name="VocabQuiz_DoneOne" xml:space="preserve">
+    <value>{0}은(는) 이 퀴즈에서 끝났어요.</value>
+  </data>
+  <data name="VocabQuiz_Done" xml:space="preserve">
+    <value>{0}은(는) 이 퀴즈에서 끝났어요.</value>
+  </data>
+  <data name="VocabQuiz_DoneMany" xml:space="preserve">
+    <value>단어 {0}개는 이 퀴즈에서 끝났어요.</value>
+  </data>
+  <data name="VocabQuiz_YouWrote" xml:space="preserve">
+    <value>내가 쓴 답: {0}</value>
+  </data>
+  <data name="VocabQuiz_YouChose" xml:space="preserve">
+    <value>내가 고른 답: “{0}”</value>
+  </data>
+  <data name="VocabQuiz_AnsweredOne" xml:space="preserve">
+    <value>한 문제를 풀었어요.</value>
+  </data>
+  <data name="VocabQuiz_AnsweredInOne" xml:space="preserve">
+    <value>{0}문제를 풀었어요.</value>
+  </data>
+  <data name="VocabQuiz_Answered" xml:space="preserve">
+    <value>{1}라운드 동안 {0}문제를 풀었어요.</value>
+  </data>
+  <data name="VocabQuiz_WereRightOne" xml:space="preserve">
+    <value>1개를 맞혔어요.</value>
+  </data>
+  <data name="VocabQuiz_WereRight" xml:space="preserve">
+    <value>{0}개를 맞혔어요.</value>
+  </data>
+  <data name="VocabQuiz_TryAgain" xml:space="preserve">
+    <value>다시 해 볼 단어</value>
+  </data>
+  <data name="VocabQuiz_RightGroup" xml:space="preserve">
+    <value>맞힌 단어</value>
+  </data>
+  <data name="VocabQuiz_RightCount" xml:space="preserve">
+    <value>맞힌 단어 {0}개</value>
+  </data>
+  <data name="VocabQuiz_FinishQuiz" xml:space="preserve">
+    <value>퀴즈 마치기</value>
+  </data>
+  <data name="VocabQuiz_NextRound" xml:space="preserve">
+    <value>다음 라운드</value>
+  </data>
+  <data name="VocabQuiz_FactRight" xml:space="preserve">
+    <value>맞힌 횟수</value>
+  </data>
+  <data name="VocabQuiz_FactRightNote" xml:space="preserve">
+    <value>지금까지 푼 모든 퀴즈</value>
+  </data>
+  <data name="VocabQuiz_FactNone" xml:space="preserve">
+    <value>아직 없음</value>
+  </data>
+  <data name="VocabQuiz_FactOf" xml:space="preserve">
+    <value>{1}번 중 {0}번</value>
+  </data>
+  <data name="VocabQuiz_FactStreak" xml:space="preserve">
+    <value>연속으로 맞힌 횟수</value>
+  </data>
+  <data name="VocabQuiz_FactTypingNow" xml:space="preserve">
+    <value>이제 이 단어를 직접 써요</value>
+  </data>
+  <data name="VocabQuiz_FactTypingAtThree" xml:space="preserve">
+    <value>3번이 되면 이 단어를 직접 쓰기 시작해요</value>
+  </data>
+  <data name="VocabQuiz_FactTypingAfter" xml:space="preserve">
+    <value>3번 바르게 고르면 직접 써요. 지금까지 {0}번</value>
+  </data>
+  <data name="VocabQuiz_FactTyped" xml:space="preserve">
+    <value>연속으로 바르게 쓴 횟수</value>
+  </data>
+  <data name="VocabQuiz_FactTypedNote" xml:space="preserve">
+    <value>아는 단어가 되려면 {0}번 이상이어야 해요</value>
+  </data>
+  <data name="VocabQuiz_FactNext" xml:space="preserve">
+    <value>다음 복습</value>
+  </data>
+  <data name="VocabQuiz_FactDueNow" xml:space="preserve">
+    <value>지금</value>
+  </data>
+  <data name="VocabQuiz_FactWhy" xml:space="preserve">
+    <value>이 문제</value>
+  </data>
+  <data name="VocabQuiz_HowWell" xml:space="preserve">
+    <value>이 단어를 얼마나 아나요</value>
+  </data>
+  <data name="VocabQuiz_BackToQuestion" xml:space="preserve">
+    <value>문제로 돌아가기</value>
+  </data>
+  <data name="VocabQuiz_UsedRight" xml:space="preserve">
+    <value>{0}, 맞게 썼어요</value>
+  </data>
+  <data name="VocabQuiz_SentenceCounts" xml:space="preserve">
+    <value>이 단어를 아는 데 반영돼요.</value>
+  </data>
+  <data name="VocabQuiz_SentenceDoesNotCount" xml:space="preserve">
+    <value>이번 문장은 아직 반영되지 않아요.</value>
+  </data>
+  <data name="VocabQuiz_SentenceScores" xml:space="preserve">
+    <value>정확도 {0}%, 유창성 {1}%</value>
+  </data>
+  <data name="VocabQuiz_UseTitle" xml:space="preserve">
+    <value>문장에 써 보세요</value>
+  </data>
+  <data name="VocabQuiz_AnyForm" xml:space="preserve">
+    <value>단어를 활용한 형태도 괜찮아요.</value>
+  </data>
+  <data name="VocabQuiz_AnotherWay" xml:space="preserve">
+    <value>이렇게도 말해요</value>
+  </data>
+  <data name="VocabQuiz_BackToQuiz" xml:space="preserve">
+    <value>퀴즈로 돌아가기</value>
+  </data>
+  <data name="VocabQuiz_PlayAgain" xml:space="preserve">
+    <value>다시 듣기</value>
+  </data>
+  <data name="VocabQuiz_PickUpTitle" xml:space="preserve">
+    <value>하던 곳부터 이어서 하세요</value>
+  </data>
+  <data name="VocabQuiz_PickUpNext" xml:space="preserve">
+    <value>{1}문제 중 {0}번째부터예요.</value>
+  </data>
+  <data name="VocabQuiz_PickUpRound" xml:space="preserve">
+    <value>{0}라운드를 마쳤어요.</value>
+  </data>
+  <data name="VocabQuiz_Or" xml:space="preserve">
+    <value>또는</value>
+  </data>
+  <data name="VocabQuiz_NewRound" xml:space="preserve">
+    <value>새 라운드 시작하기</value>
+  </data>
+  <data name="VocabQuiz_NewRoundNote" xml:space="preserve">
+    <value>이미 푼 문제는 그대로 기록돼요.</value>
+  </data>
+  <data name="VocabQuiz_FinishedLabel" xml:space="preserve">
+    <value>어휘 퀴즈 완료</value>
+  </data>
+  <data name="VocabQuiz_EveryWordDone" xml:space="preserve">
+    <value>여기 있는 단어를 모두 끝냈어요</value>
+  </data>
+  <data name="VocabQuiz_WantMore" xml:space="preserve">
+    <value>더 하고 싶으세요?</value>
+  </data>
+  <data name="VocabQuiz_FreshNote" xml:space="preserve">
+    <value>내 단어 중에서 이 퀴즈에 나오지 않은 단어로 새 퀴즈를 시작해요.</value>
+  </data>
 </root>

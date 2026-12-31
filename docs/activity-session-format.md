@@ -84,7 +84,10 @@ client refuses a version it does not know.
 `sessionCorrectCount`, `sessionMCCorrect`, `sessionTextCorrect`,
 `pendingRecognitionCheck`, `lostKnownThisSession`, `wasCorrectThisSession`,
 `isDueOnlySession`, `requiresFullSessionDemonstration`, `useKnownWordShortcut`,
-`recognitionDemonstrationsBaseline`, `productionDemonstrationsBaseline`),
+`recognitionDemonstrationsBaseline`, `productionDemonstrationsBaseline`, optional
+`wrongAnswer`: the first wrong answer to the word in this round, `text` and
+`typed` (false when it was chosen), left out when there is none; a run saved
+without it shows the missed word without what was answered),
 `roundWordOrder`, `roundCursor`, `currentTurnInRound`, `roundsCompleted`,
 `wordsMastered`, `totalTurns`, `correctCount`, `sessionItemsWordIds`,
 `promptUsesNativeLanguage`, `userMode` (`MultipleChoice` or `Text`).
@@ -161,6 +164,7 @@ client refuses a version it does not know.
 | `web-between-questions.json` | What the web/MAUI page saves. |
 | `native-graded-answer.json` | A native save with a graded, unscored answer. |
 | `native-sentence-turn.json` | A native sentence-writing turn with its credit applied. |
+| `native-missed-words.json` | A round with two missed words and what was answered to each. |
 | `newer-client-extra-field.json` | An unknown field, which is ignored. |
 | `invalid-*.json` | States every client must refuse. |
 

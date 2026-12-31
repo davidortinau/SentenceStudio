@@ -87,4 +87,11 @@ public sealed record VocabQuizBatchItemSnapshot
     public bool UseKnownWordShortcut { get; init; }
     public int RecognitionDemonstrationsBaseline { get; init; }
     public int ProductionDemonstrationsBaseline { get; init; }
+
+    /// <summary>The first wrong answer to the word in this round. Null when there is none, or the saving client does not keep it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public VocabQuizWrongAnswer? WrongAnswer { get; init; }
 }
+
+/// <summary>What was answered in place of the right answer, typed or chosen.</summary>
+public sealed record VocabQuizWrongAnswer(string Text, bool Typed);

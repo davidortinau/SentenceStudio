@@ -9570,4 +9570,232 @@ For example: {0} ...</value>
   <data name="DailyReview_StemKept" xml:space="preserve">
     <value>{0} stays as it is before {1}.</value>
   </data>
+  <data name="VocabQuiz_QuestionOf" xml:space="preserve">
+    <value>Question {0} of {1}</value>
+  </data>
+  <data name="VocabQuiz_ListenChooseMeaning" xml:space="preserve">
+    <value>Listen, then choose the meaning</value>
+  </data>
+  <data name="VocabQuiz_ListenWriteMeaning" xml:space="preserve">
+    <value>Listen, then write the meaning in {0}</value>
+  </data>
+  <data name="VocabQuiz_ListenChooseWord" xml:space="preserve">
+    <value>Listen, then choose the word</value>
+  </data>
+  <data name="VocabQuiz_ListenWriteWord" xml:space="preserve">
+    <value>Listen, then write the word in {0}</value>
+  </data>
+  <data name="VocabQuiz_LookChooseMeaning" xml:space="preserve">
+    <value>Look at the picture, then choose the meaning</value>
+  </data>
+  <data name="VocabQuiz_LookWriteMeaning" xml:space="preserve">
+    <value>Look at the picture, then write the meaning in {0}</value>
+  </data>
+  <data name="VocabQuiz_LookChooseWord" xml:space="preserve">
+    <value>Look at the picture, then choose the word</value>
+  </data>
+  <data name="VocabQuiz_LookWriteWord" xml:space="preserve">
+    <value>Look at the picture, then write the word in {0}</value>
+  </data>
+  <data name="VocabQuiz_AskWriteMeaning" xml:space="preserve">
+    <value>What does this mean? Write it in {0}.</value>
+  </data>
+  <data name="VocabQuiz_AskChooseWord" xml:space="preserve">
+    <value>Which word is this?</value>
+  </data>
+  <data name="VocabQuiz_WordMeans" xml:space="preserve">
+    <value>{0} means “{1}”</value>
+  </data>
+  <data name="VocabQuiz_YouChoseMeaningOf" xml:space="preserve">
+    <value>You chose the meaning of</value>
+  </data>
+  <data name="VocabQuiz_YouChoseWordFor" xml:space="preserve">
+    <value>You chose the word for</value>
+  </data>
+  <data name="VocabQuiz_InASentence" xml:space="preserve">
+    <value>In a sentence</value>
+  </data>
+  <data name="VocabQuiz_TypeToGoOn" xml:space="preserve">
+    <value>Type the correct answer to go on.</value>
+  </data>
+  <data name="VocabQuiz_RoundLabel" xml:space="preserve">
+    <value>Vocabulary Quiz, round {0}</value>
+  </data>
+  <data name="VocabQuiz_RoundRight" xml:space="preserve">
+    <value>{0} of {1} right</value>
+  </data>
+  <data name="VocabQuiz_Two" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="VocabQuiz_Three" xml:space="preserve">
+    <value>{0}, {1} and {2}</value>
+  </data>
+  <data name="VocabQuiz_NeedTryOne" xml:space="preserve">
+    <value>{0} needs another try.</value>
+  </data>
+  <data name="VocabQuiz_NeedTry" xml:space="preserve">
+    <value>{0} need another try.</value>
+  </data>
+  <data name="VocabQuiz_NeedTryMany" xml:space="preserve">
+    <value>{0} words need another try.</value>
+  </data>
+  <data name="VocabQuiz_LaterRoundOne" xml:space="preserve">
+    <value>It comes back in a later round.</value>
+  </data>
+  <data name="VocabQuiz_LaterRound" xml:space="preserve">
+    <value>They come back in a later round.</value>
+  </data>
+  <data name="VocabQuiz_TomorrowOne" xml:space="preserve">
+    <value>If you stop here, it can come back in tomorrow’s Daily Review.</value>
+  </data>
+  <data name="VocabQuiz_Tomorrow" xml:space="preserve">
+    <value>If you stop here, they can come back in tomorrow’s Daily Review.</value>
+  </data>
+  <data name="VocabQuiz_DoneOne" xml:space="preserve">
+    <value>{0} is done for this quiz.</value>
+  </data>
+  <data name="VocabQuiz_Done" xml:space="preserve">
+    <value>{0} are done for this quiz.</value>
+  </data>
+  <data name="VocabQuiz_DoneMany" xml:space="preserve">
+    <value>{0} words are done for this quiz.</value>
+  </data>
+  <data name="VocabQuiz_YouWrote" xml:space="preserve">
+    <value>You wrote {0}</value>
+  </data>
+  <data name="VocabQuiz_YouChose" xml:space="preserve">
+    <value>You chose “{0}”</value>
+  </data>
+  <data name="VocabQuiz_AnsweredOne" xml:space="preserve">
+    <value>You answered 1 question.</value>
+  </data>
+  <data name="VocabQuiz_AnsweredInOne" xml:space="preserve">
+    <value>You answered {0} questions.</value>
+  </data>
+  <data name="VocabQuiz_Answered" xml:space="preserve">
+    <value>You answered {0} questions in {1} rounds.</value>
+  </data>
+  <data name="VocabQuiz_WereRightOne" xml:space="preserve">
+    <value>1 was right.</value>
+  </data>
+  <data name="VocabQuiz_WereRight" xml:space="preserve">
+    <value>{0} were right.</value>
+  </data>
+  <data name="VocabQuiz_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="VocabQuiz_RightGroup" xml:space="preserve">
+    <value>Right</value>
+  </data>
+  <data name="VocabQuiz_RightCount" xml:space="preserve">
+    <value>{0} right</value>
+  </data>
+  <data name="VocabQuiz_FinishQuiz" xml:space="preserve">
+    <value>Finish quiz</value>
+  </data>
+  <data name="VocabQuiz_NextRound" xml:space="preserve">
+    <value>Next round</value>
+  </data>
+  <data name="VocabQuiz_FactRight" xml:space="preserve">
+    <value>Right answers</value>
+  </data>
+  <data name="VocabQuiz_FactRightNote" xml:space="preserve">
+    <value>All your quizzes</value>
+  </data>
+  <data name="VocabQuiz_FactNone" xml:space="preserve">
+    <value>None yet</value>
+  </data>
+  <data name="VocabQuiz_FactOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="VocabQuiz_FactStreak" xml:space="preserve">
+    <value>Right in a row</value>
+  </data>
+  <data name="VocabQuiz_FactTypingNow" xml:space="preserve">
+    <value>You type this word now</value>
+  </data>
+  <data name="VocabQuiz_FactTypingAtThree" xml:space="preserve">
+    <value>At 3 you start typing this word</value>
+  </data>
+  <data name="VocabQuiz_FactTypingAfter" xml:space="preserve">
+    <value>After 3 right choices you type it. So far: {0}</value>
+  </data>
+  <data name="VocabQuiz_FactTyped" xml:space="preserve">
+    <value>Typed right in a row</value>
+  </data>
+  <data name="VocabQuiz_FactTypedNote" xml:space="preserve">
+    <value>A Known word needs at least {0}</value>
+  </data>
+  <data name="VocabQuiz_FactNext" xml:space="preserve">
+    <value>Next review</value>
+  </data>
+  <data name="VocabQuiz_FactDueNow" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="VocabQuiz_FactWhy" xml:space="preserve">
+    <value>This question</value>
+  </data>
+  <data name="VocabQuiz_HowWell" xml:space="preserve">
+    <value>How well you know this word</value>
+  </data>
+  <data name="VocabQuiz_BackToQuestion" xml:space="preserve">
+    <value>Back to the question</value>
+  </data>
+  <data name="VocabQuiz_UsedRight" xml:space="preserve">
+    <value>{0} is right</value>
+  </data>
+  <data name="VocabQuiz_SentenceCounts" xml:space="preserve">
+    <value>This counts toward knowing the word.</value>
+  </data>
+  <data name="VocabQuiz_SentenceDoesNotCount" xml:space="preserve">
+    <value>This one doesn’t count yet.</value>
+  </data>
+  <data name="VocabQuiz_SentenceScores" xml:space="preserve">
+    <value>Accuracy {0}%, fluency {1}%</value>
+  </data>
+  <data name="VocabQuiz_UseTitle" xml:space="preserve">
+    <value>Use it in a sentence</value>
+  </data>
+  <data name="VocabQuiz_AnyForm" xml:space="preserve">
+    <value>Any form of the word counts.</value>
+  </data>
+  <data name="VocabQuiz_AnotherWay" xml:space="preserve">
+    <value>Another way to say it</value>
+  </data>
+  <data name="VocabQuiz_BackToQuiz" xml:space="preserve">
+    <value>Back to the quiz</value>
+  </data>
+  <data name="VocabQuiz_PlayAgain" xml:space="preserve">
+    <value>Play again</value>
+  </data>
+  <data name="VocabQuiz_PickUpTitle" xml:space="preserve">
+    <value>Pick up where you left off</value>
+  </data>
+  <data name="VocabQuiz_PickUpNext" xml:space="preserve">
+    <value>Question {0} of {1} is next.</value>
+  </data>
+  <data name="VocabQuiz_PickUpRound" xml:space="preserve">
+    <value>Round {0} is finished.</value>
+  </data>
+  <data name="VocabQuiz_Or" xml:space="preserve">
+    <value>Or</value>
+  </data>
+  <data name="VocabQuiz_NewRound" xml:space="preserve">
+    <value>Start a new round</value>
+  </data>
+  <data name="VocabQuiz_NewRoundNote" xml:space="preserve">
+    <value>What you already answered stays counted.</value>
+  </data>
+  <data name="VocabQuiz_FinishedLabel" xml:space="preserve">
+    <value>Vocabulary Quiz finished</value>
+  </data>
+  <data name="VocabQuiz_EveryWordDone" xml:space="preserve">
+    <value>Every word here is done</value>
+  </data>
+  <data name="VocabQuiz_WantMore" xml:space="preserve">
+    <value>Want more?</value>
+  </data>
+  <data name="VocabQuiz_FreshNote" xml:space="preserve">
+    <value>A new quiz with words from your own list that this quiz didn’t ask.</value>
+  </data>
 </root>

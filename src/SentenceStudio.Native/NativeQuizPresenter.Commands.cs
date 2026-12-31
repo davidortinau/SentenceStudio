@@ -412,36 +412,10 @@ public sealed partial class NativeQuizPresenter
         if (_launch is null || !HasOwner(_launch.UserId) || _turnIndex >= _round.Count)
             return RefuseInvalidAction();
         var item = _round[_turnIndex];
-        var p = item.Progress;
-        if (p is not null && (p.UserId != _launch.UserId
+        if (item.Progress is { } p && (p.UserId != _launch.UserId
             || p.VocabularyWordId != item.Word.Id))
             return RefuseLaunch();
-        var reason = item.PendingRecognitionCheck
-            ? "NativeVocabQuiz_ModeRecognitionCheck"
-            : _mode == "Text"
-                ? item.RequiresFullSessionDemonstration && item.UseKnownWordShortcut
-                    ? "NativeVocabQuiz_ModeKnownConfirmation"
-                    : (p?.CurrentStreak ?? 0f) >= 3f
-                        ? "NativeVocabQuiz_ModeLifetimeStreak"
-                        : "NativeVocabQuiz_ModeMastery"
-                : item.RequiresFullSessionDemonstration
-                    ? "NativeVocabQuiz_ModeFocusRecognition"
-                    : "NativeVocabQuiz_ModeBuildingRecognition";
-        var details = new NativeQuizLearningDetails(
-            SentenceStudio.Services.VocabularyKnownRule.Status(p, _learningMode),
-            p?.TotalAttempts ?? 0,
-            p?.CorrectAttempts ?? 0,
-            p?.Accuracy ?? 0f,
-            p?.CurrentStreak ?? 0f,
-            p?.ProductionInStreak ?? 0,
-            p?.EffectiveStreak ?? 0f,
-            p?.MasteryScore ?? 0f,
-            p?.NextReviewDate,
-            p?.ReviewInterval ?? 1,
-            p?.EaseFactor ?? 2.5f,
-            p?.IsDueForReview == true,
-            _mode, _launch.DueOnly, reason,
-            Math.Clamp(p?.QuizRecognitionDemonstrations ?? 0, 0, 3));
+        var details = VocabQuizWordFacts.Of(item, _mode, _launch.DueOnly);
         return SetState(State with {
             Overlay = NativeQuizOverlay.LearningDetails,
             Details = details
@@ -544,9 +518,11 @@ public sealed partial class NativeQuizPresenter
                 }
                 item.WasCorrectThisSession = true;
             }
-            else if (_mode == "Text")
+            else
             {
-                item.PendingRecognitionCheck = true;
+                VocabQuizRound.Miss(item, answer, typed: _mode == "Text");
+                if (_mode == "Text")
+                    item.PendingRecognitionCheck = true;
             }
 
             _pending = new VocabularyAttempt
@@ -671,6 +647,7 @@ public sealed partial class NativeQuizPresenter
         var previousText = item.SessionTextCorrect;
         var previousRecognitionCheck = item.PendingRecognitionCheck;
         var previousWasCorrect = item.WasCorrectThisSession;
+        var previousWrong = item.WrongAnswer;
         var previousCorrection = _requiresCorrection;
         item.ApplyOverrideAsCorrect(_mode);
         _pending.WasCorrect = true;
@@ -692,6 +669,7 @@ public sealed partial class NativeQuizPresenter
             item.SessionTextCorrect = previousText;
             item.PendingRecognitionCheck = previousRecognitionCheck;
             item.WasCorrectThisSession = previousWasCorrect;
+            item.WrongAnswer = previousWrong;
             _pending.WasCorrect = false;
             _correctCount--;
             _requiresCorrection = previousCorrection;
@@ -871,13 +849,14 @@ public sealed partial class NativeQuizPresenter
     }
 
     /// <summary>
-    /// Heads await this after displaying feedback. It never advances a
+    /// Heads await this after displaying feedback. A wrong choice waits for Next. It never advances a
     /// different turn if the learner already pressed Next or navigated Back.
     /// </summary>
     public async Task<NativeQuizState> AutoAdvanceAsync(
         CancellationToken cancellationToken = default)
     {
-        if (State.Phase != NativePhase.Feedback || _pending is null || _requiresCorrection)
+        if (State.Phase != NativePhase.Feedback || _pending is null || _requiresCorrection
+            || VocabQuizRound.WaitsForNext(_mode, _pending.WasCorrect))
             return State;
 
         var expectedTurnId = _turnId;
@@ -1117,6 +1096,7 @@ public sealed partial class NativeQuizPresenter
             _round = _roundArchive.ToList();
             _turnIndex = _round.Count;
             await SaveSnapshotAsync(summaryVisible: true, cancellationToken);
+            await FindWhetherMissesComeBackAsync(cancellationToken);
             return SetState(SummaryState() with { HasPendingSync = _pendingSync });
         }
 

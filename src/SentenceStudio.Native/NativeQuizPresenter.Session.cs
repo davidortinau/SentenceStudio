@@ -177,6 +177,7 @@ public sealed partial class NativeQuizPresenter
         _roundCursor = nextCursor;
         _round = window.OrderBy(_ => Guid.NewGuid()).ToList();
         _roundArchive = _round.ToList();
+        VocabQuizRound.Begin(_batch);
         _turnIndex = 0;
         _turnId = Guid.NewGuid().ToString("N");
         _turnScoredElsewhere = false;
@@ -375,7 +376,8 @@ public sealed partial class NativeQuizPresenter
             graded ? NativePhase.Feedback : NativePhase.Ready,
             NativeDestination.VocabularyQuiz,
             prompt,
-            _choices,
+            // What the other choices are is part of the answer.
+            graded ? _choices : _askedChoices = Kept(_askedChoices, _choices.Select(choice => choice with { Other = null })),
             _mode,
             graded ? _pending?.WasCorrect == true
                 ? NativeText.QuizCorrect : NativeText.QuizIncorrect : null,
@@ -409,7 +411,12 @@ public sealed partial class NativeQuizPresenter
             CanPlayAnswerAudio = _answerAudioAvailable,
             HeardAnswerChoiceIndices =
                 _heardAnswerChoices.Order().ToImmutableArray(),
+            Marks = _marks = Kept(_marks, VocabQuizRound.Marks(_roundArchive, _round.Skip(_turnIndex).ToList(), graded)),
+            WaitsForNext = graded && _pending is { } waiting && VocabQuizRound.WaitsForNext(_mode, waiting.WasCorrect),
+            Example = correctFeedback && _sentenceHints.TryGetValue(word.Id, out var examples) && examples.Count > 0
+                ? examples[0].TargetSentence : null,
             FeedbackStartedAt = graded && !_requiresCorrection
+                && !(_pending is { } answered && VocabQuizRound.WaitsForNext(_mode, answered.WasCorrect))
                 ? (_feedbackStartedAt ??= DateTimeOffset.UtcNow) : null,
             AutoAdvanceDurationMs = quizPreferences.AutoAdvanceDuration,
             ChoicesHidden = ChoicesHiddenFor(graded),
@@ -477,10 +484,33 @@ public sealed partial class NativeQuizPresenter
             WordsMastered: _wordsMastered,
             Results: results)
         {
+            Words = [.. _roundArchive.Select(VocabQuizRound.Word)],
+            MissesComeBack = _missesComeBack,
             AllWordsKnown = _allMasteredAtLaunch && results.IsEmpty,
             NoWordsLeft = !_allMasteredAtLaunch
                 && _batch.All(item => item.ReadyToRotateOut)
         };
+    }
+
+    /// <summary>
+    /// Daily Review takes the misses of the last day whose plan had a finished step. Finishing a quiz
+    /// from the plan finishes one.
+    /// </summary>
+    private async Task FindWhetherMissesComeBackAsync(CancellationToken cancellationToken)
+    {
+        _missesComeBack = _launch is { PlanItemId.Length: > 0 };
+        if (_missesComeBack || _launch is null)
+            return;
+        try
+        {
+            using var lease = plans.ForOwner(_launch.UserId);
+            var plan = await lease.Service.GetTodayAsync(cancellationToken);
+            _missesComeBack = plan?.GeneratedForDate == _launch.PlanDate && plan.Items.Any(item => item.IsCompleted);
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Today's plan could not be read for the quiz summary.");
+        }
     }
 
     private void ValidateChoices(
@@ -505,6 +535,14 @@ public sealed partial class NativeQuizPresenter
                 "Quiz choices need at least two distinct owner-reachable answers, including exactly one correct answer.");
         }
     }
+
+    private bool _missesComeBack;
+    private ImmutableArray<NativeQuizChoice> _askedChoices = [];
+    private ImmutableArray<VocabQuizMark> _marks = [];
+
+    // The same list again when nothing in it changed, so a state equals the one on screen.
+    private static ImmutableArray<T> Kept<T>(ImmutableArray<T> last, IEnumerable<T> next) =>
+        next.ToImmutableArray() is var list && list.AsSpan().SequenceEqual(last.AsSpan()) ? last : list;
 
     /// <summary>The round's size as it started: the archive holds every word the round began with.</summary>
     private int RoundStartCount() => Math.Max(_roundArchive.Count, _round.Count);
@@ -583,6 +621,7 @@ public sealed partial class NativeQuizPresenter
         RequiresFullSessionDemonstration = item.RequiresFullSessionDemonstration,
         UseKnownWordShortcut = item.UseKnownWordShortcut,
         RecognitionDemonstrationsBaseline = item.RecognitionDemonstrationsBaseline,
-        ProductionDemonstrationsBaseline = item.ProductionDemonstrationsBaseline
+        ProductionDemonstrationsBaseline = item.ProductionDemonstrationsBaseline,
+        WrongAnswer = item.WrongAnswer
     };
 }

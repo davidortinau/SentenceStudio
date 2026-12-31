@@ -401,7 +401,10 @@ public sealed partial class NativeQuizPresenter(
                 }
                 if (!ValidateStoredState(_stored, selected, savedHere))
                     throw new InvalidOperationException("Stored quiz context does not match the active plan.");
-                return SetState(new(NativePhase.ResumeChoice, NativeDestination.VocabularyQuiz));
+                return SetState(new(NativePhase.ResumeChoice, NativeDestination.VocabularyQuiz)
+                {
+                    PickUp = PickUpFrom(_stored)
+                });
             }
             catch (Exception ex) when (ex is System.Text.Json.JsonException
                 or InvalidOperationException)
@@ -507,6 +510,7 @@ public sealed partial class NativeQuizPresenter(
                     PendingRecognitionCheck = item.PendingRecognitionCheck,
                     LostKnownThisSession = item.LostKnownThisSession,
                     WasCorrectThisSession = item.WasCorrectThisSession,
+                    WrongAnswer = item.WrongAnswer,
                     IsDueOnlySession = item.IsDueOnlySession,
                     RequiresFullSessionDemonstration = item.RequiresFullSessionDemonstration,
                     UseKnownWordShortcut = item.UseKnownWordShortcut,
@@ -535,7 +539,8 @@ public sealed partial class NativeQuizPresenter(
                     Word = words[id],
                     Progress = progressByWord.GetValueOrDefault(id)
                         ?? new VocabularyProgress { VocabularyWordId = id, UserId = _launch.UserId },
-                    IsDueOnlySession = _launch.DueOnly
+                    IsDueOnlySession = _launch.DueOnly,
+                    WasCorrectThisSession = true
                 }).ToList();
             // An older web save carries the previous round as its session list. The round on
             // screen is the current round's words, so its size stays the total through every
@@ -646,7 +651,10 @@ public sealed partial class NativeQuizPresenter(
             }
 
             if (_stored.SummaryVisible)
+            {
+                await FindWhetherMissesComeBackAsync(cancellationToken);
                 return SetState(SummaryState());
+            }
 
             // An unanswered question follows this device's display direction setting.
             var promptUsesNative = _displayDirection == "Mixed"
@@ -677,6 +685,14 @@ public sealed partial class NativeQuizPresenter(
         {
             _gate.Release();
         }
+    }
+
+    private static NativeQuizPickUp PickUpFrom(VocabQuizSavedState stored)
+    {
+        var snapshot = stored.Snapshot;
+        var started = Math.Max(snapshot.SessionItemsWordIds.Count, snapshot.RoundWordOrder.Count);
+        return stored.SummaryVisible ? new(0, 0, snapshot.RoundsCompleted)
+            : new(started - snapshot.RoundWordOrder.Count + snapshot.CurrentTurnInRound + 1, started, 0);
     }
 
     private bool ValidateStoredState(

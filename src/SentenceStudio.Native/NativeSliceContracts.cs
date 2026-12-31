@@ -3,6 +3,7 @@ using SentenceStudio.Contracts.Plans;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Services;
 
 namespace SentenceStudio.Native;
 
@@ -381,6 +382,8 @@ public sealed record NativeQuizVoiceOption(string Id, string Name);
 public sealed record NativeQuizChoice(string Text, string AccessibilityId = NativeAccess.QuizChoice)
 {
     public string? AudioLanguage { get; init; }
+    /// <summary>The choice in the other language, its word or its meaning. Null until the question is answered.</summary>
+    public string? Other { get; init; }
 }
 
 public sealed record NativeQuizResult(
@@ -431,13 +434,8 @@ public sealed record NativeQuizSentencePrompt(
     string InstructionKey = "VocabQuiz_WriteOneSentence",
     string AccessibilityId = NativeAccess.QuizAnswer);
 
-public sealed record NativeQuizLearningDetails(
-    LearningStatus Status,
-    int TotalAttempts, int CorrectAttempts, float Accuracy,
-    float CurrentStreak, int ProductionInStreak, float EffectiveStreak,
-    float MasteryScore, DateTime? NextReviewDate, int ReviewInterval,
-    float EaseFactor, bool IsDueForReview, string Mode, bool DueOnly,
-    string WhyModeKey, int RecognitionDemonstrations);
+/// <summary>Where a saved quiz goes on: a question of the round, or the end of a finished <paramref name="Round"/>.</summary>
+public sealed record NativeQuizPickUp(int Question, int Questions, int Round);
 
 public sealed record NativeQuizState(
     NativePhase Phase,
@@ -467,8 +465,19 @@ public sealed record NativeQuizState(
     string? CompleteForm = null,
     string? FeedbackMnemonicText = null,
     string? FeedbackPhotoCandidateUri = null,
-    NativeQuizLearningDetails? Details = null)
+    VocabQuizWordFacts? Details = null)
 {
+    /// <summary>One for each question the round began with.</summary>
+    public ImmutableArray<VocabQuizMark> Marks { get; init; } = [];
+    /// <summary>A wrong choice stays on screen until Next.</summary>
+    public bool WaitsForNext { get; init; }
+    /// <summary>The word in a stored sentence, once it is answered right.</summary>
+    public string? Example { get; init; }
+    /// <summary>What the finished round came to, word by word.</summary>
+    public ImmutableArray<VocabQuizRoundWord> Words { get; init; } = [];
+    /// <summary>The words missed today can be in tomorrow's Daily Review.</summary>
+    public bool MissesComeBack { get; init; }
+    public NativeQuizPickUp? PickUp { get; init; }
     public ImmutableArray<NativeQuizSentenceHint> SentenceHints { get; init; } = [];
     /// <summary>
     /// Changes whenever the learner reaches a different question (or the summary) and stays the

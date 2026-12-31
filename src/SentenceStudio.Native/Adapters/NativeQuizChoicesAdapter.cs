@@ -37,7 +37,8 @@ public sealed class NativeQuizChoicesAdapter(
         NativeQuizOwnerGuard.RequireActiveOwner(userId, scope, preferences, cancellationToken);
         return options.Select(option => new NativeQuizChoice(option.Text)
         {
-            AudioLanguage = option.Word.Language
+            AudioLanguage = option.Word.Language,
+            Other = promptUsesNativeLanguage ? option.Word.NativeLanguageTerm : option.Word.TargetLanguageTerm
         }).ToImmutableArray();
     }
 }

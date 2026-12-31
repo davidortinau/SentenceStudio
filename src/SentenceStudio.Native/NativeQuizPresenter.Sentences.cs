@@ -228,6 +228,8 @@ public sealed partial class NativeQuizPresenter
         item.SessionTextCorrect += receipt.SuccessCount;
         if (receipt.SuccessCount > 0)
             item.WasCorrectThisSession = true;
+        else if (receipt.Results.FirstOrDefault(result => !result.GradeUnavailable) is { } wrong)
+            VocabQuizRound.Miss(item, wrong.Sentence, typed: true);
         // A sentence that could not be graded is not a turn: nothing was scored, and sent
         // again once grading is back it would be counted twice (review of issue 359).
         _totalTurns += receipt.Results.Count(result => !result.GradeUnavailable);
@@ -287,6 +289,7 @@ public sealed partial class NativeQuizPresenter
                     _round = _roundArchive.ToList();
                     _turnIndex = _round.Count;
                     await SaveSnapshotAsync(summaryVisible: true, cancellationToken);
+                    await FindWhetherMissesComeBackAsync(cancellationToken);
                     return SetState(SummaryState() with { HasPendingSync = _pendingSync });
                 }
 

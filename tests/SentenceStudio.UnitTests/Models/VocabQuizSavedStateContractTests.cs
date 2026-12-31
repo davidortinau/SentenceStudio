@@ -53,6 +53,17 @@ public sealed class VocabQuizSavedStateContractTests
     }
 
     [Fact]
+    public void MissedWordsSample_KeepsWhatWasAnswered_AndLeavesTheFieldOutElsewhere()
+    {
+        var state = Read("native-missed-words.json");
+
+        Assert.Equal([new VocabQuizWrongAnswer("빌다", true), new VocabQuizWrongAnswer("to ride", false), null],
+            state.Snapshot.BatchPool.Select(word => word.WrongAnswer));
+        Assert.Equal(2, state.Serialize().Split("wrongAnswer").Length - 1);
+        Assert.All(Read("web-between-questions.json").Snapshot.BatchPool, word => Assert.Null(word.WrongAnswer));
+    }
+
+    [Fact]
     public void AFieldANewerClientAdded_IsIgnored()
     {
         var state = Read("newer-client-extra-field.json");
@@ -75,6 +86,7 @@ public sealed class VocabQuizSavedStateContractTests
     [InlineData("web-between-questions.json")]
     [InlineData("native-graded-answer.json")]
     [InlineData("native-sentence-turn.json")]
+    [InlineData("native-missed-words.json")]
     public void EverySample_SurvivesAWriteAndReadBack(string file)
     {
         var state = Read(file);
