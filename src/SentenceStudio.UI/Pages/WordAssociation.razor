@@ -1,192 +1,78 @@
 @page "/word-association"
 @attribute [Authorize]
+@using System.Collections.Immutable
+@using SentenceStudio.Services.DailyReview
+@using SentenceStudio.Shared.Reading
+@using SentenceStudio.Shared.Services
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IServiceProvider CoachScreenServices
 @implements IDisposable
 
-<div class="activity-page-wrapper">
+@* What a word makes the learner think of: answers collect under the line, are checked together, and each shows its points
+   and why. What is said about them, and what they are worth, is the shared AssociationText's. *@
+
+<div class="activity-page-wrapper practice" data-testid="association">
 
 <PageHeader Title='@Localize["Activity_WordAssociation"]' ShowBack="true" OnBack="GoBack" />
 
-<div class="activity-content">
-@if (showSessionSummary)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-        <h2 class="ss-title1 mb-4"><i class="bi bi-trophy me-2"></i>@Localize["WordAssoc_RoundComplete"]</h2>
-        <div class="card card-ss p-4" style="min-width: 340px;">
-            <div class="d-flex justify-content-around mb-3">
-                <div class="text-center">
-                    <div class="ss-title2 text-success">@totalRelated</div>
-                    <small class="text-secondary-ss">@Localize["WordAssoc_Related"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2 text-danger">@(totalClueCount - totalRelated)</div>
-                    <small class="text-secondary-ss">@Localize["WordAssoc_NotRelated"]</small>
-                </div>
-                <div class="text-center">
-                    <div class="ss-title2" style="color: var(--bs-primary);">@totalScore</div>
-                    <small class="text-secondary-ss">@Localize["WordAssoc_Score"]</small>
-                </div>
-            </div>
-        </div>
+<div class="activity-content practice-content">
+    @* What was made of the answers, said once when it changes. *@
+    <div class="visually-hidden" role="status" aria-live="polite" data-testid="association-announcement">@Announcement</div>
 
-        @if (highScoreType == "alltime")
-        {
-            <div class="alert alert-success mt-3 text-center">
-                <i class="bi bi-star-fill me-1"></i> @Localize["WordAssoc_NewAllTimeHigh"]
-            </div>
-        }
-        else if (highScoreType == "weekly")
-        {
-            <div class="alert alert-info mt-3 text-center">
-                <i class="bi bi-calendar-star me-1"></i> @Localize["WordAssoc_BestWeek"]
-            </div>
-        }
-
-        <button class="btn btn-ss-primary mt-4" @onclick="PlayAgain">@Localize["Common_PlayAgain"]</button>
-        <button class="btn btn-ss-secondary mt-2" @onclick="GoBack">@Localize["Common_Done"]</button>
-    </div>
-}
-else if (isBusy)
-{
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["WordAssoc_LoadingVocab"]</p>
-    </div>
-}
-else if (words.Any())
-{
-    <div class="mb-4 px-3">
-        <p class="ss-body2 text-secondary-ss mb-1">@string.Format(Localize["WordAssoc_Word"], currentWordIndex + 1, words.Count)</p>
-        <p class="ss-display" style="line-height: 1.3;">@currentWord?.TargetLanguageTerm</p>
-        @if (!string.IsNullOrEmpty(currentWord?.NativeLanguageTerm))
-        {
-            <p class="ss-body1 text-secondary-ss mt-1">@currentWord.NativeLanguageTerm</p>
-        }
-    </div>
-
-    @* Clue list *@
-    <div class="px-3">
-        @if (currentClues.Count == 0 && !isGrading)
-        {
-            <p class="ss-body2 text-secondary-ss fst-italic">
-                @Localize["WordAssoc_WriteClues"]
-                <br /><small class="text-secondary-ss">@Localize["WordAssoc_ClueBonus"]</small>
-            </p>
-        }
-
-        @foreach (var clue in currentClues)
-        {
-            <div class="d-flex align-items-start gap-2 mb-2">
-                @if (clue.Graded)
-                {
-                    <span class="badge @(clue.Related ? "bg-success" : "bg-danger") mt-1">
-                        @if (clue.Related)
-                        {<i class="bi bi-check-circle-fill"></i>}
-                        else
-                        {<i class="bi bi-x-circle-fill"></i>}
-                    </span>
-                    <div class="flex-grow-1">
-                        <span class="ss-body1">@clue.Text</span>
-                        @if (clue.IsCloze && clue.Related)
-                        {
-                            <span class="badge bg-info ms-1">2x</span>
-                        }
-                        @if (!string.IsNullOrEmpty(clue.Explanation))
-                        {
-                            <br /><small class="text-secondary-ss">@clue.Explanation</small>
-                        }
-                        @if (!string.IsNullOrEmpty(clue.CorrectedText) && clue.CorrectedText != clue.Text)
-                        {
-                            <br /><small class="text-muted fst-italic">@Localize.Get("WordAssoc_Corrected", clue.CorrectedText)</small>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <span class="badge bg-secondary mt-1"><i class="bi bi-clock"></i></span>
-                    <span class="ss-body1 flex-grow-1">@clue.Text</span>
-                    <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveClue(clue)">
-                        <i class="bi bi-x"></i>
-                    </button>
-                }
-            </div>
-        }
-
-        @if (isGrading)
-        {
-            <div class="d-flex align-items-center gap-2 mt-2">
-                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
-                <span class="ss-body2 text-secondary-ss">@Localize["WordAssoc_GradingClues"]</span>
-            </div>
-        }
-
-        @if (currentClues.Any(c => c.Graded))
-        {
-            var wordScore = currentClues.Where(c => c.Graded).Sum(c => c.Related ? (c.IsCloze ? 2 : 1) : 0);
-            var wordMax = currentClues.Where(c => c.Graded).Sum(c => c.IsCloze ? 2 : 1);
-            <div class="mt-3 ss-body1-strong">
-                @string.Format(Localize["WordAssoc_WordScore"], wordScore, wordMax)
-            </div>
-        }
-    </div>
-}
-else
-{
-    <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss">@Localize["WordAssoc_NoVocab"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
-    </div>
-}
-</div>
-
-@if (words.Any() && !showSessionSummary && !isBusy)
-{
-<div class="activity-input-bar">
-    <form @onsubmit="AddClue" @onsubmit:preventDefault class="d-flex gap-2 mb-2">
-        <input type="text" class="form-control form-control-ss form-control-lg flex-grow-1"
-               @bind="userInput"
-               @bind:event="oninput"
-               disabled="@isGrading"
-               placeholder='@Localize["WordAssoc_TypeClue"]' />
-        <button type="submit" class="btn btn-ss-primary">
-            <i class="bi bi-plus-lg"></i>
-        </button>
-    </form>
-
-    @if (currentClues.Any(c => !c.Graded))
+    @switch (phase)
     {
-        <div class="d-flex justify-content-center mb-2">
-            <button class="btn btn-ss-primary w-100" @onclick="GradeCurrentWord" disabled="@isGrading">
-                <i class="bi bi-check2-all me-1"></i> @Localize["WordAssoc_GradeClues"]
-            </button>
-        </div>
+        case Phase.Loading:
+            <div class="d-flex flex-column align-items-center gap-3 p-5" role="status" data-testid="association-loading">
+                <div class="spinner-border text-primary" aria-hidden="true"></div>
+                <div class="practice-label">@Localize["WordAssoc_LoadingVocab"]</div>
+            </div>
+            break;
+        case Phase.Nothing:
+            <div class="practice-column practice-step">
+                @NoticeView
+                @if (notice?.Kind != ToastType.Error)
+                {
+                    <p class="practice-text" data-testid="association-empty">@Localize["WordAssoc_NoVocab"]</p>
+                }
+            </div>
+            break;
+        case Phase.Write:
+            @* A new word is new elements: a phone's web view would keep the touch highlight on ones that stay. *@
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Progress
+                <h2 class="practice-instruction" id="association-instruction" data-testid="association-instruction">@Text["WordAssoc_Ask"]</h2>
+                @WordView
+                @WriteView
+            </div>
+            break;
+        case Phase.Checked:
+            <div class="practice-column practice-step" @key="turn">
+                @NoticeView
+                @Progress
+                @WordView
+                @CheckedView
+            </div>
+            break;
+        case Phase.Summary:
+            @FinishView
+            break;
     }
-
-    <div class="d-flex justify-content-between align-items-center">
-        <button class="btn btn-sm btn-ss-secondary" @onclick="PreviousWord" disabled="@(currentWordIndex <= 0 || isGrading)">
-            <i class="bi bi-chevron-left"></i>
-        </button>
-        <span class="ss-body2 text-secondary-ss">@(currentWordIndex + 1) / @words.Count</span>
-        @if (currentWordIndex < words.Count - 1)
-        {
-            <button class="btn btn-sm btn-ss-secondary" @onclick="NextWord" disabled="@(isGrading || currentClues.Any(c => !c.Graded))">
-                @Localize["WordAssoc_Next"]
-            </button>
-        }
-        else
-        {
-            <button class="btn btn-sm btn-ss-primary" @onclick="FinishRound" disabled="@(isGrading || currentClues.Any(c => !c.Graded))">
-                @Localize["WordAssoc_FinishRound"]
-            </button>
-        }
-    </div>
 </div>
+
+@if (Buttons is { } buttons)
+{
+    <div class="activity-footer">
+        <div class="practice-column practice-buttons">@buttons</div>
+    </div>
 }
+<ActivityFocus Screen="@($"{turn}|{phase}")" Target="@FocusTarget" />
 
 </div>
 
 @code {
+    private const int RoundSize = 5;
+
     [SupplyParameterFromQuery(Name = "resourceId")]
     public string? ResourceIdParam { get; set; }
 
@@ -197,6 +83,7 @@ else
     public string? SkillIdParam { get; set; }
 
     [Inject] private WordAssociationService WordAssocSvc { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
@@ -205,114 +92,330 @@ else
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
 
-    private bool isBusy;
+    private enum Phase { Loading, Nothing, Write, Checked, Summary }
+
+    private Phase phase;
+    // Each word, its checked answers and the finish is another turn, so its screen begins anew.
+    private int turn;
     private bool isGrading;
-    private bool showSessionSummary;
+    private bool isFinishing;
+    private bool leaving;
     private string userInput = "";
     private int currentWordIndex;
-    private string? highScoreType;
+    private AssociationBest best;
+    private (string Key, ToastType Kind)? notice;
+    // The line takes the keyboard again when an answer went from under the finger, and after a failed check.
+    private int lineFocus;
 
     private List<VocabularyWord> words = new();
-    private VocabularyWord? currentWord => currentWordIndex < words.Count ? words[currentWordIndex] : null;
+    // The answers to each word of the round, in its order.
+    private List<Answer>[] answers = [];
 
-    // Per-word clue storage: wordIndex → list of clues
-    private Dictionary<int, List<ClueEntry>> allClues = new();
-    private List<ClueEntry> currentClues => allClues.TryGetValue(currentWordIndex, out var list) ? list : new();
-
-    // Round totals (computed after finish)
-    private int totalScore;
-    private int totalRelated;
-    private int totalClueCount;
+    private string targetLanguage = string.Empty;
+    private string nativeLanguage = string.Empty;
 
     // The learner the round was loaded for. Grades, attempts and scores are recorded
     // only for this owner, and only while it is still the active profile (fail closed).
     private string _owner = string.Empty;
 
     private IDisposable? _coachScreen;
+    private AssociationText? text;
+
+    private AssociationText Text => text ??= new(key => Localize[key]);
+    private string? LanguageTag => ReadingText.PassageLanguageTag(targetLanguage, null);
+    private VocabularyWord CurrentWord => words[currentWordIndex];
+    private List<Answer> Current => answers[currentWordIndex];
+    private List<Answer> Waiting => Current.Where(answer => answer.Grade is null).ToList();
+    private List<ClueGrade> Graded => Current.Select(answer => answer.Grade).OfType<ClueGrade>().ToList();
+
+    /// <summary>What Check would check: the waiting answers and the one still being typed.</summary>
+    private int WaitingCount => Waiting.Count + (string.IsNullOrWhiteSpace(userInput) ? 0 : 1);
+
+    // ---- What is on screen ----
 
     /// <summary>What this page shows, for Sam's get_current_screen.</summary>
-    private SentenceStudio.WebUI.Services.CoachScreenDescription DescribeForSam()
+    private CoachScreenDescription DescribeForSam()
     {
-        if (showSessionSummary || currentWord is not { } word)
+        if (phase is not (Phase.Write or Phase.Checked))
             return new([]);
-        return new([SentenceStudio.WebUI.Services.CoachScreenDescription.Item(SentenceStudio.Contracts.Coach.CoachClientScreenItemKinds.VocabularyWord, word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm, focus: true)],
-            Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("draft", userInput)]);
+        return new([CoachScreenDescription.Item(CoachClientScreenItemKinds.VocabularyWord, CurrentWord.Id, CurrentWord.TargetLanguageTerm, CurrentWord.NativeLanguageTerm, focus: true)],
+            Facts:
+            [
+                CoachScreenDescription.Fact("draft", userInput), CoachScreenDescription.Fact("answers", string.Join("; ", Current.Select(answer => answer.Text))),
+                CoachScreenDescription.Fact("word", $"{currentWordIndex + 1}/{words.Count}"),
+            ]);
     }
 
-    protected override async Task OnInitializedAsync()
+    private string Announcement => phase == Phase.Checked ? $"{Text.Checked(Graded)}. {string.Join(' ', Graded.Select(grade => Text.Line(grade).Said))}" : string.Empty;
+
+    private string? FocusTarget => phase switch
     {
-        _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
+        Phase.Checked => "association-next",
+        Phase.Summary => "association-finish-title",
+        _ => null,
+    };
+
+    private RenderFragment NoticeView => @<ActivityNotice Id="association-notice" Text="@(notice is { } shown ? Localize[shown.Key] : null)" Kind="@(notice?.Kind ?? ToastType.Error)" />;
+
+    private RenderFragment Progress => @<RoundProgress Name="association" Line="@Text.Progress(currentWordIndex + 1, words.Count)"
+        Marks="[.. answers.Select((list, at) => list.Any(answer => answer.Grade is not null) ? VocabQuizMark.Right : at == currentWordIndex ? VocabQuizMark.Current : VocabQuizMark.Ahead)]" />;
+
+    /// <summary>The word with what it means, and once its answers are checked how many of them go with it.</summary>
+    private RenderFragment WordView => @<div class="association-word" id="association-word">
+        <WordSquares CssClass="word-squares-prompt" Word="@CurrentWord.TargetLanguageTerm?.Trim()" Language="@LanguageTag" TestId="association-word" />
+        <div class="association-word-lines">
+            @if (phase == Phase.Checked)
+            {
+                <h2 class="practice-instruction" data-testid="association-checked-title">@Text.Checked(Graded)</h2>
+            }
+            @if (!string.IsNullOrWhiteSpace(CurrentWord.NativeLanguageTerm))
+            {
+                <div class="practice-label" data-testid="association-meaning">@CurrentWord.NativeLanguageTerm.Trim()</div>
+            }
+        </div>
+    </div>;
+
+    private RenderFragment WriteView => __builder =>
+    {
+        var isEmpty = string.IsNullOrWhiteSpace(userInput);
+        var waiting = Waiting;
+        <div class="practice-middle">
+            <div class="association-line">
+                <TypingLine FormId="association-form" InputId="association-input" DescribedBy="association-word association-instruction" Label="@Text["WordAssoc_YourAnswer"]" Language="@LanguageTag"
+                            Wraps="true" Draft="@userInput" DraftChanged="ChangeDraft" OnSubmit="AddClue" ReadOnly="isGrading" FocusKey="@lineFocus.ToString()" />
+                <button type="submit" form="association-form" id="association-add" data-testid="association-add" class="btn btn-ss-secondary @(isEmpty || isGrading ? "disabled" : null)"
+                        aria-disabled="@(isEmpty || isGrading ? "true" : null)" @onmousedown:preventDefault="true">@Text["WordAssoc_Add"]</button>
+            </div>
+            @if (waiting.Count > 0)
+            {
+                <div class="mt-3">
+                    <WordChips Id="association-waiting" Label="@Text["WordAssoc_YourAnswer"]" Language="@LanguageTag" IsOff="isGrading" OnTap="@(at => RemoveClue(waiting[at]))"
+                               Chips="WaitingChips(waiting)" />
+                </div>
+            }
+            else
+            {
+                <p class="practice-text mt-3 mb-1" data-testid="association-hint">@Text["WordAssoc_Hint"]</p>
+                <p class="practice-label mb-0">@Text["WordAssoc_HintDouble"]</p>
+            }
+        </div>
+    };
+
+    private IReadOnlyList<WordChip> WaitingChips(List<Answer> waiting) =>
+        [.. waiting.Select(answer => new WordChip($"association-answer-{Current.IndexOf(answer)}", answer.Text, Text.Answers.Format("WordAssoc_Remove", answer.Text), Removes: true))];
+
+    private RenderFragment CheckedView => @<ul class="list-unstyled mb-0 association-answers" data-testid="association-answers">
+        @foreach (var (line, at) in Graded.Select((grade, at) => (Text.Line(grade), at)))
+        {
+            <li data-testid="@($"association-checked-{at}")">
+                <div class="association-answer">
+                    @if (line.Marked is { } marked)
+                    {
+                        <MarkedSentence Words="marked" Tone="SquareTone.Right" Spoken="@line.Text" Language="@LanguageTag" TestId="@($"association-checked-{at}-text")" />
+                    }
+                    else
+                    {
+                        <span class="word-sentence" lang="@LanguageTag" data-testid="@($"association-checked-{at}-text")">@line.Text</span>
+                    }
+                    <span class="association-points @(line.IsRelated ? "text-success" : "text-danger")" data-testid="@($"association-checked-{at}-points")"><i class="bi @(line.IsRelated ? "bi-check-lg" : "bi-x-lg") me-1" aria-hidden="true"></i>@Text.PointCount(line.Points)</span>
+                </div>
+                @if (line.Why is { } why)
+                {
+                    <div class="practice-label" data-testid="@($"association-checked-{at}-why")">@why</div>
+                }
+            </li>
+        }
+    </ul>;
+
+    private RenderFragment FinishView => __builder =>
+    {
+        var said = Text.Finish(Answered, best);
+        <ChapterScreen Label="@said.Label">
+            <Message>
+                <h2 class="practice-headline practice-focus" id="association-finish-title" tabindex="-1" data-testid="association-finish-title">@said.Title</h2>
+                @if (said.Body is { } body)
+                {
+                    <p class="practice-under" data-testid="association-finish-body">@body</p>
+                }
+            </Message>
+            <ChildContent>
+                @NoticeView
+                @if (said.ListTitle is { } title)
+                {
+                    <h3 class="practice-label fw-normal mb-0">@title</h3>
+                    <ul class="list-unstyled mb-0 association-answers" data-testid="association-finish-words">
+                        @foreach (var (word, at) in said.Words.Select((word, at) => (word, at)))
+                        {
+                            <li data-testid="@($"association-finish-word-{at}")">
+                                <div class="association-answer">
+                                    <span class="translation-word" lang="@LanguageTag">@word.Word</span>
+                                    <span class="association-points">@word.Points</span>
+                                </div>
+                                <div class="practice-label" lang="@LanguageTag">@word.Answers</div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </ChildContent>
+        </ChapterScreen>
+    };
+
+    /// <summary>The words that were answered, in the round's order; a skipped one is not among them.</summary>
+    private List<AssociationWord> Answered =>
+        [.. words.Zip(answers, (word, list) => new AssociationWord(word.TargetLanguageTerm?.Trim() ?? string.Empty,
+                string.IsNullOrWhiteSpace(word.NativeLanguageTerm) ? null : word.NativeLanguageTerm.Trim(),
+                [.. list.Select(answer => answer.Grade).OfType<ClueGrade>()]))
+            .Where(word => word.Answers.Length > 0)];
+
+    private RenderFragment? Buttons => phase switch
+    {
+        Phase.Nothing => @<StepButton Id="association-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
+        Phase.Write when isGrading || WaitingCount > 0 => @<StepButton Id="association-check" Title="@(isGrading ? Text["WordAssoc_Checking"] : Text.Check(WaitingCount))" IsMain="true" IsBusy="isGrading" OnClick="GradeCurrentWord" />,
+        Phase.Write when Current.Count == 0 => @<StepButton Id="association-skip" Title="@Text["WordAssoc_Skip"]" IsBusy="isFinishing" OnClick="SkipWord" />,
+        Phase.Write => NextButtonView,
+        Phase.Checked => @<text>
+            <StepButton Id="association-more" Title="@Text["WordAssoc_AddMore"]" OnClick="AddMore" />
+            @NextButtonView
+        </text>,
+        Phase.Summary => @<text>
+            <StepButton Id="association-done" Title="@Text["Cloze_Finish"]" OnClick="GoBack" />
+            <StepButton Id="association-again" Title="@Text.More(RoundSize)" IsMain="true" OnClick="PlayAgain" />
+        </text>,
+        _ => null,
+    };
+
+    private RenderFragment NextButtonView => @<StepButton Id="association-next" Title="@Text[currentWordIndex < words.Count - 1 ? "WordAssoc_NextWord" : "WordAssoc_SeeResult"]" IsMain="true" IsBusy="isFinishing" OnClick="NextWord" />;
+
+    // ---- Opening a round ----
+
+    protected override void OnInitialized()
+    {
+        _coachScreen = CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
+    }
+
+    // Opened in the live page only: a prerender would choose other words than the page the learner uses.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
         await LoadWords();
+        StateHasChanged();
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
     private async Task LoadWords()
     {
-        isBusy = true;
+        turn++;
+        phase = Phase.Loading;
+        notice = null;
+        userInput = "";
+        best = AssociationBest.None;
+        words = new();
+        answers = [];
         try
         {
             _owner = Preferences.Get("active_profile_id", string.Empty);
             if (string.IsNullOrWhiteSpace(_owner))
             {
                 Logger.LogWarning("Word Association opened without an active profile; no round is loaded.");
-                words = new();
-                allClues.Clear();
-                Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+                Fail("Vocabulary_NoActiveProfile");
                 return;
             }
+            var profile = await ProfileRepo.GetByIdAsync(_owner);
+            targetLanguage = string.IsNullOrWhiteSpace(profile?.TargetLanguage) ? "Korean" : profile.TargetLanguage;
+            nativeLanguage = string.IsNullOrWhiteSpace(profile?.NativeLanguage) ? "English" : profile.NativeLanguage;
 
-            var resourceIds = ResourceIdsParam ?? ResourceIdParam ?? "";
-            words = await WordAssocSvc.GetRoundWordsAsync(_owner, resourceIds, 5);
-
-            if (words.Any())
+            var round = await WordAssocSvc.GetRoundWordsAsync(_owner, ResourceIdsParam ?? ResourceIdParam ?? "", RoundSize);
+            if (round.Count == 0)
             {
-                currentWordIndex = 0;
-                allClues.Clear();
-                for (int i = 0; i < words.Count; i++)
-                    allClues[i] = new List<ClueEntry>();
+                notice = ("WordAssoc_NoResourceVocab", ToastType.Warning);
+                phase = Phase.Nothing;
+                return;
             }
-            else
-            {
-                Toast.ShowWarning(Localize["WordAssoc_NoResourceVocab"]);
-            }
+            StartRound(round);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error loading vocabulary words");
-            Toast.ShowError(Localize["WordAssoc_LoadFailed"]);
+            Fail("WordAssoc_LoadFailed");
         }
-        finally
-        {
-            isBusy = false;
-        }
+    }
+
+    private void StartRound(List<VocabularyWord> round)
+    {
+        words = round;
+        answers = [.. round.Select(_ => new List<Answer>())];
+        ShowWord(0);
+    }
+
+    private void ShowWord(int at)
+    {
+        turn++;
+        phase = Phase.Write;
+        currentWordIndex = at;
+        userInput = "";
+        notice = null;
+        lineFocus++;
+    }
+
+    private void Fail(string key)
+    {
+        notice = (key, ToastType.Error);
+        phase = Phase.Nothing;
+        Toast.ShowError(Localize[key]);
+    }
+
+    // ---- Answering ----
+
+    private void ChangeDraft(string? typed)
+    {
+        // Once the answers are being checked, a line that still reports its text would add the last one twice.
+        if (phase == Phase.Write && !isGrading)
+            userInput = typed ?? string.Empty;
     }
 
     private void AddClue()
     {
-        if (string.IsNullOrWhiteSpace(userInput) || isGrading) return;
+        if (phase != Phase.Write || isGrading || string.IsNullOrWhiteSpace(userInput)) return;
+        TakeDraft();
+        notice = null;
+    }
 
-        if (!allClues.ContainsKey(currentWordIndex))
-            allClues[currentWordIndex] = new List<ClueEntry>();
-
-        allClues[currentWordIndex].Add(new ClueEntry { Text = userInput.Trim() });
+    /// <summary>What is on the line joins the answers. The line is empty at once, so a second tap finds nothing to add.</summary>
+    private void TakeDraft()
+    {
+        if (string.IsNullOrWhiteSpace(userInput))
+            return;
+        Current.Add(new Answer(userInput.Trim()));
         userInput = "";
     }
 
-    private void RemoveClue(ClueEntry clue)
+    private void RemoveClue(Answer answer)
     {
-        if (allClues.TryGetValue(currentWordIndex, out var list))
-            list.Remove(clue);
+        if (phase != Phase.Write || isGrading || answer.Grade is not null)
+            return;
+        Current.Remove(answer);
+        notice = null;
+        lineFocus++;
     }
 
+    /// <summary>Back to the line for the same word. What was checked stays so and is not checked again.</summary>
+    private void AddMore()
+    {
+        if (phase != Phase.Checked || isFinishing)
+            return;
+        turn++;
+        phase = Phase.Write;
+        notice = null;
+        lineFocus++;
+    }
+
+    /// <summary>Check: what is still on the line joins the answers, and all that were not checked yet are checked together.</summary>
     private async Task GradeCurrentWord()
     {
-        if (isGrading) return;
-        var clues = currentClues.Where(c => !c.Graded).ToList();
-        if (clues.Count == 0) return;
-        var word = currentWord;
-        if (word is null) return;
+        if (phase != Phase.Write || isGrading) return;
 
         var userId = _owner;
         if (!OwnerStillActive())
@@ -322,79 +425,83 @@ else
             return;
         }
 
+        TakeDraft();
+        var pending = Waiting;
+        if (pending.Count == 0) return;
+        var word = CurrentWord;
         isGrading = true;
+        notice = null;
         StateHasChanged();
 
         try
         {
-            var nativeLanguage = Preferences.Get("native_language", "English");
-            var targetLanguage = Preferences.Get("target_language", "Korean");
-
-            var clueTexts = clues.Select(c => c.Text).ToList();
-            WordAssociationGradeResponse result;
+            var texts = pending.Select(answer => answer.Text).ToList();
+            WordAssociationGradeResponse? result = null;
             try
             {
-                result = await WordAssocSvc.GradeCluesAsync(word, clueTexts, nativeLanguage, targetLanguage);
+                result = await WordAssocSvc.GradeCluesAsync(word, texts, nativeLanguage, targetLanguage);
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex, "Error grading clues");
-                Toast.ShowError(Localize["WordAssoc_GradeFailed"]);
-                return;
             }
 
-            // A grade that lands after the profile changed is discarded: nothing is recorded.
-            if (!OwnerStillActive())
+            // A grade that lands after the learner left or the profile changed is discarded: nothing is recorded.
+            if (leaving || !OwnerStillActive())
             {
-                Logger.LogWarning("Word Association grade discarded: the active profile changed while grading.");
+                Logger.LogWarning("Word Association grade discarded: the learner left, or the active profile changed while grading.");
                 return;
             }
 
-            // No verdicts is a failed grade, not a wrong answer: keep the clues pending and
-            // record nothing, so the learner can grade again.
+            // No verdicts is a failed grade, not a wrong answer: keep the answers waiting and
+            // record nothing, so the learner can check again.
             var entries = result?.Entries ?? new List<ClueGrade>();
             if (entries.Count == 0)
             {
                 Logger.LogWarning("Word Association grading returned no verdicts.");
-                Toast.ShowError(Localize["WordAssoc_GradeFailed"]);
+                notice = ("WordAssoc_GradeFailed", ToastType.Error);
+                lineFocus++;
                 return;
             }
 
-            // Apply grades
-            for (int i = 0; i < clues.Count && i < entries.Count; i++)
-            {
-                clues[i].Graded = true;
-                clues[i].Related = entries[i].Related;
-                clues[i].IsCloze = entries[i].IsCloze;
-                clues[i].Explanation = entries[i].Explanation;
-                clues[i].CorrectedText = entries[i].CorrectedText;
-            }
+            for (var i = 0; i < pending.Count && i < entries.Count; i++)
+                pending[i].Grade = entries[i];
 
-            await RecordGradeAsync(userId, word, clueTexts);
+            if (!await RecordGradeAsync(userId, word, texts))
+                notice = ("NativeCommon_SaveFailed", ToastType.Error);
+
+            // Answers the grader left out can be checked again.
+            if (pending.All(answer => answer.Grade is not null))
+            {
+                turn++;
+                phase = Phase.Checked;
+            }
+            else
+            {
+                lineFocus++;
+            }
         }
         finally
         {
             isGrading = false;
-            StateHasChanged();
         }
     }
 
     /// <summary>
     /// Records the graded word for its owner: one vocabulary attempt (correct when at
     /// least half the graded clues are related) and a WordAssociation activity row.
+    /// False, logged, when any of it failed.
     /// </summary>
-    private async Task RecordGradeAsync(string userId, VocabularyWord word, List<string> clueTexts)
+    private async Task<bool> RecordGradeAsync(string userId, VocabularyWord word, List<string> clueTexts)
     {
-        var graded = allClues.TryGetValue(words.IndexOf(word), out var list)
-            ? list.Where(c => c.Graded).ToList()
-            : new List<ClueEntry>();
+        var graded = Graded;
         var relatedCount = graded.Count(c => c.Related);
         var wasCorrect = graded.Count > 0 && (float)relatedCount / graded.Count >= 0.5f;
-        var saveFailed = false;
+        var recorded = true;
 
         try
         {
-            var updatedProgress = await ProgressService.RecordAttemptAsync(new VocabularyAttempt
+            await ProgressService.RecordAttemptAsync(new VocabularyAttempt
             {
                 VocabularyWordId = word.Id,
                 UserId = userId,
@@ -410,77 +517,60 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Word Association could not record a vocabulary attempt.");
-            saveFailed = true;
+            recorded = false;
         }
 
         if (OwnerStillActive())
         {
-            var saved = await ActivityRepo.SaveAsync(new UserActivity
+            try
             {
-                Activity = "WordAssociation",
-                Input = string.Join("; ", clueTexts),
-                Accuracy = graded.Count > 0 ? (double)relatedCount / graded.Count * 100 : 0,
-                UserProfileId = userId,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            });
-            if (saved < 0)
-            {
-                Logger.LogError("Word Association could not save its UserActivity row.");
-                saveFailed = true;
-            }
-        }
-
-        if (saveFailed)
-            Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
-    }
-
-    private async Task NextWord()
-    {
-        if (currentWordIndex < words.Count - 1)
-        {
-            currentWordIndex++;
-            userInput = "";
-        }
-    }
-
-    private async Task PreviousWord()
-    {
-        if (currentWordIndex > 0)
-        {
-            currentWordIndex--;
-            userInput = "";
-        }
-    }
-
-    private async Task FinishRound()
-    {
-        // Grade any remaining ungraded clues
-        if (currentClues.Any(c => !c.Graded))
-            await GradeCurrentWord();
-
-        // Calculate totals across all words
-        totalScore = 0;
-        totalRelated = 0;
-        totalClueCount = 0;
-
-        foreach (var (_, clues) in allClues)
-        {
-            foreach (var c in clues.Where(c => c.Graded))
-            {
-                totalClueCount++;
-                if (c.Related)
+                if (await ActivityRepo.SaveAsync(new UserActivity
+                    {
+                        Activity = "WordAssociation",
+                        Input = string.Join("; ", clueTexts),
+                        Accuracy = graded.Count > 0 ? (double)relatedCount / graded.Count * 100 : 0,
+                        UserProfileId = userId,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    }) < 0)
                 {
-                    totalRelated++;
-                    totalScore += c.IsCloze ? 2 : 1;
+                    Logger.LogError("Word Association could not save its UserActivity row.");
+                    recorded = false;
                 }
             }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Word Association could not save its UserActivity row.");
+                recorded = false;
+            }
         }
+        return recorded;
+    }
 
-        // Save score and check for high scores
-        var userId = _owner;
-        var wordIds = words.Select(w => w.Id).ToList();
+    // ---- Going on ----
 
+    /// <summary>The next word, or after the last one the finish, once this word's answers are checked.</summary>
+    private Task NextWord() =>
+        phase is Phase.Write or Phase.Checked && !isGrading && WaitingCount == 0 && Current.Count > 0 ? GoOnAsync() : Task.CompletedTask;
+
+    /// <summary>Goes on without an answer to this word.</summary>
+    private Task SkipWord() =>
+        phase == Phase.Write && !isGrading && WaitingCount == 0 && Current.Count == 0 ? GoOnAsync() : Task.CompletedTask;
+
+    private Task GoOnAsync()
+    {
+        if (currentWordIndex >= words.Count - 1)
+            return FinishRound();
+        ShowWord(currentWordIndex + 1);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Totals over every checked answer, whether it is the best round so far, then the round's row.</summary>
+    private async Task FinishRound()
+    {
+        // A second tap while the round is being saved would save it twice.
+        if (isFinishing)
+            return;
         if (!OwnerStillActive())
         {
             Logger.LogWarning("Word Association round not saved: the active profile changed or is absent.");
@@ -488,45 +578,79 @@ else
             return;
         }
 
-        // Check high score BEFORE saving (so we compare against previous scores)
-        highScoreType = await WordAssocSvc.CheckHighScoreAsync(userId, totalScore);
+        isFinishing = true;
+        try
+        {
+            var userId = _owner;
+            var graded = Answered.SelectMany(word => word.Answers).ToList();
+            var score = graded.Sum(AssociationText.Points);
+            // Asked before saving, so this round is compared with the ones before it.
+            try
+            {
+                best = await WordAssocSvc.CheckHighScoreAsync(userId, score) switch
+                {
+                    "alltime" => AssociationBest.Ever,
+                    "weekly" => AssociationBest.Week,
+                    _ => AssociationBest.None,
+                };
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Word Association could not read earlier scores.");
+            }
 
-        if (!await WordAssocSvc.SaveRoundScoreAsync(userId, totalScore, totalClueCount, wordIds))
-            Toast.ShowError(Localize["NativeCommon_SaveFailed"]);
-
-        showSessionSummary = true;
+            var saved = false;
+            try
+            {
+                saved = OwnerStillActive() && await WordAssocSvc.SaveRoundScoreAsync(userId, score, graded.Count, words.Select(w => w.Id).ToList());
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Word Association could not save its round.");
+            }
+            notice = saved ? null : ("NativeCommon_SaveFailed", ToastType.Error);
+            turn++;
+            phase = Phase.Summary;
+        }
+        finally
+        {
+            isFinishing = false;
+        }
     }
 
-    private async Task PlayAgain()
-    {
-        showSessionSummary = false;
-        highScoreType = null;
-        totalScore = 0;
-        totalRelated = 0;
-        totalClueCount = 0;
-        userInput = "";
-        await LoadWords();
-    }
+    private Task PlayAgain() => phase == Phase.Summary ? LoadWords() : Task.CompletedTask;
 
     private bool OwnerStillActive() =>
         !string.IsNullOrWhiteSpace(_owner)
         && string.Equals(_owner, Preferences.Get("active_profile_id", string.Empty), StringComparison.Ordinal);
 
-    private void GoBack() => NavManager.NavigateTo("/");
+    private void GoBack()
+    {
+        leaving = true;
+        NavManager.NavigateTo("/");
+    }
 
     void IDisposable.Dispose()
     {
+        leaving = true;
         _coachScreen?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;
     }
 
-    private class ClueEntry
+    private sealed class Answer(string text)
     {
-        public string Text { get; set; } = "";
-        public bool Graded { get; set; }
-        public bool Related { get; set; }
-        public bool IsCloze { get; set; }
-        public string? Explanation { get; set; }
-        public string? CorrectedText { get; set; }
+        private ClueGrade? grade;
+
+        public string Text { get; } = text;
+
+        /// <summary>The verdict, about the learner's own text whatever the grader repeats; null until it is checked.</summary>
+        public ClueGrade? Grade
+        {
+            get => grade;
+            set => grade = value is null ? null : new()
+            {
+                Text = Text, Related = value.Related, IsCloze = value.IsCloze, Explanation = value.Explanation, CorrectedText = value.CorrectedText,
+            };
+        }
     }
 }
