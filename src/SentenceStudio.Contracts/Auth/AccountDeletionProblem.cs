@@ -14,4 +14,10 @@ public static class AccountDeletionProblem
     public const string NothingRemoved =
         "The account could not be deleted because some data could not be erased. "
         + "Nothing was removed. Please try again.";
+
+    /// <summary>
+    /// The <c>error</c> text of the 404 it sends when the signed-in person has no account. After
+    /// a request that got no answer, a second one that reads this means the first one deleted it.
+    /// </summary>
+    public const string AccountNotFound = "Account not found.";
 }

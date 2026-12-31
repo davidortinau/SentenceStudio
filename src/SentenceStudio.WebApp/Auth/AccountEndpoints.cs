@@ -269,50 +269,5 @@ public static class AccountEndpoints
                 : Results.Redirect($"/Account/ResetPassword?error=ResetFailed&email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}");
         })
         .DisableAntiforgery();
-
-        group.MapGet("/DeleteAccount", async (
-            HttpContext context,
-            [FromQuery] string? profileId,
-            UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager,
-            ApplicationDbContext db,
-            IPreferencesService preferences) =>
-        {
-            var user = await userManager.GetUserAsync(context.User);
-            if (user is not null)
-            {
-                // Delete linked UserProfile
-                if (!string.IsNullOrEmpty(user.UserProfileId))
-                {
-                    var profile = await db.UserProfiles.FindAsync(user.UserProfileId);
-                    if (profile is not null)
-                    {
-                        db.UserProfiles.Remove(profile);
-                        await db.SaveChangesAsync();
-                    }
-                }
-
-                await signInManager.SignOutAsync();
-                await userManager.DeleteAsync(user);
-            }
-            else if (!string.IsNullOrEmpty(profileId))
-            {
-                // No Identity user — delete profile by explicit ID
-                var profile = await db.UserProfiles.FindAsync(profileId);
-                if (profile is not null)
-                {
-                    db.UserProfiles.Remove(profile);
-                    await db.SaveChangesAsync();
-                }
-            }
-
-            // app_is_authenticated is still a webapp-wide flag for non-auth
-            // code paths; clearing it on delete is fine. active_profile_id and
-            // is_onboarded are now derived from the auth cookie's claims, so
-            // SignOutAsync above is the real "remove".
-            preferences.Remove("app_is_authenticated");
-
-            return Results.Redirect("/auth");
-        });
     }
 }

@@ -8,7 +8,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SentenceStudio.Data;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.WebApp.Auth;
@@ -49,7 +48,7 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
     private Microsoft.Extensions.DependencyInjection.ServiceProvider _provider = null!;
     private RecordingLoggerProvider _records = null!;
     private StubHttpContextAccessor _http = null!;
-    private readonly DeleteFailureSwitch _deleteFailure = new();
+    private readonly AnsweringApi _api = new();
 
     public async Task InitializeAsync()
     {
@@ -84,9 +83,14 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
 
         services.AddSingleton<IHttpContextAccessor>(_http);
         services.AddSingleton<IWebHostEnvironment>(new StubWebHostEnvironment());
-        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        services.AddSingleton(_deleteFailure);
-        services.AddScoped<UserManager<ApplicationUser>, FailableUserManager>();
+        // Deleting goes through the API, which mints a token with this key and sends it here.
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:SigningKey"] = "server-auth-logging-privacy-test-signing-key",
+            })
+            .Build());
+        services.AddSingleton<System.Net.Http.IHttpClientFactory>(_api);
 
         _provider = services.BuildServiceProvider();
 
@@ -200,32 +204,27 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
     {
         var auth = CreateService();
         await auth.RegisterAsync(Email, Password, DisplayName);
-        await SignInAsync();
-
         var userId = await FindUserIdAsync();
+        SignInWithId(userId);
+        _api.Status = System.Net.HttpStatusCode.OK;
         _records.Clear();
 
         (await auth.DeleteAccountAsync()).Should().BeTrue();
 
         AssertNothingLeaked();
         _records.Entries.Should().Contain(e =>
-            e.Rendered.Contains("Deleted Identity account", StringComparison.Ordinal)
+            e.Rendered.Contains("Deleted account through the API", StringComparison.Ordinal)
             && e.Rendered.Contains(userId, StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task A_failed_delete_logs_error_codes_and_not_the_account()
+    public async Task A_refused_delete_logs_the_status_and_not_the_account()
     {
         var auth = CreateService();
         await auth.RegisterAsync(Email, Password, DisplayName);
-        await SignInAsync();
-
-        // Identity's delete only fails on a store-level fault, and the service re-reads the user
-        // inside its own scope, so there is no way to arrange one from out here. The manager below
-        // returns the real describer's ConcurrencyFailure — the same IdentityResult a genuine
-        // stamp mismatch produces — so the branch under test, and the line it logs, are the
-        // production ones.
-        _deleteFailure.Enabled = true;
+        var userId = await FindUserIdAsync();
+        SignInWithId(userId);
+        _api.Status = System.Net.HttpStatusCode.InternalServerError;
         _records.Clear();
 
         var deleted = await auth.DeleteAccountAsync();
@@ -235,8 +234,9 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
 
         var warning = _records.Entries.Should()
             .ContainSingle(e => e.Level == LogLevel.Warning).Subject;
-        warning.Rendered.Should().Contain("Failed to delete Identity account");
-        warning.Rendered.Should().Contain("ConcurrencyFailure");
+        warning.Rendered.Should().Contain("The API refused to delete the account");
+        warning.Rendered.Should().Contain(userId);
+        warning.Rendered.Should().Contain("500");
     }
 
     /// <summary>
@@ -284,6 +284,14 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    /// <summary>The API acts on the account its token names, so a delete needs the Identity id.</summary>
+    private void SignInWithId(string userId)
+    {
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, Email)], "TestAuth");
+        _http.HttpContext!.User = new ClaimsPrincipal(identity);
+    }
+
     private async Task<string> FindUserIdAsync()
     {
         await using var scope = _provider.CreateAsyncScope();
@@ -296,46 +304,20 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
         public HttpContext? HttpContext { get; set; } = new DefaultHttpContext();
     }
 
-    /// <summary>
-    /// Lets one test ask the manager to fail a delete, without changing behaviour for the others.
-    /// </summary>
-    private sealed class DeleteFailureSwitch
+    /// <summary>The API's account deletion, answering every request with <see cref="Status"/>.</summary>
+    private sealed class AnsweringApi : System.Net.Http.HttpMessageHandler, System.Net.Http.IHttpClientFactory
     {
-        public bool Enabled { get; set; }
-    }
+        public System.Net.HttpStatusCode Status { get; set; } = System.Net.HttpStatusCode.OK;
 
-    /// <summary>
-    /// The real <see cref="UserManager{TUser}"/> in every respect except that a delete can be made
-    /// to return the describer's own <c>ConcurrencyFailure</c> — the result a genuine stamp
-    /// mismatch produces, which cannot be arranged from outside the service's scope.
-    /// </summary>
-    private sealed class FailableUserManager : UserManager<ApplicationUser>
-    {
-        private readonly DeleteFailureSwitch _switch;
-        private readonly IdentityErrorDescriber _describer;
+        public System.Net.Http.HttpClient CreateClient(string name) =>
+            new(this, disposeHandler: false) { BaseAddress = new Uri("https://api.test") };
 
-        public FailableUserManager(
-            DeleteFailureSwitch failureSwitch,
-            IUserStore<ApplicationUser> store,
-            IOptions<IdentityOptions> options,
-            IPasswordHasher<ApplicationUser> passwordHasher,
-            IEnumerable<IUserValidator<ApplicationUser>> userValidators,
-            IEnumerable<IPasswordValidator<ApplicationUser>> passwordValidators,
-            ILookupNormalizer keyNormalizer,
-            IdentityErrorDescriber errors,
-            IServiceProvider services,
-            ILogger<UserManager<ApplicationUser>> logger)
-            : base(store, options, passwordHasher, userValidators, passwordValidators,
-                keyNormalizer, errors, services, logger)
-        {
-            _switch = failureSwitch;
-            _describer = errors;
-        }
-
-        public override Task<IdentityResult> DeleteAsync(ApplicationUser user)
-            => _switch.Enabled
-                ? Task.FromResult(IdentityResult.Failed(_describer.ConcurrencyFailure()))
-                : base.DeleteAsync(user);
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(
+            System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new System.Net.Http.HttpResponseMessage(Status)
+            {
+                Content = new System.Net.Http.StringContent("{}"),
+            });
     }
 
     private sealed class StubWebHostEnvironment : IWebHostEnvironment

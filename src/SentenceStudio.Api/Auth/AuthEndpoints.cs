@@ -447,9 +447,11 @@ public static class AuthEndpoints
 
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
-            return Results.NotFound(new { error = "Account not found." });
+            return Results.NotFound(new { error = AccountDeletionProblem.AccountNotFound });
 
         var logger = loggerFactory.CreateLogger("SentenceStudio.Api.Auth.DeleteAccount");
+        // Whether anything of the learner's is gone yet, so that a later failure says what is true.
+        var dataWasRemoved = false;
 
         // Coach data goes first, while UserProfileId still resolves to someone.
         //
@@ -488,6 +490,7 @@ public static class AuthEndpoints
             logger.LogInformation(
                 "Coach data erased ahead of account deletion. RowCount={RowCount}",
                 report.RowsDeleted);
+            dataWasRemoved |= report.RowsDeleted > 0;
         }
 
         // Feedback rows go next, and for the same reason coach data went first: they are keyed on
@@ -518,25 +521,46 @@ public static class AuthEndpoints
             logger.LogInformation(
                 "Feedback data erased ahead of account deletion. RowCount={RowCount}",
                 feedbackReport.RowsDeleted);
+            dataWasRemoved |= feedbackReport.RowsDeleted > 0;
         }
 
-        // Delete UserProfile if linked
-        if (!string.IsNullOrEmpty(user.UserProfileId))
+        // The profile and then the login. A failure here comes after the erasures above, so the
+        // answer names what is already gone, as theirs does.
+        try
         {
-            var profile = await db.UserProfiles.FindAsync(user.UserProfileId);
-            if (profile is not null)
+            if (!string.IsNullOrEmpty(user.UserProfileId))
             {
-                db.UserProfiles.Remove(profile);
-                await db.SaveChangesAsync();
+                var profile = await db.UserProfiles.FindAsync(user.UserProfileId);
+                if (profile is not null)
+                {
+                    db.UserProfiles.Remove(profile);
+                    await db.SaveChangesAsync();
+                    dataWasRemoved = true;
+                }
             }
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        {
+            logger.LogError(ex, "Account deletion stopped: the profile could not be deleted. DataWasRemoved={DataWasRemoved}",
+                dataWasRemoved);
+            return DeletionStopped(dataWasRemoved);
         }
 
         var result = await userManager.DeleteAsync(user);
         if (!result.Succeeded)
-            return Results.BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+        {
+            logger.LogError("Account deletion stopped: the login could not be deleted. Errors={ErrorCodes} " +
+                "DataWasRemoved={DataWasRemoved}",
+                string.Join(",", result.Errors.Select(e => e.Code)), dataWasRemoved);
+            return DeletionStopped(dataWasRemoved);
+        }
 
         return Results.Ok(new { message = "Account deleted." });
     }
+
+    private static IResult DeletionStopped(bool dataWasRemoved) => Results.Problem(
+        detail: dataWasRemoved ? AccountDeletionProblem.PartlyRemoved : AccountDeletionProblem.NothingRemoved,
+        statusCode: StatusCodes.Status500InternalServerError);
 
     private static async Task<IResult> ChangePassword(
         ChangePasswordRequest request,
