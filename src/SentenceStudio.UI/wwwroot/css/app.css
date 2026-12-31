@@ -5399,7 +5399,7 @@ button.practice-option:hover {
 /* As wide for every word, so it does not tell how long the word is. */
 .cloze-blank {
     display: inline-block;
-    min-width: min(3.4em, 100%);
+    min-width: 3.4em;
     max-width: 100%;
     border-bottom: 2px solid var(--ss-primary-text, var(--bs-primary));
     color: var(--ss-primary-text, var(--bs-primary));
@@ -5413,6 +5413,11 @@ button.practice-option:hover {
 
 .cloze-missed:last-child {
     border-bottom: 0;
+}
+
+/* Five choices, and the sentence with what was chosen, stay in view on a phone. */
+@container practice-room (max-height: 640px) {
+    .cloze-asked ~ .practice-middle .practice-option { min-height: 48px; }
 }
 
 /* Little height, as over a phone's keyboard: while a word is typed the line says what to do, and the rows of a

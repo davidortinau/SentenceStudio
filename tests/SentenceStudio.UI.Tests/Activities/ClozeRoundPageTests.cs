@@ -53,6 +53,7 @@ public sealed class ClozeRoundPageTests
         // Another particle is as right the second time as the first.
         await cloze.AnswerAsync("바다는");
         cloze.Has(Field).Should().BeFalse();
+        cloze.Announcement().Should().Be("Correct");
         cloze.Filling().Should().BeTrue("a retyped word goes on by itself");
 
         var attempt = (await cloze.Fixture.RowsAsync<VocabularyLearningContext>()).Should().ContainSingle().Subject;

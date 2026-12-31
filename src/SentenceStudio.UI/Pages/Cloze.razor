@@ -164,6 +164,8 @@
                 return string.Empty;
             if (wrongRetype is not null)
                 return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", wrongRetype)} {Text["VocabQuiz_TypeToGoOn"]}";
+            if (answered is { IsRight: false, Typed: true } && !mustRetype)
+                return Text["DailyReview_Correct"];
             if (answered is { IsRight: false, Typed: true })
                 return $"{Text.Answers.Format("DailyReview_YouWroteSpoken", answered.Answer)} {Text.Answers.Format("DailyReview_CorrectAnswerSpoken", Current.Word)} {Text.Difference(answered)}".Trim();
             var verdict = Text.Verdict(answered);
