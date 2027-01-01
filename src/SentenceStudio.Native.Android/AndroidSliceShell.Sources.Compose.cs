@@ -11,9 +11,9 @@ internal sealed partial class AndroidSliceShell
     private const int SourceTextSize = 17;
 
     /// <summary>A word: an open ring when it is met, a filled dot when it is Known. It grows with the text beside it.</summary>
-    private ComposableNode WordMark(Color color, bool known, string? tag = null)
+    private ComposableNode WordMark(Color color, bool known, string? tag = null, int side = WordMarkSize)
     {
-        var size = WordMarkSize * Math.Max(1, WindowFontScale);
+        var size = side * Math.Max(1, WindowFontScale);
         var modifier = Modifier.Size(new Dp(size));
         if (tag is not null)
             modifier = modifier.TestTag(tag);
@@ -26,8 +26,8 @@ internal sealed partial class AndroidSliceShell
     /// <summary>
     /// A word in the colour of its source. A resource has the dot. The row around it says both in its name.
     /// </summary>
-    private ComposableNode SourceMark(string? source, bool known, AndroidVisualPalette palette) =>
-        WordMark(Color.FromHex(palette.Sources.Of(source)), known);
+    private ComposableNode SourceMark(string? source, bool known, AndroidVisualPalette palette, int side = WordMarkSize) =>
+        WordMark(Color.FromHex(palette.Sources.Of(source)), known, side: side);
 
     private static ComposableNode SourceName(string name, AndroidVisualPalette palette, string tag)
     {

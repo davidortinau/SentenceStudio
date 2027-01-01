@@ -25,7 +25,7 @@ internal sealed partial class AndroidSliceShell
         // A session left at a typed step says so already on its start screen.
         var types = state is { Types: true, IsStarting: false } && !_dailyReviewSwapping;
         return RenderActivityScreen(DailyReviewScreen, header, two => DailyReviewContent(state, two, palette), types,
-            $"{state.Phase}:{state.IsStarting}:{state.Step?.Id}:{state.Answer.Verdict}:{_dailyReviewSwapping}", palette);
+            $"{state.Phase}:{state.IsStarting}:{state.Step?.Id}:{state.ShowsPlaces}:{state.Answer.Verdict}:{_dailyReviewSwapping}", palette);
     }
 
     // ---- Content ------------------------------------------------------------------------------
@@ -51,6 +51,8 @@ internal sealed partial class AndroidSliceShell
                     return DailyReviewStartPage(state, start, two, palette);
                 if (review.Finished)
                     return DailyReviewFinishPage(state, two, palette);
+                if (state.ShowsPlaces)
+                    return DailyReviewAgainPage(state, state.Step!, two, palette);
                 return _dailyReviewSwapping ? DailyReviewShownPage(state, state.Step!, two, palette) : state.Step!.Kind switch
                 {
                     DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence =>
