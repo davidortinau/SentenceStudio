@@ -102,7 +102,7 @@ public sealed class StandInChatClient : IChatClient
             .ToList();
         foreach (var term in terms)
         {
-            list.Add(new JsonObject
+            list.Add((JsonNode)new JsonObject
             {
                 ["SentenceText"] = term.Groups[1].Value,
                 ["RecommendedTranslation"] = term.Groups[2].Value,
