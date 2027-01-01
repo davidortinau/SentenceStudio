@@ -460,8 +460,8 @@ For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `ww
 - A word that became known fills in once in each browser, one after another; with Reduce Motion they are all filled in at once. Which ones were is
   kept in the browser's own storage, and in the preferences in the MAUI apps.
 - When another set is asked for while words fill in, the fill ends there, and only words that did fill in are kept.
-- A real quiz from the day's plan was played to its end on the test account: its ten words became known in the last round, and all ten filled in
-  on the way back to Study.
+- The quiz of the day's plan was played to its end twice on the test account. After the first, six rounds, its ten words were at 75% and none was known.
+  The second made them known, and all ten filled in on the way back to Study.
 - A tap opens the Library, or the mountain's page on a phone, with these words lit and drawn larger (`MountainDrawing.RaisedOf`), and "Show all" lights the rest again. "See the
   list" there is the whole list, because the list has no filter for today's words.
 
