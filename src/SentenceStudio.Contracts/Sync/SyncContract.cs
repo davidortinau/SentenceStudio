@@ -313,7 +313,7 @@ public sealed record SyncVocabularyAttempt(
     DateTime LearnedAt);
 
 /// <param name="Form">
-/// An edit in the row's own form, of the fields the learner changed there. A resource's tells it from a
-/// harvested transcript, which names the type too.
+/// Whether the edit was made in the row's own form. A resource's tells a type chosen there (true) from a
+/// harvested transcript's (false); null, from an older app, leaves it to whether the title is named.
 /// </param>
-public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields, bool Form = false);
+public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields, bool? Form = null);

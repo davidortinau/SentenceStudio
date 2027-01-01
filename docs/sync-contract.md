@@ -124,7 +124,7 @@ Answer, one result per change in the same order:
   `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL on the proposed row before the conflict, which
   refused every partial update of a row with required columns. A new row therefore names every
   required field. The owner column is set by the server; naming another owner is refused.
-  `"form": true` beside `fields` (optional) says that the learner made the edit in the row's own form; only
+  `form` beside `fields` (optional) says whether the learner made the edit in the row's own form (`true`); only
   a resource's is read ("Where a resource is from").
 - `row.delete` (`{ "table", "id" }`, timed by the change's `at`): removes the learner's row unless it
   was changed after `at`; other devices pull it as `row: null`. Every delete is in the server's
@@ -181,7 +181,11 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   values it was read with (`LearningResource.Loaded`). No text and empty text count as the same, and no type or
   language as `Other`. With nothing changed nothing is written or sent, and `UpdatedAt` stays; words added are
   a `resource.link` of their own. The row is still settled by its `UpdatedAt`: an edit older than the
-  server's row is refused whole. An app from before this rule sends every field of its form, so its later
+  server's row is refused whole. So *a resource has one unsent edit at most*: a device folds the one still queued
+  into the new one (every field of both, the newer value, the later time, a new change ID), a harvest's too, and a
+  field changed back is sent as it was. Otherwise a title saved at 10:00 would be refused for the tags the web
+  changed at 10:30, though the learner saved the resource again at 11:00. An edit that a push is sending meanwhile
+  is sent again in the new one. The earlier edit's fields then count as made at the later time. An app from before this rule sends every field of its form, so its later
   edit on a stale copy still overwrites what it did not change.
 - **Links by time.** When a word was last linked to or unlinked from a resource is kept per pair
   (`SyncFieldTime`, row `ResourceId/VocabularyWordId`, column `Linked`): a device's change at its
@@ -255,12 +259,12 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     So neither an app from before the column nor a page opened before another device's choice clears it.
   - *"Harvest transcript"* changes a resource's type to `Transcript`, which would make a video's words
     reading. The device keeps the source the old type gave in its own row and sends the type and the
-    transcript, without a source and without a title. The server takes a `row.upsert` of the type
-    `Transcript` without a title and without `form` for a harvest, and when its stored row has no choice it stores the source that
+    transcript, without a source. The server takes a `row.upsert` of the type
+    `Transcript` with `"form": false`, or without `form` and without a title, for a harvest, and when its stored row has no choice it stores the source that
     row's old type gave. So a choice made on another device meanwhile stands. The web's importer writes
     under the same condition.
-  - *A resource form* sends `"form": true`, so the type chosen in it is never taken for a harvest. An app from
-    before this rule does not, and always names the title: that tells its form from a harvest, and its own
+  - *A resource form* sends `"form": true`, so the type chosen in it is never taken for a harvest. In a folded edit
+    `form` says who set the type last. An app from before this rule sends no `form`, and always names the title: that tells its form from a harvest, and its own
     harvests name no title and are right. A later edit it makes on a stale copy still writes the old type back.
   - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
     is refused and the device takes the server's row.

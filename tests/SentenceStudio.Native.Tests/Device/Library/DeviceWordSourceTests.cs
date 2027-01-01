@@ -157,6 +157,7 @@ public sealed class DeviceWordSourceTests : IDisposable
             Assert.Equal(ResourceMetadataUpdateResult.Success, await Library.SaveContentAsync(A, "film", original,
                 new ResourceContentUpdate("Native " + type, null, null, type, original.Language, null, null, null, null), default));
             Assert.Equal(sent, (await LastFieldsAsync()).TryGetProperty("MediaType", out _));
+            await _db.ExecAsync(A, "DELETE FROM \"_sync_outbox\"");
         }
         foreach (var (type, sent) in new[] { ("Article", false), ("Video", true) })
         {
@@ -243,14 +244,43 @@ public sealed class DeviceWordSourceTests : IDisposable
         await SaveAsync(form => form with { Title = "Renamed", Description = "" });
         Assert.Equal(["Title", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
         await SaveAsync(form => form with { Transcript = "안녕", MediaType = "Transcript" });
-        Assert.Equal(["MediaType", "Transcript", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
+        // The edit before it is not sent yet and goes with it, as one.
+        Assert.Equal(["Title", "MediaType", "Transcript", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
         // Told from a harvest, which names the same two.
         Assert.True(JsonDocument.Parse((await _db.OutboxAsync(A)).Last().Data).RootElement.GetProperty("form").GetBoolean());
         await SaveAsync(form => form);
-        Assert.Equal(2, (await _db.OutboxAsync(A)).Count);
+        Assert.Single(await _db.OutboxAsync(A));
         var metadata = (await Library.GetAsync(A, "film", default))!.OriginalMetadata;
         await Library.SaveMetadataAsync(A, "film", metadata, metadata.Title!, null, "new", default);
-        Assert.Equal(["Tags", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
+        Assert.Equal("new", (await LastFieldsAsync()).GetProperty("Tags").GetString());
+
+        // Changed back before it was sent: what was there is sent, since an earlier push may have arrived.
+        await SaveAsync(form => form with { Title = "film" });
+        Assert.Equal("film", (await LastFieldsAsync()).GetProperty("Title").GetString());
+        Assert.Single(await _db.OutboxAsync(A));
+    }
+
+    [Fact]
+    public async Task A_harvest_and_the_edits_around_it_go_as_one_that_says_whose_the_type_is()
+    {
+        await _db.SeedLearnerAsync(A);
+        async Task<(string[] Fields, bool Form)> EditAsync(bool harvest, DateTime at, params (string, string?)[] changes)
+        {
+            await (await _db.Databases.ForOwnerAsync(A, default)).WriteAsync((connection, transaction) =>
+                DeviceLibraryRows.QueueEditAsync(connection, transaction, A, "film", changes, at, harvest, default), default);
+            var data = JsonDocument.Parse(Assert.Single(await _db.OutboxAsync(A)).Data).RootElement;
+            return ([.. data.GetProperty("fields").EnumerateObject().Select(field => field.Name + "=" + field.Value.GetString())],
+                data.GetProperty("form").GetBoolean());
+        }
+
+        Assert.True((await EditAsync(false, Day.AddHours(1), ("Title", "1"))).Form);
+        Assert.False((await EditAsync(true, Day.AddHours(3), ("Transcript", "안녕"), ("MediaType", "Transcript"))).Form);
+        // The clock was set back: the edit keeps the later time.
+        var (fields, form) = await EditAsync(false, Day.AddHours(2), ("Title", "2"));
+        Assert.False(form);
+        Assert.Equal(["Title=2", "Transcript=안녕", "MediaType=Transcript"], fields[..3]);
+        Assert.StartsWith("UpdatedAt=2026-03-01T03:00", fields[3]);
+        Assert.True((await EditAsync(false, Day.AddHours(4), ("MediaType", "Article"))).Form);
     }
 
     [Fact]

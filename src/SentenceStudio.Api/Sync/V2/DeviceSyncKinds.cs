@@ -233,14 +233,15 @@ public static partial class DeviceSyncEndpoints
     /// <summary>
     /// The source to store with "Harvest transcript", which makes a resource a transcript: the one its old
     /// type gave, when the stored row (locked by the caller) has none. Null when there is nothing to store.
-    /// A harvest names the type and the transcript and never the title; a resource form says it is one, and
-    /// an older app's always names the title.
+    /// The edit says whether it is a harvest (<see cref="SyncRowUpsert.Form"/>); an older app's does not, and
+    /// names the title in every edit but a harvest.
     /// </summary>
     private static async Task<string?> SourceKeptAsTranscriptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         SyncRowUpsert upsert, CancellationToken cancellationToken)
     {
-        if (upsert.Form || !upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
-            || type.GetString() != "Transcript" || upsert.Fields.TryGetProperty("Title", out _))
+        if ((upsert.Form ?? upsert.Fields.TryGetProperty("Title", out _))
+            || !upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
+            || type.GetString() != "Transcript")
             return null;
         await using var read = new NpgsqlCommand(
             """SELECT "MediaType" FROM "LearningResource" WHERE "Id" = @id AND "SourceKind" IS NULL AND "MediaType" <> 'Transcript'""",

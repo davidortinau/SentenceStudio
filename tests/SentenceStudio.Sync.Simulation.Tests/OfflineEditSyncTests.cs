@@ -33,11 +33,7 @@ public sealed class OfflineEditSyncTests(SyncSimulationTests.Server server) : IC
             await phone.SyncAsync();
             await tablet.SyncAsync();
 
-            await new DeviceContentImport(null!, phone.Databases, new Learner(owner), NullLoggerFactory.Instance).CommitAsync(owner, new ContentImportCommit
-            {
-                Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = film, TargetLanguage = "Korean" },
-                HarvestTranscript = true, TranscriptText = "안녕하세요", Preview = new ContentImportPreview { SourceText = "안녕하세요" },
-            }, default);
+            await HarvestAsync(phone, owner, film);
             await phone.SyncAsync();
 
             // The tablet has not pulled the harvest and edits only the title, later.
@@ -73,6 +69,76 @@ public sealed class OfflineEditSyncTests(SyncSimulationTests.Server server) : IC
             Cleanup(folder);
         }
     }
+
+    [SimulationTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Edits_saved_one_after_another_offline_all_arrive_when_the_web_changed_another_field_between_them(
+        bool harvestedFirst, bool harvestedLast)
+    {
+        var (owner, folder) = await SeedAsync();
+        using var phone = server.Device("phone", owner, folder);
+        try
+        {
+            await phone.SyncAsync();
+            var film = (await phone.Library().CreateAsync(owner,
+                new NativeResourceDraft("Film", "About", null, MediaType: "Video", Language: "Korean"), default)).ResourceId!;
+            await phone.SyncAsync();
+            var pages = new DeviceLearningResourceStore(phone.Databases, new Learner(owner), NullLogger<DeviceLearningResourceStore>.Instance);
+            var page = (await pages.GetResourceAsync(film, owner))!;
+
+            phone.Online = false;
+            if (harvestedFirst)
+            {
+                await HarvestAsync(phone, owner, film);
+                page = (await pages.GetResourceAsync(film, owner))!;
+            }
+            else
+            {
+                page.Title = "Film 2";
+                await pages.SaveResourceAsync(page, owner);
+            }
+            await Task.Delay(5);
+            await using (var web = server.Harness.NewContext())
+            {
+                var row = await web.LearningResources.SingleAsync(resource => resource.Id == film);
+                (row.Tags, row.UpdatedAt) = ("web", DateTime.UtcNow);
+                await web.SaveChangesAsync();
+            }
+            await Task.Delay(5);
+            if (harvestedLast)
+                await HarvestAsync(phone, owner, film);
+            else
+            {
+                page.Description = "New";
+                await pages.SaveResourceAsync(page, owner);
+            }
+            phone.Online = true;
+            await phone.SyncAsync();
+
+            await using var db = server.Harness.NewContext();
+            var stored = await db.LearningResources.AsNoTracking().SingleAsync(row => row.Id == film);
+            var harvested = harvestedFirst || harvestedLast;
+            Assert.Equal((harvestedFirst ? "Film" : "Film 2", harvestedLast ? "About" : "New", "web"), (stored.Title, stored.Description, stored.Tags));
+            Assert.Equal(harvested ? ("Transcript", "안녕하세요", WordSources.Drama) : ("Video", null, null),
+                (stored.MediaType, stored.Transcript, stored.SourceKind));
+            var shown = (await phone.Library().GetAsync(owner, film, default))!;
+            Assert.Equal((stored.Title, stored.Transcript, "web"), (shown.Title, shown.Transcript, shown.Tags));
+            Assert.Equal(0, await phone.PendingAsync());
+        }
+        finally
+        {
+            Cleanup(folder);
+        }
+    }
+
+    private static Task HarvestAsync(SimulatedDevice device, string owner, string resource) =>
+        new DeviceContentImport(null!, device.Databases, new Learner(owner), NullLoggerFactory.Instance).CommitAsync(owner, new ContentImportCommit
+        {
+            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = resource, TargetLanguage = "Korean" },
+            HarvestTranscript = true, TranscriptText = "안녕하세요", Preview = new ContentImportPreview { SourceText = "안녕하세요" },
+        }, default);
 
     [SimulationFact]
     public async Task A_word_learned_offline_yesterday_fills_in_yesterday_wherever_it_is_synced()

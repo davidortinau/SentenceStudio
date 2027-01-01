@@ -20,7 +20,7 @@ public static class DeviceOutbox
     /// <param name="form">See <see cref="SyncRowUpsert.Form"/>.</param>
     public static Task<string> EnqueueRowAsync(SqliteConnection connection, SqliteTransaction transaction,
         string ownerId, string table, string id, IReadOnlyList<(string Column, object? Value)> fields,
-        DateTime at, CancellationToken cancellationToken, bool form = false)
+        DateTime at, CancellationToken cancellationToken, bool? form = null)
     {
         var data = WriteJson(writer =>
         {
@@ -29,8 +29,8 @@ public static class DeviceOutbox
             writer.WriteString("id", id);
             writer.WritePropertyName("fields");
             WriteFields(writer, fields);
-            if (form)
-                writer.WriteBoolean("form", true);
+            if (form is { } inForm)
+                writer.WriteBoolean("form", inForm);
             writer.WriteEndObject();
         });
         return EnqueueAsync(connection, transaction, ownerId, SyncChangeKinds.RowUpsert, table, id, data, at,

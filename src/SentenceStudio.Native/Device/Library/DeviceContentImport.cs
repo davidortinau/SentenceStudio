@@ -163,7 +163,7 @@ public sealed class DeviceContentImport(
         var isNew = commit.Target.Mode == ImportTargetMode.New;
         string resourceId, resourceLanguage;
         LearningResource? newResource = null;
-        var resourceFieldsChanged = new List<(string Column, object? Value)>();
+        var resourceFieldsChanged = new List<(string Column, string? Value)>();
         if (!isNew)
         {
             if (string.IsNullOrEmpty(commit.Target.ExistingResourceId))
@@ -373,8 +373,8 @@ public sealed class DeviceContentImport(
         else
         {
             if (resourceFieldsChanged.Count > 0)
-                await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
-                    [.. resourceFieldsChanged, ("UpdatedAt", now)], now, cancellationToken).ConfigureAwait(false);
+                await DeviceLibraryRows.QueueEditAsync(connection, transaction, owner, resourceId, resourceFieldsChanged, now,
+                    harvest: true, cancellationToken).ConfigureAwait(false);
             foreach (var word in newWords)
                 await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, owner, word.Id,
                     DeviceLibraryRows.WordFields(word), [resourceId], now, cancellationToken).ConfigureAwait(false);
