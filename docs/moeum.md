@@ -186,9 +186,23 @@ not a smart list.
   `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
   `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
-- Android's Library shows no Vocabulary count yet; the counter is there.
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
   `ProgressCacheService.InvalidateVocabSummary`, as the other changes of words do, or the header is late.
+
+### Milestone 2 on Android
+
+The same in Material 3, with the shared rules and texts above.
+
+- **The page style** is the palette: `AndroidVisualTheme.Readable` is the theme's palette whose `Sp` is never under 17, and
+  `AndroidThemeFonts.Readable` the typography for what Material draws itself (fields, menus, buttons). Study, the Library
+  and the pages above them take both (`IsReadablePage`); Sam, Settings, the activities and the tab bar keep their sizes.
+- **Add Word** is the shared `NewWordForm` on the existing word form, from Quick add and from a plus beside Vocabulary's
+  search. A search that found nothing starts the word. On a wide window it is beside the list. Back with something filled
+  in asks to add or discard it. What a word's page says now stays above its fields: in the scrolled list it was out of sight.
+- The Library's rows have their counts, read again on each return to the list and after a sync. A failed read keeps the last.
+- A Korean tile name goes to the next line between words only (`WholeWords`).
+- **A crash is gone:** changing between Moeum and any other theme ended the app. Compose cannot go from its own typography
+  to a given one, so `AndroidThemeFonts.Typography` is never null now.
 
 ## Milestone 3: where a word came from
 
@@ -392,6 +406,65 @@ for a move is 0.6 ms in the middle. Not measured on a phone.
 - On iPad, after an activity was started from Study and left, the first of Library and Settings to be opened has no room for the
   tab bar: its top is under it, until the app starts again. It is the split view of a tab whose bar was hidden meanwhile, so
   the list and Settings have it as much as the mountain. A return to the mountain from its own quiz is not affected.
+
+## Milestone 4: Android
+
+"Your mountain" is the first row of the Library and fills the place beside the list on a wide window. On a phone it is a
+card with a small picture that opens a page.
+
+| What | Where |
+| --- | --- |
+| The words, what is lit and picked, sorting | the shared `MountainBrowser` |
+| The ways in and out; the steps of a screen reader | `AndroidMountainWay.cs` |
+| The paths, the lens, the touch | `AndroidMountainPicture.cs` |
+| Reading it, and what it opens | `AndroidSliceShell.Mountain.cs` |
+| The page in Compose | `AndroidSliceShell.Mountain.Compose.cs` |
+
+- **Drawing.** One path for each shared layer, kept until the words, the room or the theme change, and one image of them
+  all, made again when what is lit changes. The ring and the lens are in a layer over it. A pick writes one state that only
+  this layer and the card read, so the rest of the screen is not drawn again. Drawing the paths for each frame had one frame
+  in ten at 34 ms or more with 4,501 words, and with the image 21 ms, though the Mac was busier in the first run.
+- **Room.** The picture's size depends on the window, the text size and the number of sources, never on what is lit or
+  picked, and what is under it keeps its height. So no dot moves under a finger.
+- **Dragging.** Where the page scrolls (large text), only a drag that starts sideways picks, and one up or down scrolls.
+  Elsewhere every drag picks. The facade's drag reports no position, so `AndroidPositionDrag` calls Compose's own detectors;
+  they have a keep rule.
+- **TalkBack.** One element with the shared summary, the picked word as its state, and a value that goes one lit word a step.
+- **Not sorted** has "Sort them", as on iOS, with the six kinds as buttons on each resource.
+
+Whether the page is in use is kept in `AndroidMountainWay`; what is on screen follows from that and the window.
+
+| Way | On a phone | Beside the list |
+| --- | --- | --- |
+| The card in the list, or a touch beside it | The page | In use, so folding shows the page |
+| Back | Sorting, then the page, closes | Sorting closes, else Study |
+| Library tapped again | The list, also from a word or a list the mountain opened | The same; the mountain is beside it |
+| Another place or Quick add in the list | Not from the page | That place; folding later shows no mountain. Add Word goes over the mountain |
+| Folded, unfolded | The page when it was used, else the list | No page over the list: its rows work |
+| A quiz ends, or cannot start | The page, as it was; the reason is on it | The same |
+| A word is closed, saved or deleted | The page, with what was saved | The same |
+| A word that is gone, or left while it opens | The page, with a message | The same |
+| "See the list" closed | The page | The same |
+| A word of Sam's over a quiz from the mountain | Back to the quiz, then the page | The same |
+| A word of Sam's over the page | Sam says to close the page first | Opens it; Back leads to the mountain |
+| Another language or learner | Nothing of the last one shows | The same |
+
+### For milestones 5 and 6 on Android
+
+- `AndroidMountainPicture.Set` takes a mountain, a light and a size. A second picture is a second instance, and it draws an
+  image, so make it again only when a word fills in, not for each frame. `MountainLayout` comes from inside it: today's
+  mountain has a layout of its own (`TodaysMountain.Layout`), so let `Set` take one.
+- The timeline draws other circles each step. Measure it with the paths drawn directly before making an image for each.
+- State that changes often belongs in a `MutableState` read inside one `Composed` in a `Box`, as `_mountainPicks`. A
+  `Publish` draws the whole screen.
+- Study's tap opens the Library with words lit: `MountainBrowser` has no choice for given words yet (`MountainLight.These`).
+- A page's text is never under 17: use the palette it is given (`palette.Sp`).
+- Ailoha does not see menus and sheets; find those with `uiautomator`. Two displays: give `screencap` the one that is on.
+- A Release build takes HTTPS only. `docs/nativeaot-phase5.md` has the front for it.
+
+**Measured** with 4,501 words, a Release build on the `SS_Fold` emulator, the last 120 frames of six drags across the mountain: the app's own
+work is 2.3 ms a frame (95th percentile 3.8), drawing 0.6 (0.9), and a whole frame 17.2 (20.1), which is the emulator's 60 Hz.
+No phone was measured.
 
 ## Milestone 5: shared
 

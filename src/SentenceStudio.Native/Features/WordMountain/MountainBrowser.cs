@@ -2,15 +2,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Data.Stores;
+using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.Features.WordMountain;
 
 internal enum MountainView { BySource, ByPractice }
 
-/// <summary>What is lit: nothing chosen, one source's words, or the ones not known yet.</summary>
-internal enum MountainChoice { All, Source, NotKnown }
+/// <summary>What is lit: nothing chosen, one source's words, the ones not known yet, or given words (today's).</summary>
+internal enum MountainChoice { All, Source, NotKnown, Words }
 
 /// <summary>
 /// The Library's "Your mountain" without a screen, the same on the native heads: the words, the view, what is
@@ -26,6 +28,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     private string? _owner;
     private long _reading;
     private bool _disposed;
+    private IReadOnlyList<MountainWord>? _pastOf;
+    private DateOnly _pastOn;
+    private long _readingPast;
 
     internal event Action? Changed;
 
@@ -41,6 +46,22 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     internal MountainChoice Choice { get; private set; }
     internal string? Source { get; private set; }
     internal MountainLight Light { get; private set; } = MountainLight.All;
+
+    /// <summary>
+    /// "Over time" is chosen. <see cref="View"/>, what is lit and the picked word stay as they were: they stand until
+    /// <see cref="Player"/> is there, and again when one of the two is chosen.
+    /// </summary>
+    internal bool IsOverTime { get; private set; }
+
+    /// <summary>The mountain over time; null while it is not read yet and when it is not offered.</summary>
+    internal MountainPlayer? Player { get; private set; }
+
+    /// <summary>It was read for the words shown and there is not enough of it yet: say <see cref="MountainText.OverTimeLater"/>.</summary>
+    internal bool IsOverTimeLater { get; private set; }
+    internal bool OverTimeFailed { get; private set; }
+
+    /// <summary>The first day it is offered (<see cref="MountainTimeline.OfferedFrom"/>).</summary>
+    internal DateOnly? OverTimeFrom { get; private set; }
 
     /// <summary>The picked word's place in <see cref="Mountain"/>, or -1.</summary>
     internal int Picked { get; private set; } = -1;
@@ -75,7 +96,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     internal void Reset()
     {
         Interlocked.Increment(ref _reading);
+        Interlocked.Increment(ref _readingPast);
         (_words, _owner, Mountain, Unsorted, OldOnes, Targets) = (null, null, null, null, [], []);
+        (_pastOf, Player, IsOverTimeLater, OverTimeFailed, OverTimeFrom) = (null, null, false, false, null);
         (IsLoading, HasFailed, IsSorting, IsSaving, NoticeKey, Put) = (false, false, false, false, null, null);
         Choose(MountainChoice.All, null);
         Picked = -1;
@@ -86,7 +109,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         if (_disposed || !Trusted(owner))
             return;
-        if (_owner != owner)
+        // What was lit before the first read stays (LightWords).
+        if (_owner is not null && _owner != owner)
             Reset();
         _owner = owner;
         var reading = Interlocked.Increment(ref _reading);
@@ -112,6 +136,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
                 Order();
             }
             Raise();
+            if (IsOverTime)
+                await ReadPastAsync(owner);
             if (IsSorting)
                 await ReadUnsortedAsync(owner);
         }
@@ -148,7 +174,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         Mountain = mountain;
         Picked = picked is null ? -1 : mountain.IndexOf(picked);
         // A source whose last word moved elsewhere has no button to put it out with.
-        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source))
+        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source)
+            || Choice == MountainChoice.Words && mountain.Count(Light).Met == 0)
             Choose(MountainChoice.All, null);
     }
 
@@ -156,11 +183,72 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
 
     internal void Show(MountainView view)
     {
+        var wasOverTime = IsOverTime;
+        LeaveOverTime();
         if (View == view)
+        {
+            if (wasOverTime)
+                Raise();
             return;
+        }
         View = view;
         Choose(MountainChoice.All, null);
         Order();
+        Raise();
+    }
+
+    /// <summary>The third view: the words' past is read once for the words that are shown, and the picture before stands until then.</summary>
+    internal Task ShowOverTimeAsync(string owner)
+    {
+        if (!IsOverTime)
+        {
+            IsOverTime = true;
+            Raise();
+        }
+        return ReadPastAsync(owner);
+    }
+
+    private void LeaveOverTime()
+    {
+        IsOverTime = false;
+        Player?.Pause();
+    }
+
+    private async Task ReadPastAsync(string owner)
+    {
+        if (_disposed || !Trusted(owner) || _owner != owner || _words is not { } words)
+            return;
+        var reading = Interlocked.Increment(ref _readingPast);
+        bool IsLate() => reading != Volatile.Read(ref _readingPast) || _disposed || !Trusted(owner);
+        try
+        {
+            var (day, past) = await OffUiAsync(async () =>
+            {
+                using var scope = scopes.CreateScope();
+                var date = scope.ServiceProvider.GetRequiredService<IPlanDateContext>();
+                if (ReferenceEquals(words, _pastOf) && _pastOn == date.UserLocalDate)
+                    return (date.UserLocalDate, default((MountainTimeline? Timeline, DateOnly? From)?));
+                var history = await scope.ServiceProvider.GetRequiredService<IMountainHistoryStore>().GetMountainHistoryAsync(owner, _lifetime.Token);
+                return (date.UserLocalDate, (MountainTimeline.From(history, date.TimeZone, date.UtcNow), MountainTimeline.OfferedFrom(history, date.TimeZone)));
+            });
+            if (IsLate())
+                return;
+            if (past is var (timeline, from) && past is not null)
+                (_pastOf, _pastOn, Player, OverTimeFrom) = (words, day, timeline is null ? null : MountainPlayer.After(Player, timeline), from);
+            (IsOverTimeLater, OverTimeFailed) = (Player is null, false);
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The mountain over time could not be read.");
+            if (IsLate())
+                return;
+            // An earlier one is older, not wrong.
+            OverTimeFailed = Player is null;
+        }
         Raise();
     }
 
@@ -179,6 +267,26 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         Choose(Choice == MountainChoice.NotKnown ? MountainChoice.All : MountainChoice.NotKnown, null);
         LeaveUnlit();
+        Raise();
+    }
+
+    /// <summary>
+    /// Lights these words by source and nothing else, as Study's mountain of today does; also before the words were
+    /// read. They stay lit until something else is chosen or <see cref="ShowAll"/>.
+    /// </summary>
+    internal void LightWords(IEnumerable<string> wordIds)
+    {
+        LeaveOverTime();
+        View = MountainView.BySource;
+        (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds), -1);
+        Order();
+        Raise();
+    }
+
+    /// <summary>Nothing is chosen any more: every word is lit.</summary>
+    internal void ShowAll()
+    {
+        Choose(MountainChoice.All, null);
         Raise();
     }
 
@@ -278,7 +386,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     }
 
     /// <summary>Says where a resource is from, as its own form does; its other fields stay as they are stored.</summary>
-    internal Task SetSourceAsync(string owner, string resourceId, string kind) => SaveAsync(owner, async () =>
+    /// <returns>Whether it was saved; false also when another save was still running and nothing was done.</returns>
+    internal Task<bool> SetSourceAsync(string owner, string resourceId, string kind) => SaveAsync(owner, async () =>
     {
         // A change made elsewhere between the read and the save is read again once.
         for (var attempt = 0; attempt < 2; attempt++)
@@ -295,36 +404,42 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     });
 
     /// <summary>Puts the words of no resource in one, which then says where they are from.</summary>
-    internal Task PutInAsync(string owner, string resourceId)
+    /// <returns>Whether any was put in and saved, as <see cref="SetSourceAsync"/>.</returns>
+    internal Task<bool> PutInAsync(string owner, string resourceId)
     {
         if (Unsorted is not { WithoutResource: { Count: > 0 } words } || Targets.FirstOrDefault(target => target.Id == resourceId) is not { } target)
-            return Task.CompletedTask;
+            return Task.FromResult(false);
+        var added = 0;
         return SaveAsync(owner, async () =>
         {
             var result = await store.AttachVocabularyAsync(owner, resourceId, words, _lifetime.Token);
-            if (result.Result != NativeResourceMutationResult.Success)
-                return false;
-            Put = (result.Added, target.Title);
-            return true;
-        });
+            added = result.Added;
+            return result is { Result: NativeResourceMutationResult.Success, Added: > 0 };
+        }, () => Put = (added, target.Title));
     }
 
-    private async Task SaveAsync(string owner, Func<Task<bool>> save)
+    /// <param name="saved">What the page then shows; run where the state is changed, not where the store works.</param>
+    private async Task<bool> SaveAsync(string owner, Func<Task<bool>> save, Action? saved = null)
     {
         if (_disposed || IsSaving || !Trusted(owner))
-            return;
+            return false;
+        var isSaved = false;
         (IsSaving, NoticeKey, Put) = (true, null, null);
         Raise();
         try
         {
-            if (await OffUiAsync(save))
+            isSaved = await OffUiAsync(save);
+            if (isSaved)
+            {
                 pendingWrites.MarkPending(owner);
+                saved?.Invoke();
+            }
             else
                 NoticeKey = "Mountain_ChangeFailed";
         }
         catch (OperationCanceledException) when (_disposed)
         {
-            return;
+            return false;
         }
         catch (Exception ex)
         {
@@ -336,6 +451,25 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
             IsSaving = false;
         }
         await ReadAsync(owner);
+        return isSaved;
+    }
+
+    /// <summary>
+    /// Why the word a head asked <paramref name="vocabulary"/> to open is not there, for the mountain to say once the
+    /// head went back to it. Null is to leave Vocabulary as it is: the word is open (or its page says why not and offers
+    /// to try again), another word took its place, or the list was closed meanwhile.
+    /// </summary>
+    internal static string? WhyNotOpened(VocabularyBrowser vocabulary, string wordId)
+    {
+        if (vocabulary.IsFormOpen)
+            return vocabulary.OpenWordId == wordId && vocabulary.EditState.ErrorKey == "VocabWordEdit_NotFound" ? "VocabWordEdit_NotFound" : null;
+        var list = vocabulary.ListState;
+        // Closed while it opened, or another learner's by now.
+        if (list.Blocked)
+            return null;
+        var isRead = list is { Loading: false, ErrorKey: null };
+        return !isRead ? "NativeVocabulary_LoadFailed"
+            : list.Catalog.Words.All(word => word.Id != wordId) ? "VocabWordEdit_NotFound" : null;
     }
 
     // ------------------------------------------------------------------

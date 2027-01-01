@@ -555,7 +555,7 @@ internal sealed partial class AndroidSliceShell
         // screen (Skills, Vocabulary, Activity Log), Profile with unsaved edits
         // or an open resource form must close first, as on iOS.
         if (AndroidSamProjection.ReviewBlockedByScreen(Destination,
-                IsMoreScreenOpen || IsResourceFormOpen || _profile?.HasUnsavedChanges == true))
+                IsMoreScreenOpen || IsResourceFormOpen || IsNewWordShown || _profile?.HasUnsavedChanges == true))
         {
             _sam?.ReportVocabularyReviewBlockedByScreen();
             return;
@@ -571,7 +571,7 @@ internal sealed partial class AndroidSliceShell
     private void OnSamWordRequested(string owner, string wordId)
     {
         if (!(Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan || IsRunOpen)
-            || _photoDialog is not null || IsMoreScreenOpen || IsResourceFormOpen || Busy.Value || !HasDashboardOwner(owner))
+            || _photoDialog is not null || IsMoreScreenOpen || IsResourceFormOpen || IsNewWordShown || Busy.Value || !HasDashboardOwner(owner))
         {
             _sam?.ReportWordOpenBlockedByScreen();
             return;
@@ -586,7 +586,7 @@ internal sealed partial class AndroidSliceShell
     private void OnSamActivityRequested(string owner, CoachActivityLaunchDto launch)
     {
         if (Destination is not (NativeDestination.Dashboard or NativeDestination.TodaysPlan)
-            || IsMoreScreenOpen || IsResourceFormOpen || !HasDashboardOwner(owner)
+            || IsMoreScreenOpen || IsResourceFormOpen || IsNewWordShown || !HasDashboardOwner(owner)
             || CoachActivityRoutes.Route(launch.Activity) is not { } route)
         {
             _sam?.ReportActivityBlockedByScreen();

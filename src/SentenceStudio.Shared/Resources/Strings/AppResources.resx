@@ -10077,4 +10077,25 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_QuietNothingNew" xml:space="preserve">
     <value>No new words.</value>
   </data>
+  <data name="VocabWordEdit_NotAddedYet" xml:space="preserve">
+    <value>This word is not added yet. Add it or discard it.</value>
+  </data>
+  <data name="Mountain_TodaysWords" xml:space="preserve">
+    <value>Today's words</value>
+  </data>
+  <data name="Mountain_ShowAll" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="Mountain_TimeFrom" xml:space="preserve">
+    <value>You can watch your mountain grow from {0}.</value>
+  </data>
+  <data name="Mountain_TimeNext" xml:space="preserve">
+    <value>You can watch your mountain grow once you meet your next word.</value>
+  </data>
+  <data name="Mountain_TimeFailed" xml:space="preserve">
+    <value>Your history could not be read.</value>
+  </data>
+  <data name="Mountain_Speed" xml:space="preserve">
+    <value>Speed {0}</value>
+  </data>
 </root>

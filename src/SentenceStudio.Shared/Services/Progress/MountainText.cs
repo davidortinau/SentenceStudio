@@ -92,6 +92,15 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string? Part(TodaysMountain today) => today.IsPart
         ? string.Format(_culture, text("Mountain_TodayPart"), Number(today.Mountain.Met), Number(today.Met)) : null;
 
+    /// <summary>What is lit in the Library after a tap on today's mountain: "Today's words. 12 words met, 3 known."</summary>
+    public string TodayLit(Mountain mountain, MountainLight light)
+    {
+        var (met, known) = mountain.Count(light);
+        return $"{text("Mountain_TodaysWords")}. {Counted("Mountain_Counts", "Mountain_CountsOne", met, known)}";
+    }
+
+    public string ShowAll => text("Mountain_ShowAll");
+
     // ---- Over time
 
     public string OverTime => text("Mountain_OverTime");
@@ -100,8 +109,23 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string PreviousMoment => text("Mountain_PreviousMoment");
     public string NextMoment => text("Mountain_NextMoment");
 
-    /// <summary>"June 2026".</summary>
-    public string Month(MountainTimeline timeline, int week) => timeline.Weeks[week].Start.ToString("Y", _culture);
+    /// <summary>"June 2026"; short, where the mountain leaves little room beside it, "Jun 2026".</summary>
+    public string Month(MountainTimeline timeline, int week, bool isShort = false) => timeline.Weeks[week].Start.ToString(
+        isShort ? _culture.DateTimeFormat.YearMonthPattern.Replace("MMMM", "MMM", StringComparison.Ordinal) : "Y", _culture);
+
+    /// <summary>A date under the graph: "Jun 2026", or "Jun" in a history of about a year.</summary>
+    public string GraphDate(MountainTimeline timeline, int week) => week == timeline.Last ? text("Mountain_Today")
+        : timeline.Last > MountainGraph.LongHistory ? Month(timeline, week, isShort: true) : timeline.Weeks[week].Start.ToString("MMM", _culture);
+
+    /// <summary>"Speed 2".</summary>
+    public string Speed(int speed) => string.Format(_culture, text("Mountain_Speed"), Number(speed));
+
+    /// <summary>In the place of the mountain over time while it is not offered: from when it can be watched.</summary>
+    /// <param name="from"><see cref="MountainTimeline.OfferedFrom"/>.</param>
+    public string OverTimeLater(DateOnly? from, DateOnly today) => from is { } day && day > today
+        ? string.Format(_culture, text("Mountain_TimeFrom"), day.ToString("M", _culture)) : text("Mountain_TimeNext");
+
+    public string OverTimeFailed => text("Mountain_TimeFailed");
 
     /// <summary>The slider's value for a screen reader: "Week 34. 750 met, 118 known."</summary>
     public string SpokenWeek(MountainTimeline timeline, int week) => string.Format(_culture, text("Mountain_WeekSpoken"),

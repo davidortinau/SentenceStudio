@@ -11,7 +11,7 @@ internal sealed partial class AndroidSliceShell
     {
         Modifier = modifier,
         Color = palette.Text,
-        FontSize = new Sp(size),
+        FontSize = palette.Sp(size),
         // The heading face is for large text (iOS ThemeAppearance.TakesHeadingFace).
         FontFamily = size >= 22 ? palette.HeadingFont : null,
         FontWeight = size >= 22 && palette.HeadingFont is not null ? FontWeight.ExtraBold : FontWeight.SemiBold,
@@ -36,7 +36,7 @@ internal sealed partial class AndroidSliceShell
     {
         Modifier = modifier,
         Color = secondary ? palette.SecondaryText : palette.Text,
-        FontSize = new Sp(15),
+        FontSize = palette.Sp(15),
     };
 
     private static ComposableNode Card(AndroidVisualPalette palette,
@@ -119,11 +119,14 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode ScreenHeader(string title, AndroidVisualPalette palette,
         bool back = false, string backAutomationId = "native.quiz.back")
     {
+        var name = Heading(title, palette, 22, Modifier.Semantics(semantics => semantics.Heading()));
+        // The bar keeps its height: in very large text a title grows a third, and its words stay whole.
+        if (IsReadablePage && WindowFontScale > 1.35f)
+            name.FontSize = new Sp(22 * 1.35f / WindowFontScale);
         var bar = new TopAppBar
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.screen.header"),
-            Title = Heading(title, palette, 22,
-                Modifier.Semantics(semantics => semantics.Heading()))
+            Title = name,
         };
         _screenHeaderBar ??= bar; // the shell adds the Sam entry to it (WithSam)
         if (back)

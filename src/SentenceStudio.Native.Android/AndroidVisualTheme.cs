@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AndroidX.Compose;
 using AndroidX.Compose.Material3;
 using SentenceStudio.Contracts.Theme;
@@ -59,6 +60,11 @@ internal sealed record AndroidVisualPalette(
     /// <summary>The colours of where a word came from (WordSources).</summary>
     internal required NativeSourceColors Sources { get; init; }
 
+    /// <summary>No text on the page is smaller than this; 0 leaves every size as it is.</summary>
+    internal int SmallestText { get; init; }
+
+    internal Sp Sp(float size) => new(Math.Max(size, SmallestText));
+
     /// <summary>The web app's colours for this theme and mode, as hex (shared with iOS).</summary>
     internal required NativeThemeColors Theme { get; init; }
 
@@ -92,6 +98,9 @@ internal static class AndroidVisualTheme
     internal const int ControlRadius = 10;
     internal const int ControlHeight = 48;
     internal const int CaptionSize = 12;
+
+    /// <summary>The smallest text on Study and in the Library (iOS AppStyle.ReadableText).</summary>
+    internal const int ReadableText = 17;
 
     private static AndroidVisualPalette Create(string themeId, bool dark)
     {
@@ -140,6 +149,11 @@ internal static class AndroidVisualTheme
     }
 
     private static readonly Dictionary<(string Theme, bool Dark), AndroidVisualPalette> Palettes = [];
+    private static readonly ConditionalWeakTable<AndroidVisualPalette, AndroidVisualPalette> ReadablePalettes = [];
+
+    /// <summary>The same colours for Study and the Library, whose text is never smaller than <see cref="ReadableText"/>.</summary>
+    internal static AndroidVisualPalette Readable(AndroidVisualPalette palette) =>
+        ReadablePalettes.GetValue(palette, static own => own with { SmallestText = ReadableText });
 
     /// <summary>The palette for the selected source theme (Settings) and the effective mode.</summary>
     internal static AndroidVisualPalette For(bool dark, string? themeId = null)

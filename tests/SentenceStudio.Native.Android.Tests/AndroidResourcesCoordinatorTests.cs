@@ -405,7 +405,7 @@ public sealed class AndroidResourcesCoordinatorTests
             "native.resources.form.vocabulary.file",
         })
             Assert.Contains(tag, form);
-        Assert.Contains("NativeDestination.Resources => RenderResources(palette)", compose);
+        Assert.Contains("NativeDestination.Resources => RenderResources(page)", compose);
         Assert.DoesNotContain("Android.Widget", browser + form);
         Assert.DoesNotContain("AppCompat", browser + form);
     }

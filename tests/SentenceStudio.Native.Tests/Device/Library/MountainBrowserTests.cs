@@ -7,6 +7,7 @@ using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Native.Features.WordMountain;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.Tests.Device.Library;
@@ -28,7 +29,10 @@ public sealed class MountainBrowserTests : IDisposable
     {
         _store = new(_db.Databases, _db.Scope, NullLogger<DeviceResourceStore>.Instance);
         _words = new(new DeviceMountainWordStore(_db.Databases, _db.Scope, NullLogger<DeviceMountainWordStore>.Instance));
-        _services = new ServiceCollection().AddSingleton<IMountainWordStore>(_words).BuildServiceProvider();
+        _services = new ServiceCollection().AddSingleton<IMountainWordStore>(_words)
+            .AddTransient<IMountainHistoryStore>(_ => _words.Fails ? throw new IOException("no disk")
+                : new DeviceMountainWordStore(_db.Databases, _db.Scope, NullLogger<DeviceMountainWordStore>.Instance))
+            .AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Utc)).BuildServiceProvider();
         _mountain = new(_services.GetRequiredService<IServiceScopeFactory>(), _store, _scope, _pending, NullLogger<MountainBrowser>.Instance);
         SignIn(A);
     }
@@ -167,6 +171,93 @@ public sealed class MountainBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task GivenWords_AreLitBySource_AlsoBeforeTheFirstRead_UntilAllAreShownOrNoneIsLeft()
+    {
+        await SeedAsync();
+        _mountain.Show(MountainView.ByPractice);
+        _mountain.LightWords(["f2", "o1", "gone"]);
+        await _mountain.OpenAsync(A);
+        Assert.Equal((MountainView.BySource, MountainChoice.Words), (_mountain.View, _mountain.Choice));
+        Assert.Equal((2, 0), _mountain.Mountain!.Count(_mountain.Light));
+        _mountain.Step(1);
+        _mountain.Step(1);
+        Assert.Contains(_mountain.PickedWord!.Id, new[] { "f2", "o1" });
+
+        // The same words stay lit when a sync brings others.
+        await WordsAsync("film", "f9");
+        await _mountain.RefreshAsync(A);
+        Assert.Equal((2, 0), _mountain.Mountain!.Count(_mountain.Light));
+        _mountain.ShowAll();
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+
+        // Again from Study, over another view and a picked word.
+        _mountain.Show(MountainView.ByPractice);
+        _mountain.Pick(0);
+        _mountain.LightWords(["p1"]);
+        Assert.Equal((MountainView.BySource, (string?)null), (_mountain.View, _mountain.PickedWord?.Id));
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'p1'");
+        await _mountain.RefreshAsync(A);
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+
+        _mountain.LightWords(["f1"]);
+        _mountain.Reset();
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+    }
+
+    [Fact]
+    public async Task OverTime_IsReadOnceForItsWords_AndLeavesTheViewBeforeAsItWas()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _mountain.LightSource(WordSources.Drama);
+
+        // Every word is of today: not offered yet, with the day it is.
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Equal((true, true, false), (_mountain.IsOverTime, _mountain.IsOverTimeLater, _mountain.Player is not null));
+        Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), _mountain.OverTimeFrom);
+
+        // A word of an earlier week comes with a sync: the page that is open gets its player.
+        await WordsAsync("film", "early");
+        await _db.ExecAsync(A, "UPDATE \"VocabularyWord\" SET \"CreatedAt\" = @then WHERE \"Id\" = 'early'", ("@then", DateTime.UtcNow.AddDays(-30)));
+        await _mountain.RefreshAsync(A);
+        var player = _mountain.Player!;
+        Assert.False(_mountain.IsOverTimeLater);
+        Assert.Equal((4, 8, _mountain.Mountain!.Known), (player.Week, player.Timeline.Weeks[^1].Met, player.Timeline.Weeks[^1].Known));
+
+        player.Go(1);
+        player.Play();
+        _mountain.Show(MountainView.BySource);
+        Assert.Equal((false, false, MountainChoice.Source), (_mountain.IsOverTime, player.IsPlaying, _mountain.Choice));
+        _words.Fails = true;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Same(player, _mountain.Player);
+        Assert.False(_mountain.OverTimeFailed);
+
+        // Another language or learner: nothing of the last one.
+        _mountain.Reset();
+        Assert.Null(_mountain.Player);
+        _words.Fails = false;
+        await _mountain.RefreshAsync(A);
+        Assert.NotNull(_mountain.Player);
+        _mountain.LightWords(["f1"]);
+        Assert.False(_mountain.IsOverTime);
+    }
+
+    [Fact]
+    public async Task OverTime_ThatCannotBeRead_SaysSo_AndIsReadOnTryingAgain()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _words.Fails = true;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.True(_mountain.OverTimeFailed);
+        Assert.False(_mountain.IsOverTimeLater);
+        _words.Fails = false;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Equal((false, true), (_mountain.OverTimeFailed, _mountain.IsOverTimeLater));
+    }
+
+    [Fact]
     public async Task Sorting_ListsWhatIsBehindTheWordsNotSorted_AndEachChoiceTakesEffect()
     {
         await SeedAsync();
@@ -191,6 +282,90 @@ public sealed class MountainBrowserTests : IDisposable
         Assert.Equal("Mountain_ChangeFailed", _mountain.NoticeKey);
         _mountain.CloseSorting();
         Assert.Null(_mountain.Unsorted);
+    }
+
+    [Fact]
+    public async Task AChangeThatWasNotSaved_IsStillSaidAfterTheWordsAreReadAgain()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        await _mountain.OpenSortingAsync(A);
+        // The only target left does not take the word: it is deleted elsewhere.
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'alone'");
+        await _mountain.PutInAsync(A, "film");
+        Assert.Equal("Mountain_ChangeFailed", _mountain.NoticeKey);
+        Assert.Null(_mountain.Put);
+        await _mountain.RefreshAsync(A);
+        Assert.Equal("Mountain_ChangeFailed", _mountain.NoticeKey);
+        Assert.Equal(6, _mountain.Mountain!.Met);
+    }
+
+    [Fact]
+    public async Task ASave_SaysWhetherItWasSaved_AlsoWhenReadingAgainFails_AndASecondOneMeanwhileIsNone()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        await _mountain.OpenSortingAsync(A);
+        Task<bool>? second = null;
+        void Twice() => second ??= _mountain.IsSaving ? _mountain.SetSourceAsync(A, "picture", WordSources.App) : null;
+        _mountain.Changed += Twice;
+        Assert.True(await _mountain.SetSourceAsync(A, "other", WordSources.Class));
+        _mountain.Changed -= Twice;
+        Assert.False(await second!);
+        Assert.Equal(["picture"], _mountain.Unsorted!.Resources.Select(resource => resource.Id));
+
+        _words.Fails = true;
+        Assert.True(await _mountain.PutInAsync(A, "film"));
+        Assert.Equal((1, "film"), _mountain.Put);
+        Assert.False(await _mountain.SetSourceAsync(A, "gone", WordSources.App));
+    }
+
+    [Fact]
+    public async Task AWordThatDidNotOpen_IsGoneOnlyWhenTheListSaysSo()
+    {
+        await SeedAsync();
+        var preferences = new NativeSliceFixture.ScratchPreferences();
+        preferences.Set(ActiveProfile.PreferenceKey, A);
+        VocabularyBrowser Vocabulary() => new(_store, _scope, preferences, new ScratchQuizMedia(),
+            NullLogger<VocabularyBrowser>.Instance, key => key);
+        using var vocabulary = Vocabulary();
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "f1"));
+        Assert.True(await vocabulary.OpenAsync(A));
+        Assert.False(await vocabulary.OpenWordAsync("gone"));
+        Assert.Equal("VocabWordEdit_NotFound", MountainBrowser.WhyNotOpened(vocabulary, "gone"));
+        Assert.True(await vocabulary.OpenWordAsync("f1"));
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "f1"));
+        // Another word took its place beside the list.
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "gone"));
+
+        // Deleted elsewhere since the list was read.
+        vocabulary.CloseWord();
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'f2'");
+        await vocabulary.OpenWordAsync("f2");
+        Assert.Equal("VocabWordEdit_NotFound", MountainBrowser.WhyNotOpened(vocabulary, "f2"));
+
+        using var failing = Vocabulary();
+        await _db.ExecAsync(A, "ALTER TABLE \"VocabularyWord\" RENAME TO \"Away\"");
+        await failing.OpenAsync(A);
+        Assert.False(await failing.OpenWordAsync("f1"));
+        Assert.Equal("NativeVocabulary_LoadFailed", MountainBrowser.WhyNotOpened(failing, "f1"));
+    }
+
+    [Fact]
+    public async Task ALanguageChangedOnAnotherDevice_ShowsItsWords_AndNeverWaitsForTheOldOne()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _mountain.LightSource(WordSources.Drama);
+        await _db.ExecAsync(A, "UPDATE \"UserProfile\" SET \"TargetLanguage\" = 'German' WHERE \"Id\" = @a", ("@a", A));
+        await ResourceAsync("buch", "Article", "German");
+        await WordsAsync("buch", "das-meer");
+        await _db.ExecAsync(A, "UPDATE \"VocabularyWord\" SET \"Language\" = 'German' WHERE \"Id\" = 'das-meer'");
+
+        await _mountain.RefreshAsync(A);
+        Assert.Equal(["das-meer"], _mountain.Mountain!.Words.Select(word => word.Id));
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+        Assert.False(_mountain.IsLoading);
     }
 
     [Fact]

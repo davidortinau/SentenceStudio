@@ -279,7 +279,7 @@ public sealed class AndroidSamContractTests
         Assert.Equal(["AndroidSliceShell.Messages.Compose.cs", "AndroidSliceShell.Notices.Compose.cs"], hosts);
         var shell = Code("AndroidSliceShell.Compose.cs");
         Assert.Single(Regex.Matches(shell, @"WithActivityToast\("));
-        Assert.Contains("NativeDestination.Activity => WithActivityToast(composer, RenderActivity(palette)),", shell);
+        Assert.Contains("NativeDestination.Activity => WithActivityToast(composer, RenderActivity(page)),", shell);
         foreach (var destination in Enum.GetValues<NativeDestination>())
             foreach (var tabBarShown in new[] { false, true })
                 Assert.NotEqual(AndroidSamEntryPlacement.Floating, AndroidSamProjection.EntryPlacement(
@@ -440,7 +440,7 @@ public sealed class AndroidSamContractTests
         Assert.Contains("NativeDestination.Activity", run);
 
         var compose = Code("AndroidSliceShell.Compose.cs");
-        Assert.Matches(new Regex(@"NativeDestination\.VocabularyQuiz or NativeDestination\.QuizSummary or NativeDestination\.Activity\s+when IsMoreScreenOpen => WithMoreToast\(composer, RenderMoreScreen\(palette\)\)"), compose);
+        Assert.Matches(new Regex(@"NativeDestination\.VocabularyQuiz or NativeDestination\.QuizSummary or NativeDestination\.Activity\s+when IsMoreScreenOpen => WithMoreToast\(composer, RenderMoreScreen\(page\)\)"), compose);
 
         var back = Between(Code("AndroidSliceShell.cs"), "public bool HandleBack()", "HandleSettingsBack()");
         Assert.Contains("HandleMoreBack()", back);

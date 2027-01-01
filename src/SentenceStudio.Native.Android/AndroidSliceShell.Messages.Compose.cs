@@ -50,9 +50,9 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode WithActivityToast(IComposer composer, ComposableNode screen) =>
         WithToast(composer, screen, ActivityToasts, ActivityToastCandidate());
 
-    /// <summary>A More screen with its toast host (Import Content's success messages).</summary>
+    /// <summary>The Library and the pages above it with their toast host: an import, a word added, a resource sorted.</summary>
     private ComposableNode WithMoreToast(IComposer composer, ComposableNode screen) =>
-        WithToast(composer, screen, MoreToasts, ImportToastCandidate());
+        WithToast(composer, screen, MoreToasts, ImportToastCandidate() ?? _libraryToast);
 
     private NativeToastScheduler? _dashboardToasts;
 
@@ -182,7 +182,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.Weight(1f),
                 Color = colors.Text,
-                FontSize = new Sp(compact ? 14 : 15),
+                FontSize = palette.Sp(compact ? 14 : 15),
             },
         });
         return surface;

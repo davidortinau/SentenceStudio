@@ -97,26 +97,41 @@ internal sealed partial class AndroidSliceShell
 #endif
         _screenHeaderBar = null;
         ReconcileNotices();
+        // Study, the Library and what opens above them have no small text; the other screens keep their sizes.
+        var page = IsReadablePage ? AndroidVisualTheme.Readable(palette) : palette;
         var screen = Destination switch
         {
-            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),
+            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, page),
+            _ when IsNewWordShown => WithMoreToast(composer, VocabularyWordPage(NewWord!, page)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
-                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
+                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page)),
             // A word Sam listed, opened above a running quiz or activity (IsRunOpen).
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary or NativeDestination.Activity
-                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
+                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab switch
             {
-                ShellTab.Library => RenderLibrary(palette),
+                ShellTab.Library => WithMoreToast(composer, RenderLibrary(page)),
                 ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette)),
-                _ => WithDashboardToast(composer, RenderDashboard(palette)),
+                _ => WithDashboardToast(composer, RenderDashboard(page)),
             },
-            NativeDestination.Resources => RenderResources(palette),
+            NativeDestination.Resources => RenderResources(page),
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary => RenderQuiz(palette),
-            NativeDestination.Activity => WithActivityToast(composer, RenderActivity(palette)),
+            NativeDestination.Activity => WithActivityToast(composer, RenderActivity(page)),
             NativeDestination.Onboarding => RenderOnboarding(palette),
             _ => RenderAuthentication(palette),
         };
+        if (IsReadablePage)
+        {
+            var readable = new MaterialTheme
+            {
+                Dark = theme.Dark,
+                ColorScheme = theme.ColorScheme,
+                Typography = AndroidThemeFonts.Readable(themeId, AndroidVisualTheme.ReadableText),
+                UseDynamicColor = false,
+            };
+            readable.Add(screen);
+            screen = readable;
+        }
         // Sam and his notice snackbar on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
             screen = WithNoticeToast(composer, WithSam(screen, palette));
@@ -148,6 +163,14 @@ internal sealed partial class AndroidSliceShell
         theme.Add(surface);
         return theme;
     }
+
+    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || Destination switch
+    {
+        NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab != ShellTab.Settings,
+        NativeDestination.Resources => true,
+        NativeDestination.Activity => _tab == ShellTab.Library && _activityRoute == NativeActivityCatalog.MinimalPairs,
+        _ => false,
+    };
 
     private ComposableNode RenderSignIn(AndroidVisualPalette palette)
     {

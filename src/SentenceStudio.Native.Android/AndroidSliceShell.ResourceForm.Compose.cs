@@ -454,7 +454,7 @@ internal sealed partial class AndroidSliceShell
                     Localize("ResourceAdd_VocabWordsAdded"), words.Count),
                 palette, secondary: true,
                 modifier: Modifier.TestTag("native.resources.form.vocabulary.staged.count"));
-            count.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+            count.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
             return CardSegment(palette, top: false, bottom: true, bottomPadding: 0, null,
                 count);
         }));
@@ -642,7 +642,7 @@ internal sealed partial class AndroidSliceShell
             palette, secondary: true,
             modifier: Modifier.Weight(1f)
                 .TestTag($"native.resources.form.vocabulary.tags.{word.Id}"));
-        tags.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        tags.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth()

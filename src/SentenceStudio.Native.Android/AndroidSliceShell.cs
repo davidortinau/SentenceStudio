@@ -142,6 +142,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
 
     public bool HandleBack()
     {
+        if (HandleNewWordBack())
+            return true;
         if (HandleMoreBack())
             return true;
         if (HandleSettingsBack())
@@ -723,6 +725,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             if (_dashboard is not null)
                 await _dashboard.LoadAfterSignInAsync(cancellationToken);
             Post(RefreshSamAvailability);
+            // So that the Library opens with its counts and its mountain, not on a wait for them.
+            Post(RefreshLibrary);
             // The owner's display language applies at sign-in and restore (issue 855).
             await RefreshProfileSummaryAsync();
         }
@@ -777,9 +781,14 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Auth = state;
     });
     private void OnDashboardChanged(NativeDashboardState state) =>
-        Publish(() => Dashboard = _preview || HasDashboardOwner(Auth.UserId)
-            ? _dashboard?.State ?? state
-            : new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+        Publish(() =>
+        {
+            var language = Dashboard.TargetLanguage;
+            Dashboard = _preview || HasDashboardOwner(Auth.UserId)
+                ? _dashboard?.State ?? state
+                : new(NativePhase.Blocked, ErrorKey: NativeText.PlanError);
+            FollowMountainLanguage(language, Dashboard.TargetLanguage);
+        });
     private void OnQuizChanged(NativeQuizState state) =>
         Publish(() => UpdateQuizState(_preview || HasDashboardOwner(Auth.UserId)
             ? _quiz?.State ?? state
@@ -874,7 +883,10 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             && Destination != NativeDestination.VocabularyQuiz)
             ClosePhotoDialogWithoutRestore();
         NoteActivityPractice();
+        FollowLibrary();
         activity.UpdateBackHandling(IsMoreScreenOpen
+            || IsNewWordShown
+            || IsSortingShown
             || HandlesTabRootBack
             || AndroidRoutePolicy.HandlesBack(Destination)
             || Destination == NativeDestination.Activity
@@ -935,7 +947,13 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     /// pending") follows the owner's pending writes on the UI thread, without reloading Study.
     /// </summary>
     private void OnSyncStatusChanged(string owner, NativeSyncStatus status) =>
-        Post(() => _dashboard?.RefreshPendingSync());
+        Post(() =>
+        {
+            _dashboard?.RefreshPendingSync();
+            // What came from another device is in the Library and on the mountain at once.
+            if (_tab == ShellTab.Library && !IsRunOpen)
+                RefreshLibrary();
+        });
 
     private void DetachSyncMonitor()
     {

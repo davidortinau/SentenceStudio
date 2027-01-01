@@ -7,22 +7,27 @@ namespace SentenceStudio.Native.Android;
 // Where a word came from (WordSources), in the Library's lists and forms.
 internal sealed partial class AndroidSliceShell
 {
-    private const int SourceMarkSize = 14;
+    private const int WordMarkSize = 14;
     private const int SourceTextSize = 17;
 
-    /// <summary>
-    /// A word in the colour of its source: an open ring when it is met, a filled dot when it is Known. A
-    /// resource has the dot. The row around it says both in its name.
-    /// </summary>
-    private static ComposableNode SourceMark(string? source, bool known, AndroidVisualPalette palette)
+    /// <summary>A word: an open ring when it is met, a filled dot when it is Known. It grows with the text beside it.</summary>
+    private ComposableNode WordMark(Color color, bool known, string? tag = null)
     {
-        var color = Color.FromHex(palette.Sources.Of(source));
-        var modifier = Modifier.Size(SourceMarkSize);
+        var size = WordMarkSize * Math.Max(1, WindowFontScale);
+        var modifier = Modifier.Size(new Dp(size));
+        if (tag is not null)
+            modifier = modifier.TestTag(tag);
         return new Box
         {
-            known ? modifier.Background(color, Shape.Circle()) : modifier.Border(3, color, Shape.Circle()),
+            known ? modifier.Background(color, Shape.Circle()) : modifier.Border(new Dp(size * 0.21f), color, Shape.Circle()),
         };
     }
+
+    /// <summary>
+    /// A word in the colour of its source. A resource has the dot. The row around it says both in its name.
+    /// </summary>
+    private ComposableNode SourceMark(string? source, bool known, AndroidVisualPalette palette) =>
+        WordMark(Color.FromHex(palette.Sources.Of(source)), known);
 
     private static ComposableNode SourceName(string name, AndroidVisualPalette palette, string tag)
     {

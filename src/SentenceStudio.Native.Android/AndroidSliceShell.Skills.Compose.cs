@@ -91,7 +91,7 @@ internal sealed partial class AndroidSliceShell
                     Localize(state.Archived ? "Skills_ArchivedCount" : "Skills_ProfileCount"),
                     state.Profiles.Count), palette, secondary: true,
                     modifier: Modifier.TestTag("native.skills.count"));
-                count.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+                count.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
                 top.Add(count);
             }
         }
@@ -286,7 +286,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.TestTag($"native.skills.item.{id}.description"),
                 Color = palette.SecondaryText,
-                FontSize = new Sp(14),
+                FontSize = palette.Sp(14),
                 MaxLines = 1,
                 Overflow = TextOverflow.Ellipsis,
             });

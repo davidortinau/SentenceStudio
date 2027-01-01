@@ -62,7 +62,7 @@ public sealed class AndroidStudyRecoveryContractTests
     public void RegeneratePlanShowsThePlanNoticeAsAToast()
     {
         var compose = Source("AndroidSliceShell.Compose.cs");
-        Assert.Contains("_ => WithDashboardToast(composer, RenderDashboard(palette)),", compose);
+        Assert.Contains("_ => WithDashboardToast(composer, RenderDashboard(page)),", compose);
         var messages = Source("AndroidSliceShell.Messages.Compose.cs");
         Assert.Contains("NativeMessages.LatestToast(Dashboard.PlanNotice)", messages);
         var shell = Source("AndroidSliceShell.cs");
