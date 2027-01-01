@@ -68,7 +68,8 @@ internal sealed partial class DailyReviewComponent
                 }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
             ],
         }.Padding(new EdgeInsets(two ? 16 : 14, 0, two ? 16 : 14, 0)).ContentShape(Shape.Rectangle);
-        var line = Shape.Rectangle.Fill(AppColors.Border.ToColor()).Frame(height: 1);
+        Element line = new VStack(id + ".line") { Spacing = 0, Children = [] }.Frame(height: 1).Frame(maxWidth: double.PositiveInfinity)
+            .Background(Shape.Rectangle.Fill(AppColors.Border.ToColor()));
         // The whole row is the button until the meaning is there; then it is text to read.
         return new VStack(id + ".place")
         {
