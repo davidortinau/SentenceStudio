@@ -1,0 +1,103 @@
+# Moeum
+
+Moeum (모음, "gathering") is the new look and the mountain of the learner's words. The plan and its pictures
+are outside the repository, in `~/work/sstudio-moeum-2026-12/`. It is built in milestones, and each one is
+shown to the Captain before the next. This page records what each did and where it differs from the plan.
+
+## Milestone 1: the theme, its fonts and the icons
+
+Moeum is the eleventh theme, `moeum`, in dark and light, chosen like the others. The default theme and the
+values of the other ten are as before.
+
+| What | Where |
+| --- | --- |
+| Name, main colours, web fonts | `src/SentenceStudio.Contracts/Theme/ThemeCatalog.cs` |
+| Every colour of the native apps | `src/SentenceStudio.Native/Features/Settings/NativeThemeColorTable.cs` |
+| Every colour of the web and MAUI, and what Bootstrap colours itself | `src/SentenceStudio.UI/wwwroot/css/app.css`, two sections named Moeum |
+| iOS buttons and faces | `src/SentenceStudio.Native.iOS/Styling/ThemeAppearance.cs` |
+| Android roles and faces | `AndroidThemeTokens.cs`, `AndroidVisualTheme.cs`, `AndroidThemeFonts.cs` |
+
+`NativeThemeColorTableTests` compares the native table with the CSS, so the two cannot part.
+
+### Colours the plan does not give
+
+The page, card, line, text, orange and green are the plan's. These were chosen for it. The numbers are the
+contrast with the page and the card.
+
+| Role | Dark | | Light | |
+| --- | --- | --- | --- | --- |
+| Danger | `#FF7488` | 7.3, 6.4 | `#B5173A` | 6.4, 5.7 |
+| Warning | `#FFC94D` | 12.4, 10.8 | `#B07000` | 3.9, 3.5 |
+| Info | `#9CC4E4` | 10.3, 9.0 | `#2F6690` | 5.9, 5.3 |
+| Accent | `#FF9FC6` | 10.0, 8.7 | `#B82F66` | 5.5, 5.0 |
+| Secondary | `#A06F57` | 4.4, 3.9 | `#8F5F49` | 5.2, 4.6 |
+| Tertiary text | `#B8937F` | 6.8, 5.9 | `#7C5946` | 6.0, 5.3 |
+| Secondary background | `#2A1107` | | `#FFF4EA` | |
+| Raised surface | `#43200F` | | `#FFDDC6` | |
+| Word lists (source) | `#9A7BFF` | 6.0, 5.2 | `#5A2BA8` | 8.6, 7.7 |
+
+The alerts, as fill, text and line, with the contrast of the text on the fill:
+
+| Alert | Dark | | Light | |
+| --- | --- | --- | --- | --- |
+| Success | `#0D2A1C` `#8FE6B9` `#2C6B4A` | 10.4 | `#DDF2E4` `#0A5534` `#9FD4B5` | 7.6 |
+| Danger | `#3D0C16` `#FFB0B8` `#8C2F40` | 9.6 | `#FDE0E3` `#8A0F2C` `#EDA9B4` | 7.8 |
+| Info | `#1C2630` `#B5D6EC` `#3B5568` | 10.1 | `#E4EEF5` `#1D4866` `#A9C6DA` | 8.2 |
+| Warning | `#3A2A05` `#FFD978` `#8A6914` | 10.2 | `#FFF0C7` `#6B4700` `#E6C777` | 7.3 |
+
+Text on a fill: `#2A0F05` on orange (7.2), on dark mode's green, red, yellow and blue (6.9 or more); white on light
+mode's green, red and blue (6.1 or more); black on light mode's warning (5.2).
+
+Below 4.5 for text or 3 for a line or an icon, and left as they are, because the app never corrects a
+theme's colour:
+
+- The line: dark 2.2 on the page, 1.9 on a card; light 1.9 and 1.7. It outlines fields and buttons.
+- Orange as a fill on the light page (2.4) and card (2.2): a mark for a right answer in a round, a switch.
+- The alerts' lines, all but dark mode's warning.
+- White on dark mode's secondary (4.3): the "Unknown" badge on the web.
+
+### Three places that take another colour than their neighbours
+
+- **Orange text in light mode** is `#B23A0A`. The table had a role for it, which iOS used; the web now has
+  `--ss-primary-ink` and Android `PrimaryText`. On Android Material's own primary is this one, because text
+  buttons, fields and progress draw with it, and a filled button is made with `Filled`, which gives it the
+  button's orange. The other themes keep their primary in all of these places.
+- **Tiles on Study** are the page's colour in light mode and the raised surface's in dark (`TileSurface`,
+  `--ss-surface-tile`).
+- **What is selected** is the button's orange with dark text on Android (tab, segment, chip) and on the web
+  (menu, switch, check box). The tab bar of iOS is the system's: its icon takes the orange.
+  Material draws the unfilled part of a slider with the same role, so that takes the line's colour (`Track`).
+
+### The source colours
+
+`NativeThemeColorTable.Sources` and `--ss-source-*` hold one light and one dark set for every theme: drama,
+reading, class, audio, app, list, and unsorted, which is the theme's quiet text. Nothing draws with them yet.
+Lists
+are violet, which stays apart from the other six also for an eye that does not see red or green.
+
+### Fonts
+
+Bricolage Grotesque ExtraBold for large headings and large numbers, Instrument Sans in four weights for the
+rest, both under the SIL Open Font License, as the static files of their makers' repositories
+(`font-provenance.json` in the iOS head has the commits and hashes, `Licenses/` the licences).
+
+- iOS has the files; Android takes the same ones from the iOS head's folder; the web and MAUI have WOFF2
+  copies in `src/SentenceStudio.UI/wwwroot/fonts/`, so MAUI needs no network for them.
+- "Large" is 22 points and up. Smaller headings are Instrument Sans, as in the pictures.
+- Neither has Korean. The native apps take the system's, on iOS in the weight of the text beside it. The web
+  loads Noto Sans KR from Google, for this theme only; without a network it is the system's.
+
+### Icons
+
+Study is a mountain in every theme: `mountain.2` on iOS, `ic_mountain` on Android, `.ss-icon-mountain` on the web
+and in MAUI, where Bootstrap Icons has none. Settings was a toothed gear on all of them and stays.
+
+### Not as in the plan
+
+- The plan's contrast test is not there. The numbers are above.
+- The titles in the navigation bar of iOS are the system's size and take Instrument Sans.
+- On iPad the strip behind the tab bar in Library and Settings is the system's black or white, in every theme.
+  It shows more on Moeum's brown. It needs a modifier the SwiftUI package does not have.
+- On Android a member the Compose package calls by name needs a keep rule, or only Release fails: the fonts
+  needed one for `FontStyle` (`proguard-compose-jni.cfg`).
+- Android's Guided card keeps its two icons in the text's colour, as in every theme.
