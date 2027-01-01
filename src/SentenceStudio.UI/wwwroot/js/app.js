@@ -684,3 +684,8 @@ export function coachScreenSnapshot() {
 
     return { controlIds: ids, theme, browser, viewport: `${window.innerWidth}x${window.innerHeight}` };
 }
+
+/** The visitor's first language ("ko-KR"), which the start fills in. */
+export function browserLanguage() {
+    return navigator.language ?? null;
+}

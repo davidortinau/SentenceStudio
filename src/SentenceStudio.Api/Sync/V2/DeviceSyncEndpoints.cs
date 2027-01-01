@@ -467,7 +467,7 @@ public static partial class DeviceSyncEndpoints
                         Read<SyncVocabularyUndoDecision>(change), cancellationToken),
                     SyncChangeKinds.VocabularyMark => await MarkWordsAsync(db, owner,
                         Read<SyncVocabularyMark>(change), at, logger, cancellationToken),
-                    SyncChangeKinds.ResourceCreate => await CreateResourceAsync(connection, npgsqlTransaction, owner,
+                    SyncChangeKinds.ResourceCreate => await CreateResourceAsync(db, owner,
                         Read<SyncResourceCreate>(change), at, cancellationToken),
                     SyncChangeKinds.ResourceDelete => await DeleteResourceAsync(db, connection, npgsqlTransaction,
                         owner, Read<SyncResourceDelete>(change).Id, at, cancellationToken),

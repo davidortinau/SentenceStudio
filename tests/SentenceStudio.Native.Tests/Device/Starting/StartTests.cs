@@ -1,0 +1,389 @@
+using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Native.Device.Plans;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
+using SentenceStudio.Services.Starting;
+using static SentenceStudio.Native.Tests.Device.Starting.StartHost;
+
+namespace SentenceStudio.Native.Tests.Device.Starting;
+
+/// <summary>The start on a device (docs/moeum.md, "Milestone 7"), from the first screen to the rows Study reads.</summary>
+public sealed class StartTests : IDisposable
+{
+    // Twelve words from three places, as in the pictures.
+    private static readonly string[] Twelve =
+        ["진짜", "괜찮아요", "사랑해요", "미안해요", "왜", "같이", "학교", "선생님", "책", "물", "커피", "고양이"];
+
+    private readonly StartHost _host = new();
+
+    public void Dispose() => _host.Dispose();
+
+    private static async Task TapAsync(StartPresenter start, params string[] words)
+    {
+        await start.StartAsync();
+        foreach (var word in words)
+            await start.ToggleAsync(word);
+        await start.FinishWordsAsync();
+    }
+
+    [Fact]
+    public async Task A_new_person_answers_taps_signs_up_and_Study_has_their_words()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        Assert.Equal((StartStep.Open, "Korean", "English"), (start.State.Step, start.State.Learning, start.State.ExplainIn));
+        await TapAsync(start, Twelve);
+        Assert.Equal((StartStep.Account, 12, true), (start.State.Step, start.State.Tapped.Count, start.State.CanGoBack));
+        Assert.Empty(await _host.RowsAsync(A, "SELECT \"Id\" FROM \"LearningResource\""));
+
+        // The API made the profile with the address for a name, English and Korean, 20 minutes and no level.
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Null(_host.Draft);
+        Assert.Equal(["jamie|English|Korean|English|15|A1"], await _host.RowsAsync(A,
+            """SELECT "Name", "NativeLanguage", "TargetLanguage", "DisplayLanguage", "PreferredSessionMinutes", "TargetCEFRLevel" FROM "UserProfile" """));
+        Assert.Equal(["Words from an app|app|3", "Words from class|class|3", "Words from dramas|drama|6"], await _host.RowsAsync(A,
+            """
+            SELECT r."Title", r."SourceKind", COUNT(*) FROM "LearningResource" r
+            JOIN "ResourceVocabularyMapping" m ON m."ResourceId" = r."Id" GROUP BY r."Id" ORDER BY r."Title"
+            """));
+        Assert.Equal(["Everyday Korean|Korean"], await _host.RowsAsync(A, "SELECT \"Title\", \"Language\" FROM \"SkillProfile\""));
+        Assert.Equal(["괜찮아요|it is okay|괜찮다|adjective|Korean"], await _host.RowsAsync(A,
+            """SELECT "TargetLanguageTerm", "NativeLanguageTerm", "Lemma", "PartOfSpeech", "Language" FROM "VocabularyWord" WHERE "TargetLanguageTerm" = '괜찮아요'"""));
+        Assert.Equal(["Korean|level.current|cefr:A1", "|start.finished|true"], await _host.RowsAsync(A,
+            "SELECT \"Language\", \"Name\", \"Value\" FROM \"LearnerSetting\" ORDER BY \"Name\""));
+        Assert.Equal(0, _host.AiCalls);
+    }
+
+    [Fact]
+    public async Task The_first_plan_is_a_quiz_of_these_words_and_one_longer_step_without_AI_or_a_connection()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, Twelve);
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        _host.Online = false;
+
+        using var lease = _host.Services.GetRequiredService<NativePlanLeaseFactory>().ForOwner(A);
+        var (plan, _) = await ((DevicePlanService)lease.Service).CreateIfAbsentAsync(lease.LocalDate, () => { }, default);
+
+        Assert.Equal([5, 10], plan.Items.Select(item => item.EstimatedMinutes));
+        Assert.Equal(12, plan.FocusVocabularyIds.Count);
+        Assert.Equal("VocabularyReview", plan.Items[0].ActivityType.ToString());
+        Assert.Contains(plan.Items[1].ActivityType.ToString(), new[] { "Translation", "Cloze", "Writing" });
+        Assert.Equal(0, _host.AiCalls);
+    }
+
+    [Fact]
+    public async Task Saving_the_same_draft_again_changes_nothing_and_another_owner_gets_other_rows()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, Twelve);
+        var draft = _host.Preferences.Get(StartDraft.StorageKey, "");
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        var rows = await _host.AllRowsAsync(A);
+
+        // The draft could not be removed before the app was closed.
+        _host.Preferences.Set(StartDraft.StorageKey, draft);
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Null(_host.Draft);
+        Assert.Equal(rows, await _host.AllRowsAsync(A));
+
+        // The store alone, twice with the same content.
+        var list = StartWords.For("Korean", "English", true)!;
+        var parsed = StartDraft.FromStored(draft)!;
+        for (var i = 0; i < 2; i++)
+            await _host.Store.SaveAsync(new StartSave(A, EmailA, "Korean", null, StartContent.Skill(A, parsed, key => key, DateTime.UtcNow),
+                StartContent.FromTapped(A, parsed, list, key => key, DateTime.UtcNow), true));
+        Assert.Equal(rows, await _host.AllRowsAsync(A));
+
+        _host.Preferences.Set(StartDraft.StorageKey, draft);
+        await _host.RegisteredAsync(B, "Robin");
+        start = await _host.OpenSignedInAsync(B, EmailB);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        const string ids = "SELECT \"Id\" FROM \"VocabularyWord\" UNION SELECT \"Id\" FROM \"LearningResource\" UNION SELECT \"Id\" FROM \"SkillProfile\"";
+        var theirs = await _host.RowsAsync(B, ids);
+        Assert.Equal(12 + 3 + 1, theirs.Count);
+        Assert.Empty(theirs.Intersect(await _host.RowsAsync(A, ids)));
+        Assert.Equal(["Robin"], await _host.RowsAsync(B, "SELECT \"Name\" FROM \"UserProfile\""));
+    }
+
+    [Fact]
+    public async Task Closed_right_after_the_commit_it_does_not_ask_and_does_not_save_again()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물", "왜");
+        await _host.RegisteredAsync(A, EmailA);
+        _host.Store.ClosesAfterSaving = true;
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.NotNull(_host.Draft);
+        var rows = await _host.AllRowsAsync(A);
+
+        _host.Store.ClosesAfterSaving = false;
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Null(_host.Draft);
+        Assert.Equal(rows, await _host.AllRowsAsync(A));
+    }
+
+    [Fact]
+    public async Task Closed_at_each_screen_it_opens_there_with_what_was_chosen()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await start.ChooseExplainInAsync("Korean");
+        Assert.Equal(("English", "Korean"), (start.State.Learning, start.State.ExplainIn));
+        start = await _host.OpenSignedOutAsync();
+        Assert.Equal((StartStep.Open, "English", "Korean"), (start.State.Step, start.State.Learning, start.State.ExplainIn));
+        await start.ChooseExplainInAsync("English");
+        await start.StartAsync();
+
+        start = await _host.OpenSignedOutAsync();
+        Assert.Equal(StartStep.Words, start.State.Step);
+        await start.ToggleAsync("물");
+        await start.ToggleAsync("왜");
+        await start.ToggleAsync("물");
+        await start.ToggleAsync("not on the list");
+
+        start = await _host.OpenSignedOutAsync();
+        Assert.Equal(StartStep.Words, start.State.Step);
+        Assert.Equal(["왜"], start.State.Tapped);
+        await start.FinishWordsAsync();
+
+        start = await _host.OpenSignedOutAsync();
+        Assert.Equal(StartStep.Account, start.State.Step);
+        Assert.Equal(["왜"], start.State.Tapped);
+
+        await start.BackAsync();
+        Assert.Equal((StartStep.Words, 1), (start.State.Step, start.State.Tapped.Count));
+        await start.BackAsync();
+        Assert.Equal((StartStep.Open, false), (start.State.Step, start.State.CanGoBack));
+        await start.StartAsync();
+        Assert.Equal(["왜"], start.State.Tapped);
+    }
+
+    [Fact]
+    public async Task Without_a_connection_it_waits_at_each_step_and_never_takes_an_account_for_new()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물", "왜");
+        _host.Online = false;
+
+        // Registered, and the connection is lost before the first sync.
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal((StartStep.Checking, StartProblem.Offline), (start.State.Step, start.State.Problem));
+        await start.RetryAsync();
+        Assert.Equal((StartStep.Checking, StartProblem.Offline), (start.State.Step, start.State.Problem));
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Checking, StartProblem.Offline), (start.State.Step, start.State.Problem));
+        Assert.Equal(2, _host.Draft!.Tapped.Count);
+        Assert.Empty(await _host.RowsAsync(A, "SELECT \"Id\" FROM \"UserProfile\""));
+
+        await _host.RegisteredAsync(A, EmailA);
+        _host.Online = true;
+        _host.Store.Fails = true;
+        await start.RetryAsync();
+        Assert.Equal((StartStep.Saving, StartProblem.NotSaved), (start.State.Step, start.State.Problem));
+        Assert.NotNull(_host.Draft);
+        _host.Store.Fails = false;
+        await start.RetryAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["물", "왜"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task The_connection_lost_while_tapping_keeps_the_words_until_it_is_back()
+    {
+        await _host.RegisteredAsync(A, EmailA);
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        // Signed in first: the languages are asked, since registering only filled them in.
+        Assert.Equal((StartStep.Open, true), (start.State.Step, start.State.SignedIn));
+        await start.ShowAccountAsync();
+        Assert.Equal(StartStep.Open, start.State.Step);
+        await start.StartAsync();
+        await start.ToggleAsync("물");
+        _host.Online = false;
+        await start.FinishWordsAsync();
+        Assert.Equal((StartStep.Checking, StartProblem.Offline), (start.State.Step, start.State.Problem));
+        _host.Online = true;
+        await start.RetryAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["물"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task An_account_with_words_is_asked_once_keeps_its_profile_and_links_the_word_it_has()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        await _host.WordAsync(A, "mine", " 친구 ");
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "친구", "집");
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal((StartStep.Question, 2), (start.State.Step, start.State.Tapped.Count));
+        Assert.Equal([" 친구 "], await _host.TermsAsync(A));
+
+        await start.AnswerAsync(true);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal([" 친구 ", "집"], await _host.TermsAsync(A));
+        Assert.Contains("mine", await _host.RowsAsync(A, "SELECT \"VocabularyWordId\" FROM \"ResourceVocabularyMapping\""));
+        Assert.Equal(["Jamie|20|B2|-"], await _host.RowsAsync(A,
+            "SELECT \"Name\", \"PreferredSessionMinutes\", \"TargetCEFRLevel\", \"DisplayLanguage\" FROM \"UserProfile\""));
+        Assert.DoesNotContain("profile.update", string.Join(",", await _host.AllRowsAsync(A)));
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+    }
+
+    [Fact]
+    public async Task No_to_the_question_drops_the_words_for_good()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        await _host.WordAsync(A, "mine", "친구");
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "집");
+        await _host.SignInAsync(start, A, EmailA);
+        // Closed at the question: it is asked again.
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Question, start.State.Step);
+        await start.AnswerAsync(false);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Null(_host.Draft);
+        Assert.Equal(["친구"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task An_account_set_up_without_words_sees_the_words_and_keeps_what_it_chose()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Words, false), (start.State.Step, start.State.CanGoBack));
+        await start.ToggleAsync("물");
+        await start.FinishWordsAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["Jamie|Korean|20|B2"], await _host.RowsAsync(A,
+            "SELECT \"Name\", \"TargetLanguage\", \"PreferredSessionMinutes\", \"TargetCEFRLevel\" FROM \"UserProfile\""));
+    }
+
+    [Fact]
+    public async Task An_existing_learner_opens_Study_with_and_without_a_connection()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        await _host.WordAsync(A, "mine", "친구");
+        var rows = await _host.AllRowsAsync(A);
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+        _host.Online = false;
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+        Assert.Equal(rows, await _host.AllRowsAsync(A));
+    }
+
+    [Fact]
+    public async Task Words_registered_for_one_address_are_offered_to_another_account_before_it_gets_them()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물");
+        await start.RegisteringAsync(EmailA);
+        Assert.DoesNotContain("jamie", _host.Preferences.Get(StartDraft.StorageKey, ""), StringComparison.OrdinalIgnoreCase);
+
+        await _host.RegisteredAsync(B, "Robin");
+        start = await _host.OpenSignedInAsync(B, EmailB);
+        Assert.Equal(StartStep.Question, start.State.Step);
+        await start.AnswerAsync(false);
+        // B is new as well, and starts from the first screen with nothing of A's.
+        Assert.Equal((StartStep.Open, 0), (start.State.Step, start.State.Tapped.Count));
+        Assert.Empty(await _host.TermsAsync(B));
+    }
+
+    [Fact]
+    public async Task The_address_confirmed_later_gets_its_words_without_a_question()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물");
+        await start.RegisteringAsync(EmailA);
+        Assert.Equal(StartStep.Account, (await _host.OpenSignedOutAsync()).State.Step);
+        await _host.RegisteredAsync(A, "Jamie");
+        start = await _host.OpenSignedInAsync(A, " Jamie@Example.test ");
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["물"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task Skipping_gives_the_reviewed_starter_words_without_AI()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await start.StartAsync();
+        await start.ToggleAsync("물");
+        await start.SkipWordsAsync();
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["Starter words|starter,vocabulary|-|20"], await _host.RowsAsync(A,
+            """
+            SELECT r."Title", r."Tags", r."SourceKind", COUNT(*) FROM "LearningResource" r
+            JOIN "ResourceVocabularyMapping" m ON m."ResourceId" = r."Id" GROUP BY r."Id"
+            """));
+        Assert.Equal(0, _host.AiCalls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_language_without_a_list_skips_the_words_and_asks_the_AI(bool closeWhenItFails)
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await start.ChooseLearningAsync("German");
+        await start.StartAsync();
+        Assert.Equal(StartStep.Account, start.State.Step);
+        await start.BackAsync();
+        Assert.Equal(StartStep.Open, start.State.Step);
+        await start.StartAsync();
+        _host.AiWorks = false;
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal((StartStep.Saving, StartProblem.NoStarterWords), (start.State.Step, start.State.Problem));
+        // The account is set up already, and the start is not over.
+        Assert.Equal(["German|15|A1"], await _host.RowsAsync(A,
+            "SELECT \"TargetLanguage\", \"PreferredSessionMinutes\", \"TargetCEFRLevel\" FROM \"UserProfile\""));
+
+        _host.AiWorks = true;
+        if (closeWhenItFails)
+            start = await _host.OpenSignedInAsync(A, EmailA);
+        else
+            await start.RetryAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["drei", "eins", "zwei"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task Going_on_without_starter_words_ends_the_start()
+    {
+        _host.AiWorks = false;
+        var start = await _host.OpenSignedOutAsync();
+        await start.ChooseLearningAsync("German");
+        await start.StartAsync();
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        await start.ContinueWithoutWordsAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+        Assert.Equal(1, _host.AiCalls);
+    }
+
+    [Fact]
+    public async Task A_list_nobody_reviewed_skips_its_screen_and_the_explaining_language_sets_the_apps()
+    {
+        _host.ListsReviewed = false;
+        _host.DeviceLanguage = "ko-KR";
+        var start = await _host.OpenSignedOutAsync();
+        Assert.Equal(("English", "Korean"), (start.State.Learning, start.State.ExplainIn));
+        await start.ChooseLearningAsync("Korean");
+        Assert.Equal(("Korean", "English"), (start.State.Learning, start.State.ExplainIn));
+        await start.ChooseExplainInAsync("French");
+        await start.StartAsync();
+        Assert.Equal((StartStep.Account, null), (start.State.Step, start.State.Words));
+        await _host.RegisteredAsync(A, EmailA);
+        await _host.SignInAsync(start, A, EmailA);
+        // The pack is in English, so French gets its words from the AI; the app has no French.
+        Assert.Equal(1, _host.AiCalls);
+        Assert.Equal(["French|English"], await _host.RowsAsync(A, "SELECT \"NativeLanguage\", \"DisplayLanguage\" FROM \"UserProfile\""));
+    }
+}

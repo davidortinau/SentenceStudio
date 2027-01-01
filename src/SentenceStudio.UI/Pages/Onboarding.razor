@@ -179,7 +179,7 @@
                         <button class="btn btn-ss-primary btn-lg" @onclick="CreateStarterContent">
                             @Localize["Onboarding_CreateStarter"]
                         </button>
-                        <button class="btn btn-ss-secondary btn-lg" @onclick="FinishOnboarding">
+                        <button class="btn btn-ss-secondary btn-lg" @onclick="SkipStarterContent">
                             @Localize["Onboarding_SkipSetup"]
                         </button>
                     </div>
@@ -369,6 +369,22 @@
         {
             isCreatingContent = false;
         }
+    }
+
+    // Without the save the account would look as if nobody had set it up, and come back here.
+    private async Task SkipStarterContent()
+    {
+        try
+        {
+            await SaveProfile();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to save the onboarding profile");
+            Toast.ShowError(Localize["Onboarding_StarterContentFailed"]);
+            return;
+        }
+        await FinishOnboarding();
     }
 
     private async Task SaveProfile()

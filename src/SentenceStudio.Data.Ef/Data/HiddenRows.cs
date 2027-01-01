@@ -144,6 +144,42 @@ public static class HiddenRows
         return pair;
     }
 
+    /// <summary>The owner's hidden words of a language, by the word's own language: a hidden word is in no resource.</summary>
+    public static async Task<List<(string Id, string? Term, string? Meaning)>> HiddenWordsInAsync(ApplicationDbContext db,
+        string owner, string language, CancellationToken ct)
+    {
+        RequireSupported(db);
+        var key = language.Trim().ToLowerInvariant();
+        var words = await db.VocabularyWords.IgnoreQueryFilters([Filter]).AsNoTracking()
+            .Where(word => word.UserProfileId == owner && word.Language != null && word.Language.Trim().ToLower() == key
+                && db.Set<SyncHiddenRow>().Any(h => h.TableName == WordTable && h.RowId == word.Id && h.OwnerId == owner))
+            .Select(word => new { word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm }).ToListAsync(ct);
+        return words.Select(word => (word.Id, word.TargetLanguageTerm, (string?)word.NativeLanguageTerm)).ToList();
+    }
+
+    /// <summary>
+    /// The owner's hidden word is theirs again, with its answers and progress, in the caller's transaction. It
+    /// counts as changed at <paramref name="at"/>, so a delete made before that on another device does not
+    /// hide it again. Its links and minimal pairs stay gone. PostgreSQL only.
+    /// </summary>
+    public static async Task ShowWordAgainAsync(ApplicationDbContext db, string owner, string wordId, DateTime at, CancellationToken ct)
+    {
+        RequireSupported(db);
+        await db.Database.ExecuteSqlAsync(
+            $"""DELETE FROM "SyncHiddenRow" WHERE "TableName" = {WordTable} AND "RowId" = {wordId} AND "OwnerId" = {owner}""", ct);
+        await db.VocabularyWords.Where(word => word.Id == wordId && word.UserProfileId == owner)
+            .ExecuteUpdateAsync(set => set.SetProperty(word => word.UpdatedAt, Utc(at)), ct);
+        // As when it was hidden: a row's time written to itself tells the devices to fetch it.
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "VocabularyProgress" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserId" = {owner}""", ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "ExampleSentence" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "DailyReviewWord" SET "UpdatedAt" = "UpdatedAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
+        await db.Database.ExecuteSqlAsync(
+            $"""UPDATE "DailyReviewAnswer" SET "AnsweredAt" = "AnsweredAt" WHERE "VocabularyWordId" = {wordId} AND "UserProfileId" = {owner}""", ct);
+    }
+
     private static DateTime Utc(DateTime at) => at.Kind switch
     {
         DateTimeKind.Utc => at,

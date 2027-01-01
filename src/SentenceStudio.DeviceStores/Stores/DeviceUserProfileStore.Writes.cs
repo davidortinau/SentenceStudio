@@ -176,7 +176,7 @@ public sealed partial class DeviceUserProfileStore
         }
     }
 
-    private static Task<UserProfile?> ReadProfileAsync(
+    internal static Task<UserProfile?> ReadProfileAsync(
         SqliteConnection connection, SqliteTransaction transaction, string owner, CancellationToken cancellationToken) =>
         connection.FirstOrDefaultAsync(transaction, "SELECT * FROM \"UserProfile\" WHERE \"Id\" = @id",
             DeviceRows.ReadUserProfile, cancellationToken, ("@id", owner));
@@ -199,7 +199,7 @@ public sealed partial class DeviceUserProfileStore
     /// the value held before. False, nothing written, when every value is already stored. The
     /// column names are the fixed list above, never learner text.
     /// </summary>
-    private static async Task<bool> UpdateProfileFieldsAsync(
+    internal static async Task<bool> UpdateProfileFieldsAsync(
         SqliteConnection connection, SqliteTransaction transaction, UserProfile profile, DateTime at,
         IReadOnlyList<(string Column, object? Value)> edits, CancellationToken cancellationToken)
     {

@@ -25,7 +25,8 @@ public sealed partial class NativeAuthPresenter(
     INativeOnboardingNames? onboardingNames = null,
     Adapters.NativeServerReachability? reachability = null,
     DeviceStudySettings? studySettings = null,
-    SentenceStudio.Data.Stores.IUserProfileWriteStore? profileWrites = null)
+    SentenceStudio.Data.Stores.IUserProfileWriteStore? profileWrites = null,
+    SentenceStudio.Services.Starting.IStartStore? start = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _trustedOwnerId;
@@ -51,6 +52,11 @@ public sealed partial class NativeAuthPresenter(
             ? new(NativePhase.Blocked, NativeDestination.SignIn,
                 ErrorKey: NativeText.InvalidCredentials)
             : _state;
+
+    /// <summary>
+    /// Whether the last sign-in brought the whole account: pass it to <see cref="SentenceStudio.Services.Starting.StartPresenter.EnterAsync"/>.
+    /// </summary>
+    public bool AccountConfirmed { get; private set; }
 
     public event Action<NativeAuthState>? StateChanged;
 
@@ -299,6 +305,7 @@ public sealed partial class NativeAuthPresenter(
         if (!HasAuthenticatedOwner(owner) || _transition is not { } transition)
             return RefuseChangedOwner();
 
+        AccountConfirmed = false;
         NativeSyncOutcome outcome;
         var syncRevision = pendingWrites.Revision(owner);
         NativeDestination? destination = null;
@@ -358,6 +365,10 @@ public sealed partial class NativeAuthPresenter(
                 }
                 else
                 {
+                    // Registering gives every profile languages, so an account confirmed later only looks set up.
+                    if (outcome == NativeSyncOutcome.Confirmed && start is not null
+                        && await start.LookAsync(owner, [], cancellationToken) is { IsUntouched: true })
+                        SetOnboardingPending(owner, true);
                     destination = route.Path == "/onboarding"
                         || IsOnboardingPending(owner)
                         ? NativeDestination.Onboarding
@@ -396,6 +407,7 @@ public sealed partial class NativeAuthPresenter(
             || preferences.Get(
                 ActiveProfile.PreferenceKey, string.Empty) != owner)
             return RefuseChangedOwner();
+        AccountConfirmed = outcome == NativeSyncOutcome.Confirmed;
         if (outcome == NativeSyncOutcome.Confirmed)
             pendingWrites.MarkConfirmedIfUnchanged(owner, syncRevision);
         // The quiz and speech preferences belong to the device: from here they hold this

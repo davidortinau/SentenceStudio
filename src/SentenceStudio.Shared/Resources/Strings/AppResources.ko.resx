@@ -9576,4 +9576,166 @@
   <data name="Mountain_QuietNothingNew" xml:space="preserve">
     <value>새 단어 없음.</value>
   </data>
+  <data name="Start_Headline" xml:space="preserve">
+    <value>드라마도 공부예요.</value>
+  </data>
+  <data name="Start_Tagline" xml:space="preserve">
+    <value>배운 모든 것이 여기에 쌓여요.</value>
+  </data>
+  <data name="Start_FirstQuestions" xml:space="preserve">
+    <value>먼저 두 가지만 알려 주세요</value>
+  </data>
+  <data name="Start_Learning" xml:space="preserve">
+    <value>배우는 언어</value>
+  </data>
+  <data name="Start_ExplainIn" xml:space="preserve">
+    <value>설명해 줄 언어</value>
+  </data>
+  <data name="Start_StartMountain" xml:space="preserve">
+    <value>나의 산 시작하기</value>
+  </data>
+  <data name="Start_SignInOrCreate" xml:space="preserve">
+    <value>로그인 또는 계정 만들기</value>
+  </data>
+  <data name="Start_TapTitle" xml:space="preserve">
+    <value>만나 본 단어를 누르세요</value>
+  </data>
+  <data name="Start_TapHint" xml:space="preserve">
+    <value>보거나 들어 봤으면 충분해요. 뜻을 몰라도 괜찮아요.</value>
+  </data>
+  <data name="Start_MetInDramas" xml:space="preserve">
+    <value>드라마에서 만나 봤을 단어</value>
+  </data>
+  <data name="Start_MetInClass" xml:space="preserve">
+    <value>수업에서 만나 봤을 단어</value>
+  </data>
+  <data name="Start_MetInApp" xml:space="preserve">
+    <value>앱에서 만나 봤을 단어</value>
+  </data>
+  <data name="Start_MetInMusic" xml:space="preserve">
+    <value>음악에서 만나 봤을 단어</value>
+  </data>
+  <data name="Start_WordCount" xml:space="preserve">
+    <value>단어 {0}개</value>
+  </data>
+  <data name="Start_WordCountOne" xml:space="preserve">
+    <value>단어 1개</value>
+  </data>
+  <data name="Start_WordSpoken" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Start_Enough" xml:space="preserve">
+    <value>이 정도면 됐어요</value>
+  </data>
+  <data name="Start_Skip" xml:space="preserve">
+    <value>건너뛰기</value>
+  </data>
+  <data name="Start_KeepTitle" xml:space="preserve">
+    <value>단어 {0}개를 간직하세요</value>
+  </data>
+  <data name="Start_KeepTitleOne" xml:space="preserve">
+    <value>단어를 간직하세요</value>
+  </data>
+  <data name="Start_KeepTitleNone" xml:space="preserve">
+    <value>나의 산을 간직하세요</value>
+  </data>
+  <data name="Start_KeepBody" xml:space="preserve">
+    <value>계정이 있으면 나의 산이 모든 기기에 저장되고 모든 연습을 할 수 있어요.</value>
+  </data>
+  <data name="Start_UseEmail" xml:space="preserve">
+    <value>이메일로 계속하기</value>
+  </data>
+  <data name="Start_WordsWait" xml:space="preserve">
+    <value>아직 준비가 안 됐나요? 준비될 때까지 단어는 이 기기에서 기다려요.</value>
+  </data>
+  <data name="Start_Checking" xml:space="preserve">
+    <value>계정을 확인하고 있어요</value>
+  </data>
+  <data name="Start_Saving" xml:space="preserve">
+    <value>나의 산을 만들고 있어요</value>
+  </data>
+  <data name="Start_AddQuestion" xml:space="preserve">
+    <value>이 단어 {0}개를 나의 산에 더할까요?</value>
+  </data>
+  <data name="Start_AddQuestionOne" xml:space="preserve">
+    <value>이 단어를 나의 산에 더할까요?</value>
+  </data>
+  <data name="Start_AddYes" xml:space="preserve">
+    <value>더하기</value>
+  </data>
+  <data name="Start_AddYesOne" xml:space="preserve">
+    <value>더하기</value>
+  </data>
+  <data name="Start_AddNo" xml:space="preserve">
+    <value>아니요</value>
+  </data>
+  <data name="Start_Offline" xml:space="preserve">
+    <value>오프라인이에요. 단어는 보관되어 있고, 연결되면 계속할 수 있어요.</value>
+  </data>
+  <data name="Start_NotSaved" xml:space="preserve">
+    <value>아직 저장되지 않았어요. 단어는 보관되어 있으니 다시 시도하세요.</value>
+  </data>
+  <data name="Start_NoStarterWords" xml:space="preserve">
+    <value>첫 단어를 만들지 못했어요. 다시 시도하거나, 계속한 뒤 나중에 단어를 더하세요.</value>
+  </data>
+  <data name="Start_Retry" xml:space="preserve">
+    <value>다시 시도</value>
+  </data>
+  <data name="Start_Continue" xml:space="preserve">
+    <value>계속</value>
+  </data>
+  <data name="Start_WordsFromDramas" xml:space="preserve">
+    <value>드라마에서 만난 단어</value>
+  </data>
+  <data name="Start_WordsFromClass" xml:space="preserve">
+    <value>수업에서 만난 단어</value>
+  </data>
+  <data name="Start_WordsFromApp" xml:space="preserve">
+    <value>앱에서 만난 단어</value>
+  </data>
+  <data name="Start_WordsFromMusic" xml:space="preserve">
+    <value>음악에서 만난 단어</value>
+  </data>
+  <data name="Start_StarterTitle" xml:space="preserve">
+    <value>첫 단어</value>
+  </data>
+  <data name="Start_StarterDescription" xml:space="preserve">
+    <value>시작을 위해 준비한 단어</value>
+  </data>
+  <data name="Start_SkillTitle" xml:space="preserve">
+    <value>일상 {0}</value>
+  </data>
+  <data name="Intro_StudyTitle" xml:space="preserve">
+    <value>여기는 학습이에요</value>
+  </data>
+  <data name="Intro_StudyBody" xml:space="preserve">
+    <value>가이드 학습은 대신 골라 주고, 자율 학습은 직접 골라요. 번호가 오늘의 계획이고, 나머지도 언제든 할 수 있어요. 각 탭은 처음 열 때 설명이 나와요.</value>
+  </data>
+  <data name="Intro_LibraryTitle" xml:space="preserve">
+    <value>나의 첫 단어 {0}개</value>
+  </data>
+  <data name="Intro_LibraryTitleOne" xml:space="preserve">
+    <value>나의 첫 단어</value>
+  </data>
+  <data name="Intro_LibraryBody" xml:space="preserve">
+    <value>점 하나가 누른 단어 하나예요. 만난 곳별로 모여 있어요. 눌러서 연습해 보세요. 빠른 추가로 더 넣을 수 있어요.</value>
+  </data>
+  <data name="Intro_LibraryBodyStarter" xml:space="preserve">
+    <value>점 하나가 단어 하나예요. 온 곳별로 모여 있어요. 눌러서 연습해 보세요. 빠른 추가로 더 넣을 수 있어요.</value>
+  </data>
+  <data name="Intro_SettingsTitle" xml:space="preserve">
+    <value>두 가지는 저희가 정했어요</value>
+  </data>
+  <data name="Intro_SettingsBody" xml:space="preserve">
+    <value>하루 {0}분, 레벨 {1}. 둘 다 언어에서 언제든 바꿀 수 있어요.</value>
+  </data>
+  <data name="Intro_SamTitle" xml:space="preserve">
+    <value>Sam은 지금 무엇을 공부하는지 알아요</value>
+  </data>
+  <data name="Intro_SamBody" xml:space="preserve">
+    <value>질문하거나 바꿔 달라고 해 보세요. 동의하기 전에는 아무것도 바뀌지 않아요.</value>
+  </data>
+  <data name="Intro_GotIt" xml:space="preserve">
+    <value>알겠어요</value>
+  </data>
 </root>

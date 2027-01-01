@@ -1,0 +1,207 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Api.Tests.AppOperations;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Data;
+using SentenceStudio.DeviceData;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Starting;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.Sync.Simulation.Tests;
+
+/// <summary>
+/// The start saved on a device and on the web (docs/moeum.md, "Milestone 7"): one set of rows for one learner and
+/// draft, whoever saves it and however often, and a word the learner has is linked.
+/// </summary>
+public sealed class StartSyncTests(SyncSimulationTests.Server server) : IClassFixture<SyncSimulationTests.Server>
+{
+    private static readonly StartWordList List = StartWords.For("Korean", "English", showUnreviewed: true)!;
+
+    private static StartDraft Draft(params string[] tapped) =>
+        StartDraft.New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, Tapped = tapped };
+
+    private static StartSave Save(string owner, StartDraft draft) => new(owner, null, "Korean",
+        new StartProfile("English", "Korean", StartDefaults.Level, new StartNewProfile("Jamie", "English", StartDefaults.SessionMinutes)),
+        StartContent.Skill(owner, draft, key => key, DateTime.UtcNow),
+        StartContent.FromTapped(owner, draft, List, key => key, DateTime.UtcNow), Finished: true);
+
+    private async Task OnTheWebAsync(StartSave save)
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(server.Harness.ConnectionString)
+            .ConfigureWarnings(ApplicationOperationPostgresHarness.IgnoreKnownLegacyTimestampDrift));
+        await using var provider = services.BuildServiceProvider();
+        await new StartRepository(provider, NullLogger<StartRepository>.Instance).SaveAsync(save);
+    }
+
+    private async Task<string> NewAccountAsync()
+    {
+        var owner = Guid.NewGuid().ToString();
+        await using var db = server.Harness.NewContext();
+        db.UserProfiles.Add(new UserProfile { Id = owner, Name = "j@example.test", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return owner;
+    }
+
+    /// <summary>The start's rows on the server; the smart lists and their links are the server's own.</summary>
+    private async Task<string> ServerRowsAsync(string owner)
+    {
+        await using var db = server.Harness.NewContext();
+        var words = await db.VocabularyWords.AsNoTracking().Where(row => row.UserProfileId == owner).OrderBy(row => row.Id)
+            .Select(row => row.Id + row.TargetLanguageTerm).ToListAsync();
+        var resources = await db.LearningResources.AsNoTracking().Where(row => row.UserProfileId == owner && !row.IsSmartResource)
+            .OrderBy(row => row.Id).Select(row => row.Id + row.SourceKind).ToListAsync();
+        var links = await db.ResourceVocabularyMappings.AsNoTracking()
+            .Where(row => row.Resource.UserProfileId == owner && !row.Resource.IsSmartResource).OrderBy(row => row.Id)
+            .Select(row => row.Id).ToListAsync();
+        var skills = await db.SkillProfiles.AsNoTracking().Where(row => row.UserProfileId == owner).Select(row => row.Id).ToListAsync();
+        var settings = await db.LearnerSettings.AsNoTracking().Where(row => row.UserProfileId == owner).OrderBy(row => row.Name)
+            .Select(row => row.Id + row.Value).ToListAsync();
+        var profile = await db.UserProfiles.AsNoTracking().SingleAsync(row => row.Id == owner);
+        return string.Join("\n", [.. words, .. resources, .. links, .. skills, .. settings,
+            $"{profile.Name} {profile.PreferredSessionMinutes} {profile.TargetCEFRLevel} {profile.DisplayLanguage}"]);
+    }
+
+    private static async Task<string> DeviceRowsAsync(SimulatedDevice device)
+    {
+        var rows = new List<string>();
+        rows.AddRange(await device.QueryAsync("SELECT \"Id\" || \"TargetLanguageTerm\" FROM \"VocabularyWord\" ORDER BY \"Id\"", r => r.GetString(0)));
+        rows.AddRange(await device.QueryAsync("SELECT \"Id\" || \"SourceKind\" FROM \"LearningResource\" WHERE \"IsSmartResource\" = 0 ORDER BY \"Id\"", r => r.GetString(0)));
+        rows.AddRange(await device.QueryAsync(
+            """
+            SELECT m."Id" FROM "ResourceVocabularyMapping" m JOIN "LearningResource" r ON r."Id" = m."ResourceId"
+            WHERE r."IsSmartResource" = 0 ORDER BY m."Id"
+            """, r => r.GetString(0)));
+        rows.AddRange(await device.QueryAsync("SELECT \"Id\" FROM \"SkillProfile\"", r => r.GetString(0)));
+        rows.AddRange(await device.QueryAsync("SELECT \"Id\" || \"Value\" FROM \"LearnerSetting\" ORDER BY \"Name\"", r => r.GetString(0)));
+        rows.AddRange(await device.QueryAsync(
+            "SELECT \"Name\" || ' ' || \"PreferredSessionMinutes\" || ' ' || \"TargetCEFRLevel\" || ' ' || \"DisplayLanguage\" FROM \"UserProfile\"", r => r.GetString(0)));
+        return string.Join("\n", rows);
+    }
+
+    [SimulationTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saved_on_a_device_and_on_the_web_it_is_one_set_of_rows_everywhere(bool deviceFirst)
+    {
+        var (owner, other) = (await NewAccountAsync(), await NewAccountAsync());
+        var draft = Draft("물", "왜", "학교", "노래");
+        using var phone = server.Device("phone", owner, Folder());
+        await phone.SyncAsync();
+
+        if (!deviceFirst)
+            await OnTheWebAsync(Save(owner, draft));
+        await phone.Start.SaveAsync(Save(owner, draft));
+        await phone.Start.SaveAsync(Save(owner, draft));
+        // The answer is lost, so the same changes are sent twice.
+        await phone.SyncAsync(loseTheAnswer: true);
+        await phone.SyncAsync();
+        var rows = await ServerRowsAsync(owner);
+        await Task.WhenAll(OnTheWebAsync(Save(owner, draft)), OnTheWebAsync(Save(owner, draft)));
+        await OnTheWebAsync(Save(other, draft));
+        await phone.SyncAsync();
+
+        Assert.Equal(rows, await ServerRowsAsync(owner));
+        Assert.Equal(rows, await DeviceRowsAsync(phone));
+        Assert.Equal(4 + 4 + 4 + 1 + 2 + 1, rows.Split('\n').Length);
+        Assert.EndsWith("Jamie 15 A1 English", rows);
+        Assert.Empty(rows.Split('\n').SkipLast(1).Intersect((await ServerRowsAsync(other)).Split('\n')));
+        // Installed again: what comes down is the same.
+        using var tablet = server.Device("tablet", owner, Folder());
+        await tablet.SyncAsync();
+        Assert.Equal(rows, await DeviceRowsAsync(tablet));
+    }
+
+    [SimulationTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task A_word_the_learner_has_or_once_deleted_is_linked_with_its_history(bool onDevice, bool deleted)
+    {
+        var owner = await NewAccountAsync();
+        var mine = Guid.NewGuid().ToString();
+        using var phone = server.Device("phone", owner, Folder());
+        if (onDevice && !deleted)
+            // Added on the web after this device last synced.
+            await phone.SyncAsync();
+        await using (var db = server.Harness.NewContext())
+        {
+            db.VocabularyWords.Add(new VocabularyWord { Id = mine, UserProfileId = owner, TargetLanguageTerm = "물 ", NativeLanguageTerm = "water",
+                Language = "korean", LexicalUnitType = LexicalUnitType.Word, CreatedAt = DateTime.UtcNow.AddDays(-2), UpdatedAt = DateTime.UtcNow.AddDays(-2) });
+            db.VocabularyProgresses.Add(new VocabularyProgress { UserId = owner, VocabularyWordId = mine, TotalAttempts = 4, MasteryScore = 0.5f });
+            await db.SaveChangesAsync();
+            if (deleted)
+                await HiddenRows.HideWordAsync(db, owner, mine, DateTime.UtcNow.AddDays(-1), default);
+        }
+
+        var draft = Draft("물", "커피");
+        if (onDevice)
+        {
+            if (deleted)
+                await phone.SyncAsync();
+            await phone.Start.SaveAsync(Save(owner, draft));
+            // Practised before the sync, on the device's own copy.
+            await phone.Progress.RecordAttemptAsync(new VocabularyAttempt { UserId = owner, VocabularyWordId = SyncIds.StartWord(owner, draft.Id, "물"),
+                Activity = "VocabularyQuiz", InputMode = "Text", WasCorrect = true, DifficultyWeight = 1f });
+        }
+        else
+            await OnTheWebAsync(Save(owner, draft));
+        for (var i = 0; i < 3; i++)
+            await phone.SyncAsync();
+
+        await using (var db = server.Harness.NewContext())
+        {
+            var words = await db.VocabularyWords.AsNoTracking().Where(word => word.UserProfileId == owner).ToListAsync();
+            Assert.Equal(2, words.Count);
+            Assert.Contains(words, word => word.Id == mine);
+            Assert.Equal(onDevice ? 5 : 4, (await db.VocabularyProgresses.AsNoTracking().SingleAsync(row => row.VocabularyWordId == mine)).TotalAttempts);
+            Assert.True(await db.ResourceVocabularyMappings.AnyAsync(link => link.VocabularyWordId == mine
+                && link.ResourceId == SyncIds.StartResource(owner, draft.Id, WordSources.App)));
+        }
+        Assert.Equal(await ServerRowsAsync(owner), await DeviceRowsAsync(phone));
+        Assert.Equal(0, await phone.PendingAsync());
+    }
+
+    [SimulationFact]
+    public async Task An_introduction_answered_on_one_device_is_not_shown_on_another_and_an_unknown_setting_disturbs_nobody()
+    {
+        var owner = await NewAccountAsync();
+        await using (var db = server.Harness.NewContext())
+            await db.UserProfiles.Where(row => row.Id == owner)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.CreatedAt, TabIntroductions.ForAccountsFrom.AddDays(1)));
+        using var phone = server.Device("phone", owner, Folder());
+        using var tablet = server.Device("tablet", owner, Folder());
+        await phone.SyncAsync();
+        await phone.Start.SaveAsync(Save(owner, Draft("물")));
+        await phone.SyncAsync();
+        await tablet.SyncAsync();
+        foreach (var device in new[] { phone, tablet })
+            Assert.Equal(Enum.GetValues<IntroducedTab>(), (await TabIntroductions.OpenAsync(device.Profiles, owner)).Order());
+
+        Assert.True(await TabIntroductions.GotItAsync(phone.Profiles, owner, IntroducedTab.Study));
+        Assert.True(await TabIntroductions.GotItAsync(tablet.Profiles, owner, IntroducedTab.Sam));
+        // A newer app's setting, which neither this server nor these apps know: kept, and read by nobody.
+        await phone.WriteAsync((connection, transaction) => SentenceStudio.DeviceData.Sync.DeviceOutbox.EnqueueRowAsync(connection, transaction, owner,
+            "LearnerSetting", SyncIds.LearnerSetting(owner, "", "intro.later"),
+            [("UserProfileId", owner), ("Language", ""), ("Name", "intro.later"), ("Value", "x"), ("UpdatedAt", DateTime.UtcNow)], DateTime.UtcNow, default));
+        for (var i = 0; i < 2; i++)
+        {
+            await phone.SyncAsync();
+            await tablet.SyncAsync();
+        }
+
+        foreach (var device in new[] { phone, tablet })
+            Assert.Equal([IntroducedTab.Library, IntroducedTab.Settings], (await TabIntroductions.OpenAsync(device.Profiles, owner)).Order());
+        Assert.Equal(0, await phone.PendingAsync());
+        Assert.Single(await tablet.QueryAsync("SELECT \"Id\" FROM \"LearnerSetting\" WHERE \"Name\" = 'intro.later'", r => r.GetString(0)));
+
+        // Settings' card ends when what was guessed is changed.
+        Assert.True(await tablet.Profiles.SavePreferredSessionMinutesAsync(owner, 30));
+        Assert.Equal([IntroducedTab.Library], await TabIntroductions.OpenAsync(tablet.Profiles, owner));
+    }
+
+    private static string Folder() => Path.Combine(Path.GetTempPath(), "ss-sync-simulation", $"start-{Guid.NewGuid():N}");
+}

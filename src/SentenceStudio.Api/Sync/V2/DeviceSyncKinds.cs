@@ -6,6 +6,7 @@ using SentenceStudio.Contracts.Sync;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Numbers;
+using SentenceStudio.Services.Starting;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Api.Sync.V2;
@@ -250,9 +251,11 @@ public static partial class DeviceSyncEndpoints
     }
 
     /// <summary>A new resource, the words made with it and the learner's words linked to it.</summary>
-    private static async Task<Refusal?> CreateResourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string owner, SyncResourceCreate create, DateTime at, CancellationToken cancellationToken)
+    private static async Task<Refusal?> CreateResourceAsync(ApplicationDbContext db, string owner, SyncResourceCreate create,
+        DateTime at, CancellationToken cancellationToken)
     {
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
         if (string.IsNullOrWhiteSpace(create.Id) || create.Fields.ValueKind != JsonValueKind.Object)
             return new Refusal("A new resource needs its ID and its fields.");
         var (exists, resourceOwner, _) = await LockRowAsync(connection, transaction, "LearningResource",
@@ -263,15 +266,59 @@ public static partial class DeviceSyncEndpoints
                 create.Id, WithKnownSource(create.Fields), ResourceServerColumns, at, cancellationToken,
                 [("IsSmartResource", false)]) is { } refused)
             return refused;
+        var kept = 0;
         foreach (var word in create.Words ?? [])
         {
+            if (SyncIds.IsStartWord(word.Id)
+                && await OwnWordForStartAsync(db, connection, transaction, owner, word, at, cancellationToken) is { } own)
+            {
+                if (await LinkAsync(connection, transaction, owner, create.Id, [own], at, cancellationToken) is { KeepWrites: false } notLinked)
+                    return notLinked;
+                kept++;
+                continue;
+            }
             if (await CreateWordAsync(connection, transaction, owner, word, create.Id, at, cancellationToken)
                 is { } wordRefused)
                 return wordRefused;
         }
-        return create.LinkWordIds is { Count: > 0 } links
+        var refusedLinks = create.LinkWordIds is { Count: > 0 } links
             ? await LinkAsync(connection, transaction, owner, create.Id, links, at, cancellationToken)
             : null;
+        return refusedLinks ?? (kept == 0 ? null
+            : new Refusal($"The learner already has {kept} of the words; theirs are linked.", KeepWrites: true));
+    }
+
+    /// <summary>
+    /// The learner's own word that a word from the start (<see cref="SyncIds.StartWord"/>) would repeat, a deleted one
+    /// included, which comes back with its history: the device could not know of it. Answers the device
+    /// made on its copy go to this word, as after a merge.
+    /// </summary>
+    private static async Task<string?> OwnWordForStartAsync(ApplicationDbContext db, NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string owner, SyncVocabularyCreate word, DateTime at, CancellationToken cancellationToken)
+    {
+        string? Field(string name) => word.Fields.ValueKind == JsonValueKind.Object && word.Fields.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (Field("TargetLanguageTerm") is not { Length: > 0 } term || Field("Language") is not { Length: > 0 } language
+            || (await LockRowAsync(connection, transaction, "VocabularyWord", "UserProfileId", word.Id, cancellationToken)).Exists)
+            return null;
+        var made = new VocabularyWord { TargetLanguageTerm = term, NativeLanguageTerm = Field("NativeLanguageTerm") ?? string.Empty };
+        var own = await db.VocabularyWords.AsNoTracking().OwnedBy(owner).InLanguage(language)
+            .Select(row => new { row.Id, row.TargetLanguageTerm, row.NativeLanguageTerm }).ToListAsync(cancellationToken);
+        var found = StartContent.SameWord(made, own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
+        if (found is null)
+        {
+            found = StartContent.SameWord(made, await HiddenRows.HiddenWordsInAsync(db, owner, language, cancellationToken));
+            if (found is null)
+                return null;
+            await HiddenRows.ShowWordAgainAsync(db, owner, found, at, cancellationToken);
+        }
+        await ExecuteAsync(connection, transaction,
+            """
+            INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt") VALUES (@made, @own, @owner, @at)
+            ON CONFLICT ("MergedId") DO UPDATE SET "KeeperId" = excluded."KeeperId" WHERE "SyncWordMerge"."OwnerId" = excluded."OwnerId"
+            """, cancellationToken, ("made", word.Id), ("own", found), ("owner", owner),
+            ("at", TimeParameter("at", "timestamp with time zone", at)));
+        return found;
     }
 
     /// <summary>

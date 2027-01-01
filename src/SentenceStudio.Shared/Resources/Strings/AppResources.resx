@@ -10009,4 +10009,166 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_QuietNothingNew" xml:space="preserve">
     <value>No new words.</value>
   </data>
+  <data name="Start_Headline" xml:space="preserve">
+    <value>The drama counts.</value>
+  </data>
+  <data name="Start_Tagline" xml:space="preserve">
+    <value>Everything you learn from adds up here.</value>
+  </data>
+  <data name="Start_FirstQuestions" xml:space="preserve">
+    <value>First, two quick answers</value>
+  </data>
+  <data name="Start_Learning" xml:space="preserve">
+    <value>I’m learning</value>
+  </data>
+  <data name="Start_ExplainIn" xml:space="preserve">
+    <value>Explain things in</value>
+  </data>
+  <data name="Start_StartMountain" xml:space="preserve">
+    <value>Start my mountain</value>
+  </data>
+  <data name="Start_SignInOrCreate" xml:space="preserve">
+    <value>Sign in or create an account</value>
+  </data>
+  <data name="Start_TapTitle" xml:space="preserve">
+    <value>Tap the words you’ve met</value>
+  </data>
+  <data name="Start_TapHint" xml:space="preserve">
+    <value>Seen or heard is enough. You don’t have to know them.</value>
+  </data>
+  <data name="Start_MetInDramas" xml:space="preserve">
+    <value>You may have met these in dramas</value>
+  </data>
+  <data name="Start_MetInClass" xml:space="preserve">
+    <value>You may have met these in class</value>
+  </data>
+  <data name="Start_MetInApp" xml:space="preserve">
+    <value>You may have met these in an app</value>
+  </data>
+  <data name="Start_MetInMusic" xml:space="preserve">
+    <value>You may have met these in music</value>
+  </data>
+  <data name="Start_WordCount" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Start_WordCountOne" xml:space="preserve">
+    <value>1 word</value>
+  </data>
+  <data name="Start_WordSpoken" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Start_Enough" xml:space="preserve">
+    <value>That’s enough</value>
+  </data>
+  <data name="Start_Skip" xml:space="preserve">
+    <value>Skip this</value>
+  </data>
+  <data name="Start_KeepTitle" xml:space="preserve">
+    <value>Keep your {0} words</value>
+  </data>
+  <data name="Start_KeepTitleOne" xml:space="preserve">
+    <value>Keep your word</value>
+  </data>
+  <data name="Start_KeepTitleNone" xml:space="preserve">
+    <value>Keep your mountain</value>
+  </data>
+  <data name="Start_KeepBody" xml:space="preserve">
+    <value>An account saves your mountain on all your devices and turns on everything you practice with.</value>
+  </data>
+  <data name="Start_UseEmail" xml:space="preserve">
+    <value>Use my email</value>
+  </data>
+  <data name="Start_WordsWait" xml:space="preserve">
+    <value>Not ready? Your words wait on this device until you are.</value>
+  </data>
+  <data name="Start_Checking" xml:space="preserve">
+    <value>Reading your account</value>
+  </data>
+  <data name="Start_Saving" xml:space="preserve">
+    <value>Starting your mountain</value>
+  </data>
+  <data name="Start_AddQuestion" xml:space="preserve">
+    <value>Add these {0} words to your mountain?</value>
+  </data>
+  <data name="Start_AddQuestionOne" xml:space="preserve">
+    <value>Add this word to your mountain?</value>
+  </data>
+  <data name="Start_AddYes" xml:space="preserve">
+    <value>Add them</value>
+  </data>
+  <data name="Start_AddYesOne" xml:space="preserve">
+    <value>Add it</value>
+  </data>
+  <data name="Start_AddNo" xml:space="preserve">
+    <value>No, thanks</value>
+  </data>
+  <data name="Start_Offline" xml:space="preserve">
+    <value>You’re offline. Your words are kept, and this continues when there is a connection.</value>
+  </data>
+  <data name="Start_NotSaved" xml:space="preserve">
+    <value>Nothing was saved yet. Your words are kept, so try again.</value>
+  </data>
+  <data name="Start_NoStarterWords" xml:space="preserve">
+    <value>Your first words could not be made. Try again, or go on and add words later.</value>
+  </data>
+  <data name="Start_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Start_Continue" xml:space="preserve">
+    <value>Go on</value>
+  </data>
+  <data name="Start_WordsFromDramas" xml:space="preserve">
+    <value>Words from dramas</value>
+  </data>
+  <data name="Start_WordsFromClass" xml:space="preserve">
+    <value>Words from class</value>
+  </data>
+  <data name="Start_WordsFromApp" xml:space="preserve">
+    <value>Words from an app</value>
+  </data>
+  <data name="Start_WordsFromMusic" xml:space="preserve">
+    <value>Words from music</value>
+  </data>
+  <data name="Start_StarterTitle" xml:space="preserve">
+    <value>Starter words</value>
+  </data>
+  <data name="Start_StarterDescription" xml:space="preserve">
+    <value>Made for you to start with</value>
+  </data>
+  <data name="Start_SkillTitle" xml:space="preserve">
+    <value>Everyday {0}</value>
+  </data>
+  <data name="Intro_StudyTitle" xml:space="preserve">
+    <value>This is Study</value>
+  </data>
+  <data name="Intro_StudyBody" xml:space="preserve">
+    <value>Guided picks for you, Self study is your choice. The numbers are today’s plan, and the rest is open too. Each tab explains itself when you open it.</value>
+  </data>
+  <data name="Intro_LibraryTitle" xml:space="preserve">
+    <value>Your first {0} words</value>
+  </data>
+  <data name="Intro_LibraryTitleOne" xml:space="preserve">
+    <value>Your first word</value>
+  </data>
+  <data name="Intro_LibraryBody" xml:space="preserve">
+    <value>Each dot is a word you tapped, grouped by where you met it. Tap one to try it. Quick add brings in more.</value>
+  </data>
+  <data name="Intro_LibraryBodyStarter" xml:space="preserve">
+    <value>Each dot is one of your words, grouped by where it came from. Tap one to try it. Quick add brings in more.</value>
+  </data>
+  <data name="Intro_SettingsTitle" xml:space="preserve">
+    <value>We guessed two things</value>
+  </data>
+  <data name="Intro_SettingsBody" xml:space="preserve">
+    <value>{0} minutes a day, and level {1}. They’re both in Languages, whenever you want to change them.</value>
+  </data>
+  <data name="Intro_SamTitle" xml:space="preserve">
+    <value>Sam can see what you’re studying</value>
+  </data>
+  <data name="Intro_SamBody" xml:space="preserve">
+    <value>Ask a question, or ask for a change. Nothing changes until you say yes.</value>
+  </data>
+  <data name="Intro_GotIt" xml:space="preserve">
+    <value>Got it</value>
+  </data>
 </root>

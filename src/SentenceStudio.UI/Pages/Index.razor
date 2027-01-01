@@ -632,7 +632,7 @@ else
 
     // The Korean text names the Korean pack the button creates; any other case gets the neutral text.
     private string QuickStartDescriptionKey =>
-        DashboardStarterPack.ForLanguage(welcomeTargetLanguage) is not null
+        StarterPack.ForLanguage(welcomeTargetLanguage) is not null
             ? "Dashboard_QuickStartDescription"
             : "NativeDashboard_QuickStartDescription";
 
@@ -669,7 +669,7 @@ else
 
             // Korean has a vetted set; any other language gets words the AI makes in that
             // language, never another language's words tagged as the learner's own.
-            var starterWords = DashboardStarterPack.ForLanguage(targetLang);
+            var starterWords = StarterPack.ForLanguage(targetLang);
             if (starterWords is null)
             {
                 if (string.IsNullOrWhiteSpace(profile!.NativeLanguage))

@@ -33,6 +33,7 @@ public static class DeviceStoreRegistration
         services.AddSingleton<IMountainWordStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
         services.AddSingleton<ITodaysMountainStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
         services.AddSingleton<IMountainHistoryStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
+        services.AddSingleton<SentenceStudio.Services.Starting.IStartStore, DeviceStartStore>();
         services.AddSingleton<IDailyReviewStore, DailyReview.DeviceDailyReviewStore>();
         return services;
     }

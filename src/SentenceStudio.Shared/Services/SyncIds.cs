@@ -323,6 +323,41 @@ public static class SyncIds
         return HashedId("dr:", userId, vocabularyWordId, pickedOn);
     }
 
+    private const string StartWordPrefix = "sw:";
+
+    /// <summary>
+    /// A resource the start makes (docs/moeum.md, "Milestone 7"): one per learner, draft and place. "st:" and the
+    /// first 16 bytes, as lower-case hex, of the SHA-256 of the UTF-8 text <c>owner U+001F draft U+001F place</c>, so
+    /// saving the same draft again makes the same rows, and another learner gets others.
+    /// </summary>
+    public static string StartResource(string userId, string draftId, string place)
+    {
+        Require(userId, nameof(userId));
+        Require(draftId, nameof(draftId));
+        Require(place, nameof(place));
+        return HashedId("st:", userId, draftId, place);
+    }
+
+    /// <summary>A word the start makes ("sw:", as <see cref="StartResource"/>, of <c>owner U+001F draft U+001F term</c>).</summary>
+    public static string StartWord(string userId, string draftId, string term)
+    {
+        Require(userId, nameof(userId));
+        Require(draftId, nameof(draftId));
+        Require(term, nameof(term));
+        return HashedId(StartWordPrefix, userId, draftId, term);
+    }
+
+    /// <summary>The server links a word the learner already has instead of one of these (docs/sync-contract.md).</summary>
+    public static bool IsStartWord(string? id) => id?.StartsWith(StartWordPrefix, StringComparison.Ordinal) == true;
+
+    /// <summary>The skill the start makes ("sk:", as <see cref="StartResource"/>, of <c>owner U+001F draft</c>).</summary>
+    public static string StartSkill(string userId, string draftId)
+    {
+        Require(userId, nameof(userId));
+        Require(draftId, nameof(draftId));
+        return HashedId("sk:", userId, draftId);
+    }
+
     /// <summary>
     /// <paramref name="prefix"/> and the first 16 bytes, as lower-case hex, of the SHA-256 of the
     /// UTF-8 text of <paramref name="parts"/> joined with U+001F.

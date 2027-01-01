@@ -161,4 +161,40 @@ public class PostLoginRouterTests : IDisposable
             "an incomplete profile (no native language) means onboarding never finished");
         route.ShouldMarkOnboarded.Should().BeFalse();
     }
+
+    /// <summary>Registering gives every profile English and Korean: only what is known of the account tells a new one.</summary>
+    [Theory]
+    [InlineData(null, 0, false, true, "/onboarding")]
+    [InlineData("A2", 0, false, true, "/")]
+    [InlineData(null, 1, false, true, "/")]
+    [InlineData(null, 0, true, true, "/")]
+    [InlineData(null, 0, false, false, "/")]
+    public async Task An_account_nobody_set_up_goes_to_onboarding_once_that_is_confirmed(
+        string? level, int words, bool finished, bool confirmed, string path)
+    {
+        var owner = Guid.NewGuid().ToString();
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserProfiles.Add(new UserProfile { Id = owner, Name = "L", TargetCEFRLevel = level });
+            for (var i = 0; i < words; i++)
+                db.VocabularyWords.Add(new VocabularyWord { UserProfileId = owner, TargetLanguageTerm = "물", NativeLanguageTerm = "water" });
+            if (finished)
+                db.LearnerSettings.Add(new LearnerSetting
+                {
+                    Id = SyncIds.LearnerSetting(owner, "", SentenceStudio.Contracts.Profiles.LearnerSettings.StartFinished), UserProfileId = owner,
+                    Name = SentenceStudio.Contracts.Profiles.LearnerSettings.StartFinished, Value = "true", UpdatedAt = DateTime.UtcNow,
+                });
+            await db.SaveChangesAsync();
+        }
+        var confirmation = new Mock<SentenceStudio.Services.Starting.IStartConfirmation>();
+        confirmation.Setup(port => port.ConfirmAsync(owner, It.IsAny<CancellationToken>())).ReturnsAsync(confirmed);
+        var router = new PostLoginRouter(_mockSyncService.Object, _profileRepo, NullLogger<PostLoginRouter>.Instance,
+            new StartRepository(_serviceProvider, NullLogger<StartRepository>.Instance), confirmation.Object);
+
+        var route = await router.DecideRouteAsync(owner);
+
+        route.Path.Should().Be(path);
+        route.ShouldMarkOnboarded.Should().Be(path == "/");
+    }
 }

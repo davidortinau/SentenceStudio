@@ -154,6 +154,30 @@ public sealed partial class NativeAuthPresenter
     }
 
     /// <summary>
+    /// The start is done (<see cref="SentenceStudio.Services.Starting.StartStep.Done"/>): the signed-in owner goes to
+    /// Study, with the language and the minutes it saved. False when the owner is no longer the one signed in.
+    /// </summary>
+    public async Task<bool> CompleteStartAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (State is not { Phase: NativePhase.Ready, UserId: { } owner }
+                || !await HasPublishedTokenOwnerAsync(owner, cancellationToken))
+                return false;
+            preferences.Set("is_onboarded", true);
+            SetOnboardingPending(owner, false);
+            await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken);
+            SetState(new(NativePhase.Ready, NativeDestination.Dashboard, owner, HasPendingSync: pendingWrites.IsPending(owner)));
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
     /// Source Onboarding.razor LoadSuggestedNames: after the target language step,
     /// eight names for that language. Only the onboarding owner may ask, and a
     /// result that arrives after the owner changed is dropped (empty).
