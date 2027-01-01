@@ -12,31 +12,30 @@ public class NavigationMemoryService : IDisposable
     private readonly NavigationManager _nav;
     private readonly Dictionary<string, string> _lastRoutes = new();
 
+    // The places of the apps (docs/moeum.md): Study with its activities and its history, the Library with
+    // everything in it, and Settings with the account's pages.
     private static readonly (string Key, string Root, string[] Prefixes)[] Sections =
     [
-        // Dashboard section: root "/" plus all activity routes launched from dashboard
-        ("dashboard", "/", [
+        ("study", "/", [
             "/conversation", "/reading", "/translation", "/scene",
             "/cloze", "/vocab-quiz", "/vocab-matching", "/how-do-you-say",
-            "/shadowing", "/video-watching", "/daily-review", "/conjugation"
+            "/shadowing", "/video-watching", "/daily-review", "/conjugation",
+            "/writing", "/word-association", "/diary", "/numberdrill", "/flashcard-activity",
+            "/activity-log"
         ]),
-        ("activity", "/activity-log", ["/activity-log"]),
-        ("resources", "/resources", ["/resources"]),
-        ("vocabulary", "/vocabulary", ["/vocabulary"]),
-        ("minimal-pairs", "/minimal-pairs", ["/minimal-pairs"]),
-        ("skills", "/skills", ["/skills"]),
-        ("import-content", "/import-content", ["/import-content"]),
-        ("media-import", "/media-import", ["/media-import", "/import"]), // "/import" kept for back-compat
-        ("profile", "/profile", ["/profile"]),
-        ("settings", "/settings", ["/settings"]),
-        ("feedback", "/feedback", ["/feedback"]),
+        ("library", "/library", [
+            "/library", "/resources", "/vocabulary", "/minimal-pairs", "/skills", "/import-content",
+            "/media-import", "/import" // "/import" kept for back-compat
+        ]),
+        ("settings", "/settings", ["/settings", "/profile", "/feedback"]),
     ];
+
 
     /// <summary>
     /// Query parameters that must never be remembered as part of a section route.
     /// The coach overlay is query-backed (<c>?coach=&lt;sessionId&gt;</c>) and the mobile route
     /// carries <c>?pane=coach|plan</c>. Storing either verbatim would make a later sidebar tap on
-    /// Dashboard silently re-open the coach workspace, which the learner never asked for.
+    /// Study silently re-open the coach workspace, which the learner never asked for.
     /// </summary>
     private static readonly string[] ExcludedQueryKeys = ["coach", "pane"];
 
@@ -49,14 +48,18 @@ public class NavigationMemoryService : IDisposable
         var path = GetPath(_nav.Uri);
         var section = ResolveSection(path);
         if (section != null)
-            _lastRoutes[section] = path;
+            Remember(section, path);
     }
 
     /// <summary>
-    /// Returns the last-visited route for the given section key, or the section root if none remembered.
+    /// Where a sidebar entry goes: the last-visited route of its section, or the section's root when
+    /// none is remembered or the section is already open (as a second tap on a tab of the apps).
     /// </summary>
     public string GetSectionRoute(string sectionKey)
     {
+        if (IsSectionActive(sectionKey))
+            return Array.Find(Sections, s => s.Key == sectionKey).Root ?? "/";
+
         if (_lastRoutes.TryGetValue(sectionKey, out var route))
             return route;
 
@@ -87,6 +90,16 @@ public class NavigationMemoryService : IDisposable
         var path = GetPath(e.Location);
         var section = ResolveSection(path);
         if (section != null)
+            Remember(section, path);
+    }
+
+    // A page with a way back to another section was a visit from there, and not where this one was left.
+    private void Remember(string section, string path)
+    {
+        var query = path.IndexOf('?');
+        var opener = query < 0 ? null : path[(query + 1)..].Split('&', '#')
+            .FirstOrDefault(pair => pair.StartsWith(ReturnTo.Key + "=", StringComparison.OrdinalIgnoreCase));
+        if (opener is null || ResolveSection(Uri.UnescapeDataString(opener[(ReturnTo.Key.Length + 1)..])) == section)
             _lastRoutes[section] = path;
     }
 
@@ -150,7 +163,7 @@ public class NavigationMemoryService : IDisposable
         var pathOnly = path.Contains('?') ? path[..path.IndexOf('?')] : path;
         pathOnly = pathOnly.TrimEnd('/');
 
-        // Check non-dashboard sections first (they have explicit prefixes)
+        // Check the other sections first (they have explicit prefixes)
         for (int i = 1; i < Sections.Length; i++)
         {
             var section = Sections[i];
@@ -162,16 +175,16 @@ public class NavigationMemoryService : IDisposable
             }
         }
 
-        // Dashboard section: root or any of its activity routes
-        var dashboard = Sections[0];
+        // Study: root or any of its activity routes
+        var study = Sections[0];
         if (pathOnly is "" or "/")
-            return dashboard.Key;
+            return study.Key;
 
-        foreach (var prefix in dashboard.Prefixes)
+        foreach (var prefix in study.Prefixes)
         {
             if (pathOnly.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
                 pathOnly.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
-                return dashboard.Key;
+                return study.Key;
         }
 
         return null;

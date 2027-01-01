@@ -1,20 +1,9 @@
-@* A progress ring with a label in its middle: a plan step's number on a tile, or the steps done
-   on the collapsed Guided card. Drawn in the theme's success colour. *@
-<span class="study-ring @(Muted ? "study-ring-muted" : "")" style="width:@(Size)px;height:@(Size)px;" data-testid="@TestId"
+@* A plan step's number in a ring, filled from the bottom as far as the step is and solid when it is done, or
+   the steps done on the collapsed Guided card. In the theme's success colour. *@
+<span class="study-ring @(Extra ? "study-ring-extra" : "") @(Muted ? "study-ring-muted" : "") @(Fraction >= 1 ? "study-ring-done" : "") @Class"
+      style="--filled: @Percent%;" data-testid="@TestId"
       aria-hidden="@(Label is null ? "true" : null)" role="@(Label is null ? null : "img")" aria-label="@Label"
-      data-fraction="@Fraction.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
-    <svg viewBox="0 0 36 36" width="@Size" height="@Size" focusable="false">
-        <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--bs-border-color)" stroke-width="3" />
-        @* A round cap on an empty arc would still draw a dot. *@
-        @if (Fraction > 0)
-        {
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke="@(Extra ? "var(--bs-tertiary-color)" : "var(--bs-success)")" stroke-width="3"
-                    stroke-linecap="round" pathLength="100"
-                    stroke-dasharray="@($"{Percent} 100")" transform="rotate(-90 18 18)" />
-        }
-    </svg>
-    <span class="study-ring-text">@Text</span>
-</span>
+      data-fraction="@Fraction.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">@Text</span>
 
 @code {
     /// <summary>How far, 0 to 1.</summary>
@@ -23,7 +12,7 @@
     /// <summary>The text in the middle.</summary>
     [Parameter] public string Text { get; set; } = string.Empty;
 
-    [Parameter] public int Size { get; set; } = 26;
+    [Parameter] public string? Class { get; set; }
 
     /// <summary>The spoken name; without one the ring is hidden from assistive technology.</summary>
     [Parameter] public string? Label { get; set; }

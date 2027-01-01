@@ -318,6 +318,7 @@ public class NativeForceLoadAuditTests
     [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Feedback.razor")]
     [InlineData("src/SentenceStudio.UI/Layout/NavMenu.razor")]
+    [InlineData("src/SentenceStudio.UI/Shared/AccountCard.razor")]
     public void Host_detection_is_never_reimplemented_inline(string relativePath)
     {
         var source = ReadSource(relativePath);

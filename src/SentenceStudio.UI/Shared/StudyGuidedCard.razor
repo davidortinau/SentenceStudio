@@ -17,7 +17,7 @@
         </span>
         @if (total > 0)
         {
-            <StudyRing Fraction="@((double)done / total)" Text="@($"{done}/{total}")" Size="34"
+            <StudyRing Fraction="@((double)done / total)" Text="@($"{done}/{total}")" Class="study-ring-wide"
                        Label="@string.Format(Localize["Study_PlanSteps"], done, total)" TestId="study-focus-guided-ring" />
         }
     </button>

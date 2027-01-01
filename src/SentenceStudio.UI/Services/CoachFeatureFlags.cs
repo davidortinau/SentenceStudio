@@ -41,6 +41,9 @@ public sealed class CoachFeatureFlags(ICoachApiClient client)
     /// <summary>True once availability has been read or published at least once.</summary>
     public bool HasLoaded => _availability is not null;
 
+    /// <summary>True when the learner has Sam at all. False until availability is known.</summary>
+    public bool IsAvailable => _availability?.IsAvailable ?? false;
+
     /// <summary>
     /// True when the server says durable conversation history is usable. False until availability
     /// is known.

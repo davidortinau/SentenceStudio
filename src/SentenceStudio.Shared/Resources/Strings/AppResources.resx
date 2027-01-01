@@ -533,17 +533,9 @@ Type: {4}
 Ready to practice? Say "yes" to start, or tell me what you'd like to change.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
   </data>
-  <data name="Nav_Dashboard" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>Sidebar nav: Dashboard</comment>
-  </data>
   <data name="Nav_Activity" xml:space="preserve">
     <value>Activity</value>
     <comment>Sidebar nav: Activity</comment>
-  </data>
-  <data name="Nav_LearningResources" xml:space="preserve">
-    <value>Learning Resources</value>
-    <comment>Sidebar nav: Learning Resources</comment>
   </data>
   <data name="Nav_Vocabulary" xml:space="preserve">
     <value>Vocabulary</value>
@@ -556,10 +548,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Nav_Skills" xml:space="preserve">
     <value>Skills</value>
     <comment>Sidebar nav: Skills</comment>
-  </data>
-  <data name="Nav_MediaImport" xml:space="preserve">
-    <value>Media Import</value>
-    <comment>Sidebar nav: Media Import (YouTube videos)</comment>
   </data>
   <data name="Nav_Profile" xml:space="preserve">
     <value>Profile</value>
@@ -10271,5 +10259,65 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Mountain_Speed" xml:space="preserve">
     <value>Speed {0}</value>
+  </data>
+  <data name="Nav_Main" xml:space="preserve">
+    <value>Main menu</value>
+  </data>
+  <data name="Settings_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Mountain_WordMet" xml:space="preserve">
+    <value>word met</value>
+  </data>
+  <data name="Mountain_PracticeHint" xml:space="preserve">
+    <value>What you practiced last is on top. What has waited longest is at the bottom.</value>
+  </data>
+  <data name="Mountain_NonePicked" xml:space="preserve">
+    <value>No word picked</value>
+  </data>
+  <data name="Mountain_Keys" xml:space="preserve">
+    <value>The arrow keys go from word to word. Escape closes the word.</value>
+  </data>
+  <data name="Mountain_Empty" xml:space="preserve">
+    <value>Your mountain starts with your first word. Each word you meet is a dot on it.</value>
+  </data>
+  <data name="Mountain_LoadFailed" xml:space="preserve">
+    <value>Your words could not be read.</value>
+  </data>
+  <data name="Mountain_RefreshFailed" xml:space="preserve">
+    <value>Your words could not be read again. This is how your mountain was.</value>
+  </data>
+  <data name="Mountain_SortResourcesHelp" xml:space="preserve">
+    <value>Say where each one is from, and its words take that color.</value>
+  </data>
+  <data name="Mountain_LooseWords" xml:space="preserve">
+    <value>In no resource</value>
+  </data>
+  <data name="Mountain_NoResourceHelp" xml:space="preserve">
+    <value>Put these words in a resource, and they take its source.</value>
+  </data>
+  <data name="Mountain_NoResourceToUse" xml:space="preserve">
+    <value>These words are in none of your resources. Add a resource to put them in.</value>
+  </data>
+  <data name="Mountain_ChooseResource" xml:space="preserve">
+    <value>Choose a resource</value>
+  </data>
+  <data name="Mountain_PutIn" xml:space="preserve">
+    <value>Put in ({0})</value>
+  </data>
+  <data name="Mountain_WordCount" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Mountain_WordCountOne" xml:space="preserve">
+    <value>{0} word</value>
+  </data>
+  <data name="Mountain_AllSorted" xml:space="preserve">
+    <value>Every word is sorted.</value>
+  </data>
+  <data name="Mountain_NotSaved" xml:space="preserve">
+    <value>It could not be saved. Try again.</value>
+  </data>
+  <data name="Mountain_TimeKeys" xml:space="preserve">
+    <value>The arrow keys go by week, Home and End to the first and the last. Space plays and pauses.</value>
   </data>
 </root>

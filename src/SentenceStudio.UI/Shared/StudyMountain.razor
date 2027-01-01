@@ -1,0 +1,206 @@
+@inject IJSRuntime JS
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject MountainBoard Board
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject ILogger<StudyMountain> Logger
+@implements IAsyncDisposable
+@* Today's words as a small mountain: under the cards where they stand in a column, beside the header on a phone,
+   and only where there is room. It opens the Library's mountain with these words lit. *@
+<div @ref="root" class="study-mountain" data-testid="study-mountain-place" style="@Place">
+    @if (mountain is { } today)
+    {
+        var text = new MountainText(key => Localize[key], Localize.Culture);
+        <a class="study-mountain-link" id="study-mountain" data-testid="study-mountain" href="@Opens" aria-label="@text.SpokenToday(today.Today)"
+           @onclick="Open" @onclick:preventDefault>
+            <MountainPicture Mountain="today.Mountain" Before="before" Filling="filling" OnFilled="KeepFilledAsync"
+                             LargestSpacing="TodaysMountain.LargestSpacing" Room="(today.Width, today.Height)" aria-hidden="true" style="@FormattableString.Invariant($"--height: {today.Height:0.##}px;")" />
+            @if (isPartSaid && text.Part(today.Today) is { } part)
+            {
+                <span class="study-mountain-part @(isPartBeside ? "study-mountain-part-beside" : null)" aria-hidden="true">@part</span>
+            }
+        </a>
+    }
+</div>
+
+@code {
+    /// <summary>The words in use; null while they are not known, which shows nothing.</summary>
+    [Parameter] public TodaysWords? Words { get; set; }
+
+    [Parameter] public string Owner { get; set; } = string.Empty;
+
+    /// <summary>The learner's day.</summary>
+    [Parameter] public DateOnly Day { get; set; }
+
+    /// <summary>What the page measured, in pixels from the board's corner.</summary>
+    public sealed record Measures(bool Beside, double ColumnLeft, double ColumnWidth, double ColumnHeight, double Used,
+        double RowTop, double RowRight, double RowWidth, double TextHeight, double TextScale, IReadOnlyList<StudyMountainRoom.Line> Lines);
+
+    private sealed record Shown(TodaysMountain Today, double Width, double Height)
+    {
+        public Mountain Mountain => Today.Mountain;
+    }
+
+    // The line "120 of 640" in the smallest text of the page.
+    private const double PartHeight = 26;
+
+    private ElementReference root;
+    private IJSObjectReference? module, board;
+    private DotNetObjectReference<StudyMountain>? self;
+    private Measures? measures;
+    private MountainFilled? filled;
+    private (string Owner, DateOnly Day) filledOf;
+    private TodaysWords? words;
+    private Shown? mountain;
+    private Mountain? before;
+    private IReadOnlyList<string> filling = [];
+    private bool disposed, isPartBeside, isPartSaid;
+
+    private bool InPreferences => BlazorHostKind.IsWebViewHost(Nav.BaseUri);
+
+    private string Opens => measures is { Beside: true } ? ReturnTo.Library : ReturnTo.Mountain;
+
+    private string Place { get; set; } = "display: none;";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(words, Words) && filledOf == (Owner, Day))
+            return;
+        words = Words;
+        if (module is not null)
+            await ReadFilledAsync();
+        Compose();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        self = DotNetObjectReference.Create(this);
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/study-mountain.js");
+            await ReadFilledAsync();
+            board = await module.InvokeAsync<IJSObjectReference>("watch", root, self);
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            if (!disposed)
+                Logger.LogWarning(ex, "Today's mountain could not be placed.");
+        }
+    }
+
+    [JSInvokable]
+    public Task Measured(Measures found) => InvokeAsync(() =>
+    {
+        measures = found;
+        Compose();
+        StateHasChanged();
+    });
+
+    /// <summary>Which words this device has filled in today: in the browser's own storage, as the web's preferences are the server's.</summary>
+    private async Task ReadFilledAsync()
+    {
+        if (filledOf == (Owner, Day) || string.IsNullOrWhiteSpace(Owner))
+            return;
+        string? stored = null;
+        try
+        {
+            stored = InPreferences ? Preferences.Get(MountainFilled.PreferenceKey(Owner), string.Empty)
+                : await JS.InvokeAsync<string?>("localStorage.getItem", MountainFilled.PreferenceKey(Owner));
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            Logger.LogWarning(ex, "The words filled in today could not be read: they fill in again.");
+        }
+        (filled, filledOf) = (MountainFilled.Read(stored, Day), (Owner, Day));
+    }
+
+    /// <param name="ids">The words that have filled in, which another set can have followed by now.</param>
+    private async Task KeepFilledAsync(IReadOnlyList<string> ids)
+    {
+        if (filled is null)
+            return;
+        filled = filled.With(ids);
+        if (filling.SequenceEqual(ids))
+            (before, filling) = (null, []);
+        try
+        {
+            if (InPreferences)
+                Preferences.Set(MountainFilled.PreferenceKey(Owner), filled.ToStored());
+            else
+                await JS.InvokeVoidAsync("localStorage.setItem", MountainFilled.PreferenceKey(Owner), filled.ToStored());
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            Logger.LogWarning(ex, "The words filled in today could not be kept: they fill in again on the next visit.");
+        }
+    }
+
+    private void Compose()
+    {
+        mountain = null;
+        // Without what was filled in, a word would fill in twice.
+        if (measures is not { } at || words is not { Words.Count: > 0 } || filled is null)
+        {
+            Place = "display: none;";
+            return;
+        }
+        var room = at.Beside
+            ? StudyMountainRoom.UnderCards(at.ColumnWidth, at.ColumnHeight, at.Used) is { } under ? new StudyMountainRoom.Beside(under.Width, under.Height, 0, 0) : null
+            : StudyMountainRoom.BesideHeader(at.RowWidth, at.TextHeight, at.TextScale, at.Lines);
+        if (room is not { } place)
+        {
+            Place = "display: none;";
+            return;
+        }
+        var today = TodaysMountain.For(words, place.Width, place.Height, filled);
+        var height = place.Height;
+        // A low one has the line beside it, where there is room for it.
+        isPartBeside = place.IsLow;
+        isPartSaid = !place.IsLow || place.Free >= place.Width + 110 * Math.Max(1, at.TextScale);
+        if (today is { IsPart: true } && !place.IsLow)
+        {
+            height -= PartHeight * Math.Max(1, at.TextScale);
+            today = TodaysMountain.For(words, place.Width, height, filled);
+        }
+        if (today is null)
+        {
+            Place = "display: none;";
+            return;
+        }
+        mountain = new(today, place.Width, height);
+        filling = today.Filling;
+        before = filling.Count == 0 ? null : today.At(0);
+        var (left, top) = at.Beside ? (at.ColumnLeft, at.ColumnHeight - place.Height) : (at.RowRight - place.Width, at.RowTop + place.Top);
+        Place = FormattableString.Invariant($"left: {left:0}px; top: {top:0}px; width: {place.Width:0}px; height: {place.Height:0}px;");
+    }
+
+    private void Open()
+    {
+        if (mountain is null || words is null)
+            return;
+        Board.LightToday(words.Words.Select(word => word.Id));
+        Nav.NavigateTo(Opens);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        try
+        {
+            if (board is not null)
+            {
+                await board.InvokeVoidAsync("dispose");
+                await board.DisposeAsync();
+            }
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page went with it.
+        }
+        self?.Dispose();
+    }
+}

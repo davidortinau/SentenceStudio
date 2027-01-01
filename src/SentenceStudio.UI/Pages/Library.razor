@@ -1,0 +1,159 @@
+@page "/library"
+@attribute [Authorize]
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject MountainBoard Board
+@inject SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceStore
+@inject SentenceStudio.Data.Stores.ISkillProfileEditStore SkillStore
+@inject SentenceStudio.Data.Stores.IMinimalPairStore PairStore
+@inject IProgressService Progress
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject DeviceSyncNow SyncNow
+@inject ILogger<Library> Logger
+@implements IDisposable
+
+@* The Library of the apps: its places with their counts, Quick add, and the mountain beside them where the
+   window has room for both. The places are pages of their own (docs/moeum.md, "The Library on the web"). *@
+<PageHeader Title="@Localize["Nav_Library"]" />
+
+<div class="library" data-testid="library">
+<div class="library-columns">
+    <div class="library-side">
+        <a class="library-mountain-card" id="library-mountain" href="@ReturnTo.Mountain" data-testid="library-mountain-card">
+            <MountainPicture Mountain="Board.BySource" Class="mountain-small" aria-hidden="true" />
+            <span class="library-row-name">
+                <span class="ss-title3 d-block">@Localize["Mountain_Title"]</span>
+                @if (Board.BySource is { } words)
+                {
+                    <span class="text-secondary-ss">@Counted("Study_Met", words.Met), @Counted("Study_Known", words.Known)</span>
+                }
+            </span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        <nav class="library-list library-card" aria-label="@Localize["Nav_Library"]" data-testid="library-list">
+            <span class="library-row library-row-current" id="library-here" aria-current="page">
+                <i class="bi ss-icon-mountain" aria-hidden="true"></i>
+                <span class="library-row-name">@Localize["Mountain_Title"]</span>
+                <span class="library-row-count">@Number(Words)</span>
+            </span>
+            @foreach (var (href, icon, label, count, id) in Places)
+            {
+                <a class="library-row" href="@href" id="@id">
+                    <i class="bi @icon" aria-hidden="true"></i>
+                    <span class="library-row-name">@Localize[label]</span>
+                    <span class="library-row-count">@Number(count)</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </a>
+            }
+        </nav>
+        <section aria-labelledby="library-quickadd-title">
+            <h2 class="ss-body1-strong mb-2" id="library-quickadd-title">@Localize["Library_QuickAdd"]</h2>
+            <div class="library-quickadd">
+                @foreach (var (href, icon, label, id) in QuickAdd)
+                {
+                    <a class="library-add" href="@ReturnTo.Via(href, ReturnTo.Library)" id="@id">
+                        <i class="bi @icon" aria-hidden="true"></i>
+                        <span>@Localize[label]</span>
+                    </a>
+                }
+            </div>
+        </section>
+    </div>
+    <div class="library-main">
+        <YourMountain Page="@ReturnTo.Library" />
+    </div>
+</div>
+</div>
+
+@code {
+    private int? resourceCount, wordCount, skillCount, pairCount;
+    private bool disposed;
+
+    private static readonly (string Href, string Icon, string Label, string Id)[] QuickAdd =
+    [
+        ("/vocabulary/edit/0", "bi-input-cursor-text", "Library_AddWord", "library-add-word"),
+        ("/resources/add", "bi-file-earmark-plus", "Resources_AddResource", "library-add-resource"),
+        ("/skills/add", "bi-bullseye", "Skills_AddSkillProfile", "library-add-skill"),
+        ("/minimal-pairs/create", "bi-soundwave", "MinimalPairs_CreatePair", "library-add-pair"),
+        ("/import-content", "bi-box-arrow-in-down", "Nav_ImportContent", "library-import-content"),
+        ("/media-import", "bi-play-btn", "Import_YouTubeImport", "library-media-import"),
+    ];
+
+    private (string Href, string Icon, string Label, int? Count, string Id)[] Places =>
+    [
+        ("/resources", "bi-book", "Library_Resources", resourceCount, "library-resources"),
+        ("/vocabulary", "bi-card-text", "Nav_Vocabulary", Words, "library-vocabulary"),
+        ("/skills", "bi-bullseye", "Nav_Skills", skillCount, "library-skills"),
+        (ReturnTo.Via("/minimal-pairs", ReturnTo.Library), "bi-soundwave", "Nav_MinimalPairs", pairCount, "library-minimal-pairs"),
+    ];
+
+    // The mountain's words are the ones the list counts, and it is read after it.
+    private int? Words => Board.BySource?.Met ?? wordCount;
+
+    private string Number(int? count) => count?.ToString("N0", Localize.Culture) ?? string.Empty;
+
+    private string Counted(string key, int count) => string.Format(Localize.Culture, Localize[key], count.ToString("N0", Localize.Culture));
+
+    protected override void OnInitialized()
+    {
+        Board.Changed += OnChanged;
+        Localize.CultureChanged += OnChanged;
+        SyncNow.Synced += OnSynced;
+    }
+
+    // Only the live page reads: a prerender would read all of it a second time.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await ReadAsync();
+        StateHasChanged();
+    }
+
+    private Task ReadAsync() => Task.WhenAll(Board.RefreshAsync(), CountAsync());
+
+    /// <summary>Each row's number, by the rule its page lists by. One that cannot be read is left out.</summary>
+    private async Task CountAsync()
+    {
+        var owner = Preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("The Library was not counted: no signed-in learner.");
+            return;
+        }
+        async Task<int?> Of(string what, Func<Task<int>> count)
+        {
+            try
+            {
+                return await count();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "The Library could not count the {What}.", what);
+                return null;
+            }
+        }
+        resourceCount = await Of("resources", async () => (await ResourceStore.GetAllResourcesLightweightAsync()).Count);
+        wordCount = await Of("words", async () => (await Progress.GetVocabSummaryAsync(DateTime.UtcNow.AddDays(-30))).Met);
+        skillCount = await Of("skills", async () => (await SkillStore.ListAsync()).Count);
+        pairCount = await Of("minimal pairs", async () => (await PairStore.GetUserPairsAsync(owner)).Count);
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnSynced() => InvokeAsync(async () =>
+    {
+        if (disposed)
+            return;
+        await ReadAsync();
+        StateHasChanged();
+    }).Observe(ex => Logger.LogError(ex, "The Library was not read again after a sync."));
+
+    public void Dispose()
+    {
+        disposed = true;
+        Board.Changed -= OnChanged;
+        Localize.CultureChanged -= OnChanged;
+        SyncNow.Synced -= OnSynced;
+    }
+}

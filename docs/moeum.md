@@ -117,7 +117,7 @@ not a smart list.
 | --- | --- | --- |
 | The rule | `VocabularyWordOwnership.MetBy` | `DeviceStoreAccess.MetWord` |
 | Study's header | `GetVocabSummaryCountsAsync`, summed by `VocabProgressSummary.Met` | the same, `DeviceVocabularyProgressStore` |
-| The Library's Vocabulary count | no page yet; use `VocabProgressSummary.Met` | `NativeLibraryCounts` (`DeviceProfileReads`) |
+| The Library's Vocabulary count | `VocabProgressSummary.Met`, and the mountain's own number when it is read | `NativeLibraryCounts` (`DeviceProfileReads`) |
 | The Vocabulary list as it opens | the `language:` filter (`TargetLanguageScope.IsWordIn`) | the same, `VocabularyFilterState` |
 
 - Before, the header left out a word in no resource, and the Library counted every language.
@@ -158,6 +158,41 @@ not a smart list.
   not cut. In very large text a row stacks (`NativeAdaptiveLayout.RowsStack`).
 - On iPad the strip behind the tab bar is the page's colour, in every theme (`containerBackground`, new in the
   SwiftUI package).
+
+### On the web and MAUI
+
+**The Library is a page**, `/library`, and the navigation has the apps' four places. Every old address still opens.
+
+| Before, in the sidebar | Now |
+| --- | --- |
+| Dashboard | Study, the same address (`/`), and so is the page's title |
+| Activity | History in Study's header (as before), and Settings, Account |
+| Learning Resources, Vocabulary, Minimal Pairs, Skills | The Library's list, each with its count |
+| Import Content, Media Import | The Library's Quick add (YouTube Import) |
+| Profile, Feedback, Logout | Settings, Account, at the top |
+| Settings | Settings |
+| The host's own (Admin, with its number) | Where it was, under the four, only for who has it |
+| | Library |
+| | Sam, by the coach's name: the panel over the page, or `/coach` where the server has no panel. Not there for a learner without Sam |
+
+- A place keeps where it was left, and a tap on the one that is open goes to its first page, as on a tab of iOS
+  (`NavigationMemoryService`). An activity belongs to Study, everything in the Library to the Library.
+- On a narrow window the four are in the menu behind the button in the header. A bar of tabs at the bottom is not built: the
+  activities have their own controls there.
+- The Library's pages have a way back to it, and Profile and Feedback one to Settings. A page opened from somewhere else than usual
+  carries it in its address (`returnTo`, `ReturnTo.cs`, which takes only pages of this app).
+- **The places open as pages and not beside the list.** They arrange themselves by the width of the window (Bootstrap's
+  breakpoints), and in what is left beside a menu and a list their titles and filters would be cut. So the list stands beside
+  the mountain from the width of Study's board, and alone when narrower.
+- Add Word opens the word's page and comes back. So do Quick add's others.
+- No text under 17 pixels on Study and in the Library, in every theme: `.readable-page` on the page's `main`. Sizes are in
+  the text's own size, so the board and the Library stack where larger text needs it.
+- A resource's card has its title on a line of its own and the buttons beside its source, because the larger text left no room
+  for it. Its date is beside its kind.
+- `InvalidateVocabSummary` is called where the pages add, import, move or delete words, and when a resource's page is left.
+
+Checked against the version before: no ID, test ID or action of Study, Resources and Vocabulary is gone. New are a way back on
+Resources and Vocabulary, and the source line of a list row has the date under it on a phone.
 
 ### Not as in the plan or its pictures
 
@@ -336,8 +371,51 @@ word and half of them practiced:
 | A pick with its lens | 0.03 ms | 0.05 ms |
 | All SVG paths | 0.27 MB | 1.2 MB |
 
-The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
-mountain from one set of paths for each source (change the opacity, not the path) when that is felt.
+The web does not send the paths: see "The mountain on the web".
+
+### The mountain on the web
+
+For the web and MAUI, in the shared Razor UI.
+
+| What | Where |
+| --- | --- |
+| The mountain as it was left: words, view, what is lit, the picked word. One for each visit | `MountainBoard` |
+| The drawing | `MountainPicture.razor`, `wwwroot/js/mountain.js` |
+| Views, sources, the card, the quizzes | `YourMountain.razor` |
+| Beside the list, or a card with a small picture | `/library` |
+| The mountain alone | `/library/mountain` |
+| The words that are not sorted | `/library/not-sorted` |
+
+- **Sent once.** .NET places the words and sends two 32-bit numbers and one byte for each; the browser writes one path for each source and
+  state from them. Lighting a source, light and dark mode and the lens change only a few numbers.
+- **Picked in the browser**, so a drag does not wait for the connection: `mountain-picking.js` has the rule of `MountainLens`.
+  `MountainPickingFixtureTests` writes down what the shared rule answers (`tests/fixtures/mountain/picking.json`) and fails when that
+  changes, and `tests/js/mountain-picking.test.js` asks the browser's the same. CI does not run `tests/js`.
+- A finger that goes sideways drags, and one that goes up or down scrolls the page. A tap beside the mountain picks none.
+- It is one tab stop, a slider: the arrow keys go from word to word, Home and End to the ends, Escape closes the card. A word
+  picked by hand or with the card's buttons is announced.
+- The height is the window's and does not depend on what stands under it, so nothing moves when a card opens.
+- The last picture stays while the words are read again, and after a failed read, which says so. Another learner's or
+  language's is never shown.
+- **Practice it** and **Bring 10 old ones back up** open `/vocab-quiz` with the words' IDs. On the test account both left the plan as it was: its
+  steps, minutes and what was done were the same after them. The quiz's way out goes back to the mountain.
+- A quiz on one word had one choice. With fewer than four named words the choices now come from all of the learner's words.
+- **Not sorted**, when lit, has "Sort them": its resources, each with the six choices, and the words in no resource (or only in My
+  Words), which are put in one together. A row stays in its place until the page is left.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap on Library to the picture, the first time | 211 ms | 1,320 ms |
+| The next times | 91 to 105 ms | 96 to 123 ms |
+| Sent for the mountain | 41 kB | 180 kB |
+| Sent for the whole page | 66 kB | 204 kB |
+| Sent to light a source | 3.5 kB | 3.6 kB |
+| A move of a drag, in the browser | 0.1 ms | 0.2 ms |
+| Time between two frames of a drag, half and 95 of 100 | 10, 27 ms | 11, 26 ms |
+
+Not as in the plan: the sources have their short names on the buttons, and the full one for a screen reader and when lit.
 
 ## Milestone 4: iOS
 
@@ -469,8 +547,8 @@ No phone was measured.
 
 ## Milestone 5: shared
 
-Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest, and the room rules in
-`src/SentenceStudio.Native/NativeAdaptiveLayout.cs`.
+Today's mountain on Study, without a screen: `TodaysMountain.cs` and the room rules in `StudyMountainRoom.cs` beside the rest, which
+`NativeAdaptiveLayout` hands to the native apps.
 
 ### How a client uses it
 
@@ -541,6 +619,26 @@ shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.Prefer
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
 
+### Today's mountain on the web
+
+For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `wwwroot/js/study-mountain.js`, which measures.
+
+- The room is the shared rule's, now in `StudyMountainRoom` beside the rest, so that the web has it too; `NativeAdaptiveLayout`
+  calls it. The browser only says how large things are.
+- It stands over the board and not in it, so no card moves for it. Under the cards it goes down to the end of the page or of the
+  activities, whichever comes first.
+- Beside the header it has what the text leaves. Where one line is too long, as four-figure counts are in Korean, it is smaller and
+  stands over that line, beside the language (`StudyMountainRoom.BesideHeader` with the text's lines). "65 of 808" is then beside it.
+- Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
+  due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
+- A word that became known fills in once in each browser, one after another; with Reduce Motion they are all filled in at once. Which ones were is
+  kept in the browser's own storage, and in the preferences in the MAUI apps.
+- When another set is asked for while words fill in, the fill ends there, and only words that did fill in are kept.
+- The quiz of the day's plan was played to its end twice on the test account. After the first, six rounds, its ten words were at 75% and none was known.
+  The second made them known, and all ten filled in on the way back to Study.
+- A tap opens the Library, or the mountain's page on a phone, with these words lit and drawn larger (`MountainDrawing.RaisedOf`), and "Show all" lights the rest again. "See the
+  list" there is the whole list, because the list has no filter for today's words.
+
 ## Milestone 6: shared
 
 The mountain over time, without a screen: `MountainHistory.cs` and `MountainTimeline.cs`.
@@ -603,6 +701,33 @@ Three years, two resources for each word, half of them practiced (device and sha
 | All 157 weeks | 3 ms | 8 ms |
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
+
+### Over time on the web
+
+For the web and MAUI: `MountainFilm.cs` makes the data, `MountainOverTime.razor` is the frame, `wwwroot/js/mountain-time.js` plays it.
+
+- **Sent once.** Each week is the difference between two pictures of the shared rule (`MountainStage.At`), with its captions
+  and the time it comes on. The browser has no rule of its own, and nothing crosses the connection while it plays.
+  `MountainOverTimeTests` compares every week with the shared picture and writes `tests/fixtures/mountain/film.json`, which
+  `tests/js/mountain-film.test.js` plays forwards, backwards and by jumps.
+- It is drawn on a canvas, since it changes several times a second. The words new in a week grow in; with Reduce Motion each week replaces the last.
+- The view before stays until this one is drawn, and the mountain has the same place and size in all three, so nothing jumps.
+  For the same reason the date stands under the counts and not over them as in the picture. On a phone its month is short.
+- It opens at today, which has today's counts, and plays from the first week. It stops when the page is hidden, another view is opened or a week
+  is chosen.
+- The graph is one tab stop, a slider: the arrow keys go by week, Home and End to the ends, the space bar plays and stops. Met is a line
+  and known a filled area, each named over the graph; the moments are dots on the line.
+- When it is not offered, a line under the mountain says from when.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug, for three years:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap to the picture, the first time | 824 ms | 1,337 ms |
+| The next times | 216 ms | 826 ms |
+| Sent | 86 kB | 449 kB |
+| Sent while it plays | 0 | 0 |
+| Time between two frames while it plays, half and 95 of 100 | 11, 27 ms | 11, 26 ms |
 
 ## Milestone 7: shared
 
@@ -735,5 +860,5 @@ onboarding. Name, minutes and level are not asked any more; Profile and Settings
 - With Reduce Motion no dot falls.
 
 The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on Study under Self study, on Settings at the top, in Sam's panel above the
-conversation. **The Library** has its page on another branch: put `<TabIntro Tab="IntroducedTab.Library" Words="mountain" />` above the three views
-of "Your mountain", with the mountain by source, once it is read.
+conversation, in the Library above the three views of "Your mountain". On Study the card comes first: today's mountain takes only the room the
+column has left (`study-mountain.js` measures it with the card in it), so it appears once the card is gone, unless both fit.

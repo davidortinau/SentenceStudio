@@ -330,7 +330,8 @@ public sealed class StudyBoardTests
                      "study-focus-guided", "study-focus-self-collapsed", "study-activities" })
             Has(fixture, id, section).Should().BeTrue(section);
         var text = fixture.Renderer.RenderedText(id);
-        text.Should().Contain(string.Format(Text["Study_KnownSummary"], "0", "2", "50"));
+        text.Should().Contain(string.Format(Text["Study_SummarySpoken"], "2", "0") + ", " + string.Format(Text["Study_Accuracy"], 50),
+            "the whole line is one sentence for a screen reader");
         text.Should().Contain(string.Format(Text["Study_PreviewCounts"], 3, 4));
         text.Should().Contain(string.Format(Text["Dashboard_DayStreak"], 5));
         foreach (var removed in new[] { "Dashboard_TodaysInsight", "Dashboard_StrugglingWith", "Dashboard_FocusAreas",
@@ -339,6 +340,22 @@ public sealed class StudyBoardTests
         text.Should().NotContain("Numbers");
         Has(fixture, id, "study-refresh").Should().BeFalse("Study has no Refresh; Sync now is in Settings");
         Members.Get<StudyFocus>(page, "focus").Should().Be(StudyFocus.Guided);
+    }
+
+    [Fact]
+    public async Task TheSmallMountain_HasTheWordsOfTheFocusInUse_AndNoneWithNothingChosen()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        TodaysWords? Words() => Members.Get<TodaysWords?>(page, "todaysWords");
+
+        Words()!.Words.Should().HaveCount(2, "the plan names no focus words, so they are its resource's");
+        Members.Get<TodaysSet?>(page, "todaysSet")!.ResourceIds.Should().Equal(fixture.ResourceOf(Owner));
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        Words().Should().BeNull("nothing is chosen in Self study");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-guided-collapsed");
+        Words()!.Words.Should().HaveCount(2);
     }
 
     [Fact]

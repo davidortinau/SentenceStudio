@@ -18,9 +18,8 @@ public sealed class RemovedHelpAndDataExportEntryPointsTests
         source.Should().NotContain("Plugin.Maui.HelpKit");
         source.Should().NotContain("ShowHelpAsync");
         source.Should().Contain("NavMemory.GetSectionRoute(sectionKey)");
-        source.Should().Contain("new NavItem(\"profile\"");
         source.Should().Contain("new NavItem(\"settings\"");
-        source.Should().Contain("new NavItem(\"feedback\"");
+        ReadSource("Shared/AccountCard.razor").Should().Contain("\"/profile\"").And.Contain("\"/feedback\"");
     }
 
     [Theory]

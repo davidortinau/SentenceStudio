@@ -7,7 +7,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Vocabulary_Title"]'>
+<PageHeader Title='@Localize["Vocabulary_Title"]' ShowBack="true" OnBack="GoBack">
     <ToolbarActions>
         <button class="btn btn-sm btn-icon text-primary-ss d-md-none"
                 data-bs-toggle="offcanvas" data-bs-target="#vocabFilterPanel">
@@ -875,6 +875,9 @@ else
     private string ActiveUserId => Preferences.Get("active_profile_id", string.Empty);
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "q")]
     public string? QueryFromUrl { get; set; }
 
@@ -1276,8 +1279,10 @@ else
         var url = string.IsNullOrWhiteSpace(searchQuery)
             ? "/vocabulary"
             : $"/vocabulary?q={Uri.EscapeDataString(searchQuery)}";
-        NavManager.NavigateTo(url, replace: true);
+        NavManager.NavigateTo(ReturnTo.Via(url, ReturnToUrl), replace: true);
     }
+
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, ReturnTo.Library));
 
     private void ApplyFilters()
     {
@@ -1376,7 +1381,7 @@ else
         NavManager.NavigateTo(BuildEditUrl("0", initialTargetTerm));
     }
 
-    private void OpenRecentLookups() => NavManager.NavigateTo("/vocabulary/lookups");
+    private void OpenRecentLookups() => NavManager.NavigateTo(ReturnTo.Via("/vocabulary/lookups", ReturnToUrl is null ? null : ReturnTo.Via("/vocabulary", ReturnToUrl)));
 
     private void EditWord(string id) => NavManager.NavigateTo(BuildEditUrl(id));
 
@@ -2724,6 +2729,10 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
 
         if (!string.IsNullOrWhiteSpace(searchQuery))
             queryParts.Add($"returnQuery={Uri.EscapeDataString(searchQuery)}");
+
+        // Where this list itself goes back to, which the word's page hands back with the filter.
+        if (!string.IsNullOrEmpty(ReturnToUrl))
+            queryParts.Add($"returnListTo={Uri.EscapeDataString(ReturnToUrl)}");
 
         if (!string.IsNullOrWhiteSpace(duplicateFocusLabel))
             queryParts.Add($"returnDuplicateTerm={Uri.EscapeDataString(duplicateFocusLabel)}");

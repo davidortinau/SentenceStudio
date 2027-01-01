@@ -1,0 +1,15 @@
+@page "/library/mountain"
+@attribute [Authorize]
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject MountainBoard Board
+
+@* The mountain alone, for a window that has no room for it beside the Library's list. *@
+<PageHeader Title="@Localize["Mountain_Title"]" ShowBack="true" OnBack="() => Nav.NavigateTo(ReturnTo.Library)" />
+<div class="mountain-page">
+    <YourMountain Page="@ReturnTo.Mountain" />
+</div>
+
+@code {
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Board.RefreshAsync() : Task.CompletedTask;
+}

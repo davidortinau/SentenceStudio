@@ -332,10 +332,14 @@ else
 @code {
     [Parameter] public string Id { get; set; } = "";
 
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private AiService AiSvc { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<ResourceEdit> Logger { get; set; } = default!;
@@ -418,7 +422,7 @@ else
         }
     }
 
-    private void GoBack() => NavManager.NavigateTo("/resources");
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/resources"));
 
     private async Task SaveResource()
     {
@@ -1148,6 +1152,8 @@ Transcript:
     public void Dispose()
     {
         _coachScreen?.Dispose();
+        // Its words and its language can have changed, and with them how many were met.
+        CacheService.InvalidateVocabSummary();
         quickAddSearchCts?.Cancel();
         quickAddSearchCts?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;

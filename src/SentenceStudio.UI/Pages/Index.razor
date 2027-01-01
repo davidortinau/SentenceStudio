@@ -19,7 +19,7 @@
 }
 else if (isNewUser)
 {
-    <PageHeader Title='@Localize["Dashboard_Title"]'>
+    <PageHeader Title='@Localize["Nav_Study"]'>
         <ToolbarActions>@HistoryButton</ToolbarActions>
     </PageHeader>
 }
@@ -27,7 +27,7 @@ else
 {
     @* Study has no Refresh (the Captain removed it on iOS): a forced sync is Settings' Sync now,
        on the MAUI apps only. Regenerate is for today's plan, so only while Guided is in use. *@
-    <PageHeader Title='@Localize["Dashboard_Title"]'>
+    <PageHeader Title='@Localize["Nav_Study"]'>
         <ToolbarActions>
             @HistoryButton
         </ToolbarActions>
@@ -109,6 +109,7 @@ else
 {
     @* ============ STUDY BOARD ============ *@
     <div class="study-board" data-testid="study-board">
+        <StudyMountain @key="ResolveActiveProfileId()" Words="todaysWords" Owner="@ResolveActiveProfileId()" Day="Today()" />
         <StudyHeader Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError"
                      Chosen="SwitchStudyLanguageAsync" Summary="vocabSummary" Today="studyToday"
                      PreviewNew="@(Insight?.NewCount ?? 0)" PreviewReview="@(Insight?.ReviewCount ?? 0)"
@@ -159,11 +160,13 @@ else
     [Inject] private IAppState AppState { get; set; } = default!;
     [Inject] private IProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Index> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IVocabularyProgressStore VocabularyRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.ITodaysMountainStore TodaysMountainStore { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IStudyDayStore StudyDay { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Plans.IPlanDateContext DateContext { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -395,6 +398,44 @@ else
         await LoadPlanAsync();
         await LoadDailyReviewAsync(owner);
         await LoadResourceStatsAsync(owner);
+        await LoadTodaysWordsAsync(owner);
+    }
+
+    private TodaysWords? todaysWords;
+    private TodaysSet? todaysSet;
+
+    /// <summary>
+    /// The words of the focus in use for the small mountain. Nothing while the plan loads or when there is
+    /// none, and nothing when they cannot be read: the rest of the board does not need them.
+    /// </summary>
+    private async Task<bool> LoadTodaysWordsAsync(string owner, bool again = true)
+    {
+        var set = focus == StudyFocus.SelfStudy ? TodaysSet.SelfStudy(selectedResourceIds)
+            : TodaysSet.Guided(!isPlanLoading && Steps.Length > 0,
+                (todaysPlan?.DayFocusVocabularyIds ?? todaysPlan?.FocusVocabularyIds ?? []).Concat(todaysPlan?.Items.SelectMany(item => item.FocusVocabularyIds ?? []) ?? []),
+                dailyReview, GuidedContent.ResourceIds);
+        if (!again && todaysSet is { } last && last.WordIds.SequenceEqual(set.WordIds) && last.ResourceIds.SequenceEqual(set.ResourceIds))
+            return false;
+        todaysSet = set;
+        if (set.IsEmpty || string.IsNullOrWhiteSpace(owner))
+        {
+            todaysWords = null;
+            return true;
+        }
+        try
+        {
+            var read = await TodaysMountainStore.GetTodaysWordsAsync(owner, set, DayNow());
+            // The focus or the learner can have changed meanwhile.
+            if (ReferenceEquals(todaysSet, set) && ResolveActiveProfileId() == owner)
+                todaysWords = read;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Today's words could not be read for the small mountain.");
+            if (ReferenceEquals(todaysSet, set))
+                todaysWords = null;
+        }
+        return true;
     }
 
     private void OnInitialSyncCompleted()
@@ -443,6 +484,10 @@ else
             selectorsReady = true;
             await InitChooseOwnSelectorsAsync();
         }
+
+        // The focus, a choice or the plan can have changed, and with them the words of the small mountain.
+        if (!isNewUser && !isLoading && !isBoardLoading && await LoadTodaysWordsAsync(ResolveActiveProfileId(), again: false))
+            StateHasChanged();
 
         // Whatever kept the page busy ends with a render.
         if (await StudyLongerIfAcceptedAsync())
@@ -626,6 +671,7 @@ else
         selectorsReady = false;
         studyToday = null;
         (dailyReview, studied) = (null, null);
+        (todaysWords, todaysSet) = (null, null);
         recentSelfStudy = [];
         resourceStats = new Dictionary<string, ResourceWordStats>();
         await LoadDashboardAsync();
@@ -700,6 +746,7 @@ else
 
             var created = await ResourceRepo.CreateOwnedResourceWithVocabularyAsync(
                 resource, starterWords, profile!.Id);
+            CacheService.InvalidateVocabSummary();
             if (created.Status == ResourceCreationStatus.AlreadyExists)
             {
                 // Another tab made the pack after the first check: show the dashboard with it.

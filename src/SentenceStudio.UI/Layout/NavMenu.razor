@@ -1,36 +1,30 @@
 @using Microsoft.AspNetCore.Components.Routing
-@using Microsoft.AspNetCore.Components.Authorization
 @inject NavigationManager Nav
 @inject NavigationMemoryService NavMemory
-@inject SentenceStudio.Abstractions.IPreferencesService Preferences
-@inject IAppState AppState
-@inject SentenceStudio.Services.Progress.ProgressCacheService CacheService
-@inject AuthenticationStateProvider AuthStateProvider
 @inject IJSRuntime JS
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @inject IEnumerable<IHostNavItemProvider> HostNavProviders
 @inject ILogger<NavMenu> Logger
 @implements IDisposable
 
-<nav class="nav flex-column p-2 gap-1">
-    @foreach (var item in TopItems)
+@* The apps' four places (docs/moeum.md): Study, Library, Settings and Sam. What was here before is in the
+   Library (content and imports) and on Settings (the account's pages and Logout). *@
+<nav class="nav flex-column p-2 gap-1" aria-label="@Localize["Nav_Main"]">
+    @foreach (var item in Items)
     {
         var key = item.Key;
-        <a class="nav-link nav-link-ss rounded px-3 py-2 @(NavMemory.IsSectionActive(key) ? "active" : "")"
-           href="" @onclick="() => NavigateToSection(key)" @onclick:preventDefault title="@item.Label">
-            <i class="bi @item.Icon"></i> <span class="nav-label">@item.Label</span>
+        var active = NavMemory.IsSectionActive(key);
+        <a class="nav-link nav-link-ss rounded px-3 py-2 @(active ? "active" : "")" id="@($"{IdPrefix}-{key}")"
+           href="@item.Root" @onclick="() => NavigateToSection(key)" @onclick:preventDefault title="@item.Label"
+           aria-current="@(active ? "page" : null)">
+            <i class="bi @item.Icon" aria-hidden="true"></i> <span class="nav-label">@item.Label</span>
         </a>
     }
+    <SamNavEntry Id="@($"{IdPrefix}-sam")" FocusReturnsTo="@SamFocusReturnsTo" BeforeOpen="CloseOffcanvas" />
 
-    <hr class="my-2" style="border-color: var(--bs-border-color);" />
-
-    @foreach (var item in BottomItems)
+    @if (_hostItems.Count > 0)
     {
-        var key = item.Key;
-        <a class="nav-link nav-link-ss rounded px-3 py-2 @(NavMemory.IsSectionActive(key) ? "active" : "")"
-           href="" @onclick="() => NavigateToSection(key)" @onclick:preventDefault title="@item.Label">
-            <i class="bi @item.Icon"></i> <span class="nav-label">@item.Label</span>
-        </a>
+        <hr class="my-2" style="border-color: var(--bs-border-color);" />
     }
 
     @foreach (var item in _hostItems)
@@ -45,34 +39,23 @@
             }
         </a>
     }
-
-    <a class="nav-link nav-link-ss rounded px-3 py-2 text-danger"
-       href="" @onclick="Logout" @onclick:preventDefault title="@Localize["Nav_Logout"]">
-        <i class="bi bi-box-arrow-left"></i> <span class="nav-label">@Localize["Nav_Logout"]</span>
-    </a>
 </nav>
 
 @code {
-    private record NavItem(string Key, string Icon, string Label);
+    /// <summary>The sidebar and the phone's menu are both in the page, so each has IDs of its own.</summary>
+    [Parameter] public string IdPrefix { get; set; } = "nav";
 
-    private NavItem[] TopItems => new[]
-    {
-        new NavItem("dashboard",    "ss-icon-mountain",      Localize["Nav_Dashboard"]),
-        new NavItem("activity",     "bi-calendar3",          Localize["Nav_Activity"]),
-        new NavItem("resources",    "bi-book",               Localize["Nav_LearningResources"]),
-        new NavItem("vocabulary",   "bi-card-text",          Localize["Nav_Vocabulary"]),
-        new NavItem("minimal-pairs","bi-soundwave",          Localize["Nav_MinimalPairs"]),
-        new NavItem("skills",       "bi-bullseye",           Localize["Nav_Skills"]),
-        new NavItem("import-content", "bi-box-arrow-in-down", Localize["Nav_ImportContent"]),
-        new NavItem("media-import", "bi-camera-video",       Localize["Nav_MediaImport"]),
-    };
+    /// <summary>What has the focus after Sam's panel closes; null is Sam's own entry here.</summary>
+    [Parameter] public string? SamFocusReturnsTo { get; set; }
 
-    private NavItem[] BottomItems => new[]
-    {
-        new NavItem("profile",  "bi-person",    Localize["Nav_Profile"]),
-        new NavItem("settings", "bi-gear",      Localize["Nav_Settings"]),
-        new NavItem("feedback", "bi-chat-dots", Localize["Nav_Feedback"]),
-    };
+    private record NavItem(string Key, string Root, string Icon, string Label);
+
+    private NavItem[] Items =>
+    [
+        new NavItem("study",    "/",         "ss-icon-mountain", Localize["Nav_Study"]),
+        new NavItem("library",  "/library",  "ss-icon-books",    Localize["Nav_Library"]),
+        new NavItem("settings", "/settings", "bi-gear",          Localize["Nav_Settings"]),
+    ];
 
     // Entries the host app adds (the web app's Admin link). Empty on every host that registers none.
     private IReadOnlyList<HostNavItem> _hostItems = [];
@@ -128,31 +111,6 @@
         var route = NavMemory.GetSectionRoute(sectionKey);
         Nav.NavigateTo(route);
         await CloseOffcanvas();
-    }
-
-    private async Task Logout()
-    {
-        // Clear all caches to prevent stale cross-user data
-        CacheService.InvalidateAll();
-
-        // Evict the cached profile first: the app state finds the departing learner by the active
-        // profile id, which the sign-out below removes.
-        AppState.CurrentUserProfile = null;
-
-        // Clear auth state via the provider (clears JWT, refresh token, notifies Blazor)
-        if (AuthStateProvider is IClientAuthStateNotifier nativeAuth)
-        {
-            await nativeAuth.LogOutAsync();
-        }
-
-        // Clear preferences
-        Preferences.Set("app_is_authenticated", false);
-        Preferences.Remove("active_profile_id");
-
-        // Navigate to auth page
-        var baseUri = Nav.BaseUri;
-        var isWeb = BlazorHostKind.IsWebHost(baseUri);
-        Nav.NavigateTo(isWeb ? "/account-action/SignOut" : "/auth/login", forceLoad: isWeb);
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

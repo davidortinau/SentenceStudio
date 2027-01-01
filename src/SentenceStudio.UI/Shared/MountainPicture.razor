@@ -1,0 +1,278 @@
+@using System.Runtime.InteropServices
+@inject IJSRuntime JS
+@inject ThemeService Theme
+@inject ILogger<MountainPicture> Logger
+@implements IAsyncDisposable
+@* The mountain itself (wwwroot/js/mountain.js draws it): one path for each source and state. Each word's place
+   crosses the connection once; lighting, the lens and a drag need only the style of each path. *@
+<div @ref="stage" class="mountain-stage @Class" @attributes="Attributes"></div>
+
+@code {
+    internal const double UsualSpacing = 44;
+
+    [Parameter] public Mountain? Mountain { get; set; }
+    [Parameter] public MountainLight Light { get; set; } = MountainLight.All;
+
+    /// <summary>The largest distance between two dots, for a mountain of a few words.</summary>
+    [Parameter] public double LargestSpacing { get; set; } = UsualSpacing;
+
+    /// <summary>Its size where the page knows it; otherwise the one it has on the page.</summary>
+    [Parameter] public (double Width, double Height)? Room { get; set; }
+
+    /// <summary>The same words before <see cref="Filling"/> became known. They fill in one after another, and then <see cref="OnFilled"/> has them.</summary>
+    [Parameter] public Mountain? Before { get; set; }
+    [Parameter] public IReadOnlyList<string> Filling { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnFilled { get; set; }
+
+    /// <summary>The picked word's index, or -1.</summary>
+    [Parameter] public int Picked { get; set; } = -1;
+
+    /// <summary>A word can be picked on it, by hand and with the keys.</summary>
+    [Parameter] public bool Touchable { get; set; }
+
+    [Parameter] public EventCallback<int> OnPicked { get; set; }
+
+    /// <summary>"next", "previous", "first", "last" or "close".</summary>
+    [Parameter] public EventCallback<string> OnKey { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IDictionary<string, object>? Attributes { get; set; }
+
+    private ElementReference stage;
+    private IJSObjectReference? module, picture;
+    private DotNetObjectReference<MountainPicture>? self;
+    private (double Width, double Height) size;
+    private (Mountain Mountain, double Width, double Height)? shown;
+    private (MountainLight Light, bool Dark)? styled;
+    private byte[] sorted = [];
+    // What each fill was asked for: its end can come when the next one has been.
+    private readonly List<IReadOnlyList<string>> runs = [];
+    private int marked = -1;
+    private bool disposed;
+    private readonly SemaphoreSlim drawing = new(1, 1);
+
+    /// <summary>How one kind of word is drawn, in the mountain and in the lens.</summary>
+    private sealed record Layer(string Color, double Radius, double Line, double Opacity,
+        double LensRadius, double LensLine, double LensOpacity);
+
+    /// <summary>The few named words that are drawn larger over the others, and where each of them then is.</summary>
+    private sealed record Raised(IReadOnlyList<RaisedLayer> Layers, IReadOnlyList<RaisedWord> Words);
+
+    /// <param name="Color">Null is the page's.</param>
+    private sealed record RaisedLayer(string? Color, double Line, string Path);
+
+    private sealed record RaisedWord(int Word, double X, double Y, double Radius);
+
+    private static Raised RaisedIn(Mountain mountain, MountainLayout layout, bool dark, MountainLight light)
+    {
+        var layers = MountainDrawing.RaisedOf(mountain, layout, dark, light);
+        if (layers.Count == 0)
+            return new([], []);
+        // A word's disc is at its place, or the nearest to it where the rim moved it in.
+        var discs = layers.Where(layer => layer.IsPage).SelectMany(layer => layer.Circles.Chunk(3)).ToList();
+        var words = new List<RaisedWord>();
+        for (var at = 0; at < mountain.Words.Count; at++)
+        {
+            if (!light.On(mountain.Words[at]))
+                continue;
+            var disc = discs.MinBy(circle => Math.Pow(circle[0] - layout.Points[at].X, 2) + Math.Pow(circle[1] - layout.Points[at].Y, 2))!;
+            words.Add(new(at, disc[0], disc[1], disc[2]));
+        }
+        return new([.. layers.Select(layer => new RaisedLayer(layer.IsPage ? null : layer.Source ?? WordSources.Unsorted, layer.Line, layer.SvgPath()))], words);
+    }
+
+    protected override void OnInitialized() => Theme.ThemeChanged += OnThemeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/mountain.js");
+                picture = await module.InvokeAsync<IJSObjectReference>("create", stage, self, Touchable);
+            }
+            catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+            {
+                Logger.LogWarning(ex, "The mountain could not be drawn.");
+                return;
+            }
+        }
+        await DrawAsync();
+    }
+
+    private async Task DrawAsync()
+    {
+        if (picture is null || disposed)
+            return;
+        // One at a time and always what is asked for now, so an older picture never comes last.
+        await drawing.WaitAsync();
+        try
+        {
+            if (disposed)
+                return;
+            if (Mountain is not { } mountain)
+            {
+                // No words to show (any more): another learner or language, or a first read that failed.
+                if (shown is not null)
+                {
+                    (shown, styled, marked) = (null, null, -1);
+                    await picture.InvokeVoidAsync("clear");
+                }
+                return;
+            }
+            var (width, height) = Room ?? size;
+            if (width <= 0)
+                return;
+            var (light, dark, picked) = (Light, Theme.IsDarkMode, Picked);
+            if (shown != (mountain, width, height))
+            {
+                var layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
+                var (kinds, after, layers) = Kinds(mountain, Before, layout, dark, light);
+                (shown, styled, sorted, marked) = ((mountain, width, height), (light, dark), kinds, -1);
+                await picture.InvokeVoidAsync("show", Places(layout), kinds, layout.Spacing, width, height, layers, RaisedIn(mountain, layout, dark, light));
+                if (Before is not null)
+                {
+                    sorted = after;
+                    runs.Add(Filling);
+                    await picture.InvokeVoidAsync("fill", Filling.Select(mountain.IndexOf).ToArray(), after, runs.Count);
+                }
+            }
+            else if (styled != (light, dark))
+            {
+                var layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
+                var (_, kinds, layers) = Kinds(mountain, null, layout, dark, light);
+                styled = (light, dark);
+                // What is lit is most often whole kinds, and then a word keeps the one it has.
+                if (sorted.AsSpan().SequenceEqual(kinds))
+                    await picture.InvokeVoidAsync("style", layers, RaisedIn(mountain, layout, dark, light));
+                else
+                    await picture.InvokeVoidAsync("sort", kinds, layers, RaisedIn(mountain, layout, dark, light));
+                sorted = kinds;
+            }
+            if (picked != marked)
+            {
+                marked = picked;
+                await picture.InvokeVoidAsync("mark", picked);
+            }
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // What was sent may not have arrived, so the next one sends all of it.
+            (shown, styled) = (null, null);
+            if (!disposed)
+                Logger.LogWarning(ex, "The mountain could not be drawn.");
+        }
+        finally
+        {
+            drawing.Release();
+        }
+    }
+
+    private static byte[] Places(MountainLayout layout)
+    {
+        var places = new float[layout.Points.Count * 2];
+        for (var at = 0; at < layout.Points.Count; at++)
+            (places[at * 2], places[at * 2 + 1]) = ((float)layout.Points[at].X, (float)layout.Points[at].Y);
+        return MemoryMarshal.AsBytes<float>(places).ToArray();
+    }
+
+    /// <summary>
+    /// Each word's kind, which is its source, whether it is known and whether it is lit, before and after the
+    /// words that fill in, and how each kind is drawn: what <see cref="MountainDrawing"/> and
+    /// <see cref="MountainLens"/> say of one word of it.
+    /// </summary>
+    private static (byte[] Kinds, byte[] After, List<Layer> Layers) Kinds(Mountain mountain, Mountain? before, MountainLayout layout, bool dark, MountainLight light)
+    {
+        var kindOf = new Dictionary<(string, bool, bool), byte>();
+        var layers = new List<Layer>();
+        byte[] Sort(Mountain words)
+        {
+            var (kinds, examples) = (new byte[words.Words.Count], new List<int>());
+            for (var at = 0; at < kinds.Length; at++)
+            {
+                var key = (words.Words[at].Source ?? WordSources.Unsorted, words.Words[at].IsKnown, light.On(words.Words[at]));
+                if (!kindOf.TryGetValue(key, out var kind))
+                {
+                    kindOf[key] = kind = (byte)kindOf.Count;
+                    examples.Add(at);
+                }
+                kinds[at] = kind;
+            }
+            if (examples.Count == 0)
+                return kinds;
+            static (string, bool, bool) KeyOf(MountainLayer layer) => (layer.Source ?? WordSources.Unsorted, layer.IsKnown, layer.IsLit);
+            var inMountain = MountainDrawing.For(words, layout, dark, light).Layers.ToDictionary(KeyOf);
+            var inLens = new MountainLens(0, 0, -1, examples, examples.ConvertAll(_ => new MountainPoint())).Draw(words, dark, light).Layers.ToDictionary(KeyOf);
+            foreach (var (key, _) in kindOf.Skip(layers.Count).ToList())
+            {
+                var (dot, large) = (inMountain[key], inLens[key]);
+                layers.Add(new(key.Item1, dot.Circles[2], dot.Line, dot.Opacity, large.Circles[2], large.Line, large.Opacity));
+            }
+            return kinds;
+        }
+        var first = Sort(before ?? mountain);
+        return (first, before is null ? first : Sort(mountain), layers);
+    }
+
+    [JSInvokable]
+    public Task Resized(double width, double height)
+    {
+        size = (width, height);
+        return InvokeAsync(DrawAsync);
+    }
+
+    [JSInvokable("Picked")]
+    public Task WordPicked(int index) => InvokeAsync(() =>
+    {
+        // The picture shows it already.
+        marked = index;
+        return OnPicked.InvokeAsync(index);
+    });
+
+    [JSInvokable]
+    public Task Filled(int run) => InvokeAsync(() => OnFilled.InvokeAsync(runs[run - 1]));
+
+    [JSInvokable]
+    public Task Key(string name) => InvokeAsync(() => OnKey.InvokeAsync(name));
+
+    /// <summary>Gives the mountain the focus, when what had it has gone.</summary>
+    public async Task FocusAsync()
+    {
+        try
+        {
+            if (picture is not null)
+                await picture.InvokeVoidAsync("focus");
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // Nothing has the focus then, as after any control that goes away.
+        }
+    }
+
+    private void OnThemeChanged(object? sender, ThemeChangedEventArgs e) =>
+        InvokeAsync(DrawAsync).Observe(ex => Logger.LogError(ex, "The mountain did not take the theme."));
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        Theme.ThemeChanged -= OnThemeChanged;
+        try
+        {
+            if (picture is not null)
+            {
+                await picture.InvokeVoidAsync("dispose");
+                await picture.DisposeAsync();
+            }
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page went with it.
+        }
+        self?.Dispose();
+    }
+}
