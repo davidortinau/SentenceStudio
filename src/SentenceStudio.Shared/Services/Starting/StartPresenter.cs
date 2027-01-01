@@ -412,7 +412,7 @@ public sealed class StartPresenter(
                 Show(StartStep.Checking, StartProblem.Offline);
                 return;
             }
-            var account = await LookAsync(cancellationToken);
+            StartAccount? account = await LookAsync(cancellationToken);
             if (!account.DraftSaved)
             {
                 var at = DateTime.UtcNow;
@@ -442,9 +442,13 @@ public sealed class StartPresenter(
                     await EndAsync(cancellationToken);
                     return;
                 }
-                await store.SaveAsync(Saving(account.IsUntouched, resources, finished: true, account), cancellationToken);
+                var save = Saving(account.IsUntouched, resources, finished: true, account);
+                await store.SaveAsync(save, cancellationToken);
+                // What it lacks now follows from what was saved: a read that failed here would look like nothing was.
+                if (save.Profile is not null || save.Languages is not null)
+                    account = null;
             }
-            await EndAsync(cancellationToken, await LookAsync(cancellationToken));
+            await EndAsync(cancellationToken, account);
         }, cancellationToken);
     }
 

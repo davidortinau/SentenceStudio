@@ -363,6 +363,23 @@ public sealed class StartTests : IDisposable
             await _host.RowsAsync(A, "SELECT \"NativeLanguage\", \"TargetLanguage\" FROM \"UserProfile\""));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_was_saved_is_never_called_not_saved_when_nothing_can_be_read_after_it(bool lacksLanguage)
+    {
+        await _host.RegisteredAsync(A, "Jamie", lacksLanguage ? "B2" : null, lacksLanguage ? "English" : "Korean");
+        if (lacksLanguage)
+            await _host.ExecAsync(A, "UPDATE \"UserProfile\" SET \"NativeLanguage\" = ''");
+        _host.Preferences.Set(StartDraft.StorageKey, (StartDraft.New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, Tapped = ["물"] }).ToStored());
+        _host.Store.LooksFailAfterSaving = true;
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        if (lacksLanguage)
+            await start.AnswerAsync(true);
+        Assert.Equal((lacksLanguage ? StartStep.Open : StartStep.Done, StartProblem.None), (start.State.Step, start.State.Problem));
+        Assert.Equal(["물"], await _host.TermsAsync(A));
+    }
+
     [Fact]
     public async Task Words_agreed_to_are_kept_when_a_language_has_to_be_asked_for()
     {
