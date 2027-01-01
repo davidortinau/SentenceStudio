@@ -247,8 +247,8 @@
             var filters = new List<string>();
             if (Board.Language is { } language)
                 filters.Add(language.Contains(' ') ? $"language:\"{language}\"" : $"language:{language}");
-            if (Board.Lit is { } lit and not (MountainBoard.NotKnown or MountainBoard.Today))
-                filters.Add($"source:{lit}");
+            if (Board.Lit is { } lit and not MountainBoard.Today)
+                filters.Add(lit == MountainBoard.NotKnown ? $"status:{SentenceStudio.Services.SearchQueryParser.StatusNotKnown}" : $"source:{lit}");
             return ReturnTo.Via(filters.Count == 0 ? "/vocabulary" : $"/vocabulary?q={Uri.EscapeDataString(string.Join(' ', filters))}", Page);
         }
     }
