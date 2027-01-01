@@ -218,6 +218,7 @@ else
             <option value="known">@Localize["Vocabulary_Known"]</option>
             <option value="learning">@Localize["Vocabulary_Learning"]</option>
             <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
+            <option value="@SearchQueryParser.StatusNotKnown">@Localize["Mountain_NotKnown"]</option>
         </select>
 
         <select class="form-select form-control-ss ss-source-field" style="max-width: 240px;" id="vocabulary-filter-source"
@@ -327,6 +328,7 @@ else
                         <option value="known">@Localize["Vocabulary_Known"]</option>
                                     <option value="learning">@Localize["Vocabulary_Learning"]</option>
                         <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
+                        <option value="@SearchQueryParser.StatusNotKnown">@Localize["Mountain_NotKnown"]</option>
                     </select>
                 </div>
 
@@ -1200,7 +1202,8 @@ else
                 {
                     ("known", Localize["Vocabulary_Known"]),
                     ("learning", Localize["Vocabulary_Learning"]),
-                    ("unknown", Localize["Vocabulary_Unknown"])
+                    ("unknown", Localize["Vocabulary_Unknown"]),
+                    (SearchQueryParser.StatusNotKnown, Localize["Mountain_NotKnown"])
                 };
                 autocompleteSuggestions = statuses
                     .Where(s => string.IsNullOrEmpty(partial)
@@ -1306,6 +1309,7 @@ else
                         "known" => filtered.Where(v => v.StatusText == "Known"),
                         "learning" => filtered.Where(v => v.StatusText == "Learning"),
                         "unknown" => filtered.Where(v => v.StatusText == "Unknown"),
+                        SearchQueryParser.StatusNotKnown => filtered.Where(v => v.StatusText != "Known"),
                         _ => filtered
                     },
                     "tag" => filtered.Where(v =>
