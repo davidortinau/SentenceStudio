@@ -248,8 +248,9 @@ public sealed partial class NativeAuthPresenter(
                 || _published is { } published && !scope.IsCurrent(published)
                 || _transition is { } transition && !scope.IsCurrent(transition))
                 return RefuseChangedOwner();
+            // No token is nobody else's: in its last minute, without a server to renew it, its owner can still sign out.
             if (auth.IsSignedIn
-                && ParseOwnerClaim(await auth.GetAccessTokenAsync([])) != owner)
+                && await auth.GetAccessTokenAsync([]) is { } token && ParseOwnerClaim(token) != owner)
                 return RefuseChangedOwner();
 
             await auth.SignOutAsync();

@@ -643,6 +643,33 @@ public sealed class NativeAuthReadinessBootstrapTests
             fixture.Preferences.Get(ActiveProfile.PreferenceKey, ""));
     }
 
+    /// <summary>The token's last minute without a server: still signed in, and no token to give.</summary>
+    [Fact]
+    public async Task ATokenThatCannotBeRenewed_CompletesNoStart_AndItsOwnerStillSignsOut()
+    {
+        using var fixture = new NativeSliceFixture(ownerBoundReadiness: true);
+        await fixture.SeedProfileAsync(NativeSliceFixture.UserA);
+        using var serviceScope = fixture.Scope();
+        var services = serviceScope.ServiceProvider;
+        var auth = new ExpiringAuth(services.GetRequiredService<IAuthService>());
+        var presenter = new NativeAuthPresenter(
+            auth, fixture.Preferences, services.GetRequiredService<UserProfileRepository>(), fixture.UserScope,
+            services.GetRequiredService<IPostLoginRouter>(), services.GetRequiredService<INativeSyncReadiness>(),
+            services.GetRequiredService<NativePendingWrites>(), services.GetRequiredService<NativeResourcePresenter>(),
+            services.GetRequiredService<SkillProfileRepository>(), services.GetRequiredService<ILogger<NativeAuthPresenter>>());
+        await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+
+        auth.HasNoToken = true;
+        Assert.False(await presenter.CompleteStartAsync());
+        Assert.Equal((NativePhase.Ready, NativeSliceFixture.UserA), (presenter.State.Phase, presenter.State.UserId));
+        auth.HasNoToken = false;
+        Assert.True(await presenter.CompleteStartAsync());
+
+        auth.HasNoToken = true;
+        Assert.Equal((NativePhase.Ready, null), ((await presenter.SignOutAsync()).Phase, presenter.State.UserId));
+        Assert.Null(await fixture.SecureStorage.GetAsync(AuthTokenStore.RefreshKey));
+    }
+
     [Fact]
     public async Task DeleteAccount_ServerAccepts_ClearsOwnerAndCredentialsAndRoutesSignIn()
     {
@@ -880,6 +907,7 @@ public sealed class NativeAuthReadinessBootstrapTests
     private sealed class ExpiringAuth(IAuthService inner) : IAuthService
     {
         public bool Expired { get; set; }
+        public bool HasNoToken { get; set; }
         public Action? AccessTokenRequested { get; set; }
         public bool IsSignedIn => !Expired && inner.IsSignedIn;
         public string? UserName => inner.UserName;
@@ -904,7 +932,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         public Task<string?> GetAccessTokenAsync(string[] scopes)
         {
             AccessTokenRequested?.Invoke();
-            return inner.GetAccessTokenAsync(scopes);
+            return HasNoToken ? Task.FromResult<string?>(null) : inner.GetAccessTokenAsync(scopes);
         }
         public Task<bool> HasStoredSessionAsync() => inner.HasStoredSessionAsync();
     }
