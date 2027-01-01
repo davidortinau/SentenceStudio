@@ -22,6 +22,16 @@
    everybody, and no way from here into the app without an account. *@
 
 <div class="start start-@State.Step.ToString().ToLowerInvariant()" data-testid="start" data-step="@State.Step.ToString().ToLowerInvariant()">
+    @if (State.Level > 0 && _crowd is { } drawn)
+    {
+        @* Drawn in two places, sent once. *@
+        <svg class="start-crowd-paths" aria-hidden="true"><defs>
+            @foreach (var (source, path) in drawn.Paths)
+            {
+                <path id="start-crowd-@source" d="@path" />
+            }
+        </defs></svg>
+    }
     <section class="start-side @(IsWelcome ? "start-side-welcome" : null)">
         @if (IsWelcome)
         {
@@ -44,7 +54,7 @@
             {
                 <p class="start-body">@body</p>
             }
-            @if (State.Words is { } words && (State.Step is StartStep.Words or StartStep.Account or StartStep.Question) && (State.Tapped.Count > 0 || State.Step == StartStep.Words))
+            @if (State.Words is { } words && (State.Step is StartStep.Words or StartStep.Account or StartStep.Question) && (State.WordCount > 0 || State.Step == StartStep.Words))
             {
                 @MountainOf(words, "start-mountain-beside")
             }
@@ -98,6 +108,19 @@
 
             case StartStep.Words when State.Words is { } list:
                 <div class="start-words">
+                    @if (State.Levels is { } levels)
+                    {
+                        <div role="group" aria-labelledby="start-levels">
+                            <h2 class="start-group" id="start-levels">@Localize["Levels_Question"]</h2>
+                            <div class="level-choices">
+                                @foreach (var level in Enumerable.Range(1, levels.Levels))
+                                {
+                                    <LevelChoice Id="@($"start-level-{level}")" Level="level" Words="levels.CountUpTo(level)" IsPicked="State.Level == level" IsSmall="true"
+                                                 OnPick="() => Start.ChooseLevelAsync(level)" />
+                                }
+                            </div>
+                        </div>
+                    }
                     @foreach (var group in list.Groups)
                     {
                         <div role="group" aria-labelledby="start-group-@group.Source">
@@ -176,17 +199,26 @@
 @code {
     private RenderFragment MountainOf(StartWordList words, string place) => __builder =>
     {
-        var dots = _mountain.Show(words, State.Tapped, MountainWidth, MountainHeight);
+        // With a level there is a dot for each of its words too, and hundreds do not fall.
+        var crowd = State.Level > 0 ? _crowd : null;
+        var dots = crowd is null ? _mountain.Show(words, State.Tapped, MountainWidth, MountainHeight) : [];
         var ring = _mountain.Ring(dark: false);
         <div class="start-mountain @place">
             <svg viewBox="0 0 @MountainWidth @MountainHeight" aria-hidden="true" data-testid="@place">
+                @if (crowd is not null)
+                {
+                    @foreach (var (source, _) in crowd.Paths)
+                    {
+                        <g class="start-crowd" style="--dot: @(Number(crowd.Dot))px; --start-source: var(--ss-source-@source)"><use href="#start-crowd-@source" /><use href="#start-crowd-@source" class="start-crowd-hole" /></g>
+                    }
+                }
                 @foreach (var dot in dots)
                 {
                     <circle @key="dot.Term" class="@(dot.Falls ? "start-falls" : null)" cx="@Number(dot.Point.X)" cy="@Number(dot.Point.Y)" r="@Number(ring.Radius)"
                             stroke="var(--ss-source-@dot.Source)" stroke-width="@Number(ring.Line)" fill="none" />
                 }
             </svg>
-            <p class="start-count" role="status" data-testid="@(place)-count">@CountOf(State.Tapped.Count)</p>
+            <p class="start-count" role="status" data-testid="@(place)-count">@CountOf(State.WordCount)</p>
         </div>
     };
 
@@ -204,6 +236,7 @@
     private static readonly IReadOnlyList<StartPicture.Layer> Picture = StartPicture.For(PictureWidth, PictureHeight, 13);
 
     private readonly StartMountain _mountain = new();
+    private StartCrowd? _crowd;
     private bool _signsIn;
     private bool _left;
     private StartStep _shown = StartStep.Loading;
@@ -277,6 +310,7 @@
     {
         if (State.Step is StartStep.Open or StartStep.Words)
             _signsIn = false;
+        _crowd = State is { Level: > 0, Words: { } words } ? StartCrowd.Of(State, words, MountainWidth, MountainHeight) : null;
         // The draft's words are saved with titles in the language shown, so it follows the choice before they are.
         if (State.FollowsChoice && State.Step is not (StartStep.Loading or StartStep.Done))
         {

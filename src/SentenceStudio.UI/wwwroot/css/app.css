@@ -7068,6 +7068,50 @@ button.practice-option:not([aria-disabled]):hover {
 @keyframes start-fall { from { transform: translateY(-160px); opacity: 0; } 70% { opacity: 1; } to { transform: none; } }
 .start-falls { animation: start-fall 420ms cubic-bezier(0.4, 0, 0.7, 1) 1; }
 
+/* A level's words on the small mountain: a dot of its source's colour with a hole in the page's. */
+.start-crowd-paths { position: absolute; width: 0; height: 0; }
+.start-crowd { fill: none; stroke: var(--start-source); stroke-width: var(--dot); stroke-linecap: round; }
+.start-crowd-hole { stroke: var(--bs-body-bg); stroke-width: calc(var(--dot) * 0.48); }
+[data-bs-theme="dark"] .start-crowd-hole { stroke-width: calc(var(--dot) * 0.58); }
+
+/* Words by level, on the start and from the Library. */
+.level-choices { display: grid; gap: 12px; }
+.level-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 88px;
+    padding: 6px 20px;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--bs-body-color);
+    font-size: calc(22px * var(--ss-font-scale, 1));
+    font-weight: 700;
+    text-align: start;
+}
+.level-choice[aria-pressed="true"] { border-color: var(--ss-source-list); background: var(--bs-tertiary-bg); }
+.level-choice-count { font-size: calc(28px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; }
+.level-choice-added { color: var(--bs-secondary-color); }
+.level-choice-small { min-height: 60px; font-size: calc(19px * var(--ss-font-scale, 1)); }
+.level-choice-small .level-choice-count { font-size: calc(22px * var(--ss-font-scale, 1)); }
+.level-choice:focus-visible { outline: 3px solid var(--ss-primary-ink); outline-offset: 2px; }
+
+.levels { --start-size: calc(18px * var(--ss-font-scale, 1)); font-size: var(--start-size); line-height: 1.4; word-break: keep-all; max-width: 60rem; }
+.levels-side { margin: -1rem -1rem 0; padding: 24px; background: var(--bs-primary); color: var(--ss-on-primary, #fff); }
+.levels .levels-title { margin: 0; color: inherit; font-size: calc(44px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; }
+.levels-body { margin: 14px 0 0; font-size: calc(20px * var(--ss-font-scale, 1)); }
+.levels-main { display: flex; flex-direction: column; padding-top: 20px; }
+.levels-note { margin: 12px 0 0; color: var(--bs-secondary-color); }
+
+@media (min-width: 768px) {
+    .levels { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 1.5rem; }
+    .levels-side { margin: 0; padding: 28px; border-radius: 1.25rem; }
+    .levels-main { padding-top: 0; }
+}
+
 .start-wait { margin: auto; }
 .start-note { margin: 1rem 0 0; }
 .auth-page { min-height: 100dvh; overflow-y: auto; }
@@ -7298,7 +7342,7 @@ button.practice-option:not([aria-disabled]):hover {
 [data-ss-theme="moeum"] .practice[data-keyboard] .practice-buttons .btn { min-height: 48px; }
 
 /* Large headings and numbers; small ones keep the text's face. */
-[data-ss-theme="moeum"] :is(h1, .h1, .card-title, .ss-display, .ss-large-title, .ss-title1, .ss-title2, .ss-headline, .practice-headline, .wordmark, .start-count, .start-choice select, .start-word) {
+[data-ss-theme="moeum"] :is(h1, .h1, .card-title, .ss-display, .ss-large-title, .ss-title1, .ss-title2, .ss-headline, .practice-headline, .wordmark, .start-count, .start-choice select, .start-word, .level-choice-count) {
     font-family: var(--moeum-heading);
     font-weight: 800;
 }

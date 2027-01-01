@@ -1,0 +1,140 @@
+@page "/library/levels"
+@attribute [Authorize]
+@using SentenceStudio.Services.Starting
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject IStartStore Store
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore Profiles
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject ProgressCacheService Cache
+@inject ToastService Toast
+@inject ILogger<LibraryLevels> Logger
+@implements IDisposable
+
+@* The Library's Quick add of words by level: LevelAdding says what is offered and adds it, for every client
+   (docs/moeum.md, "Korean words by level"). *@
+<PageHeader Title="@Localize["Levels_Tile"]" ShowBack="true" OnBack="GoBack" />
+
+<div class="levels" data-testid="levels">
+    <section class="levels-side">
+        <h2 class="ss-display levels-title">@Localize[LevelWords.TitleTextKey]</h2>
+        <p class="levels-body">@Localize["Levels_Body"]</p>
+    </section>
+    <section class="levels-main">
+        @if (page is { } adding)
+        {
+            <div class="level-choices" role="group" aria-label="@Localize[LevelWords.TitleTextKey]">
+                @foreach (var level in Enumerable.Range(1, adding.Levels))
+                {
+                    <LevelChoice Id="@($"levels-level-{level}")" Level="level" Words="adding.Count(level)" IsPicked="adding.Level == level"
+                                 IsAdded="adding.IsAdded(level)" IsOff="isAdding" OnPick="() => adding.Pick(level)" />
+                }
+            </div>
+            <p class="levels-note">@Localize["Levels_Pick"]</p>
+            <p class="levels-note" data-testid="levels-source">@Localize[LevelWords.SourceTextKey]</p>
+        }
+        else if (!hasFailed)
+        {
+            <div class="start-wait"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div></div>
+        }
+        <div class="start-actions start-actions-stay">
+            @if (hasFailed)
+            {
+                <div class="alert alert-danger mb-0" role="alert" data-testid="levels-failed">@Localize[page is null ? "Mountain_LoadFailed" : "Levels_Failed"]</div>
+            }
+            @if (page is null && hasFailed)
+            {
+                <button type="button" class="btn btn-ss-primary start-button" data-testid="levels-retry" @onclick="ReadAsync">@Localize["Common_Retry"]</button>
+            }
+            else if (page is { Level: > 0 } picked)
+            {
+                <button type="button" class="btn btn-ss-primary start-button" data-testid="levels-add" disabled="@isAdding" @onclick="AddAsync">
+                    @if (isAdding)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></span>
+                    }
+                    @string.Format(Localize.Culture, Localize["Levels_Add"], Number(picked.Count(picked.Level)))
+                </button>
+            }
+            <button type="button" class="btn start-quiet" data-testid="levels-not-now" disabled="@isAdding" @onclick="GoBack">@Localize["Levels_NotNow"]</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
+    private LevelAdding? page;
+    private bool isAdding, hasFailed, disposed;
+
+    private string Number(int words) => words.ToString("N0", Localize.Culture);
+
+    protected override void OnInitialized() => Localize.CultureChanged += OnCultureChanged;
+
+    // Only the live page reads.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await ReadAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReadAsync()
+    {
+        hasFailed = false;
+        try
+        {
+            var owner = Preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
+            if (string.IsNullOrWhiteSpace(owner))
+                Logger.LogWarning("The words by level were not read: no signed-in learner.");
+            else if (await Profiles.GetByIdAsync(owner) is { } profile)
+                page = await LevelAdding.OpenAsync(Store, owner, profile.TargetLanguage, profile.NativeLanguage);
+            // Nothing is offered: the address was typed, or the language studied has changed since.
+            if (page is null && !disposed)
+                GoBack();
+        }
+        catch (Exception ex)
+        {
+            hasFailed = true;
+            Logger.LogError(ex, "The words by level could not be read.");
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (isAdding || page is not { Level: > 0 } adding)
+            return;
+        (isAdding, hasFailed) = (true, false);
+        try
+        {
+            // Hundreds of rows: in MAUI this is the thread that draws.
+            var added = await Task.Run(() => adding.AddAsync(key => Localize[key]));
+            Cache.InvalidateAll();
+            Toast.ShowSuccess(string.Format(Localize.Culture, Localize["Levels_Saved"], Number(added)));
+            // The Library reads its counts and the mountain when it opens.
+            if (!disposed)
+                GoBack();
+        }
+        catch (Exception ex)
+        {
+            hasFailed = true;
+            Logger.LogError(ex, "The words by level could not be added.");
+        }
+        finally
+        {
+            isAdding = false;
+        }
+    }
+
+    private void GoBack() => Nav.NavigateTo(ReturnTo.Or(ReturnToUrl, ReturnTo.Library));
+
+    private void OnCultureChanged() => InvokeAsync(StateHasChanged).Observe(ex => Logger.LogError(ex, "The words by level were not drawn again."));
+
+    public void Dispose()
+    {
+        disposed = true;
+        Localize.CultureChanged -= OnCultureChanged;
+    }
+}

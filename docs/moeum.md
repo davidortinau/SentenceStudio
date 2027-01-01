@@ -1109,6 +1109,9 @@ The plan's pictures are exports of the Captain's design canvas ("Moeum: app and 
 Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; a second chip width where the ring has its
 room, so that a tap moves nothing; an email form in place of Apple, Google and a code (milestone 8).
 
+**Korean is Noto Sans KR** in every app, in Moeum: five weights with every modern syllable and no Hanja, 2.8 MB each
+(`scripts/subset-noto.sh`), behind Instrument Sans and Bricolage Grotesque. The Captain asked for it in place of the plan's choice.
+
 ### The design on the web and in MAUI
 
 | What | Where |
@@ -1123,15 +1126,13 @@ The start's sizes and the 32 pixels between its groups are for every theme, as o
 On a phone "First, two quick answers" is only for a screen reader, as the design has no such line there. The three views of the mountain
 were never blocked on the web: nothing around them holds a gesture.
 
-**Korean is Noto Sans KR** in every app, in Moeum: five weights with every modern syllable and no Hanja, 2.8 MB each
-(`scripts/subset-noto.sh`), behind Instrument Sans and Bricolage Grotesque. The Captain asked for it in place of the plan's choice.
-
 ### Korean words by level
 
 `LevelWords` holds 881 words of level 1 and 1,928 of level 2 (`lib/content/levels/korean.tsv`), for whoever studied before. It is the
 design's "TOPIK words" under another name, as the list is the National Institute of Korean Language's own and not the exam's.
 
-- **Where:** first on the start's word screen, and in the Library's Quick add (`LevelAdding`). On iOS the latter is a sheet.
+- **Where:** first on the start's word screen, and in the Library's Quick add (`LevelAdding`). On iOS the latter is a sheet,
+  on the web and in MAUI the page `/library/levels` (`LibraryLevels.razor`), which goes back to the Library and has it read again.
 - **What it makes:** a Vocabulary List for each level, source "Word list", found again by its tag. Words the learner has are linked. A
   level is not offered twice; one whose list was deleted can be added again.
 - **One spelling is one word** with all its meanings, as the start's words are matched by spelling everywhere.
@@ -1139,4 +1140,8 @@ design's "TOPIK words" under another name, as the list is the National Institute
 - **Sources,** named on the page, in each list's description and in the file: the words under KOGL Type 1, the meanings adapted from the
   same institute's dictionary under CC BY-SA 2.0 KR, which the file is under too. Read through and corrected by hand: a first meaning
   in the dictionary is often not the one a learner meets.
-- **Measured** on a simulator: signed in with 882 words in 2.6 s, 1,928 more in under 5 s, all on the server.
+- **Measured** on a simulator: signed in with 882 words in 2.6 s, 1,928 more in under 5 s, all on the server. On the web with PostgreSQL on the
+  same Mac, from the tap to the Library: 881 words in 0.2 s and 1,928 more in 0.4 s, where the save may take 20 s; a new account with 2,810 words
+  was on Study after 2.5 s.
+- **On the web** the small mountain with a level is one path for each source (`StartCrowd`), 50 kB for 2,810 words, sent again at each tap. Two tabs
+  that add the same level make one list (`StartRepository`).

@@ -1,0 +1,26 @@
+@using SentenceStudio.Services.Starting
+@inject BlazorLocalizationService Localize
+@* A level of "Korean words by level" as the design has it: its name, and its words as a large number. On the start and on
+   the Library's page (docs/moeum.md, "Korean words by level"). *@
+@{
+    var name = LevelWords.Name(Level, key => Localize[key]);
+    var count = IsAdded ? Localize["Levels_Added"] : Words.ToString("N0", Localize.Culture);
+}
+<button type="button" class="level-choice @(IsSmall ? "level-choice-small" : null)" id="@Id" data-testid="@Id" disabled="@(IsAdded || IsOff)"
+        aria-pressed="@(IsAdded ? null : IsPicked ? "true" : "false")" aria-label="@($"{name}, {(IsAdded ? count : StartText.Count(Words, key => Localize[key]))}")" @onclick="OnPick">
+    <span>@name</span><span class="@(IsAdded ? "level-choice-added" : "level-choice-count")">@count</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public int Level { get; set; }
+    [Parameter] public int Words { get; set; }
+    [Parameter] public bool IsPicked { get; set; }
+
+    /// <summary>It is there already, and is not added again.</summary>
+    [Parameter] public bool IsAdded { get; set; }
+
+    [Parameter] public bool IsOff { get; set; }
+    [Parameter] public bool IsSmall { get; set; }
+    [Parameter] public EventCallback OnPick { get; set; }
+}

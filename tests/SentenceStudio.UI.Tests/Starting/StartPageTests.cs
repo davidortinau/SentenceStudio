@@ -43,6 +43,26 @@ public sealed class StartPageTests
     }
 
     [Fact]
+    public async Task A_level_is_a_choice_with_a_state_and_its_words_are_counted_drawn_and_kept()
+    {
+        var world = new World();
+        await using var fixture = await world.OpenAsync();
+        var page = await PageAsync(fixture);
+        await ClickAsync(fixture, page, "start-begin");
+        string Shown() => Regex.Replace(fixture.Renderer.Everything(page), @"\s+", " ");
+        Shown().Should().Contain("Studied Korean before?").And.Contain("Level 1, 881 words").And.NotContain("start-crowd");
+
+        await ClickAsync(fixture, page, "start-level-1");
+        Shown().Should().Contain("start-number 881 words").And.Contain("start-crowd-list");
+        world.Draft!.Level.Should().Be(1);
+        await ClickAsync(fixture, page, "start-level-1");
+        Shown().Should().Contain("start-number 0 words").And.NotContain("start-crowd");
+        await ClickAsync(fixture, page, "start-level-2");
+        await ClickAsync(fixture, page, "start-enough");
+        Shown().Should().Contain("2,809").And.Contain("confirmPassword");
+    }
+
+    [Fact]
     public async Task Each_screen_begins_at_its_top_and_a_tapped_word_leaves_the_page_where_it_is()
     {
         var world = new World();
