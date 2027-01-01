@@ -117,6 +117,9 @@
 </div> @* end vocab-quiz-modal-host *@
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "resourceIds")]
     public string? ResourceIdsParam { get; set; }
 
@@ -2808,7 +2811,7 @@
         CancelActivityTimerStart();
         ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
         activityTimerLease = null;
-        NavManager.NavigateTo("/");
+        NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/"));
     }
 
     private void ToggleMnemonicImage()

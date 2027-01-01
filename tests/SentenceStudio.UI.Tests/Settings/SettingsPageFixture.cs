@@ -73,7 +73,7 @@ internal static class SettingsPageFixture
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class NothingStored : IThemePreferenceStore
+    internal sealed class NothingStored : IThemePreferenceStore
     {
         public bool TryLoad(out AppearanceSelection selection)
         {

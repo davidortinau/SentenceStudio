@@ -1,0 +1,59 @@
+@using SentenceStudio.WebUI.Shared.Sam
+@inject CoachFeatureFlags Flags
+@inject CoachPersona Persona
+@inject SamEntryState Entry
+@inject NavigationManager Nav
+@implements IDisposable
+@* Sam in the navigation, as the fourth tab of the apps: opens the panel over the page, or Sam's own page
+   where the server has no panel. Nothing for a learner who has no Sam. *@
+@if (Flags.IsAvailable)
+{
+    <a class="nav-link nav-link-ss rounded px-3 py-2 @(OnSamsPage ? "active" : "")" id="@Id" href="/coach" title="@Persona.DisplayName"
+       aria-current="@(OnSamsPage ? "page" : null)" @onclick="OpenAsync" @onclick:preventDefault>
+        <i class="bi bi-chat-dots" aria-hidden="true"></i> <span class="nav-label">@Persona.DisplayName</span>
+    </a>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>What has the focus after the panel closes, for an entry that is hidden by then; null is this one.</summary>
+    [Parameter] public string? FocusReturnsTo { get; set; }
+
+    [Parameter] public EventCallback BeforeOpen { get; set; }
+
+    private volatile bool _disposed;
+
+    private bool OnSamsPage => SamEntryPlacementRule.For(Nav) == SamEntryPlacement.None;
+
+    protected override void OnInitialized()
+    {
+        Flags.Loaded += OnChanged;
+        Persona.Changed += OnChanged;
+        Entry.Changed += OnChanged;
+    }
+
+    private async Task OpenAsync()
+    {
+        await BeforeOpen.InvokeAsync();
+        if (Entry.IsAvailable)
+            await Entry.OpenAsync(FocusReturnsTo ?? Id);
+        // With the panel open there is nothing more to open.
+        else if (!Flags.IsSamOverlayAvailable)
+            Nav.NavigateTo("/coach");
+    }
+
+    private void OnChanged()
+    {
+        if (!_disposed)
+            _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Flags.Loaded -= OnChanged;
+        Persona.Changed -= OnChanged;
+        Entry.Changed -= OnChanged;
+    }
+}

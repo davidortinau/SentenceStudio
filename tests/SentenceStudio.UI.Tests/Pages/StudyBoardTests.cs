@@ -330,7 +330,8 @@ public sealed class StudyBoardTests
                      "study-focus-guided", "study-focus-self-collapsed", "study-activities" })
             Has(fixture, id, section).Should().BeTrue(section);
         var text = fixture.Renderer.RenderedText(id);
-        text.Should().Contain(string.Format(Text["Study_KnownSummary"], "0", "2", "50"));
+        text.Should().Contain(string.Format(Text["Study_SummarySpoken"], "2", "0") + ", " + string.Format(Text["Study_Accuracy"], 50),
+            "the whole line is one sentence for a screen reader");
         text.Should().Contain(string.Format(Text["Study_PreviewCounts"], 3, 4));
         text.Should().Contain(string.Format(Text["Dashboard_DayStreak"], 5));
         foreach (var removed in new[] { "Dashboard_TodaysInsight", "Dashboard_StrugglingWith", "Dashboard_FocusAreas",

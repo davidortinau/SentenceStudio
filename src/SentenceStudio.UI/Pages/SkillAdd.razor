@@ -39,6 +39,9 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
@@ -47,7 +50,7 @@
     private string description = "";
     private bool isSaving;
 
-    private void Cancel() => NavManager.NavigateTo("/skills");
+    private void Cancel() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/skills"));
 
     private async Task SaveProfile()
     {
@@ -68,7 +71,7 @@
 
             await SkillRepo.SaveAsync(profile);
             Toast.ShowSuccess($"{Localize["SkillAdd_SavedSuccess"]}");
-            NavManager.NavigateTo("/skills");
+            NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/skills"));
         }
         catch (Exception ex)
         {

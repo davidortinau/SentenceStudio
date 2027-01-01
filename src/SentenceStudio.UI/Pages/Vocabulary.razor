@@ -7,7 +7,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Vocabulary_Title"]'>
+<PageHeader Title='@Localize["Vocabulary_Title"]' ShowBack="true" OnBack="GoBack">
     <ToolbarActions>
         <button class="btn btn-sm btn-icon text-primary-ss d-md-none"
                 data-bs-toggle="offcanvas" data-bs-target="#vocabFilterPanel">
@@ -875,6 +875,9 @@ else
     private string ActiveUserId => Preferences.Get("active_profile_id", string.Empty);
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "q")]
     public string? QueryFromUrl { get; set; }
 
@@ -1276,8 +1279,10 @@ else
         var url = string.IsNullOrWhiteSpace(searchQuery)
             ? "/vocabulary"
             : $"/vocabulary?q={Uri.EscapeDataString(searchQuery)}";
-        NavManager.NavigateTo(url, replace: true);
+        NavManager.NavigateTo(ReturnTo.Via(url, ReturnToUrl), replace: true);
     }
+
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, ReturnTo.Library));
 
     private void ApplyFilters()
     {

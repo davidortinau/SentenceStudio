@@ -6,6 +6,7 @@
 @inject SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo
 @inject NavigationManager NavManager
 @inject ToastService Toast
+@inject SentenceStudio.Services.Progress.ProgressCacheService CacheService
 @inject ILogger<ImportContent> Logger
 @inject IImportResultStore ImportResultStore
 @implements IDisposable
@@ -13,7 +14,7 @@
 
 @* The header shows PrimaryActions only from 768 px; below that Import is in the overflow menu,
    as on the other pages with a header action. The menu is there only while Import is. *@
-<PageHeader Title='@Localize["Import_Content_Title"]' ShowBack="false"
+<PageHeader Title='@Localize["Import_Content_Title"]' ShowBack="true" OnBack="GoBack"
             SecondaryActions="@(CanCommit ? CommitMenuItem : null)">
     <PrimaryActions>
         @if (CanCommit)
@@ -984,6 +985,8 @@
         dedupMode = mode;
     }
 
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Library);
+
     private async Task CommitImport()
     {
         // Validate harvest checkboxes
@@ -1066,6 +1069,7 @@
             };
 
             importResult = await ImportService.CommitImportAsync(commit);
+            CacheService.InvalidateVocabSummary();
             currentStep = ImportStep.Complete;
 
             // Persist in memory store so back-nav re-hydrates the view

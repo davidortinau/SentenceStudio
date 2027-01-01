@@ -3,7 +3,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Resources_Title"]'>
+<PageHeader Title='@Localize["Resources_Title"]' ShowBack="true" OnBack="GoBack">
     <PrimaryActions>
         <button class="btn btn-ss-primary" @onclick="AddResource">
             <i class="bi bi-plus-lg me-1"></i> @Localize["Resources_AddResource"]
@@ -177,6 +177,7 @@ else
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore UserProfileRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Resources> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
@@ -335,6 +336,7 @@ else
                     : string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"]));
                 return;
             }
+            CacheService.InvalidateVocabSummary();
             resources.RemoveAll(listed => listed.Id == resource.Id);
             Toast.ShowSuccess(Localize["ResourceEdit_DeletedSuccess"]);
         }
@@ -349,6 +351,8 @@ else
             askingDelete = null;
         }
     }
+
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Library);
 
     private void AddResource() => NavManager.NavigateTo("/resources/add");
 
@@ -380,6 +384,7 @@ else
             StateHasChanged();
 
             await ResourceRepo.GetStarterVocabulary(profile.NativeLanguage, targetLang);
+            CacheService.InvalidateVocabSummary();
             await LoadResources();
 
             Toast.ShowSuccess(string.Format(Localize["Resources_StarterSuccess"], targetLang));

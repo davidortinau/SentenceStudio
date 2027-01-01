@@ -19,7 +19,7 @@
 }
 else if (isNewUser)
 {
-    <PageHeader Title='@Localize["Dashboard_Title"]'>
+    <PageHeader Title='@Localize["Nav_Study"]'>
         <ToolbarActions>@HistoryButton</ToolbarActions>
     </PageHeader>
 }
@@ -27,7 +27,7 @@ else
 {
     @* Study has no Refresh (the Captain removed it on iOS): a forced sync is Settings' Sync now,
        on the MAUI apps only. Regenerate is for today's plan, so only while Guided is in use. *@
-    <PageHeader Title='@Localize["Dashboard_Title"]'>
+    <PageHeader Title='@Localize["Nav_Study"]'>
         <ToolbarActions>
             @HistoryButton
         </ToolbarActions>
@@ -158,6 +158,7 @@ else
     [Inject] private IAppState AppState { get; set; } = default!;
     [Inject] private IProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Index> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
@@ -699,6 +700,7 @@ else
 
             var created = await ResourceRepo.CreateOwnedResourceWithVocabularyAsync(
                 resource, starterWords, profile!.Id);
+            CacheService.InvalidateVocabSummary();
             if (created.Status == ResourceCreationStatus.AlreadyExists)
             {
                 // Another tab made the pack after the first check: show the dashboard with it.

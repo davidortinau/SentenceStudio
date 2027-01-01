@@ -501,6 +501,9 @@ else
 @code {
     [Parameter] public string Id { get; set; } = "";
 
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "returnQuery")]
     public string? ReturnQuery { get; set; }
 
@@ -1146,6 +1149,7 @@ else
                 return;
             }
 
+            CacheService.InvalidateVocabSummary();
             if (creating)
             {
                 newWordSaved = true;
@@ -1259,6 +1263,7 @@ else
             switch (result)
             {
                 case VocabularyWordDeleteResult.Deleted:
+                    CacheService.InvalidateVocabSummary();
                     Toast.ShowSuccess($"{Localize["VocabWordEdit_DeletedSuccess"]}");
                     GoBack();
                     break;
@@ -1290,6 +1295,13 @@ else
 
     private void GoBack()
     {
+        // Opened from the Library or the mountain, and not from the list.
+        if (ReturnTo.Or(ReturnToUrl, string.Empty) is { Length: > 0 } opener)
+        {
+            NavManager.NavigateTo(opener);
+            return;
+        }
+
         var queryParts = new List<string>();
 
         if (!string.IsNullOrWhiteSpace(ReturnQuery))

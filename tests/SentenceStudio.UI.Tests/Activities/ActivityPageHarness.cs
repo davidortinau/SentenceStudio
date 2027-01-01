@@ -123,6 +123,11 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
         // Every page's header carries Sam's entry; with no overlay host attached it draws nothing.
         services.AddSingleton<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         services.AddSingleton<CoachPersona>();
+        // The mountain, and the account's card on Settings.
+        services.AddSingleton<MountainBoard>();
+        services.AddSingleton<IAppState, AppState>();
+        services.AddSingleton<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(
+            new SentenceStudio.UI.Tests.Coach.TestAuthenticationStateProvider());
         // The Study page: the learner's day and the Video Watching tile's videos.
         services.AddTransient<SentenceStudio.Services.Plans.IPlanDateContext>(_ =>
             new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));

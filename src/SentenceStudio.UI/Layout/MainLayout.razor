@@ -3,6 +3,7 @@
 @inject ThemeService ThemeService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
+@inject NavigationMemoryService NavMemory
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject SentenceStudio.Services.ReleaseNotesService ReleaseNotesService
@@ -46,7 +47,7 @@
         <SharedIngestIndicator />
         <DeviceSyncNotice />
         @* Main content — PageHeader renders as sticky mobile navbar inside here *@
-        <main class="flex-grow-1 overflow-auto p-3 main-content">
+        <main class="flex-grow-1 overflow-auto p-3 main-content @(NavMemory.GetCurrentSection() == "library" || IsStudy ? "readable-page" : "")">
             @Body
         </main>
     </div>
@@ -62,7 +63,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
             </div>
             <div class="offcanvas-body p-0">
-                <NavMenu />
+                <NavMenu IdPrefix="menu" SamFocusReturnsTo="@MenuButtonId" />
             </div>
         </div>
     }
@@ -122,6 +123,12 @@
 @code {
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    /// <summary>The button in a page's header that opens the menu on a narrow window.</summary>
+    internal const string MenuButtonId = "menu-open";
+
+    // Study and the Library have no text under 17 pixels (app.css, .readable-page); the activities keep their sizes.
+    private bool IsStudy => NavigationManager.ToAbsoluteUri(NavigationManager.Uri).AbsolutePath == "/";
 
     private IJSObjectReference? jsModule;
     private DotNetObjectReference<SentenceStudio.WebUI.Services.WebViewErrorReceiver>? webViewErrorReceiver;
