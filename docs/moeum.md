@@ -161,3 +161,71 @@ undo it.
 - The plan has five kinds; `list` is the sixth, and comes second to all others.
 - A new resource stores nothing until a kind is chosen, where the plan fills in the type's.
 - The kind of word (word, phrase, sentence) keeps its icon in the row; the picture has the ring in its place.
+
+## Milestone 4: shared
+
+What the mountain in the Library is made of, without a screen. All of it is in
+`src/SentenceStudio.Shared/Services/Progress/` and is the same on every client.
+
+### How a client uses it
+
+1. Read the words once when the Library opens, and again after a sync or a session:
+   `IMountainWordStore.GetMountainWordsAsync(owner)`. A device answers with `DeviceMountainWordStore` (plain SQL), the
+   web with `MountainWordRepository`. They are the words Study's header and the Vocabulary list count.
+2. Order them: `Mountain.BySource(words)` or `Mountain.ByPractice(words)`. `Words[i]` is the word of dot `i`;
+   `Sources` has each source's counts, from the bottom up, for the buttons.
+3. Place them: `MountainLayout.For(mountain.Met, width, height, largestSpacing)`.
+4. Draw `MountainDrawing.For(mountain, layout, dark, light)`: at most 28 layers, each of one colour
+   (`layer.Source`: `NativeThemeColorTable.Sources(...).Of(source)`, `--ss-source-*`), ring or dot, opacity and line width.
+   Android reads `layer.Circles` (x, y, radius); the iOS Canvas takes `CanvasCircles()` and `CanvasLayers(color)`; the
+   web one `layer.SvgPath()` for each layer. `light` is `MountainLight.Of(source)`, `.NotKnown` or `.These(ids)` (today's words).
+5. Pick with `MountainLens.Pick(layout, lens, x, y)`, and open the lens with `MountainLens.For(layout, picked, width, height)`,
+   which is null where the words can be touched as they are. Pass the open lens for a tap and null for a drag. Draw it with
+   `lens.Draw(...)` at `lens.X`, `lens.Y`. `mountain.Step(picked, 1 or -1, light)` is next and previous.
+6. Say it with `MountainText`: `Summary`, `Spoken(source)`, `Card(word, today, toLocal)` and the labels.
+
+### Orders
+
+- **By source:** the largest source at the bottom, not sorted always on top. Known words first in each, then by word ID.
+- **By practice:** the word practiced last at the top; the never practiced at the bottom, the oldest lowest. A word is
+  practiced when it has an attempt: a lookup also writes a date and is not practice. A date nobody recorded counts as
+  the earliest.
+
+### How it looks
+
+A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%. What is not lit is at a fifth of
+that (20% and 8%), so known and met stay at least twice apart. In the lens they are always rings and dots.
+
+### The quizzes it starts
+
+Both are the ordinary quiz on named words, outside the plan: `NativeQuizLaunchService.CreateChooseOwnAsync(owner, [], null,
+focusVocabularyIds: ids)`, and on the web the quiz page with `FocusVocabularyIds` and nothing else. Their time is kept under a
+row of its own, as for every quiz outside the plan. No plan item is made or changed.
+
+**"Practice it"** (`MountainPractice.CanPractice`: not for a known word, nor for one without a meaning) is not settled, so
+it starts the quiz as it is. What the learner gets, for a word never practiced and answered right each time:
+
+- six rounds of one question: three times choosing the meaning, then three times typing;
+- a summary with Continue after each of the six;
+- a wrong answer means more rounds. Right answers from an earlier quiz count toward the three and three, but at least one answer is
+  typed. A word practiced well already (half its score, or three right in a row) asks for one typed answer and is done.
+
+**"Bring 10 old ones back up"** (`MountainPractice.OldOnes`) takes the ten words that are not known and were practiced longest
+ago. Never practiced ones are not old ones. A word without a meaning is left out, because a launch that names one is
+refused. No such words hides the button.
+
+### Measured
+
+On the Mac that builds it (Release for the device and the shared part, Debug for the server), with two resources for each
+word and half of them practiced:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| Words on a device (SQLite) | 18 ms | 93 ms |
+| Words on the server (PostgreSQL) | 74 ms | 278 ms |
+| Order, layout and layers | 2 ms | 9 ms |
+| A pick with its lens | 0.03 ms | 0.05 ms |
+| All SVG paths | 0.27 MB | 1.2 MB |
+
+The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
+mountain from one set of paths for each source (change the opacity, not the path) when that is felt.

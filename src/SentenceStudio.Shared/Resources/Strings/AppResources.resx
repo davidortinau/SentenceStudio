@@ -9855,4 +9855,79 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="WordSource_ListShort" xml:space="preserve">
     <value>List</value>
   </data>
+  <data name="Mountain_Title" xml:space="preserve">
+    <value>Your mountain</value>
+  </data>
+  <data name="Mountain_Summary" xml:space="preserve">
+    <value>Your mountain. {0} words met, {1} known.</value>
+  </data>
+  <data name="Mountain_SummaryOne" xml:space="preserve">
+    <value>Your mountain. {0} word met, {1} known.</value>
+  </data>
+  <data name="Mountain_Counts" xml:space="preserve">
+    <value>{0} words met, {1} known.</value>
+  </data>
+  <data name="Mountain_CountsOne" xml:space="preserve">
+    <value>{0} word met, {1} known.</value>
+  </data>
+  <data name="Mountain_BySource" xml:space="preserve">
+    <value>By source</value>
+  </data>
+  <data name="Mountain_ByPractice" xml:space="preserve">
+    <value>By practice</value>
+  </data>
+  <data name="Mountain_SeeList" xml:space="preserve">
+    <value>See the list</value>
+  </data>
+  <data name="Mountain_NotKnown" xml:space="preserve">
+    <value>Not known</value>
+  </data>
+  <data name="Mountain_PracticeIt" xml:space="preserve">
+    <value>Practice it</value>
+  </data>
+  <data name="Mountain_OpenWord" xml:space="preserve">
+    <value>Open word</value>
+  </data>
+  <data name="Mountain_PreviousWord" xml:space="preserve">
+    <value>Previous word</value>
+  </data>
+  <data name="Mountain_NextWord" xml:space="preserve">
+    <value>Next word</value>
+  </data>
+  <data name="Mountain_BringBack" xml:space="preserve">
+    <value>Bring {0} old ones back up</value>
+  </data>
+  <data name="Mountain_BringBackOne" xml:space="preserve">
+    <value>Bring {0} old one back up</value>
+  </data>
+  <data name="Mountain_StateKnown" xml:space="preserve">
+    <value>Known</value>
+  </data>
+  <data name="Mountain_StateMet" xml:space="preserve">
+    <value>Met, not known yet</value>
+  </data>
+  <data name="Mountain_NotPracticed" xml:space="preserve">
+    <value>Not practiced yet</value>
+  </data>
+  <data name="Mountain_PracticedBefore" xml:space="preserve">
+    <value>Practiced before</value>
+  </data>
+  <data name="Mountain_PracticedToday" xml:space="preserve">
+    <value>Last practiced today</value>
+  </data>
+  <data name="Mountain_PracticedYesterday" xml:space="preserve">
+    <value>Last practiced yesterday</value>
+  </data>
+  <data name="Mountain_PracticedDays" xml:space="preserve">
+    <value>Last practiced {0} days ago</value>
+  </data>
+  <data name="Mountain_PracticedWeeks" xml:space="preserve">
+    <value>Last practiced {0} weeks ago</value>
+  </data>
+  <data name="Mountain_PracticedMonths" xml:space="preserve">
+    <value>Last practiced {0} months ago</value>
+  </data>
+  <data name="Mountain_PracticedYears" xml:space="preserve">
+    <value>Last practiced {0} years ago</value>
+  </data>
 </root>
