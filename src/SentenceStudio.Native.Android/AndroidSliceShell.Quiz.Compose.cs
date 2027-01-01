@@ -133,6 +133,8 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode RenderQuiz(AndroidVisualPalette palette)
     {
         var state = Quiz;
+        if (MaterialFor(_quizLaunch) is { } material)
+            return RenderMaterial(material, QuizHeader(state, palette), palette);
         // An answered choice leaves the page where the learner has it.
         var step = QuizIsSteady(state) ? "choices" : $"{state.Phase}:{state.AnswerWasCorrect}";
         return RenderActivityScreen(QuizScreen, QuizHeader(state, palette), two => QuizPage(state, two, palette), QuizTakesText(state),

@@ -1210,6 +1210,10 @@ An activity without anything to work with lets the learner bring it in on its em
   What was added goes into the address in place of the entry (`ActivityAddress`); a plan step keeps its own. Time is counted, and a practice
   row begun, once there is something to do.
 - New words cannot be in Daily Review on the day they are added, and Minimal Pairs still needs a pair to be made: both say so after the adding.
+- **Android:** `AndroidSliceShell.Material.cs` has the steps and `AndroidSliceShell.Material.Compose.cs` the page; what reading or watching needs is asked in the
+  picker's sheet. `FollowEmptyPage` runs with each publish and finds what is empty on the screen. What is typed is kept with the visit, so a fold or a turn of the
+  phone keeps it; like the other fields, it is gone when the system ends the app. The field in use and its button are moved over the keyboard together.
+  A page of the same kind that is opened while something is still being added waits for it and then goes on.
 
 The name is written **moeum**, in lowercase, also at the start of a sentence. `validate-code-rules.py` finds any other spelling.
 

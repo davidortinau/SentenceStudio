@@ -35,6 +35,7 @@ internal sealed partial class AndroidSliceShell
         _studyFilter = NativeStudyFilter.All;
         _studyLaunchErrorKey = null;
         _resourcePicker = null;
+        ResetMaterial();
         ResetStudyTime();
     }
 
