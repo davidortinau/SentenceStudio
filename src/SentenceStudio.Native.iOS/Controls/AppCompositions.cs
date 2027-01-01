@@ -673,19 +673,24 @@ internal static class AppFont
     // KD-FONT-SKETCHY-HEAVY: the iOS 26.5 runtime's AppleSDGothicNeo.ttc stops at Bold 700; it has
     // no ExtraBold or Heavy (fontTools probe; macOS has both), so 800/900 Hangul falls back to the
     // default cascade on iOS.
-    // Moeum's faces have no Hangul either. Each is one weight, and the system takes Regular for it
-    // whatever that weight is, so they name theirs; Bricolage Grotesque is ExtraBold and takes Bold.
+    // Moeum's faces have no Hangul either; its Korean is Noto Sans KR at the weight of the face.
     internal static string? HangulFallback(string faceName, double weight) =>
-        faceName == "BricolageGrotesque-ExtraBold" ? "AppleSDGothicNeo-Bold"
-        : faceName != "Neucha" && !faceName.StartsWith("InstrumentSans-", StringComparison.Ordinal) ? null
-        : Weight(weight) switch
+        faceName switch
         {
-            FontWeight.Medium => "AppleSDGothicNeo-Medium",
-            FontWeight.Semibold => "AppleSDGothicNeo-SemiBold",
-            FontWeight.Bold => "AppleSDGothicNeo-Bold",
-            FontWeight.Heavy => "AppleSDGothicNeo-ExtraBold",
-            FontWeight.Black => "AppleSDGothicNeo-Heavy",
-            _ => null,
+            "BricolageGrotesque-ExtraBold" => "NotoSansKR-ExtraBold",
+            "InstrumentSans-Regular" => "NotoSansKR-Regular",
+            "InstrumentSans-Medium" => "NotoSansKR-Medium",
+            "InstrumentSans-SemiBold" => "NotoSansKR-SemiBold",
+            "InstrumentSans-Bold" => "NotoSansKR-Bold",
+            _ => faceName != "Neucha" ? null : Weight(weight) switch
+            {
+                FontWeight.Medium => "AppleSDGothicNeo-Medium",
+                FontWeight.Semibold => "AppleSDGothicNeo-SemiBold",
+                FontWeight.Bold => "AppleSDGothicNeo-Bold",
+                FontWeight.Heavy => "AppleSDGothicNeo-ExtraBold",
+                FontWeight.Black => "AppleSDGothicNeo-Heavy",
+                _ => null,
+            },
         };
 }
 

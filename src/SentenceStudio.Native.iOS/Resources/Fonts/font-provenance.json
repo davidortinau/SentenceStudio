@@ -7,7 +7,7 @@
     "vapor": "SentenceStudio.UI/wwwroot/css/themes/vapor.min.css: @import Lato normal 400/700; --bs-font-sans-serif: Lato",
     "sketchy": "SentenceStudio.UI/wwwroot/css/themes/sketchy.min.css: @import Neucha and Cabin Sketch normal 400; body and inputs use Neucha, headings and b/strong use Cabin Sketch",
     "otherThemes": "Seoul Pop, Ocean, Forest, Sunset, Monochrome, Slate and Brite use the Bootstrap system-ui stack on the affected iOS pages",
-    "moeum": "SentenceStudio.UI/wwwroot/css/app.css: @font-face Bricolage Grotesque 800 (large headings and numbers) and Instrument Sans 400/500/600/700 (everything else), from wwwroot/fonts"
+    "moeum": "SentenceStudio.UI/wwwroot/css/app.css: @font-face Bricolage Grotesque 800 (large headings and numbers) and Instrument Sans 400/500/600/700 (everything else), and Noto Sans KR 400/500/600/700/800 for Korean in both, from wwwroot/fonts"
   },
   "licenses": [
     {
@@ -42,6 +42,13 @@
       "sha256": "9e27a72ed30eb49a08678f6a5d6ed98ec7ba5368f541637ee0683ec9134ef966",
       "source": "https://raw.githubusercontent.com/Instrument/instrument-sans/7fa22308a3d0c94ee2b3cd537a1196b65db34a3e/OFL.txt",
       "fontEmbeddedCopyright": "Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)"
+    },
+    {
+      "family": "Noto Sans KR",
+      "file": "Fonts/Licenses/NotoSansKR-OFL.txt",
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/OFL.txt",
+      "fontEmbeddedCopyright": "(c) 2014-2021 Adobe (http://www.adobe.com/)."
     }
   ],
   "faces": [
@@ -132,6 +139,51 @@
       "version": "1.000",
       "sha256": "735badeb8b2046cee6f5e1226412ab6c29db04accbca413af03d70e991dce10d",
       "source": "https://raw.githubusercontent.com/Instrument/instrument-sans/7fa22308a3d0c94ee2b3cd537a1196b65db34a3e/fonts/ttf/InstrumentSans-Bold.ttf"
+    },
+    {
+      "file": "Fonts/NotoSansKR-Regular.ttf",
+      "postScriptName": "NotoSansKR-Regular",
+      "weight": 400,
+      "version": "2.004",
+      "sha256": "320f33dc0b03e17f3ffc78cada4128fb6f665f13d891228e3e3ee92f2f714ac7",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "subset": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "Fonts/NotoSansKR-Medium.ttf",
+      "postScriptName": "NotoSansKR-Medium",
+      "weight": 500,
+      "version": "2.004",
+      "sha256": "9167b9062c9b7ac2949e0a0e551844b83f66ca08fcfbaacd0d586b9de9514832",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "subset": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "Fonts/NotoSansKR-SemiBold.ttf",
+      "postScriptName": "NotoSansKR-SemiBold",
+      "weight": 600,
+      "version": "2.004",
+      "sha256": "ff07079a79e13117e86b67e5534ef691976867441b5815f2e3a6fd096c905df3",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "subset": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "Fonts/NotoSansKR-Bold.ttf",
+      "postScriptName": "NotoSansKR-Bold",
+      "weight": 700,
+      "version": "2.004",
+      "sha256": "464720e47a8c3e0e2ce7c70bca5ae892fb764209656c49285aaab0050b8747e5",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "subset": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "Fonts/NotoSansKR-ExtraBold.ttf",
+      "postScriptName": "NotoSansKR-ExtraBold",
+      "weight": 800,
+      "version": "2.004",
+      "sha256": "ae4e32e02e4355f998d27661435b1446160008b8e04798ab5222272b98315e38",
+      "source": "https://raw.githubusercontent.com/google/fonts/b38c5c93af322c45f633e17ac440ec1e6c94d489/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "subset": "scripts/subset-noto.sh"
     }
   ],
   "webFaces": [

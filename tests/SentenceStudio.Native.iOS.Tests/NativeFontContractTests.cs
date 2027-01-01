@@ -81,7 +81,8 @@ public sealed class NativeFontContractTests
         Assert.Contains("? Font.CTFont(faceName, points, [fallback])", source);
         Assert.Contains("FontWeight.Bold => \"AppleSDGothicNeo-Bold\"", source);
         Assert.Contains("faceName != \"Neucha\" && !faceName.StartsWith(\"InstrumentSans-\"", source);
-        Assert.Contains("faceName == \"BricolageGrotesque-ExtraBold\" ? \"AppleSDGothicNeo-Bold\"", source);
+        foreach (var (face, korean) in new[] { ("BricolageGrotesque-ExtraBold", "ExtraBold"), ("InstrumentSans-Regular", "Regular"), ("InstrumentSans-Medium", "Medium"), ("InstrumentSans-SemiBold", "SemiBold"), ("InstrumentSans-Bold", "Bold") })
+            Assert.Contains($"\"{face}\" => \"NotoSansKR-{korean}\"", source);
         Assert.Contains("e = e.Font(AppFont.Face(FontName, Size, Weight));", source);
         Assert.DoesNotContain("CustomFixedSize(FontName, Size)", source);
     }

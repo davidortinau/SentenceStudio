@@ -7137,6 +7137,43 @@ button.practice-option:not([aria-disabled]):hover {
     src: url('../fonts/InstrumentSans-Bold.woff2') format('woff2');
 }
 
+/* Korean in this theme. Fetched only when a page shows some. */
+@font-face {
+    font-family: 'Noto Sans KR';
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/NotoSansKR-Regular.woff2') format('woff2');
+    unicode-range: U+1100-11FF, U+3000-303F, U+3131-318E, U+A960-A97C, U+AC00-D7FB, U+FF01-FF5E;
+}
+@font-face {
+    font-family: 'Noto Sans KR';
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/NotoSansKR-Medium.woff2') format('woff2');
+    unicode-range: U+1100-11FF, U+3000-303F, U+3131-318E, U+A960-A97C, U+AC00-D7FB, U+FF01-FF5E;
+}
+@font-face {
+    font-family: 'Noto Sans KR';
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/NotoSansKR-SemiBold.woff2') format('woff2');
+    unicode-range: U+1100-11FF, U+3000-303F, U+3131-318E, U+A960-A97C, U+AC00-D7FB, U+FF01-FF5E;
+}
+@font-face {
+    font-family: 'Noto Sans KR';
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/NotoSansKR-Bold.woff2') format('woff2');
+    unicode-range: U+1100-11FF, U+3000-303F, U+3131-318E, U+A960-A97C, U+AC00-D7FB, U+FF01-FF5E;
+}
+@font-face {
+    font-family: 'Noto Sans KR';
+    font-weight: 800;
+    font-display: swap;
+    src: url('../fonts/NotoSansKR-ExtraBold.woff2') format('woff2');
+    unicode-range: U+1100-11FF, U+3000-303F, U+3131-318E, U+A960-A97C, U+AC00-D7FB, U+FF01-FF5E;
+}
+
 [data-ss-theme="moeum"] {
     --moeum-text: 'Instrument Sans', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --moeum-heading: 'Bricolage Grotesque', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

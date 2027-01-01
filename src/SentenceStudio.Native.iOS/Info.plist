@@ -29,6 +29,11 @@
       <string>Fonts/Lato-Italic.ttf</string>
       <string>Fonts/Lato-Regular.ttf</string>
       <string>Fonts/Neucha.ttf</string>
+      <string>Fonts/NotoSansKR-Bold.ttf</string>
+      <string>Fonts/NotoSansKR-ExtraBold.ttf</string>
+      <string>Fonts/NotoSansKR-Medium.ttf</string>
+      <string>Fonts/NotoSansKR-Regular.ttf</string>
+      <string>Fonts/NotoSansKR-SemiBold.ttf</string>
     </array>
     <key>UISupportedInterfaceOrientations</key>
     <array>
