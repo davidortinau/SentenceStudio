@@ -13,6 +13,7 @@ public sealed class AndroidDailyReviewContractTests
     private const string Typed = "AndroidSliceShell.DailyReview.Typed.Compose.cs";
     private const string Shown = "AndroidSliceShell.DailyReview.Shown.Compose.cs";
     private const string Chapters = "AndroidSliceShell.DailyReview.Chapters.Compose.cs";
+    private const string Again = "AndroidSliceShell.DailyReview.Again.Compose.cs";
     private const string Screen = "AndroidSliceShell.ActivityScreen.Compose.cs";
     private const string Line = "AndroidSliceShell.TypingLine.Compose.cs";
     private const string Parts = "AndroidSliceShell.AnswerParts.Compose.cs";
@@ -73,7 +74,7 @@ public sealed class AndroidDailyReviewContractTests
         Assert.Contains("id + \".rule\"", line);
         // The one field there is; squares only show a word.
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(
-            string.Concat(new[] { Commands, Layout, Typed, Shown, Chapters, Screen, Line, Parts, Squares }.Select(Source)), "new (Basic|Outlined)?TextField\\("));
+            string.Concat(new[] { Commands, Layout, Typed, Shown, Chapters, Again, Screen, Line, Parts, Squares }.Select(Source)), "new (Basic|Outlined)?TextField\\("));
         // In a sentence, which wraps, a hardware Return is a line break: it sends, and never stays in the text.
         var typing = SourceSlice.Between(Source(Line), "private static void TypeOnLine(", "private static TextFieldValue TypedOnLine(");
         Assert.Contains("submit();", typing);
@@ -134,9 +135,41 @@ public sealed class AndroidDailyReviewContractTests
     }
 
     [Fact]
+    public void YouAgainShowsItsPlacesInsteadOfTheField_AndEachOfThemStartsAtTheTop()
+    {
+        var content = SourceSlice.Between(Source(Layout), "private ActivityPage DailyReviewContent(", "private static List<ComposableNode> DailyReviewNotices(");
+        Assert.True(content.IndexOf("if (state.ShowsPlaces)\n                    return DailyReviewAgainPage(", StringComparison.Ordinal)
+            is > 0 and var places && places < content.IndexOf("DailyReviewTypedPage(", StringComparison.Ordinal)
+            && places > content.IndexOf("if (review.Finished)", StringComparison.Ordinal));
+        // The places and the sentence are one step, so its ID alone would keep the scroll of the places.
+        Assert.Contains("{state.Step?.Id}:{state.ShowsPlaces}:", Source(Layout));
+        var page = SourceSlice.Between(Source(Again), "private ActivityPage DailyReviewAgainPage(", "private Text DailyReviewAgainTitle(");
+        Assert.Contains("presenter.UseInSentenceAsync(token)), true);", page);
+        Assert.Contains("presenter.LaterAsync(token)), true, primary: false);", page);
+        // One above the other in one column and at a large text size.
+        Assert.Contains("!two || WindowFontScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale ? [use, later]", page);
+        Assert.Contains("semantics.Heading().ContentDescription(said)", Source(Again));
+    }
+
+    [Fact]
+    public void APlaceIsOneButtonUntilItsMeaningIsThere_AndTheMeaningTakesTheSameLine()
+    {
+        var row = Source(Again)[Source(Again).IndexOf("private ComposableNode DailyReviewPlaceRow(", StringComparison.Ordinal)..];
+        Assert.Contains("place.Meaning ?? DailyReviewWords[waits ? \"DailyReview_Translating\" : \"DailyReview_ShowTranslation\"]", row);
+        Assert.Contains("JoinSaid(\", \", title, place.Sentence, meaning)", row);
+        Assert.Contains("var asks = place.Meaning is null && state.TranslatingPlace is null;", row);
+        Assert.Contains("presenter.TranslatePlaceAsync(index, token)", row);
+        Assert.Contains("row.Semantics(mergeDescendants: true, semantics =>", row);
+        Assert.Contains("place.Meaning is not null ? palette.Text : waits ? palette.SecondaryText : palette.PrimaryText", row);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(row, "id \\+ \"\\.meaning\""));
+        Assert.Contains("Modifier.HeightIn(min: (float)(ActivityDp(18) * 1.5)),", row);
+        Assert.Contains("SourceMark(place.Source, known: false, palette,", row);
+    }
+
+    [Fact]
     public void EveryControlHasTheSharedAutomationId()
     {
-        var screen = string.Concat(new[] { Layout, Typed, Shown, Chapters }.Select(Source));
+        var screen = string.Concat(new[] { Layout, Typed, Shown, Chapters, Again }.Select(Source));
         foreach (var field in typeof(NativeDailyReviewAccess).GetFields(BindingFlags.Public | BindingFlags.Static)
                      .Where(field => !field.Name.StartsWith("Quick", StringComparison.Ordinal)))
             Assert.Matches($@"NativeDailyReviewAccess\.{field.Name}\b", screen);
