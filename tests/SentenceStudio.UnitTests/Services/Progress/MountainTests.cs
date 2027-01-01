@@ -341,6 +341,28 @@ public sealed class MountainTests
     }
 
     [Fact]
+    public void NotSorted_ListsTheResourcesThatCanSayIt_TheLargestFirst_AndTheWordsInNone()
+    {
+        MountainUnsorted.Resource Of(string id, bool smart = false) => new(id, id, "Other", smart);
+        var mine = Of(SyncIds.MyWordsPrefix + "list");
+        var unsorted = MountainUnsorted.From([("a", [Of("small"), Of("large")]), ("b", [Of("large"), mine]), ("c", [mine, Of("new", smart: true)]), ("d", [])]);
+
+        unsorted.Resources.Select(resource => (resource.Id, resource.Words)).Should().Equal(("large", 2), ("small", 1));
+        unsorted.WithoutResource.Should().Equal("c", "d");
+    }
+
+    [Fact]
+    public void WhatStandsAboutTheMountain_GroupsItsNumbers_AndKnowsOne()
+    {
+        var say = Text("en");
+        say.Met(1284).Should().Be(("1,284", "words met"));
+        say.Met(1).Should().Be(("1", "word met"));
+        say.NotKnownCount(3207).Should().Be("Not known, 3,207");
+        say.WithoutResource(1).Should().Be("1 word is in no resource.");
+        say.PutDone(1200, "Night Ferry").Should().Be("1,200 words are in Night Ferry now.");
+    }
+
+    [Fact]
     public void EveryLabel_IsThereInBothLanguages()
     {
         foreach (var say in new[] { Text("en-US"), Text("ko-KR") })

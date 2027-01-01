@@ -390,8 +390,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             {
                 Children =
                 [
-                    AppSourceMark.Word(id + ".source", word.Source, word.IsKnown, controller.Appearance, style.TextScale),
-                    .. controller.LibraryRowsStack ? Array.Empty<Element>() : [AppStyle.Glyph(id + ".icon", word.LexicalUnitType switch
+                    .. controller.LibraryRowsStack ? Array.Empty<Element>() : [SourceMark(style, id, word), AppStyle.Glyph(id + ".icon", word.LexicalUnitType switch
                     {
                         LexicalUnitType.Phrase => "text.quote",
                         LexicalUnitType.Sentence => "text.alignleft",
@@ -426,8 +425,11 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                 () => browser.RequestListDelete(word.Id)));
     }
 
+    private Element SourceMark(AppStyle style, string id, NativeVocabularyEntry word) =>
+        AppSourceMark.Word(id + ".source", word.Source, word.IsKnown, controller.Appearance, style.TextScale);
+
     // The word with its status at the end of the same line, so the lines under it have the row's width.
-    // In a stacked row the status is under the word.
+    // In a stacked row the status is under the word, and where it came from stands beside the word itself.
     private Element TermLine(AppStyle style, string id, NativeVocabularyEntry word, string status)
     {
         var stack = controller.LibraryRowsStack;
@@ -437,7 +439,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             FixedWidth = !stack,
             Children = [style.Text(id + ".status", status, TextRole.Small, word.IsKnown ? AppTextTone.Success : AppTextTone.Secondary)],
         };
-        return stack ? new VStack(id + ".first") { Alignment = HorizontalAlignment.Leading, Children = [term, mark] }
+        return stack ? new VStack(id + ".first") { Alignment = HorizontalAlignment.Leading, Children = [new HStack(id + ".first.word") { Children = [SourceMark(style, id, word), term] }, mark] }
             : new HStack(id + ".first")
             {
                 Spacing = LayoutMetrics.ItemGap,
@@ -746,9 +748,10 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                     _ => "Vocabulary_FilterTypeSentence"
                 })),
             new("status", "Vocabulary_StatusLabel", "Vocabulary_AllStatus",
-                ["known", "learning", "unknown"], value => text(value switch {
+                ["known", "learning", "unknown", SearchQueryParser.StatusNotKnown], value => text(value switch {
                     "known" => "Vocabulary_Known",
                     "learning" => "Vocabulary_Learning",
+                    SearchQueryParser.StatusNotKnown => "Mountain_NotKnown",
                     _ => "Vocabulary_Unknown"
                 })),
             new("source", "WordSource_Label", "WordSource_All", [.. WordSources.All, WordSources.Unsorted],

@@ -440,6 +440,14 @@ public interface INativeResourceStore
         CancellationToken cancellationToken) =>
         throw new NotSupportedException("Vocabulary attachment is not available from this store.");
 
+    /// <summary>
+    /// Links the owner's own words of the resource's language that are not in it yet, in one save. Words of
+    /// another owner or language are left out; <c>Added</c> is how many were linked.
+    /// </summary>
+    Task<NativeResourceImportResult> AttachVocabularyAsync(
+        string owner, string resourceId, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Vocabulary attachment is not available from this store.");
+
     Task<NativeResourceMutationResult> CreateVocabularyAsync(
         string owner, string resourceId, NativeResourceVocabularyRow word, string language,
         CancellationToken cancellationToken) =>

@@ -309,6 +309,7 @@ internal sealed partial class AppController
             await FollowStudyLanguageOnProfilePageAsync(language);
             await RefreshProfileSummaryAsync();
             // The Library counts the words of the language studied.
+            _mountain?.Reset();
             RefreshLibraryCounts();
             Dashboard = await dashboard.LoadAsync(_lifetime.Token);
         });
