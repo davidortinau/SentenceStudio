@@ -500,7 +500,7 @@ internal sealed class ConversationComponent : Component, IActivityPage
                         Children =
                         [
                             style.Text(itemId + ".original", correction.Original ?? string.Empty, TextRole.Small,
-                                AppTextTone.Danger, strikethrough: true),
+                                AppTextTone.Wrong, strikethrough: true),
                             style.Text(itemId + ".arrow", "→", TextRole.Small),
                             style.Text(itemId + ".corrected", correction.Corrected ?? string.Empty,
                                 TextRole.SmallStrong, AppTextTone.Success),

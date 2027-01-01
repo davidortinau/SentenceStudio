@@ -423,7 +423,7 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
                 NativeMessageKind.Info, style));
         var correct = a ? feedback?.CorrectA : feedback?.CorrectB;
         var border = correct is null ? style.Appearance.Border
-            : correct.Value ? style.Appearance.Success : style.Appearance.Danger;
+            : correct.Value ? style.Appearance.Success : style.Appearance.Wrong;
         var surface = style.Appearance.CardSurface;
         return new Surface($"native.numberdrill.paired.{side}")
         {
@@ -447,8 +447,8 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
     private IEnumerable<Element> Feedback(NativeNumberDrillState state, NativeNumberDrillFeedback feedback,
         AppStyle style)
     {
-        var kind = feedback.IsCorrect ? NativeMessageKind.Success : NativeMessageKind.Error;
-        var ink = style.AlertColors(kind).Text;
+        var colors = style.AnswerColors(feedback.IsCorrect);
+        var ink = colors.Text;
         var verdict = feedback.VerdictKey is { } key ? Text(key) : feedback.Verdict ?? string.Empty;
         var rows = new List<Element>
         {
@@ -507,7 +507,7 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
                     CultureInfo.CurrentCulture, Text(NativeNumberDrillText.MasteryProgress), feedback.ProgressCorrect ?? 0,
                     total, due.ToLocalTime().ToString("MMM d", CultureInfo.CurrentCulture)), TextRole.Small)],
             });
-        yield return style.AlertPanel(NativeNumberDrillAccess.Feedback, [.. rows], kind);
+        yield return style.AlertPanel(NativeNumberDrillAccess.Feedback, [.. rows], colors);
 
         if (!feedback.IsCorrect)
         {

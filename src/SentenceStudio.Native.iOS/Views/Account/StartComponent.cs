@@ -220,7 +220,7 @@ internal sealed class StartComponent : Component, IDisposable
             [
                 new Text(Prefix + ".brand") { Value = "모음 moeum" }.Font(style.SizedFont(28 * Math.Min(style.TextScale, 1.6), 800, heading: true))
                     .Tracking(-0.56).ForegroundStyle(AppColors.OnPrimary.ToColor()).Padding(new EdgeInsets(0, 0, 12, 0)),
-                Large(style, Prefix + ".headline", headline, Math.Clamp(width * 0.193, 52, 92), AppColors.OnPrimary, -0.04, 0.9),
+                Large(style, Prefix + ".headline", headline, Math.Clamp(width * (width < style.ViewportWidth ? 0.193 : 0.172), 50, 92), AppColors.OnPrimary, -0.04, 0.9),
                 ((Element)style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400)).FixedSize(horizontal: false, vertical: true).Padding(new EdgeInsets(8, 0, 0, 0)),
             ],
         };
@@ -234,10 +234,15 @@ internal sealed class StartComponent : Component, IDisposable
         .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Horizontal);
 
     // Large text grows less than the rest, so that no word is broken.
-    private static Element Large(AppStyle style, string id, string value, double size, ColorPair color, double tracking = -0.02, double line = 1.02) =>
-        new Text(id) { Value = value }.Font(style.SizedFont(size * Math.Clamp(style.TextScale, 0.9, 1.35), 800, heading: true))
+    private static Element Large(AppStyle style, string id, string value, double size, ColorPair color, double tracking = -0.02, double line = 1.02)
+    {
+        // Hangul fills its square: as tight as Latin, its syllables would touch.
+        if (value.Any(letter => letter is >= '가' and <= '힣'))
+            (tracking, line) = (Math.Max(tracking, -0.02), 1.12);
+        return new Text(id) { Value = value }.Font(style.SizedFont(size * Math.Clamp(style.TextScale, 0.9, 1.35), 800, heading: true))
             .Tracking(tracking * size).LineHeight(LineHeight.Multiple(line)).ForegroundStyle(color.ToColor())
             .FixedSize(horizontal: false, vertical: true);
+    }
 
     private static VStack Says(AppStyle style, StartScreenText screen, double width) => new(Prefix + ".says")
     {

@@ -671,7 +671,7 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
                             },
                             style.Text(NativeMinimalPairsAccess.IncorrectCount + ".value",
                                 session.IncorrectCount.ToString(CultureInfo.CurrentCulture), TextRole.Title3,
-                                AppTextTone.Danger),
+                                AppTextTone.Wrong),
                         ],
                     },
                 ],
@@ -732,14 +732,14 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
     /// </summary>
     private ActionButton Tile(NativeMinimalPairTile tile, NativeMinimalPairsSessionState session, string id)
     {
-        var appearance = controller.Appearance;
+        var (appearance, style) = (controller.Appearance, controller.Style);
         var mark = session.MarkFor(tile);
         var (border, fill) = mark switch
         {
             NativeMinimalPairTileMark.Selected => (appearance.Success, appearance.CardSurface),
             NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer =>
                 (appearance.InfoAlertBorder, appearance.InfoAlertFill),
-            NativeMinimalPairTileMark.SelectedWrong => (appearance.DangerAlertBorder, appearance.DangerAlertFill),
+            NativeMinimalPairTileMark.SelectedWrong => (style.AnswerColors(false).Border, style.AnswerColors(false).Fill),
             _ => (appearance.Border, appearance.CardSurface),
         };
         var check = appearance.InfoAlertText;
@@ -796,7 +796,9 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
                                     ColorDark = check.Dark,
                                     ImageScale = AppStyle.SourceImageScale,
                                 }
-                                : Gap(".check.space", 20),
+                                : mark == NativeMinimalPairTileMark.SelectedWrong
+                                    ? AppStyle.Glyph(id + ".cross", "xmark", appearance.Wrong, imageScale: AppStyle.SourceImageScale)
+                                    : Gap(".check.space", 20),
                         ],
                     }.Frame(maxWidth: double.PositiveInfinity, minHeight: 20),
                     Gap(".top", 24),
@@ -835,7 +837,7 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
             Line(NativeMinimalPairsText.Correct, session.CorrectCount.ToString(CultureInfo.CurrentCulture),
                 AppTextTone.Success, NativeMinimalPairsAccess.SummaryCorrect),
             Line(NativeMinimalPairsText.Incorrect, session.IncorrectCount.ToString(CultureInfo.CurrentCulture),
-                AppTextTone.Danger, NativeMinimalPairsAccess.SummaryIncorrect),
+                AppTextTone.Wrong, NativeMinimalPairsAccess.SummaryIncorrect),
             Line(NativeMinimalPairsText.Accuracy, $"{session.Accuracy.ToString("F1", CultureInfo.CurrentCulture)}%",
                 AppTextTone.Body, NativeMinimalPairsAccess.SummaryAccuracy),
             Line(NativeMinimalPairsText.Duration,

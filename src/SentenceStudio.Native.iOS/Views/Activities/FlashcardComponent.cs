@@ -132,7 +132,7 @@ internal sealed class FlashcardComponent : Component, IActivityPage
                         style.Text("native.flashcards.tallies.separator", "·", TextRole.Body2,
                             AppTextTone.Secondary),
                         style.Text(NativeFlashcardAccess.IncorrectTally, incorrect, TextRole.Body2,
-                            AppTextTone.Danger),
+                            AppTextTone.Wrong),
                     ],
                 },
             ],
@@ -193,7 +193,7 @@ internal sealed class FlashcardComponent : Component, IActivityPage
             Children =
             [
                 Answer(NativeFlashcardAccess.Incorrect, "arrow.left", Text(NativeFlashcardText.Incorrect),
-                    appearance.Danger, leadingSymbol: true, !state.IsAnimating,
+                    appearance.Wrong, leadingSymbol: true, !state.IsAnimating,
                     () => Fire(token => _presenter.AnswerAsync(false, token)), style),
                 Answer(NativeFlashcardAccess.Correct, "arrow.right", Text(NativeFlashcardText.Correct),
                     appearance.Success, leadingSymbol: false, !state.IsAnimating,
@@ -271,7 +271,7 @@ internal sealed class FlashcardComponent : Component, IActivityPage
                         appearance.Success, style, 0),
                     ActivityParts.Stat(NativeFlashcardAccess.SummaryIncorrect,
                         state.IncorrectCount.ToString(CultureInfo.CurrentCulture),
-                        Text(NativeFlashcardText.Incorrect), appearance.Danger, style, 0),
+                        Text(NativeFlashcardText.Incorrect), appearance.Wrong, style, 0),
                     ActivityParts.Stat(NativeFlashcardAccess.SummaryTotal,
                         results.Length.ToString(CultureInfo.CurrentCulture), Text(NativeFlashcardText.Total),
                         appearance.Text, style, 0),
@@ -282,7 +282,7 @@ internal sealed class FlashcardComponent : Component, IActivityPage
         foreach (var result in results)
         {
             var id = $"{NativeFlashcardAccess.SummaryRow}.{result.Card.Index}";
-            var mark = result.WasCorrect ? appearance.Success : appearance.Danger;
+            var mark = result.WasCorrect ? appearance.Success : appearance.Wrong;
             rows.Add(new Surface(id)
             {
                 Axis = "horizontal",

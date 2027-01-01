@@ -7,7 +7,7 @@ namespace SentenceStudio.Native.iOS.Styling;
 
 internal enum AppButtonRole { Primary, Secondary, Outline, Login, Danger }
 
-internal enum AppTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Success, Danger, Warning }
+internal enum AppTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Success, Danger, Warning, Wrong }
 
 /// <summary>
 /// The released SourceUiStyle roles on Next: the theme root and the type roles, from the same
@@ -263,9 +263,17 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     /// <see cref="AlertColors"/> Text for their ink.
     /// </summary>
     internal Surface AlertPanel(string key, Element[] rows, NativeMessageKind kind, bool compact = false,
+        double spacing = 6, bool centered = false) => AlertPanel(key, rows, AlertColors(kind), compact, spacing, centered);
+
+    /// <summary>The colours of what is said about an answer. In Moeum a wrong one is not red (<see cref="ThemeAppearance.Wrong"/>).</summary>
+    internal (ColorPair Fill, ColorPair Text, ColorPair Border) AnswerColors(bool right) =>
+        right ? AlertColors(NativeMessageKind.Success)
+        : appearance.Wrong == appearance.Text ? (appearance.CardSurface, appearance.Text, appearance.Wrong) : AlertColors(NativeMessageKind.Error);
+
+    internal Surface AlertPanel(string key, Element[] rows, (ColorPair Fill, ColorPair Text, ColorPair Border) colors, bool compact = false,
         double spacing = 6, bool centered = false)
     {
-        var (fill, _, border) = AlertColors(kind);
+        var (fill, _, border) = colors;
         var vertical = compact ? 8 : 16;
         return new Surface(key)
         {
@@ -629,6 +637,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         AppTextTone.Success => AppColors.Success,
         AppTextTone.Danger => AppColors.Danger,
         AppTextTone.Warning => AppColors.Warning,
+        AppTextTone.Wrong => AppColors.Wrong,
         _ => AppColors.Text,
     };
 
@@ -641,6 +650,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         AppTextTone.Success => appearance.Success,
         AppTextTone.Danger => appearance.Danger,
         AppTextTone.Warning => appearance.Warning,
+        AppTextTone.Wrong => appearance.Wrong,
         _ => appearance.Text,
     };
     /// <summary>

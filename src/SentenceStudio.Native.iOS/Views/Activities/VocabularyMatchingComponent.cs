@@ -340,7 +340,7 @@ internal sealed class VocabularyMatchingComponent : Component, IActivityPage
             [
                 Stat(state.MatchedPairs, NativeMatchingText.Matched, AppTextTone.Success,
                     NativeMatchingAccess.CompleteMatched, style),
-                Stat(state.Misses, NativeMatchingText.Misses, AppTextTone.Danger,
+                Stat(state.Misses, NativeMatchingText.Misses, AppTextTone.Wrong,
                     NativeMatchingAccess.CompleteMisses, style),
             ],
         };
