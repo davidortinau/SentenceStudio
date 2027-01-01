@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using SentenceStudio.DeviceData;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.Device.Library;
@@ -58,16 +59,24 @@ internal static class DeviceLibraryRows
             """
             INSERT INTO "LearningResource" ("Id", "SkillID", "IsSmartResource", "CreatedAt", "UpdatedAt",
                 "UserProfileId", "Title", "Description", "MediaType", "MediaUrl", "Transcript", "Translation",
-                "Language", "Tags")
+                "Language", "Tags", "SourceKind")
             VALUES (@id, @skill, 0, @created, @updated, @owner, @title, @description, @mediaType, @mediaUrl,
-                @transcript, @translation, @language, @tags)
+                @transcript, @translation, @language, @tags, @source)
             """, cancellationToken,
             ("@id", resource.Id), ("@skill", resource.SkillID), ("@created", resource.CreatedAt),
             ("@updated", resource.UpdatedAt), ("@owner", resource.UserProfileId), ("@title", resource.Title),
             ("@description", resource.Description), ("@mediaType", resource.MediaType),
             ("@mediaUrl", resource.MediaUrl), ("@transcript", resource.Transcript),
             ("@translation", resource.Translation), ("@language", resource.Language),
-            ("@tags", resource.Tags));
+            ("@tags", resource.Tags), ("@source", WordSources.Known(resource.SourceKind)));
+
+    /// <summary>
+    /// The resource's columns a device sends. Its source goes only when it has one: a server from before
+    /// the column refuses a change that names it, and a refused new resource is removed from the device.
+    /// </summary>
+    internal static IReadOnlyList<(string Column, object? Value)> NewResourceFields(LearningResource resource) =>
+        WordSources.Known(resource.SourceKind) is { } source
+            ? [.. ResourceFields(resource), ("SourceKind", source)] : ResourceFields(resource);
 
     internal static IReadOnlyList<(string Column, object? Value)> ResourceFields(LearningResource resource) =>
     [

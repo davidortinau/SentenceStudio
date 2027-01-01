@@ -1,4 +1,5 @@
 using SentenceStudio.Contracts.Theme;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.Features.Settings;
 
@@ -14,7 +15,20 @@ internal sealed record NativeThemeStatusColors(
 
 /// <summary>The colour of each place a word came from (<c>--ss-source-*</c>); a word not sorted takes the quiet text.</summary>
 internal sealed record NativeSourceColors(
-    string Drama, string Reading, string Class, string Audio, string App, string List, string Unsorted);
+    string Drama, string Reading, string Class, string Audio, string App, string List, string Unsorted)
+{
+    /// <summary>The colour of a source (<see cref="WordSources"/>); null is not sorted.</summary>
+    internal string Of(string? source) => source switch
+    {
+        WordSources.Drama => Drama,
+        WordSources.Reading => Reading,
+        WordSources.Class => Class,
+        WordSources.Audio => Audio,
+        WordSources.App => App,
+        WordSources.List => List,
+        _ => Unsorted,
+    };
+}
 
 /// <summary>
 /// The web app's exact colours for one theme in one mode, as plain hex strings

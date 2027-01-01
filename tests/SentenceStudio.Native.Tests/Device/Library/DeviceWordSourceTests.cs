@@ -1,0 +1,190 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
+using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
+using SentenceStudio.Native.Device.Library;
+using SentenceStudio.Native.Device.Stores;
+using SentenceStudio.Native.Features.Vocabulary;
+using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
+
+namespace SentenceStudio.Native.Tests.Device.Library;
+
+/// <summary>
+/// Where a word came from on a real device database: what the Vocabulary list and the word's page show
+/// and filter by, and when a resource's source is stored and sent (docs/sync-contract.md, "Where a
+/// resource is from").
+/// </summary>
+public sealed class DeviceWordSourceTests : IDisposable
+{
+    private const string A = DeviceTestDatabase.OwnerA;
+    private const string B = DeviceTestDatabase.OwnerB;
+    private static readonly DateTime Day = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+    private readonly DeviceTestDatabase _db = new();
+
+    private DeviceResourceStore Library =>
+        new(_db.Databases, _db.Scope, NullLogger<DeviceResourceStore>.Instance);
+
+    private ILearningResourceAppStore Shared =>
+        new DeviceLearningResourceStore(_db.Databases, _db.Scope, NullLogger<DeviceLearningResourceStore>.Instance);
+
+    public void Dispose() => _db.Dispose();
+
+    private Task ResourceAsync(string owner, string id, string? type, string? kind = null, int day = 0, bool smart = false,
+        params string[] words) => ResourceAtAsync(owner, id, type, kind, Day.AddDays(day), smart, words);
+
+    private async Task ResourceAtAsync(string owner, string id, string? type, string? kind, object created, bool smart,
+        params string[] words)
+    {
+        await _db.ExecAsync(owner,
+            """
+            INSERT INTO "LearningResource" ("Id", "IsSmartResource", "CreatedAt", "UpdatedAt", "UserProfileId", "Title", "Language",
+                "MediaType", "SourceKind")
+            VALUES (@id, @smart, @created, @now, @owner, @id, 'Korean', @type, @kind)
+            """, ("@id", id), ("@smart", smart), ("@created", created), ("@now", Day), ("@owner", owner), ("@type", type), ("@kind", kind));
+        foreach (var word in words)
+            await _db.ExecAsync(owner,
+                """INSERT INTO "ResourceVocabularyMapping" ("Id", "ResourceId", "VocabularyWordId") VALUES (@id, @resource, @word)""",
+                ("@id", id + ":" + word), ("@resource", id), ("@word", word));
+    }
+
+    private Task WordAsync(string owner, string id) => _db.ExecAsync(owner,
+        """
+        INSERT INTO "VocabularyWord" ("Id", "CreatedAt", "UpdatedAt", "TargetLanguageTerm", "NativeLanguageTerm", "Language", "UserProfileId")
+        VALUES (@id, @now, @now, @id, @id, 'Korean', @owner)
+        """, ("@id", id), ("@now", Day), ("@owner", owner));
+
+    private async Task<JsonElement> LastFieldsAsync()
+    {
+        var change = (await _db.OutboxAsync(A)).Last();
+        return JsonDocument.Parse(change.Data).RootElement.GetProperty("fields").Clone();
+    }
+
+    private async Task<string?> StoredAsync(string id) => (await _db.QueryAsync(A,
+        "SELECT coalesce(\"SourceKind\", 'null') FROM \"LearningResource\" WHERE \"Id\" = @id", r => r.GetString(0), ("@id", id))).Single();
+
+    [Fact]
+    public async Task The_list_the_words_page_and_the_shared_pages_give_each_word_the_same_source_of_its_own_learner()
+    {
+        foreach (var owner in new[] { A, B })
+        {
+            await _db.SeedLearnerAsync(owner);
+            foreach (var word in new[] { "두 곳", "스마트만", "내 단어만", "없음" })
+                await WordAsync(owner, word);
+            await ResourceAsync(owner, "later", "Video", day: 5, words: "두 곳");
+            await ResourceAsync(owner, "first", "Article", owner == A ? null : WordSources.Class, day: 1, words: "두 곳");
+            // Production has dates of minus infinity: no date, so not the oldest.
+            await ResourceAtAsync(owner, "undated", "Podcast", null, "-infinity", false, "두 곳");
+            await ResourceAsync(owner, "smart", "Video", smart: true, words: ["두 곳", "스마트만"]);
+            await ResourceAsync(owner, SyncIds.MyWords(owner, "Korean"), MyWords.MediaType, words: "내 단어만");
+        }
+
+        foreach (var (owner, expected) in new[] { (A, WordSources.Reading), (B, WordSources.Class) })
+        {
+            _db.Scope.Owner = owner;
+            var catalog = await Library.ListOwnedVocabularyAsync(owner, default);
+            var sources = catalog.Words.ToDictionary(word => word.Id, word => word.Source);
+            Assert.Equal(expected, sources["두 곳"]);
+            Assert.Null(sources["스마트만"]);
+            Assert.Null(sources["내 단어만"]);
+            Assert.Null(sources["없음"]);
+            Assert.Equal(expected, (await Library.GetOwnedVocabularyAsync(owner, "두 곳", default))!.Word.Source);
+            foreach (var word in await Shared.GetAllVocabularyWordsWithResourcesAsync(owner))
+                Assert.Equal(sources[word.Id], WordSources.OfWord(word.LearningResources));
+
+            var filters = new VocabularyFilterState(null, _ => { });
+            filters.ChangeFilter("source", expected, live: true);
+            Assert.Equal(["두 곳"], filters.Filter(catalog.Words, "added", true).Select(word => word.Id));
+            filters.ChangeFilter("source", WordSources.Unsorted, live: true);
+            Assert.Equal(3, filters.Filter(catalog.Words, "added", true).Count);
+        }
+
+        _db.Scope.Owner = A;
+        Assert.Empty((await Library.ListOwnedVocabularyAsync(B, default)).Words);
+    }
+
+    [Fact]
+    public async Task A_new_resource_sends_its_source_only_when_one_was_chosen()
+    {
+        await _db.SeedLearnerAsync(A);
+
+        var plain = (await Library.CreateAsync(A, new NativeResourceDraft("Plain", null, null, MediaType: "Video"), default)).ResourceId!;
+        Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
+        Assert.Equal("null", await StoredAsync(plain));
+        // A server from before the column refuses what names it, and the device then drops the resource.
+        var none = new LearningResource { Title = "None again", SourceKindChosen = true };
+        await Shared.CreateOwnedResourceWithVocabularyAsync(none, [], A);
+        Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
+
+        var chosen = (await Library.CreateAsync(A,
+            new NativeResourceDraft("Chosen", null, null, MediaType: "Video", SourceKind: WordSources.Class), default)).ResourceId!;
+        Assert.Equal(WordSources.Class, (await LastFieldsAsync()).GetProperty("SourceKind").GetString());
+        Assert.Equal(WordSources.Class, (await Library.ListAsync(A, default)).Single(item => item.Id == chosen).Source);
+    }
+
+    [Fact]
+    public async Task An_edit_sends_the_source_only_when_the_learner_changed_it()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video", WordSources.Class);
+
+        async Task SaveAsync(string title, string? source)
+        {
+            var original = (await Library.GetAsync(A, "film", default))!.OriginalContent!;
+            Assert.Equal(ResourceMetadataUpdateResult.Success, await Library.SaveContentAsync(A, "film", original,
+                new ResourceContentUpdate(title, null, null, original.MediaType, original.Language, null, null, null, source), default));
+        }
+
+        await SaveAsync("Renamed", WordSources.Class);
+        Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
+        Assert.Equal(WordSources.Class, await StoredAsync("film"));
+        await SaveAsync("Renamed", WordSources.Reading);
+        Assert.Equal(WordSources.Reading, (await LastFieldsAsync()).GetProperty("SourceKind").GetString());
+        await SaveAsync("Renamed", null);
+        Assert.Equal(JsonValueKind.Null, (await LastFieldsAsync()).GetProperty("SourceKind").ValueKind);
+        Assert.Equal("null", await StoredAsync("film"));
+    }
+
+    [Fact]
+    public async Task A_shared_page_that_read_the_resource_before_a_pull_keeps_the_pulled_source()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video");
+        var page = (await Shared.GetResourceAsync("film", A))!;
+        await _db.ExecAsync(A, "UPDATE \"LearningResource\" SET \"SourceKind\" = 'reading' WHERE \"Id\" = 'film'");
+
+        page.Title = "Renamed";
+        Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
+        Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
+        Assert.Equal(WordSources.Reading, await StoredAsync("film"));
+
+        (page.SourceKind, page.SourceKindChosen) = (WordSources.App, true);
+        Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
+        Assert.Equal(WordSources.App, (await LastFieldsAsync()).GetProperty("SourceKind").GetString());
+        Assert.Equal(WordSources.App, await StoredAsync("film"));
+    }
+
+    [Fact]
+    public async Task A_video_given_a_transcript_by_an_import_stays_a_drama()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video");
+        await ResourceAsync(A, "lesson", "Video", WordSources.Class);
+        var import = new DeviceContentImport(null!, _db.Databases, _db.Scope, NullLoggerFactory.Instance);
+
+        foreach (var id in new[] { "film", "lesson" })
+            await import.CommitAsync(A, new ContentImportCommit
+            {
+                Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = id, TargetLanguage = "Korean" },
+                HarvestTranscript = true, TranscriptText = "안녕하세요", Preview = new ContentImportPreview { SourceText = "안녕하세요" },
+            }, default);
+
+        var items = (await Library.ListAsync(A, default)).ToDictionary(item => item.Id);
+        Assert.Equal(("Transcript", WordSources.Drama), (items["film"].MediaType, items["film"].Source));
+        Assert.Equal(("Transcript", WordSources.Class), (items["lesson"].MediaType, items["lesson"].Source));
+        var sent = (await _db.OutboxAsync(A)).Where(change => change.Row == "film").Select(change => change.Data).ToList();
+        Assert.Contains(sent, data => data.Contains("\"SourceKind\":\"drama\"", StringComparison.Ordinal));
+        Assert.DoesNotContain((await _db.OutboxAsync(A)).Where(change => change.Row == "lesson"),
+            change => change.Data.Contains("SourceKind", StringComparison.Ordinal));
+    }
+}

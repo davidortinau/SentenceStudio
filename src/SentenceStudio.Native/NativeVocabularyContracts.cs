@@ -1,17 +1,29 @@
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
 
 public sealed record NativeVocabularyResource(
-    string Id, string Title, string? Language, bool IsSmartResource);
+    string Id, string Title, string? Language, bool IsSmartResource)
+{
+    public string? SourceKind { get; init; }
+    public string? MediaType { get; init; }
+    public DateTime CreatedAt { get; init; }
+}
 
 public sealed record NativeVocabularyEntry(
     string Id, string TargetTerm, string NativeTerm,
     LexicalUnitType LexicalUnitType, string? Tags, string? Lemma,
     string? Language, DateTime CreatedAt, DateTime UpdatedAt,
     string EncodingLabel, LearningStatus Status, bool IsKnown,
-    IReadOnlyList<NativeVocabularyResource> AssociatedResources);
+    IReadOnlyList<NativeVocabularyResource> AssociatedResources)
+{
+    /// <summary>Where the word came from (<see cref="WordSources"/>), or null when it is not sorted.</summary>
+    public string? Source { get; } = WordSources.OfWord(AssociatedResources.Select(resource =>
+        new WordSources.Resource(resource.Id, resource.SourceKind, resource.MediaType, resource.IsSmartResource,
+            resource.CreatedAt)));
+}
 
 public sealed record NativeVocabularyCatalog(
     bool OwnerValid,

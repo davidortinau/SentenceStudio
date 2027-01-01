@@ -236,7 +236,7 @@ public sealed class DeviceMyWordsTests : IDisposable
         {
             var original = (await _library.GetAsync(A, Korean, default))!.OriginalContent!;
             Assert.Equal(ResourceMetadataUpdateResult.Success, await _library.SaveContentAsync(A, Korean, original,
-                new ResourceContentUpdate("Mine", null, "my-words", "Vocabulary List", "German", null, null, null), default));
+                new ResourceContentUpdate("Mine", null, "my-words", "Vocabulary List", "German", null, null, null, null), default));
         }
         else
         {

@@ -9801,4 +9801,40 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Add Word</value>
     <comment>Library, Quick add: opens the form for a new word</comment>
   </data>
+  <data name="WordSource_Drama" xml:space="preserve">
+    <value>Dramas and videos</value>
+  </data>
+  <data name="WordSource_Reading" xml:space="preserve">
+    <value>Reading</value>
+  </data>
+  <data name="WordSource_Class" xml:space="preserve">
+    <value>Textbook or class</value>
+  </data>
+  <data name="WordSource_Audio" xml:space="preserve">
+    <value>Podcasts and music</value>
+  </data>
+  <data name="WordSource_App" xml:space="preserve">
+    <value>Another app</value>
+  </data>
+  <data name="WordSource_List" xml:space="preserve">
+    <value>Word list</value>
+  </data>
+  <data name="WordSource_Unsorted" xml:space="preserve">
+    <value>Not sorted</value>
+  </data>
+  <data name="WordSource_Question" xml:space="preserve">
+    <value>Where is this from?</value>
+  </data>
+  <data name="WordSource_NotSet" xml:space="preserve">
+    <value>Not set</value>
+  </data>
+  <data name="WordSource_FromType" xml:space="preserve">
+    <value>{0}, from its type</value>
+  </data>
+  <data name="WordSource_Label" xml:space="preserve">
+    <value>Where it came from</value>
+  </data>
+  <data name="WordSource_All" xml:space="preserve">
+    <value>All sources</value>
+  </data>
 </root>

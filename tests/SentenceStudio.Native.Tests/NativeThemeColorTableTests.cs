@@ -56,6 +56,9 @@ public sealed partial class NativeThemeColorTableTests
         Assert.Equal((web["--ss-source-drama"], web["--ss-source-reading"], web["--ss-source-class"],
                 web["--ss-source-audio"], web["--ss-source-app"], web["--ss-source-list"], table.SecondaryText),
             (sources.Drama, sources.Reading, sources.Class, sources.Audio, sources.App, sources.List, sources.Unsorted));
+        Assert.Equal([sources.Drama, sources.Reading, sources.Class, sources.Audio, sources.App, sources.List],
+            SentenceStudio.Services.WordSources.All.Select(sources.Of));
+        Assert.Equal(sources.Unsorted, sources.Of(null));
 
         Assert.Equal(Alert(web, "success"), table.SuccessAlert);
         Assert.Equal(Alert(web, "danger"), table.DangerAlert);

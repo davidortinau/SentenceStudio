@@ -1453,6 +1453,9 @@ namespace SentenceStudio.Shared.Migrations
                     b.Property<string>("SmartResourceType")
                         .HasColumnType("text");
 
+                    b.Property<string>("SourceKind")
+                        .HasColumnType("text");
+
                     b.Property<string>("Tags")
                         .HasColumnType("text");
 

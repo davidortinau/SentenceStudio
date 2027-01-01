@@ -1769,6 +1769,7 @@ public sealed class NativeResourcePresenterTests
                 MediaUrl = content.MediaUrl,
                 Transcript = content.Transcript,
                 Translation = content.Translation,
+                SourceKind = content.SourceKind,
                 HasTranscript = !string.IsNullOrEmpty(content.Transcript),
                 HasTranslation = !string.IsNullOrEmpty(content.Translation),
                 TranscriptPreview = content.Transcript is { Length: > 240 } transcript
@@ -1777,7 +1778,7 @@ public sealed class NativeResourcePresenterTests
                     ? translation[..240] : content.Translation,
                 OriginalContent = new ResourceContentSnapshot(
                     saved.OriginalMetadata, content.MediaType, content.Language,
-                    content.MediaUrl, content.Transcript, content.Translation)
+                    content.MediaUrl, content.Transcript, content.Translation, content.SourceKind)
             };
             if (resourceId == _resource.Id)
                 _resource = updated;

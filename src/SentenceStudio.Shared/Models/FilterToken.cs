@@ -11,7 +11,8 @@ public sealed record FilterToken(string Type, string Value)
         "association",
         "language",
         "encoding",
-        "type"
+        "type",
+        "source"
     };
 
     public bool IsValid =>

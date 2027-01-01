@@ -538,7 +538,7 @@ internal static class DeviceLibraryWrites
             await DeviceLibraryRows.LinkAsync(connection, transaction, resource.Id, wordId, cancellationToken)
                 .ConfigureAwait(false);
         await DeviceOutbox.EnqueueResourceCreateAsync(connection, transaction, owner, resource.Id,
-            DeviceLibraryRows.ResourceFields(resource),
+            DeviceLibraryRows.NewResourceFields(resource),
             words.Select(word => (word.Id, DeviceLibraryRows.WordFields(word))).ToList(),
             linkWordIds is { Count: > 0 } ? linkWordIds : null, resource.CreatedAt, cancellationToken).ConfigureAwait(false);
         return ResourceCreationStatus.Success;

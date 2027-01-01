@@ -142,7 +142,7 @@ public sealed class NativeResourceSourceWorkflowTests
         var saved = await store.SaveContentAsync(
             NativeSliceFixture.UserA, loaded.Id, loaded.OriginalContent,
             new ResourceContentUpdate("Edited", null, null, "Article",
-                "Korean", null, "full text", null), default);
+                "Korean", null, "full text", null, null), default);
         Assert.Equal(ResourceMetadataUpdateResult.Success, saved);
         Assert.Equal("full text", (await store.GetAsync(
             NativeSliceFixture.UserA, loaded.Id, default))!.Transcript);

@@ -120,7 +120,7 @@ public sealed partial class NativeResourceStore(
             VocabularyCount = words.Count,
             OriginalContent = new ResourceContentSnapshot(
                 detail.OriginalMetadata, detail.MediaType, detail.Language,
-                detail.MediaUrl, detail.Transcript, detail.Translation)
+                detail.MediaUrl, detail.Transcript, detail.Translation, detail.SourceKind)
         };
     }
 
@@ -162,7 +162,8 @@ public sealed partial class NativeResourceStore(
                     isSqlite ? resource.UpdatedAt.ToString() : null))
             {
                 Transcript = resource.Transcript,
-                Translation = resource.Translation
+                Translation = resource.Translation,
+                SourceKind = resource.SourceKind
             });
     }
 

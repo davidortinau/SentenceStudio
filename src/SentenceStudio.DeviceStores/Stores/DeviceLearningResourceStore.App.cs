@@ -116,9 +116,9 @@ public sealed partial class DeviceLearningResourceStore
             if (string.IsNullOrWhiteSpace(resource.Id))
                 resource.Id = Guid.NewGuid().ToString();
             var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\" FROM \"LearningResource\" WHERE \"Id\" = @id",
+                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\", \"SourceKind\" FROM \"LearningResource\" WHERE \"Id\" = @id",
                 r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"),
-                    Language: r.StrOrNull("Language"), Found: true),
+                    Language: r.StrOrNull("Language"), SourceKind: r.StrOrNull("SourceKind"), Found: true),
                 default, ("@id", resource.Id)).ConfigureAwait(false);
             var now = DateTime.UtcNow;
             if (!stored.Found)
@@ -146,20 +146,28 @@ public sealed partial class DeviceLearningResourceStore
             // A My Words list's language is fixed.
             if (MyWords.Is(resource.Id))
                 resource.Language = stored.Language;
+            // Written and sent only when the learner changed it here (LearningResource.SourceKindChosen).
+            var source = resource.SourceKindChosen ? WordSources.Known(resource.SourceKind) : stored.SourceKind;
+            resource.SourceKind = source;
+            var fields = DeviceLibraryRows.ResourceFields(resource);
+            if (source != stored.SourceKind)
+                fields = [.. fields, ("SourceKind", source)];
             await connection.ExecuteAsync(transaction,
                 """
                 UPDATE "LearningResource" SET "Title" = @title, "Description" = @description, "MediaType" = @mediaType,
                     "MediaUrl" = @mediaUrl, "Transcript" = @transcript, "Translation" = @translation,
-                    "Language" = @language, "Tags" = @tags, "SkillID" = @skill, "UpdatedAt" = @now
+                    "Language" = @language, "Tags" = @tags, "SkillID" = @skill, "SourceKind" = @source,
+                    "UpdatedAt" = @now
                 WHERE "Id" = @id AND "UserProfileId" = @owner
                 """, default, ("@title", resource.Title), ("@description", resource.Description),
                 ("@mediaType", resource.MediaType), ("@mediaUrl", resource.MediaUrl),
                 ("@transcript", resource.Transcript), ("@translation", resource.Translation),
                 ("@language", resource.Language), ("@tags", resource.Tags), ("@skill", resource.SkillID),
-                ("@now", now), ("@id", resource.Id), ("@owner", owner)).ConfigureAwait(false);
+                ("@source", source), ("@now", now), ("@id", resource.Id), ("@owner", owner)).ConfigureAwait(false);
             await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resource.Id,
-                DeviceLibraryRows.ResourceFields(resource), now, default).ConfigureAwait(false);
+                fields, now, default).ConfigureAwait(false);
             await LinkWordsAsync(connection, transaction, owner, resource.Id, wordIds, now).ConfigureAwait(false);
+            resource.SourceKindChosen = false;
             return resource.Id;
         }, default);
 

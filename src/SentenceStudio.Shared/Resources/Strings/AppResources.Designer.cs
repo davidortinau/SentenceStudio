@@ -23584,6 +23584,114 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to All sources.
+        /// </summary>
+        internal static string WordSource_All {
+            get {
+                return ResourceManager.GetString("WordSource_All", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Another app.
+        /// </summary>
+        internal static string WordSource_App {
+            get {
+                return ResourceManager.GetString("WordSource_App", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Podcasts and music.
+        /// </summary>
+        internal static string WordSource_Audio {
+            get {
+                return ResourceManager.GetString("WordSource_Audio", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Textbook or class.
+        /// </summary>
+        internal static string WordSource_Class {
+            get {
+                return ResourceManager.GetString("WordSource_Class", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Dramas and videos.
+        /// </summary>
+        internal static string WordSource_Drama {
+            get {
+                return ResourceManager.GetString("WordSource_Drama", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, from its type.
+        /// </summary>
+        internal static string WordSource_FromType {
+            get {
+                return ResourceManager.GetString("WordSource_FromType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Where it came from.
+        /// </summary>
+        internal static string WordSource_Label {
+            get {
+                return ResourceManager.GetString("WordSource_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Word list.
+        /// </summary>
+        internal static string WordSource_List {
+            get {
+                return ResourceManager.GetString("WordSource_List", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not set.
+        /// </summary>
+        internal static string WordSource_NotSet {
+            get {
+                return ResourceManager.GetString("WordSource_NotSet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Where is this from?.
+        /// </summary>
+        internal static string WordSource_Question {
+            get {
+                return ResourceManager.GetString("WordSource_Question", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reading.
+        /// </summary>
+        internal static string WordSource_Reading {
+            get {
+                return ResourceManager.GetString("WordSource_Reading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not sorted.
+        /// </summary>
+        internal static string WordSource_Unsorted {
+            get {
+                return ResourceManager.GetString("WordSource_Unsorted", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Write.
         /// </summary>
         internal static string Write {

@@ -170,6 +170,7 @@ public sealed class EfContentImportCommitter(
                     if (commit.HarvestTranscript && !string.IsNullOrEmpty(transcriptText))
                     {
                         targetResource.Transcript = transcriptText;
+                        targetResource.SourceKind = WordSources.KeptAsTranscript(targetResource.SourceKind, targetResource.MediaType);
                         targetResource.MediaType = "Transcript";
                     }
 

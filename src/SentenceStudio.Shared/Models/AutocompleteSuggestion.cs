@@ -60,6 +60,10 @@ public class AutocompleteSuggestion
     public static AutocompleteSuggestion ForStatus(string status, string localizedDisplay) =>
         new("status", status, localizedDisplay, null);
 
+    /// <summary>Create a suggestion for where a word came from</summary>
+    public static AutocompleteSuggestion ForSource(string source, string localizedDisplay) =>
+        new("source", source, localizedDisplay, null);
+
     /// <summary>
     /// Check if the suggestion is valid
     /// </summary>

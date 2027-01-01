@@ -473,13 +473,15 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
         // A My Words list's language is fixed.
         var language = SentenceStudio.Services.MyWords.Is(resourceId) ? original.Language : content.Language;
+        var source = SentenceStudio.Services.WordSources.Known(content.SourceKind);
         var updated = await MatchOriginalMetadata(
                 db, resourceId, userProfileId, original.Metadata)
             .Where(resource => resource.MediaType == original.MediaType
                 && resource.Language == original.Language
                 && resource.MediaUrl == original.MediaUrl
                 && resource.Transcript == original.Transcript
-                && resource.Translation == original.Translation)
+                && resource.Translation == original.Translation
+                && resource.SourceKind == original.SourceKind)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(resource => resource.Title, content.Title)
                 .SetProperty(resource => resource.Description, content.Description)
@@ -489,6 +491,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 .SetProperty(resource => resource.MediaUrl, content.MediaUrl)
                 .SetProperty(resource => resource.Transcript, content.Transcript)
                 .SetProperty(resource => resource.Translation, content.Translation)
+                .SetProperty(resource => resource.SourceKind, source)
                 .SetProperty(resource => resource.UpdatedAt, updatedAt), cancellationToken);
 
         if (updated == 1)
@@ -597,6 +600,9 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 // A My Words list's language is fixed.
                 if (SentenceStudio.Services.MyWords.Is(resource.Id))
                     resource.Language = existingResource.Language;
+                // Only a source the learner chose here is written (LearningResource.SourceKindChosen).
+                resource.SourceKind = resource.SourceKindChosen
+                    ? SentenceStudio.Services.WordSources.Known(resource.SourceKind) : existingResource.SourceKind;
                 // Update resource properties without allowing ownership to change.
                 db.Entry(existingResource).CurrentValues.SetValues(resource);
                 existingResource.UserProfileId = userId;
@@ -622,6 +628,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 // Clear navigation collection before Add to prevent EF Core
                 // from cascade-inserting already-saved VocabularyWord entities
                 resource.Vocabulary?.Clear();
+                resource.SourceKind = SentenceStudio.Services.WordSources.Known(resource.SourceKind);
 
                 db.LearningResources.Add(resource);
                 await db.SaveChangesAsync();
@@ -642,6 +649,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             }
 
             await db.SaveChangesAsync();
+            resource.SourceKindChosen = false;
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
@@ -704,6 +712,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         resource.UserProfileId = userProfileId;
         resource.CreatedAt = now;
         resource.UpdatedAt = now;
+        resource.SourceKind = SentenceStudio.Services.WordSources.Known(resource.SourceKind);
         db.LearningResources.Add(resource);
         foreach (var word in words)
         {

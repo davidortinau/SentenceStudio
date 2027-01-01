@@ -27,7 +27,8 @@ public sealed partial class NativeResourcePresenter
                 || (draft.LanguageDirty && Differs(draft.Language, resource.Language))
                 || (draft.MediaUrlDirty && Differs(draft.MediaUrl, resource.MediaUrl))
                 || (draft.TranscriptDirty && Differs(draft.Transcript, resource.Transcript))
-                || (draft.TranslationDirty && Differs(draft.Translation, resource.Translation));
+                || (draft.TranslationDirty && Differs(draft.Translation, resource.Translation))
+                || (draft.SourceKindDirty && Differs(draft.SourceKind, resource.SourceKind));
 
             static bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
             static bool Differs(string? draftValue, string? saved) =>

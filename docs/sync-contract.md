@@ -225,6 +225,24 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     word given another resource stays in both; one given another language leaves the old language's list.
   - Deleting a word, and undoing an add, never make the list. Words that had no resource before the rule
     are left as they are until something of the above happens to them.
+- **Where a resource is from.** `LearningResource.SourceKind` is what the learner chose: `drama`, `reading`,
+  `class`, `audio`, `app` or `list`, or null when the resource's type says it. Where a *word* came from is
+  worked out from its resources and never stored or sent: `src/SentenceStudio.Shared/Services/WordSources.cs`,
+  the one rule for devices, server and web.
+  - *The server has the column first.* A server from before it refuses a change that names it, and a device
+    removes a new resource whose `resource.create` was refused. So the server is deployed before an app that
+    sends it.
+  - *A device names it only when the learner set it*: in a `resource.create` when one was chosen, in a
+    `row.upsert` when this edit changed it (null when it was taken back). An edit of other fields never
+    names it, so neither an app from before the column nor a page opened before another device's choice
+    clears it. One exception: "Harvest transcript" into a resource with no choice changes its type to
+    `Transcript`, and names the source the old type gave, so that a video's words stay a drama's.
+  - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
+    is refused and the device takes the server's row.
+  - *The server checks it.* A value it knows is stored in lower case. One it does not (a newer app's) is left
+    out and the rest of the change applies; the device takes the server's row with its next pull.
+  - *An app that is updated later* copies the resources once more (`005_resource_source_kind.sql` puts the
+    table in `_sync_catchup`), since its earlier pulls left the column out.
 - **References.** A row a device writes may only point at the learner's own rows: an example
   sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.
 
@@ -287,7 +305,7 @@ that were removed in phase 6.
 | `DiaryEntry` | `UpdatedAt` | key (owner, `EntryDate`, `Language`); the later edit wins (Captain, 2026-12-19) |
 | `VocabularyLookup` | `LastLookedUpAt` | `FirstLookedUpAt` keeps the earlier time |
 | `SkillProfile` | `UpdatedAt` | |
-| `LearningResource` | `UpdatedAt` | edits only (a new one comes with `resource.create`); never a smart resource |
+| `LearningResource` | `UpdatedAt` | edits only (a new one comes with `resource.create`); never a smart resource; an unknown `SourceKind` is left out ("Where a resource is from") |
 | `ExampleSentence` | `UpdatedAt` | its word and resource are the learner's |
 | `MinimalPair` | `UpdatedAt` | its words are the learner's; `row.delete` hides it |
 | `MinimalPairSession` | `UpdatedAt` | |
@@ -351,8 +369,8 @@ ID and, if the plan takes it back the same day, made active again with the time 
   the server's, and its answers are re-pointed to the server's row.
 - `tables` (optional, a list of table names) limits a full copy to those tables: the copy holds
   only their rows, and its `cursor` pages through only them. A change-log pull ignores it.
-- **Tables a device gains.** A device schema version that adds tables lists them in its own
-  `_sync_catchup` table. Before its next ordinary pull, a device that has pulled before (position
+- **Tables a device gains.** A device schema version that adds tables, or a column to one, lists them in its
+  own `_sync_catchup` table. Before its next ordinary pull, a device that has pulled before (position
   above 0, no copy in progress) copies just those tables, `position: 0` with `tables`, keeping
   each page's cursor in `_sync_catchup` so an interrupted copy resumes; when the copy ends it
   empties the list. Its position for every other table is unchanged. A row of those tables the
@@ -407,6 +425,9 @@ the server's time in `SyncFieldTime` for a changed profile or word field and for
 removed outside the device sync. The push turns them off for its own transaction
 (`set_config('sentencestudio.device_sync', 'on', true)`) and records the device's times itself.
 
+`20261231230000_AddLearningResourceSourceKind` (PostgreSQL): the nullable column `SourceKind` on
+`LearningResource`; no row is changed.
+
 ### Rows kept before sync
 
 Conversations stayed on the device before they synced, so the server never heard of them, and a
@@ -447,6 +468,7 @@ Rows kept before sync: `tests/SentenceStudio.Native.Tests/Device/Activities/Devi
 and `ConversationSyncTests.Conversations_kept_before_sync_reach_the_server_when_one_is_continued_after_the_upgrade`.
 
 `tests/SentenceStudio.Sync.Simulation.Tests`: the seeded run (conversation steps among the others),
-`ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
+`ResourceSourceSyncTests` (an app with `SourceKind` and one from before it on one resource, and the later
+update), `ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
 device's older offline edit against the web's later one), `KnownWordMarkSyncTests` (marks against
 answers and other marks, from devices and the web) and `ConversationSyncTests`.

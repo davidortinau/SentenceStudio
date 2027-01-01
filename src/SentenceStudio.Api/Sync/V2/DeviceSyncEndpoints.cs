@@ -658,6 +658,8 @@ public static partial class DeviceSyncEndpoints
         var (rule, ownerColumn) = (table.Write!, table.OwnerColumn!);
         if (string.IsNullOrWhiteSpace(upsert.Id) || upsert.Fields.ValueKind != JsonValueKind.Object)
             return new Refusal("A row change needs the row's ID and its fields.");
+        if (table.Name == "LearningResource")
+            upsert = upsert with { Fields = WithKnownSource(upsert.Fields) };
         // Made offline on a word that was merged away since: it counts for the word kept, as a late answer does.
         if (rule.FollowsMerges)
             upsert = upsert with

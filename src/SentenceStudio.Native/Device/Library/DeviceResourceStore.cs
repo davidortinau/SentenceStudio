@@ -73,7 +73,7 @@ public sealed partial class DeviceResourceStore(
                 .Select(resource => new NativeResourceItem(
                     resource.Id, resource.Title ?? string.Empty, resource.Description, resource.Tags,
                     resource.MediaType, resource.Language, resource.IsSmartResource,
-                    resource.CreatedAt, resource.UpdatedAt))
+                    resource.CreatedAt, resource.UpdatedAt) { SourceKind = resource.SourceKind })
                 .ToArray();
         }, cancellationToken);
 
@@ -113,9 +113,10 @@ public sealed partial class DeviceResourceStore(
             {
                 Transcript = resource.Transcript,
                 Translation = resource.Translation,
+                SourceKind = resource.SourceKind,
                 Vocabulary = rows,
                 OriginalContent = new ResourceContentSnapshot(metadata, resource.MediaType, resource.Language,
-                    resource.MediaUrl, resource.Transcript, resource.Translation),
+                    resource.MediaUrl, resource.Transcript, resource.Translation, resource.SourceKind),
             };
         }, cancellationToken);
 
@@ -131,7 +132,7 @@ public sealed partial class DeviceResourceStore(
             return Task.FromResult(IsActiveOwner(owner)
                 ? ResourceMetadataUpdateResult.ValidationFailed : ResourceMetadataUpdateResult.NotFoundOrForbidden);
         return SaveResourceAsync(owner, resourceId, original, null, title, description, tags, null, null, null,
-            null, null, cancellationToken);
+            null, null, null, cancellationToken);
     }
 
     public Task<ResourceMetadataUpdateResult> SaveContentAsync(
@@ -144,7 +145,7 @@ public sealed partial class DeviceResourceStore(
                 ? ResourceMetadataUpdateResult.ValidationFailed : ResourceMetadataUpdateResult.NotFoundOrForbidden);
         return SaveResourceAsync(owner, resourceId, original.Metadata, original, content.Title, content.Description,
             content.Tags, content.MediaType, content.Language, content.MediaUrl, content.Transcript,
-            content.Translation, cancellationToken);
+            content.Translation, content.SourceKind, cancellationToken);
     }
 
     /// <summary>
@@ -155,7 +156,7 @@ public sealed partial class DeviceResourceStore(
     private Task<ResourceMetadataUpdateResult> SaveResourceAsync(
         string owner, string resourceId, ResourceMetadataSnapshot metadata, ResourceContentSnapshot? content,
         string title, string? description, string? tags, string? mediaType, string? language, string? mediaUrl,
-        string? transcript, string? translation, CancellationToken cancellationToken) =>
+        string? transcript, string? translation, string? sourceKind, CancellationToken cancellationToken) =>
         WriteAsync(owner, ResourceMetadataUpdateResult.NotFoundOrForbidden, async (connection, transaction) =>
         {
             var updatedAt = DateTime.UtcNow;
@@ -184,17 +185,21 @@ public sealed partial class DeviceResourceStore(
                 if (MyWords.Is(resourceId))
                     language = content.Language;
                 sql += ", \"MediaType\" = @mediaType, \"Language\" = @language, \"MediaUrl\" = @mediaUrl, "
-                    + "\"Transcript\" = @transcript, \"Translation\" = @translation";
+                    + "\"Transcript\" = @transcript, \"Translation\" = @translation, \"SourceKind\" = @source";
                 where += " AND \"MediaType\" IS @oMediaType AND \"Language\" IS @oLanguage AND \"MediaUrl\" IS @oMediaUrl"
-                    + " AND \"Transcript\" IS @oTranscript AND \"Translation\" IS @oTranslation";
+                    + " AND \"Transcript\" IS @oTranscript AND \"Translation\" IS @oTranslation"
+                    + " AND \"SourceKind\" IS @oSource";
                 args.AddRange([
                     ("@mediaType", mediaType), ("@language", language), ("@mediaUrl", mediaUrl),
                     ("@transcript", transcript), ("@translation", translation),
                     ("@oMediaType", content.MediaType), ("@oLanguage", content.Language),
                     ("@oMediaUrl", content.MediaUrl), ("@oTranscript", content.Transcript),
-                    ("@oTranslation", content.Translation)]);
+                    ("@oTranslation", content.Translation), ("@source", sourceKind), ("@oSource", content.SourceKind)]);
                 fields.AddRange([("MediaType", mediaType), ("Language", language), ("MediaUrl", mediaUrl),
                     ("Transcript", transcript), ("Translation", translation)]);
+                // Sent only when the learner changed it (docs/sync-contract.md, "Where a resource is from").
+                if (sourceKind != content.SourceKind)
+                    fields.Add(("SourceKind", sourceKind));
             }
             var changed = await connection.ExecuteAsync(transaction, sql + where, cancellationToken,
                 [.. args]).ConfigureAwait(false);
@@ -230,6 +235,7 @@ public sealed partial class DeviceResourceStore(
             MediaType = string.IsNullOrWhiteSpace(draft.MediaType) ? "Other" : draft.MediaType,
             Language = string.IsNullOrWhiteSpace(draft.Language) ? "Other" : draft.Language,
             MediaUrl = draft.MediaUrl, Transcript = draft.Transcript, Translation = draft.Translation,
+            SourceKind = WordSources.Known(draft.SourceKind),
             CreatedAt = now, UpdatedAt = now,
         };
         var staged = draft.StagedVocabulary.IsDefault ? [] : draft.StagedVocabulary;
