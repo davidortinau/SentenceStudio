@@ -141,8 +141,8 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
     public async Task ANewResource_StoresWhatWasChosen_AndNothingElse()
     {
         var plain = await _resources.SaveResourceAsync(new LearningResource { Title = "Plain", MediaType = "Video" });
-        var chosen = new LearningResource { Title = "Chosen", SourceKind = "Class", SourceKindChosen = true };
-        var unknown = new LearningResource { Title = "Unknown", SourceKind = "hologram", SourceKindChosen = true };
+        var chosen = new LearningResource { Title = "Chosen", SourceKind = "Class" };
+        var unknown = new LearningResource { Title = "Unknown", SourceKind = "hologram" };
         (await _resources.CreateOwnedResourceWithVocabularyAsync(chosen, [], A)).Status.Should().Be(ResourceCreationStatus.Success);
         (await _resources.CreateOwnedResourceWithVocabularyAsync(unknown, [], A)).Status.Should().Be(ResourceCreationStatus.Success);
 
@@ -157,17 +157,41 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
         var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video" });
         var stale = (await _resources.GetResourceAsync(id))!;
         var other = (await _resources.GetResourceAsync(id))!;
-        (other.SourceKind, other.SourceKindChosen) = ("reading", true);
+        other.SourceKind = "reading";
         (await _resources.SaveResourceAsync(other)).Should().Be(id);
-        other.SourceKindChosen.Should().BeFalse("saved");
 
         stale.Title = "Film 2";
         (await _resources.SaveResourceAsync(stale)).Should().Be(id);
         (await _resources.GetResourceAsync(id))!.Title.Should().Be("Film 2");
         (await StoredAsync(id)).Should().Be("reading");
 
-        (stale.SourceKind, stale.SourceKindChosen) = (null, true);
+        stale.SourceKind.Should().Be("reading", "a saved form shows what is stored");
+        stale.SourceKind = null;
         (await _resources.SaveResourceAsync(stale)).Should().Be(id);
         (await StoredAsync(id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task APageOpenWhileATranscriptWasHarvested_ChangesOnlyWhatWasEditedInIt()
+    {
+        var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video", Language = "Korean" });
+        var page = (await _resources.GetResourceAsync(id))!;
+        var harvest = (await _resources.GetResourceAsync(id))!;
+        (harvest.MediaType, harvest.Transcript, harvest.Tags) = ("Transcript", "안녕", "harvested");
+        await _resources.SaveResourceAsync(harvest);
+
+        (page.Title, page.Description) = ("Film 2", "");
+        (await _resources.SaveResourceAsync(page)).Should().Be(id);
+
+        var stored = (await _resources.GetResourceAsync(id))!;
+        (stored.Title, stored.MediaType, stored.Transcript, stored.Tags).Should().Be(("Film 2", "Transcript", "안녕", "harvested"));
+        (page.Transcript, page.MediaType).Should().Be(("안녕", "Transcript"), "the page goes on from what is stored");
+        // Saved again with nothing changed, it is not edited again.
+        await _resources.SaveResourceAsync(page);
+        (await _resources.GetResourceAsync(id))!.UpdatedAt.Should().Be(stored.UpdatedAt);
+        // A field the learner empties is emptied.
+        page.Transcript = "";
+        await _resources.SaveResourceAsync(page);
+        (await _resources.GetResourceAsync(id))!.Transcript.Should().BeEmpty();
     }
 }

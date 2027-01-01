@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
@@ -85,6 +86,29 @@ internal static class DeviceLibraryRows
         ("Translation", resource.Translation), ("Language", resource.Language),
         ("SkillID", resource.SkillID), ("UpdatedAt", resource.UpdatedAt),
     ];
+
+    /// <summary>
+    /// An edit from a resource's form: the fields changed in it, in the learner's row and queued. Nothing
+    /// without one. False when the row is not there or <paramref name="only"/> leaves it out.
+    /// </summary>
+    /// <param name="only">A further condition on the row, with its arguments.</param>
+    internal static async Task<bool> UpdateResourceAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string owner, string resourceId, IReadOnlyList<(string Column, string? Value)> changes, DateTime at,
+        CancellationToken cancellationToken, string? only = null, (string, object?)[]? args = null)
+    {
+        if (changes.Count == 0)
+            return true;
+        var sets = string.Concat(changes.Select((field, index) => $"\"{field.Column}\" = @set{index}, "));
+        if (await connection.ExecuteAsync(transaction,
+                $"UPDATE \"LearningResource\" SET {sets}\"UpdatedAt\" = @now WHERE \"Id\" = @id AND \"UserProfileId\" = @owner{only}",
+                cancellationToken, [("@now", at), ("@id", resourceId), ("@owner", owner),
+                    .. changes.Select((field, index) => ($"@set{index}", (object?)field.Value)), .. args ?? []]).ConfigureAwait(false) == 0)
+            return false;
+        await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
+            [.. changes.Select(field => (field.Column, (object?)field.Value)), ("UpdatedAt", at)], at, cancellationToken, form: true)
+            .ConfigureAwait(false);
+        return true;
+    }
 
     /// <summary>The learner's own words with the lower-case target term, for the "is it already here" checks.</summary>
     internal static Task<List<(string Id, string? Term)>> WordTermsAsync(SqliteConnection connection,

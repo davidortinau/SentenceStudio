@@ -370,6 +370,10 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         {
             _logger.LogWarning("GetResourceAsync refused a missing or unowned resource for the active user.");
         }
+        else
+        {
+            resource.Loaded = LearningResourceValues.Of(resource);
+        }
 
         return resource;
     }
@@ -568,6 +572,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             resource.CreatedAt = DateTime.UtcNow;
 
         resource.UpdatedAt = DateTime.UtcNow;
+        var form = LearningResourceValues.Of(resource);
 
         try
         {
@@ -597,15 +602,15 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
 
             if (existingResource != null)
             {
-                // A My Words list's language is fixed.
-                if (SentenceStudio.Services.MyWords.Is(resource.Id))
-                    resource.Language = existingResource.Language;
-                // Only a source the learner chose here is written (LearningResource.SourceKindChosen).
-                resource.SourceKind = resource.SourceKindChosen
-                    ? SentenceStudio.Services.WordSources.Known(resource.SourceKind) : existingResource.SourceKind;
-                // Update resource properties without allowing ownership to change.
-                db.Entry(existingResource).CurrentValues.SetValues(resource);
-                existingResource.UserProfileId = userId;
+                // Only what the caller changed since it read the resource. A My Words list's language is fixed.
+                var changes = form.ChangedFrom(resource.Loaded ?? LearningResourceValues.Of(existingResource))
+                    .Where(field => field.Column != nameof(LearningResource.Language)
+                        || !SentenceStudio.Services.MyWords.Is(resource.Id)).ToList();
+                if (changes.Count > 0)
+                {
+                    LearningResourceValues.Apply(existingResource, changes);
+                    existingResource.UpdatedAt = resource.UpdatedAt;
+                }
 
                 // Vocabulary links are only ever added here, never removed. A caller that loaded
                 // the resource without its words (the Coach's rename and its undo) sends an empty
@@ -649,7 +654,8 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             }
 
             await db.SaveChangesAsync();
-            resource.SourceKindChosen = false;
+            form.Saved(resource, existingResource ?? resource);
+            resource.UpdatedAt = existingResource?.UpdatedAt ?? resource.UpdatedAt;
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 

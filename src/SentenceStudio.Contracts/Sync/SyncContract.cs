@@ -312,4 +312,8 @@ public sealed record SyncVocabularyAttempt(
     float? PenaltyOverride,
     DateTime LearnedAt);
 
-public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields);
+/// <param name="Form">
+/// An edit in the row's own form, of the fields the learner changed there. A resource's tells it from a
+/// harvested transcript, which names the type too.
+/// </param>
+public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields, bool Form = false);
