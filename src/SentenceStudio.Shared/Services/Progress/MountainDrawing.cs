@@ -11,6 +11,9 @@ namespace SentenceStudio.Services.Progress;
 public sealed record MountainLayer(string? Source, bool IsKnown, bool IsLit, double Opacity, double Line, float[] Circles)
 {
     public bool IsRing => Line > 0;
+
+    /// <summary>Filled with the page's colour, not a source's: it parts a larger word from what is under it.</summary>
+    public bool IsPage { get; init; }
     public int Count => Circles.Length / 3;
 
     /// <summary>
@@ -30,9 +33,22 @@ public sealed record MountainLayer(string? Source, bool IsKnown, bool IsLit, dou
     }
 }
 
-/// <summary>The mountain as a few layers, however many words there are: every client draws these and nothing else.</summary>
+/// <summary>
+/// The mountain as a few layers, however many words there are: every client draws these, then
+/// <see cref="Raised"/>, and nothing else.
+/// </summary>
 public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
 {
+    /// <summary>The radius a few named words are raised to, without their outline.</summary>
+    public const double RaisedRadius = 6;
+
+    private const double Outline = 1;
+    private const double RaisedUnderSpacing = 9;
+    private const int MostRaised = 60;
+
+    /// <summary>The named words again, larger and over all the others, where they would be lost among them (<see cref="RaisedOf"/>).</summary>
+    public IReadOnlyList<MountainLayer> Raised { get; init; } = [];
+
     /// <summary>Under this spacing a ring closes to a blot, so a met word is a faded dot instead.</summary>
     public const double SmallestRingSpacing = 4.5;
 
@@ -44,7 +60,40 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
     /// <param name="dark">Rings are thicker in light mode, where a thin one fades.</param>
     public static MountainDrawing For(Mountain mountain, MountainLayout layout, bool dark, MountainLight? light = null) =>
         new(LayersOf(mountain, Enumerable.Range(0, Math.Min(mountain.Words.Count, layout.Points.Count)).Select(at => (at, layout.Points[at])),
-            layout.Radius, dark, faded: layout.Spacing < SmallestRingSpacing, light));
+            layout.Radius, dark, faded: layout.Spacing < SmallestRingSpacing, light)) { Raised = RaisedOf(mountain, layout, dark, light) };
+
+    /// <summary>
+    /// The layers that raise the words of <see cref="MountainLight.These"/>, in the order they are drawn: none
+    /// for another light, for more than 60 words, or where the dots are large enough to be found. A word is a
+    /// ring or a dot by its state, on a disc of the page's colour. Of two that overlap the later one of the
+    /// mountain is over the other, so each leaves a part of the one before it free.
+    /// </summary>
+    public static IReadOnlyList<MountainLayer> RaisedOf(Mountain mountain, MountainLayout layout, bool dark, MountainLight? light)
+    {
+        if (light is not { IsWords: true } || layout.Spacing >= RaisedUnderSpacing)
+            return [];
+        var lit = Enumerable.Range(0, Math.Min(mountain.Words.Count, layout.Points.Count)).Where(at => light.On(mountain.Words[at]))
+            .Take(MostRaised + 1).ToList();
+        if (lit.Count is 0 or > MostRaised)
+            return [];
+        const double Edge = RaisedRadius + Outline;
+        // Words that do not touch are drawn together; one that lies over another comes in a later turn.
+        var turns = new List<List<(int Word, MountainPoint Point)>>();
+        foreach (var at in lit)
+        {
+            var point = new MountainPoint(Inside(layout.Points[at].X, layout.RoomWidth, Edge), Inside(layout.Points[at].Y, layout.RoomHeight, Edge));
+            var under = turns.FindLastIndex(turn => turn.Any(other => Math.Pow(other.Point.X - point.X, 2) + Math.Pow(other.Point.Y - point.Y, 2)
+                < (Edge + RaisedRadius) * (Edge + RaisedRadius)));
+            if (under + 1 == turns.Count)
+                turns.Add([]);
+            turns[under + 1].Add((at, point));
+        }
+        return [.. turns.SelectMany(turn => LayersOf(mountain, turn, RaisedRadius, dark, faded: false, null)
+            .Prepend(new(null, false, true, 1, 0, [.. turn.SelectMany(word => new[] { (float)word.Point.X, (float)word.Point.Y, (float)Edge })]) { IsPage = true }))];
+    }
+
+    // A raised word at the rim of the room stays whole.
+    private static double Inside(double at, double room, double edge) => room < edge * 2 ? at : Math.Clamp(at, edge, room - edge);
 
     /// <summary>The dimmed ones first, then the sources from the bottom up.</summary>
     internal static List<MountainLayer> LayersOf(Mountain mountain, IEnumerable<(int Word, MountainPoint Point)> dots,
@@ -72,10 +121,13 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
         return layers;
     }
 
-    /// <summary>The circles of all layers one after another, as the Canvas of the iOS package reads them (32-bit floats).</summary>
-    public byte[] CanvasCircles() => MemoryMarshal.AsBytes<float>(Layers.SelectMany(layer => layer.Circles).ToArray()).ToArray();
+    private IEnumerable<MountainLayer> Drawn => Layers.Concat(Raised);
+
+    /// <summary>The circles of all layers one after another, the raised ones last, as the Canvas of the iOS package reads them (32-bit floats).</summary>
+    public byte[] CanvasCircles() => MemoryMarshal.AsBytes<float>(Drawn.SelectMany(layer => layer.Circles).ToArray()).ToArray();
 
     /// <summary>A line for each layer, as that Canvas reads them: count, colour, no second colour, opacity, line width.</summary>
-    public string CanvasLayers(Func<string?, string> color) => string.Join('\n', Layers.Select(layer => string.Create(
-        CultureInfo.InvariantCulture, $"{layer.Count}|{color(layer.Source)}||{layer.Opacity:0.###}|{layer.Line:0.###}")));
+    /// <param name="page">The colour behind the mountain.</param>
+    public string CanvasLayers(Func<string?, string> color, string page) => string.Join('\n', Drawn.Select(layer => string.Create(
+        CultureInfo.InvariantCulture, $"{layer.Count}|{(layer.IsPage ? page : color(layer.Source))}||{layer.Opacity:0.###}|{layer.Line:0.###}")));
 }

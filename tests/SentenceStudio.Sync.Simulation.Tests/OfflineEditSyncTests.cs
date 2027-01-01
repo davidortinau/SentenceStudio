@@ -133,6 +133,53 @@ public sealed class OfflineEditSyncTests(SyncSimulationTests.Server server) : IC
         }
     }
 
+    /// <summary>
+    /// A source or type set in the form and a transcript harvested, both before the sync: they go as one edit,
+    /// and the resource ends with the source it would have had if each had been sent when it was made.
+    /// </summary>
+    [SimulationTheory]
+    [InlineData("Video", WordSources.Class, null, null, false, "Transcript", WordSources.Drama)]
+    [InlineData("Article", null, "Video", null, false, "Transcript", WordSources.Drama)]
+    [InlineData("Article", null, "Other", null, false, "Transcript", null)]
+    [InlineData("Video", null, null, WordSources.Class, false, "Transcript", WordSources.Class)]
+    [InlineData("Video", WordSources.Class, null, null, true, "Transcript", null)]
+    [InlineData("Video", null, "Article", WordSources.Drama, true, "Article", WordSources.Drama)]
+    [InlineData("Video", null, null, WordSources.Audio, true, "Transcript", WordSources.Audio)]
+    public async Task A_source_or_type_changed_around_a_harvest_offline_is_kept(string type, string? source, string? newType,
+        string? newSource, bool harvestFirst, string endType, string? endSource)
+    {
+        var (owner, folder) = await SeedAsync();
+        using var phone = server.Device("phone", owner, folder);
+        try
+        {
+            await phone.SyncAsync();
+            var film = (await phone.Library().CreateAsync(owner,
+                new NativeResourceDraft("Film", null, null, MediaType: type, Language: "Korean", SourceKind: source), default)).ResourceId!;
+            await phone.SyncAsync();
+
+            phone.Online = false;
+            if (harvestFirst)
+                await HarvestAsync(phone, owner, film);
+            var original = (await phone.Library().GetAsync(owner, film, default))!.OriginalContent!;
+            Assert.Equal(ResourceMetadataUpdateResult.Success, await phone.Library().SaveContentAsync(owner, film, original,
+                new ResourceContentUpdate("Film", null, null, newType ?? original.MediaType, "Korean", null, original.Transcript, null, newSource), default));
+            if (!harvestFirst)
+                await HarvestAsync(phone, owner, film);
+            var held = (await phone.Library().ListAsync(owner, default)).Single(item => item.Id == film);
+            phone.Online = true;
+            await phone.SyncAsync();
+
+            await using var db = server.Harness.NewContext();
+            var stored = await db.LearningResources.AsNoTracking().SingleAsync(row => row.Id == film);
+            Assert.Equal((endType, endSource, "안녕하세요"), (stored.MediaType, stored.SourceKind, stored.Transcript));
+            Assert.Equal((endType, endSource), (held.MediaType, held.SourceKind));
+        }
+        finally
+        {
+            Cleanup(folder);
+        }
+    }
+
     private static Task HarvestAsync(SimulatedDevice device, string owner, string resource) =>
         new DeviceContentImport(null!, device.Databases, new Learner(owner), NullLoggerFactory.Instance).CommitAsync(owner, new ContentImportCommit
         {
