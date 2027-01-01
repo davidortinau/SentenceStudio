@@ -12307,7 +12307,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {3} practiced today, {1} known. Open your mountain..
+        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {1} practiced today, {2} known. Open your mountain..
         /// </summary>
         internal static string Mountain_TodayPracticedSpoken {
             get {
@@ -20115,15 +20115,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_Known {
             get {
                 return ResourceManager.GetString("Study_Known", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
-        /// </summary>
-        internal static string Study_KnownSummary {
-            get {
-                return ResourceManager.GetString("Study_KnownSummary", resourceCulture);
             }
         }
 

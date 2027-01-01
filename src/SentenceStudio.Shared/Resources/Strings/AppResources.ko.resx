@@ -7762,9 +7762,6 @@
   <data name="Study_GroupExpress" xml:space="preserve">
     <value>표현하기</value>
   </data>
-  <data name="Study_KnownSummary" xml:space="preserve">
-    <value>단어 {1}개 중 {0}개 앎 · 7일 정확도 {2}%</value>
-  </data>
   <data name="Study_PreviewCounts" xml:space="preserve">
     <value>오늘: 새 단어 {0}개, 복습 {1}개</value>
   </data>
@@ -9778,7 +9775,7 @@
     <value>퀴즈를 시작하지 못했어요. 다시 시도해 주세요.</value>
   </data>
   <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
-    <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {3}개, 아는 단어 {1}개. 나의 산 열기.</value>
+    <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {1}개, 아는 단어 {2}개. 나의 산 열기.</value>
   </data>
   <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
     <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {3}개, 아는 단어 {1}개. 그중 {2}개 표시. 나의 산 열기.</value>

@@ -8189,9 +8189,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_GroupExpress" xml:space="preserve">
     <value>Express</value>
   </data>
-  <data name="Study_KnownSummary" xml:space="preserve">
-    <value>{0} known of {1} words · {2}% accuracy over 7 days</value>
-  </data>
   <data name="Study_PreviewCounts" xml:space="preserve">
     <value>Today: {0} new, {1} to review</value>
   </data>
@@ -10228,7 +10225,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>The quiz from the mountain could not start</comment>
   </data>
   <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
-    <value>Today's words, {0} met, {3} practiced today, {1} known. Open your mountain.</value>
+    <value>Today's words, {0} met, {1} practiced today, {2} known. Open your mountain.</value>
   </data>
   <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
     <value>Today's words, {0} met, {3} practiced today, {1} known. Showing {2} of them. Open your mountain.</value>

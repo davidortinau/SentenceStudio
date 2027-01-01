@@ -156,7 +156,7 @@ public sealed class DeviceMountainWordStoreTests : IDisposable
         await AnswerAsync("earlier", "p1", start.AddDays(-20));
         await AnswerAsync("before", "p1", start.AddMinutes(-1));
         await AnswerAsync("lookup", "p1", start.AddSeconds(-1), "Passive", "Exposure");
-        await AnswerAsync("now", "p1", practiced);
+        await AnswerAsync("now", "p1", start.AddSeconds(2));
         // Daily Review keeps its own answers: w2's is one, a recording is none, and the other rows are another day's or learner's.
         await ReviewAsync("review", A, "w2", date.UserLocalDate, right: false);
         await ReviewAsync("said", A, "w10", date.UserLocalDate, right: null);
