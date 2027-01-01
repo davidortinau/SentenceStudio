@@ -199,6 +199,15 @@ ApiMigrationReadinessGate.RegisterClient(builder.Services, new Uri(apiBaseUrl));
 // Server-side IAuthService using Identity directly (UserManager + SignInManager)
 builder.Services.AddScoped<IAuthService, ServerAuthService>();
 builder.Services.AddTransient<AuthenticatedHttpMessageHandler>();
+#pragma warning disable EXTEXP0001
+builder.Services
+    .AddHttpClient(ServerAuthService.AccountDeletionClient, client =>
+    {
+        client.BaseAddress = new Uri(apiBaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(60);
+    })
+    .RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
 builder.Services.AddApiClients(new Uri(apiBaseUrl));
 builder.Services.AddSingleton<SentenceStudio.Data.Stores.ISceneImageSource, SentenceStudio.WebApp.Media.WebScenePhotos.Source>();
 

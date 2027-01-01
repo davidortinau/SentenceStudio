@@ -101,7 +101,7 @@ else
         <p class="ss-body2 text-secondary-ss mb-3">
             @Localize["Profile_DangerZoneDescription"]
         </p>
-        <button class="btn btn-ss-danger w-100" @onclick="RequestDelete">@Localize["Profile_DeleteMyAccount"]</button>
+        <button class="btn btn-ss-danger w-100" @onclick="RequestDelete" data-testid="profile-delete-account">@Localize["Profile_DeleteMyAccount"]</button>
     </div>
 }
 
@@ -115,14 +115,21 @@ else
                     <h5 class="modal-title text-error-ss">
                         <i class="bi bi-exclamation-triangle-fill me-2"></i>@Localize["Profile_ConfirmDelete"]
                     </h5>
-                    <button type="button" class="btn-close" @onclick="CancelDelete"></button>
+                    <button type="button" class="btn-close" @onclick="CancelDelete" disabled="@isDeleting"
+                            aria-label="@Localize["Profile_Cancel"]" data-testid="profile-delete-close"></button>
                 </div>
                 <div class="modal-body">
                     <p class="ss-body2">@Localize["Profile_DeleteConfirmationMessage"]</p>
+                    @if (deleteError is not null)
+                    {
+                        <p class="ss-body2 text-error-ss mb-0" role="alert" data-testid="profile-delete-error">@deleteError</p>
+                    }
                 </div>
                 <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-ss-secondary" @onclick="CancelDelete">@Localize["Profile_Cancel"]</button>
-                    <button type="button" class="btn btn-ss-danger" @onclick="ConfirmDelete" disabled="@isDeleting">
+                    <button type="button" class="btn btn-ss-secondary" @onclick="CancelDelete" disabled="@isDeleting"
+                            data-testid="profile-delete-cancel">@Localize["Profile_Cancel"]</button>
+                    <button type="button" class="btn btn-ss-danger" @onclick="ConfirmDelete" disabled="@isDeleting"
+                            aria-busy="@(isDeleting ? "true" : "false")" data-testid="profile-delete-confirm">
                         @if (isDeleting)
                         {
                             <span class="spinner-border spinner-border-sm me-1"></span>
@@ -140,6 +147,8 @@ else
     [Inject] private SentenceStudio.Services.IAuthService AuthService { get; set; } = default!;
     [Inject] private ILogger<Profile> Logger { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
 
     private bool isLoading = true;
     private string name = "";
@@ -147,6 +156,7 @@ else
     private string nativeLanguage = "English";
     private bool showDeleteConfirm;
     private bool isDeleting;
+    private string? deleteError;
 
     private string currentPassword = "";
     private string newPassword = "";
@@ -280,34 +290,113 @@ else
 
     private void RequestDelete()
     {
+        deleteError = null;
         showDeleteConfirm = true;
     }
 
     private void CancelDelete()
     {
+        // While the request runs, closing the dialog would look as if the deletion had stopped.
+        if (isDeleting)
+            return;
         showDeleteConfirm = false;
     }
 
     private async Task ConfirmDelete()
     {
+        if (isDeleting)
+            return;
         isDeleting = true;
+        deleteError = null;
+        SentenceStudio.Services.AuthAccountDeletionResult outcome;
+        // Read before the call: a successful deletion signs out, which clears the active profile id
+        // that says whose cached profile this is.
+        var departingProfileId = ReadActiveProfileId();
         try
         {
-            var profileId = Preferences.Get("active_profile_id", string.Empty);
-            AppState.CurrentUserProfile = null;
-            Toast.ShowSuccess(Localize["Profile_AccountDeleted"]);
-            // Redirect to HTTP endpoint that can properly sign out and delete
-            NavManager.NavigateTo($"/account-action/DeleteAccount?profileId={Uri.EscapeDataString(profileId)}", forceLoad: true);
+            // The API deletes only the signed-in account (DELETE /api/auth/account), once.
+            outcome = await AuthService.DeleteAccountWithOutcomeAsync();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Account deletion failed");
-            Toast.ShowError(Localize.Get("Profile_DeletionFailed", ex.Message));
+            outcome = new(false);
         }
-        finally
+
+        if (!outcome.Deleted)
         {
+            // The person stays signed in and the dialog stays open, saying why.
+            deleteError = DeletionErrorText(outcome);
             isDeleting = false;
-            showDeleteConfirm = false;
+            return;
+        }
+
+        Toast.ShowSuccess(Localize["Profile_AccountDeleted"]);
+        await ClearLocalStateAsync(departingProfileId);
+        var isWeb = SentenceStudio.WebUI.Services.BlazorHostKind.IsWebHost(NavManager.BaseUri);
+        NavManager.NavigateTo(isWeb ? "/account-action/SignOut" : "/auth/login", forceLoad: isWeb);
+    }
+
+    // What NavMenu.Logout clears. The account is gone already, so a failure here is logged and
+    // does not keep the page from signing out.
+    private async Task ClearLocalStateAsync(string departingProfileId)
+    {
+        try
+        {
+            CacheService.InvalidateAll();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Account deleted; clearing the progress cache failed");
+        }
+        try
+        {
+            AppState.CurrentUserProfile = null;
+            AppState.Evict(departingProfileId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Account deleted; clearing the cached profile failed");
+        }
+        try
+        {
+            if (Services.GetService<AuthenticationStateProvider>() is SentenceStudio.Services.IClientAuthStateNotifier nativeAuth)
+                await nativeAuth.LogOutAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Account deleted; clearing the app's sign-in state failed");
+        }
+        try
+        {
+            Preferences.Set("app_is_authenticated", false);
+            Preferences.Remove("active_profile_id");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Account deleted; clearing the sign-in preferences failed");
         }
     }
+
+    private string ReadActiveProfileId()
+    {
+        try
+        {
+            return Preferences.Get("active_profile_id", string.Empty);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not read the active profile before deleting the account");
+            return string.Empty;
+        }
+    }
+
+    // An answer the page cannot read (no answer, or a refusal without one of the API's details)
+    // says nothing about what is gone, so it is not said to be "nothing removed".
+    private string DeletionErrorText(SentenceStudio.Services.AuthAccountDeletionResult outcome) => outcome.Detail switch
+    {
+        SentenceStudio.Contracts.Auth.AccountDeletionProblem.PartlyRemoved => Localize["Profile_DeletionPartlyRemoved"],
+        SentenceStudio.Contracts.Auth.AccountDeletionProblem.NothingRemoved => Localize["Profile_DeletionNothingRemoved"],
+        _ => Localize["Profile_DeletionUnconfirmed"],
+    };
 }

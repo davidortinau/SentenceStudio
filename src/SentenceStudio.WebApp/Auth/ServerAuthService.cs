@@ -174,34 +174,68 @@ public class ServerAuthService : IAuthService
         _logger.LogInformation("Signed out");
     }
 
-    public async Task<bool> DeleteAccountAsync()
+    /// <summary>
+    /// The named client that sends <c>DELETE /api/auth/account</c>. It has no resilience pipeline:
+    /// a retried request would find no account, so one click is one request.
+    /// </summary>
+    public const string AccountDeletionClient = "SentenceStudio.Api.AccountDeletion";
+
+    public async Task<bool> DeleteAccountAsync() => (await DeleteAccountWithOutcomeAsync()).Deleted;
+
+    /// <summary>
+    /// Deletes the signed-in account through the API, which erases what Sam and feedback keep of
+    /// the learner before the profile and the login. Signing out is the page's step.
+    /// </summary>
+    public async Task<AuthAccountDeletionResult> DeleteAccountWithOutcomeAsync()
     {
-        var userName = _httpContextAccessor.HttpContext?.User?.Identity?.Name;
-        if (string.IsNullOrEmpty(userName)) return false;
+        var caller = ResolveCaller();
+        if (caller is null || caller.Value.IdentityUserId == "unknown")
+        {
+            _logger.LogWarning("Account deletion refused: nobody is signed in");
+            return new(false);
+        }
+        var userId = caller.Value.IdentityUserId;
+
+        var token = await GetAccessTokenAsync([]);
+        if (string.IsNullOrEmpty(token))
+        {
+            _logger.LogWarning("Account deletion for user {UserId} refused: no API token could be made", userId);
+            return new(false);
+        }
 
         using var scope = _scopeFactory.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var signInManager = scope.ServiceProvider.GetRequiredService<SignInManager<ApplicationUser>>();
+        var http = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(AccountDeletionClient);
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/auth/account");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var user = await userManager.FindByNameAsync(userName);
-        if (user is null) return false;
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await http.SendAsync(request);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // The request may have reached the API and deleted the account before the answer was
+            // lost, so "nothing was deleted" would be a guess.
+            _logger.LogWarning(ex, "Account deletion for user {UserId} got no answer; whether it happened is unknown", userId);
+            return new(false, Unconfirmed: true);
+        }
 
-        await signInManager.SignOutAsync();
-        var result = await userManager.DeleteAsync(user);
-
-        if (result.Succeeded)
+        using var response = answer;
+        var outcome = await AccountDeletionResponse.ReadAsync(response);
+        if (outcome.Deleted)
         {
             // The Identity id is stable, opaque, and already the join key an operator would use to
             // follow this account through the rest of the log. The user name is the address.
-            _logger.LogInformation("Deleted Identity account for user {UserId}", user.Id);
+            _logger.LogInformation("Deleted account through the API for user {UserId} ({Status})",
+                userId, (int)response.StatusCode);
         }
         else
         {
-            _logger.LogWarning("Failed to delete Identity account for user {UserId}: {ErrorCodes}",
-                user.Id, AuthLogRedaction.DescribeIdentityErrors(result.Errors));
+            _logger.LogWarning("The API refused to delete the account of user {UserId}: {Status}",
+                userId, (int)response.StatusCode);
         }
-
-        return result.Succeeded;
+        return outcome;
     }
 
     public async Task<bool> ChangePasswordAsync(string currentPassword, string newPassword)
