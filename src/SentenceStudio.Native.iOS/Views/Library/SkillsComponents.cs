@@ -247,9 +247,9 @@ internal sealed class SkillsListComponent(AppController controller) : Component
                 }),
             state.Archived
                 ? AppSwipe.Action(id + ".restore", text("Skills_Restore"), "arrow.uturn.backward",
-                    appearance.Primary.Light, appearance.Primary.Dark, ToggleArchived)
+                    appearance.SwipeFill.Light, appearance.SwipeFill.Dark, ToggleArchived)
                 : AppSwipe.Action(id + ".archive", text("Skills_Archive"), "archivebox",
-                    appearance.Accent.Light, appearance.Accent.Dark, ToggleArchived));
+                    appearance.SwipeAccentFill.Light, appearance.SwipeAccentFill.Dark, ToggleArchived));
 
         void ToggleArchived()
         {

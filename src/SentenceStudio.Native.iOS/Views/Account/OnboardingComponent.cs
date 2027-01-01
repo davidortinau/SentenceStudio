@@ -236,7 +236,7 @@ internal sealed class OnboardingComponent(AppController controller) : Component
                 FrameAlignment = "center",
                 Children = [.. Enumerable.Range(0, AppController.OnboardingSteps).Select(index =>
                 {
-                    var color = index == step ? appearance.Primary : appearance.InactiveStepDot;
+                    var color = index == step ? appearance.PrimaryText : appearance.InactiveStepDot;
                     return (Element)new AppCircle(index == step ? "native.onboarding.step" : $"native.onboarding.dot.{index}")
                     {
                         Diameter = 8,

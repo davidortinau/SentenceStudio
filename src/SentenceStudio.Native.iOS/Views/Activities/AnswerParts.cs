@@ -137,7 +137,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     /// <summary>A row that is a button until it is answered; then it only says what it was. Its line marks a choice, and rows share the height.</summary>
     internal static Element Choice(string id, List<Element> row, string spoken, Action action, bool enabled, bool selected, bool fills)
     {
-        var line = (selected ? AppColors.Primary : AppColors.Border).ToColor();
+        var line = (selected ? AppColors.PrimaryText : AppColors.Border).ToColor();
         var shape = Shape.RoundedRectangle(8);
         Element label = new HStack(id + ".row") { Spacing = 12, Children = [.. row] }
             .Padding(new EdgeInsets(4, 12, 4, 12))

@@ -295,6 +295,8 @@ public sealed class ThemeAppearanceTests
         Assert.Equal(new ColorPair("#0B6B43", "#6FDDA6"), moeum.Success);
         Assert.Equal(moeum.Success, moeum.BootstrapSuccessOutlineBorder);
         Assert.Equal(new ColorPair("#FFF9F3", "#43200F"), moeum.TileSurface);
+        Assert.Equal(new ColorPair("#FFFFFF", "#2A0F05"), moeum.ProminentDangerText);
+        Assert.Equal(new ColorPair("#B23A0A", "#B23A0A"), moeum.SwipeFill);
 
         Assert.Equal("InstrumentSans-Regular", moeum.FontPostScriptName(400));
         Assert.Equal("InstrumentSans-Medium", moeum.FontPostScriptName(500));
@@ -312,6 +314,8 @@ public sealed class ThemeAppearanceTests
         Assert.Equal(new ColorPair("#E13B30", "#E13B30"), seoul.Danger);
         Assert.Equal(new ColorPair("#FFC233", "#FFC233"), seoul.Warning);
         Assert.Equal(seoul.ElevatedSurface, seoul.TileSurface);
+        Assert.Equal(seoul.OnPrimary, seoul.ProminentDangerText);
+        Assert.Equal((seoul.Primary, seoul.Accent), (seoul.SwipeFill, seoul.SwipeAccentFill));
         Assert.True(seoul.TakesHeadingFace(TextRole.Caption1, heading: true));
     }
 

@@ -229,7 +229,7 @@ public sealed class NativeAccountSettingsContractTests
     public void QuizSettingsAndMinimalPairs_UseTheReadablePrimaryForTextAndTints()
     {
         // Save Preferences, Start Session and the pair glyphs are text or tints on dark Sketchy and
-        // Flatly surfaces: they take PrimaryText. A switch's tint and the swipe-action fill keep Primary.
+        // Flatly surfaces: they take PrimaryText. A switch's tint keeps Primary; a swipe action has its own fill.
         var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
         Assert.Contains("\"checkmark.circle\", string.Empty, AppColors.PrimaryText.Light, AppColors.PrimaryText.Dark,", quiz);
         Assert.DoesNotContain("string.Empty, AppColors.Primary.Light, AppColors.Primary.Dark,", quiz);
@@ -237,7 +237,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.DoesNotContain("controller.Appearance.Primary;", pairs);
         Assert.Contains("controller.Appearance.PrimaryText;", pairs);
         Assert.Contains("var primaryText = appearance.PrimaryText;", pairs);
-        Assert.Contains("primary.Light, primary.Dark,\n", pairs.Replace("\r\n", "\n"));
+        Assert.Contains("swipe.Light, swipe.Dark,\n", pairs.Replace("\r\n", "\n"));
     }
 
     [Fact]
@@ -333,8 +333,8 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("Style = \"borderedProminent\",", prominent);
         // Callers that pass no tint get the default Primary fill.
         Assert.Contains("TintLight = (tint ?? AppColors.Primary).Light,", prominent);
-        Assert.Contains("ForegroundLight = AppColors.OnPrimary.Light,", prominent);
-        Assert.Contains("ForegroundDark = AppColors.OnPrimary.Dark,", prominent);
+        Assert.Contains("ForegroundLight = (ink ?? AppColors.OnPrimary).Light,", prominent);
+        Assert.Contains("ForegroundDark = (ink ?? AppColors.OnPrimary).Dark,", prominent);
         Assert.Contains("IsEnabled = enabled,", prominent);
         // R8-19 (Captain-approved deviation): Sign In is a full-width theme Primary button that keeps
         // the Primary fill when disabled; the other Prominent callers keep the source style.

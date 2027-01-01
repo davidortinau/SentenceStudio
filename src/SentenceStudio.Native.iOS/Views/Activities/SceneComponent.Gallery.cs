@@ -122,7 +122,7 @@ internal sealed partial class SceneComponent
         };
         picture = picture.Frame(maxWidth: double.PositiveInfinity, minHeight: TileHeight, maxHeight: TileHeight).Background(shape.Fill(AppColors.Elevated.ToColor())).ClipShape(shape);
         var marked = item.IsChecked || item.IsCurrent && !selecting;
-        picture = picture.Overlay(shape.StrokeBorder((marked ? AppColors.Primary : AppColors.Border).ToColor(), marked ? 3 : 1));
+        picture = picture.Overlay(shape.StrokeBorder((marked ? AppColors.PrimaryText : AppColors.Border).ToColor(), marked ? 3 : 1));
         // The row under it is there for every picture, so they stand in line.
         List<Element> marks = selecting ? [AppStyle.Glyph($"{id}.checked", item.IsChecked ? "checkmark.circle.fill" : "circle", AppColors.PrimaryText, size: 22)] : [];
         marks.Add(style.Sized($"{id}.current", item.IsCurrent ? _text["Scene_Now"] : " ", ActivityScreen.LabelSize * style.TextScale, 600));

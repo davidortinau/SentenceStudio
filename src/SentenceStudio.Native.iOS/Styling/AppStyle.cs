@@ -557,15 +557,15 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     /// NativeForm.Destructive (NativeForm.cs:161-167) is the same with a Danger tint and destructive role.
     /// </summary>
     internal static ActionButton Prominent(string key, string title, bool enabled, Action action,
-        ColorPair? tint = null, string role = "") => new(key)
+        ColorPair? tint = null, string role = "", ColorPair? ink = null) => new(key)
     {
         Title = title,
         Role = role,
         Style = "borderedProminent",
         TintLight = (tint ?? AppColors.Primary).Light,
         TintDark = (tint ?? AppColors.Primary).Dark,
-        ForegroundLight = AppColors.OnPrimary.Light,
-        ForegroundDark = AppColors.OnPrimary.Dark,
+        ForegroundLight = (ink ?? AppColors.OnPrimary).Light,
+        ForegroundDark = (ink ?? AppColors.OnPrimary).Dark,
         IsEnabled = enabled,
         Action = action,
     };

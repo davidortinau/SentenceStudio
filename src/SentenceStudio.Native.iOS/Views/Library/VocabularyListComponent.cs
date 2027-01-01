@@ -418,7 +418,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
         if (word.AssociatedResources.Count > 0)
             row = row.SwipeActions(HorizontalEdge.Leading, false,
                 AppSwipe.Action(id + ".study", text("Library_StudyThis"), "graduationcap",
-                    controller.Appearance.Primary.Light, controller.Appearance.Primary.Dark,
+                    controller.Appearance.SwipeFill.Light, controller.Appearance.SwipeFill.Dark,
                     () => controller.StudyResources(browser.StudyResourceIds(word.Id))));
         return row.SwipeActions(HorizontalEdge.Trailing, false,
             AppSwipe.Action(id + ".delete", text("Common_Delete"), "trash",

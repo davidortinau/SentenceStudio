@@ -348,7 +348,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
             lines.Add(style.Text(id + ".contrast", pair.ContrastLabel, TextRole.Small, AppTextTone.Secondary,
                 lineLimit: 1));
         var highlighted = list.IsHighlighted(pair.Id);
-        var primary = appearance.Primary;
+        var swipe = appearance.SwipeFill;
         var primaryText = appearance.PrimaryText;
         var label = string.IsNullOrEmpty(pair.ContrastLabel)
             ? $"{pair.WordA} {vs} {pair.WordB}" : $"{pair.WordA} {vs} {pair.WordB}. {pair.ContrastLabel}";
@@ -388,7 +388,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
                     accessibilityText: $"{Text(NativeMinimalPairsText.Delete)} {label}"))
             .SwipeActions(HorizontalEdge.Leading, false,
                 AppSwipe.Action(NativeMinimalPairsAccess.PairStudy(pairId), Text(NativeMinimalPairsText.Study), "graduationcap",
-                    primary.Light, primary.Dark,
+                    swipe.Light, swipe.Dark,
                     () => controller.RunPairsFromList((presenter, token) => presenter.StudyPairAsync(pairId, token)),
                     accessibilityText: $"{Text(NativeMinimalPairsText.Study)} {label}"));
     }

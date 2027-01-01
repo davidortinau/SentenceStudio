@@ -51,9 +51,9 @@ internal sealed class SamSettingsComponent(AppController controller) : Component
         Action = action,
     };
 
-    // Source NativeForm.Destructive (NativeForm.cs:161-167): a borderedProminent Danger fill, OnPrimary label.
+    // Source NativeForm.Destructive (NativeForm.cs:161-167): a borderedProminent Danger fill, with the text that belongs on it.
     private static ActionButton Confirm(string id, string title, Action action) =>
-        AppStyle.Prominent(id, title, true, action, AppColors.Danger, "destructive");
+        AppStyle.Prominent(id, title, true, action, AppColors.Danger, "destructive", AppColors.ProminentDangerText);
 
     // Source SamSettingsView: NativeForm.Prominent for Save and Approve; otherwise NativeForm.Bordered
     // (NativeForm.cs:137-143), tinted and inked Primary.

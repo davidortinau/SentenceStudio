@@ -330,7 +330,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
         .ButtonStyle(PrimitiveButtonStyle.Plain)
         .SwipeActions(HorizontalEdge.Leading, false,
             AppSwipe.Action(id + ".study", text("Library_StudyThis"), "graduationcap",
-                appearance.Primary.Light, appearance.Primary.Dark,
+                appearance.SwipeFill.Light, appearance.SwipeFill.Dark,
                 () => controller.StudyResources([resource.Id])));
         if (!resource.IsSmartResource)
             row = row.SwipeActions(HorizontalEdge.Trailing, false,

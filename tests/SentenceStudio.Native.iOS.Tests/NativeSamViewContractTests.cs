@@ -99,8 +99,8 @@ public sealed class NativeSamViewContractTests
         var row = SourceSlice.Between(settings, "private static ActionButton Destructive(", "private static ActionButton Confirm(");
         Assert.Contains("TintLight = AppColors.Danger.Light,", row);
         Assert.Contains("ForegroundLight = AppColors.Danger.Light,", row);
-        // Released NativeForm.Destructive (NativeForm.cs:161-167): a prominent Danger fill, OnPrimary label.
-        Assert.Contains("AppStyle.Prominent(id, title, true, action, AppColors.Danger, \"destructive\")", settings);
+        // Released NativeForm.Destructive (NativeForm.cs:161-167): a prominent Danger fill; its label is the one for that fill.
+        Assert.Contains("AppStyle.Prominent(id, title, true, action, AppColors.Danger, \"destructive\", AppColors.ProminentDangerText)", settings);
         Assert.Contains("Confirm(\"native.sam.settings.delete.confirm\"", settings);
         Assert.Contains("Confirm(\"native.sam.memory.forgetall.confirm\"", settings);
         Assert.DoesNotContain("DangerButtonFill", settings);
