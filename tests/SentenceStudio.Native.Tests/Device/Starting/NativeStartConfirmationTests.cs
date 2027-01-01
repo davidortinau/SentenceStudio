@@ -1,4 +1,6 @@
+using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.Device.Sync;
+using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.Tests.Device.Starting;
 
@@ -39,6 +41,29 @@ public sealed class NativeStartConfirmationTests
             return NativeSyncOutcome.Confirmed;
         }));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.ConfirmAsync("a", left.Token));
+    }
+
+    [Fact]
+    public async Task TryingAgain_ReachesTheServer_AndDoesNotRepeatARememberedFailure()
+    {
+        var reachability = new NativeServerReachability();
+        var confirmation = new NativeStartConfirmation(new Sync(_ => Task.FromResult(
+            reachability.IsRecentlyUnreachable ? NativeSyncOutcome.Unconfirmed : NativeSyncOutcome.Confirmed)), reachability);
+        reachability.RecordFailure();
+        Assert.False(await confirmation.ConfirmAsync("a"));
+        confirmation.TryAgain();
+        Assert.True(await confirmation.ConfirmAsync("a"));
+    }
+
+    [Fact]
+    public async Task OnlyTheLearnersRetry_TriesAgain()
+    {
+        using var host = new StartHost { Online = false };
+        await host.RegisteredAsync(StartHost.A, "Jamie", null, string.Empty);
+        var start = await host.OpenSignedInAsync(StartHost.A, StartHost.EmailA);
+        Assert.Equal((StartProblem.Offline, 0), (start.State.Problem, host.TriesAgain));
+        await start.RetryAsync();
+        Assert.Equal(1, host.TriesAgain);
     }
 
     private sealed class Sync(Func<CancellationToken, Task<NativeSyncOutcome>> answer) : INativeSyncReadiness

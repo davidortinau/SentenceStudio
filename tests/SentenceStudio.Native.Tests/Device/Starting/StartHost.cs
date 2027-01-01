@@ -91,6 +91,10 @@ internal sealed class StartHost : IStartConfirmation, IStarterWordWriter, IDispo
         return Task.FromResult(Online);
     }
 
+    public int TriesAgain { get; private set; }
+
+    void IStartConfirmation.TryAgain() => TriesAgain++;
+
     Task<IReadOnlyList<VocabularyWord>> IStarterWordWriter.WriteAsync(
         string owner, string nativeLanguage, string targetLanguage, CancellationToken cancellationToken)
     {

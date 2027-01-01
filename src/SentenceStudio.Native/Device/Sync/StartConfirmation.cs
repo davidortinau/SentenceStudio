@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Native.Adapters;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Starting;
 
@@ -26,7 +27,7 @@ public sealed class DeviceStartConfirmation(IRemoteSyncCompletion sync, ILogger<
 /// The native heads' form, through the owner-bound readiness. A connection that was lost without a word (airplane mode on
 /// and off) would keep somebody on the start for as long as a request may take, so it gives up sooner and offers Retry.
 /// </summary>
-public sealed class NativeStartConfirmation(INativeSyncReadiness sync) : IStartConfirmation
+public sealed class NativeStartConfirmation(INativeSyncReadiness sync, NativeServerReachability? reachability = null) : IStartConfirmation
 {
     internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(20);
 
@@ -43,4 +44,6 @@ public sealed class NativeStartConfirmation(INativeSyncReadiness sync) : IStartC
             return false;
         }
     }
+
+    public void TryAgain() => reachability?.Forget();
 }
