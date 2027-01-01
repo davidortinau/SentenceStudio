@@ -78,17 +78,25 @@ internal sealed partial class AppController : IDisposable
             StartNotices(_services.Provider);
             _auth = _services.Provider.GetRequiredService<NativeAuthPresenter>();
             _auth.StateChanged += OnAuthChanged;
+            var failed = false;
             try
             {
                 Auth = await _auth.RestoreAsync(_lifetime.Token);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
             {
-                // The start is there all the same, with the reason on its sign-in.
+                failed = true;
                 ReportFailure(ex);
             }
             StartupClock.Mark(_logger, $"session restored ({Auth.Destination})");
             await FollowStartAsync();
+            if (failed)
+            {
+                // The start is there all the same, with the reason on its sign-in: loading it chose the form of a new account.
+                _showsForm = false;
+                ShowSignInError();
+                Publish();
+            }
         }
         finally
         {

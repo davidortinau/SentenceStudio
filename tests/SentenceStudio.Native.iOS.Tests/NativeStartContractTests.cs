@@ -98,6 +98,7 @@ public sealed class NativeStartContractTests
         // At the end of every action, and with a start to go back to when the launch itself failed.
         Assert.Contains("await FollowStartAsync();\n            ShowSignInError();", controller);
         SourceSlice.Between(SourceSlice.From(controller, "Auth = await _auth.RestoreAsync(_lifetime.Token);\n            }"), "ReportFailure(ex);", "await FollowStartAsync();");
+        Assert.Contains("_showsForm = false;\n                ShowSignInError();", SourceSlice.Between(controller, "if (failed)", "finally"));
         Assert.Contains("ClearSignInError();", SourceSlice.Between(start, "internal void BackInStart()", "internal void RetryStart()"));
         SourceSlice.Between(start, "await ApplyAccountLanguageAsync(owner);", "await _start.EnterAsync(owner,");
         Assert.Contains("controller.OpenRegister, controller.OffersRegister)", Source("Views/Account/AccountForms.cs"));
