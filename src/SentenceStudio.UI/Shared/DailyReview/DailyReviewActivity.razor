@@ -67,6 +67,10 @@
             <OfferScreen Text="Text" Step="step" State="State" CanAdd="runner!.Session!.CanAdd" LanguageTag="@LanguageTag"
                          OnNext="() => NextAsync(step.Id)" OnAdd="wordId => ApplyAsync(step.Id, session => session.Add(wordId))" />
             break;
+        case Phase.Ready when ShowsPlaces && Step is { } step:
+            <StepAgain @key="step.Id" Text="Text" Step="step" Progress="ProgressView(runner!.Session!.Progress)" LanguageTag="@LanguageTag" Translating="translatingPlace"
+                       OnTranslate="place => TranslatePlaceAsync(step.Id, place)" OnUse="() => UseInSentenceAsync(step.Id)" OnLater="() => LaterAsync(step.Id)" />
+            break;
         case Phase.Ready when Step is { } step:
             <div class="practice-column practice-step">
                 @if (isSwapping)
@@ -150,7 +154,7 @@
 
     // ---- The buttons under the step ----
 
-    /// <summary>Null where the screen's own colour holds its button: the start and a word finished.</summary>
+    /// <summary>Null where the screen holds its own: the start, a word finished and "You again".</summary>
     private RenderFragment? Buttons => phase switch
     {
         Phase.Error => @<text>
@@ -159,7 +163,7 @@
         </text>,
         Phase.Blocked or Phase.Empty when material is null => BackButton("btn-ss-primary"),
         Phase.Ready when !IsAtStart && State.Finished => FinishButtons,
-        Phase.Ready when !IsAtStart && Step is { Kind: not DailyReviewStepKind.Offer } step => StepButtons(step),
+        Phase.Ready when !IsAtStart && !ShowsPlaces && Step is { Kind: not DailyReviewStepKind.Offer } step => StepButtons(step),
         _ => null,
     };
 

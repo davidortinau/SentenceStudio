@@ -122,10 +122,11 @@ public sealed partial class DailyReviewActivity
 
     /// <summary>A field is on screen and takes text: the first answer, or the right one typed once.</summary>
     private bool Types => Step?.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence
-        && (!IsAnswered || Answer.MustRetype);
+        && !ShowsPlaces && (!IsAnswered || Answer.MustRetype);
 
     private string Announcement => phase != Phase.Ready || IsAtStart || Step is not { } step ? string.Empty
         : isGrading ? Localize["DailyReview_Grading"]
+        : ShowsPlaces ? translatingPlace is not null ? Localize["DailyReview_Translating"] : translated is { } said && said.StepId == step.Id ? said.Meaning : string.Empty
         : notInThere && !IsAnswered ? Text.Format("DailyReview_NotInThere", step.Word)
         : SpokenComparison(step) is { } compared ? compared
         : Text.Feedback(step, Answer) is { } feedback ? $"{feedback.Title}. {feedback.Body} {feedback.Example}" : string.Empty;
@@ -373,6 +374,7 @@ public sealed partial class DailyReviewActivity
     /// <summary>Takes up what the session shows now: a new step starts its clock and drops the last one's sound and recording.</summary>
     private async Task ShowAsync()
     {
+        LogAgainFailure();
         if (HasNothing)
         {
             phase = Phase.Empty;
