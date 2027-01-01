@@ -212,9 +212,10 @@ public sealed class DashboardStarterCreationTests
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty();
         Members.Get<bool>(page, "isNewUser").Should().BeFalse();
         Members.Get<string?>(page, "starterError").Should().BeNull("the learner is shown the dashboard, not a notice that Welcome would hide");
-        RecordingProgress.Calls.Should().Contain(nameof(IProgressService.GetVocabSummaryAsync),
+        var calls = ((RecordingProgress)(object)progress).Calls;
+        calls.Should().Contain(nameof(IProgressService.GetVocabSummaryAsync),
             "the dashboard is initialized as it is for a starter found at the first check");
-        RecordingProgress.Calls.Should().Contain(nameof(IProgressService.GetCachedPlanAsync));
+        calls.Should().Contain(nameof(IProgressService.GetCachedPlanAsync));
     }
 
     [Fact]
@@ -257,7 +258,6 @@ public sealed class DashboardStarterCreationTests
     private static async Task<ActivityPageFixture> CreateFixtureAsync(
         string targetLanguage, ISyncService? sync = null, IProgressService? progress = null)
     {
-        RecordingProgress.Calls.Clear();
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
             ActivityPageFixture.WithLearnerScope(services);
@@ -296,7 +296,8 @@ public sealed class DashboardStarterCreationTests
     /// <summary>Answers the dashboard's progress reads with empty results and remembers which were made.</summary>
     public class RecordingProgress : DispatchProxy
     {
-        public static List<string> Calls { get; } = [];
+        // Its own: other classes use this stand-in at the same time.
+        public List<string> Calls { get; } = [];
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
