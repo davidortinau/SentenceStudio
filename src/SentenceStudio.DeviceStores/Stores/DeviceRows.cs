@@ -124,6 +124,7 @@ public static class DeviceRows
         SkillID = reader.StrOrNull("SkillID"),
         OldVocabularyListID = reader.StrOrNull("OldVocabularyListID"),
         Tags = reader.StrOrNull("Tags"),
+        SourceKind = reader.StrOrNull("SourceKind"),
         IsSmartResource = reader.Bool("IsSmartResource"),
         SmartResourceType = reader.StrOrNull("SmartResourceType"),
         CreatedAt = reader.Time("CreatedAt"),

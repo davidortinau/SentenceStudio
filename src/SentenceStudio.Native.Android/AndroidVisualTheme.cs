@@ -56,6 +56,9 @@ internal sealed record AndroidVisualPalette(
     /// <summary><c>--bs-warning</c>, the iOS head's Warning role.</summary>
     internal Color Warning { get; init; }
 
+    /// <summary>The colours of where a word came from (WordSources).</summary>
+    internal required NativeSourceColors Sources { get; init; }
+
     /// <summary>The web app's colours for this theme and mode, as hex (shared with iOS).</summary>
     internal required NativeThemeColors Theme { get; init; }
 
@@ -128,6 +131,7 @@ internal static class AndroidVisualTheme
             Secondary = Color.FromHex(tokens.Secondary),
             Warning = Color.FromHex(colors.Status.Warning),
             Theme = colors,
+            Sources = NativeThemeColorTable.Sources(themeId, dark),
             SuccessAlert = AndroidAlertColors.From(colors.SuccessAlert),
             InfoAlert = AndroidAlertColors.From(colors.InfoAlert),
             WarningAlert = AndroidAlertColors.From(colors.WarningAlert),

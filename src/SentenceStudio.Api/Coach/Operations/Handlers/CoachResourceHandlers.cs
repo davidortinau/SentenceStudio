@@ -17,7 +17,9 @@ public sealed record CoachResourceEntryArgs(
     [property: Description("Language of the resource. Defaults to the learner's target language.")]
     string? Language = null,
     [property: Description("Optional comma-separated tags.")]
-    string? Tags = null);
+    string? Tags = null,
+    [property: Description("Where the material is from, only when the learner says so; otherwise omit it and the kind decides. One of: drama (dramas and videos), reading (articles, books, webtoons), class (a textbook or a class), audio (podcasts and music), app (another app) or list (a word list).")]
+    string? Source = null);
 
 /// <summary>Arguments for editing one of the learner's resources.</summary>
 public sealed record CoachResourceEditArgs(
@@ -28,7 +30,9 @@ public sealed record CoachResourceEditArgs(
     [property: Description("Replacement description. Omit to leave unchanged.")]
     string? Description = null,
     [property: Description("Replacement comma-separated tags. Omit to leave unchanged.")]
-    string? Tags = null);
+    string? Tags = null,
+    [property: Description("Where the material is from, which colours its words. Omit to leave unchanged. One of: drama (dramas and videos), reading (articles, books, webtoons), class (a textbook or a class), audio (podcasts and music), app (another app) or list (a word list); or none, so that the kind of resource decides again.")]
+    string? Source = null);
 
 /// <summary>Arguments for deleting one of the learner's resources.</summary>
 public sealed record CoachResourceRemovalArgs(
@@ -36,7 +40,37 @@ public sealed record CoachResourceRemovalArgs(
     string ResourceId);
 
 /// <summary>The resource fields an edit replaced.</summary>
-public sealed record CoachResourcePriorState(string? Title, string? Description, string? Tags);
+/// <param name="SourceChanged">The edit set the source, so undo sets <paramref name="SourceKind"/> back.</param>
+public sealed record CoachResourcePriorState(
+    string? Title, string? Description, string? Tags, string? SourceKind = null, bool SourceChanged = false);
+
+/// <summary>Where a resource is from (<see cref="WordSources"/>), as the learner asks Sam for it.</summary>
+internal static class CoachResourceSource
+{
+    private const string None = "none";
+
+    /// <summary>The kind asked for; null with <paramref name="asked"/> for none again. False for a value there is none of.</summary>
+    internal static bool TryRead(string? value, bool allowNone, out bool asked, out string? kind)
+    {
+        asked = !string.IsNullOrWhiteSpace(value);
+        kind = WordSources.Known(value);
+        return !asked || kind is not null
+            || allowNone && string.Equals(value!.Trim(), None, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string Allowed => string.Join(", ", WordSources.All);
+
+    internal static string Label(string? kind) => kind switch
+    {
+        WordSources.Drama => "dramas and videos",
+        WordSources.Reading => "reading",
+        WordSources.Class => "a textbook or a class",
+        WordSources.Audio => "podcasts and music",
+        WordSources.App => "another app",
+        WordSources.List => "a word list",
+        _ => "not set",
+    };
+}
 
 /// <summary>What a resource creation produced, so undo can remove exactly that row.</summary>
 public sealed record CoachResourceEntryUndoState(string ResourceId);
@@ -87,13 +121,13 @@ public sealed class CoachResourceEntryHandler : CoachWriteHandlerBase<CoachResou
 
         return new CoachWritePreview(
             $"Create the resource \u201c{normalized.Title}\u201d",
-            new[]
-            {
+            [
                 $"Title: {normalized.Title}",
                 $"About: {normalized.Description}",
                 $"Kind: {normalized.MediaType}",
-                $"Language: {normalized.Language}"
-            },
+                $"Language: {normalized.Language}",
+                .. normalized.Source is { } source ? new[] { $"From: {CoachResourceSource.Label(source)}" } : [],
+            ],
             EntityId: null,
             Canonical(normalized));
     }
@@ -110,6 +144,7 @@ public sealed class CoachResourceEntryHandler : CoachWriteHandlerBase<CoachResou
             MediaType = normalized.MediaType,
             Language = normalized.Language,
             Tags = string.IsNullOrEmpty(normalized.Tags) ? null : normalized.Tags,
+            SourceKind = normalized.Source,
             // Never true from here. That flag means the app's own pipeline produced the row, and
             // a learner-requested resource has different provenance even when the text came from
             // the model.
@@ -200,8 +235,13 @@ public sealed class CoachResourceEntryHandler : CoachWriteHandlerBase<CoachResou
             }
         }
 
+        if (!CoachResourceSource.TryRead(args.Source, allowNone: false, out _, out var source))
+        {
+            throw InvalidArgument($"Where a resource is from must be one of: {CoachResourceSource.Allowed}.");
+        }
+
         return new CoachResourceEntryArgs(
-            title, description, mediaType, language, Clean(args.Tags, TagsMaxLength));
+            title, description, mediaType, language, Clean(args.Tags, TagsMaxLength), source);
     }
 }
 
@@ -242,7 +282,8 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
                 resource.Id,
                 Optional(args.Title, TitleMaxLength),
                 Optional(args.Description, DescriptionMaxLength),
-                Optional(args.Tags, TagsMaxLength))));
+                Optional(args.Tags, TagsMaxLength),
+                string.IsNullOrWhiteSpace(args.Source) ? null : args.Source.Trim().ToLowerInvariant())));
     }
 
     protected override async Task<CoachWriteExecution> ExecuteAsync(
@@ -251,7 +292,9 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         var (resource, changes) = await ValidateAsync(userProfileId, args, cancellationToken)
             .ConfigureAwait(false);
 
-        var prior = new CoachResourcePriorState(resource.Title, resource.Description, resource.Tags);
+        CoachResourceSource.TryRead(args.Source, allowNone: true, out var sourceAsked, out var source);
+        var prior = new CoachResourcePriorState(resource.Title, resource.Description, resource.Tags,
+            resource.SourceKind, sourceAsked);
 
         if (Optional(args.Title, TitleMaxLength) is { } title)
         {
@@ -266,6 +309,12 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         if (Optional(args.Tags, TagsMaxLength) is { } tags)
         {
             resource.Tags = tags.Length == 0 ? null : tags;
+        }
+
+        if (sourceAsked)
+        {
+            resource.SourceKind = source;
+            resource.SourceKindChosen = true;
         }
 
         resource.UpdatedAt = DateTime.UtcNow;
@@ -297,6 +346,12 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         resource.Title = prior.Title;
         resource.Description = prior.Description;
         resource.Tags = prior.Tags;
+        if (prior.SourceChanged)
+        {
+            resource.SourceKind = prior.SourceKind;
+            resource.SourceKindChosen = true;
+        }
+
         resource.UpdatedAt = DateTime.UtcNow;
 
         if (string.IsNullOrWhiteSpace(
@@ -342,6 +397,21 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         if (tags is not null && !string.Equals(resource.Tags ?? string.Empty, tags, StringComparison.Ordinal))
         {
             changes.Add($"Tags: {Display(resource.Tags)} \u2192 {Display(tags)}");
+        }
+
+        if (!CoachResourceSource.TryRead(args.Source, allowNone: true, out var sourceAsked, out var source))
+        {
+            throw InvalidArgument($"Where a resource is from must be one of: {CoachResourceSource.Allowed}, or none.");
+        }
+
+        if (sourceAsked && !WordSources.Counts(resource.Id, resource.IsSmartResource))
+        {
+            throw InvalidArgument("A smart list and My Words do not say where a word came from.");
+        }
+
+        if (sourceAsked && source != resource.SourceKind)
+        {
+            changes.Add($"From: {CoachResourceSource.Label(resource.SourceKind)} \u2192 {CoachResourceSource.Label(source)}");
         }
 
         if (changes.Count == 0)

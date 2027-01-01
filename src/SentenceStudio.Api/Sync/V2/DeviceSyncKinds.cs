@@ -213,6 +213,41 @@ public static partial class DeviceSyncEndpoints
 
     // Resources
 
+    /// <summary>
+    /// A resource's fields with its source as this server stores it. One it does not know (a newer app's)
+    /// is left out and the rest applies: refusing it would remove a new resource from the device.
+    /// </summary>
+    private static JsonElement WithKnownSource(JsonElement fields)
+    {
+        if (!fields.TryGetProperty(nameof(LearningResource.SourceKind), out var sent) || sent.ValueKind == JsonValueKind.Null)
+            return fields;
+        var known = sent.ValueKind == JsonValueKind.String ? WordSources.Known(sent.GetString()) : null;
+        var node = System.Text.Json.Nodes.JsonNode.Parse(fields.GetRawText())!.AsObject();
+        if (known is null)
+            node.Remove(nameof(LearningResource.SourceKind));
+        else
+            node[nameof(LearningResource.SourceKind)] = known;
+        return JsonSerializer.SerializeToElement(node);
+    }
+
+    /// <summary>
+    /// The source to store with a change that makes a resource a transcript ("Harvest transcript"; no form
+    /// offers that type): the one its old type gave, when the stored row (locked by the caller) has none. Null
+    /// when there is nothing to store.
+    /// </summary>
+    private static async Task<string?> SourceKeptAsTranscriptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        SyncRowUpsert upsert, CancellationToken cancellationToken)
+    {
+        if (!upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
+            || type.GetString() != "Transcript")
+            return null;
+        await using var read = new NpgsqlCommand(
+            """SELECT "MediaType" FROM "LearningResource" WHERE "Id" = @id AND "SourceKind" IS NULL AND "MediaType" <> 'Transcript'""",
+            connection, transaction);
+        read.Parameters.AddWithValue("id", upsert.Id);
+        return WordSources.KeptAsTranscript(null, await read.ExecuteScalarAsync(cancellationToken) as string);
+    }
+
     /// <summary>A new resource, the words made with it and the learner's words linked to it.</summary>
     private static async Task<Refusal?> CreateResourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string owner, SyncResourceCreate create, DateTime at, CancellationToken cancellationToken)
@@ -224,7 +259,7 @@ public static partial class DeviceSyncEndpoints
         if (exists && resourceOwner != owner)
             return new Refusal("The resource is another learner's.");
         if (!exists && await InsertRowAsync(connection, transaction, "LearningResource", "UserProfileId", owner,
-                create.Id, create.Fields, ResourceServerColumns, at, cancellationToken,
+                create.Id, WithKnownSource(create.Fields), ResourceServerColumns, at, cancellationToken,
                 [("IsSmartResource", false)]) is { } refused)
             return refused;
         foreach (var word in create.Words ?? [])

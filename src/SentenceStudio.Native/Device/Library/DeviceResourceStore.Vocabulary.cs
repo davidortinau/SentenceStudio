@@ -352,10 +352,13 @@ public sealed partial class DeviceResourceStore
         SqliteTransaction? transaction, string owner, CancellationToken cancellationToken) =>
         connection.QueryAsync(transaction,
             """
-            SELECT "Id", "Title", "Language", "IsSmartResource" FROM "LearningResource"
+            SELECT "Id", "Title", "Language", "IsSmartResource", "SourceKind", "MediaType", "CreatedAt" FROM "LearningResource"
             WHERE "UserProfileId" = @owner ORDER BY "Title", "Id"
             """, r => new NativeVocabularyResource(r.Str("Id"), r.StrOrNull("Title") ?? string.Empty,
-                r.StrOrNull("Language"), r.Bool("IsSmartResource")), cancellationToken, ("@owner", owner));
+                r.StrOrNull("Language"), r.Bool("IsSmartResource"))
+            {
+                SourceKind = r.StrOrNull("SourceKind"), MediaType = r.StrOrNull("MediaType"), CreatedAt = r.Time("CreatedAt"),
+            }, cancellationToken, ("@owner", owner));
 
 
 

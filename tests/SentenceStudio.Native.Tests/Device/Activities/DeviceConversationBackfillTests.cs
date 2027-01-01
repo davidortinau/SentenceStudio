@@ -106,7 +106,8 @@ public sealed class DeviceConversationBackfillTests
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = "DROP TABLE \"_sync_backfill\"; DROP TABLE \"DailyReviewWord\"; DROP TABLE \"DailyReviewAnswer\"; "
-                + "DELETE FROM \"_sync_catchup\" WHERE \"TableName\" LIKE 'DailyReview%'; DELETE FROM \"_sync_outbox\"; PRAGMA user_version = 2;";
+                + "ALTER TABLE \"LearningResource\" DROP COLUMN \"SourceKind\"; "
+                + "DELETE FROM \"_sync_catchup\" WHERE \"TableName\" LIKE 'DailyReview%' OR \"TableName\" = 'LearningResource'; DELETE FROM \"_sync_outbox\"; PRAGMA user_version = 2;";
             await command.ExecuteNonQueryAsync();
         }
         SqliteConnection.ClearAllPools();

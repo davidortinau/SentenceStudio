@@ -139,7 +139,7 @@ public sealed partial class NativeResourcePresenter
 
             var original = resource.OriginalContent ?? new ResourceContentSnapshot(
                 resource.OriginalMetadata, resource.MediaType, resource.Language,
-                resource.MediaUrl, resource.Transcript, resource.Translation);
+                resource.MediaUrl, resource.Transcript, resource.Translation, resource.SourceKind);
             var content = ContentFromDraft(resource, draft);
             var saved = await store.SaveContentAsync(
                 owner, resource.Id, original, content, cancellationToken);

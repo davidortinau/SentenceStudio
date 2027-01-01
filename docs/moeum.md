@@ -73,7 +73,7 @@ theme's colour:
 ### The source colours
 
 `NativeThemeColorTable.Sources` and `--ss-source-*` hold one light and one dark set for every theme: drama,
-reading, class, audio, app, list, and unsorted, which is the theme's quiet text. Nothing draws with them yet.
+reading, class, audio, app, list, and unsorted, which is the theme's quiet text. Milestone 3 draws with them.
 Lists
 are violet, which stays apart from the other six also for an eye that does not see red or green.
 
@@ -183,3 +183,61 @@ not a smart list.
 - Android's Library shows no Vocabulary count yet; the counter is there.
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
   `ProgressCacheService.InvalidateVocabSummary`, as the other changes of words do, or the header is late.
+
+## Milestone 3: where a word came from
+
+A word has the colour of where it came from: an open ring when it is met, a filled dot when it is Known.
+
+| Source | Stored as | Taken from the type |
+| --- | --- | --- |
+| Dramas and videos | `drama` | Video |
+| Reading | `reading` | Article, Book, Transcript |
+| Textbook or class | `class` | |
+| Podcasts and music | `audio` | Podcast, Audio |
+| Another app | `app` | |
+| Word list | `list` | Vocabulary List |
+| Not sorted | null | Image, Conversation, Other, none, one not known |
+
+These are all the types the forms, the imports and Sam write. A podcast imported from YouTube is a Video and so
+a drama until the learner says otherwise.
+
+### The rule
+
+`WordSources` (`src/SentenceStudio.Shared/Services/WordSources.cs`), the only one:
+
+1. The word's resources, without smart lists and without My Words.
+2. A resource's source is what the learner chose, else what its type says.
+3. The oldest resource with a source other than `list` wins. A date nobody gave (PostgreSQL's minus infinity)
+   comes last, and the ID settles a tie. `list` counts when no other resource has a source: a list says where a
+   word is kept more than where it was met. Otherwise the word is not sorted.
+
+It is worked out each time and never stored on the word, so deleting a resource or sorting an older one can
+change a word's colour.
+
+### What is stored
+
+One nullable column, `LearningResource.SourceKind`, only when the learner chose it. `docs/sync-contract.md`,
+"Where a resource is from", has the sync. **The server is deployed before any app that sends it.**
+
+A form sets `LearningResource.SourceKindChosen` with the kind, and a save of a whole object writes the kind only
+then: the web and MAUI pages save everything they read, and a page opened before another device's choice would
+undo it.
+
+### Where it shows
+
+- **Resource form:** "Where is this from?", the six and "not set", which says what the type gives ("Dramas and
+  videos, from its type"). Not on a smart list or My Words.
+- **Resources:** a dot and the name under each title.
+- **Vocabulary:** the ring or dot before each word. The source and the state are in the row's name for a screen
+  reader. The line of small facts under the word starts with the source's short name ("Dramas"); a word that is
+  not sorted says nothing there. Select mode has no ring, since its own check circles stand there.
+- **A word's page:** the mark and the source in words.
+- **Filter:** `source:reading`, and `source:unsorted` for the words without one, in the search and in the filter
+  menu. Nothing is queried for a row: the list's one read of the words, resources and links has it all.
+- **Sam** sets it when asked, in the create and edit proposals, and undo puts it back.
+
+### Not as in the plan
+
+- The plan has five kinds; `list` is the sixth, and comes second to all others.
+- A new resource stores nothing until a kind is chosen, where the plan fills in the type's.
+- The kind of word (word, phrase, sentence) keeps its icon in the row; the picture has the ring in its place.

@@ -2,7 +2,9 @@ namespace SentenceStudio.Shared.Models;
 
 public class ParsedQuery
 {
-    public const int MaxFilters = 8;
+    /// <summary>One filter of each type.</summary>
+    public static int MaxFilters => FilterToken.ValidTypes.Count;
+
     public const int MaxFreeTextLength = 80;
 
     public List<FilterToken> Filters { get; set; } = new();

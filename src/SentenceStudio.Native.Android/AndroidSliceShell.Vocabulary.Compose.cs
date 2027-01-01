@@ -502,6 +502,7 @@ internal sealed partial class AndroidSliceShell
         VocabularyBrowserList list, AndroidVisualPalette palette)
     {
         var status = Localize(VocabularyStatusKey(word));
+        var source = Localize(WordSources.TextKey(word.Source));
         var metadata = new List<string>();
         // As on iOS: the word's language before its resources.
         if (!string.IsNullOrWhiteSpace(word.Language))
@@ -515,7 +516,8 @@ internal sealed partial class AndroidSliceShell
         if (!string.IsNullOrWhiteSpace(word.Tags))
             metadata.AddRange(word.Tags.Split(',',
                 StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(3));
-        var details = $"{Localize(EncodingKey(word.EncodingLabel))} · {string.Join(" · ", metadata)}";
+        var from = WordSources.ShortTextKey(word.Source) is { } key ? Localize(key) + " · " : string.Empty;
+        var details = $"{from}{Localize(EncodingKey(word.EncodingLabel))} · {string.Join(" · ", metadata)}";
         var badge = new Surface
         {
             Modifier = Modifier.TestTag($"native.vocabulary.card.{word.Id}.status"),
@@ -544,7 +546,7 @@ internal sealed partial class AndroidSliceShell
                 .TestTag($"native.vocabulary.card.{word.Id}")
                 .Semantics(semantics =>
                 {
-                    semantics.ContentDescription($"{word.TargetTerm}, {word.NativeTerm}, {status}");
+                    semantics.ContentDescription($"{word.TargetTerm}, {word.NativeTerm}, {source}, {status}");
                     semantics.Role(selecting ? SemanticsRole.Checkbox : SemanticsRole.Button);
                     if (selecting)
                         semantics.Selected(selected);
@@ -563,6 +565,8 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.TestTag($"native.vocabulary.select.{id}")
                     .Semantics(semantics => semantics.ContentDescription(word.TargetTerm)),
             });
+        else
+            heading.Add(new Box { Modifier.Padding(top: 6), SourceMark(word.Source, word.IsKnown, palette) });
         heading.Add(new Column(Arrangement.SpacedBy(2))
         {
             Modifier.Weight(1f),
@@ -738,6 +742,8 @@ internal sealed partial class AndroidSliceShell
                     "learning" => "Vocabulary_Learning",
                     _ => "Vocabulary_Unknown"
                 })),
+            VocabularyFilter(vocabulary, state, "source", "WordSource_Label", "WordSource_All",
+                [.. WordSources.All, WordSources.Unsorted], live, palette, value => Localize(WordSources.TextKey(value))),
         };
         if (state.Catalog.Resources.Count > 0)
             fields.Add(VocabularyFilter(vocabulary, state, "resource", "Vocabulary_ResourceLabel",
@@ -845,6 +851,7 @@ internal sealed partial class AndroidSliceShell
                 WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
                     "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
                     editable, palette),
+                VocabularySourceRow(detail.Word, palette),
             }.Concat(VocabularyTranslationCheckRows(vocabulary, state, palette)).ToArray()));
         Add("encoding", () => VocabularyEncodingCard(vocabulary, state, detail, draft,
             editable, palette));

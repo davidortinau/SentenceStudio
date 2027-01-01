@@ -237,6 +237,7 @@ internal sealed class VocabularyFilterState
                         word.AssociatedResources.Where(resource => !resource.IsSmartResource)
                             .Select(resource => resource.Language),
                         value)),
+                "source" => filtered.Where(word => WordSources.Matches(word.Source, value)),
                 "encoding" => filtered.Where(word =>
                     word.EncodingLabel.Equals(value,
                         StringComparison.OrdinalIgnoreCase)),

@@ -13,12 +13,12 @@ public sealed record ResourceMetadataSnapshot(
 public sealed record ResourceContentSnapshot(
     ResourceMetadataSnapshot Metadata,
     string? MediaType, string? Language, string? MediaUrl,
-    string? Transcript, string? Translation);
+    string? Transcript, string? Translation, string? SourceKind);
 
 public sealed record ResourceContentUpdate(
     string Title, string? Description, string? Tags,
     string? MediaType, string? Language, string? MediaUrl,
-    string? Transcript, string? Translation);
+    string? Transcript, string? Translation, string? SourceKind);
 
 public enum ResourceCreationStatus
 {

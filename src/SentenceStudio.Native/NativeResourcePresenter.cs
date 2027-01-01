@@ -408,6 +408,8 @@ public sealed partial class NativeResourcePresenter(
                     Transcript = value ?? string.Empty, TranscriptDirty = true },
                 NativeResourceField.Translation => draft with {
                     Translation = value ?? string.Empty, TranslationDirty = true },
+                NativeResourceField.SourceKind => draft with {
+                    SourceKind = WordSources.Known(value), SourceKindDirty = true },
                 _ => throw new ArgumentOutOfRangeException(nameof(field))
             },
             Phase = refusal ? _detail.Phase
@@ -468,14 +470,14 @@ public sealed partial class NativeResourcePresenter(
         new(resource.Title, resource.OriginalMetadata.Description, resource.OriginalMetadata.Tags,
             MediaType: resource.MediaType, Language: resource.Language,
             MediaUrl: resource.MediaUrl, Transcript: resource.Transcript,
-            Translation: resource.Translation);
+            Translation: resource.Translation, SourceKind: resource.SourceKind);
 
     private static ResourceContentUpdate ContentFromDraft(
         NativeResourceDetail resource, NativeResourceDraft draft)
     {
         var content = resource.OriginalContent ?? new ResourceContentSnapshot(
             resource.OriginalMetadata, resource.MediaType, resource.Language,
-            resource.MediaUrl, resource.Transcript, resource.Translation);
+            resource.MediaUrl, resource.Transcript, resource.Translation, resource.SourceKind);
         return new ResourceContentUpdate(draft.Title,
             draft.DescriptionDirty ? draft.Description : content.Metadata.Description,
             draft.TagsDirty ? draft.Tags : content.Metadata.Tags,
@@ -483,7 +485,8 @@ public sealed partial class NativeResourcePresenter(
             draft.LanguageDirty ? draft.Language : content.Language,
             draft.MediaUrlDirty ? draft.MediaUrl : content.MediaUrl,
             draft.TranscriptDirty ? draft.Transcript : content.Transcript,
-            draft.TranslationDirty ? draft.Translation : content.Translation);
+            draft.TranslationDirty ? draft.Translation : content.Translation,
+            draft.SourceKindDirty ? draft.SourceKind : content.SourceKind);
     }
 
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
@@ -569,7 +572,7 @@ public sealed partial class NativeResourcePresenter(
                 var original = resource!.OriginalMetadata;
                 var content = resource.OriginalContent ?? new ResourceContentSnapshot(
                     original, resource.MediaType, resource.Language, resource.MediaUrl,
-                    resource.Transcript, resource.Translation);
+                    resource.Transcript, resource.Translation, resource.SourceKind);
                 result = await store.SaveContentAsync(
                     owner, resource.Id, content,
                     ContentFromDraft(resource, draft),

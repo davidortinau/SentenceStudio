@@ -66,8 +66,23 @@ internal static class LibrarySteps
             .Select(word => word.Id).ToList();
         if (known.Count < 3 && random.Next(10) is not (3 or 4))
             return "library action skipped (too few words of its own on the device)";
-        switch (known.Count < 3 ? 3 : random.Next(11))
+        switch (known.Count < 3 ? 3 : random.Next(12))
         {
+            case 11:
+            {
+                // The learner says where a resource is from, or takes it back.
+                var resources = await device.QueryAsync(
+                    "SELECT \"Id\" FROM \"LearningResource\" WHERE \"IsSmartResource\" = 0 ORDER BY \"Id\"", r => r.GetString(0));
+                if (resources.Count == 0)
+                    return "source skipped (no resource)";
+                var id = resources[random.Next(resources.Count)];
+                var source = random.Next(4) == 0 ? null : WordSources.All[random.Next(WordSources.All.Count)];
+                var original = (await store.GetAsync(owner, id, default))!.OriginalContent!;
+                var saved = await store.SaveContentAsync(owner, id, original, new ResourceContentUpdate(
+                    original.Metadata.Title ?? "Resource", original.Metadata.Description, original.Metadata.Tags, original.MediaType,
+                    original.Language, original.MediaUrl, original.Transcript, original.Translation, source), default);
+                return $"says {id[..8]} is from {source ?? "nowhere"}: {saved}";
+            }
             case 10:
             {
                 // A word taken out of one of its resources: out of its last it goes into My Words, which keeps it.

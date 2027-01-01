@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SentenceStudio.Data;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native;
@@ -125,13 +126,25 @@ public sealed class NativeResourceSyncAction
 
 public enum NativeResourceField
 {
-    Title, Description, Tags, MediaType, Language, MediaUrl, Transcript, Translation
+    Title, Description, Tags, MediaType, Language, MediaUrl, Transcript, Translation,
+
+    /// <summary>Where it is from: one of WordSources.All, or empty for what its type says.</summary>
+    SourceKind
 }
 
 public sealed record NativeResourceItem(
     string Id, string Title, string? Description, string? Tags,
     string? MediaType, string? Language, bool IsSmartResource,
-    DateTime CreatedAt, DateTime UpdatedAt);
+    DateTime CreatedAt, DateTime UpdatedAt)
+{
+    public string? SourceKind { get; init; }
+
+    /// <summary>Where its words came from (<see cref="WordSources"/>), or null: not sorted, or it does not say.</summary>
+    public string? Source => HasSource ? WordSources.OfResource(SourceKind, MediaType) : null;
+
+    /// <summary>False for a smart list and My Words, which say nothing about where a word came from.</summary>
+    public bool HasSource => WordSources.Counts(Id, IsSmartResource);
+}
 
 public sealed record NativeResourceDetail(
     string Id, string Title, string? Description, string? Tags,
@@ -143,6 +156,7 @@ public sealed record NativeResourceDetail(
 {
     public string? Transcript { get; init; }
     public string? Translation { get; init; }
+    public string? SourceKind { get; init; }
     public ImmutableArray<NativeResourceVocabularyRow> Vocabulary { get; init; }
     public ResourceContentSnapshot? OriginalContent { get; init; }
 }
@@ -154,7 +168,8 @@ public sealed record NativeResourceDraft(
     string? Transcript = null, string? Translation = null,
     bool MediaTypeDirty = false, bool LanguageDirty = false, bool MediaUrlDirty = false,
     bool TranscriptDirty = false, bool TranslationDirty = false,
-    ImmutableArray<NativeResourceVocabularyRow> StagedVocabulary = default);
+    ImmutableArray<NativeResourceVocabularyRow> StagedVocabulary = default,
+    string? SourceKind = null, bool SourceKindDirty = false);
 
 public sealed record NativeResourceListState(
     NativeResourceListPhase Phase,

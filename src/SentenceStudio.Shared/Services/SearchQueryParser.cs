@@ -5,7 +5,7 @@ namespace SentenceStudio.Services;
 
 /// <summary>
 /// T007: Parses GitHub-style search syntax for vocabulary filtering.
-/// Supports: tag:value, resource:value, lemma:value, status:value, and free-text terms.
+/// Supports: tag:value, resource:value, lemma:value, status:value, source:value, and free-text terms.
 /// 
 /// Examples:
 /// - "tag:nature 단풍" → Filter by tag "nature" AND free text "단풍"
@@ -19,7 +19,7 @@ public class SearchQueryParser : ISearchQueryParser
     // Supports quoted values for multi-word filters: tag:"multi word"
     // Also supports unquoted values that end at whitespace
     private static readonly Regex FilterPattern = new(
-        @"(tag|resource|lemma|status|association|language|encoding|type):(?:""([^""]*)""|(\S+))",
+        @"(tag|resource|lemma|status|association|language|encoding|type|source):(?:""([^""]*)""|(\S+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
@@ -36,7 +36,9 @@ public class SearchQueryParser : ISearchQueryParser
             return result;
         }
 
-        var workingText = rawQuery;
+        // What is left when the filters are cut out, each at its own place: a token can stand inside another
+        // one ("source:class" in "resource:classroom").
+        var freeText = new System.Text.StringBuilder(rawQuery);
 
         // Extract all filter tokens
         var matches = FilterPattern.Matches(rawQuery);
@@ -62,12 +64,12 @@ public class SearchQueryParser : ISearchQueryParser
                 }
             }
 
-            // Remove matched filter from working text
-            workingText = workingText.Replace(match.Value, " ");
+            for (var at = match.Index; at < match.Index + match.Length; at++)
+                freeText[at] = ' ';
         }
 
         // Extract free text terms (everything that's not a filter)
-        var freeTextParts = workingText
+        var freeTextParts = freeText.ToString()
             .Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(term => !string.IsNullOrWhiteSpace(term))
             .Where(term => term.Length <= ParsedQuery.MaxFreeTextLength)
@@ -149,7 +151,7 @@ public class SearchQueryParser : ISearchQueryParser
         var textBeforeCursor = text.Substring(0, cursorPosition);
 
         // Match filter prefix at end of text: tag:partial or tag:"partial
-        var activeFilterPattern = new Regex(@"(tag|resource|lemma|status|association|language|encoding|type):(?:""([^""]*)|(\S*))$", RegexOptions.IgnoreCase);
+        var activeFilterPattern = new Regex(@"(tag|resource|lemma|status|association|language|encoding|type|source):(?:""([^""]*)|(\S*))$", RegexOptions.IgnoreCase);
         var match = activeFilterPattern.Match(textBeforeCursor);
 
         if (match.Success)

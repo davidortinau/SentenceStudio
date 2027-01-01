@@ -149,7 +149,6 @@ public sealed class EfContentImportCommitter(
                 int skippedCount = 0;
                 int updatedCount = 0;
                 int failedCount = 0;
-                bool isNewResource = false;
 
                 // Step 1: Get or create the target resource
                 LearningResource targetResource;
@@ -170,6 +169,10 @@ public sealed class EfContentImportCommitter(
                     if (commit.HarvestTranscript && !string.IsNullOrEmpty(transcriptText))
                     {
                         targetResource.Transcript = transcriptText;
+                        // Written only while nothing is chosen, so a choice another device just made stands.
+                        if (WordSources.KeptAsTranscript(targetResource.SourceKind, targetResource.MediaType) is { } source)
+                            await db.LearningResources.Where(r => r.Id == targetResource.Id && r.SourceKind == null)
+                                .ExecuteUpdateAsync(set => set.SetProperty(r => r.SourceKind, source), token);
                         targetResource.MediaType = "Transcript";
                     }
 
@@ -201,7 +204,6 @@ public sealed class EfContentImportCommitter(
                     };
 
                     db.LearningResources.Add(targetResource);
-                    isNewResource = true;
                     // ID is set via Guid.NewGuid().ToString() above — no DB save needed yet.
                     // EF will persist the resource + vocab + mappings atomically at line 1631.
 
@@ -648,13 +650,9 @@ public sealed class EfContentImportCommitter(
                     }
                 }
 
-                // Step 5: Update resource timestamp
+                // Step 5: Update resource timestamp. The resource is tracked, so only the columns changed here
+                // are written: Update() would write them all, another device's newer values included.
                 targetResource.UpdatedAt = DateTime.UtcNow;
-                // Only call Update for existing resources — new resources are already tracked via Add
-                if (!isNewResource)
-                {
-                    db.LearningResources.Update(targetResource);
-                }
 
                 // Step 6: Single SaveChanges for the entire transaction
                 await db.SaveChangesAsync(token);

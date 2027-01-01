@@ -3,6 +3,7 @@ using System.Globalization;
 using AndroidX.Compose;
 using SentenceStudio.Common;
 using SentenceStudio.Native;
+using SentenceStudio.Services;
 using ComposeButton = AndroidX.Compose.Button;
 
 namespace SentenceStudio.Native.Android;
@@ -12,7 +13,7 @@ internal sealed partial class AndroidSliceShell
 {
     private enum ResourceMenu
     {
-        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormLanguage, WordKind,
+        None, TypeFilter, LanguageFilter, FormMore, FormMediaType, FormSource, FormLanguage, WordKind,
         RowActions
     }
 
@@ -390,7 +391,8 @@ internal sealed partial class AndroidSliceShell
         var media = string.Join(" · ", new[] { resource.MediaType, resource.Language }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
         var date = AndroidResourceDates.ListDate(resource.CreatedAt, resource.IsSmartResource);
-        var metadata = string.Join(" · ", new[] { media, date }
+        var source = resource.HasSource ? Localize(WordSources.TextKey(resource.Source)) : null;
+        var metadata = string.Join(" · ", new[] { media, source, date }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
         var icon = resource.IsSmartResource ? Icons.Default.Star : resource.MediaType switch
         {
@@ -410,6 +412,13 @@ internal sealed partial class AndroidSliceShell
         var time = Body(date, palette, secondary: true,
             modifier: Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.created"));
         time.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        var facts = new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText };
+        if (source is not null)
+            facts.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                SourceMark(resource.Source, known: true, palette),
+                SourceName(source, palette, $"{NativeAccess.ResourceRow}.{resource.Id}.source"),
+            });
         var row = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth()
@@ -422,7 +431,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.Size(24),
                 Tint = palette.PrimaryText,
             },
-            new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText },
+            facts,
             time,
         };
         if (enabled)

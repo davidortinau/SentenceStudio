@@ -169,8 +169,9 @@ public sealed class DeviceContentImport(
             if (string.IsNullOrEmpty(commit.Target.ExistingResourceId))
                 throw new ArgumentException("ExistingResourceId is required when Mode is Existing.", nameof(commit));
             var existing = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"Id\", \"Language\", \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-                r => (Id: r.Str("Id"), Language: r.StrOrNull("Language"), Smart: r.Bool("IsSmartResource")), cancellationToken,
+                "SELECT \"Id\", \"Language\", \"IsSmartResource\", \"MediaType\", \"SourceKind\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+                r => (Id: r.Str("Id"), Language: r.StrOrNull("Language"), Smart: r.Bool("IsSmartResource"),
+                    MediaType: r.StrOrNull("MediaType"), SourceKind: r.StrOrNull("SourceKind")), cancellationToken,
                 ("@id", commit.Target.ExistingResourceId), ("@owner", owner)).ConfigureAwait(false);
             if (existing.Id is null || existing.Smart)
                 throw new InvalidOperationException(
@@ -180,9 +181,12 @@ public sealed class DeviceContentImport(
             if (commit.HarvestTranscript && !string.IsNullOrEmpty(transcriptText))
             {
                 resourceFieldsChanged.AddRange([("Transcript", transcriptText), ("MediaType", "Transcript")]);
+                // Kept here until the next pull and not sent: the server works it out from its own row
+                // (docs/sync-contract.md, "Where a resource is from").
+                var source = WordSources.KeptAsTranscript(existing.SourceKind, existing.MediaType);
                 await connection.ExecuteAsync(transaction,
-                    "UPDATE \"LearningResource\" SET \"Transcript\" = @t, \"MediaType\" = 'Transcript' WHERE \"Id\" = @id",
-                    cancellationToken, ("@t", transcriptText), ("@id", resourceId)).ConfigureAwait(false);
+                    "UPDATE \"LearningResource\" SET \"Transcript\" = @t, \"MediaType\" = 'Transcript', \"SourceKind\" = @s WHERE \"Id\" = @id",
+                    cancellationToken, ("@t", transcriptText), ("@s", source), ("@id", resourceId)).ConfigureAwait(false);
             }
         }
         else
@@ -363,7 +367,7 @@ public sealed class DeviceContentImport(
         // Step 5: queue it for the server.
         if (isNew)
             await DeviceOutbox.EnqueueResourceCreateAsync(connection, transaction, owner, resourceId,
-                DeviceLibraryRows.ResourceFields(newResource!),
+                DeviceLibraryRows.NewResourceFields(newResource!),
                 newWords.Select(word => (word.Id, DeviceLibraryRows.WordFields(word))).ToList(), linkExisting, now,
                 cancellationToken).ConfigureAwait(false);
         else

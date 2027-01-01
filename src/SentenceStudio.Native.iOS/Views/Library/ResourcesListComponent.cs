@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.Views.Library;
 
@@ -282,7 +283,8 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
         var media = string.Join(" · ", new[] { resource.MediaType, resource.Language }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
         var date = NativeResourceDateFormatter.ListDate(resource.CreatedAt, resource.IsSmartResource);
-        var metadata = string.Join(" · ", new[] { media, date }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        var source = resource.HasSource ? text(WordSources.TextKey(resource.Source)) : null;
+        var metadata = string.Join(" · ", new[] { media, source, date }.Where(value => !string.IsNullOrWhiteSpace(value)));
         var label = new HStack(id + ".label")
         {
             Children =
@@ -308,6 +310,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
                                 style.Text(id + ".date", date, TextRole.Small, AppTextTone.Secondary),
                             ],
                         },
+                        .. source is null ? Array.Empty<Element>() : [SourceLine(id + ".source", resource.Source, source)],
                     ],
                 },
                 new Spacer(id + ".spacer"),
@@ -344,6 +347,16 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
                     () => resources.RequestListDelete(resource.Id)));
         return row;
     }
+
+    private Element SourceLine(string id, string? source, string name) => new HStack(id)
+    {
+        Spacing = LayoutMetrics.ItemGap,
+        Children =
+        [
+            AppSourceMark.Resource(id + ".mark", source, controller.Appearance, controller.Style.TextScale),
+            controller.Style.Text(id + ".name", name, TextRole.Body1, AppTextTone.Secondary),
+        ],
+    };
 
     internal static string Icon(string? mediaType) => mediaType switch
     {

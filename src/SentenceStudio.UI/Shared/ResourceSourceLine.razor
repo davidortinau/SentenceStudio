@@ -1,0 +1,17 @@
+@using SentenceStudio.Services
+@using SentenceStudio.Shared.Models
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@* A resource's source under its title: the dot and its name. Nothing for a smart list or My Words. *@
+@if (WordSources.Counts(Resource.Id, Resource.IsSmartResource))
+{
+    var source = WordSources.OfResource(Resource);
+    <span class="d-flex align-items-center gap-2 ss-body1 text-secondary-ss @Class" id="@($"resources-source-{Resource.Id}")">
+        <SourceMark Source="@source" Known="true" />
+        <span>@Localize[WordSources.TextKey(source)]</span>
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public LearningResource Resource { get; set; } = default!;
+    [Parameter] public string? Class { get; set; }
+}

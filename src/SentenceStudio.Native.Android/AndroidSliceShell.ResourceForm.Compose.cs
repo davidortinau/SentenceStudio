@@ -189,6 +189,9 @@ internal sealed partial class AndroidSliceShell
                 state.Language, Constants.Languages, "native.resources.form.language",
                 readOnly || state.LanguageFixed, state.IsSmartResource, palette),
         };
+        // Under the type, which says it when nothing is chosen.
+        if (state.HasSource)
+            basic.Insert(4, ResourceSourceSelect(resources, state, readOnly, palette));
         if (!creating && !state.IsSmartResource)
             basic.Add(ResourceField(resources, NativeResourceField.MediaUrl,
                 Localize("ResourceEdit_MediaUrl"), state.MediaUrl,
@@ -339,7 +342,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode ResourceSelect(AndroidResourcesCoordinator resources,
         ResourceMenu menu, NativeResourceField field, string label, string? current,
         IReadOnlyList<string> catalog, string tag, bool disabled, bool readOnlyDisplay,
-        AndroidVisualPalette palette)
+        AndroidVisualPalette palette, Func<string, string>? valueName = null)
     {
         if (readOnlyDisplay)
             return LabeledValue(label, current ?? string.Empty, tag, palette);
@@ -351,7 +354,8 @@ internal sealed partial class AndroidSliceShell
         var selectedIndex = string.IsNullOrWhiteSpace(current) ? 0
             : options.FindIndex(value => string.Equals(value, current,
                 StringComparison.OrdinalIgnoreCase));
-        var selected = options[Math.Max(0, selectedIndex)];
+        string Name(string value) => valueName?.Invoke(value) ?? value;
+        var selected = Name(options[Math.Max(0, selectedIndex)]);
         var content = disabled ? palette.SecondaryText.WithOpacity(0.5f) : palette.Text;
         var anchor = new OutlinedButton(() => ToggleResourceMenu(menu), enabled: !disabled)
         {
@@ -376,7 +380,7 @@ internal sealed partial class AndroidSliceShell
         {
             var value = options[index];
             var isSelected = index == selectedIndex;
-            dropdown.Add(new DropdownMenuItem(text: new Text(value), onClick: () =>
+            dropdown.Add(new DropdownMenuItem(text: new Text(Name(value)), onClick: () =>
             {
                 CloseResourceMenu();
                 resources.ChangeDraft(field, value);
@@ -384,11 +388,11 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.TestTag($"{tag}.option.{index}").Semantics(semantics =>
                 {
-                    semantics.ContentDescription(value);
+                    semantics.ContentDescription(Name(value));
                     semantics.Selected(isSelected);
                 }),
                 TrailingIcon = isSelected
-                    ? new Icon(Icons.Default.Check, value) { Modifier = Modifier.Size(20), Tint = palette.Text }
+                    ? new Icon(Icons.Default.Check, Name(value)) { Modifier = Modifier.Size(20), Tint = palette.Text }
                     : null,
             });
         }

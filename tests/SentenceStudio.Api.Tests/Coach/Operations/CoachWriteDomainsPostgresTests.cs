@@ -256,6 +256,43 @@ public sealed class CoachWriteDomainsPostgresTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task Where_a_resource_is_from_is_set_when_asked_kept_by_other_edits_and_put_back_on_undo()
+    {
+        await using var appDb = NewAppContext();
+        await using var db = _harness.NewContext();
+        var ledger = NewLedger(db, appDb, Owner);
+        async Task<(string Id, string Operation)> Do(string turn, string tool, object args)
+        {
+            var proposal = await ledger.ProposeAsync(Conversation, turn, tool, Json(args));
+            return ((await ledger.AcceptAsync(Conversation, proposal.OperationId)).EntityId!, proposal.OperationId);
+        }
+        async Task<string?> SourceAsync(string id)
+        {
+            await using var read = NewAppContext();
+            return await read.LearningResources.Where(r => r.Id == id).Select(r => r.SourceKind).SingleAsync();
+        }
+
+        var (plain, _) = await Do("t1", CoachToolNames.ProposeResourceEntry, new CoachResourceEntryArgs("Plain", "No source said"));
+        (await SourceAsync(plain)).Should().BeNull("nothing is stored unless the learner says it");
+        var (id, _) = await Do("t2", CoachToolNames.ProposeResourceEntry,
+            new CoachResourceEntryArgs("Webtoon", "Chapter one", Source: "Reading"));
+        (await SourceAsync(id)).Should().Be(WordSources.Reading);
+
+        await Do("t3", CoachToolNames.ProposeResourceEdit, new CoachResourceEditArgs(id, Title: "Webtoon 1"));
+        (await SourceAsync(id)).Should().Be(WordSources.Reading, "an edit that does not name it keeps it");
+        var (_, changed) = await Do("t4", CoachToolNames.ProposeResourceEdit, new CoachResourceEditArgs(id, Source: "class"));
+        (await SourceAsync(id)).Should().Be(WordSources.Class);
+        await ledger.UndoAsync(Conversation, changed);
+        (await SourceAsync(id)).Should().Be(WordSources.Reading);
+        await Do("t5", CoachToolNames.ProposeResourceEdit, new CoachResourceEditArgs(id, Source: "none"));
+        (await SourceAsync(id)).Should().BeNull();
+
+        var unknown = () => ledger.ProposeAsync(Conversation, "t6", CoachToolNames.ProposeResourceEdit,
+            Json(new CoachResourceEditArgs(id, Source: "manhwa")));
+        await unknown.Should().ThrowAsync<CoachToolException>();
+    }
+
+    [PostgresFact]
     public async Task Another_learners_resource_cannot_be_edited()
     {
         string strangersResource;

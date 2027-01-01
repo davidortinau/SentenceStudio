@@ -215,9 +215,9 @@ public sealed class MyWordsRepositoryTests : IDisposable
         {
             var text = Read(db => db.LearningResources.Where(row => row.Id == Korean).Select(row => row.UpdatedAt.ToString()).Single());
             var original = new ResourceContentSnapshot(new ResourceMetadataSnapshot(list.UpdatedAt, list.Title, list.Description,
-                list.Tags, text), list.MediaType, list.Language, list.MediaUrl, list.Transcript, list.Translation);
+                list.Tags, text), list.MediaType, list.Language, list.MediaUrl, list.Transcript, list.Translation, list.SourceKind);
             (await _resources.UpdateResourceContentAsync(Korean, A, original, new ResourceContentUpdate("Mine", list.Description,
-                list.Tags, list.MediaType, "German", list.MediaUrl, list.Transcript, list.Translation)))
+                list.Tags, list.MediaType, "German", list.MediaUrl, list.Transcript, list.Translation, list.SourceKind)))
                 .Should().Be(ResourceMetadataUpdateResult.Success);
         }
         else

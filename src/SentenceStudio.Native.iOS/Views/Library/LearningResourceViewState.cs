@@ -16,6 +16,9 @@ internal sealed record LearningResourceViewState
     internal string Title { get; init; } = string.Empty;
     internal string? Description { get; init; }
     internal string? MediaType { get; init; }
+    /// <summary>Where the resource is from, as chosen; <see cref="HasSource"/> is false for one that does not say (a smart list, My Words).</summary>
+    internal string? SourceKind { get; init; }
+    internal bool HasSource { get; init; }
     internal string? Language { get; init; }
     internal string? MediaUrl { get; init; }
     internal string? Tags { get; init; }

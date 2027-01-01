@@ -220,6 +220,11 @@ else
             <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
         </select>
 
+        <select class="form-select form-control-ss ss-source-field" style="max-width: 240px;" id="vocabulary-filter-source"
+                aria-label='@Localize["WordSource_Label"]' value="@CurrentSource" @onchange="OnSourceDropdown">
+            @SourceOptions
+        </select>
+
         @if (availableResources.Count > 0)
         {
             <select class="form-select form-control-ss" style="max-width: 220px;"
@@ -322,6 +327,14 @@ else
                         <option value="known">@Localize["Vocabulary_Known"]</option>
                                     <option value="learning">@Localize["Vocabulary_Learning"]</option>
                         <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="form-label fw-semibold" for="vocabulary-filter-source-sheet">@Localize["WordSource_Label"]</label>
+                    <select class="form-select form-control-ss ss-source-field" id="vocabulary-filter-source-sheet"
+                            value="@CurrentSource" @onchange="OnSourceDropdown">
+                        @SourceOptions
                     </select>
                 </div>
 
@@ -689,9 +702,11 @@ else
                         <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 w-100"
                                 id="@($"vocabulary-open-{item.Word.Id}")" @onclick="() => OnCardClick(item)">
                             <span class="d-flex justify-content-between align-items-start">
+                                <SourceMark Source="@item.Source" Known="item.IsKnown" Class="mt-1 me-2" />
                                 <span class="flex-grow-1 overflow-hidden">
                                     <span class="d-block ss-title3 mb-1">@(item.Word.TargetLanguageTerm ?? "")</span>
                                     <span class="ss-body2 text-secondary-ss">@(item.Word.NativeLanguageTerm ?? "")</span>
+                                    <span class="visually-hidden">@SourceName(item)</span>
                                 </span>
                                 <span class="d-flex gap-1 flex-shrink-0 align-items-center">
                                     <span class="badge @GetEncodingBadgeClass(item)">@Localize[EncodingScoreHelper.GetLabelKey(item.EncodingLabel)]</span>
@@ -706,6 +721,7 @@ else
                                 </span>
                             </span>
                             <span class="mt-2 d-flex gap-2 flex-wrap">
+                                @SourceShortName(item)
                                 @if (!string.IsNullOrWhiteSpace(item.Word.Language))
                                 {
                                     <small class="text-secondary-ss"><i class="bi bi-translate me-1" aria-hidden="true"></i>@item.Word.Language</small>
@@ -752,8 +768,11 @@ else
                     }
                     <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 flex-grow-1 overflow-hidden d-flex align-items-center gap-3"
                             id="@($"vocabulary-open-{item.Word.Id}")" @onclick="() => OnCardClick(item)">
+                        <SourceMark Source="@item.Source" Known="item.IsKnown" />
                         <span class="fw-semibold" style="min-width:140px;">@(item.Word.TargetLanguageTerm ?? "")</span>
                         <span class="text-secondary-ss flex-grow-1">@(item.Word.NativeLanguageTerm ?? "")</span>
+                        <span class="visually-hidden">@SourceName(item)</span>
+                        @SourceShortName(item)
                         @if (!string.IsNullOrWhiteSpace(item.Word.Language))
                         {
                             <small class="text-secondary-ss">@item.Word.Language</small>
@@ -965,6 +984,29 @@ else
     private string CurrentLanguage => GetFilterValue("language");
     private string CurrentEncoding => GetFilterValue("encoding");
     private string CurrentType => GetFilterValue("type");
+    private string CurrentSource => GetFilterValue("source").ToLowerInvariant();
+
+    private static readonly IReadOnlyList<string> SourceFilters = [.. WordSources.All, WordSources.Unsorted];
+
+    private RenderFragment SourceOptions => __builder =>
+    {
+        <option value="">@Localize["WordSource_All"]</option>
+        @foreach (var source in SourceFilters)
+        {
+            <option value="@source">@Localize[WordSources.TextKey(source)]</option>
+        }
+    };
+
+    // To be read; a screen reader has the full name beside the word.
+    private RenderFragment SourceShortName(VocabularyCardItem item) => __builder =>
+    {
+        if (WordSources.ShortTextKey(item.Source) is { } key)
+        {
+            <small class="text-secondary-ss" aria-hidden="true">@Localize[key]</small>
+        }
+    };
+
+    private string SourceName(VocabularyCardItem item) => Localize[WordSources.TextKey(item.Source)];
 
     private string GetFilterValue(string type) =>
         parsedQuery?.Filters.FirstOrDefault(f => f.Type.Equals(type, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
@@ -1047,12 +1089,12 @@ else
                 var progress = progressData.TryGetValue(w.Id, out var p) ? p : null;
                 var exampleCount = w.ExampleSentences?.Count ?? 0;
                 var (score, label) = EncodingScoreHelper.CalculateWithLabel(w, exampleCount);
+                var resources = w.LearningResources?.Where(r => userResourceIds.Contains(r.Id)).ToList() ?? new();
                 return new VocabularyCardItem
                 {
                     Word = w,
-                    AssociatedResources = w.LearningResources?
-                        .Where(r => userResourceIds.Contains(r.Id))
-                        .ToList() ?? new(),
+                    AssociatedResources = resources,
+                    Source = WordSources.OfWord(resources),
                     Progress = progress,
                     EncodingScore = score,
                     EncodingLabel = label,
@@ -1164,6 +1206,15 @@ else
                     .Select(s => AutocompleteSuggestion.ForStatus(s.Item1, s.Item2))
                     .ToList();
                 break;
+
+            case "source":
+                autocompleteSuggestions = SourceFilters
+                    .Select(source => (Value: source, Name: Localize[WordSources.TextKey(source)]))
+                    .Where(s => s.Value.Contains(partial)
+                        || s.Name.Contains(partial, StringComparison.CurrentCultureIgnoreCase))
+                    .Select(s => AutocompleteSuggestion.ForSource(s.Value, s.Name))
+                    .ToList();
+                break;
         }
 
         showAutocomplete = autocompleteSuggestions.Count > 0;
@@ -1195,6 +1246,7 @@ else
     private void OnLemmaDropdown(ChangeEventArgs e) => OnDropdownChanged("lemma", e);
     private void OnLanguageDropdown(ChangeEventArgs e) => OnDropdownChanged("language", e);
     private void OnEncodingDropdown(ChangeEventArgs e) => OnDropdownChanged("encoding", e);
+    private void OnSourceDropdown(ChangeEventArgs e) => OnDropdownChanged("source", e);
     private void OnTypeDropdown(ChangeEventArgs e) => OnDropdownChanged("type", e);
 
     private void OnDropdownChanged(string filterType, ChangeEventArgs e)
@@ -1265,6 +1317,7 @@ else
                     // language takes a resource's.
                     "language" => filtered.Where(v =>
                         SentenceStudio.Data.TargetLanguageScope.IsWordIn(v.Word.Language, v.AssociatedResources, filter.Value)),
+                    "source" => filtered.Where(v => WordSources.Matches(v.Source, filter.Value)),
                     "encoding" => filtered.Where(v =>
                         v.EncodingLabel.Equals(filter.Value, StringComparison.OrdinalIgnoreCase)),
                     "type" => val switch
@@ -1855,6 +1908,7 @@ else
         "lemma" => "bi bi-braces",
         "association" => "bi bi-link-45deg",
         "type" => "bi bi-diagram-3",
+        "source" => "bi bi-circle-fill",
         _ => "bi bi-funnel"
     };
 
@@ -2647,6 +2701,9 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
         public string EncodingLabel { get; set; } = "Basic";
 
         public LearningMode Mode { get; set; }
+
+        /// <summary>Where the word came from, or null when it is not sorted.</summary>
+        public string? Source { get; init; }
 
         public bool IsKnown => VocabularyKnownRule.IsKnown(Progress, Mode);
         public VocabularyKnownSource KnownSource => VocabularyKnownRule.Source(Progress, Mode);

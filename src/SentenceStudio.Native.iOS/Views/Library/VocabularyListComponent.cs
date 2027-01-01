@@ -4,6 +4,7 @@ using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Common;
 using SentenceStudio.Data;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Views.Library;
@@ -383,12 +384,13 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
         // resource has nothing Choose My Own can study.
         Element row = new Button(id)
         {
-            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {status}",
+            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {text(WordSources.TextKey(word.Source))}, {status}",
             Action = () => controller.OpenVocabularyWord(word.Id),
             Children = [new HStack(id + ".label")
             {
                 Children =
                 [
+                    AppSourceMark.Word(id + ".source", word.Source, word.IsKnown, controller.Appearance, style.TextScale),
                     .. controller.LibraryRowsStack ? Array.Empty<Element>() : [AppStyle.Glyph(id + ".icon", word.LexicalUnitType switch
                     {
                         LexicalUnitType.Phrase => "text.quote",
@@ -450,7 +452,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
         var id = $"{Prefix}.select.{word.Id}";
         return new Button(id)
         {
-            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {text(StatusKey(word))}",
+            AccessibilityText = $"{word.TargetTerm}, {word.NativeTerm}, {text(WordSources.TextKey(word.Source))}, {text(StatusKey(word))}",
             AccessibilitySelected = selected,
             Action = () => browser.ToggleSelected(word.Id),
             Children = [new HStack(id + ".label")
@@ -748,7 +750,9 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                     "known" => "Vocabulary_Known",
                     "learning" => "Vocabulary_Learning",
                     _ => "Vocabulary_Unknown"
-                }))
+                })),
+            new("source", "WordSource_Label", "WordSource_All", [.. WordSources.All, WordSources.Unsorted],
+                value => text(WordSources.TextKey(value)))
         };
         if (resources.Count > 0)
             choices.Add(new("resource", "Vocabulary_ResourceLabel", "Vocabulary_AllResources",
@@ -785,7 +789,8 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             metadata.AddRange(word.Tags.Split(',',
                 StringSplitOptions.TrimEntries |
                 StringSplitOptions.RemoveEmptyEntries).Take(3));
-        return $"{text(word.EncodingLabel switch {
+        var source = WordSources.ShortTextKey(word.Source) is { } key ? text(key) + " · " : string.Empty;
+        return $"{source}{text(word.EncodingLabel switch {
             "Strong" => "Vocabulary_Strong",
             "Good" => "Vocabulary_Good",
             _ => "Vocabulary_Basic"

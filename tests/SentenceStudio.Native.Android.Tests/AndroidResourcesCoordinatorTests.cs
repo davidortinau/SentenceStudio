@@ -51,6 +51,40 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task WhereAResourceIsFrom_IsSavedOnlyWhenChosen_AndAMyWordsListHasNoChoice()
+    {
+        var (store, coordinator, _) = Create();
+        store.Add("film", "Film");
+        store.Add(SyncIds.MyWords(Owner, "Korean"), "My Words (Korean)", "Vocabulary List");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        coordinator.Open("film");
+        await Until(() => coordinator.FormState.Phase == NativeResourceDetailPhase.Ready);
+        Assert.True(coordinator.FormState.HasSource);
+        Assert.Null(coordinator.FormState.SourceKind);
+        coordinator.ChangeDraft(NativeResourceField.SourceKind, WordSources.Class);
+        Assert.Equal(WordSources.Class, coordinator.FormState.SourceKind);
+        // The empty choice is "not set": the type says it again.
+        coordinator.ChangeDraft(NativeResourceField.SourceKind, string.Empty);
+        Assert.Null(coordinator.FormState.SourceKind);
+        Assert.True(coordinator.CloseForm());
+        await Until(() => !coordinator.IsFormOpen);
+
+        coordinator.Open(SyncIds.MyWords(Owner, "Korean"));
+        await Until(() => coordinator.FormState.Phase == NativeResourceDetailPhase.Ready);
+        Assert.False(coordinator.FormState.HasSource);
+
+        Assert.True(coordinator.CloseForm());
+        coordinator.OpenCreate();
+        coordinator.ChangeDraft(NativeResourceField.Title, "Lesson");
+        coordinator.ChangeDraft(NativeResourceField.SourceKind, WordSources.Class);
+        coordinator.Save();
+        await Until(() => store.Created.Count == 1);
+        Assert.Equal(WordSources.Class, store.Created[0].Draft.SourceKind);
+    }
+
+    [Fact]
     public async Task DeleteRequiresConfirmationAndRemovesOnlyTheOwnersResource()
     {
         var (store, coordinator, _) = Create();

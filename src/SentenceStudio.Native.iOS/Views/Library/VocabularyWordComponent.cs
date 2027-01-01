@@ -3,6 +3,7 @@ using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Common;
 using SentenceStudio.Data;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Views.Library;
@@ -273,6 +274,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         };
         if (!state.Creating)
         {
+            rows.Add(Source(state.Detail!.Word, text));
             rows.Add(new ActionButton(Prefix + ".duplicates")
             {
                 Title = text("VocabWordEdit_FindDuplicates"),
@@ -292,6 +294,23 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             Children = [.. rows],
         };
     }
+
+    /// <summary>Where the word came from, with its mark: a ring, or a dot once it is Known.</summary>
+    private LabeledContent Source(NativeVocabularyEntry word, Func<string, string> text) =>
+        new(Prefix + ".source.row")
+        {
+            Title = text("WordSource_Label"),
+            Children = [new HStack(Prefix + ".source")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                Children =
+                [
+                    AppSourceMark.Word(Prefix + ".source.mark", word.Source, word.IsKnown, controller.Appearance,
+                        controller.Style.TextScale, text(VocabularyListComponent.StatusKey(word))),
+                    new Text(Prefix + ".source.name") { Value = text(WordSources.TextKey(word.Source)) },
+                ],
+            }],
+        };
 
     private IEnumerable<Element> TranslationCheck(VocabularyBrowserEdit state,
         AppVocabularyBrowser browser, Func<string, string> text)
