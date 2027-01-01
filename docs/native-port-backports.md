@@ -206,7 +206,7 @@ Slow and Normal keep position and play state instead of reloading (the Captain a
 every client); word taps once it asks for timed clips. The API change is additive: the
 timestamped endpoint also takes `Text`; a `ResourceId` request behaves as before.
 
-## The start (Moeum, milestone 7)
+## The start (moeum, milestone 7)
 
 On the web and MAUI already, with its page and the introductions' cards (`docs/moeum.md`, "Milestone 7: the web and MAUI"). Still to do: the Library's
 card, when its page is there.

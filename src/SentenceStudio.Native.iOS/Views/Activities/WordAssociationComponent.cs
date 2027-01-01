@@ -33,6 +33,8 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
 
     public string TitleKey => NativeWordAssociationText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>

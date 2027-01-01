@@ -28,20 +28,20 @@ public class SmtpEmailSender : IAppEmailSender
     {
         var userName = user.DisplayName ?? user.UserName ?? email;
         var html = EmailTemplates.ConfirmEmail(userName, confirmationLink);
-        await SendEmailAsync(email, "Confirm your Moeum account", html);
+        await SendEmailAsync(email, "Confirm your moeum account", html);
     }
 
     public async Task SendPasswordResetLinkAsync(ApplicationUser user, string email, string resetLink)
     {
         var userName = user.DisplayName ?? user.UserName ?? email;
         var html = EmailTemplates.ResetPassword(userName, resetLink);
-        await SendEmailAsync(email, "Reset your Moeum password", html);
+        await SendEmailAsync(email, "Reset your moeum password", html);
     }
 
     public async Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode)
     {
         var html = $"<p>Your password reset code is: <strong>{resetCode}</strong></p>";
-        await SendEmailAsync(email, "Your Moeum password reset code", html);
+        await SendEmailAsync(email, "Your moeum password reset code", html);
     }
 
     public async Task SendEmailAsync(string toEmail, string subject, string htmlBody)
@@ -51,7 +51,7 @@ public class SmtpEmailSender : IAppEmailSender
         var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
         var fromAddress = _configuration["Email:FromAddress"]
             ?? throw new InvalidOperationException("Email:FromAddress is not configured.");
-        var fromName = _configuration["Email:FromName"] ?? "Moeum";
+        var fromName = _configuration["Email:FromName"] ?? "moeum";
         var username = _configuration["Email:Username"];
         var password = _configuration["Email:Password"];
 

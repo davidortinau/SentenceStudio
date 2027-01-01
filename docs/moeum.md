@@ -1,19 +1,19 @@
-# Moeum
+# moeum
 
-Moeum (모음, "gathering") is the new look and the mountain of the learner's words. The plan and its pictures
+moeum (모음, "gathering") is the new look and the mountain of the learner's words. The plan and its pictures
 are outside the repository, in `~/work/sstudio-moeum-2026-12/`. It is built in milestones, and each one is
 shown to the Captain before the next. This page records what each did and where it differs from the plan.
 
 ## Milestone 1: the theme, its fonts and the icons
 
-Moeum is the eleventh theme, `moeum`, in dark and light, chosen like the others. The default theme and the
+moeum is the eleventh theme, `moeum`, in dark and light, chosen like the others. The default theme and the
 values of the other ten are as before.
 
 | What | Where |
 | --- | --- |
 | Name, main colours, web fonts | `src/SentenceStudio.Contracts/Theme/ThemeCatalog.cs` |
 | Every colour of the native apps | `src/SentenceStudio.Native/Features/Settings/NativeThemeColorTable.cs` |
-| Every colour of the web and MAUI, and what Bootstrap colours itself | `src/SentenceStudio.UI/wwwroot/css/app.css`, two sections named Moeum |
+| Every colour of the web and MAUI, and what Bootstrap colours itself | `src/SentenceStudio.UI/wwwroot/css/app.css`, two sections named moeum |
 | iOS buttons and faces | `src/SentenceStudio.Native.iOS/Styling/ThemeAppearance.cs` |
 | Android roles and faces | `AndroidThemeTokens.cs`, `AndroidVisualTheme.cs`, `AndroidThemeFonts.cs` |
 
@@ -238,7 +238,7 @@ The same in Material 3, with the shared rules and texts above.
   in asks to add or discard it. What a word's page says now stays above its fields: in the scrolled list it was out of sight.
 - The Library's rows have their counts, read again on each return to the list and after a sync. A failed read keeps the last.
 - A Korean tile name goes to the next line between words only (`WholeWords`).
-- **A crash is gone:** changing between Moeum and any other theme ended the app. Compose cannot go from its own typography
+- **A crash is gone:** changing between moeum and any other theme ended the app. Compose cannot go from its own typography
   to a given one, so `AndroidThemeFonts.Typography` is never null now.
 
 ## Milestone 3: where a word came from
@@ -484,7 +484,7 @@ for a move is 0.6 ms in the middle. Not measured on a phone.
 ### The room under the iPad's tab bar
 
 After an activity on Study, the top of the Library and of Settings was under the tab bar until the app started again. It is older than
-Moeum: a build from before it loses the same 64 points, which only showed less, as the list there has a title of its own.
+moeum: a build from before it loses the same 64 points, which only showed less, as the list there has a title of its own.
 
 The cause is SwiftUI's. A `NavigationSplitView` in a tab does not get the room under the bar back once another tab hid the bar and
 showed it again; a `NavigationStack` does. A bar made visible on the split view itself changes nothing, and a split view made again
@@ -1099,19 +1099,19 @@ no side controls and no hinge. Use real touches (`ailoha ui tap --touch`), not a
 
 ### The design itself
 
-The plan's pictures are exports of the Captain's design canvas ("Moeum: app and website concept"), which holds more: the look
+The plan's pictures are exports of the Captain's design canvas ("moeum: app and website concept"), which holds more: the look
 (colours, wordmark, icon, type), exact sizes, and rules the plan leaves out. Read there before drawing anything.
 
-- **Name:** Moeum in every text the learner sees, 모음 moeum as the wordmark. IDs, folders, the token issuer and the repository keep
+- **Name:** moeum in every text the learner sees, 모음 moeum as the wordmark. IDs, folders, the token issuer and the repository keep
   the old one.
-- **Default theme:** Moeum, for everybody who never chose one.
-- **A wrong answer is not red in Moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`; `palette.Wrong` on Android).
+- **Default theme:** moeum, for everybody who never chose one.
+- **A wrong answer is not red in moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`; `palette.Wrong` on Android).
 - **Type of the start:** 92 points for the headline on a Duo and 74 on a phone, tracking -0.04; 52 and 40 for a title.
 
 Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; a second chip width where the ring has its
 room, so that a tap moves nothing; an email form in place of Apple, Google and a code (milestone 8).
 
-**Korean is Noto Sans KR** in every app, in Moeum: five weights with every modern syllable and no Hanja, 2.8 MB each
+**Korean is Noto Sans KR** in every app, in moeum: five weights with every modern syllable and no Hanja, 2.8 MB each
 (`scripts/subset-noto.sh`), behind Instrument Sans and Bricolage Grotesque. The Captain asked for it in place of the plan's choice.
 
 ### The design on the web and in MAUI
@@ -1121,10 +1121,10 @@ room, so that a tap moves nothing; an email form in place of Apple, Google and a
 | The four line icons, for every theme | `.ss-icon-mountain`, `-books`, `-gear`, `-chats` in `app.css`; `scripts/draw-icons.py` draws them |
 | The wordmark | `.wordmark`, on the start and the sign-in pages |
 | `favicon.png`, and MAUI's `appicon.svg`, `appiconfg.svg`, `splash.svg` | `scripts/draw-icons.py`. On Android the dots are drawn at 0.65, inside what a round launcher icon shows |
-| A wrong answer | `--ss-wrong` and `--ss-wrong-fill`: every theme's danger colour but Moeum's, which is the text's with a dashed line, a cross and "You wrote". `.text-wrong`, `.alert-answer-wrong`, `.btn-answer-wrong`, `.answer-sign` |
-| The buttons of a step | `.practice-buttons .btn`, and `.activity-button` in the activities that do not have the shared screen. Capsules in Moeum only |
+| A wrong answer | `--ss-wrong` and `--ss-wrong-fill`: every theme's danger colour but moeum's, which is the text's with a dashed line, a cross and "You wrote". `.text-wrong`, `.alert-answer-wrong`, `.btn-answer-wrong`, `.answer-sign` |
+| The buttons of a step | `.practice-buttons .btn`, and `.activity-button` in the activities that do not have the shared screen. Capsules in moeum only |
 
-The start's sizes and the 32 pixels between its groups are for every theme, as on iOS; Brick and the faces are Moeum's.
+The start's sizes and the 32 pixels between its groups are for every theme, as on iOS; Brick and the faces are moeum's.
 On a phone "First, two quick answers" is only for a screen reader, as the design has no such line there. The three views of the mountain
 were never blocked on the web: nothing around them holds a gesture.
 
@@ -1160,7 +1160,7 @@ design's "TOPIK words" under another name, as the list is the National Institute
   of a Korean heading are further apart than the design's Latin ones, which would touch.
 - **Headline on a phone:** 0.176 of the width, not 0.19. The font file has no narrower cut for large sizes, as the web's variable one has, and "The drama" is
   to fit one line.
-- **Buttons** are capsules with a bold name of 17 in Moeum (`ButtonShape`, `ButtonName`), and 48 high where the design has 56: what is typed needs the room over the keyboard.
+- **Buttons** are capsules with a bold name of 17 in moeum (`ButtonShape`, `ButtonName`), and 48 high where the design has 56: what is typed needs the room over the keyboard.
 - **The mountain's views** are Material's segmented buttons and had no gesture over them: each was reached with `adb shell input tap`, open and folded.
   Its number is 54 beside the list and 40 on a phone, with the month over it. Held as a book the Library's list goes up to the hinge.
 - **Words by level** are a page in the place of the mountain, or over the list on a phone (`AndroidSliceShell.Levels.cs`).
@@ -1186,3 +1186,20 @@ Reading and Video Watching need a resource. Outside a plan step they open with t
   From nine on there is a search field. Smart lists and other languages are left out.
 - **Their tiles are always on.** Before, they were off in Self study with nothing chosen, and Reading under a plan with only word lists opened on "No transcript".
 - **Sam** asks the same way when it opens one of them without a resource that works.
+
+### When there is nothing to work with
+
+An activity without anything to work with lets the learner bring it in on its empty page, and then starts with it. Nothing sends them to the Library.
+`MaterialAdding` (shared) has the logic; a client gives it `IActivityMaterialSource` and draws the page.
+
+| The activity needs | It offers |
+| --- | --- |
+| A text (Reading) | A field to paste one, or a YouTube link whose captions are read. They have to be in the language studied |
+| A video (Video Watching) | A YouTube link. Captions in the language studied come along when there are any |
+| Words (every other activity that takes the focus's content, Daily Review, Conjugation, Minimal Pairs) | Words by level where the language has them, otherwise the start's starter words; and a field with a word and its meaning on each line |
+
+- Words are offered only to somebody who has none in the language studied. With words, an empty activity is empty for another reason and says it as before.
+- A learner with no resource at all still sees Study's own start page, which has no activity tiles.
+- **iOS:** `AppController.Material.cs` and `MaterialPage`. A page says `IsEmpty`, and the app draws this one in its place.
+
+The name is written **moeum**, in lowercase, also at the start of a sentence. `validate-code-rules.py` finds any other spelling.

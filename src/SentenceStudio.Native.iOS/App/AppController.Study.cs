@@ -15,6 +15,8 @@ internal sealed partial class AppController
     private string? _dashboardOwner;
     private NativeQuizPresenter? _quiz;
     private NativeQuizLaunch? _quizLaunch;
+
+    internal NativeQuizLaunch? QuizLaunch => _quizLaunch;
     private ActivityHost? _quizHost;
     private CancellationTokenSource? _autoAdvance;
     private CancellationTokenSource? _autoPlay;

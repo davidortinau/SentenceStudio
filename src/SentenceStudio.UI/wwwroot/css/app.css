@@ -440,7 +440,7 @@
 }
 
 /* ============================================
-   THEME: Moeum (its fonts and controls are at the end of this file)
+   THEME: moeum (its fonts and controls are at the end of this file)
    ============================================ */
 [data-ss-theme="moeum"][data-bs-theme="light"] {
     --bs-primary: #FF7F4D;
@@ -7197,7 +7197,7 @@ button.practice-option:not([aria-disabled]):hover {
 .tab-intro-sam { margin: 1rem 1rem 0; }
 
 /* ============================================
-   THEME: Moeum, its fonts and what Bootstrap colours itself
+   THEME: moeum, its fonts and what Bootstrap colours itself
    ============================================ */
 @font-face {
     font-family: 'Bricolage Grotesque';

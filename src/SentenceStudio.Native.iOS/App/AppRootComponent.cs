@@ -1,3 +1,4 @@
+using SentenceStudio.Native.iOS.Views.Activities;
 using CoreFoundation;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
@@ -320,7 +321,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         var title = text(NativeStudyStart.PageTitleKey(_controller.Dashboard));
         Element? page = _controller.IsActivityOpen
             ? _controller.IsActivityPopPending ? null : WithSamEntry("native.activity.sam", ActivityPage())
-            : _controller.IsQuizOpen ? WithSamEntry("native.quiz.sam", new ComponentHost("native.quiz.host", _vocabQuiz))
+            : _controller.IsQuizOpen ? WithSamEntry("native.quiz.sam", (_controller is { Quiz.Phase: NativePhase.Empty, QuizLaunch: { } quiz } ? Material(quiz, NativeStudyBoard.QuizRoute, text("Activity_VocabQuiz")) : null)
+                ?? new ComponentHost("native.quiz.host", _vocabQuiz))
             : null;
         Element? child = page is not null && !_controller.HasActivityOpenFailed
             && _controller.Activity is IActivityWithChildPage parent
@@ -334,7 +336,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             // Source: Study's Minimal Pairs is an activity page, so it and its child carry Sam's
             // entry (ApplicationScene.Activities.cs:91,217).
             page = WithSamEntry("native.study.minimalpairs.sam",
-                new ComponentHost("native.study.minimalpairs.host", _pairsList));
+                PairsList("native.study.minimalpairs.host"));
             if (pairsChild)
                 child = WithSamEntry("native.study.minimalpairs.child.sam",
                     _controller.PairsState.Page == NativeMinimalPairsPage.Create
@@ -557,7 +559,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         else if (pairsOpen)
         {
             place = LibraryPlace.Pairs;
-            path.Add(new ComponentHost("native.minimalpairs.host", _pairsList));
+            path.Add(PairsList("native.minimalpairs.host"));
             // Source ApplicationScene.Library.cs:433: the pairs child page carries Sam's entry.
             if (pairsChild)
                 path.Add(WithSamEntry("native.minimalpairs.child.sam",
@@ -1489,13 +1491,26 @@ internal sealed class AppRootComponent : Component, IDisposable
         return string.Join(", ", parts);
     }
 
+    private Element PairsList(string id) =>
+        (_controller.EmptyPairs is { } empty ? Material(empty, NativeActivityCatalog.MinimalPairs, AppController.Text("Activity_MinimalPairs")) : null)
+            ?? new ComponentHost(id, _pairsList);
+
+    // In the place of an empty page, when what it lacks can be brought in there; null when it is empty for another reason.
+    private Element? Material(object shown, string route, string title) => _controller.MaterialFor(shown, route) switch
+    {
+        (true, { } adding) => MaterialPage.For(_controller, title, adding),
+        (true, null) => null,
+        _ => new Scroll(MaterialPage.Prefix + ".reading") { Title = title, TitleDisplayMode = "inline", TabBarHidden = true, BackgroundLight = AppColors.Page.Light, BackgroundDark = AppColors.Page.Dark, Children = [] },
+    };
+
     // Source ActivityOpenFailureView: the shared error with Go Back when the open threw.
     private Element ActivityPage()
     {
         var activity = _controller.Activity!;
-        if (!_controller.HasActivityOpenFailed)
-            return new ComponentHost(_controller.ActivityHostId, activity.Component);
         var text = AppController.Text;
+        if (!_controller.HasActivityOpenFailed)
+            return (activity.IsEmpty ? Material(activity, _controller.ActivityRoute, text(activity.TitleKey)) : null)
+                ?? new ComponentHost(_controller.ActivityHostId, activity.Component);
         return new Form(_controller.ActivityHostId + ".failed")
         {
             TitleDisplayMode = "inline",

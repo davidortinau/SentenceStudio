@@ -32,6 +32,8 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
 
     public string TitleKey => NativeTranslationText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public bool HasPracticed => _state.Sentences.Length > 0;

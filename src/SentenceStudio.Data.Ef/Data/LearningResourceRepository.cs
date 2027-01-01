@@ -1285,7 +1285,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             // Create a LearningResource instead of VocabularyList
             var resource = new LearningResource
             {
-                Title = "Moeum Starter Vocabulary",
+                Title = "moeum Starter Vocabulary",
                 Description = $"Starter vocabulary for learning {targetLanguage}",
                 MediaType = "Vocabulary List",
                 Language = targetLanguage,

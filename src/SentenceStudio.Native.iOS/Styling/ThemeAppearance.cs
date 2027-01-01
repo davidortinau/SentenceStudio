@@ -61,7 +61,7 @@ internal sealed class ThemeAppearance
         NativeThemeColorTable.Sources(Selection.ThemeId, dark: false).Of(source),
         NativeThemeColorTable.Sources(Selection.ThemeId, dark: true).Of(source));
 
-    // A swipe action's label is the system's white, so Moeum's orange, which takes dark text, is no fill for it.
+    // A swipe action's label is the system's white, so moeum's orange, which takes dark text, is no fill for it.
     internal ColorPair SwipeFill => Selection.ThemeId == "moeum" ? new(PrimaryText.Light, PrimaryText.Light) : Primary;
     internal ColorPair SwipeAccentFill => Selection.ThemeId == "moeum" ? new(Accent.Light, Accent.Light) : Accent;
 
@@ -215,12 +215,12 @@ internal sealed class ThemeAppearance
     internal ColorPair Success => new(LightColors.Status.Success, DarkColors.Status.Success);
     internal ColorPair OnSuccess => new(LightColors.Status.OnSuccess, DarkColors.Status.OnSuccess);
     internal ColorPair Danger => new(LightColors.Status.Danger, DarkColors.Status.Danger);
-    /// <summary>A wrong answer. In Moeum red is too close to persimmon: a dashed line, a cross and its words say it in the text's colour.</summary>
+    /// <summary>A wrong answer. In moeum red is too close to persimmon: a dashed line, a cross and its words say it in the text's colour.</summary>
     internal ColorPair Wrong => Selection.ThemeId == "moeum" ? Text : Danger;
     internal ColorPair OnDanger => new(LightColors.Status.OnDanger, DarkColors.Status.OnDanger);
     /// <summary>
     /// The label of a prominent button in <see cref="Danger"/>. The released themes draw it in OnPrimary;
-    /// Moeum's reds have a text of their own.
+    /// moeum's reds have a text of their own.
     /// </summary>
     internal ColorPair ProminentDangerText => Selection.ThemeId == "moeum" ? OnDanger : OnPrimary;
     /// <summary>Destructive button fill/label. White on #E13B30 is 4.31:1; #B3261E with white is 6.54:1 in both themes.</summary>
@@ -253,7 +253,7 @@ internal sealed class ThemeAppearance
         new(LightColors.WarningAlert.Text, DarkColors.WarningAlert.Text);
     internal ColorPair WarningAlertBorder =>
         new(LightColors.WarningAlert.Border, DarkColors.WarningAlert.Border);
-    /// <summary>A button: a capsule in Moeum, whatever its height.</summary>
+    /// <summary>A button: a capsule in moeum, whatever its height.</summary>
     internal double ButtonRadius => Selection.ThemeId == "moeum" ? 28 : BootstrapRadius;
 
     internal double BootstrapRadius => Selection.ThemeId switch
@@ -284,7 +284,7 @@ internal sealed class ThemeAppearance
         };
 
     /// <summary>
-    /// Whether text takes the theme's heading face. Moeum's is for large text: its small headings keep
+    /// Whether text takes the theme's heading face. moeum's is for large text: its small headings keep
     /// the text face, and its large numbers take the heading's.
     /// </summary>
     internal bool TakesHeadingFace(TextRole role, bool heading) =>

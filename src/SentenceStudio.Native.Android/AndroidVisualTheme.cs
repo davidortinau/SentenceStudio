@@ -41,7 +41,7 @@ internal sealed record AndroidVisualPalette(
 
     /// <summary>
     /// The part of a slider or a progress bar that is not filled. Material takes the selected
-    /// container, which is Moeum's orange.
+    /// container, which is moeum's orange.
     /// </summary>
     internal Color Track { get; init; }
 
@@ -52,7 +52,7 @@ internal sealed record AndroidVisualPalette(
     /// <inheritdoc cref="AndroidThemeTokens.Deep"/>
     internal string Deep { get; init; } = "";
 
-    /// <summary>A button is a capsule with a bold name, as Moeum is drawn; in the other themes it is as it was.</summary>
+    /// <summary>A button is a capsule with a bold name, as moeum is drawn; in the other themes it is as it was.</summary>
     internal bool HasCapsules { get; init; }
 
     /// <summary>A tile on a card: the activities on Study.</summary>

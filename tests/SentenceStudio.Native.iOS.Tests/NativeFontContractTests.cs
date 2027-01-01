@@ -56,7 +56,7 @@ public sealed class NativeFontContractTests
                     .ToLowerInvariant());
         }
 
-        // The web's copies of Moeum's faces.
+        // The web's copies of moeum's faces.
         foreach (var face in manifest.RootElement.GetProperty("webFaces").EnumerateArray())
             Assert.Equal(face.GetProperty("sha256").GetString(),
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(

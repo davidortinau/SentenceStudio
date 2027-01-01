@@ -94,7 +94,7 @@ public class ThemeStylesheetConsistencyTests
     {
         var css = ReadSource("src", "SentenceStudio.UI", "wwwroot", "css", "app.css");
 
-        // Every theme takes the danger colour from :root; Moeum's red is too close to its persimmon.
+        // Every theme takes the danger colour from :root; moeum's red is too close to its persimmon.
         Regex.Matches(css, @"--ss-wrong:\s*([^;]+);").Select(match => match.Groups[1].Value)
             .Should().Equal("var(--bs-danger)", "var(--bs-body-color)");
         foreach (var rule in new[] { ".word-wrong", ".text-wrong", @".round-mark[data-mark=""wrong""]", ".counter-chip.incorrect", ".time-card.incorrect" })

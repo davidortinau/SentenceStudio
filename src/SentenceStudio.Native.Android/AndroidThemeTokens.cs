@@ -20,7 +20,7 @@ internal sealed record AndroidThemeTokens(
     internal string SecondarySurface { get; init; } = "";
 
     /// <summary>
-    /// The primary as text, an icon or a line. Moeum's is a darker orange in light mode; every other
+    /// The primary as text, an icon or a line. moeum's is a darker orange in light mode; every other
     /// theme keeps its primary there.
     /// </summary>
     internal string PrimaryText { get; init; } = "";
@@ -39,14 +39,14 @@ internal sealed record AndroidThemeTokens(
     internal string OnSelectedContainer { get; init; } = "";
 
     /// <summary>
-    /// A wrong answer. In Moeum red is too close to its orange: the text's colour, a dashed line and a cross say it. Deleting stays red.
+    /// A wrong answer. In moeum red is too close to its orange: the text's colour, a dashed line and a cross say it. Deleting stays red.
     /// </summary>
     internal string Wrong { get; init; } = "";
 
     /// <summary>What a wrong answer stands on.</summary>
     internal string WrongSurface { get; init; } = "";
 
-    /// <summary>The darker tone of the first screen's mountain, on the primary: Moeum's brick, another theme's between its two.</summary>
+    /// <summary>The darker tone of the first screen's mountain, on the primary: moeum's brick, another theme's between its two.</summary>
     internal string Deep { get; init; } = "";
 
     /// <summary>The unfilled part of a slider or a progress bar.</summary>
@@ -75,7 +75,7 @@ internal static class AndroidThemeTokensCatalog
         var id = ThemeCatalog.Contains(themeId) ? themeId! : ThemeCatalog.DefaultThemeId;
         var colors = NativeThemeColorTable.For(id, dark);
         var darkSurface = colors.IsDarkSurface;
-        // Moeum has a colour for each of these, and what is selected is its button colour.
+        // moeum has a colour for each of these, and what is selected is its button colour.
         var moeum = id == "moeum";
         var dangerSurface = moeum ? colors.DangerAlert.Fill : darkSurface ? "#401C27" : "#FFF0EF";
         var primaryText = moeum ? colors.PrimaryText : colors.Primary;

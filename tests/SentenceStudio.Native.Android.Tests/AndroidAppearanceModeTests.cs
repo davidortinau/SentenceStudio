@@ -107,7 +107,7 @@ public sealed class AndroidAppearanceModeTests
         // Defaults only for interactionSource, thumb and track; value, onValueChange,
         // modifier, enabled, onValueChangeFinished, steps and valueRange are passed.
         Assert.Contains("KotlinDefaults = (1 << 6) | (1 << 8) | (1 << 9);", slider);
-        // Material's own unfilled track is the selected container, Moeum's orange.
+        // Material's own unfilled track is the selected container, moeum's orange.
         Assert.Contains("colors: composer.SliderColors(inactiveTrackColor: inactiveTrack)", slider);
         // The slider's own modifier: test tag, then a fresh content-description lambda.
         Assert.Contains("TestTagKt.TestTag(EmptyModifier(), testTag)", slider);

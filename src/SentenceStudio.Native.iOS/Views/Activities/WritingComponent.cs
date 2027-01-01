@@ -32,6 +32,8 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
 
     public string TitleKey => NativeWritingText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public bool HasPracticed => _state.GradedCount > 0;

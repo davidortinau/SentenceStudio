@@ -135,6 +135,7 @@ public static class NativeSliceRegistration
         // import history through the API when the head registers its owner-bound client).
         services.TryAddSingleton<SentenceStudio.Native.Features.Import.INativeYouTubeImport,
             NativeYouTubeImport>();
+        services.TryAddSingleton<IActivityMaterialSource, NativeActivityMaterialSource>();
         services.TryAddSingleton<INativeSamClient, UnavailableNativeSamClient>();
         services.AddTransient<NativeSamPresenter>();
         return services;

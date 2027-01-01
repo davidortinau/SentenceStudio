@@ -4,7 +4,7 @@ using ComposeMaterialTheme = AndroidX.Compose.MaterialTheme;
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
-/// The faces of a theme that has its own: Moeum's Instrument Sans for text and Bricolage Grotesque for
+/// The faces of a theme that has its own: moeum's Instrument Sans for text and Bricolage Grotesque for
 /// large headings and numbers (Resources/font; provenance in the iOS head's font-provenance.json). They
 /// have no Hangul: that is Noto Sans KR at the weight of the text. Every other theme keeps the system's.
 /// </summary>

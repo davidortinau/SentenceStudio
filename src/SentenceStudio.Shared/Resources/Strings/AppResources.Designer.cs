@@ -526,7 +526,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Welcome to Moeum.
+        ///   Looks up a localized string similar to Welcome to moeum.
         /// </summary>
         internal static string Auth_WelcomeToApp {
             get {
@@ -6556,7 +6556,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Moeum can&apos;t use the microphone. Allow it in the system settings, or go on without recording..
+        ///   Looks up a localized string similar to moeum can&apos;t use the microphone. Allow it in the system settings, or go on without recording..
         /// </summary>
         internal static string DailyReview_MicDenied {
             get {
@@ -8644,7 +8644,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Help us improve Moeum.
+        ///   Looks up a localized string similar to Help us improve moeum.
         /// </summary>
         internal static string Feedback_HelpImprove {
             get {
@@ -11376,6 +11376,240 @@ namespace SentenceStudio.Resources.Strings {
         internal static string MainLayout_WhatsNew {
             get {
                 return ResourceManager.GetString("MainLayout_WhatsNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Adding it….
+        /// </summary>
+        internal static string Material_Adding {
+            get {
+                return ResourceManager.GetString("Material_Adding", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Get the captions.
+        /// </summary>
+        internal static string Material_CaptionsAdd {
+            get {
+                return ResourceManager.GetString("Material_CaptionsAdd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That couldn&apos;t be added. Try again..
+        /// </summary>
+        internal static string Material_Failed {
+            get {
+                return ResourceManager.GetString("Material_Failed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to YouTube link.
+        /// </summary>
+        internal static string Material_Link {
+            get {
+                return ResourceManager.GetString("Material_Link", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This video has no captions in the language you&apos;re learning. Try another one, or paste a text..
+        /// </summary>
+        internal static string Material_NoCaptions {
+            get {
+                return ResourceManager.GetString("Material_NoCaptions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That isn&apos;t a link to a YouTube video..
+        /// </summary>
+        internal static string Material_NoLink {
+            get {
+                return ResourceManager.GetString("Material_NoLink", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The words couldn&apos;t be written now. Check your connection and try again..
+        /// </summary>
+        internal static string Material_NoStarter {
+            get {
+                return ResourceManager.GetString("Material_NoStarter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Paste a few sentences first..
+        /// </summary>
+        internal static string Material_NoText {
+            get {
+                return ResourceManager.GetString("Material_NoText", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That video couldn&apos;t be read. Check the link and your connection..
+        /// </summary>
+        internal static string Material_NoVideo {
+            get {
+                return ResourceManager.GetString("Material_NoVideo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Write a word and its meaning on each line, with a comma between them..
+        /// </summary>
+        internal static string Material_NoWords {
+            get {
+                return ResourceManager.GetString("Material_NoWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Or read the captions of a YouTube video.
+        /// </summary>
+        internal static string Material_OrCaptions {
+            get {
+                return ResourceManager.GetString("Material_OrCaptions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Or your own words.
+        /// </summary>
+        internal static string Material_OwnWords {
+            get {
+                return ResourceManager.GetString("Material_OwnWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Start with everyday words.
+        /// </summary>
+        internal static string Material_Starter {
+            get {
+                return ResourceManager.GetString("Material_Starter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Read it.
+        /// </summary>
+        internal static string Material_TextAdd {
+            get {
+                return ResourceManager.GetString("Material_TextAdd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Paste any text in the language you&apos;re learning: an article, lyrics, a message..
+        /// </summary>
+        internal static string Material_TextBody {
+            get {
+                return ResourceManager.GetString("Material_TextBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your text.
+        /// </summary>
+        internal static string Material_TextField {
+            get {
+                return ResourceManager.GetString("Material_TextField", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add something to read.
+        /// </summary>
+        internal static string Material_TextTitle {
+            get {
+                return ResourceManager.GetString("Material_TextTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Watch it.
+        /// </summary>
+        internal static string Material_VideoAdd {
+            get {
+                return ResourceManager.GetString("Material_VideoAdd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Paste a YouTube link. Its captions come along when it has any..
+        /// </summary>
+        internal static string Material_VideoBody {
+            get {
+                return ResourceManager.GetString("Material_VideoBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to YouTube video.
+        /// </summary>
+        internal static string Material_VideoName {
+            get {
+                return ResourceManager.GetString("Material_VideoName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a video to watch.
+        /// </summary>
+        internal static string Material_VideoTitle {
+            get {
+                return ResourceManager.GetString("Material_VideoTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add and start.
+        /// </summary>
+        internal static string Material_WordsAdd {
+            get {
+                return ResourceManager.GetString("Material_WordsAdd", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This practices your words, and you don&apos;t have any yet..
+        /// </summary>
+        internal static string Material_WordsBody {
+            get {
+                return ResourceManager.GetString("Material_WordsBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One per line: word, meaning.
+        /// </summary>
+        internal static string Material_WordsField {
+            get {
+                return ResourceManager.GetString("Material_WordsField", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to My word list.
+        /// </summary>
+        internal static string Material_WordsList {
+            get {
+                return ResourceManager.GetString("Material_WordsList", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add words to practice.
+        /// </summary>
+        internal static string Material_WordsTitle {
+            get {
+                return ResourceManager.GetString("Material_WordsTitle", resourceCulture);
             }
         }
 
@@ -18778,7 +19012,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Moeum v{0}.
+        ///   Looks up a localized string similar to moeum v{0}.
         /// </summary>
         internal static string Settings_VersionLabel {
             get {
@@ -20488,7 +20722,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Moeum.
+        ///   Looks up a localized string similar to moeum.
         /// </summary>
         internal static string Theme_Moeum {
             get {

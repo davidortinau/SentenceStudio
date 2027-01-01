@@ -424,6 +424,27 @@ public sealed class DeviceActivityPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task What_an_empty_activity_adds_is_saved_for_the_owner_and_opens_it()
+    {
+        await SeedAsync();
+        using var scope = _provider.CreateScope();
+        var services = scope.ServiceProvider;
+        var source = services.GetRequiredService<SentenceStudio.Services.IActivityMaterialSource>();
+        Assert.Equal("Korean", await source.TargetLanguageAsync(Owner, default));
+        Assert.True(await source.HasWordsAsync(Owner, default));
+
+        var adding = (await SentenceStudio.Services.MaterialAdding.OpenAsync(source, null!, null, Owner, NativeActivityCatalog.Reading, "English", key => key,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance))!;
+        adding.Written = "오늘은 날씨가 좋아요. 공원에 갔어요.";
+        var made = Assert.Single((await adding.AddTextAsync())!);
+
+        var launch = await services.GetRequiredService<NativeResourceChooser>().FromPickAsync(Owner, NativeActivityCatalog.Reading, made);
+        Assert.Equal([made], launch!.ResourceIds.ToArray());
+        // Nobody else gets it, and nothing is written for somebody who is not signed in.
+        Assert.Null(await source.SaveAsync(DeviceTestDatabase.OwnerB, new() { Title = "theirs", Transcript = "안녕.", Language = "Korean" }, [], default));
+    }
+
+    [Fact]
     public async Task Word_association_high_scores_and_rounds_go_through_the_device_history()
     {
         await SeedAsync();

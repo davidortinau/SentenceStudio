@@ -10,6 +10,10 @@ internal interface IActivityPage : IDisposable
 {
     string TitleKey { get; }
     Component Component { get; }
+
+    /// <summary>It has no words to work with, or none it can use.</summary>
+    bool IsEmpty => false;
+
     Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken);
     Task ExitAsync(CancellationToken cancellationToken);
 }
@@ -94,6 +98,7 @@ internal sealed partial class AppController
     private bool _activityPopPending;
     private int _activitySequence;
     private string? _activityRoute;
+    private NativeActivityLaunch? _activityLaunch;
 
     internal bool IsActivityOpen => _activity is not null;
 
@@ -101,6 +106,8 @@ internal sealed partial class AppController
     internal bool IsActivityPopPending => IsActivityOpen && _activityPopPending;
 
     internal IActivityPage? Activity => _activity;
+
+    internal string ActivityRoute => _activityRoute ?? string.Empty;
 
     /// <summary>The open threw, so the page shows the shared error with Go Back.</summary>
     internal bool HasActivityOpenFailed => IsActivityOpen && _activityOpenFailed;
@@ -144,7 +151,7 @@ internal sealed partial class AppController
             return;
         }
         BeginVisit(card);
-        _activityRoute = launch.Route;
+        (_activityRoute, _activityLaunch) = (launch.Route, launch);
         _activitySequence++;
         _logger?.LogInformation("NEXT_ACTIVITY {Route} opening.", launch.Route);
         Publish();

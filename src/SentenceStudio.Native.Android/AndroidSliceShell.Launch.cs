@@ -43,7 +43,7 @@ internal sealed partial class AndroidSliceShell
         var screen = new Box
         {
             Modifier.FillMaxSize().Background(LaunchBackground).TestTag("native.launch")
-                .Semantics(semantics => semantics.ContentDescription($"Moeum. {loading}")),
+                .Semantics(semantics => semantics.ContentDescription($"moeum. {loading}")),
             new Image(Resource.Drawable.appicon_foreground, null)
             {
                 Modifier = Modifier.Size(LaunchLogoDp).Align(Alignment.Center),

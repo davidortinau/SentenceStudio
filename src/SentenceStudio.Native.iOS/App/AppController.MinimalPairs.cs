@@ -14,6 +14,9 @@ internal sealed partial class AppController
 {
     private IServiceScope? _pairsScope;
     private NativeMinimalPairsPresenter? _pairsPresenter;
+
+    /// <summary>The open list while it has no pair, which is where words to make one from can be missing.</summary>
+    internal object? EmptyPairs => PairsState is { Phase: NativePhase.Ready, List.IsEmpty: true } ? _pairsPresenter : null;
     private NativeMinimalPairsState _pairsState = new(NativePhase.Loading);
     // System Back popped the child page; it stays off the path until the list shows again.
     private bool _pairsChildDismissed;

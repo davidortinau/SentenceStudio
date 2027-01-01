@@ -106,7 +106,7 @@ internal sealed class StartPictures : IDisposable
         string Of(ColorPair color) => scheme == ColorScheme.Dark ? color.Dark : color.Light;
         return tone switch
         {
-            // Moeum's own brick; another theme's is between its two.
+            // moeum's own brick; another theme's is between its two.
             StartPicture.Tone.Deep when theme == "moeum" => "#7A1F0B",
             StartPicture.Tone.Deep => Mixed(Of(AppColors.OnPrimary), Of(AppColors.Primary), 0.55),
             StartPicture.Tone.Warm => "#FFD23F",

@@ -3008,7 +3008,7 @@
     <comment>Section heading</comment>
   </data>
   <data name="Settings_VersionLabel" xml:space="preserve">
-    <value>Moeum v{0}</value>
+    <value>moeum v{0}</value>
     <comment>Version display</comment>
   </data>
   <data name="Settings_ModalityRequired" xml:space="preserve">
@@ -3156,7 +3156,7 @@
     <comment>Auth page title</comment>
   </data>
   <data name="Auth_WelcomeToApp" xml:space="preserve">
-    <value>Moeum에 오신 것을 환영합니다</value>
+    <value>moeum에 오신 것을 환영합니다</value>
     <comment>Auth page hero title</comment>
   </data>
   <data name="Auth_SignInOrSelectUser" xml:space="preserve">
@@ -3677,7 +3677,7 @@
     <comment>Feedback page title</comment>
   </data>
   <data name="Feedback_HelpImprove" xml:space="preserve">
-    <value>Moeum을 개선할 수 있도록 도와주세요</value>
+    <value>moeum을 개선할 수 있도록 도와주세요</value>
     <comment>Help improve message</comment>
   </data>
   <data name="Feedback_WhatKind" xml:space="preserve">
@@ -7681,6 +7681,84 @@
   </data>
   <data name="Study_ChooseVideo" xml:space="preserve">
     <value>동영상 선택</value>
+  </data>
+  <data name="Material_TextTitle" xml:space="preserve">
+    <value>읽을 글 추가</value>
+  </data>
+  <data name="Material_TextBody" xml:space="preserve">
+    <value>기사, 가사, 메시지 등 배우는 언어로 된 글을 붙여 넣으세요.</value>
+  </data>
+  <data name="Material_TextField" xml:space="preserve">
+    <value>글</value>
+  </data>
+  <data name="Material_TextAdd" xml:space="preserve">
+    <value>읽기 시작</value>
+  </data>
+  <data name="Material_OrCaptions" xml:space="preserve">
+    <value>또는 YouTube 동영상의 자막 읽기</value>
+  </data>
+  <data name="Material_CaptionsAdd" xml:space="preserve">
+    <value>자막 가져오기</value>
+  </data>
+  <data name="Material_VideoTitle" xml:space="preserve">
+    <value>볼 동영상 추가</value>
+  </data>
+  <data name="Material_VideoBody" xml:space="preserve">
+    <value>YouTube 링크를 붙여 넣으세요. 자막이 있으면 함께 가져와요.</value>
+  </data>
+  <data name="Material_Link" xml:space="preserve">
+    <value>YouTube 링크</value>
+  </data>
+  <data name="Material_VideoAdd" xml:space="preserve">
+    <value>보기 시작</value>
+  </data>
+  <data name="Material_WordsTitle" xml:space="preserve">
+    <value>연습할 단어 추가</value>
+  </data>
+  <data name="Material_WordsBody" xml:space="preserve">
+    <value>내 단어로 연습하는 활동인데 아직 단어가 없어요.</value>
+  </data>
+  <data name="Material_Starter" xml:space="preserve">
+    <value>기본 단어로 시작</value>
+  </data>
+  <data name="Material_NoStarter" xml:space="preserve">
+    <value>지금은 단어를 만들지 못했어요. 연결 상태를 확인하고 다시 시도하세요.</value>
+  </data>
+  <data name="Material_OwnWords" xml:space="preserve">
+    <value>또는 직접 입력한 단어</value>
+  </data>
+  <data name="Material_WordsField" xml:space="preserve">
+    <value>한 줄에 하나씩: 단어, 뜻</value>
+  </data>
+  <data name="Material_WordsAdd" xml:space="preserve">
+    <value>추가하고 시작</value>
+  </data>
+  <data name="Material_WordsList" xml:space="preserve">
+    <value>내 단어 목록</value>
+  </data>
+  <data name="Material_VideoName" xml:space="preserve">
+    <value>YouTube 동영상</value>
+  </data>
+  <data name="Material_Adding" xml:space="preserve">
+    <value>추가하는 중…</value>
+  </data>
+  <data name="Material_NoLink" xml:space="preserve">
+    <value>YouTube 동영상 링크가 아니에요.</value>
+  </data>
+  <data name="Material_NoVideo" xml:space="preserve">
+    <value>동영상을 읽지 못했어요. 링크와 연결 상태를 확인하세요.</value>
+  </data>
+  <data name="Material_NoCaptions" xml:space="preserve">
+    <value>이 동영상에는 배우는 언어로 된 자막이 없어요. 다른 동영상을 고르거나 글을 붙여 넣으세요.</value>
+  </data>
+  <data name="Material_NoText" xml:space="preserve">
+    <value>먼저 문장을 붙여 넣으세요.</value>
+  </data>
+  <data name="Material_NoWords" xml:space="preserve">
+    <value>한 줄에 단어와 뜻을 쉼표로 나누어 쓰세요.</value>
+  </data>
+  <data name="Material_Failed" xml:space="preserve">
+    <value>추가하지 못했어요. 다시 시도하세요.</value>
   </data>
   <data name="Study_ChooseText" xml:space="preserve">
     <value>읽을 자료 선택</value>

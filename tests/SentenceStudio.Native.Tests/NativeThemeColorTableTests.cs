@@ -79,7 +79,7 @@ public sealed partial class NativeThemeColorTableTests
     /// <summary>
     /// <c>--ss-primary-text</c> is the theme's own value, never the body colour in its place
     /// (Captain, 2026-12-11): a Bootswatch theme's <c>--bs-primary-text-emphasis</c> from its
-    /// stylesheet, a custom theme's primary, and for Moeum in light mode the darker orange its palette
+    /// stylesheet, a custom theme's primary, and for moeum in light mode the darker orange its palette
     /// has for text. Its contrast is reported separately, not tested here.
     /// </summary>
     [Theory]

@@ -9,7 +9,7 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>disable</Nullable>
 		<SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
-		<ApplicationTitle>Moeum</ApplicationTitle>
+		<ApplicationTitle>moeum</ApplicationTitle>
 		<ApplicationId>com.simplyprofound.sentencestudio</ApplicationId>
 	</PropertyGroup>
 

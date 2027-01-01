@@ -19,6 +19,7 @@ Rules:
                and the pull request carry history; a comment says why the code is as it is
                (AGENTS.md, Working style).
   global-json  A committed global.json: it is developer-specific (AGENTS.md, Build, run and verify).
+  brand-name   The app's name with a capital. It is written moeum, also at the start of a sentence.
   async-void   An `async void` method in a Razor file that the file does not subscribe to an
                event with `+=`: an exception in it ends the circuit or the app. Return Task;
                Blazor's @onclick, EventCallback and @bind:after all take one. (C# files have
@@ -46,12 +47,15 @@ import sys
 
 SOURCE_GLOBS = ("*.cs", "*.razor", "*.cshtml", "*.resx", "*.html")
 CONTENT_GLOBS = ("*.json",)
+# Where the name of an app is set; only the name is checked there.
+NAME_GLOBS = ("*.csproj", "*.plist", "AndroidManifest*.xml", "strings.xml")
 SKIP_PARTS = {"obj", "bin", "node_modules", "Migrations", "CompiledModels", "lib"}
 
 EMPTY_CATCH = re.compile(
     r"catch(\s*\(\s*(System\.)?Exception(\s+\w+)?\s*\))?\s*\{(\s|//[^\n]*\n|/\*.*?\*/)*\}",
     re.S,
 )
+BRAND_NAME = re.compile(r"\b(Moeum|MOEUM)\b")
 EMOJI = re.compile(
     "[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F"
     "\u23E9-\u23FA\u231A\u231B\u2328\u23CF\u25B6\u25C0\u25AA\u25AB\u25FB-\u25FE]")
@@ -60,6 +64,7 @@ RAZOR_ASYNC_VOID = re.compile(r"async\s+void\s+(\w+)\s*\(")
 MESSAGES = {
     "empty-catch": "an empty catch of every exception hides the failure; catch the specific exception, or log it",
     "emoji": "no emoji in UI text, logs or comments; use words",
+    "brand-name": "the app's name is all lowercase: moeum",
     "async-void": "async void outside an event handler; return Task (Blazor handlers accept one)",
     "raw-ddl": "a schema change outside a migration; write an EF migration for both providers",
     "pending-model-changes": "do not ignore PendingModelChangesWarning; add the missing migration",
@@ -167,7 +172,12 @@ def check_text(text, razor=False, csharp=False):
     for number, line in enumerate(lines, 1):
         if EMOJI.search(line) and number not in allowed:
             findings.append((number, "emoji"))
-    return sorted(findings)
+    return sorted(findings + check_name(lines))
+
+
+def check_name(lines):
+    allowed = allowed_lines(lines, "brand-name")
+    return [(number, "brand-name") for number, line in enumerate(lines, 1) if BRAND_NAME.search(line) and number not in allowed]
 
 
 def source_files(root):
@@ -188,6 +198,12 @@ def findings_by_file(root):
         text = path.read_text(encoding="utf-8-sig", errors="replace")
         for line, rule in check_text(text, razor=path.suffix == ".razor", csharp=path.suffix == ".cs"):
             found.setdefault(str(path.relative_to(root)), {}).setdefault(rule, []).append(line)
+    for pattern in NAME_GLOBS:
+        for path in sorted((root / "src").rglob(pattern)):
+            if SKIP_PARTS.intersection(path.relative_to(root / "src").parts):
+                continue
+            for line, rule in check_name(path.read_text(encoding="utf-8-sig", errors="replace").splitlines()):
+                found.setdefault(str(path.relative_to(root)), {}).setdefault(rule, []).append(line)
     for name in ("global.json", "src/global.json"):
         tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", name],
                                  capture_output=True).returncode == 0

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Moeum</string>
+	<string>moeum</string>
 	<key>CFBundleDisplayName</key>
-	<string>Moeum</string>
+	<string>moeum</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.simplyprofound.sentencestudio</string>
 	<key>CFBundleVersion</key>
@@ -34,21 +34,21 @@
 	     touches a privacy-protected API. Without them macOS terminates the
 	     process with a TCC violation (bug_type 309). -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Moeum does not use Bluetooth directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
+	<string>moeum does not use Bluetooth directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Moeum does not use Bluetooth peripherals directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
+	<string>moeum does not use Bluetooth peripherals directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Moeum uses the microphone for speech recognition during language practice activities.</string>
+	<string>moeum uses the microphone for speech recognition during language practice activities.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Moeum uses speech recognition to evaluate your spoken language practice.</string>
+	<string>moeum uses speech recognition to evaluate your spoken language practice.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Moeum uses the camera to capture images for vocabulary learning activities.</string>
+	<string>moeum uses the camera to capture images for vocabulary learning activities.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Moeum accesses the photo library to import images for vocabulary learning activities.</string>
+	<string>moeum accesses the photo library to import images for vocabulary learning activities.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Moeum uses the Documents folder to import and export learning content.</string>
+	<string>moeum uses the Documents folder to import and export learning content.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Moeum uses the Downloads folder to import learning content.</string>
+	<string>moeum uses the Downloads folder to import learning content.</string>
 
 	<!-- Custom URL scheme for MSAL authentication callback -->
 	<key>CFBundleURLTypes</key>

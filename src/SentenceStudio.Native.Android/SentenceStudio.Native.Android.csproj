@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationId Condition="'$(Configuration)' == 'Debug'">com.simplyprofound.sentencestudio.compose.debug</ApplicationId>
     <ApplicationId Condition="'$(Configuration)' == 'Release'">com.simplyprofound.sentencestudio</ApplicationId>
-    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">Moeum Debug</ApplicationTitle>
-    <ApplicationTitle Condition="'$(Configuration)' == 'Release'">Moeum</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">moeum Debug</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Release'">moeum</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(SentenceStudioVersion)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -48,7 +48,7 @@
     </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
-    <!-- Moeum's faces: one copy and one record of where they are from, in the iOS head. -->
+    <!-- moeum's faces: one copy and one record of where they are from, in the iOS head. -->
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/BricolageGrotesque-ExtraBold.ttf" LogicalName="font/bricolage_grotesque_extrabold.ttf" />
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/InstrumentSans-Regular.ttf" LogicalName="font/instrument_sans_regular.ttf" />
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/InstrumentSans-Medium.ttf" LogicalName="font/instrument_sans_medium.ttf" />

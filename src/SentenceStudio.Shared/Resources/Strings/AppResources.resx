@@ -3031,7 +3031,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Section heading</comment>
   </data>
   <data name="Settings_VersionLabel" xml:space="preserve">
-    <value>Moeum v{0}</value>
+    <value>moeum v{0}</value>
     <comment>Version display</comment>
   </data>
   <data name="Settings_ModalityRequired" xml:space="preserve">
@@ -3179,7 +3179,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Auth page title</comment>
   </data>
   <data name="Auth_WelcomeToApp" xml:space="preserve">
-    <value>Welcome to Moeum</value>
+    <value>Welcome to moeum</value>
     <comment>Auth page hero title</comment>
   </data>
   <data name="Auth_SignInOrSelectUser" xml:space="preserve">
@@ -3700,7 +3700,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Feedback page title</comment>
   </data>
   <data name="Feedback_HelpImprove" xml:space="preserve">
-    <value>Help us improve Moeum</value>
+    <value>Help us improve moeum</value>
     <comment>Help improve message</comment>
   </data>
   <data name="Feedback_WhatKind" xml:space="preserve">
@@ -6147,7 +6147,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Theme name. Greys only, no hue.</comment>
   </data>
   <data name="Theme_Moeum" xml:space="preserve">
-    <value>Moeum</value>
+    <value>moeum</value>
     <comment>Theme name. Korean for "gathering"; a proper noun.</comment>
   </data>
   <data name="Theme_Flatly" xml:space="preserve">
@@ -8108,6 +8108,84 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_ChooseVideo" xml:space="preserve">
     <value>Choose a video</value>
   </data>
+  <data name="Material_TextTitle" xml:space="preserve">
+    <value>Add something to read</value>
+  </data>
+  <data name="Material_TextBody" xml:space="preserve">
+    <value>Paste any text in the language you're learning: an article, lyrics, a message.</value>
+  </data>
+  <data name="Material_TextField" xml:space="preserve">
+    <value>Your text</value>
+  </data>
+  <data name="Material_TextAdd" xml:space="preserve">
+    <value>Read it</value>
+  </data>
+  <data name="Material_OrCaptions" xml:space="preserve">
+    <value>Or read the captions of a YouTube video</value>
+  </data>
+  <data name="Material_CaptionsAdd" xml:space="preserve">
+    <value>Get the captions</value>
+  </data>
+  <data name="Material_VideoTitle" xml:space="preserve">
+    <value>Add a video to watch</value>
+  </data>
+  <data name="Material_VideoBody" xml:space="preserve">
+    <value>Paste a YouTube link. Its captions come along when it has any.</value>
+  </data>
+  <data name="Material_Link" xml:space="preserve">
+    <value>YouTube link</value>
+  </data>
+  <data name="Material_VideoAdd" xml:space="preserve">
+    <value>Watch it</value>
+  </data>
+  <data name="Material_WordsTitle" xml:space="preserve">
+    <value>Add words to practice</value>
+  </data>
+  <data name="Material_WordsBody" xml:space="preserve">
+    <value>This practices your words, and you don't have any yet.</value>
+  </data>
+  <data name="Material_Starter" xml:space="preserve">
+    <value>Start with everyday words</value>
+  </data>
+  <data name="Material_NoStarter" xml:space="preserve">
+    <value>The words couldn't be written now. Check your connection and try again.</value>
+  </data>
+  <data name="Material_OwnWords" xml:space="preserve">
+    <value>Or your own words</value>
+  </data>
+  <data name="Material_WordsField" xml:space="preserve">
+    <value>One per line: word, meaning</value>
+  </data>
+  <data name="Material_WordsAdd" xml:space="preserve">
+    <value>Add and start</value>
+  </data>
+  <data name="Material_WordsList" xml:space="preserve">
+    <value>My word list</value>
+  </data>
+  <data name="Material_VideoName" xml:space="preserve">
+    <value>YouTube video</value>
+  </data>
+  <data name="Material_Adding" xml:space="preserve">
+    <value>Adding it…</value>
+  </data>
+  <data name="Material_NoLink" xml:space="preserve">
+    <value>That isn't a link to a YouTube video.</value>
+  </data>
+  <data name="Material_NoVideo" xml:space="preserve">
+    <value>That video couldn't be read. Check the link and your connection.</value>
+  </data>
+  <data name="Material_NoCaptions" xml:space="preserve">
+    <value>This video has no captions in the language you're learning. Try another one, or paste a text.</value>
+  </data>
+  <data name="Material_NoText" xml:space="preserve">
+    <value>Paste a few sentences first.</value>
+  </data>
+  <data name="Material_NoWords" xml:space="preserve">
+    <value>Write a word and its meaning on each line, with a comma between them.</value>
+  </data>
+  <data name="Material_Failed" xml:space="preserve">
+    <value>That couldn't be added. Try again.</value>
+  </data>
   <data name="Study_ChooseText" xml:space="preserve">
     <value>Choose something to read</value>
   </data>
@@ -8666,7 +8744,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Compare the two yourself. Speaking isn't graded.</value>
   </data>
   <data name="DailyReview_MicDenied" xml:space="preserve">
-    <value>Moeum can't use the microphone. Allow it in the system settings, or go on without recording.</value>
+    <value>moeum can't use the microphone. Allow it in the system settings, or go on without recording.</value>
   </data>
   <data name="DailyReview_RecordFailed" xml:space="preserve">
     <value>Recording didn't work. Try again, or go on without it.</value>

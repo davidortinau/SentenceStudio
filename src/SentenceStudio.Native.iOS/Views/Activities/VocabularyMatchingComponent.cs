@@ -26,6 +26,8 @@ internal sealed class VocabularyMatchingComponent : Component, IActivityPage
 
     public string TitleKey => NativeMatchingText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>

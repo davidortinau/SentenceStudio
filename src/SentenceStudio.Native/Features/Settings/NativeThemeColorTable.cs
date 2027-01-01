@@ -47,7 +47,7 @@ internal sealed record NativeSourceColors(
 /// <param name="ElevatedSurface"><c>--ss-surface-elevated</c> (Bootswatch: <c>--bs-secondary-bg</c>).</param>
 /// <param name="OnPrimary"><c>--ss-on-primary</c> (Bootswatch: the compiled <c>.btn-primary</c> colour).</param>
 /// <param name="PrimaryText"><c>--ss-primary-text</c>: the primary used as text, symbols and tints
-/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary; Moeum: a darker
+/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary; moeum: a darker
 /// orange in light mode).</param>
 /// <param name="Status">What is right, wrong or needs care, and the text on a fill of each.</param>
 /// <param name="TileSurface"><c>--ss-surface-tile</c>: a tile on a card (Study's activities).</param>
@@ -80,7 +80,7 @@ internal sealed record NativeThemeColors(
 internal static class NativeThemeColorTable
 {
     /// <summary>
-    /// <c>--bs-success</c> and <c>--bs-warning</c> of every theme but Moeum, in both modes, and the
+    /// <c>--bs-success</c> and <c>--bs-warning</c> of every theme but moeum, in both modes, and the
     /// encoding badge tints.
     /// </summary>
     internal const string SuccessHex = "#12B886";
@@ -125,7 +125,7 @@ internal static class NativeThemeColorTable
         _ => new(SuccessHex, "#FFFFFF", "#E13B30", "#FFFFFF", WarningHex, "#212529")
     };
 
-    // --ss-surface-tile: only Moeum's light tiles are another colour than its raised cards.
+    // --ss-surface-tile: only moeum's light tiles are another colour than its raised cards.
     private static string Tile(string theme, bool dark, string elevated) =>
         theme == "moeum" && !dark ? "#FFF9F3" : elevated;
 

@@ -91,7 +91,7 @@ public sealed class NativeHeadContractTests
 
         var titles = project.Descendants("ApplicationTitle").ToArray();
         Assert.Equal(2, titles.Length);
-        Assert.Equal("Moeum", titles[0].Value);
+        Assert.Equal("moeum", titles[0].Value);
         Assert.Equal("SS Review", titles[1].Value);
         Assert.Equal(
             "'$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.pageui.kaylee'",

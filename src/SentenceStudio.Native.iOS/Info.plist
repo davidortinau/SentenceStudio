@@ -49,6 +49,6 @@
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Moeum uses the microphone so you can practise speaking.</string>
+    <string>moeum uses the microphone so you can practise speaking.</string>
   </dict>
 </plist>

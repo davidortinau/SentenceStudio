@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "purpose": "The fonts of the native heads' themes: the Bootswatch families, and Moeum's own.",
+  "purpose": "The fonts of the native heads' themes: the Bootswatch families, and moeum's own.",
   "originalSource": "SentenceStudio 59c72262ab649047d29addbb5177c81958c18ac1",
   "css": {
     "flatly": "SentenceStudio.UI/wwwroot/css/themes/flatly.min.css: @import Lato normal 400/700 and italic 400; --bs-font-sans-serif: Lato",

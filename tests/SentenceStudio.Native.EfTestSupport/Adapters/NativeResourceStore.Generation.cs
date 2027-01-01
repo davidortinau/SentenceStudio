@@ -88,7 +88,7 @@ public sealed partial class NativeResourceStore
 
         return await CreateAsync(owner,
             new NativeResourceDraft(
-                "Moeum Starter Vocabulary",
+                "moeum Starter Vocabulary",
                 $"Starter vocabulary for learning {targetLanguage}",
                 "starter,vocabulary",
                 MediaType: "Vocabulary List", Language: targetLanguage,

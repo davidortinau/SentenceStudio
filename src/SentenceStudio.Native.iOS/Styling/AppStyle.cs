@@ -265,7 +265,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     internal Surface AlertPanel(string key, Element[] rows, NativeMessageKind kind, bool compact = false,
         double spacing = 6, bool centered = false) => AlertPanel(key, rows, AlertColors(kind), compact, spacing, centered);
 
-    /// <summary>The colours of what is said about an answer. In Moeum a wrong one is not red (<see cref="ThemeAppearance.Wrong"/>).</summary>
+    /// <summary>The colours of what is said about an answer. In moeum a wrong one is not red (<see cref="ThemeAppearance.Wrong"/>).</summary>
     internal (ColorPair Fill, ColorPair Text, ColorPair Border) AnswerColors(bool right) =>
         right ? AlertColors(NativeMessageKind.Success)
         : appearance.Wrong == appearance.Text ? (appearance.CardSurface, appearance.Text, appearance.Wrong) : AlertColors(NativeMessageKind.Error);

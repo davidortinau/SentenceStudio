@@ -38,6 +38,8 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
 
     public string TitleKey => NativeClozeText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public bool HasPracticed => !_state.Results.IsDefaultOrEmpty;

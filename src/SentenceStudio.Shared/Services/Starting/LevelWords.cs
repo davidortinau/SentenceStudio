@@ -118,11 +118,15 @@ public sealed class LevelAdding(IStartStore store, LevelWordList list, string ow
     /// <summary>How many words this choice adds: those of a level that is there are not counted again.</summary>
     public int Count(int level) => Enumerable.Range(1, level).Where(each => !added.Contains(each)).Sum(each => list.CountUpTo(each) - list.CountUpTo(each - 1));
 
+    /// <summary>The resources the last adding made.</summary>
+    public IReadOnlyList<string> SavedIds { get; private set; } = [];
+
     /// <summary>Saves the picked words; throws when nothing was saved.</summary>
     public async Task<int> AddAsync(Func<string, string> text, CancellationToken cancellationToken = default)
     {
-        await store.SaveAsync(new StartSave(owner, null, list.Language, null, null,
-            LevelWords.Resources(owner, _seed, list, Level, added, text, DateTime.UtcNow), Finished: false), cancellationToken);
+        var resources = LevelWords.Resources(owner, _seed, list, Level, added, text, DateTime.UtcNow);
+        await store.SaveAsync(new StartSave(owner, null, list.Language, null, null, resources, Finished: false), cancellationToken);
+        SavedIds = [.. resources.Select(each => each.Resource.Id)];
         return Count(Level);
     }
 }

@@ -2,6 +2,7 @@ using SentenceStudio.Services;
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Native.iOS.Views.Activities;
 using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.DailyReview;
@@ -973,7 +974,7 @@ internal static class StudyBoardComponent
         {
             Children =
             [
-                new Form(key + ".screen")
+                picker.Offered.IsEmpty && controller.MaterialFor(picker, picker.Route) is { Adding: { } adding } ? MaterialPage.For(controller, Text(reads ? "Activity_Reading" : "Activity_VideoWatching"), adding) : new Form(key + ".screen")
                 {
                     Title = Text(title),
                     TitleDisplayMode = "inline",

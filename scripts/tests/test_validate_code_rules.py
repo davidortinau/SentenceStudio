@@ -120,5 +120,15 @@ class HistoryCommentTests(unittest.TestCase):
         self.assertEqual(rules.check_text("// Ask the Captain before installing on his phone.\n", csharp=True), [])
 
 
+
+class BrandNameTests(unittest.TestCase):
+    def test_the_name_with_a_capital_is_found_and_lowercase_is_not(self):
+        self.assertEqual(rules.check_text("<value>Welcome to Moeum</value>\n"), [(1, "brand-name")])
+        self.assertEqual(rules.check_text("<value>moeum v{0}</value>\n"), [])
+
+    def test_the_name_an_app_shows_is_checked(self):
+        self.assertEqual(rules.check_name(["<ApplicationTitle>Moeum</ApplicationTitle>"]), [(1, "brand-name")])
+
+
 if __name__ == "__main__":
     unittest.main()

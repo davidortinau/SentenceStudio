@@ -38,6 +38,8 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
 
     public string TitleKey { get; }
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public async Task OpenAsync(NativeActivityLaunch launch, CancellationToken cancellationToken) =>

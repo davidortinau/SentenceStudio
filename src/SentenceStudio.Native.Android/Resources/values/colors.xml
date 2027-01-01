@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- The design's ink, and the page of Moeum in the dark. -->
+  <!-- The design's ink, and the page of moeum in the dark. -->
   <color name="app_icon_background">#2a0f05</color>
   <color name="launch_background">#1f0b04</color>
 </resources>

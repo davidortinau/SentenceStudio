@@ -673,7 +673,7 @@ internal static class AppFont
     // KD-FONT-SKETCHY-HEAVY: the iOS 26.5 runtime's AppleSDGothicNeo.ttc stops at Bold 700; it has
     // no ExtraBold or Heavy (fontTools probe; macOS has both), so 800/900 Hangul falls back to the
     // default cascade on iOS.
-    // Moeum's faces have no Hangul either; its Korean is Noto Sans KR at the weight of the face.
+    // moeum's faces have no Hangul either; its Korean is Noto Sans KR at the weight of the face.
     internal static string? HangulFallback(string faceName, double weight) =>
         faceName switch
         {

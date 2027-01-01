@@ -375,7 +375,7 @@ public sealed partial class DeviceLearningResourceStore
         var now = DateTime.UtcNow;
         var resource = new LearningResource
         {
-            Id = Guid.NewGuid().ToString(), Title = "Moeum Starter Vocabulary",
+            Id = Guid.NewGuid().ToString(), Title = "moeum Starter Vocabulary",
             Description = $"Starter vocabulary for learning {targetLanguage}", MediaType = "Vocabulary List",
             Language = targetLanguage, Tags = "starter,vocabulary", CreatedAt = now, UpdatedAt = now,
         };

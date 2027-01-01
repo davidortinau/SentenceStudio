@@ -26,6 +26,8 @@ internal sealed class ShadowingComponent : Component, IActivityPage, IActivityPr
 
     public string TitleKey => NativeShadowingText.Title;
 
+    public bool IsEmpty => _state.Phase == NativePhase.Empty;
+
     Component IActivityPage.Component => this;
 
     public bool HasPracticed => _state.IsPlaying;
