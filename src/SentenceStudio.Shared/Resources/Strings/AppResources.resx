@@ -8150,6 +8150,21 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_WordsInReview" xml:space="preserve">
     <value>{0} words in review today</value>
   </data>
+  <data name="Study_WordsInReviewOne" xml:space="preserve">
+    <value>1 word in review today</value>
+  </data>
+  <data name="Study_NewWords" xml:space="preserve">
+    <value>{0} new words today</value>
+  </data>
+  <data name="Study_NewWordsOne" xml:space="preserve">
+    <value>1 new word today</value>
+  </data>
+  <data name="Study_NewAndReviewWords" xml:space="preserve">
+    <value>{0} new words and {1} in review today</value>
+  </data>
+  <data name="Study_NewAndReviewWordsOne" xml:space="preserve">
+    <value>{0} new word and {1} in review today</value>
+  </data>
   <data name="Study_MinutesToGo" xml:space="preserve">
     <value>About {0} min to go</value>
   </data>

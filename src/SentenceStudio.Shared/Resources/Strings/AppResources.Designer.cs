@@ -20209,6 +20209,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} new words and {1} in review today.
+        /// </summary>
+        internal static string Study_NewAndReviewWords {
+            get {
+                return ResourceManager.GetString("Study_NewAndReviewWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} new word and {1} in review today.
+        /// </summary>
+        internal static string Study_NewAndReviewWordsOne {
+            get {
+                return ResourceManager.GetString("Study_NewAndReviewWordsOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} new words today.
+        /// </summary>
+        internal static string Study_NewWords {
+            get {
+                return ResourceManager.GetString("Study_NewWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 new word today.
+        /// </summary>
+        internal static string Study_NewWordsOne {
+            get {
+                return ResourceManager.GetString("Study_NewWordsOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Next.
         /// </summary>
         internal static string Study_Next {
@@ -20466,6 +20502,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_WordsInReview {
             get {
                 return ResourceManager.GetString("Study_WordsInReview", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word in review today.
+        /// </summary>
+        internal static string Study_WordsInReviewOne {
+            get {
+                return ResourceManager.GetString("Study_WordsInReviewOne", resourceCulture);
             }
         }
 

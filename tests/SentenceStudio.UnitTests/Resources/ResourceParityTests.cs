@@ -205,8 +205,8 @@ public class ResourceParityTests
         new(@"^ChannelDetail_Every\d+Hours$", RegexOptions.Compiled),
         // DailyReviewText.Count: the counted text's key + "One"
         new(@"^(DailyReview|Conjugation)_\w+One$", RegexOptions.Compiled),
-        // The same count in SentenceText, WritingText, TranslationText, SceneText and AssociationText
-        new(@"^(Sentence_WereRight|Writing_YouWrote|Translation_StartTitle|Translation_NewSentences|Translation_SameAgain|Translation_ToLearnFrom|Scene_DescribedIn|WordAssoc_Check|WordAssoc_Points|WordAssoc_BestEver|WordAssoc_BestWeekPoints|WordAssoc_Sentences|WordAssoc_MoreWords)One$", RegexOptions.Compiled),
+        // The same count in SentenceText, WritingText, TranslationText, SceneText, AssociationText and StudyBoardRules.GuidedWords
+        new(@"^(Study_WordsInReview|Study_NewWords|Study_NewAndReviewWords|Sentence_WereRight|Writing_YouWrote|Translation_StartTitle|Translation_NewSentences|Translation_SameAgain|Translation_ToLearnFrom|Scene_DescribedIn|WordAssoc_Check|WordAssoc_Points|WordAssoc_BestEver|WordAssoc_BestWeekPoints|WordAssoc_Sentences|WordAssoc_MoreWords)One$", RegexOptions.Compiled),
     };
 
     /// <summary>Whatever stands between two double quotes on one line, whichever pair they are.</summary>

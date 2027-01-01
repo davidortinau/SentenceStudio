@@ -218,6 +218,11 @@ else
     /// <summary>Words due in today's review.</summary>
     [Parameter] public int? DueCount { get; set; }
 
+    /// <summary>The plan's new words and words to review.</summary>
+    [Parameter] public int? NewWords { get; set; }
+
+    [Parameter] public int? ReviewWords { get; set; }
+
     /// <summary>What Daily Review holds today, in numbers; null when there is nothing to say.</summary>
     [Parameter] public string? DailyReviewLine { get; set; }
 
@@ -272,8 +277,8 @@ else
             var measures = new List<string>();
             if (Stats is { } stats)
                 measures.Add(string.Format(Localize["Study_ResourceStats"], stats.MasteryPercent, stats.Words));
-            if (DueCount is > 0)
-                measures.Add(string.Format(Localize["Study_WordsInReview"], DueCount.Value));
+            if (StudyBoardRules.GuidedWords(key => Localize[key], NewWords, ReviewWords, DueCount) is { } words)
+                measures.Add(words);
             return measures;
         }
     }

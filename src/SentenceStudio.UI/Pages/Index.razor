@@ -120,7 +120,7 @@ else
                 <StudyGuidedCard Expanded="@(focus == StudyFocus.Guided)" Busy="Busy" Loading="isPlanLoading"
                                  Error="@planError" Steps="Steps" SkillTitle="@GuidedSkillTitle" Skill="@GuidedSkill"
                                  Stats="@StudyBoardText.Combined(resourceStats, GuidedContent.ResourceIds)"
-                                 DueCount="DueCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
+                                 DueCount="DueCount" NewWords="@Insight?.NewCount" ReviewWords="@Insight?.ReviewCount" CanPreview="@(Insight?.PreviewWords?.Count > 0)"
                                  Explanation="Explanation" DailyReviewLine="@ReviewText.Guided(dailyReview)"
                                  OnSelect="() => SelectFocus(StudyFocus.Guided)" OnPreview="OpenFlashcardActivity"
                                  OnGenerate="GeneratePlanAsync" />
@@ -258,8 +258,7 @@ else
     private VocabInsight? Insight => todaysPlan?.Narrative?.VocabInsight;
 
     private int? DueCount =>
-        todaysPlan?.Items.FirstOrDefault(item => item.ActivityType == PlanActivityType.VocabularyReview)?.VocabDueCount
-        ?? Insight?.ReviewCount;
+        todaysPlan?.Items.FirstOrDefault(item => item.ActivityType == PlanActivityType.VocabularyReview)?.VocabDueCount;
 
     private string? GuidedSkillTitle =>
         GuidedContent.SkillId is { } id

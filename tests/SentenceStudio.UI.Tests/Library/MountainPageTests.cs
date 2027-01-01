@@ -41,9 +41,9 @@ public sealed class MountainPageTests
     }
 
     [Fact]
-    public async Task TheLibrarysIntroduction_StandsAboveTheMountain_WithItsWords_UntilGotIt()
+    public async Task TheLibrarysIntroduction_StandsOnTheList_AndOnTheMountainOnlyWhenNotSeenThere()
     {
-        await using var fixture = await FixtureAsync();
+        await using var fixture = await FixtureAsync(services => services.AddSingleton(ThrowingStub<IMinimalPairStore>.Create()));
         await fixture.SeedResourceAsync(Owner, ("하나", "one"), ("둘", "two"));
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -51,16 +51,24 @@ public sealed class MountainPageTests
             (await db.UserProfiles.SingleAsync(row => row.Id == Owner)).CreatedAt = SentenceStudio.Services.Starting.StartDefaults.NewAccountsFrom.AddDays(1);
             await db.SaveChangesAsync();
         }
-        var (id, _) = await MountainAsync(fixture);
+        // Study's small mountain leads straight to the page on a phone.
+        await RefreshAsync(fixture);
+        var (first, _) = await fixture.Renderer.RenderAsync<LibraryMountain>();
+        fixture.Renderer.Everything(first).Should().Contain("intro-library");
 
+        var (id, _) = await fixture.Renderer.RenderAsync<LibraryPage>();
         var page = fixture.Renderer.Everything(id);
-        page.Should().Contain("intro-library").And.Contain("Your first 2 words");
-        page.IndexOf("intro-library", StringComparison.Ordinal).Should().BeLessThan(page.IndexOf("mountain-by-source", StringComparison.Ordinal));
+        var beside = (await MountainAsync(fixture)).Id;
+        fixture.Renderer.Everything(beside).Should().NotContain("intro-library", "the mountain beside the list shares the list's card");
+        page.Should().Contain("Your first 2 words");
+        page.IndexOf("intro-library", StringComparison.Ordinal).Should().BeLessThan(page.IndexOf("library-list", StringComparison.Ordinal));
+        var (after, _) = await fixture.Renderer.RenderAsync<LibraryMountain>();
+        fixture.Renderer.Everything(after).Should().NotContain("intro-library", "it was seen on the list");
 
         var card = fixture.Renderer.FindComponent(id, component => component is TabIntro)!;
         await fixture.Renderer.InvokeAsync(card, "GotItAsync");
 
-        fixture.Renderer.Everything((await MountainAsync(fixture)).Id).Should().NotContain("intro-library");
+        fixture.Renderer.Everything((await fixture.Renderer.RenderAsync<LibraryPage>()).Item1).Should().NotContain("intro-library");
     }
 
     [Fact]
