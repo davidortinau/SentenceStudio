@@ -56,6 +56,9 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
         var reviews = await db.DailyReviewWords.AsNoTracking()
             .Where(row => row.UserProfileId == owner && row.Language == language && (row.CompletedAt == null || row.UpdatedAt >= began))
             .ToListAsync(cancellationToken);
+        var changes = await db.VocabularyStageChanges.AsNoTracking()
+            .Where(change => change.UserProfileId == owner && change.ChangedAt >= began).OrderBy(change => change.ChangedAt).ThenBy(change => change.Id)
+            .Select(change => new { change.VocabularyWordId, change.FromStage, change.ChangedAt }).ToListAsync(cancellationToken);
         var key = DailyReviewRules.DayKey(today);
         string[] sessionIds =
         [
@@ -106,6 +109,7 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
             Misses = misses,
             TodaysMisses = todays,
             Rows = reviews,
+            StageChanges = [.. changes.Select(change => (change.VocabularyWordId, change.FromStage, change.ChangedAt))],
             Words = named.ToDictionary(word => word.Id, Facts, StringComparer.Ordinal),
             MissedForms = answers.GroupBy(row => row.VocabularyWordId, StringComparer.Ordinal)
                 .Where(word => word.Where(row => row.SessionDay == word.Max(other => other.SessionDay))

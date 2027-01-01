@@ -28,6 +28,9 @@ public sealed record DailyReviewFacts
     /// <summary>The language's review rows that are not done, and those changed since the day began.</summary>
     public IReadOnlyList<DailyReviewWord> Rows { get; init; } = [];
 
+    /// <summary>The learner's stage changes since the day began, which say whether a word was Known by then.</summary>
+    public IReadOnlyList<(string WordId, VocabularyStage From, DateTime At)> StageChanges { get; init; } = [];
+
     /// <summary>Every word any list here names.</summary>
     public IReadOnlyDictionary<string, DailyReviewWordFacts> Words { get; init; } = ImmutableDictionary<string, DailyReviewWordFacts>.Empty;
 
@@ -110,7 +113,25 @@ public sealed record DailyReviewFacts
 
         return new(new(UserId, Language, NativeLanguage, Day, SourceDay, [.. returning], [.. candidates],
             [.. Pool.Where(word => word.Type != LexicalUnitType.Sentence).Select(word => Info(word, 0, null))], [.. today]),
-            session, quick, PlanFinished, Logged, inReview);
+            session, quick, PlanFinished, Logged, inReview) { PlannedWordId = PlannedAsTheDayBegan(session, returning) };
+    }
+
+    /// <summary>
+    /// The day's first candidate as the day began: one that became Known since is none of the candidates
+    /// now. Null when a session had it to choose from, which then says itself what became of it.
+    /// </summary>
+    private string? PlannedAsTheDayBegan(DailyReviewState? session, IEnumerable<DailyReviewWordInfo> returning)
+    {
+        var knownThen = StageChanges.GroupBy(change => change.WordId, StringComparer.Ordinal).ToDictionary(word => word.Key,
+            word => word.MinBy(change => change.At).From == VocabularyStage.Known, StringComparer.Ordinal);
+        var today = DailyReviewRules.DayKey(Day);
+        var inReviewThen = Rows.Where(row => row.PickedOn != today).Select(row => row.VocabularyWordId).ToHashSet(StringComparer.Ordinal);
+        var planned = DailyReviewRules.Rank(Misses).FirstOrDefault(miss => Words.TryGetValue(miss.WordId, out var word)
+            && !knownThen.GetValueOrDefault(miss.WordId, word.IsKnown)
+            && word.Type != LexicalUnitType.Sentence && !inReviewThen.Contains(miss.WordId))?.WordId;
+        if (planned is null || !DailyReviewRules.HasPlannedPick(session?.ReturningCount ?? returning.Count(), 1))
+            return null;
+        return session is null || Words[planned].IsKnown && session.Candidates.All(word => word.WordId != planned) ? planned : null;
     }
 
     private DailyReviewWordInfo? Info(string id, int misses = 0, DailyReviewWord? row = null) =>
@@ -132,6 +153,12 @@ public sealed record DailyReviewDay(
     DailyReviewMaterial Material, DailyReviewState? Session, DailyReviewState? QuickPass, bool PlanFinished,
     IReadOnlyList<(int Spent, int Base)> Logged, IReadOnlySet<string> InReview)
 {
+    /// <summary>
+    /// The new word the day was planned with, the same all day also when it becomes Known before the session
+    /// is begun. Null without one, and when the session could choose it.
+    /// </summary>
+    public string? PlannedWordId { get; init; }
+
     public bool InProgress => Session is { Started: true, Finished: false };
     public bool Finished => Session is { Finished: true };
 
