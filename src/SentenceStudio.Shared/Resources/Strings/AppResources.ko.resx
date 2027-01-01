@@ -9426,4 +9426,79 @@
   <data name="WordSource_ListShort" xml:space="preserve">
     <value>목록</value>
   </data>
+  <data name="Mountain_Title" xml:space="preserve">
+    <value>나의 산</value>
+  </data>
+  <data name="Mountain_Summary" xml:space="preserve">
+    <value>나의 산. 만난 단어 {0}개, 아는 단어 {1}개.</value>
+  </data>
+  <data name="Mountain_SummaryOne" xml:space="preserve">
+    <value>나의 산. 만난 단어 {0}개, 아는 단어 {1}개.</value>
+  </data>
+  <data name="Mountain_Counts" xml:space="preserve">
+    <value>만난 단어 {0}개, 아는 단어 {1}개.</value>
+  </data>
+  <data name="Mountain_CountsOne" xml:space="preserve">
+    <value>만난 단어 {0}개, 아는 단어 {1}개.</value>
+  </data>
+  <data name="Mountain_BySource" xml:space="preserve">
+    <value>출처별</value>
+  </data>
+  <data name="Mountain_ByPractice" xml:space="preserve">
+    <value>연습순</value>
+  </data>
+  <data name="Mountain_SeeList" xml:space="preserve">
+    <value>목록 보기</value>
+  </data>
+  <data name="Mountain_NotKnown" xml:space="preserve">
+    <value>아직 모르는 단어</value>
+  </data>
+  <data name="Mountain_PracticeIt" xml:space="preserve">
+    <value>연습하기</value>
+  </data>
+  <data name="Mountain_OpenWord" xml:space="preserve">
+    <value>단어 열기</value>
+  </data>
+  <data name="Mountain_PreviousWord" xml:space="preserve">
+    <value>이전 단어</value>
+  </data>
+  <data name="Mountain_NextWord" xml:space="preserve">
+    <value>다음 단어</value>
+  </data>
+  <data name="Mountain_BringBack" xml:space="preserve">
+    <value>오래된 단어 {0}개 다시 올리기</value>
+  </data>
+  <data name="Mountain_BringBackOne" xml:space="preserve">
+    <value>오래된 단어 {0}개 다시 올리기</value>
+  </data>
+  <data name="Mountain_StateKnown" xml:space="preserve">
+    <value>아는 단어</value>
+  </data>
+  <data name="Mountain_StateMet" xml:space="preserve">
+    <value>만난 단어, 아직 모름</value>
+  </data>
+  <data name="Mountain_NotPracticed" xml:space="preserve">
+    <value>아직 연습하지 않음</value>
+  </data>
+  <data name="Mountain_PracticedBefore" xml:space="preserve">
+    <value>연습한 적 있음</value>
+  </data>
+  <data name="Mountain_PracticedToday" xml:space="preserve">
+    <value>오늘 마지막으로 연습</value>
+  </data>
+  <data name="Mountain_PracticedYesterday" xml:space="preserve">
+    <value>어제 마지막으로 연습</value>
+  </data>
+  <data name="Mountain_PracticedDays" xml:space="preserve">
+    <value>{0}일 전에 마지막으로 연습</value>
+  </data>
+  <data name="Mountain_PracticedWeeks" xml:space="preserve">
+    <value>{0}주 전에 마지막으로 연습</value>
+  </data>
+  <data name="Mountain_PracticedMonths" xml:space="preserve">
+    <value>{0}개월 전에 마지막으로 연습</value>
+  </data>
+  <data name="Mountain_PracticedYears" xml:space="preserve">
+    <value>{0}년 전에 마지막으로 연습</value>
+  </data>
 </root>

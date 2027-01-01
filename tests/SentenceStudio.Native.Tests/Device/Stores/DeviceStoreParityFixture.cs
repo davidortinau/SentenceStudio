@@ -41,6 +41,7 @@ internal sealed class DeviceStoreParityFixture : IDisposable
     public ILearningResourceStore EfResources => _ef.GetRequiredService<LearningResourceRepository>();
     public IVocabularyProgressStore EfProgress => _ef.GetRequiredService<VocabularyProgressRepository>();
     public ISkillProfileStore EfSkills => _ef.GetRequiredService<SkillProfileRepository>();
+    public IMountainWordStore EfMountain => new MountainWordRepository(_ef, NullLogger<MountainWordRepository>.Instance);
     public UserProfileRepository EfProfileRepository => _ef.GetRequiredService<UserProfileRepository>();
 
     public DeviceUserProfileStore DeviceProfiles { get; }

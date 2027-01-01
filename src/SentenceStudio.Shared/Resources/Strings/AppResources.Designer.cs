@@ -11452,6 +11452,231 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Bring {0} old ones back up.
+        /// </summary>
+        internal static string Mountain_BringBack {
+            get {
+                return ResourceManager.GetString("Mountain_BringBack", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Bring {0} old one back up.
+        /// </summary>
+        internal static string Mountain_BringBackOne {
+            get {
+                return ResourceManager.GetString("Mountain_BringBackOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to By practice.
+        /// </summary>
+        internal static string Mountain_ByPractice {
+            get {
+                return ResourceManager.GetString("Mountain_ByPractice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to By source.
+        /// </summary>
+        internal static string Mountain_BySource {
+            get {
+                return ResourceManager.GetString("Mountain_BySource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words met, {1} known..
+        /// </summary>
+        internal static string Mountain_Counts {
+            get {
+                return ResourceManager.GetString("Mountain_Counts", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} word met, {1} known..
+        /// </summary>
+        internal static string Mountain_CountsOne {
+            get {
+                return ResourceManager.GetString("Mountain_CountsOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next word.
+        /// </summary>
+        internal static string Mountain_NextWord {
+            get {
+                return ResourceManager.GetString("Mountain_NextWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not known.
+        /// </summary>
+        internal static string Mountain_NotKnown {
+            get {
+                return ResourceManager.GetString("Mountain_NotKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not practiced yet.
+        /// </summary>
+        internal static string Mountain_NotPracticed {
+            get {
+                return ResourceManager.GetString("Mountain_NotPracticed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open word.
+        /// </summary>
+        internal static string Mountain_OpenWord {
+            get {
+                return ResourceManager.GetString("Mountain_OpenWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Practiced before.
+        /// </summary>
+        internal static string Mountain_PracticedBefore {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedBefore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced {0} days ago.
+        /// </summary>
+        internal static string Mountain_PracticedDays {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedDays", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced {0} months ago.
+        /// </summary>
+        internal static string Mountain_PracticedMonths {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedMonths", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced today.
+        /// </summary>
+        internal static string Mountain_PracticedToday {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedToday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced {0} weeks ago.
+        /// </summary>
+        internal static string Mountain_PracticedWeeks {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedWeeks", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced {0} years ago.
+        /// </summary>
+        internal static string Mountain_PracticedYears {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedYears", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last practiced yesterday.
+        /// </summary>
+        internal static string Mountain_PracticedYesterday {
+            get {
+                return ResourceManager.GetString("Mountain_PracticedYesterday", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Practice it.
+        /// </summary>
+        internal static string Mountain_PracticeIt {
+            get {
+                return ResourceManager.GetString("Mountain_PracticeIt", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previous word.
+        /// </summary>
+        internal static string Mountain_PreviousWord {
+            get {
+                return ResourceManager.GetString("Mountain_PreviousWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to See the list.
+        /// </summary>
+        internal static string Mountain_SeeList {
+            get {
+                return ResourceManager.GetString("Mountain_SeeList", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Known.
+        /// </summary>
+        internal static string Mountain_StateKnown {
+            get {
+                return ResourceManager.GetString("Mountain_StateKnown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Met, not known yet.
+        /// </summary>
+        internal static string Mountain_StateMet {
+            get {
+                return ResourceManager.GetString("Mountain_StateMet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your mountain. {0} words met, {1} known..
+        /// </summary>
+        internal static string Mountain_Summary {
+            get {
+                return ResourceManager.GetString("Mountain_Summary", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your mountain. {0} word met, {1} known..
+        /// </summary>
+        internal static string Mountain_SummaryOne {
+            get {
+                return ResourceManager.GetString("Mountain_SummaryOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your mountain.
+        /// </summary>
+        internal static string Mountain_Title {
+            get {
+                return ResourceManager.GetString("Mountain_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first..
         /// </summary>
         internal static string MyWords_DeleteRefused {

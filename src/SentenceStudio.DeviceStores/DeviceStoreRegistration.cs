@@ -29,6 +29,7 @@ public static class DeviceStoreRegistration
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             () => sp.GetRequiredService<IPlanDateContext>(),
             sp.GetRequiredService<ILogger<DeviceVocabularyProgressStore>>()));
+        services.AddSingleton<IMountainWordStore, DeviceMountainWordStore>();
         services.AddSingleton<IDailyReviewStore, DailyReview.DeviceDailyReviewStore>();
         return services;
     }
