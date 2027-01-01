@@ -9,6 +9,9 @@ namespace SentenceStudio.Services.Progress;
 /// <param name="Spoken">All of it, for a screen reader.</param>
 public sealed record MountainCard(string Term, string Meaning, string State, string Source, string Practiced, string Spoken);
 
+/// <summary>What stands under the mountain in a week: "Week 34", "22 new words, 4 became known."</summary>
+public sealed record MountainCaption(string Title, string Detail);
+
 /// <summary>What the mountain says, the same on every client. Built with a client's own lookup of a text key.</summary>
 public sealed class MountainText(Func<string, string> text, CultureInfo? culture = null)
 {
@@ -49,6 +52,74 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
         var name = word.Meaning.Length == 0 ? word.Term : $"{word.Term}, {word.Meaning}";
         return new(word.Term, word.Meaning, state, source, practiced, $"{name}. {state}. {source}. {practiced}.");
     }
+
+    // ---- Today's mountain
+
+    /// <summary>"Today's words, 12 met, 1 known. Open your mountain."; with "120 of 640" in it when not every word is shown.</summary>
+    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text(today.IsPart ? "Mountain_TodayPartSpoken" : "Mountain_TodaySpoken"),
+        Number(today.Met), Number(today.Known), Number(today.Mountain.Met));
+
+    /// <summary>"120 of 640", under the mountain; null when every word is shown.</summary>
+    public string? Part(TodaysMountain today) => today.IsPart
+        ? string.Format(_culture, text("Mountain_TodayPart"), Number(today.Mountain.Met), Number(today.Met)) : null;
+
+    // ---- Over time
+
+    public string OverTime => text("Mountain_OverTime");
+    public string Play => text("Mountain_Play");
+    public string Pause => text("Mountain_Pause");
+    public string PreviousMoment => text("Mountain_PreviousMoment");
+    public string NextMoment => text("Mountain_NextMoment");
+
+    /// <summary>"June 2026".</summary>
+    public string Month(MountainTimeline timeline, int week) => timeline.Weeks[week].Start.ToString("Y", _culture);
+
+    /// <summary>The slider's value for a screen reader: "Week 34. 750 met, 118 known."</summary>
+    public string SpokenWeek(MountainTimeline timeline, int week) => string.Format(_culture, text("Mountain_WeekSpoken"),
+        Number(week + 1), Number(timeline.Weeks[week].Met), Number(timeline.Weeks[week].Known));
+
+    public MountainCaption Caption(MountainTimeline timeline, int week)
+    {
+        if (timeline.MomentAt(week) is not { Events: [var main, ..] events })
+            return new(week == timeline.Last ? text("Mountain_Today") : string.Format(_culture, text("Mountain_Week"), Number(week + 1)),
+                InWeek(timeline.Weeks[week]));
+        var detail = Detail(main, timeline.Weeks[week]);
+        return new(Name(main), string.Join(' ', new[] { detail }.Concat(events.Skip(1).Select(other => Name(other) + "."))));
+    }
+
+    private string Name(MountainEvent happened) => happened.Kind switch
+    {
+        MountainEventKind.FirstWord => text("Mountain_FirstWord"),
+        MountainEventKind.FirstOfSource => string.Format(_culture, text("Mountain_FirstOfSource"), Name(happened.Source)),
+        MountainEventKind.ManyInOneDay => string.Format(_culture, text("Mountain_ManyInOneDay"), Number(happened.Count)),
+        MountainEventKind.Thousand => string.Format(_culture, text("Mountain_Thousand"), Number(happened.Count)),
+        // Nine weeks are two months; "a quiet month" before.
+        _ => happened.Weeks < 9 ? text("Mountain_QuietMonth") : Format("Mountain_QuietMonths", (int)(happened.Weeks * 7 / 30.4)),
+    };
+
+    private string Detail(MountainEvent happened, MountainWeek week) => happened.Kind switch
+    {
+        MountainEventKind.FirstWord or MountainEventKind.FirstOfSource when happened.Word is { } word =>
+            (word.Meaning.Length == 0 ? word.Term : $"{word.Term}, {word.Meaning}") + ".",
+        MountainEventKind.ManyInOneDay => happened.Day.ToString("M", _culture) + ".",
+        MountainEventKind.Quiet when happened.BecameKnown > 0 => string.Format(_culture, text("Mountain_QuietKnown"), Number(happened.BecameKnown)),
+        MountainEventKind.Quiet => text(happened.NothingLost ? "Mountain_QuietNothingLost" : "Mountain_QuietNothingNew"),
+        _ => InWeek(week),
+    };
+
+    private string InWeek(MountainWeek week)
+    {
+        var parts = new List<string>();
+        if (week.New > 0)
+            parts.Add(string.Format(_culture, text(week.New == 1 ? "Mountain_NewWordsOne" : "Mountain_NewWords"), Number(week.New)));
+        if (week.BecameKnown > 0)
+            parts.Add(string.Format(_culture, text("Mountain_BecameKnown"), Number(week.BecameKnown)));
+        if (week.WentBack > 0)
+            parts.Add(string.Format(_culture, text("Mountain_WentBack"), Number(week.WentBack)));
+        return parts.Count == 0 ? text("Mountain_QuietWeek") : string.Join(", ", parts) + ".";
+    }
+
+    private string Number(int number) => number.ToString("N0", _culture);
 
     // The steps are chosen so that a number in the text is never one.
     private string Ago(int days) => days switch
