@@ -48,7 +48,7 @@
                     {
                         <div class="d-flex align-items-center gap-2 py-1">
                             <i class="bi @(result.WasCorrect ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger")"></i>
-                            <span class="ss-body1 fw-bold" style="color: var(--bs-primary);">@result.Word.TargetTerm</span>
+                            <span class="ss-body1 fw-bold" style="color: var(--ss-primary-ink);">@result.Word.TargetTerm</span>
                             <span class="text-secondary-ss">→</span>
                             <span class="ss-body1">@result.Word.NativeTerm</span>
                         </div>
@@ -75,7 +75,7 @@
                      @onpointermove="OnCardPointerMove"
                      @onpointerup="OnCardPointerUp"
                      @onpointercancel="OnCardPointerCancel">
-                    <h1 class="ss-display mb-0" style="color: var(--bs-primary);">
+                    <h1 class="ss-display mb-0" style="color: var(--ss-primary-ink);">
                         @(isFlipped ? currentWord.NativeTerm : currentWord.TargetTerm)
                     </h1>
                 </div>

@@ -471,6 +471,12 @@
     --bs-link-hover-color: #2A0F05;
     --bs-link-hover-color-rgb: 42, 15, 5;
 
+    --bs-primary-bg-subtle: #FFDDC6;
+    --bs-primary-text-emphasis: #7A2706;
+    --bs-primary-border-subtle: #F2B595;
+    --bs-secondary-bg-subtle: #F3DCCB;
+    --bs-secondary-text-emphasis: #6E4837;
+    --bs-secondary-border-subtle: #D9B39D;
     --bs-success-bg-subtle: #DDF2E4;
     --bs-success-text-emphasis: #0A5534;
     --bs-success-border-subtle: #9FD4B5;
@@ -531,6 +537,12 @@
     --bs-link-hover-color: #FFF3E8;
     --bs-link-hover-color-rgb: 255, 243, 232;
 
+    --bs-primary-bg-subtle: #4F210E;
+    --bs-primary-text-emphasis: #FFB592;
+    --bs-primary-border-subtle: #8F4526;
+    --bs-secondary-bg-subtle: #4B281A;
+    --bs-secondary-text-emphasis: #DDBCAA;
+    --bs-secondary-border-subtle: #6B4130;
     --bs-success-bg-subtle: #0D2A1C;
     --bs-success-text-emphasis: #8FE6B9;
     --bs-success-border-subtle: #2C6B4A;
@@ -6209,8 +6221,15 @@ button.practice-option:not([aria-disabled]):hover {
 
 [data-ss-theme="moeum"] .text-primary { color: var(--ss-primary-ink) !important; }
 [data-ss-theme="moeum"] .border-primary { border-color: var(--ss-primary-ink) !important; }
+/* A target-language tile is outlined in the theme's colour, which --bs-info is in the other custom themes. */
+[data-ss-theme="moeum"] .matching-tile.border-info { border-color: var(--ss-primary-ink) !important; }
 [data-ss-theme="moeum"] .text-warning { color: var(--bs-warning-text-emphasis) !important; }
 [data-ss-theme="moeum"] :is(.bg-primary, .text-bg-primary):not([class*="bg-opacity"]) { color: var(--ss-on-primary) !important; }
+/* What is written white inside a fill of the primary. */
+[data-ss-theme="moeum"] .bg-primary .text-white, [data-ss-theme="moeum"] .list-group-item.active :is(.text-white, .text-white-50) { color: var(--ss-on-primary) !important; }
+/* A badge's close mark, where the badge's text is dark. */
+[data-ss-theme="moeum"] .badge:is(.bg-primary, .bg-warning) .btn-close { filter: none; }
+[data-ss-theme="moeum"][data-bs-theme="dark"] .badge:is(.bg-success, .bg-info) .btn-close { filter: none; }
 [data-ss-theme="moeum"] .bg-success:not([class*="bg-opacity"]) { color: var(--ss-on-success) !important; }
 [data-ss-theme="moeum"] .bg-danger:not([class*="bg-opacity"]) { color: var(--ss-on-danger) !important; }
 [data-ss-theme="moeum"] :is(.bg-warning, .text-bg-warning):not([class*="bg-opacity"]) { color: var(--ss-on-warning) !important; }
@@ -6242,7 +6261,7 @@ button.practice-option:not([aria-disabled]):hover {
     color: var(--ss-on-primary);
 }
 
-[data-ss-theme="moeum"] .list-group {
+[data-ss-theme="moeum"] :is(.list-group, .resource-quick-add-dropdown) {
     --bs-list-group-active-bg: var(--bs-primary);
     --bs-list-group-active-border-color: var(--bs-primary);
     --bs-list-group-active-color: var(--ss-on-primary);
