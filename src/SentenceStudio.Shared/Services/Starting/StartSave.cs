@@ -9,8 +9,10 @@ namespace SentenceStudio.Services.Starting;
 /// <param name="Used">It holds something only a learner leaves behind (<see cref="StartTraces"/>).</param>
 /// <param name="Finished">The start was finished, on any client (<see cref="LearnerSettings.StartFinished"/>).</param>
 /// <param name="DraftSaved">A resource of the draft is there already: it was saved and only not removed.</param>
+/// <param name="Traces">What it holds, so that what setting it up makes is told from what a learner leaves.</param>
 public sealed record StartAccount(
-    string? Name, string? NativeLanguage, string? TargetLanguage, DateTime? CreatedAt, int Words, bool Used, bool Finished, bool DraftSaved)
+    string? Name, string? NativeLanguage, string? TargetLanguage, DateTime? CreatedAt, int Words, bool Used, bool Finished, bool DraftSaved,
+    StartTrace Traces = StartTrace.None)
 {
     /// <summary>Somebody has used this account or set it up.</summary>
     public bool IsTouched => Words > 0 || Used || Finished;
@@ -21,8 +23,31 @@ public sealed record StartAccount(
     /// </summary>
     public bool IsUntouched => !IsTouched && (CreatedAt is not { } createdAt || StartDefaults.IsNew(createdAt));
 
+    /// <summary>
+    /// Holds nothing that a start under way does not make itself before its words: no more than the profile, a skill and a
+    /// level, on an account made since the release. Whether one is under way, only its draft knows.
+    /// </summary>
+    public bool CanBeBeingSetUp => Words == 0 && !Finished && (Traces & ~(StartTrace.Level | StartTrace.Skill)) == 0
+        && (CreatedAt is not { } createdAt || StartDefaults.IsNew(createdAt));
+
     /// <summary>Without both languages nothing can be studied, and every client sends the account to the start.</summary>
     public bool LacksLanguage => string.IsNullOrWhiteSpace(NativeLanguage) || string.IsNullOrWhiteSpace(TargetLanguage);
+}
+
+[Flags]
+public enum StartTrace
+{
+    None = 0,
+
+    /// <summary>A language's own level.</summary>
+    Level = 1,
+    Skill = 2,
+
+    /// <summary>A starter resource, and words that are all in one.</summary>
+    Starter = 4,
+
+    /// <summary>Anything else a learner leaves behind, a deleted word included.</summary>
+    More = 8,
 }
 
 /// <summary>What shows that an account has been used, asked the same way of a device's database and of the server's.</summary>
@@ -30,7 +55,7 @@ public static class StartTraces
 {
     private static readonly (string Table, string Owner)[] Tables =
     [
-        ("VocabularyWord", "UserProfileId"), ("SkillProfile", "UserProfileId"), ("VocabularyProgress", "UserId"),
+        ("VocabularyProgress", "UserId"),
         ("VocabularyStageChange", "UserProfileId"), ("DailyPlan", "UserProfileId"), ("DailyPlanCompletion", "UserProfileId"),
         ("ActivitySession", "UserId"), ("ExampleSentence", "UserProfileId"), ("NumberMasteryProgress", "UserProfileId"),
         ("SelfStudyRecent", "UserProfileId"), ("StreamHistory", "UserProfileId"), ("UserActivity", "UserProfileId"),
@@ -42,16 +67,28 @@ public static class StartTraces
     ];
 
     /// <summary>
-    /// 1 when the owner (<c>@owner</c>) has any row a learner leaves, a deleted word included, a resource that is no
-    /// smart list, or a level, a length or an app language of a language's own. Quiz and voice settings do not
-    /// count: a device writes those by itself. <paramref name="no"/> is how the database writes false.
+    /// The <see cref="StartTrace"/> of the owner (<c>@owner</c>) as a number. Smart lists do not count, nor do quiz and voice
+    /// settings: a device writes those by itself. <paramref name="no"/> is how the database writes false.
     /// </summary>
-    public static string Sql(string no) => "SELECT CASE WHEN "
-        + string.Join(" OR ", Tables.Select(table => $"EXISTS (SELECT 1 FROM \"{table.Table}\" WHERE \"{table.Owner}\" = @owner)")
-            .Append($"EXISTS (SELECT 1 FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"IsSmartResource\" = {no})")
-            .Append("EXISTS (SELECT 1 FROM \"LearnerSetting\" WHERE \"UserProfileId\" = @owner AND \"Name\" IN ("
-                + $"'{LearnerSettings.CurrentLevel}', '{LearnerSettings.GoalLevel}', '{LearnerSettings.SessionMinutes}', '{LearnerSettings.DisplayLanguage}'))"))
-        + " THEN 1 ELSE 0 END AS \"Value\"";
+    public static string Sql(string no)
+    {
+        const string starter = "r.\"UserProfileId\" = @owner AND r.\"Tags\" LIKE '%starter%'";
+        string Resource(string tags) => "EXISTS (SELECT 1 FROM \"LearningResource\" r WHERE r.\"UserProfileId\" = @owner "
+            + $"AND r.\"IsSmartResource\" = {no} AND COALESCE(r.\"Tags\", '') {tags} '%starter%')";
+        string Setting(params string[] names) => "EXISTS (SELECT 1 FROM \"LearnerSetting\" WHERE \"UserProfileId\" = @owner AND \"Name\" IN ("
+            + string.Join(", ", names.Select(name => $"'{name}'")) + "))";
+        string When(StartTrace trace, string holds) => $"CASE WHEN {holds} THEN {(int)trace} ELSE 0 END";
+        return "SELECT " + string.Join(" + ",
+            When(StartTrace.Level, Setting(LearnerSettings.CurrentLevel)),
+            When(StartTrace.Skill, "EXISTS (SELECT 1 FROM \"SkillProfile\" WHERE \"UserProfileId\" = @owner)"),
+            When(StartTrace.Starter, Resource("LIKE")),
+            When(StartTrace.More, string.Join(" OR ", Tables.Select(table => $"EXISTS (SELECT 1 FROM \"{table.Table}\" WHERE \"{table.Owner}\" = @owner)")
+                .Append(Resource("NOT LIKE"))
+                .Append(Setting(LearnerSettings.GoalLevel, LearnerSettings.SessionMinutes, LearnerSettings.DisplayLanguage))
+                .Append("EXISTS (SELECT 1 FROM \"VocabularyWord\" w WHERE w.\"UserProfileId\" = @owner AND NOT EXISTS (SELECT 1 FROM "
+                    + "\"ResourceVocabularyMapping\" m JOIN \"LearningResource\" r ON r.\"Id\" = m.\"ResourceId\" "
+                    + $"WHERE m.\"VocabularyWordId\" = w.\"Id\" AND {starter}))")))) + " AS \"Value\"";
+    }
 
     /// <summary>Whether the profile is no longer as registering made it. Its name and time zone are not chosen in the app alone.</summary>
     public static bool Edited(UserProfile profile)

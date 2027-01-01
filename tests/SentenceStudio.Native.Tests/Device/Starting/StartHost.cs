@@ -166,14 +166,20 @@ internal sealed class StartHost : IStartConfirmation, IStarterWordWriter, IDispo
         /// <summary>The app is closed right after the commit: what would follow does not run.</summary>
         public bool ClosesAfterSaving { get; set; }
 
+        /// <summary>Nothing can be read any more once something was saved.</summary>
+        public bool LooksFailAfterSaving { get; set; }
+
+        private bool _saved;
+
         public Task<StartAccount?> LookAsync(string owner, IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
-            store.LookAsync(owner, ids, cancellationToken);
+            _saved && LooksFailAfterSaving ? throw new IOException("away") : store.LookAsync(owner, ids, cancellationToken);
 
         public async Task SaveAsync(StartSave save, CancellationToken cancellationToken = default)
         {
             if (Fails)
                 throw new IOException("disk");
             await store.SaveAsync(save, cancellationToken);
+            _saved = true;
             if (ClosesAfterSaving)
                 throw new IOException("closed");
         }
