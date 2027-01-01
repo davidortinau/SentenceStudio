@@ -27,24 +27,19 @@ internal sealed partial class AndroidSliceShell
     private bool CanChooseSelfStudy =>
         !_preview && HasDashboardOwner(Auth.UserId) && Dashboard.ChooseOwn is not null;
 
-    private void AddStudyBoard(Column viewport, AndroidVisualPalette palette)
+    /// <param name="top">What stands over the board on the page; the header joins it.</param>
+    private void AddStudyBoard(Column viewport, Column top, AndroidVisualPalette palette)
     {
-        viewport.Add(StudyHeader(palette));
-        var focus = StudyFocusColumn(palette);
+        top.Add(StudyHeader(palette));
+        viewport.Add(top);
         if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale))
         {
             // The focus column and the Activities card start at the same top edge.
-            var column = new Column(Arrangement.SpacedBy(12))
-            {
-                Modifier.Width((int)NativeAdaptiveLayout.StudyFocusColumnWidth).TestTag(StudyPrefix + ".focus"),
-            };
-            foreach (var part in focus)
-                column.Add(part);
             viewport.Add(new Row(Arrangement.SpacedBy(16), Alignment.Vertical.Top)
             {
                 Modifier.FillMaxWidth().TestTag(StudyPrefix + ".columns"),
-                column,
-                StudyActivitiesCard(palette, Modifier.Weight(1f)),
+                StudyFocusWithMountain(NativeAdaptiveLayout.StudyFocusColumnWidth, besideActivities: true, palette),
+                StudyActivitiesCard(palette, StudyMeasured(Modifier.Weight(1f), "activities")),
             });
             return;
         }
@@ -52,7 +47,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
         };
-        foreach (var part in focus)
+        foreach (var part in StudyFocusColumn(palette))
             stacked.Add(part);
         viewport.Add(stacked);
         viewport.Add(StudyActivitiesCard(palette, Modifier.FillMaxWidth()));
@@ -64,9 +59,9 @@ internal sealed partial class AndroidSliceShell
     /// other, each scrolling on its own; beside each other held as a book, one above the other
     /// on a tabletop. The app bar heads the first half (iOS: the title is in the first half), so
     /// the halves start at the content's top. <paramref name="first"/> is the page's scrolled
-    /// column (its notices are already in it); null when the board stays whole.
+    /// column and <paramref name="top"/> its notices; null when the board stays whole.
     /// </summary>
-    private ComposableNode? StudyHalves(ComposableNode appBar, Column first, AndroidVisualPalette palette)
+    private ComposableNode? StudyHalves(ComposableNode appBar, Column first, Column top, AndroidVisualPalette palette)
     {
         if (!NativeAdaptiveLayout.StudyInHalves(WindowPosture, Dashboard.IsNewUser && !_preview)
             || ContentFoldSplit() is not { } split)
@@ -75,14 +70,20 @@ internal sealed partial class AndroidSliceShell
         var box = ContentBoxDp;
         var firstWidth = book ? split.FirstDp : box.Width;
         var secondWidth = book ? box.Width - split.FirstDp - split.GapDp : box.Width;
-        first.Add(StudyHeader(palette, firstWidth));
-        var focus = new Column(Arrangement.SpacedBy(12))
+        top.Add(StudyHeader(palette, firstWidth, cardsBelow: !book));
+        first.Add(top);
+        if (book)
+            first.Add(StudyFocusWithMountain(Math.Floor(firstWidth - 2 * AndroidVisualTheme.PagePadding), besideActivities: false, palette));
+        else
         {
-            Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
-        };
-        foreach (var part in StudyFocusColumn(palette))
-            focus.Add(part);
-        first.Add(focus);
+            var focus = new Column(Arrangement.SpacedBy(12))
+            {
+                Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
+            };
+            foreach (var part in StudyFocusColumn(palette))
+                focus.Add(part);
+            first.Add(focus);
+        }
         var firstHalf = new Column
         {
             (book ? Modifier.Width((int)Math.Round(split.FirstDp)).FillMaxHeight()
@@ -130,23 +131,24 @@ internal sealed partial class AndroidSliceShell
     /// beside the language where the row is wide enough at the current text size, under it
     /// where narrower, so its words keep a line.
     /// </summary>
-    private ComposableNode StudyHeader(AndroidVisualPalette palette, double? width = null)
+    /// <param name="cardsBelow">The cards are stacked under it, so today's mountain is beside its text and not under them.</param>
+    private ComposableNode StudyHeader(AndroidVisualPalette palette, double? width = null, bool? cardsBelow = null)
     {
         var state = Dashboard;
         var left = new Column(Arrangement.SpacedBy(2))
         {
-            StudyLanguageHeading(palette, 28),
+            new Box { StudyMeasured(Modifier.Companion, "language"), StudyLanguageHeading(palette, 28) },
         };
         if (state.VocabSummary is { } vocab)
             left.Add(StudyWordCounts(StudySummaryText.From(vocab, Localize), palette));
         var pill = StudyTodayPill(state, palette);
         if (NativeAdaptiveLayout.StudyHeaderStacked(width ?? WindowWidthDp, WindowFontScale))
         {
-            left.Modifier = Modifier.FillMaxWidth();
             var column = new Column(Arrangement.SpacedBy(8))
             {
                 Modifier.FillMaxWidth().TestTag(StudyPrefix + ".header"),
-                left,
+                cardsBelow ?? !NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale)
+                    ? StudyHeaderWithMountain(left, (width ?? WindowWidthDp) - 2 * AndroidVisualTheme.PagePadding, palette) : left,
             };
             if (pill is not null)
                 column.Add(pill);
@@ -177,12 +179,13 @@ internal sealed partial class AndroidSliceShell
         var lines = new Column(Arrangement.SpacedBy(2))
         {
             Modifier.TestTag(key).Semantics(semantics => semantics.ContentDescription(summary.Spoken)),
-            new FlowRow { Count(".met", summary.Met, known: false), Count(".known", summary.Known, known: true) },
+            new FlowRow { StudyMeasured(Modifier.Companion, "counts"), Count(".met", summary.Met, known: false), Count(".known", summary.Known, known: true) },
         };
+        _studyAccuracyShown = summary.Accuracy is not null;
         if (summary.Accuracy is { } accuracy)
             lines.Add(new Box
             {
-                Modifier.TestTag(key + ".accuracy").ClearAndSetSemantics(_ => { }),
+                StudyMeasured(Modifier.TestTag(key + ".accuracy").ClearAndSetSemantics(_ => { }), "accuracy"),
                 StudyCaption(accuracy, palette, key + ".accuracy.text"),
             });
         return lines;

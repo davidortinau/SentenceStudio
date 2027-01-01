@@ -29,6 +29,9 @@ internal class StudyMountain(IServiceScopeFactory scopes, DeviceUserScopeProvide
     /// <summary>There are words to show, where there is room.</summary>
     internal bool HasWords => _words is { Words.Count: > 0 };
 
+    /// <summary>All of today's words, shown or not: a tap lights them in the Library (<see cref="MountainBrowser.LightWords"/>).</summary>
+    internal IEnumerable<string> WordIds => _words?.Words.Select(word => word.Id) ?? [];
+
     /// <summary>The words of the focus in use: none while the plan loads, when it failed or is missing, and for a new learner.</summary>
     internal static TodaysSet SetOf(NativeDashboardState state)
     {

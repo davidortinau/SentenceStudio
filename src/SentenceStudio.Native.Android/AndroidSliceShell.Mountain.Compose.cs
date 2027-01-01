@@ -126,7 +126,9 @@ internal sealed partial class AndroidSliceShell
         var foot = Math.Max(MountainCardRoom * scale, sourceRows * 56 * scale + 52 * scale);
         var height = Math.Floor(Math.Clamp(paneHeight - 104 - foot - (corner ? 0 : 60 * scale),
             Math.Min(260, width * 0.9), width * 0.9));
-        var picture = MountainPicture(browser, mountain, scroll, width, height, palette);
+        var player = browser.IsOverTime ? browser.Player : null;
+        var picture = player is null ? MountainPicture(browser, mountain, scroll, width, height, palette)
+            : OverTimePicture(player, width, height, palette);
         var column = new Column(Arrangement.SpacedBy(12))
         {
             Modifier.FillMaxSize().VerticalScroll(scroll).Padding(AndroidVisualTheme.PagePadding),
@@ -134,16 +136,22 @@ internal sealed partial class AndroidSliceShell
                 [
                     ("source", MountainWordsText.BySource),
                     ("practice", MountainWordsText.ByPractice),
-                ], browser.View == MountainView.BySource ? "source" : "practice",
-                value => UseMountain(own => own.Show(value == "source" ? MountainView.BySource : MountainView.ByPractice)), true),
+                    ("time", MountainWordsText.OverTime),
+                ], browser.IsOverTime ? "time" : browser.View == MountainView.BySource ? "source" : "practice", ShowMountainView, true),
         };
+        // Over time its own counts stand over today's, which keep their room: the picture stays where it is.
         if (!corner)
-            column.Add(MountainCounts(mountain, palette, large: false));
+            column.Add(player is null ? MountainCounts(mountain, palette, large: false) : new Box
+            {
+                Modifier.FillMaxWidth(),
+                new Box { Modifier.Alpha(0), MountainCounts(mountain.Met, mountain.Known, null, palette, large: false, tag: MountainKey + ".room") },
+                OverTimeCounts(player, width, palette, large: false),
+            });
         column.Add(new Box
         {
             Modifier.Size(new Dp((float)width), new Dp((float)height)),
             picture,
-            corner ? MountainCounts(mountain, palette, large: true) : null,
+            !corner ? null : player is null ? MountainCounts(mountain, palette, large: true) : OverTimeCounts(player, width, palette, large: true),
         });
         if (browser.NoticeKey is { } error)
             column.Add(StatusAlert(Localize(error), palette, error: true, automationId: MountainKey + ".error"));
@@ -154,6 +162,10 @@ internal sealed partial class AndroidSliceShell
             new Composed(composer =>
             {
                 _ = _mountainPicks.Value;
+                if (player is not null)
+                    return OverTimeControls(player, scroll, width, palette);
+                if (OverTimeInstead(browser, palette) is { } instead)
+                    return instead;
                 return browser.PickedWord is { } word ? MountainWordCard(word, width, palette)
                     : browser.View == MountainView.BySource ? MountainSources(browser, mountain, width, palette)
                     : MountainByPractice(browser, mountain, width, palette);
@@ -163,16 +175,23 @@ internal sealed partial class AndroidSliceShell
     }
 
     // "1,284", "words met" and "376 known": one sentence to TalkBack, which the picture already says.
-    private ComposableNode MountainCounts(Mountain mountain, AndroidVisualPalette palette, bool large)
+    private ComposableNode MountainCounts(Mountain mountain, AndroidVisualPalette palette, bool large) =>
+        MountainCounts(mountain.Met, mountain.Known, null, palette, large, MountainKey);
+
+    private ComposableNode MountainCounts(int words, int knownWords, string? month, AndroidVisualPalette palette, bool large, string tag)
     {
-        var (count, label) = MountainWordsText.Met(mountain.Met);
-        var number = Heading(count, palette, large ? 36 : 28, Modifier.TestTag(MountainKey + ".met"));
+        var (count, label) = MountainWordsText.Met(words);
+        var number = Heading(count, palette, large ? 36 : 28, Modifier.TestTag(tag + ".met"));
         number.LineHeight = new Sp(large ? 42 : 34);
-        var met = StudyStrong(label, palette, MountainKey + ".met.label");
-        var known = StudyCaption(MountainWordsText.Known(mountain.Known), palette, MountainKey + ".known");
-        var hidden = Modifier.TestTag(MountainKey + ".counts").ClearAndSetSemantics(_ => { });
+        var met = StudyStrong(label, palette, tag + ".met.label");
+        var known = StudyCaption(MountainWordsText.Known(knownWords), palette, tag + ".known");
+        var hidden = Modifier.TestTag(tag + ".counts").ClearAndSetSemantics(_ => { });
         if (large)
-            return new Column { hidden, number, met, known };
+            return new Column
+            {
+                hidden, number, met, known,
+                month is null ? null : StudyStrong(month, palette, tag + ".month", palette.PrimaryText),
+            };
         var flow = new FlowRow { hidden };
         foreach (var part in new[] { number, met, known })
             flow.Add(new Box { Modifier.Padding(end: 12).Align(Alignment.Vertical.CenterVertically), part });
@@ -249,6 +268,13 @@ internal sealed partial class AndroidSliceShell
                 row.Add(at < mountain.Sources.Count ? MountainSourceButton(browser, mountain.Sources[at], palette) : new Box { Modifier.Weight(1f) });
             part.Add(row);
         }
+        if (browser.Choice == MountainChoice.Words)
+        {
+            part.Add(MountainLit(MountainWordsText.TodayLit(mountain, browser.Light), width, palette,
+                MountainTextButton(MountainWordsText.ShowAll, MountainKey + ".show-all", () => UseMountain(own => own.ShowAll())),
+                MountainTextButton(MountainWordsText.SeeList, MountainKey + ".see-list", OpenMountainList)));
+            return part;
+        }
         if (browser.Choice != MountainChoice.Source || mountain.Sources.FirstOrDefault(source => source.Source == browser.Source) is not { } chosen)
         {
             part.Add(new FlowRow
@@ -260,21 +286,23 @@ internal sealed partial class AndroidSliceShell
             });
             return part;
         }
-        var counts = StudyCaption(MountainWordsText.Spoken(chosen), palette, MountainKey + ".lit");
-        var actions = new Row(Arrangement.SpacedBy(0))
-        {
+        part.Add(MountainLit(MountainWordsText.Spoken(chosen), width, palette,
             chosen.Source is null ? MountainTextButton(MountainWordsText.Sort, MountainKey + ".sort", OpenSorting) : null,
-            MountainTextButton(MountainWordsText.SeeList, MountainKey + ".see-list", OpenMountainList),
-        };
-        if (width < 440 * scale)
-        {
-            part.Add(counts);
-            part.Add(actions);
-            return part;
-        }
-        counts.Modifier = Modifier.Weight(1f).TestTag(MountainKey + ".lit");
-        part.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), counts, actions });
+            MountainTextButton(MountainWordsText.SeeList, MountainKey + ".see-list", OpenMountainList)));
         return part;
+    }
+
+    /// <summary>What is lit, in words, and what can be done with it: in one row, or two where the text is large.</summary>
+    private ComposableNode MountainLit(string said, double width, AndroidVisualPalette palette, params ComposableNode?[] buttons)
+    {
+        var counts = StudyCaption(said, palette, MountainKey + ".lit");
+        var actions = new Row(Arrangement.SpacedBy(0));
+        foreach (var button in buttons)
+            actions.Add(button);
+        if (width < 440 * Math.Max(1, WindowFontScale))
+            return new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth(), counts, actions };
+        counts.Modifier = Modifier.Weight(1f).TestTag(MountainKey + ".lit");
+        return new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), counts, actions };
     }
 
     private ComposableNode MountainLegend(string name, bool known, AndroidVisualPalette palette) =>
