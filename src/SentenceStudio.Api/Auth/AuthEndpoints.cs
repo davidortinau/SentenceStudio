@@ -546,7 +546,18 @@ public static class AuthEndpoints
             return DeletionStopped(dataWasRemoved);
         }
 
-        var result = await userManager.DeleteAsync(user);
+        IdentityResult result;
+        try
+        {
+            result = await userManager.DeleteAsync(user);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        {
+            // The store can throw instead of returning a failed result, after the rows above are gone.
+            logger.LogError(ex, "Account deletion stopped: the login store failed. DataWasRemoved={DataWasRemoved}",
+                dataWasRemoved);
+            return DeletionStopped(dataWasRemoved);
+        }
         if (!result.Succeeded)
         {
             logger.LogError("Account deletion stopped: the login could not be deleted. Errors={ErrorCodes} " +

@@ -87,7 +87,7 @@ public sealed class ServerAuthLoggingPrivacyTests : IAsyncLifetime
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Jwt:SigningKey"] = "server-auth-logging-privacy-test-signing-key",
+                ["Jwt:SigningKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             })
             .Build());
         services.AddSingleton<System.Net.Http.IHttpClientFactory>(_api);

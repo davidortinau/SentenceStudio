@@ -26,8 +26,8 @@ public sealed class RemovedWebAccountDeletionRouteTests : IAsyncLifetime
     [WebAppPostgresFact]
     public async Task TheOldAddress_SignedOutOrSignedIn_LeavesEveryProfileAndAccount()
     {
-        var learner = await _factory.SeedLearnerAsync("removed-route-owner@sentencestudio.test", Password);
-        var other = await _factory.SeedLearnerAsync("removed-route-other@sentencestudio.test", Password);
+        var learner = await _factory.SeedLearnerAsync("removed-route-owner@test.local", Password);
+        var other = await _factory.SeedLearnerAsync("removed-route-other@test.local", Password);
 
         var anonymous = _factory.CreateBrowserClient();
         await anonymous.GetAsync($"/account-action/DeleteAccount?profileId={Uri.EscapeDataString(other.UserProfileId)}");

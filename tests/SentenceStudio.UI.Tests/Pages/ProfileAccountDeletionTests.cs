@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Contracts.Auth;
 using SentenceStudio.Services;
+using SentenceStudio.Shared.Models;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.UI.Tests.Activities;
 using SentenceStudio.WebUI.Services;
@@ -79,12 +80,78 @@ public sealed class ProfileAccountDeletionTests
         auth.Deletes.Should().Be(1);
     }
 
-    private static async Task<ActivityPageFixture> CreateAsync(IAuthService auth) =>
+    [Fact]
+    public async Task ADeletion_EvictsTheDepartingProfile_AfterSignOutClearedTheActiveId()
+    {
+        ActivityPageFixture? fixture = null;
+        var auth = new RecordingAuth(() =>
+        {
+            // What IdentityAuthService.SignOutAsync does before it answers: the active id goes.
+            fixture!.Preferences.ActiveId = string.Empty;
+            return Task.FromResult(new AuthAccountDeletionResult(true));
+        });
+        fixture = await CreateAsync(auth);
+        await using var disposing = fixture;
+        var state = fixture.Services.GetRequiredService<IAppState>();
+        state.CurrentUserProfile = new UserProfile { Id = ActivityPageFixture.OwnerA, Name = "Departing" };
+        var (id, _) = await fixture.Renderer.RenderAsync<ProfilePage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-account");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-confirm");
+
+        fixture.Preferences.ActiveId = ActivityPageFixture.OwnerA;
+        state.CurrentUserProfile.Should().BeNull("the deleted account's cached profile must not outlive it");
+        fixture.Navigation.Visited.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ARefusal_KeepsTheCachedProfile()
+    {
+        var auth = new RecordingAuth(() => Task.FromResult(new AuthAccountDeletionResult(false, AccountDeletionProblem.NothingRemoved)));
+        await using var fixture = await CreateAsync(auth);
+        var state = fixture.Services.GetRequiredService<IAppState>();
+        state.CurrentUserProfile = new UserProfile { Id = ActivityPageFixture.OwnerA, Name = "Staying" };
+        var (id, _) = await fixture.Renderer.RenderAsync<ProfilePage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-account");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-confirm");
+
+        state.CurrentUserProfile.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AFailedCleanup_DoesNotKeepThePageFromSigningOut()
+    {
+        var auth = new RecordingAuth(() => Task.FromResult(new AuthAccountDeletionResult(true)));
+        await using var fixture = await CreateAsync(auth, new ThrowingAppState());
+        var (id, _) = await fixture.Renderer.RenderAsync<ProfilePage>();
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-account");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "profile-delete-confirm");
+
+        fixture.Navigation.Visited.Should().ContainSingle().Which.Should().Be("/account-action/SignOut");
+    }
+
+    private sealed class ThrowingAppState : IAppState
+    {
+        public UserProfile CurrentUserProfile
+        {
+            get => null!;
+            set => throw new InvalidOperationException("cache unavailable");
+        }
+
+        public void Evict(string profileId) => throw new InvalidOperationException("cache unavailable");
+    }
+
+    private static async Task<ActivityPageFixture> CreateAsync(IAuthService auth, IAppState? appState = null) =>
         await ActivityPageFixture.CreateAsync(services =>
         {
             ActivityPageFixture.WithLearnerScope(services);
             services.AddSingleton(DispatchProxy.Create<IProgressService, DashboardStarterCreationTests.RecordingProgress>());
-            services.AddSingleton<IAppState, AppState>();
+            if (appState is null)
+                services.AddSingleton<IAppState, AppState>();
+            else
+                services.AddSingleton(appState);
             services.AddSingleton<ISearchQueryParser, SearchQueryParser>();
             services.AddSingleton(auth);
         });

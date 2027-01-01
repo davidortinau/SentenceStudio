@@ -25,7 +25,7 @@ namespace SentenceStudio.UI.Tests.Auth;
 /// </summary>
 public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
 {
-    private const string Email = "account-deletion@sentencestudio.test";
+    private const string Email = "account-deletion@test.local";
     private const string Password = "SquadTest!2026";
 
     private SqliteConnection _connection = null!;
@@ -51,7 +51,7 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Jwt:SigningKey"] = "server-auth-account-deletion-test-signing-key-32",
+                ["Jwt:SigningKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             })
             .Build());
         services.AddSingleton<IHttpClientFactory>(_api);

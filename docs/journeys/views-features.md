@@ -409,9 +409,9 @@ Native must define the real behaviour before parity is claimed.
 
 ### 10.4 Delete account
 
-UI: Profile -> Danger zone -> confirm modal -> `ConfirmDelete` (`Profile.razor:402-423`): reads `active_profile_id`, sets `AppState.CurrentUserProfile = null`, shows "account deleted" toast, then navigates (full load) to `/account-action/DeleteAccount?profileId=...`.
-- Web: that endpoint deletes the `UserProfile` row and the Identity user and redirects `/auth` (`AccountEndpoints.cs:268-`). It does not go through the API's `DELETE /api/auth/account`, which additionally erases coach data and feedback records and fails closed (`AuthEndpoints.cs:423-531`).
-- MAUI heads: `/account-action/DeleteAccount` is a WebApp server route, not a Blazor route. Navigating to it inside BlazorWebView will not reach the server (no such route in `UI`), so the account is not deleted although the toast says so (code inspection; runtime behaviour unconfirmed). `IAuthService.DeleteAccountAsync()` (`IdentityAuthService.cs:382-415`, calls `DELETE /api/auth/account` then signs out) exists but nothing in `UI` calls it.
+UI: Profile -> Danger zone -> confirm modal -> `ConfirmDelete` (`Profile.razor`): asks `IAuthService.DeleteAccountWithOutcomeAsync()` once, which sends the API's `DELETE /api/auth/account` for the signed-in account (it erases coach data and feedback records first and fails closed, `AuthEndpoints.cs`). While it runs, Cancel and close do nothing. A refusal keeps the person signed in and the dialog open with the reason (`Profile_DeletionPartlyRemoved`, `Profile_DeletionNothingRemoved`, or `Profile_DeletionUnconfirmed` when there was no readable answer). On success the page clears the cached profile and progress cache and signs out (web: `/account-action/SignOut`; MAUI: `/auth/login`).
+- Web: `ServerAuthService.DeleteAccountWithOutcomeAsync` calls the API with a token for the signed-in account; the old `/account-action/DeleteAccount` route (issue 925) is removed.
+- MAUI heads: `IdentityAuthService.DeleteAccountWithOutcomeAsync` calls the same endpoint and signs out.
 This is a critical journey to define explicitly for native (App Store policy requires in-app account deletion).
 
 ### 10.5 Target-language setup and multi-language

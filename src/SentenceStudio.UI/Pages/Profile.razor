@@ -309,6 +309,9 @@ else
         isDeleting = true;
         deleteError = null;
         SentenceStudio.Services.AuthAccountDeletionResult outcome;
+        // Read before the call: a successful deletion signs out, which clears the active profile id
+        // that says whose cached profile this is.
+        var departingProfileId = ReadActiveProfileId();
         try
         {
             // The API deletes only the signed-in account (DELETE /api/auth/account), once.
@@ -329,19 +332,27 @@ else
         }
 
         Toast.ShowSuccess(Localize["Profile_AccountDeleted"]);
-        await ClearLocalStateAsync();
+        await ClearLocalStateAsync(departingProfileId);
         var isWeb = SentenceStudio.WebUI.Services.BlazorHostKind.IsWebHost(NavManager.BaseUri);
         NavManager.NavigateTo(isWeb ? "/account-action/SignOut" : "/auth/login", forceLoad: isWeb);
     }
 
     // What NavMenu.Logout clears. The account is gone already, so a failure here is logged and
     // does not keep the page from signing out.
-    private async Task ClearLocalStateAsync()
+    private async Task ClearLocalStateAsync(string departingProfileId)
     {
         try
         {
             CacheService.InvalidateAll();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Account deleted; clearing the progress cache failed");
+        }
+        try
+        {
             AppState.CurrentUserProfile = null;
+            AppState.Evict(departingProfileId);
         }
         catch (Exception ex)
         {
@@ -364,6 +375,19 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Account deleted; clearing the sign-in preferences failed");
+        }
+    }
+
+    private string ReadActiveProfileId()
+    {
+        try
+        {
+            return Preferences.Get("active_profile_id", string.Empty);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not read the active profile before deleting the account");
+            return string.Empty;
         }
     }
 
