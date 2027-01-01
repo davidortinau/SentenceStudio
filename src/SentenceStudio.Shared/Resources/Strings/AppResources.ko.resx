@@ -9867,4 +9867,19 @@
   <data name="Mountain_TimeKeys" xml:space="preserve">
     <value>화살표 키로 한 주씩, Home과 End 키로 처음과 마지막으로 가고, 스페이스 키로 재생하거나 멈춰요.</value>
   </data>
+  <data name="Study_WordsInReviewOne" xml:space="preserve">
+    <value>오늘 복습할 단어 1개</value>
+  </data>
+  <data name="Study_NewWords" xml:space="preserve">
+    <value>오늘의 새 단어 {0}개</value>
+  </data>
+  <data name="Study_NewWordsOne" xml:space="preserve">
+    <value>오늘의 새 단어 1개</value>
+  </data>
+  <data name="Study_NewAndReviewWords" xml:space="preserve">
+    <value>오늘의 새 단어 {0}개, 복습할 단어 {1}개</value>
+  </data>
+  <data name="Study_NewAndReviewWordsOne" xml:space="preserve">
+    <value>오늘의 새 단어 {0}개, 복습할 단어 {1}개</value>
+  </data>
 </root>

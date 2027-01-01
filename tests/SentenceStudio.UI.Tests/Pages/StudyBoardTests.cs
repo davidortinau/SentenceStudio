@@ -333,6 +333,7 @@ public sealed class StudyBoardTests
         text.Should().Contain(string.Format(Text["Study_SummarySpoken"], "2", "0") + ", " + string.Format(Text["Study_Accuracy"], 50),
             "the whole line is one sentence for a screen reader");
         text.Should().Contain(string.Format(Text["Study_PreviewCounts"], 3, 4));
+        text.Should().Contain("3 new words and 4 in review today", "the Guided card counts as the pill does");
         text.Should().Contain(string.Format(Text["Dashboard_DayStreak"], 5));
         foreach (var removed in new[] { "Dashboard_TodaysInsight", "Dashboard_StrugglingWith", "Dashboard_FocusAreas",
                      "Dashboard_TotalWordsLabel", "Dashboard_WeeklyAccuracyLabel", "Dashboard_TodaysPlan", "Dashboard_ChooseMyOwn", "Dashboard_TodaysProgress" })

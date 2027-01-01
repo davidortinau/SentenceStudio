@@ -17,7 +17,8 @@
     var card = picked is null ? null : text.Card(picked, DateContext.UserLocalDate, utc => DateContext.ToUserLocal(utc).ToDateTime(TimeOnly.MinValue));
 }
 <section class="mountain" data-testid="mountain" aria-label="@text.Title">
-    @if (Board.BySource is { } counted)
+    @* Beside the Library's list the card is the list page's, and seen there it does not come again here. *@
+    @if (Page == ReturnTo.Mountain && !Board.IsIntroductionSeen && Board.BySource is { } counted)
     {
         <TabIntro Tab="SentenceStudio.Services.Starting.IntroducedTab.Library" Words="counted" />
     }

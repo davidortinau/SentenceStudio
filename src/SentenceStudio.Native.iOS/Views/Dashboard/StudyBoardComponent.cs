@@ -591,16 +591,15 @@ internal static class StudyBoardComponent
                             ? Format("Study_ResourcesCombined", content.ResourceTitles.Length) : Text("Study_Resource"),
                         [.. resource]));
                 var stats = Combined(state, content.ResourceIds);
-                var due = state.Cards.FirstOrDefault(card => card.Activity == SentenceStudio.Services.Progress.PlanActivityType.VocabularyReview)?.VocabDueCount
-                    ?? state.Narrative?.VocabInsight?.ReviewCount;
+                var due = state.Cards.FirstOrDefault(card => card.Activity == SentenceStudio.Services.Progress.PlanActivityType.VocabularyReview)?.VocabDueCount;
                 if (stats is not null)
                     children.Add(AppStyle.Bar(key + ".mastery", stats.Known, Math.Max(1, stats.Words), 6,
                         completion: true, Format("Study_ResourceStats", stats.MasteryPercent, stats.Words)));
                 var measures = new List<string>();
                 if (stats is not null)
                     measures.Add(Format("Study_ResourceStats", stats.MasteryPercent, stats.Words));
-                if (due is > 0)
-                    measures.Add(Format("Study_WordsInReview", due.Value));
+                if (StudyBoardRules.GuidedWords(Text, state.Narrative?.VocabInsight?.NewCount, state.Narrative?.VocabInsight?.ReviewCount, due) is { } words)
+                    measures.Add(words);
                 if (measures.Count > 0)
                     children.Add(style.Text(key + ".mastery.text", string.Join(" · ", measures), TextRole.Small, AppTextTone.Secondary));
                 if (SkillTitle(state, content.SkillId) is { } skill)

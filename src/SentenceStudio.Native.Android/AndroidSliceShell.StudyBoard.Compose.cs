@@ -512,8 +512,7 @@ internal sealed partial class AndroidSliceShell
                             : Localize("Study_Resource"), palette, [.. values]));
                 }
                 var stats = CombinedStats(state, content.ResourceIds);
-                var due = state.Cards.FirstOrDefault(card => card.Activity == PlanActivityType.VocabularyReview)?.VocabDueCount
-                    ?? state.Narrative?.VocabInsight?.ReviewCount;
+                var due = state.Cards.FirstOrDefault(card => card.Activity == PlanActivityType.VocabularyReview)?.VocabDueCount;
                 if (stats is not null)
                     children.Add(new Box
                     {
@@ -523,8 +522,8 @@ internal sealed partial class AndroidSliceShell
                 var measures = new List<string>();
                 if (stats is not null)
                     measures.Add(StudyFormat("Study_ResourceStats", stats.MasteryPercent, stats.Words));
-                if (due is > 0)
-                    measures.Add(StudyFormat("Study_WordsInReview", due.Value));
+                if (StudyBoardRules.GuidedWords(Localize, state.Narrative?.VocabInsight?.NewCount, state.Narrative?.VocabInsight?.ReviewCount, due) is { } words)
+                    measures.Add(words);
                 if (measures.Count > 0)
                     children.Add(StudyCaption(string.Join(" · ", measures), palette, key + ".mastery.text"));
                 if (StudySkillTitle(state, content.SkillId) is { } skill)

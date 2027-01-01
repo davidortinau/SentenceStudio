@@ -33,7 +33,14 @@ public sealed class MountainBoard(
     private (IReadOnlyCollection<string> Words, IReadOnlyCollection<string> Practiced) _today = ([], []);
     private bool _isTodayAsked;
 
+    private string? _introducedTo;
+
     public event Action? Changed;
+
+    /// <summary>The Library's list has shown its introduction on this visit, so the mountain's page does not repeat it.</summary>
+    public bool IsIntroductionSeen => _introducedTo is not null && _introducedTo == Owner;
+
+    public void SeeIntroduction() => _introducedTo = Owner;
 
     public MountainView View { get; private set; }
 

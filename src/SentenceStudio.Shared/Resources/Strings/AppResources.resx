@@ -10317,4 +10317,19 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_TimeKeys" xml:space="preserve">
     <value>The arrow keys go by week, Home and End to the first and the last. Space plays and pauses.</value>
   </data>
+  <data name="Study_WordsInReviewOne" xml:space="preserve">
+    <value>1 word in review today</value>
+  </data>
+  <data name="Study_NewWords" xml:space="preserve">
+    <value>{0} new words today</value>
+  </data>
+  <data name="Study_NewWordsOne" xml:space="preserve">
+    <value>1 new word today</value>
+  </data>
+  <data name="Study_NewAndReviewWords" xml:space="preserve">
+    <value>{0} new words and {1} in review today</value>
+  </data>
+  <data name="Study_NewAndReviewWordsOne" xml:space="preserve">
+    <value>{0} new word and {1} in review today</value>
+  </data>
 </root>

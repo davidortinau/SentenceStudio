@@ -905,5 +905,6 @@ onboarding. Name, minutes and level are not asked any more; Profile and Settings
 - With Reduce Motion no dot falls.
 
 The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on Study under Self study, on Settings at the top, in Sam's panel above the
-conversation, in the Library above the three views of "Your mountain". On Study the card comes first: today's mountain takes only the room the
+conversation, in the Library above its list, or above the mountain where that stands beside the list. `/library/mountain`, which Study opens on a phone,
+has it only when the list has not shown it on that visit. On Study the card comes first: today's mountain takes only the room the
 column has left (`study-mountain.js` measures it with the card in it), so it appears once the card is gone, unless both fit.
