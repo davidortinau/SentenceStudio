@@ -192,10 +192,10 @@
 
     private Task SortAsync(Row row, string? kind) => SaveAsync(async owner =>
     {
-        // The whole resource is saved, so the whole of it is read first.
+        // Read first: a save writes what differs from what was read, here the source alone.
         if (await Resources.GetResourceAsync(row.Id, owner) is not { } resource)
             return false;
-        (resource.SourceKind, resource.SourceKindChosen, resource.UpdatedAt) = (WordSources.Known(kind), true, DateTime.UtcNow);
+        (resource.SourceKind, resource.UpdatedAt) = (WordSources.Known(kind), DateTime.UtcNow);
         if (!RepositoryMutationOutcome.From(await Resources.SaveResourceAsync(resource, owner)).Succeeded)
             return false;
         row.Kind = WordSources.Known(kind);

@@ -389,8 +389,8 @@ On the Mac that builds it, in a browser without a graphics card and with the ser
 Not as in the plan: the sources have their short names on the buttons, and the full one for a screen reader and when lit.
 ## Milestone 5: shared
 
-Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest, and the room rules in
-`src/SentenceStudio.Native/NativeAdaptiveLayout.cs`.
+Today's mountain on Study, without a screen: `TodaysMountain.cs` and the room rules in `StudyMountainRoom.cs` beside the rest, which
+`NativeAdaptiveLayout` hands to the native apps.
 
 ### How a client uses it
 

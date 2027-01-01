@@ -38,7 +38,7 @@ public sealed class MountainOverTimeTests
             }
             var source = Sources[at % 5] is "unsorted" ? null : Sources[at % 5];
             words.Add(new(new($"w{at:000}", $"말{at}", $"word {at}", source, isKnown, met, null, at % 2), at % 25 == 7 ? null : met,
-                at % 9 == 0 ? met.AddDays(9) : null, null, [.. changes.Where(change => change.At < Now)]));
+                at % 9 == 0 ? met.AddDays(9) : null, null, VerificationStatus.None, [.. changes.Where(change => change.At < Now)]));
         }
         return MountainTimeline.From(new(words, Now.AddDays(-300)), TimeZoneInfo.Utc, Now)!;
     }
@@ -300,7 +300,7 @@ public sealed class MountainOverTimeTests
         {
             await Task.Yield();
             return Failing ? throw new InvalidOperationException("no database")
-                : new([.. _words.Select(word => new MountainPast(word, word.AddedAt, null, null, []))], null);
+                : new([.. _words.Select(word => new MountainPast(word, word.AddedAt, null, null, VerificationStatus.None, []))], null);
         }
     }
 
