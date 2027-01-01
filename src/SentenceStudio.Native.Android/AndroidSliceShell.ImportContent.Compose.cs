@@ -62,7 +62,7 @@ internal sealed partial class AndroidSliceShell
                 Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             };
             commit.Add(new Text(label));
-            header.Actions = commit;
+            header.Actions = Filled(commit);
         }
         page.Add(header);
         if (MessageBanners(state.Messages, palette, index => $"native.import.content.message.{index}",
@@ -165,7 +165,7 @@ internal sealed partial class AndroidSliceShell
                     Modifier = Modifier.Padding(end: 12).Size(24).TestTag("native.import.content.parsing")
                         .Semantics(semantics => semantics.ContentDescription(Localize("Common_Loading"))),
                 });
-            previewRow.Add(preview);
+            previewRow.Add(Filled(preview));
             return Card(palette, null,
                 ImportHeading(Localize("Import_Step2_Title"), palette),
                 contentType, delimiter, headerRow, previewRow);
@@ -384,7 +384,7 @@ internal sealed partial class AndroidSliceShell
                 $"{id}.duplicate",
                 $"{Localize("Import_PreviewDuplicateBadge")}: {ImportDuplicateReason(row.DuplicateReason)}"));
         if (row.AiTranslated)
-            badges.Add(ImportBadge(Localize("Import_AiTranslated_Badge"), palette.SelectedContainer, palette.Text,
+            badges.Add(ImportBadge(Localize("Import_AiTranslated_Badge"), palette.SelectedContainer, palette.OnSelectedContainer,
                 $"{id}.ai", $"{Localize("Import_AiTranslated_Badge")}: {Localize("Import_AiTranslated_Tooltip")}"));
 
         var targetLabel = Localize("Import_TargetLanguageTerm");
@@ -432,9 +432,9 @@ internal sealed partial class AndroidSliceShell
     {
         var (key, fill, text) = row.Status switch
         {
-            RowStatus.Ok => ("Common_OKButton", palette.Success, Color.FromHex("#FFFFFF")),
+            RowStatus.Ok => ("Common_OKButton", palette.Success, palette.OnSuccess),
             RowStatus.Warning => ("NativeMessage_Warning", palette.Warning, Color.FromHex("#000000")),
-            _ => ("Common_Error", palette.Danger, Color.FromHex("#FFFFFF")),
+            _ => ("Common_Error", palette.Danger, palette.OnDangerBadge),
         };
         var label = Localize(key);
         // Source shows the row's error as the badge's title (a hover tooltip): TalkBack reads it here.
@@ -566,7 +566,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier.FillMaxWidth(),
                 ImportStat(result.CreatedCount, Localize("Import_Created"), palette.Success, "created", palette),
-                ImportStat(result.SkippedCount, Localize("Import_Skipped"), palette.Primary, "skipped", palette),
+                ImportStat(result.SkippedCount, Localize("Import_Skipped"), palette.PrimaryText, "skipped", palette),
             },
             new Row(Arrangement.SpacedBy(8))
             {
@@ -666,10 +666,10 @@ internal sealed partial class AndroidSliceShell
         };
         var (statusKey, statusFill, statusText) = item.Status switch
         {
-            ImportItemStatus.Created => ("Import_Created", palette.Success, Color.FromHex("#FFFFFF")),
+            ImportItemStatus.Created => ("Import_Created", palette.Success, palette.OnSuccess),
             ImportItemStatus.Updated => ("Import_Updated", palette.Warning, Color.FromHex("#000000")),
             ImportItemStatus.Skipped => ("Import_Skipped", Color.FromHex("#0DCAF0"), Color.FromHex("#000000")),
-            ImportItemStatus.Failed => ("Import_Failed", palette.Danger, Color.FromHex("#FFFFFF")),
+            ImportItemStatus.Failed => ("Import_Failed", palette.Danger, palette.OnDangerBadge),
             _ => ("Vocabulary_Unknown", palette.SecondaryText, Color.FromHex("#FFFFFF")),
         };
         var reason = ImportServiceText.Message(item.Reason, Localize);
@@ -738,7 +738,7 @@ internal sealed partial class AndroidSliceShell
         var surface = new Surface
         {
             Modifier = (tag is null ? Modifier.FillMaxWidth() : Modifier.FillMaxWidth().TestTag(tag))
-                .Border(1, warning ? palette.Warning : palette.Primary, AndroidVisualTheme.ControlRadius),
+                .Border(1, warning ? palette.Warning : palette.PrimaryText, AndroidVisualTheme.ControlRadius),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Color = palette.Elevated,
             ContentColor = palette.Text,
@@ -862,7 +862,7 @@ internal sealed partial class AndroidSliceShell
                 item.LeadingIcon = new Icon(Icons.Default.Check, null)
                 {
                     Modifier = Modifier.Size(18),
-                    Tint = palette.Primary,
+                    Tint = palette.PrimaryText,
                 };
             menu.Add(item);
         }

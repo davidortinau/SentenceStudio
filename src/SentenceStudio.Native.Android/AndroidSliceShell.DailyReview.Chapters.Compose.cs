@@ -101,7 +101,7 @@ internal sealed partial class AndroidSliceShell
                 }),
         ];
         if (trailing is not null)
-            row.Add(ActivitySized(id + ".add", trailing, ActivityLabelSize, palette.Primary, FontWeight.SemiBold));
+            row.Add(ActivitySized(id + ".add", trailing, ActivityLabelSize, palette.PrimaryText, FontWeight.SemiBold));
         return ActivityChoice(id, row, JoinSaid(", ",
             trailing is null ? word.Target : DailyReviewWords.Format("DailyReview_AddWord", word.Target), word.Meaning, missed), action, palette);
     }

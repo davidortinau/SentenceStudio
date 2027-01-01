@@ -204,8 +204,8 @@ internal sealed partial class AndroidSliceShell
         {
             adding
                 ? (ComposableNode)new CircularProgressIndicator { Modifier = Modifier.Size(18) }
-                : new Icon(Icons.Default.Add, label) { Modifier = Modifier.Size(20), Tint = palette.Primary },
-            new Text(Localize("Lookups_AddToVocabulary")) { Color = palette.Primary },
+                : new Icon(Icons.Default.Add, label) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText },
+            new Text(Localize("Lookups_AddToVocabulary")) { Color = palette.PrimaryText },
         });
         // Destination resources only, as on iOS (a heading row would be a do-nothing action).
         var menu = PopupMenu(expanded: _moreMenu == key, onDismissRequest: CloseMoreMenu);

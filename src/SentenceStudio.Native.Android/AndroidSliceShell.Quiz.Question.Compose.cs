@@ -447,7 +447,7 @@ internal sealed partial class AndroidSliceShell
         List<ComposableNode> rows =
         [
             ActivityTitle(id + ".heading", QuizWords["VocabQuiz_HowWell"], two ? 26 : 22, palette.Text),
-            ActivitySized(id + ".status", QuizWords.Status(facts.Status), 20, facts.Status == LearningStatus.Known ? palette.Success : palette.Primary, FontWeight.SemiBold),
+            ActivitySized(id + ".status", QuizWords.Status(facts.Status), 20, facts.Status == LearningStatus.Known ? palette.Success : palette.PrimaryText, FontWeight.SemiBold),
         ];
         foreach (var fact in QuizWords.Facts(facts, DateTime.UtcNow))
         {

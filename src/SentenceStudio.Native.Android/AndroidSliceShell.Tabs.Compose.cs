@@ -21,7 +21,7 @@ internal sealed partial class AndroidSliceShell
         var enabled = !IsTabNavigationBlocked;
         // Study keeps the Dashboard tab's automation id.
         bar.Add(TabItem(ShellTab.Study, NativeAccess.DashboardTab, Localize("Nav_Study"),
-            Resource.Drawable.ic_school, enabled, palette));
+            Resource.Drawable.ic_mountain, enabled, palette));
         bar.Add(TabItem(ShellTab.Library, "native.tab.library", Localize("Nav_Library"),
             Resource.Drawable.ic_library_books, enabled, palette));
         bar.Add(TabItem(ShellTab.Settings, "native.tab.settings", Localize("Settings_Title"),
@@ -36,7 +36,7 @@ internal sealed partial class AndroidSliceShell
         bool enabled, AndroidVisualPalette palette)
     {
         var selected = _tab == tab;
-        var tint = selected ? palette.Primary : palette.SecondaryText;
+        var tint = selected ? palette.SelectedIcon : palette.SecondaryText;
         var icon = drawable is { } id
             ? new Icon(id, null) { Modifier = Modifier.Size(24), Tint = tint }
             : new Icon(Icons.Default.Settings, null) { Modifier = Modifier.Size(24), Tint = tint };
@@ -193,7 +193,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.ContentDescription(label);
                     semantics.Role(SemanticsRole.Button);
                 }),
-            new Icon(icon, null) { Modifier = Modifier.Size(22), Tint = palette.Primary },
+            new Icon(icon, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText },
             Body(title, palette, modifier: Modifier.Weight(1f)),
         };
         if (count is { } total)
@@ -256,7 +256,7 @@ internal sealed partial class AndroidSliceShell
         tile.Add(new Column(Arrangement.SpacedBy(6), Alignment.Horizontal.CenterHorizontally)
         {
             Modifier.FillMaxWidth().Padding(10),
-            new Icon(item.Icon, null) { Modifier = Modifier.Size(22), Tint = palette.Primary },
+            new Icon(item.Icon, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText },
             caption,
         });
         return tile;
@@ -288,7 +288,7 @@ internal sealed partial class AndroidSliceShell
             Modifier.Weight(1f),
             new Text(name)
             {
-                Color = selected ? palette.Primary : palette.Text,
+                Color = selected ? palette.PrimaryText : palette.Text,
                 FontSize = new Sp(20),
                 FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold,
             },
@@ -312,7 +312,7 @@ internal sealed partial class AndroidSliceShell
         surface.Add(new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
-            new Icon(Icons.Default.AccountCircle, null) { Modifier = Modifier.Size(40), Tint = palette.Primary },
+            new Icon(Icons.Default.AccountCircle, null) { Modifier = Modifier.Size(40), Tint = palette.PrimaryText },
             labels,
             SettingsRowTrailing(selected, palette),
         });

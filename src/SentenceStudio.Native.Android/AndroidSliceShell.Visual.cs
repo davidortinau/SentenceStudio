@@ -12,8 +12,24 @@ internal sealed partial class AndroidSliceShell
         Modifier = modifier,
         Color = palette.Text,
         FontSize = new Sp(size),
-        FontWeight = FontWeight.SemiBold,
+        // The heading face is for large text (iOS ThemeAppearance.TakesHeadingFace).
+        FontFamily = size >= 22 ? palette.HeadingFont : null,
+        FontWeight = size >= 22 && palette.HeadingFont is not null ? FontWeight.ExtraBold : FontWeight.SemiBold,
     };
+
+    // The palette on screen, for the filled buttons made where no palette is at hand.
+    private static AndroidVisualPalette? _shownPalette;
+
+    /// <summary>A filled button in the theme's button colours: Material's primary is the text's.</summary>
+    private static ComposableNode Filled(ComposeButton button) => new Composed(composer =>
+    {
+        if (_shownPalette is { } palette)
+            // All four: the facade draws a colour that is left out as transparent. The disabled ones are
+            // Material's own.
+            button.Colors = composer.ButtonColors(containerColor: palette.Primary, contentColor: palette.OnPrimary,
+                disabledContainerColor: palette.Text.WithOpacity(0.1f), disabledContentColor: palette.SecondaryText.WithOpacity(0.38f));
+        return button;
+    });
 
     private static Text Body(string value, AndroidVisualPalette palette,
         bool secondary = false, Modifier? modifier = null) => new(value)
@@ -84,7 +100,7 @@ internal sealed partial class AndroidSliceShell
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
         };
         button.Add(new Text(label));
-        return button;
+        return Filled(button);
     }
 
     private ComposableNode ScreenHeader(string title, AndroidVisualPalette palette,

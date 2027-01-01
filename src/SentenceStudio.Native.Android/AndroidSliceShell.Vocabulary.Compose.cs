@@ -456,7 +456,7 @@ internal sealed partial class AndroidSliceShell
         var icon = new Icon(Resource.Drawable.ic_filter_list, null)
         {
             Modifier = Modifier.Size(24),
-            Tint = active ? palette.Primary : palette.Text,
+            Tint = active ? palette.PrimaryText : palette.Text,
         };
         if (!wide)
         {
@@ -525,7 +525,7 @@ internal sealed partial class AndroidSliceShell
         badge.Add(new Text(status)
         {
             Modifier = Modifier.Padding(horizontal: 10, vertical: 4),
-            Color = word.IsKnown ? Color.White : palette.Text,
+            Color = word.IsKnown ? palette.OnSuccess : palette.Text,
             FontSize = new Sp(AndroidVisualTheme.CaptionSize),
         });
         var target = Heading(word.TargetTerm, palette, 20,
@@ -938,7 +938,7 @@ internal sealed partial class AndroidSliceShell
         play.Add(new Icon(Icons.Default.PlayArrow, label)
         {
             Modifier = Modifier.Size(26),
-            Tint = state.PlayingAudio ? palette.Primary : palette.Text,
+            Tint = state.PlayingAudio ? palette.PrimaryText : palette.Text,
         });
         var field = new OutlinedTextField(draft.TargetTerm, text =>
         {
@@ -1102,6 +1102,7 @@ internal sealed partial class AndroidSliceShell
         if (state.Marking)
             items.Add(new LinearProgressIndicator
             {
+                TrackColor = palette.Track,
                 Modifier = Modifier.FillMaxWidth().TestTag("native.vocabulary.edit.marking"),
             });
         return Card(palette, "native.vocabulary.edit.progress", items.ToArray());
@@ -1264,7 +1265,7 @@ internal sealed partial class AndroidSliceShell
             add.Add(new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
             {
                 // An icon needs its tint here (no content colour reaches it in this shell).
-                new Icon(Icons.Default.Add, null) { Modifier = Modifier.Size(20), Tint = palette.Primary },
+                new Icon(Icons.Default.Add, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText },
                 new Text(label),
             });
             var menu = PopupMenu(expanded: _moreMenu == key, onDismissRequest: CloseMoreMenu);

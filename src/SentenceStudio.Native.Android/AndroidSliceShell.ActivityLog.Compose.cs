@@ -166,7 +166,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.Selected(selected);
                 }),
                 LeadingIcon = selected
-                    ? new Icon(Icons.Default.Check, label) { Modifier = Modifier.Size(20), Tint = palette.Primary }
+                    ? new Icon(Icons.Default.Check, label) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText }
                     : new Box { Modifier.Size(20) },
             });
         }

@@ -170,7 +170,7 @@ internal sealed partial class AndroidSliceShell
             })
             {
                 LeadingIcon = option.Selected
-                    ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.Primary }
+                    ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText }
                     : new Box { Modifier.Size(20) },
                 Modifier = Modifier.TestTag(option.Tag)
                     .Semantics(semantics => semantics.Selected(option.Selected)),

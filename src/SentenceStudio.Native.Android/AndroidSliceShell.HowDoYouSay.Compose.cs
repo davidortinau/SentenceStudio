@@ -273,7 +273,7 @@ internal sealed partial class AndroidSliceShell
             });
         else
             speak.Add(new Text(speakLabel));
-        children.Add(speak);
+        children.Add(Filled(speak));
         return Card(palette, "native.howdoyousay.card", children.ToArray());
     }
 
@@ -339,7 +339,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier.FillMaxWidth(),
                 details,
-                play,
+                Filled(play),
                 delete,
             });
     }

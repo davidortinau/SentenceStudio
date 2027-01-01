@@ -307,7 +307,7 @@ internal sealed partial class AndroidSliceShell
                     .TestTag($"{id}.undo")
                     .Semantics(semantics => semantics.ContentDescription($"{label}, {decision.DisplayTerm}")),
             };
-            undo.Add(new Text(label) { Color = palette.Primary });
+            undo.Add(new Text(label) { Color = palette.PrimaryText });
             items.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth(),
@@ -353,7 +353,7 @@ internal sealed partial class AndroidSliceShell
             column.Add(new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth().TestTag($"{id}.suggestion"),
-                new Icon(Icons.Default.Info, null) { Modifier = Modifier.Size(18), Tint = palette.Primary },
+                new Icon(Icons.Default.Info, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText },
                 Caption(VocabularyDuplicateFinder.AiSuggestionText(suggestion, Localize), palette),
             });
         var choice = VocabularyDuplicatePanel.OffersChoice(group);
@@ -391,7 +391,7 @@ internal sealed partial class AndroidSliceShell
                     .TestTag($"native.vocabulary.duplicates.word.{wordId}.edit")
                     .Semantics(semantics => semantics.ContentDescription($"{editLabel}, {spoken}")),
             };
-            edit.Add(new Text(editLabel) { Color = palette.Primary });
+            edit.Add(new Text(editLabel) { Color = palette.PrimaryText });
             var actions = new Column(Arrangement.SpacedBy(2)) { edit };
             // Keep This (빠르다): any other copy no one else uses can be the keeper.
             if (wordId != keeper && !word.UsedByOthers)
@@ -404,7 +404,7 @@ internal sealed partial class AndroidSliceShell
                         .TestTag($"native.vocabulary.duplicates.word.{wordId}.makekeeper")
                         .Semantics(semantics => semantics.ContentDescription($"{keepLabel}, {spoken}")),
                 };
-                keep.Add(new Text(keepLabel) { Color = palette.Primary });
+                keep.Add(new Text(keepLabel) { Color = palette.PrimaryText });
                 actions.Add(keep);
             }
             row.Add(actions);
@@ -459,7 +459,7 @@ internal sealed partial class AndroidSliceShell
                 Localize("Vocabulary_DuplicatesKeep"), palette.Success, palette, $"{id}.keeper"));
         if (word.Id == panel.FocusedWordId)
             column.Add(DuplicateMarker(Icons.Default.Info,
-                Localize("Vocabulary_DuplicatesCurrentWord"), palette.Primary, palette, $"{id}.current"));
+                Localize("Vocabulary_DuplicatesCurrentWord"), palette.PrimaryText, palette, $"{id}.current"));
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth().TestTag(id)

@@ -119,7 +119,7 @@ internal sealed partial class AndroidSliceShell
         var duration = DurationTitle(quiz.AutoAdvanceSeconds);
         rows.Add(Body(duration, palette,
             modifier: Modifier.TestTag("native.settings.quiz.duration.label")));
-        rows.Add(new Slider((float)quiz.AutoAdvanceSeconds,
+        rows.Add(new Composed(composer => new Slider((float)quiz.AutoAdvanceSeconds,
             raw => EditQuizSettings(draft => draft with
             {
                 AutoAdvanceSeconds = QuizSettingsDraft.SnapDuration(raw)
@@ -128,6 +128,7 @@ internal sealed partial class AndroidSliceShell
             // NativeQuizTiming.ApprovedDurationsMs: 1 to 10 s in 0.5 s steps, 19 values.
             steps: NativeQuizTiming.ApprovedDurationsMs.Count - 2)
         {
+            Colors = composer.SliderColors(inactiveTrackColor: palette.Track),
             ValueRange = new FloatRange(1f, 10f),
             Modifier = Modifier.FillMaxWidth().TestTag(NativeQuizSettingsAccess.Control(LearnerSettings.QuizAdvanceMs))
                 .Semantics(semantics =>
@@ -135,7 +136,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.ContentDescription(duration);
                     semantics.StateDescription(duration);
                 }),
-        });
+        }));
         Marks(LearnerSettings.QuizAdvanceMs);
         rows.Add(Action(Localize("Settings_SavePreferences"), "native.settings.quiz.save",
             SaveQuizSettings, enabled));
@@ -177,6 +178,7 @@ internal sealed partial class AndroidSliceShell
             if (state.Saving)
                 rows.Add(new LinearProgressIndicator
                 {
+                    TrackColor = palette.Track,
                     Modifier = Modifier.FillMaxWidth().TestTag("native.settings.learning-mode.saving"),
                 });
         }

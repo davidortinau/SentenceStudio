@@ -277,7 +277,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = modifier, Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             };
             button.Add(new Text(label));
-            return button;
+            return Filled(button);
         }
         var outlined = new OutlinedButton(onClick: select, enabled: true)
         {
@@ -326,7 +326,7 @@ internal sealed partial class AndroidSliceShell
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth()
-                .Border(highlighted ? 2 : 1, highlighted ? palette.Primary : palette.Border, AndroidVisualTheme.CardRadius),
+                .Border(highlighted ? 2 : 1, highlighted ? palette.PrimaryText : palette.Border, AndroidVisualTheme.CardRadius),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
             Color = palette.Card,
         };

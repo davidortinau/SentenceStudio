@@ -220,7 +220,7 @@ internal sealed partial class AndroidSliceShell
                 new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
                 {
                     Modifier.FillMaxWidth(),
-                    new Icon(Icons.Default.Edit, null) { Modifier = Modifier.Size(28), Tint = palette.Primary },
+                    new Icon(Icons.Default.Edit, null) { Modifier = Modifier.Size(28), Tint = palette.PrimaryText },
                     new Column(Arrangement.SpacedBy(2))
                     {
                         Modifier.Weight(1f),
@@ -273,7 +273,7 @@ internal sealed partial class AndroidSliceShell
             right.Add(new Icon(Icons.Default.Star, feedbackLabel)
             {
                 Modifier = Modifier.Size(18).TestTag($"{id}.feedback"),
-                Tint = palette.Primary,
+                Tint = palette.PrimaryText,
             });
         var label = entry.HasFeedback ? $"{date}. {words}. {feedbackLabel}" : $"{date}. {words}";
         return DiaryTappableCard(palette, id, label,
@@ -471,7 +471,7 @@ internal sealed partial class AndroidSliceShell
             FontButton(Localize(NativeDiaryText.IncreaseFontSize), NativeDiaryAccess.FontIncrease, "A+",
                 editor.CanIncreaseFont, (presenter, token) => presenter.IncreaseFontSizeAsync(token)),
             new Column { Modifier.Weight(1f) },
-            save,
+            Filled(save),
         };
         return new Column(Arrangement.SpacedBy(8))
         {
@@ -551,7 +551,7 @@ internal sealed partial class AndroidSliceShell
             new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth(),
-                new Icon(Icons.Default.Star, null) { Modifier = Modifier.Size(20), Tint = palette.Primary },
+                new Icon(Icons.Default.Star, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText },
                 Heading(Localize(NativeDiaryText.AiFeedback), palette, 20,
                     Modifier.Weight(1f).Semantics(semantics => semantics.Heading())),
                 button,

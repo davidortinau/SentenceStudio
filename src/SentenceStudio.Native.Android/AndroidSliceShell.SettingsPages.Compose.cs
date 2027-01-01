@@ -189,7 +189,7 @@ internal sealed partial class AndroidSliceShell
     {
         var title = Localize(SettingsTitleKey(page));
         icon.Modifier = Modifier.Size(22);
-        icon.Tint = palette.Primary;
+        icon.Tint = palette.PrimaryText;
         return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
@@ -206,7 +206,7 @@ internal sealed partial class AndroidSliceShell
             new Text(title)
             {
                 Modifier = Modifier.Weight(1f),
-                Color = selected ? palette.Primary : palette.Text,
+                Color = selected ? palette.PrimaryText : palette.Text,
                 FontSize = new Sp(15),
                 FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal,
                 MaxLines = 1,
@@ -242,7 +242,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.ContentDescription(caption is null ? title : $"{title}, {caption}");
                     semantics.Role(SemanticsRole.Button);
                 }),
-            new Icon(Icons.Default.Refresh, null) { Modifier = Modifier.Size(22), Tint = palette.Primary },
+            new Icon(Icons.Default.Refresh, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText },
             labels,
         };
         if (_settingsSyncBusy)
@@ -255,7 +255,7 @@ internal sealed partial class AndroidSliceShell
 
     private static ComposableNode SettingsRowTrailing(bool selected, AndroidVisualPalette palette) =>
         selected
-            ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.Primary }
+            ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText }
             : new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
             {
                 Modifier = Modifier.Size(20),
@@ -480,6 +480,7 @@ internal sealed partial class AndroidSliceShell
         if (_whatsNewLoading)
             rows.Add(new LinearProgressIndicator
             {
+                TrackColor = palette.Track,
                 Modifier = Modifier.FillMaxWidth().TestTag("native.settings.about.loading"),
             });
         if (_whatsNewNoticeKey is { } notice)

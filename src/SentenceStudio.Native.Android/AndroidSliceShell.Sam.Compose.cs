@@ -174,7 +174,7 @@ internal sealed partial class AndroidSliceShell
         sam.Add(WithNoticeBadge(new Icon(Icons.Default.Face, null)
         {
             Modifier = Modifier.Size(24),
-            Tint = palette.Primary,
+            Tint = palette.PrimaryText,
         }, NoticeUnread));
         if (bar.Actions is { } existing)
             bar.Actions = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
@@ -462,7 +462,7 @@ internal sealed partial class AndroidSliceShell
     {
         var (color, border) = style switch
         {
-            SamCardStyle.Learner => (palette.Background, palette.Primary),
+            SamCardStyle.Learner => (palette.Background, palette.PrimaryText),
             SamCardStyle.Info => (palette.Elevated, palette.Border),
             SamCardStyle.Success => (palette.Elevated, palette.Success),
             SamCardStyle.Danger => (palette.DangerSurface, palette.Danger),
@@ -787,6 +787,7 @@ internal sealed partial class AndroidSliceShell
                 () => _sam?.CancelActivityCountdown(), enabled: true, primary: false));
             rows.Add(new LinearProgressIndicator
             {
+                TrackColor = palette.Track,
                 // Drains from full to empty: the filled part shrinks toward the start (right to left).
                 Progress = remaining / (float)NativeSamPresenter.ActivityCountdownSeconds,
                 Modifier = Modifier.FillMaxWidth().Height(4).TestTag("native.sam.activity.countdown")
@@ -960,7 +961,7 @@ internal sealed partial class AndroidSliceShell
         var detail = AndroidSamProjection.ConversationDetail(row, Localize);
         var id = row.Id;
         var modifier = Modifier.FillMaxWidth()
-            .Border(row.IsSelected ? 2 : 1, row.IsSelected ? palette.Primary : palette.Border, 10)
+            .Border(row.IsSelected ? 2 : 1, row.IsSelected ? palette.PrimaryText : palette.Border, 10)
             .TestTag($"native.sam.conversation.{index}");
         modifier = !state.Busy && !state.ConversationActionBusy
             ? modifier.Clickable(() => OpenSamConversation(id)).Semantics(semantics =>

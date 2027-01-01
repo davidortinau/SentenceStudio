@@ -174,7 +174,7 @@ internal sealed partial class AndroidSliceShell
             var button = new ComposeButton(action, enabled: enabled)
             {
                 Modifier = Modifier.FillMaxWidth().HeightIn(min: (float)minHeight)
-                    .Border(chosen ? 3 : 1, chosen ? palette.Primary : palette.Border, AndroidVisualTheme.ControlRadius)
+                    .Border(chosen ? 3 : 1, chosen ? palette.PrimaryText : palette.Border, AndroidVisualTheme.ControlRadius)
                     .TestTag(id)
                     .Semantics(semantics =>
                     {
@@ -243,7 +243,7 @@ internal sealed partial class AndroidSliceShell
         string spoken, string? outcome, bool enabled, bool two, double height, Action choose, AndroidVisualPalette palette) => new Composed(composer =>
         {
             var mark = right ? DailyReviewWords["DailyReview_CorrectAnswer"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
-            var line = right ? palette.Success : wrong ? palette.Danger : palette.Primary;
+            var line = right ? palette.Success : wrong ? palette.Danger : palette.PrimaryText;
             var place = Modifier.FillMaxWidth().HeightIn(min: (float)height).TestTag(id);
             if (mark is not null)
                 place = place.DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 3, dashed: wrong, corner: 8));

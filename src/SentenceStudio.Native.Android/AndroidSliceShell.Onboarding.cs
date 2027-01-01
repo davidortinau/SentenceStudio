@@ -418,7 +418,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = modifier
             };
             button.Add(new Text(label));
-            return button;
+            return Filled(button);
         }
         // Without an explicit Shape this OutlinedButton throws a ClassCastException inside
         // Material's Button when composed, which ends the app at the language steps.
@@ -487,7 +487,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.Padding(horizontal: 4)
                     .Size(8).Clip(4)
                     .Background(index == _onboardingStep
-                        ? palette.Primary : palette.Border)
+                        ? palette.PrimaryText : palette.Border)
             });
         }
         return steps;

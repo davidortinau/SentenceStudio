@@ -71,6 +71,7 @@ internal sealed partial class AndroidSliceShell
             enabled: !Busy.Value,
             // 85% to 150% in 5% steps: 14 values, 12 between the ends.
             steps: 12,
+            inactiveTrack: palette.Track,
             testTag: "native.settings.text-size",
             contentDescription: sizeLabel));
         rows.Add(new Row(Arrangement.SpaceBetween)
@@ -100,14 +101,14 @@ internal sealed partial class AndroidSliceShell
             marks.Add(new Icon(Icons.Default.CheckCircle, name)
             {
                 Modifier = Modifier.Size(22),
-                Tint = palette.Primary,
+                Tint = palette.PrimaryText,
             });
         var caption = Caption(label, palette);
         var button = new OutlinedButton(() => SetAppearance(
             CurrentAppearance.WithTheme(theme.Id)), enabled: !Busy.Value)
         {
             Modifier = Modifier.Weight(1f).HeightIn(min: 72)
-                .Border(chosen ? 2 : 1, chosen ? palette.Primary : palette.Border,
+                .Border(chosen ? 2 : 1, chosen ? palette.PrimaryText : palette.Border,
                     AndroidVisualTheme.ControlRadius)
                 .TestTag($"native.settings.theme.{theme.Id}")
                 .Semantics(semantics =>

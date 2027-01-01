@@ -278,7 +278,7 @@ internal sealed partial class AndroidSliceShell
                     .Semantics(semantics => semantics.Selected(isActive)),
             };
             if (isActive)
-                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.Primary };
+                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText };
             menu.Add(item);
         }
         return new Box { button, menu };
@@ -294,7 +294,7 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics => semantics.ContentDescription(label)),
         };
         button.Add(new Text(state.TargetLanguage));
-        button.Add(new Icon(Icons.Default.ArrowDropDown, null) { Modifier = Modifier.Size(20), Tint = palette.Primary });
+        button.Add(new Icon(Icons.Default.ArrowDropDown, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText });
         var menu = PopupMenu(expanded: _conversationLanguageMenuOpen,
             onDismissRequest: () => Publish(() => _conversationLanguageMenuOpen = false));
         foreach (var language in NativeConversationState.Languages)
@@ -312,7 +312,7 @@ internal sealed partial class AndroidSliceShell
                     .Semantics(semantics => semantics.Selected(value == state.TargetLanguage)),
             };
             if (value == state.TargetLanguage)
-                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.Primary };
+                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText };
             menu.Add(item);
         }
         return new Box { button, menu };
@@ -333,7 +333,7 @@ internal sealed partial class AndroidSliceShell
         button.Add(new Icon(Resource.Drawable.ic_history, null)
         {
             Modifier = Modifier.Size(22),
-            Tint = state.CanOpenHistory ? palette.Primary : palette.SecondaryText,
+            Tint = state.CanOpenHistory ? palette.PrimaryText : palette.SecondaryText,
         });
         return button;
     }
@@ -423,7 +423,7 @@ internal sealed partial class AndroidSliceShell
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth()
-                .Border(item.IsCurrent ? 2 : 1, item.IsCurrent ? palette.Primary : palette.Border, AndroidVisualTheme.CardRadius),
+                .Border(item.IsCurrent ? 2 : 1, item.IsCurrent ? palette.PrimaryText : palette.Border, AndroidVisualTheme.CardRadius),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
             Color = palette.Card,
         };
@@ -548,7 +548,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.TestTag($"{id}.listen")
                     .Semantics(semantics => semantics.ContentDescription(listenLabel)),
             };
-            listen.Add(new Icon(Icons.Default.PlayArrow, null) { Modifier = Modifier.Size(18), Tint = palette.Primary });
+            listen.Add(new Icon(Icons.Default.PlayArrow, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText });
             listen.Add(new Text(listenLabel));
             content.Add(listen);
         }
@@ -704,7 +704,7 @@ internal sealed partial class AndroidSliceShell
                     ? Resource.Drawable.ic_volume_up : Resource.Drawable.ic_mic, null)
             {
                 Modifier = Modifier.Size(20),
-                Tint = palette.Primary,
+                Tint = palette.PrimaryText,
             };
         var level = state.Voice == NativeConversationVoice.Listening ? (float)state.MicLevel : 0f;
         var middle = new Column(Arrangement.SpacedBy(6))
@@ -776,7 +776,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.TestTag(NativeConversationAccess.VoicePace)
                 .Semantics(semantics => semantics.ContentDescription(label)),
         };
-        button.Add(new Icon(Resource.Drawable.ic_tune, null) { Modifier = Modifier.Size(22), Tint = palette.Primary });
+        button.Add(new Icon(Resource.Drawable.ic_tune, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText });
         var menu = PopupMenu(expanded: _conversationPaceMenuOpen,
             onDismissRequest: () => Publish(() => _conversationPaceMenuOpen = false));
         void Section(string title)
@@ -804,7 +804,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.TestTag(tag).Semantics(semantics => semantics.Selected(active)),
             };
             if (active)
-                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.Primary };
+                item.LeadingIcon = new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText };
             menu.Add(item);
         }
         Section(Localize(NativeConversationText.VoiceSpeed));

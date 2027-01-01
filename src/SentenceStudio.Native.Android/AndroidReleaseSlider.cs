@@ -15,8 +15,8 @@ namespace SentenceStudio.Native.Android;
 /// <c>ComposeBridges.Slider</c>) always passes as null. Material 3 1.4 calls it when a
 /// drag or tap is released, on a D-pad key up and after an accessibility set-progress.
 /// This node calls the same bound <c>SliderKt.Slider</c> overload the facade calls,
-/// adding only that callback; colors, interaction source, thumb and track keep their
-/// Kotlin defaults. The facade cannot hand a <see cref="ComposableNode.Modifier"/> to a
+/// adding that callback and the theme's unfilled track; interaction source, thumb and track
+/// keep their Kotlin defaults. The facade cannot hand a <see cref="ComposableNode.Modifier"/> to a
 /// direct call (its conversion is internal), so the node builds the slider's own
 /// modifier (test tag, then accessible name) as the facade would, keeping both on the
 /// slider's accessibility node. Remove once the facade Slider exposes the callback.
@@ -28,13 +28,14 @@ internal sealed class AndroidReleaseSlider(
     FloatRange valueRange,
     bool enabled,
     int steps,
+    Color inactiveTrack,
     string testTag,
     string contentDescription) : ComposableNode
 {
     // SliderKt.Slider $default bits (facade ComposeDefaults "SliderDefault": value,
     // onValueChange, modifier, enabled, onValueChangeFinished, colors, interactionSource,
-    // steps, thumb, track, valueRange): colors, interactionSource, thumb and track.
-    internal const int KotlinDefaults = (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9);
+    // steps, thumb, track, valueRange): interactionSource, thumb and track.
+    internal const int KotlinDefaults = (1 << 6) | (1 << 8) | (1 << 9);
 
     private static IntPtr s_modifierCompanion;
 
@@ -59,7 +60,7 @@ internal sealed class AndroidReleaseSlider(
             modifier: modifier,
             enabled: enabled,
             onValueChangeFinished: finished,
-            colors: null,
+            colors: composer.SliderColors(inactiveTrackColor: inactiveTrack),
             interactionSource: null,
             p7: steps,
             thumb: null,

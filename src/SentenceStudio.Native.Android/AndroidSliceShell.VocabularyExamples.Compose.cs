@@ -126,7 +126,7 @@ internal sealed partial class AndroidSliceShell
         var surface = new Surface
         {
             Modifier = Modifier.FillMaxWidth()
-                .Border(1, palette.Primary, AndroidVisualTheme.ControlRadius)
+                .Border(1, palette.PrimaryText, AndroidVisualTheme.ControlRadius)
                 .TestTag("native.vocabulary.edit.examples.suggestions"),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             Color = palette.Elevated,
@@ -229,7 +229,7 @@ internal sealed partial class AndroidSliceShell
                     vocabulary.CancelEditExample, !busy, primary: false),
             },
         };
-        return ExampleSurface(content, palette, palette.Primary);
+        return ExampleSurface(content, palette, palette.PrimaryText);
     }
 
     /// <summary>
@@ -343,6 +343,6 @@ internal sealed partial class AndroidSliceShell
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
         };
         button.Add(new Text(label));
-        return button;
+        return Filled(button);
     }
 }

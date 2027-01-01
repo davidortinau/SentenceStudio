@@ -256,7 +256,7 @@ internal sealed partial class AndroidSliceShell
             new CircularProgressIndicator { Modifier = Modifier.Size(18) },
             new Text(title),
         });
-        return button;
+        return Filled(button);
     }
 
     /// <summary>Something that can be done but is not the point of the screen: text alone.</summary>
@@ -267,7 +267,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id).Semantics(semantics => semantics.ContentDescription(title)),
             ContentPadding = new PaddingValues(4, 4),
         };
-        button.Add(ActivitySized(id + ".title", title, ActivityLabelSize, enabled ? palette.Primary : palette.SecondaryText, FontWeight.SemiBold));
+        button.Add(ActivitySized(id + ".title", title, ActivityLabelSize, enabled ? palette.PrimaryText : palette.SecondaryText, FontWeight.SemiBold));
         return button;
     }
 
@@ -359,7 +359,7 @@ internal sealed partial class AndroidSliceShell
                 return new Column
                 {
                     Modifier.FillMaxSize().VerticalScroll(scroll),
-                    Part(ids.Subject, page.Subject(inside), inside.Height * 0.55, 12, 20, palette.Primary),
+                    Part(ids.Subject, page.Subject(inside), inside.Height * 0.55, 12, 20, palette.PrimaryText),
                     Part(ids.Action, page.Action!(inside), inside.Height * 0.45, 8, 12, palette.Background),
                 };
             })
@@ -391,7 +391,8 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The message: large, and smaller for a longer one, so it does not push the button out.</summary>
     private ComposableNode ActivityMessage(string key, string value, bool two, AndroidVisualPalette palette)
     {
-        var text = ActivitySized(key, WholeWords(value), two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, FontWeight.Bold);
+        var text = ActivitySized(key, WholeWords(value), two ? value.Length > 34 ? 42 : 52 : value.Length > 34 ? 30 : 36, palette.OnPrimary, palette.HeadingFont is null ? FontWeight.Bold : FontWeight.ExtraBold);
+        text.FontFamily = palette.HeadingFont;
         text.Modifier = Modifier.TestTag(key).ClearAndSetSemantics(semantics => semantics.Heading().ContentDescription(value));
         return text;
     }

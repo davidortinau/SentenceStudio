@@ -372,10 +372,10 @@ internal sealed partial class AndroidSliceShell
         return new Composed(_ =>
         {
             var typed = state.Types ? (ClozeAnswer.Value.Text ?? string.Empty).Trim() : string.Empty;
-            var blank = typed.Length > 0 ? ActivityFixed(id, typed, dp, palette.Primary, FontWeight.SemiBold)
+            var blank = typed.Length > 0 ? ActivityFixed(id, typed, dp, palette.PrimaryText, FontWeight.SemiBold)
                 : ActivityFixed(id, letter == default ? " " : letter.ToString(), dp, Color.Transparent, FontWeight.SemiBold);
             blank.Modifier = Modifier.TestTag(id).AlignByBaseline().WidthIn(min: ClozeBlankWidth(state, dp))
-                .DrawBehind(scope => scope.DrawRect(palette.Primary, new Offset(0, scope.Size.Height - rule), new AndroidX.Compose.Size(scope.Size.Width, rule)));
+                .DrawBehind(scope => scope.DrawRect(palette.PrimaryText, new Offset(0, scope.Size.Height - rule), new AndroidX.Compose.Size(scope.Size.Width, rule)));
             return blank;
         });
     }

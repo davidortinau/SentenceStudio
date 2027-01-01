@@ -273,7 +273,7 @@ internal sealed partial class AndroidSliceShell
         var now = SceneWords["Scene_Now"];
         var marked = item.IsChecked || item.IsCurrent && !selecting;
         var place = Modifier.FillMaxWidth().Height(SceneTileHeight)
-            .Background(palette.Elevated, Shape.RoundedCorners(8)).Border(marked ? 3 : 1, marked ? palette.Primary : palette.Border, 8)
+            .Background(palette.Elevated, Shape.RoundedCorners(8)).Border(marked ? 3 : 1, marked ? palette.PrimaryText : palette.Border, 8)
             .TestTag(id)
             .Semantics(semantics =>
             {
@@ -301,9 +301,9 @@ internal sealed partial class AndroidSliceShell
         if (selecting)
             tile.Add(new Box
             {
-                Modifier.Align(Alignment.TopEnd).Padding(8).Size(28).Background(palette.Background, Shape.RoundedCorners(14)).Border(2, item.IsChecked ? palette.Primary : palette.SecondaryText, 14)
+                Modifier.Align(Alignment.TopEnd).Padding(8).Size(28).Background(palette.Background, Shape.RoundedCorners(14)).Border(2, item.IsChecked ? palette.PrimaryText : palette.SecondaryText, 14)
                     .TestTag(id + ".checked"),
-                item.IsChecked ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Align(Alignment.Center).Size(20), Tint = palette.Primary } : new Box(),
+                item.IsChecked ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Align(Alignment.Center).Size(20), Tint = palette.PrimaryText } : new Box(),
             });
         return tile;
     }

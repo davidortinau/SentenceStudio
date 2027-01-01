@@ -587,7 +587,7 @@ internal sealed partial class AndroidSliceShell
             .Where(option => selected.Contains(option.Id, StringComparer.Ordinal)).ToArray();
         var lines = new List<ComposableNode>();
         if (resources.Length == 0)
-            lines.Add(StudyStrong(Localize("Study_ChooseResources"), palette, key + ".resources.choose", palette.Primary));
+            lines.Add(StudyStrong(Localize("Study_ChooseResources"), palette, key + ".resources.choose", palette.PrimaryText));
         foreach (var resource in resources)
         {
             var id = $"{key}.resource.{Uri.EscapeDataString(resource.Id)}";
@@ -610,7 +610,7 @@ internal sealed partial class AndroidSliceShell
         var skill = StudySkillTitle(state, choice.SelectedSkillId);
         children.Add(SelfStudyRow(key + ".skill", Localize("Study_Skill"),
             [skill is null
-                ? StudyStrong(Localize("Study_ChooseSkill"), palette, key + ".skill.choose", palette.Primary)
+                ? StudyStrong(Localize("Study_ChooseSkill"), palette, key + ".skill.choose", palette.PrimaryText)
                 : StudyStrong(skill, palette, key + ".skill.title")],
             ChooseSelector.Skills, palette));
         return InUseCard(key, palette, children);
@@ -1005,7 +1005,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = modifier,
             Shape = Shape.RoundedCorners(12),
-            Color = palette.Elevated,
+            Color = palette.Tile,
         };
         surface.Add(body);
         return surface;

@@ -26,6 +26,29 @@ internal sealed record AndroidVisualPalette(
 {
     /// <summary>Theme-tinted fill for a selected segment and the selected tab indicator.</summary>
     internal Color SelectedContainer { get; init; }
+    internal Color OnSelectedContainer { get; init; }
+    internal Color SelectedIcon { get; init; }
+    internal Color SelectedLabel { get; init; }
+
+    /// <summary>The primary as text, an icon or a line; <see cref="Primary"/> is a fill.</summary>
+    internal Color PrimaryText { get; init; }
+    internal Color OnPrimaryText { get; init; }
+    internal Color OnSuccess { get; init; }
+
+    /// <summary>Text on a badge in <see cref="Danger"/>; <see cref="OnDanger"/> is for a destructive button.</summary>
+    internal Color OnDangerBadge { get; init; }
+
+    /// <summary>
+    /// The part of a slider or a progress bar that is not filled. Material takes the selected
+    /// container, which is Moeum's orange.
+    /// </summary>
+    internal Color Track { get; init; }
+
+    /// <summary>A tile on a card: the activities on Study.</summary>
+    internal Color Tile { get; init; }
+
+    /// <summary>The face of large headings and numbers; null where the theme has none of its own.</summary>
+    internal FontFamily? HeadingFont { get; init; }
     internal Color TertiaryText { get; init; }
     internal Color SecondarySurface { get; init; }
     internal Color Secondary { get; init; }
@@ -81,8 +104,8 @@ internal static class AndroidVisualTheme
             Color.FromHex(tokens.Card),
             Color.FromHex(tokens.Elevated),
             Color.FromHex(tokens.Border),
-            Color.FromHex(NativeThemeColorTable.SuccessHex),
-            Color.FromHex("#E13B30"),
+            Color.FromHex(colors.Status.Success),
+            Color.FromHex(colors.Status.Danger),
             Color.FromHex(tokens.DangerSurface),
             Color.FromHex(AndroidSamCards.DangerContainerHex),
             Color.FromHex(AndroidSamCards.OnDangerHex),
@@ -90,10 +113,20 @@ internal static class AndroidVisualTheme
             Color.FromHex(tokens.KnownText))
         {
             SelectedContainer = Color.FromHex(tokens.SelectedContainer),
+            OnSelectedContainer = Color.FromHex(tokens.OnSelectedContainer),
+            SelectedLabel = Color.FromHex(tokens.SelectedLabel),
+            SelectedIcon = Color.FromHex(tokens.SelectedIcon),
+            PrimaryText = Color.FromHex(tokens.PrimaryText),
+            OnPrimaryText = Color.FromHex(tokens.OnPrimaryText),
+            OnSuccess = Color.FromHex(colors.Status.OnSuccess),
+            OnDangerBadge = Color.FromHex(colors.Status.OnDanger),
+            Track = Color.FromHex(tokens.Track),
+            Tile = Color.FromHex(colors.TileSurface),
+            HeadingFont = AndroidThemeFonts.Heading(themeId),
             TertiaryText = Color.FromHex(tokens.TertiaryText),
             SecondarySurface = Color.FromHex(tokens.SecondarySurface),
             Secondary = Color.FromHex(tokens.Secondary),
-            Warning = Color.FromHex(NativeThemeColorTable.WarningHex),
+            Warning = Color.FromHex(colors.Status.Warning),
             Theme = colors,
             SuccessAlert = AndroidAlertColors.From(colors.SuccessAlert),
             InfoAlert = AndroidAlertColors.From(colors.InfoAlert),
@@ -124,24 +157,26 @@ internal static class AndroidVisualTheme
     /// Material roles from the theme's exact colours. Every container and surface-container
     /// role is set, so no component falls back to Material's baseline purple: segmented
     /// buttons and the navigation-bar indicator read secondaryContainer, the navigation
-    /// bar, menus, sheets and dialogs read the surface containers.
+    /// bar, menus, sheets and dialogs read the surface containers. Primary is the one for text
+    /// and lines, which most components draw with it; a filled button takes the fill's own colours
+    /// (<c>AndroidSliceShell.Filled</c>).
     /// </summary>
     internal static ColorScheme ColorScheme(bool dark, string? themeId = null)
     {
         var color = For(dark, themeId);
         return UsesDarkScheme(dark, themeId)
             ? ComposeMaterialTheme.DarkColorScheme(
-                primary: color.Primary, onPrimary: color.OnPrimary,
-                primaryContainer: color.SelectedContainer, onPrimaryContainer: color.Text,
+                primary: color.PrimaryText, onPrimary: color.OnPrimaryText,
+                primaryContainer: color.SelectedContainer, onPrimaryContainer: color.OnSelectedContainer,
                 inversePrimary: color.Primary,
-                secondary: color.Success,
-                secondaryContainer: color.SelectedContainer, onSecondaryContainer: color.Text,
+                secondary: color.SelectedLabel,
+                secondaryContainer: color.SelectedContainer, onSecondaryContainer: color.OnSelectedContainer,
                 tertiary: color.Accent,
-                tertiaryContainer: color.SelectedContainer, onTertiaryContainer: color.Text,
+                tertiaryContainer: color.SelectedContainer, onTertiaryContainer: color.OnSelectedContainer,
                 background: color.Background, onBackground: color.Text,
                 surface: color.Background, onSurface: color.Text,
                 surfaceVariant: color.Card, onSurfaceVariant: color.SecondaryText,
-                surfaceTint: color.Primary,
+                surfaceTint: color.PrimaryText,
                 inverseSurface: color.Text, inverseOnSurface: color.Background,
                 error: color.Danger, onError: Color.White,
                 errorContainer: color.DangerSurface, onErrorContainer: color.Text,
@@ -151,17 +186,17 @@ internal static class AndroidVisualTheme
                 surfaceContainerHighest: color.Elevated, surfaceContainerLow: color.Card,
                 surfaceContainerLowest: color.Background, surfaceDim: color.Background)
             : ComposeMaterialTheme.LightColorScheme(
-                primary: color.Primary, onPrimary: color.OnPrimary,
-                primaryContainer: color.SelectedContainer, onPrimaryContainer: color.Text,
+                primary: color.PrimaryText, onPrimary: color.OnPrimaryText,
+                primaryContainer: color.SelectedContainer, onPrimaryContainer: color.OnSelectedContainer,
                 inversePrimary: color.Primary,
-                secondary: color.Success,
-                secondaryContainer: color.SelectedContainer, onSecondaryContainer: color.Text,
+                secondary: color.SelectedLabel,
+                secondaryContainer: color.SelectedContainer, onSecondaryContainer: color.OnSelectedContainer,
                 tertiary: color.Accent,
-                tertiaryContainer: color.SelectedContainer, onTertiaryContainer: color.Text,
+                tertiaryContainer: color.SelectedContainer, onTertiaryContainer: color.OnSelectedContainer,
                 background: color.Background, onBackground: color.Text,
                 surface: color.Background, onSurface: color.Text,
                 surfaceVariant: color.Card, onSurfaceVariant: color.SecondaryText,
-                surfaceTint: color.Primary,
+                surfaceTint: color.PrimaryText,
                 inverseSurface: color.Text, inverseOnSurface: color.Background,
                 error: color.Danger, onError: Color.White,
                 errorContainer: color.DangerSurface, onErrorContainer: color.Text,

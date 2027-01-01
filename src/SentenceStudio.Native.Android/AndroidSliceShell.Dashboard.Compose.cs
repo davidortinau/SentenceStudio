@@ -123,7 +123,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = modifier
             };
             button.Add(new Text(label));
-            return button;
+            return Filled(button);
         }
         var outlined = new OutlinedButton(Choose,
             enabled: Dashboard.ChooseOwn is { ErrorKey: null }

@@ -293,7 +293,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Modifier = Modifier.FillMaxWidth().Padding(vertical: 16)
                         .TestTag(NativeNumberDrillAccess.Prompt),
-                    Color = palette.Primary,
+                    Color = palette.PrimaryText,
                     FontSize = new Sp(44),
                     FontWeight = FontWeight.Bold,
                     Align = TextAlign.Center,
@@ -400,7 +400,7 @@ internal sealed partial class AndroidSliceShell
             new Icon(Icons.Default.PlayArrow, null) { Modifier = Modifier.Size(24) },
             new Text(label) { FontSize = new Sp(18) },
         });
-        return new Box { Modifier.FillMaxWidth(), new Box { Modifier.Align(Alignment.Center), button } };
+        return new Box { Modifier.FillMaxWidth(), new Box { Modifier.Align(Alignment.Center), Filled(button) } };
     }
 
     private ComposableNode NumberChoices(NativeNumberDrillState state, NativeNumberDrillItem item,
@@ -564,7 +564,7 @@ internal sealed partial class AndroidSliceShell
         badge.Add(new Text(correct)
         {
             Modifier = Modifier.Padding(horizontal: 12, vertical: 4),
-            Color = Color.FromHex("#FFFFFF"),
+            Color = palette.OnSuccess,
             FontSize = new Sp(13),
             FontWeight = FontWeight.SemiBold,
         });
@@ -667,7 +667,7 @@ internal sealed partial class AndroidSliceShell
                 Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             };
             filled.Add(new Text(label));
-            return filled;
+            return Filled(filled);
         }
         var outlined = new OutlinedButton(onClick: command, enabled: enabled)
         {

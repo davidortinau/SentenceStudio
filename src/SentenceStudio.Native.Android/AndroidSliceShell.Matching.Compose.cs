@@ -251,7 +251,7 @@ internal sealed partial class AndroidSliceShell
         var label = tile.IsMatched
             ? $"{tile.Text}, {Localize(NativeMatchingText.Matched)}" : tile.Text;
         var border = tile.IsSelected ? palette.Primary
-            : tile.IsTarget && !tile.IsMatched ? palette.Primary : palette.Border;
+            : tile.IsTarget && !tile.IsMatched ? palette.PrimaryText : palette.Border;
         var modifier = Modifier.Weight(1f).FillMaxHeight(1f).HeightIn(min: 44)
             .Alpha(tile.IsMatched ? 0.3f : 1f)
             .Border(2, border, AndroidVisualTheme.ControlRadius)

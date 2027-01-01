@@ -65,11 +65,13 @@ internal sealed partial class AndroidSliceShell
             == ThemeMode.Dark;
         var themeId = CurrentAppearance.ThemeId;
         var palette = AndroidVisualTheme.For(dark, themeId);
+        _shownPalette = palette;
         FollowThemeSystemBars(composer, AndroidVisualTheme.UsesDarkScheme(dark, themeId));
         var theme = new MaterialTheme
         {
             Dark = AndroidVisualTheme.UsesDarkScheme(dark, themeId),
             ColorScheme = AndroidVisualTheme.ColorScheme(dark, themeId),
+            Typography = AndroidThemeFonts.Typography(themeId),
             UseDynamicColor = false,
         };
         if (photoViewer is not null)
@@ -271,7 +273,7 @@ internal sealed partial class AndroidSliceShell
         };
         var brand = Heading("SentenceStudio", palette, 28,
             Modifier.FillMaxWidth().Padding(bottom: 8));
-        brand.Color = palette.Primary;
+        brand.Color = palette.PrimaryText;
         brand.Align = TextAlign.Center;
         viewport.Add(brand);
         viewport.Add(Card(palette, null, fields.ToArray()));

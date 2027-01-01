@@ -141,7 +141,7 @@ internal sealed partial class AndroidSliceShell
                     Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
                 };
                 filled.Add(new Text(label) { Align = TextAlign.Center });
-                return filled;
+                return Filled(filled);
             }
             var outlined = new OutlinedButton(Select, enabled: true)
             {
@@ -358,7 +358,7 @@ internal sealed partial class AndroidSliceShell
                 Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
             };
             button.Add(content);
-            return button;
+            return Filled(button);
         }
         var outlined = new OutlinedButton(command, enabled)
         {
@@ -423,7 +423,7 @@ internal sealed partial class AndroidSliceShell
                 if (row.IsClickable)
                     semantics.Role(SemanticsRole.Button);
             }),
-            Color = row.IsClickable ? palette.Primary : palette.Text,
+            Color = row.IsClickable ? palette.PrimaryText : palette.Text,
             FontSize = new Sp(16),
             FontWeight = FontWeight.SemiBold,
             MaxLines = 2,
@@ -500,8 +500,8 @@ internal sealed partial class AndroidSliceShell
             VideoImportStatus.CleaningTranscript => (info, dark, "Import_Cleaning"),
             VideoImportStatus.GeneratingVocabulary => (info, dark, "Import_Generating"),
             VideoImportStatus.SavingResource => (info, dark, "Import_Saving"),
-            VideoImportStatus.Completed => (palette.Success, light, "Import_Completed"),
-            VideoImportStatus.Failed => (palette.Danger, light, "Import_Failed"),
+            VideoImportStatus.Completed => (palette.Success, palette.OnSuccess, "Import_Completed"),
+            VideoImportStatus.Failed => (palette.Danger, palette.OnDangerBadge, "Import_Failed"),
             _ => (palette.SecondaryText, light, "Unknown"),
         };
         var label = Localize(key);
@@ -720,9 +720,8 @@ internal sealed partial class AndroidSliceShell
             },
         };
         var dark = Color.FromHex("#000000");
-        var light = Color.FromHex("#FFFFFF");
         if (video.IsCompleted)
-            row.Add(ImportBadge(Localize("ChannelDetail_Imported"), palette.Success, light, $"{id}.imported",
+            row.Add(ImportBadge(Localize("ChannelDetail_Imported"), palette.Success, palette.OnSuccess, $"{id}.imported",
                 Localize("ChannelDetail_Imported")));
         else if (video.IsInProgress)
             row.Add(ImportBadge(Localize("ChannelDetail_Importing"), Color.FromHex("#0DCAF0"), dark,
@@ -732,7 +731,7 @@ internal sealed partial class AndroidSliceShell
             column.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth().Padding(start: 56, bottom: 8),
-                ImportBadge(Localize("Import_Failed"), palette.Danger, light, $"{id}.failed", Localize("Import_Failed")),
+                ImportBadge(Localize("Import_Failed"), palette.Danger, palette.OnDangerBadge, $"{id}.failed", Localize("Import_Failed")),
                 YouTubeRetryButton(state.RetryingVideoId == video.VideoId, !state.IsRetryingImport,
                     () => ChannelCommand(coordinator => coordinator.RetryFailedVideoAsync(video.VideoId)),
                     $"{id}.retry", palette),

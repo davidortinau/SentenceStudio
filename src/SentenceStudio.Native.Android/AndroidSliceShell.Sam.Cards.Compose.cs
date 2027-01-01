@@ -66,7 +66,7 @@ internal sealed partial class AndroidSliceShell
                     Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
                 };
                 primary.Add(new Text(label));
-                return primary;
+                return Filled(primary);
             }
         }
     }

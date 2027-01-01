@@ -356,7 +356,7 @@ internal sealed partial class AndroidSliceShell
         };
         var brand = Heading("SentenceStudio", palette, 28, Modifier.FillMaxWidth());
         brand.Align = TextAlign.Center;
-        brand.Color = palette.Primary;
+        brand.Color = palette.PrimaryText;
         body.Add(brand);
         body.Add(Card(palette, null, contents.ToArray()));
         return new Column(Arrangement.Center)

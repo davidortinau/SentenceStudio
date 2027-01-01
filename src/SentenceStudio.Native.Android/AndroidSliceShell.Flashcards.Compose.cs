@@ -244,7 +244,7 @@ internal sealed partial class AndroidSliceShell
             new Text(term)
             {
                 Modifier = Modifier.Align(Alignment.Center).FillMaxWidth().Padding(24),
-                Color = palette.Primary,
+                Color = palette.PrimaryText,
                 FontSize = new Sp(36),
                 FontWeight = FontWeight.SemiBold,
                 Align = TextAlign.Center,
@@ -343,7 +343,7 @@ internal sealed partial class AndroidSliceShell
                 },
                 new Text(result.Card.TargetTerm)
                 {
-                    Color = palette.Primary, FontSize = new Sp(16), FontWeight = FontWeight.Bold,
+                    Color = palette.PrimaryText, FontSize = new Sp(16), FontWeight = FontWeight.Bold,
                 },
                 Body("→", palette, secondary: true),
                 Body(result.Card.NativeTerm, palette),

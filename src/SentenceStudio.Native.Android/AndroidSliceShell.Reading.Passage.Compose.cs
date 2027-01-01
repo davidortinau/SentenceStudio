@@ -65,7 +65,7 @@ internal sealed partial class AndroidSliceShell
                 : ReadingIconButton(id + ".play", Localize(NativeReadingText.PlayFromHere),
                     new Icon(Icons.Default.PlayArrow, null),
                     () => ReadingCommand((presenter, token) => presenter.PlayFromBlockAsync(blockIndex, token)),
-                    state.CanNavigate, current ? palette.Primary : palette.SecondaryText, palette, size: 20),
+                    state.CanNavigate, current ? palette.PrimaryText : palette.SecondaryText, palette, size: 20),
             text,
         };
         if (block.CanTranslate)
@@ -101,7 +101,7 @@ internal sealed partial class AndroidSliceShell
             new Text(block.Label)
             {
                 Modifier = Modifier.Align(Alignment.CenterStart),
-                Color = current ? palette.Primary : palette.Text,
+                Color = current ? palette.PrimaryText : palette.Text,
                 FontSize = new Sp(14),
                 FontWeight = FontWeight.SemiBold,
                 MaxLines = 2,
@@ -124,7 +124,7 @@ internal sealed partial class AndroidSliceShell
         };
         toggle.Add(new Text(state.TranslationLanguageCode)
         {
-            Color = shown ? palette.Primary : palette.SecondaryText,
+            Color = shown ? palette.PrimaryText : palette.SecondaryText,
             FontSize = new Sp(AndroidVisualTheme.CaptionSize),
             FontWeight = FontWeight.SemiBold,
             MaxLines = 1,

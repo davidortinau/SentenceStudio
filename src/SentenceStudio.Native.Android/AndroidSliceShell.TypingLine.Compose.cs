@@ -51,7 +51,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Color = palette.Text, FontSize = ActivitySp(dp), LineHeight = ActivitySp(dp * 1.3), LetterSpacing = new Sp(0), FontWeight = FontWeight.SemiBold,
                 },
-                CursorBrush = Brush.SolidColor(palette.Primary),
+                CursorBrush = Brush.SolidColor(palette.PrimaryText),
                 KeyboardOptions = options.Copy(
                     options.Capitalization, Java.Lang.Boolean.False,
                     AndroidX.Compose.KeyboardType.Text,
@@ -65,7 +65,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag(id + ".line"),
             input,
-            new Box { Modifier.FillMaxWidth().Height(2).Background(palette.Primary).TestTag(id + ".rule") },
+            new Box { Modifier.FillMaxWidth().Height(2).Background(palette.PrimaryText).TestTag(id + ".rule") },
         };
         // Another container makes it another field, with its own keyboard connection: for the retyped answer,
         // and beside word tiles, where a field that had the keyboard would keep it.

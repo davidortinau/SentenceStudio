@@ -171,7 +171,7 @@ internal sealed partial class AndroidSliceShell
             };
             if (row.Text.Length > word.Length)
                 squares.Add(SquareWord(key + ".ending", row.Text[word.Length..], side, SquareTone.Plain, row.Text[word.Length..], palette));
-            var note = ActivitySized(key + ".note", said, ActivityLabelSize, row.Changes ? palette.Primary : palette.SecondaryText,
+            var note = ActivitySized(key + ".note", said, ActivityLabelSize, row.Changes ? palette.PrimaryText : palette.SecondaryText,
                 row.Changes ? FontWeight.SemiBold : null);
             var spoken = Modifier.FillMaxWidth().TestTag(key).ClearAndSetSemantics($"{row.Text}, {said}");
             rows.Add(beside
@@ -208,7 +208,7 @@ internal sealed partial class AndroidSliceShell
             // A chosen row keeps its mark after checking: which ones were the learner's is half of what it says.
             if (chosen || state.IsAnswered && option.IsRight)
             {
-                var color = !state.IsAnswered ? palette.Primary : option.IsRight ? palette.Success : palette.Danger;
+                var color = !state.IsAnswered ? palette.PrimaryText : option.IsRight ? palette.Success : palette.Danger;
                 row.Add(chosen ? MarkIcon(id + ".mark", !state.IsAnswered || option.IsRight, color, 24)
                     : new Box { Modifier.Size(20).Border(2, color, 10).TestTag(id + ".mark") });
             }
@@ -298,7 +298,7 @@ internal sealed partial class AndroidSliceShell
         };
         var content = new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically);
         if (playing)
-            content.Add(new Icon(Resource.Drawable.ic_stop, null) { Modifier = Modifier.Size(18), Tint = palette.Primary });
+            content.Add(new Icon(Resource.Drawable.ic_stop, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText });
         content.Add(new Text(both));
         play.Add(content);
         rows.Add(play);

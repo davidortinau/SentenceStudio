@@ -420,7 +420,7 @@ internal sealed partial class AndroidSliceShell
             new Icon(icon, resource.MediaType ?? title)
             {
                 Modifier = Modifier.Size(24),
-                Tint = palette.Primary,
+                Tint = palette.PrimaryText,
             },
             new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText },
             time,

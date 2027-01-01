@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using SentenceStudio.Contracts.Theme;
 using SentenceStudio.Native.Features.Settings;
 
@@ -103,9 +104,11 @@ public sealed class AndroidAppearanceModeTests
         Assert.Contains("p7: steps,", slider);
         Assert.Contains("valueRange: range,", slider);
         Assert.Contains("_changed1: KotlinDefaults);", slider);
-        // Defaults only for colors, interactionSource, thumb and track; value, onValueChange,
+        // Defaults only for interactionSource, thumb and track; value, onValueChange,
         // modifier, enabled, onValueChangeFinished, steps and valueRange are passed.
-        Assert.Contains("KotlinDefaults = (1 << 5) | (1 << 6) | (1 << 8) | (1 << 9);", slider);
+        Assert.Contains("KotlinDefaults = (1 << 6) | (1 << 8) | (1 << 9);", slider);
+        // Material's own unfilled track is the selected container, Moeum's orange.
+        Assert.Contains("colors: composer.SliderColors(inactiveTrackColor: inactiveTrack)", slider);
         // The slider's own modifier: test tag, then a fresh content-description lambda.
         Assert.Contains("TestTagKt.TestTag(EmptyModifier(), testTag)", slider);
         Assert.Contains("new ContentDescriptionCallback(contentDescription)", slider);
@@ -162,6 +165,46 @@ public sealed class AndroidAppearanceModeTests
         Assert.Equal(dark, AndroidThemeTokensCatalog.For("not-a-theme", dark: true));
     }
 
+    [Fact]
+    public void MoeumDrawsOrangeTextDarker_AndWhatIsSelectedInItsButtonColour()
+    {
+        var light = AndroidThemeTokensCatalog.For("moeum", dark: false);
+        var dark = AndroidThemeTokensCatalog.For("moeum", dark: true);
+        Assert.Equal(("#FF7F4D", "#2A0F05", "#B23A0A", "#FFF9F3", "#0B6B43"),
+            (light.Primary, light.OnPrimary, light.PrimaryText, light.OnPrimaryText, light.KnownText));
+        Assert.Equal(("#FF7F4D", "#2A0F05", "#FF7F4D", "#2A0F05", "#6FDDA6"),
+            (dark.Primary, dark.OnPrimary, dark.PrimaryText, dark.OnPrimaryText, dark.KnownText));
+        // Every other theme draws its text, icons and lines in the primary itself.
+        foreach (var theme in ThemeCatalog.All.Where(theme => theme.Id != "moeum"))
+            foreach (var mode in new[] { false, true })
+            {
+                var tokens = AndroidThemeTokensCatalog.For(theme.Id, mode);
+                Assert.Equal((tokens.Primary, tokens.OnPrimary, tokens.Primary, tokens.Text),
+                    (tokens.PrimaryText, tokens.OnPrimaryText, tokens.SelectedIcon, tokens.OnSelectedContainer));
+            }
+    }
+
+    [Fact]
+    public void AFilledButtonTakesTheThemesButtonColours()
+    {
+        // Material's primary is the text's, so a filled button made without colours would take that.
+        var root = Path.GetDirectoryName(typeof(AndroidAppearanceModeTests).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value! + Path.DirectorySeparatorChar)!;
+        foreach (var file in Directory.EnumerateFiles(root, "AndroidSliceShell*.cs"))
+        {
+            var source = File.ReadAllText(file);
+            foreach (Match made in Regex.Matches(source, @"var (\w+) = new (?:AndroidX\.Compose\.Button|ComposeButton)\("))
+            {
+                var after = source[made.Index..];
+                var end = after.IndexOf("};", StringComparison.Ordinal);
+                Assert.True(after[..end].Contains("Colors = ", StringComparison.Ordinal)
+                    || after.Contains($"Filled({made.Groups[1].Value})", StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)}: {made.Value}");
+            }
+        }
+    }
+
     public static TheoryData<string, bool> Themes()
     {
         var data = new TheoryData<string, bool>();
@@ -200,17 +243,18 @@ public sealed class AndroidAppearanceModeTests
         string themeId, bool dark)
     {
         var tokens = AndroidThemeTokensCatalog.For(themeId, dark);
-        Assert.Equal(AndroidThemeTokensCatalog.Blend(tokens.Primary, tokens.Background,
-            AndroidThemeTokensCatalog.SelectedContainerOpacity), tokens.SelectedContainer);
+        Assert.Equal(themeId == "moeum" ? tokens.Primary
+            : AndroidThemeTokensCatalog.Blend(tokens.Primary, tokens.Background,
+                AndroidThemeTokensCatalog.SelectedContainerOpacity), tokens.SelectedContainer);
         // Material 3 baseline secondaryContainer (light #E8DEF8, dark #4A4458).
         Assert.DoesNotContain(tokens.SelectedContainer, new[] { "#E8DEF8", "#4A4458" });
-        Assert.True(SrgbColor.Parse(tokens.Text).ContrastRatio(
+        Assert.True(SrgbColor.Parse(tokens.OnSelectedContainer).ContrastRatio(
             SrgbColor.Parse(tokens.SelectedContainer)) >= 4.5, "segment label on selection");
 
         var theme = Source("AndroidVisualTheme.cs");
         foreach (var role in new[]
         {
-            "secondaryContainer: color.SelectedContainer", "onSecondaryContainer: color.Text",
+            "secondaryContainer: color.SelectedContainer", "onSecondaryContainer: color.OnSelectedContainer",
             "primaryContainer: color.SelectedContainer", "surfaceContainer: color.Card",
             "surfaceContainerHigh: color.Elevated", "surfaceContainerHighest: color.Elevated",
             "surfaceContainerLow: color.Card", "surfaceContainerLowest: color.Background",

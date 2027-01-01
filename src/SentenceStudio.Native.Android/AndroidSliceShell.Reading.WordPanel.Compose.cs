@@ -216,7 +216,7 @@ internal sealed partial class AndroidSliceShell
             };
             hear.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
-                new Icon(Resource.Drawable.ic_volume_up, null) { Modifier = Modifier.Size(18), Tint = palette.Primary },
+                new Icon(Resource.Drawable.ic_volume_up, null) { Modifier = Modifier.Size(18), Tint = palette.PrimaryText },
                 new Text(hearLabel) { MaxLines = 1 },
             });
             actions.Add(hear);
@@ -272,7 +272,7 @@ internal sealed partial class AndroidSliceShell
                     .TestTag(NativeReadingAccess.WordPanelSave),
             };
             save.Add(new Text(Localize(NativeReadingText.RememberThisWord)) { MaxLines = 1 });
-            actions.Add(save);
+            actions.Add(Filled(save));
         }
         // Beside the text the panel is narrow: the actions are one above the other there.
         if (actions.Count > 0)

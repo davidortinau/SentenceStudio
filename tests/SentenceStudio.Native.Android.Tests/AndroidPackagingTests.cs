@@ -458,7 +458,7 @@ public sealed class AndroidPackagingTests
             .Where(file => !file.Contains($"{separator}obj{separator}") && !file.Contains($"{separator}bin{separator}"))
             .Select(File.ReadAllText));
         var used = System.Text.RegularExpressions.Regex.Matches(source,
-                @"\b(FontWeight|FontStyle|FontFamily|TextAlign|TextDecoration|ContentScale)\.([A-Z]\w+)")
+                @"\b(FontWeight|FontStyle|FontFamily|TextAlign|TextDecoration|ContentScale)\.([A-Z]\w+)\b(?!\()")
             .Select(match => (Type: match.Groups[1].Value, Member: match.Groups[2].Value))
             .Distinct().ToArray();
 
