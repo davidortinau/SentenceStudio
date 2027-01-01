@@ -140,6 +140,21 @@ public sealed class AndroidStartTests
         Assert.Equal(expected, AndroidStartRules.LargeSize(value, size, scale, width), 1.0);
 
     [Fact]
+    public void WordsByLevel_AreOfferedWhereTheLanguageHasThem_AndCountWithTheTapped()
+    {
+        Assert.Contains("LibraryQuickAddItems => OffersLevels\n", Source("AndroidSliceShell.Tabs.cs"));
+        var levels = Source("AndroidSliceShell.Levels.cs");
+        Assert.Contains("LevelWords.For(Dashboard.TargetLanguage, profile.NativeLanguage) is not null", levels);
+        Assert.Contains("await Task.Run(() => page.AddAsync(", levels);
+        // Another learner, and a page opened from the list beside it, leave none of it.
+        Assert.Contains("ResetLevels();", SourceSlice.From(Source("AndroidSliceShell.Library.cs"), "private void ResetLibrary()"));
+        Assert.Contains("if (!LeaveLevels())", SourceSlice.Between(Source("AndroidSliceShell.Library.cs"), "private bool LeaveNewWord()", "private void UnderNewWord("));
+        var pages = Source("AndroidSliceShell.Start.Compose.cs");
+        Assert.Contains("state.Levels is { } levels", pages);
+        Assert.DoesNotContain("Tapped.Count", pages);
+    }
+
+    [Fact]
     public void EachTabHasItsCardInItsPagesFlow()
     {
         Assert.Contains("IntroducedTab.Study, palette)", Source("AndroidSliceShell.StudyBoard.Compose.cs"));

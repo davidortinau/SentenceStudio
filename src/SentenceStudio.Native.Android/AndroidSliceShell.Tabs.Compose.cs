@@ -135,7 +135,7 @@ internal sealed partial class AndroidSliceShell
         if (IsLibrarySplit)
         {
             rows.Add(LibraryRow(Resource.Drawable.ic_mountain, Localize("Mountain_Title"), LibraryCounts?.Words,
-                "native.library.row.mountain", ShowMountainBeside, palette, stack, selected: NewWord is null));
+                "native.library.row.mountain", ShowMountainBeside, palette, stack, selected: NewWord is null && _levels is null));
             rows.Add(new HorizontalDivider { Color = palette.Border });
         }
         else

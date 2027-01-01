@@ -47,7 +47,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode RenderLibrarySplit(IComposer composer, AndroidVisualPalette palette)
     {
         // Add Word is over the item, or over the mountain.
-        var adding = IsNewWordShown ? VocabularyWordPage(NewWord!, palette) : null;
+        var adding = IsLevelsShown ? LevelsPage(_levels!, palette) : IsNewWordShown ? VocabularyWordPage(NewWord!, palette) : null;
         if (Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan && MorePage is MoreScreen.None or MoreScreen.Mountain)
         {
             var (width, hinge) = LibraryListColumn();

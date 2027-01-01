@@ -1,5 +1,7 @@
 using Android.Graphics;
 using AndroidX.Compose;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Services.Starting;
 using Color = AndroidX.Compose.Color;
 using NativeCanvas = Android.Graphics.Canvas;
@@ -68,15 +70,63 @@ internal sealed class AndroidStartMountain
 
     internal AndroidStartFall Fall => _fall;
 
-    internal void Show(StartWordList words, IReadOnlyList<string> tapped, bool moves)
+    private (MountainLayout Layout, (string Source, float[] Points)[] Parts)? _level;
+    private (int Level, IReadOnlyList<string> Tapped)? _levelOf;
+
+    internal void Show(StartWordList words, StartState state, bool moves)
     {
+        var tapped = state.Tapped;
+        if (state.Level > 0)
+        {
+            if (_levelOf == (state.Level, tapped))
+                return;
+            _levelOf = (state.Level, tapped);
+            _level = Level(words, state);
+            // Hundreds do not fall, and none does when the level is taken back.
+            _dots = _mountain.Show(words, tapped, Width, Height);
+            _fall.Show(tapped, moves: false);
+            return;
+        }
+        (_level, _levelOf) = (null, null);
         _dots = _mountain.Show(words, tapped, Width, Height);
         _fall.Show(_dots.Where(dot => dot.Falls).Select(dot => dot.Term), moves);
+    }
+
+    /// <summary>With a level there is a dot for each of its words too, under the tapped ones.</summary>
+    private static (MountainLayout, (string, float[])[]) Level(StartWordList words, StartState state)
+    {
+        var layout = MountainLayout.For(state.WordCount, Width, Height, 22);
+        var tapped = state.Tapped.Select(words.Find).OfType<StartWord>().Select(word => word.Source).Order(StringComparer.Ordinal).ToArray();
+        var sources = Enumerable.Repeat(WordSources.List, Math.Max(0, layout.Points.Count - tapped.Length)).Concat(tapped);
+        return (layout, [.. layout.Points.Zip(sources).GroupBy(dot => dot.Second)
+            .Select(group => (group.Key, group.SelectMany(dot => new[] { (float)dot.First.X, (float)dot.First.Y }).ToArray()))]);
+    }
+
+    // One call for each colour: a round point is a dot, and one of the page's colour on it makes a ring.
+    private static void Draw(NativeCanvas canvas, MountainLayout layout, (string Source, float[] Points)[] parts, float scale, AndroidVisualPalette palette)
+    {
+        using var paint = new Paint(PaintFlags.AntiAlias) { StrokeCap = Paint.Cap.Round };
+        var inside = 1 - (palette.Theme.IsDarkSurface ? 0.42 : 0.52);
+        foreach (var (source, points) in parts)
+        {
+            var at = Array.ConvertAll(points, value => value * scale);
+            foreach (var (color, part) in new[] { (palette.Sources.Of(source), 1), (palette.Theme.Body, inside) })
+            {
+                paint.Color = NativeColor.ParseColor(color);
+                paint.StrokeWidth = (float)(2 * layout.Radius * part * scale);
+                canvas.DrawPoints(at, paint);
+            }
+        }
     }
 
     internal void Draw(DrawScope scope, AndroidVisualPalette palette)
     {
         var scale = (float)(scope.Size.Width / Width);
+        if (_level is { } level)
+        {
+            Draw(scope.NativeCanvas, level.Layout, level.Parts, scale, palette);
+            return;
+        }
         var (radius, line) = _mountain.Ring(dark: false);
         foreach (var dot in _dots)
         {

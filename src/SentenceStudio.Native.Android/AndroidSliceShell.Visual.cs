@@ -30,7 +30,7 @@ internal sealed partial class AndroidSliceShell
         var name = new Text(label);
         if (_shownPalette is not { HasCapsules: true } palette)
             return name;
-        name.FontWeight = FontWeight.Bold;
+        (name.FontWeight, name.FontSize) = (FontWeight.Bold, new Sp(AndroidVisualTheme.ReadableText));
         if (onPage)
             name.Color = palette.Text;
         return name;

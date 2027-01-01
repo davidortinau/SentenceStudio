@@ -32,7 +32,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>The mountain over time is what the learner looks at: nothing is over it or in its place.</summary>
     private bool IsOverTimeShown(MountainPlayer player) => _inForeground && _mountain is { IsOverTime: true } browser && ReferenceEquals(browser.Player, player)
-        && _tab == ShellTab.Library && Destination == NativeDestination.Dashboard && !IsNewWordShown && !IsSortingShown && !IsSamPresented
+        && _tab == ShellTab.Library && Destination == NativeDestination.Dashboard && !IsNewWordShown && !IsLevelsShown && !IsSortingShown && !IsSamPresented
         && (MorePage == MoreScreen.Mountain || IsLibrarySplit && MorePage == MoreScreen.None);
 
     private void StepOverTime(MountainPlayer player, Action<MountainPlayer> step)

@@ -69,7 +69,7 @@ internal sealed partial class AndroidSliceShell
         if (said.Body is { } body)
             about.Add(StartWords(body, 19, palette.SecondaryText, null, FontWeight.Normal, StartKey + ".body"));
         var mountain = state is { Words: not null, Step: StartStep.Words or StartStep.Account or StartStep.Question }
-            && (state.Tapped.Count > 0 || state.Step == StartStep.Words) ? state.Words : null;
+            && (state.WordCount > 0 || state.Step == StartStep.Words) ? state.Words : null;
         var asks = StartAsks(state, said, palette);
         var buttons = StartButtons(state, said, palette);
         if (isColumn)
@@ -375,6 +375,8 @@ internal sealed partial class AndroidSliceShell
         switch (state.Step)
         {
             case StartStep.Words when state.Words is { } words:
+                if (state.Levels is { } levels)
+                    parts.Add(StartLevels(levels, state, palette));
                 foreach (var group in words.Groups)
                     parts.Add(StartWordGroup(group, state, palette));
                 break;
@@ -390,6 +392,23 @@ internal sealed partial class AndroidSliceShell
                 break;
         }
         return parts;
+    }
+
+    /// <summary>For whoever studied before: all the words up to a level at once.</summary>
+    private ComposableNode StartLevels(LevelWordList levels, StartState state, AndroidVisualPalette palette)
+    {
+        var group = new Column(Arrangement.SpacedBy(10))
+        {
+            Modifier.FillMaxWidth().Padding(bottom: 20).TestTag(StartKey + ".levels"),
+            StartWords(Localize("Levels_Question"), 17, palette.SecondaryText, null, FontWeight.Normal, StartKey + ".levels.title", heading: true),
+        };
+        for (var level = 1; level <= levels.Levels; level++)
+        {
+            var own = level;
+            group.Add(LevelChoice(StartKey, own, levels.CountUpTo(own), state.Level == own,
+                () => ChooseOnStart((start, token) => start.ChooseLevelAsync(own, token)), isSmall: true, palette));
+        }
+        return group;
     }
 
     private ComposableNode StartWordGroup(StartWordGroup group, StartState state, AndroidVisualPalette palette)
@@ -465,15 +484,7 @@ internal sealed partial class AndroidSliceShell
         }
         if (main is { } first && said.Main is { } label)
         {
-            var button = new ComposeButton(onClick: first.Do, enabled: !Busy.Value)
-            {
-                Modifier = Modifier.FillMaxWidth().HeightIn(min: 56).TestTag($"{StartKey}.{first.Tag}"),
-                Shape = Shape.RoundedCorners(28),
-            };
-            var text = StartWords(label, 18, palette.OnPrimary, null, FontWeight.Bold);
-            text.Align = TextAlign.Center;
-            button.Add(text);
-            parts.Add(Filled(button));
+            parts.Add(StartLeading(label, $"{StartKey}.{first.Tag}", first.Do, !Busy.Value, palette));
         }
         if (second is { } quiet && said.Second is { } other)
             parts.Add(StartQuiet(other, $"{StartKey}.{quiet.Tag}", quiet.Do, palette.Text));
@@ -482,9 +493,23 @@ internal sealed partial class AndroidSliceShell
         return parts;
     }
 
-    private ComposableNode StartQuiet(string label, string tag, Action action, Color color)
+    /// <summary>The button that leads on.</summary>
+    private ComposableNode StartLeading(string label, string tag, Action action, bool enabled, AndroidVisualPalette palette)
     {
-        var button = new TextButton(action, enabled: !Busy.Value)
+        var button = new ComposeButton(action, enabled: enabled)
+        {
+            Modifier = Modifier.FillMaxWidth().HeightIn(min: 56).TestTag(tag),
+            Shape = Shape.RoundedCorners(28),
+        };
+        var text = StartWords(label, 18, enabled ? palette.OnPrimary : palette.SecondaryText, null, FontWeight.Bold);
+        text.Align = TextAlign.Center;
+        button.Add(text);
+        return Filled(button);
+    }
+
+    private ComposableNode StartQuiet(string label, string tag, Action action, Color color, bool enabled = true)
+    {
+        var button = new TextButton(action, enabled: enabled && !Busy.Value)
         {
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag),
         };
@@ -499,7 +524,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode StartMountainAt(StartWordList words, StartState state, double width, AndroidVisualPalette palette, Modifier place)
     {
         var mountain = _startMountain;
-        mountain.Show(words, state.Tapped, global::Android.Animation.ValueAnimator.AreAnimatorsEnabled());
+        mountain.Show(words, state, global::Android.Animation.ValueAnimator.AreAnimatorsEnabled());
         var (size, tall) = (new Dp((float)width), new Dp((float)(width * AndroidStartMountain.Height / AndroidStartMountain.Width)));
         return new Composed(composer =>
         {
@@ -526,7 +551,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>How many words: the number is the large part, wherever the language puts it.</summary>
     private ComposableNode StartCount(StartState state, bool large, AndroidVisualPalette palette)
     {
-        var said = StartText.Count(state.Tapped.Count, Localize);
+        var said = StartText.Count(state.WordCount, Localize);
         float Size(double size) => ActivitySpOf(size * Math.Clamp(WindowFontScale, 0.9, 1.5));
         var (number, word) = large ? (Size(40), Size(22)) : (Size(34), Size(20));
         var text = new AnnotatedStringBuilder().Append(said);
@@ -549,6 +574,9 @@ internal sealed partial class AndroidSliceShell
         double line = 1.02, bool isHeading = true)
     {
         var text = StartWords(value, size, color, palette.HeadingFont, FontWeight.ExtraBold, tag, isHeading);
+        // Hangul fills its square: as close as Latin letters its lines and syllables touch.
+        if (value.Any(letter => letter is >= '\uac00' and <= '\ud7a3') && value.All(letter => !char.IsAsciiLetter(letter)))
+            (tracking, line) = (Math.Max(tracking, -0.02), Math.Max(line, 1.12));
         var sp = ActivitySpOf(AndroidStartRules.LargeSize(value, size, WindowFontScale, width));
         (text.FontSize, text.LineHeight) = (new Sp(sp), new Sp((float)(sp * line)));
         // A theme without a face of its own is drawn as its letters are.
