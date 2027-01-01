@@ -99,7 +99,10 @@ public sealed class MountainBoard(
                 Forget();
                 return;
             }
-            (_words, _bySource, _byPractice, Failed) = (words, null, null, false);
+            Failed = false;
+            // The same words are the same mountain, and its picture is not sent again.
+            if (_words is null || !_words.SequenceEqual(words))
+                (_words, _bySource, _byPractice) = (words, null, null);
             // What is lit or picked may have gone: the last of a source, or a deleted word.
             if (PickedId is not null && Picked < 0)
                 PickedId = null;

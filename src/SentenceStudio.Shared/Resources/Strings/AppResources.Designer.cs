@@ -13945,15 +13945,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Dashboard.
-        /// </summary>
-        internal static string Nav_Dashboard {
-            get {
-                return ResourceManager.GetString("Nav_Dashboard", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Feedback.
         /// </summary>
         internal static string Nav_Feedback {
@@ -13981,15 +13972,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Learning Resources.
-        /// </summary>
-        internal static string Nav_LearningResources {
-            get {
-                return ResourceManager.GetString("Nav_LearningResources", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Library.
         /// </summary>
         internal static string Nav_Library {
@@ -14013,15 +13995,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Nav_Main {
             get {
                 return ResourceManager.GetString("Nav_Main", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Media Import.
-        /// </summary>
-        internal static string Nav_MediaImport {
-            get {
-                return ResourceManager.GetString("Nav_MediaImport", resourceCulture);
             }
         }
 

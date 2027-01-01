@@ -509,17 +509,9 @@
 연습할 준비가 되셨나요? "예"라고 하시면 시작하겠습니다, 또는 변경하고 싶은 것을 말씀해 주세요.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
   </data>
-  <data name="Nav_Dashboard" xml:space="preserve">
-    <value>대시보드</value>
-    <comment>Sidebar nav: Dashboard</comment>
-  </data>
   <data name="Nav_Activity" xml:space="preserve">
     <value>활동</value>
     <comment>Sidebar nav: Activity</comment>
-  </data>
-  <data name="Nav_LearningResources" xml:space="preserve">
-    <value>학습 자료</value>
-    <comment>Sidebar nav: Learning Resources</comment>
   </data>
   <data name="Nav_Vocabulary" xml:space="preserve">
     <value>어휘</value>
@@ -532,10 +524,6 @@
   <data name="Nav_Skills" xml:space="preserve">
     <value>기술</value>
     <comment>Sidebar nav: Skills</comment>
-  </data>
-  <data name="Nav_MediaImport" xml:space="preserve">
-    <value>미디어 가져오기</value>
-    <comment>Sidebar nav: Media Import (YouTube videos)</comment>
   </data>
   <data name="Nav_Profile" xml:space="preserve">
     <value>프로필</value>

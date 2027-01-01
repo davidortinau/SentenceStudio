@@ -126,18 +126,23 @@ class Picture {
 
     move(event) {
         if (!this.start || !event.isPrimary) return;
-        if (!this.dragging && Math.hypot(event.clientX - this.start.x, event.clientY - this.start.y) < MOVED) return;
+        if (!this.dragging) {
+            const across = Math.abs(event.clientX - this.start.x);
+            const along = Math.abs(event.clientY - this.start.y);
+            // A finger that goes up or down scrolls the page; one that started sideways may go anywhere.
+            if (Math.hypot(across, along) < MOVED || (event.pointerType === 'touch' && along > across)) return;
+        }
         this.dragging = true;
         this.choose(pick(this.points, null, ...this.place(event)), false);
     }
 
     up(event) {
         if (!this.start || !event.isPrimary) return;
-        const dragged = this.dragging;
+        const { dragging: dragged, start } = this;
         this.start = null;
         this.dragging = false;
         if (dragged) this.sendPicked();
-        else this.choose(pick(this.points, this.lens, ...this.place(event)), true);
+        else if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < MOVED * 2) this.choose(pick(this.points, this.lens, ...this.place(event)), true);
     }
 
     /** The browser took the finger to scroll the page. */

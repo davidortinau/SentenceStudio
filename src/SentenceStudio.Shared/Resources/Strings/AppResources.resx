@@ -533,17 +533,9 @@ Type: {4}
 Ready to practice? Say "yes" to start, or tell me what you'd like to change.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
   </data>
-  <data name="Nav_Dashboard" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>Sidebar nav: Dashboard</comment>
-  </data>
   <data name="Nav_Activity" xml:space="preserve">
     <value>Activity</value>
     <comment>Sidebar nav: Activity</comment>
-  </data>
-  <data name="Nav_LearningResources" xml:space="preserve">
-    <value>Learning Resources</value>
-    <comment>Sidebar nav: Learning Resources</comment>
   </data>
   <data name="Nav_Vocabulary" xml:space="preserve">
     <value>Vocabulary</value>
@@ -556,10 +548,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Nav_Skills" xml:space="preserve">
     <value>Skills</value>
     <comment>Sidebar nav: Skills</comment>
-  </data>
-  <data name="Nav_MediaImport" xml:space="preserve">
-    <value>Media Import</value>
-    <comment>Sidebar nav: Media Import (YouTube videos)</comment>
   </data>
   <data name="Nav_Profile" xml:space="preserve">
     <value>Profile</value>

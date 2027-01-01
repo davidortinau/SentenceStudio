@@ -84,24 +84,26 @@ else
         <div class="row g-3">
             <Virtualize Items="resources" Context="resource">
                 <div class="col-12 col-md-6 col-lg-4 mb-3">
-                    <div class="card card-ss p-3 d-flex flex-row flex-wrap align-items-start gap-2">
-                        <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 flex-grow-1 overflow-hidden d-flex align-items-start gap-3"
-                                id="@($"resources-open-{resource.Id}")" style="flex-basis: 0;"
+                    @* The title has the card's whole width, and the buttons stand beside the source under it. *@
+                    <div class="card card-ss p-3">
+                        <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 w-100 overflow-hidden d-flex align-items-start gap-3"
+                                id="@($"resources-open-{resource.Id}")"
                                 aria-describedby="@(WordSources.Counts(resource.Id, resource.IsSmartResource) ? $"resources-source-{resource.Id}" : null)"
                                 @onclick="() => EditResource(resource.Id)">
                             <i class="bi @GetMediaTypeIcon(resource.MediaType) fs-4" aria-hidden="true"></i>
                             <span class="flex-grow-1 overflow-hidden">
                                 <span class="d-block ss-title3 mb-1 text-truncate">@resource.Title</span>
                                 <small class="text-secondary-ss">
-                                    @resource.MediaType • @resource.Language
+                                    @resource.MediaType • @resource.Language • <span class="text-nowrap">@resource.CreatedAt.ToString("d")</span>
                                 </small>
                             </span>
-                            <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                         </button>
-                        @StudyButton(resource)
-                        @DeleteButton(resource)
-                        @* On a line of its own: the buttons leave a card's title too little room for it. *@
-                        <ResourceSourceLine Resource="resource" Class="w-100 ps-4 ms-3" />
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <ResourceSourceLine Resource="resource" Class="me-auto" />
+                            <span class="ms-auto"></span>
+                            @StudyButton(resource)
+                            @DeleteButton(resource)
+                        </div>
                     </div>
                 </div>
             </Virtualize>
@@ -118,9 +120,10 @@ else
                         <span class="flex-grow-1 overflow-hidden">
                             <span class="d-block fw-semibold text-truncate">@resource.Title</span>
                             <ResourceSourceLine Resource="resource" />
+                            <small class="d-block d-md-none text-secondary-ss">@resource.CreatedAt.ToString("d")</small>
                         </span>
                         <span class="text-secondary-ss d-none d-md-inline text-nowrap">@resource.MediaType • @resource.Language</span>
-                        <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
+                        <small class="text-secondary-ss text-nowrap d-none d-md-inline">@resource.CreatedAt.ToString("d")</small>
                     </button>
                     @StudyButton(resource)
                     @DeleteButton(resource)
