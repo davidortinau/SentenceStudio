@@ -151,10 +151,15 @@
     protected override async Task OnInitializedAsync()
     {
         Memory.Changed += OnChanged;
+        Localize.CultureChanged += OnChanged;
         await Memory.EnsureLoadedAsync();
     }
 
-    public void Dispose() => Memory.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Memory.Changed -= OnChanged;
+        Localize.CultureChanged -= OnChanged;
+    }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 

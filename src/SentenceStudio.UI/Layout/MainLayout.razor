@@ -15,6 +15,7 @@
 @inject CoachFeatureFlags CoachFlags
 @inject CoachAccountBoundary CoachBoundary
 @inject CoachPersona CoachPersona
+@inject DisplayCultureApplier DisplayCulture
 @implements IDisposable
 
 <div class="d-flex flex-column vh-100">
@@ -268,6 +269,19 @@
         if (route.ShouldMarkOnboarded)
         {
             Preferences.Set("is_onboarded", true);
+        }
+
+        // The start shows the language that is chosen there.
+        if (!string.Equals(route.Path, PostLoginRouteApplication.OnboardingPath, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                await DisplayCulture.ShowLearnersAsync(ProfileRepo, activeProfileIdClaim ?? Preferences.Get("active_profile_id", string.Empty));
+            }
+            catch (Exception ex)
+            {
+                ServiceProvider.GetService<ILogger<MainLayout>>()?.LogWarning(ex, "The learner's language could not be read after the sign-in; the page keeps the one it has.");
+            }
         }
 
         var currentPath = NavigationManager.ToAbsoluteUri(NavigationManager.Uri).AbsolutePath;

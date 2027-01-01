@@ -2,6 +2,7 @@
 @inject IServiceProvider Services
 @inject BlazorLocalizationService Localize
 @inject ILogger<TabIntro> Logger
+@implements IDisposable
 
 @* A tab's introduction (docs/moeum.md, "Milestone 7"): one card in the page's flow, for new accounts, until "Got it". *@
 @if (_isOpen)
@@ -32,8 +33,15 @@
 
     private string Name => Tab.ToString().ToLowerInvariant();
 
+    // As on AccountCard: nothing around it draws it again.
+    private void OnCultureChanged() =>
+        InvokeAsync(StateHasChanged).Observe(ex => Logger.LogError(ex, "The introduction was not drawn in the new language."));
+
+    public void Dispose() => Localize.CultureChanged -= OnCultureChanged;
+
     protected override async Task OnInitializedAsync()
     {
+        Localize.CultureChanged += OnCultureChanged;
         try
         {
             var user = Authentication is null ? null : (await Authentication).User;
