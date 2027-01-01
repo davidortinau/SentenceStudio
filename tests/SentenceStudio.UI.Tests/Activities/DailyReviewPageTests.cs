@@ -379,11 +379,13 @@ public sealed class DailyReviewPageTests
     {
         await using var fixture = await CreateAsync();
         fixture.Preferences.ActiveId = Other;
+        await fixture.SeedResourceAsync(Other, ("집", "house"));
 
         var (id, _) = await OpenAsync(fixture);
 
         Shows(fixture, id, Text["DailyReview_EmptyBody"]);
         fixture.Renderer.Everything(id).Should().NotContain("듣다");
+        _rows.Started.Should().BeEmpty("no time is counted where there is nothing to do");
     }
 
     // ---- The start, the swap and the resume -----------------------------------------------------

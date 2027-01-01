@@ -133,6 +133,7 @@ internal sealed class ActivityPageFixture : IAsyncDisposable
             new SentenceStudio.Services.Plans.PlanDateContext(TimeZoneInfo.Utc));
         // The store interfaces the pages inject, answered by the repositories above (as the web host does).
         SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
+        services.AddActivityMaterial();
         configure?.Invoke(services);
         Services = services.BuildServiceProvider();
 

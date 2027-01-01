@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SentenceStudio.Services;
 
 namespace SentenceStudio.WebUI.Services;
 
@@ -24,6 +25,9 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<StudyTimeVisit>();
         // One learner's mountain, kept between the Library, a quiz and a word.
         services.AddScoped<MountainBoard>();
+        // What an activity with nothing to work with lets the learner add, from the host's own stores.
+        services.AddScoped<IActivityMaterialSource, ActivityMaterialSource>();
+        services.AddScoped<ActivityMaterialOffers>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
         // server never share a coach session, and so the wide overlay and the /coach route are
         // compositions over the same instance.

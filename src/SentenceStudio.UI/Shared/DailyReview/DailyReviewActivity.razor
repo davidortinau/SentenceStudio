@@ -48,6 +48,9 @@
                 </div>
             </div>
             break;
+        case Phase.Empty when material is { } offer:
+            <MaterialPage Offer="offer" OnAdded="UseAddedAsync" />
+            break;
         case Phase.Empty:
             <div class="practice-column">
                 <h2 class="ss-title2" data-testid="daily-review-empty">@Empty.Title</h2>
@@ -154,7 +157,7 @@
             @BackButton("btn-ss-secondary")
             <button type="button" class="btn btn-ss-primary" data-testid="daily-review-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
         </text>,
-        Phase.Blocked or Phase.Empty => BackButton("btn-ss-primary"),
+        Phase.Blocked or Phase.Empty when material is null => BackButton("btn-ss-primary"),
         Phase.Ready when !IsAtStart && State.Finished => FinishButtons,
         Phase.Ready when !IsAtStart && Step is { Kind: not DailyReviewStepKind.Offer } step => StepButtons(step),
         _ => null,

@@ -24,6 +24,9 @@
         case Phase.Loading:
             <ActivityWaiting Id="association-loading" For="WaitingFor.Word" Said="@Localize["WordAssoc_LoadingVocab"]" />
             break;
+        case Phase.Nothing when material is { } offer:
+            <MaterialPage Offer="offer" OnAdded="UseAddedAsync" />
+            break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
                 @NoticeView
@@ -84,6 +87,7 @@
     [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
     [Inject] private IVocabularyProgressService ProgressService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<WordAssociation> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
@@ -101,6 +105,8 @@
     private int currentWordIndex;
     private AssociationBest best;
     private (string Key, ToastType Kind)? notice;
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
     // The line takes the keyboard again when an answer went from under the finger, and after a failed check.
     private int lineFocus;
 
@@ -267,7 +273,7 @@
     private RenderFragment? Buttons => phase switch
     {
         Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
-        Phase.Nothing => @<StepButton Id="association-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
+        Phase.Nothing when material is null => @<StepButton Id="association-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
         Phase.Write when isGrading || WaitingCount > 0 => @<StepButton Id="association-check" Title="@(isGrading ? Text["WordAssoc_Checking"] : Text.Check(WaitingCount))" IsMain="true" IsBusy="isGrading" OnClick="GradeCurrentWord" />,
         Phase.Write when Current.Count == 0 => @<StepButton Id="association-skip" Title="@Text["WordAssoc_Skip"]" IsBusy="isFinishing" OnClick="SkipWord" />,
         Phase.Write => NextButtonView,
@@ -308,6 +314,7 @@
         turn++;
         phase = Phase.Loading;
         notice = null;
+        material = null;
         userInput = "";
         best = AssociationBest.None;
         words = new();
@@ -328,6 +335,7 @@
             var round = await WordAssocSvc.GetRoundWordsAsync(_owner, ResourceIdsParam ?? ResourceIdParam ?? "", RoundSize);
             if (round.Count == 0)
             {
+                material = await Materials.OpenAsync("word-association");
                 notice = ("WordAssoc_NoResourceVocab", ToastType.Warning);
                 phase = Phase.Nothing;
                 return;
@@ -339,6 +347,16 @@
             Logger.LogError(ex, "Error loading vocabulary words");
             Fail("WordAssoc_LoadFailed");
         }
+    }
+
+    /// <summary>The activity goes on with what was added for it.</summary>
+    private Task UseAddedAsync(IReadOnlyList<string> made)
+    {
+        if (leaving)
+            return Task.CompletedTask;
+        ResourceIdsParam = string.Join(",", made);
+        ActivityAddress.GoOnWith(NavManager, "word-association", made);
+        return LoadWords();
     }
 
     private void StartRound(List<VocabularyWord> round)

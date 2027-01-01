@@ -147,7 +147,7 @@ else
         </div>
     </div>
 
-    <ActivityResourcePicker Options="resourcePicker?.Offered" Route="@(resourcePicker?.Route ?? string.Empty)" LocalDay="DateContext.ToUserLocal" OnPick="PickResourceAsync" OnCancel="() => resourcePicker = null" />
+    <ActivityResourcePicker Options="resourcePicker?.Offered" Offer="resourcePicker?.Material" Route="@(resourcePicker?.Route ?? string.Empty)" LocalDay="DateContext.ToUserLocal" OnPick="PickResourceAsync" OnCancel="() => resourcePicker = null" />
 }
 
 @code {
@@ -164,6 +164,7 @@ else
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Index> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ISkillProfileEditStore SkillRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IVocabularyProgressStore VocabularyRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ITodaysMountainStore TodaysMountainStore { get; set; } = default!;
@@ -227,7 +228,7 @@ else
     private string? choicesError;
     private string? launchError;
     // What Reading or Video Watching offers to pick from; null while the picker is closed.
-    private (string Route, ImmutableArray<ActivityResourceOption> Offered)? resourcePicker;
+    private (string Route, ImmutableArray<ActivityResourceOption> Offered, ActivityMaterialOffer? Material)? resourcePicker;
     private bool isLaunching;
     // Tom Select is bound to the pickers with the lists now loaded.
     private bool selectorsReady;
@@ -1360,7 +1361,11 @@ else
         if (ActivityResources.Preferred(preferred, working) is { } match)
             NavManager.NavigateTo(ActivityUrl(route, [match.ResourceId], route == StudyBoardRules.ReadingRoute ? skillId : null));
         else
-            resourcePicker = (route, working);
+        {
+            var material = working.IsEmpty ? await Materials.OpenAsync(route) : null;
+            if (ResolveActiveProfileId() == owner)
+                resourcePicker = (route, working, material);
+        }
     }
 
     private async Task PickResourceAsync(string resourceId)
@@ -1388,19 +1393,13 @@ else
         }
     }
 
-    // Activities that take every chosen resource; the rest take the first.
-    private static readonly HashSet<string> MultiResourceRoutes = new(StringComparer.Ordinal)
-        { "vocab-quiz", "vocab-matching", "word-association" };
-
     private static string ActivityUrl(string route, IReadOnlyList<string> resourceIds, string? skillId)
     {
         var query = new Dictionary<string, string?>();
         if (resourceIds.Count > 0)
         {
-            if (MultiResourceRoutes.Contains(route))
-                query["resourceIds"] = string.Join(",", resourceIds);
-            else
-                query["resourceId"] = resourceIds[0];
+            var (name, value) = ActivityAddress.Resources(route, resourceIds);
+            query[name] = value;
         }
         if (!string.IsNullOrEmpty(skillId))
             query["skillId"] = skillId;

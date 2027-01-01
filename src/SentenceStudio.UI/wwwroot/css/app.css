@@ -6496,6 +6496,23 @@ button.practice-option:not([aria-disabled]):hover {
 .activity-choice { max-width: 640px; margin-inline: auto; padding: 0.5rem; }
 .activity-choice .list-group-item { background-color: transparent; }
 
+/* What an activity needs is added on its empty page (MaterialPage). */
+.material {
+    --start-size: calc(18px * var(--ss-font-scale, 1));
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: 0.5rem 0.25rem 1.5rem;
+    word-break: keep-all;
+}
+.material-title { margin: 0; font-size: calc(32px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.material-note { margin: 0; color: var(--bs-secondary-color); }
+.material-or { margin: 14px 0 0; }
+.material-link { display: grid; gap: 14px; }
+.material .form-control { min-height: 48px; font-size: calc(17px * var(--ss-font-scale, 1)); }
+
 @keyframes coming {
     from { opacity: 0.35; }
     to { opacity: 0.9; }

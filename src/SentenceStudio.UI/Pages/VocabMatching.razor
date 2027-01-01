@@ -6,16 +6,7 @@
 @inject IServiceProvider CoachScreenServices
 @implements IAsyncDisposable
 
-<PageHeader Title='@Localize["Activity_VocabMatching"]' ShowBack="true" OnBack="GoBack">
-    <PrimaryActions>
-        <button class="btn btn-sm btn-ss-secondary" @onclick="RestartGame"><i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">@Localize["VocabMatching_NewGame"]</span></button>
-    </PrimaryActions>
-    <SecondaryActions>
-        <li><button class="dropdown-item" @onclick="ToggleHideMode">
-            <i class="bi @(hideNativeWordsMode ? "bi-eye" : "bi-eye-slash") me-2"></i>@(hideNativeWordsMode ? Localize["VocabMatching_ShowAll"] : Localize["VocabMatching_HideNative"])
-        </button></li>
-    </SecondaryActions>
-</PageHeader>
+<PageHeader Title='@Localize["Activity_VocabMatching"]' ShowBack="true" OnBack="GoBack" PrimaryActions="@(material is null ? NewGame : null)" SecondaryActions="@(material is null ? WordsShown : null)" />
 
 <div class="activity-page-wrapper matching-page-wrapper">
 <div class="activity-content d-flex flex-column" style="overflow: hidden;">
@@ -75,6 +66,10 @@ else if (tiles.Any())
         }
     </div>
 }
+else if (material is { } offer)
+{
+    <div class="overflow-y-auto"><MaterialPage Offer="offer" OnAdded="UseAddedAsync" /></div>
+}
 else
 {
     <div class="text-center p-5 flex-grow-1 d-flex flex-column align-items-center justify-content-center">
@@ -107,10 +102,21 @@ else
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.IProgressService PlanProgressService { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
+
+    private RenderFragment NewGame => @<button class="btn btn-sm btn-ss-secondary" @onclick="RestartGame"><i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">@Localize["VocabMatching_NewGame"]</span></button>;
+
+    private RenderFragment WordsShown => @<li><button class="dropdown-item" @onclick="ToggleHideMode">
+            <i class="bi @(hideNativeWordsMode ? "bi-eye" : "bi-eye-slash") me-2"></i>@(hideNativeWordsMode ? Localize["VocabMatching_ShowAll"] : Localize["VocabMatching_HideNative"])
+        </button></li>;
+
     private bool isBusy;
+    private bool isGone;
     private bool isGameComplete;
     private bool hideNativeWordsMode = true;
     private int matchedPairs;
@@ -141,8 +147,6 @@ else
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Localize.CultureChanged += OnCultureChanged;
         Logger.LogInformation("VocabMatching initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
-        var firstResourceId = ResourceIdsParam?.Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        activityTimerLease = ActivityTimer.StartSession("VocabularyGame", PlanItemId, firstResourceId, null);
         await LoadVocabulary();
     }
 
@@ -151,6 +155,7 @@ else
     private async Task LoadVocabulary()
     {
         isBusy = true;
+        material = null;
         try
         {
             _owner = Preferences.Get("active_profile_id", string.Empty);
@@ -211,7 +216,9 @@ else
 
             if (!allWords.Any())
             {
-                Toast.ShowWarning(Localize["VocabMatching_NoVocab"]);
+                material = await Materials.OpenAsync("vocab-matching");
+                if (material is null)
+                    Toast.ShowWarning(Localize["VocabMatching_NoVocab"]);
                 isBusy = false;
                 return;
             }
@@ -275,6 +282,10 @@ else
                 (newTiles[i], newTiles[j]) = (newTiles[j], newTiles[i]);
             }
 
+            if (isGone)
+                return;
+            // Only now is there something to practice, and time to count.
+            activityTimerLease ??= ActivityTimer.StartSession("VocabularyGame", PlanItemId, ResourceIdsParam?.Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), null);
             tiles = newTiles;
             totalPairs = selectedWords.Count;
             matchedPairs = 0;
@@ -291,6 +302,17 @@ else
         {
             isBusy = false;
         }
+    }
+
+    /// <summary>The activity goes on with what was added for it. A plan step keeps its own resource.</summary>
+    private Task UseAddedAsync(IReadOnlyList<string> made)
+    {
+        if (string.IsNullOrEmpty(PlanItemId))
+        {
+            (ResourceIdsParam, DueOnly, FocusVocabularyIdsParam) = (string.Join(",", made), false, null);
+            ActivityAddress.GoOnWith(NavManager, "vocab-matching", made);
+        }
+        return LoadVocabulary();
     }
 
     private void OnTileTapped(MatchingTile tile)
@@ -490,6 +512,7 @@ else
 
     public ValueTask DisposeAsync()
     {
+        isGone = true;
         _coachScreen?.Dispose();
         Localize.CultureChanged -= OnCultureChanged;
         ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);

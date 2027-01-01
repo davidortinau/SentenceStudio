@@ -60,6 +60,13 @@ public sealed class ClozeLoadAndRecordTests
     public async Task Load_NoEligibleVocabulary_ShowsNoSentences_WithoutAskingTheAi()
     {
         await using var fixture = await CreateFixtureAsync();
+        var (_, words) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyProgresses.Add(new VocabularyProgress { Id = "known", UserId = ActivityPageFixture.OwnerA, VocabularyWordId = words[0].Id, TotalAttempts = 1, NextReviewDate = DateTime.UtcNow.AddDays(3) });
+            await db.SaveChangesAsync();
+        }
 
         var (id, _) = await fixture.Renderer.RenderAsync<ClozePage>();
 

@@ -1205,5 +1205,10 @@ An activity without anything to work with lets the learner bring it in on its em
 - Words are offered only to somebody who has none in the language studied. With words, an empty activity is empty for another reason and says it as before.
 - A learner with no resource at all still sees Study's own start page, which has no activity tiles.
 - **iOS:** `AppController.Material.cs` and `MaterialPage`. A page says `IsEmpty`, and the app draws this one in its place.
+- **Web and MAUI:** `ActivityMaterialOffers` opens the offer when a page has found nothing to work with, and `MaterialPage.razor` draws it: on the
+  activity's page, and in Study's dialog for Reading and Video Watching. `ActivityMaterialSource` is the same for both, over each host's own stores.
+  What was added goes into the address in place of the entry (`ActivityAddress`); a plan step keeps its own. Time is counted, and a practice
+  row begun, once there is something to do.
+- New words cannot be in Daily Review on the day they are added, and Minimal Pairs still needs a pair to be made: both say so after the adding.
 
 The name is written **moeum**, in lowercase, also at the start of a sentence. `validate-code-rules.py` finds any other spelling.

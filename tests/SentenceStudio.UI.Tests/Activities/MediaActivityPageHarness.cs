@@ -99,6 +99,7 @@ public sealed class ActivityPageHarness : IAsyncDisposable
             new TimestampedSpeechApiClient(harness.Speech.CreateClient()));
         services.AddSingleton<ElevenLabsSpeechService>();
         SentenceStudio.Data.Stores.EfStoreRegistration.AddEfStores(services, ServiceLifetime.Singleton);
+        services.AddActivityMaterial();
         configure?.Invoke(services);
         harness._services = services.BuildServiceProvider();
 
