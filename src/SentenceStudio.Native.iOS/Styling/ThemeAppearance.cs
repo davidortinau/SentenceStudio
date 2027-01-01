@@ -56,6 +56,11 @@ internal sealed class ThemeAppearance
     /// </summary>
     internal ColorPair PrimaryText => new(LightColors.PrimaryText, DarkColors.PrimaryText);
 
+    /// <summary>The colour of where a word came from (WordSources); null is not sorted.</summary>
+    internal ColorPair Source(string? source) => new(
+        NativeThemeColorTable.Sources(Selection.ThemeId, dark: false).Of(source),
+        NativeThemeColorTable.Sources(Selection.ThemeId, dark: true).Of(source));
+
     // A swipe action's label is the system's white, so Moeum's orange, which takes dark text, is no fill for it.
     internal ColorPair SwipeFill => Selection.ThemeId == "moeum" ? new(PrimaryText.Light, PrimaryText.Light) : Primary;
     internal ColorPair SwipeAccentFill => Selection.ThemeId == "moeum" ? new(Accent.Light, Accent.Light) : Accent;

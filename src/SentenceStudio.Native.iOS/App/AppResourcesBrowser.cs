@@ -455,6 +455,9 @@ internal sealed class AppResourcesBrowser : IDisposable
             Title = draft?.Title ?? resource?.Title ?? string.Empty,
             Description = draft?.Description ?? resource?.Description,
             MediaType = draft?.MediaType ?? resource?.MediaType,
+            SourceKind = draft is null ? resource?.SourceKind : draft.SourceKind,
+            HasSource = state.Phase != NativeResourceDetailPhase.ReadOnly
+                && SentenceStudio.Services.WordSources.Counts(resource?.Id, resource?.IsSmartResource == true),
             Language = draft?.Language ?? resource?.Language,
             MediaUrl = draft?.MediaUrl ?? resource?.MediaUrl,
             Tags = draft?.Tags ?? resource?.Tags,

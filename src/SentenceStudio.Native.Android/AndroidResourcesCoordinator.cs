@@ -22,6 +22,9 @@ internal sealed record AndroidResourceFormState
     internal string Title { get; init; } = string.Empty;
     internal string? Description { get; init; }
     internal string? MediaType { get; init; }
+    /// <summary>Where the resource is from, as chosen; <see cref="HasSource"/> is false for one that does not say (a smart list, My Words).</summary>
+    internal string? SourceKind { get; init; }
+    internal bool HasSource { get; init; }
     internal string? Language { get; init; }
     internal string? MediaUrl { get; init; }
     internal string? Tags { get; init; }
@@ -515,6 +518,9 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
             Title = draft?.Title ?? resource?.Title ?? string.Empty,
             Description = draft?.Description ?? resource?.Description,
             MediaType = draft?.MediaType ?? resource?.MediaType,
+            SourceKind = draft is null ? resource?.SourceKind : draft.SourceKind,
+            HasSource = state.Phase != NativeResourceDetailPhase.ReadOnly
+                && SentenceStudio.Services.WordSources.Counts(resource?.Id, resource?.IsSmartResource == true),
             Language = draft?.Language ?? resource?.Language,
             MediaUrl = draft?.MediaUrl ?? resource?.MediaUrl,
             Tags = draft?.Tags ?? resource?.Tags,

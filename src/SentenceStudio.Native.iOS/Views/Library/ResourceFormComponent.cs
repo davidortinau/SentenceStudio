@@ -4,6 +4,7 @@ using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Common;
 using SentenceStudio.Services.Progress;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Native.iOS.Views.Library;
@@ -260,6 +261,9 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
                 Constants.Languages, Id + "language",
                 value => resources.ChangeDraft(NativeResourceField.Language, value), readOnly, enabled && !state.LanguageFixed),
         };
+        // Under the type, which says it when nothing is chosen.
+        if (state.HasSource)
+            basic.Insert(2, SourcePicker(state, resources, enabled, text));
         if (!creating && !readOnly)
             basic.Add(Field(text("ResourceEdit_MediaUrl"), state.MediaUrl, Id + "media.url",
                 value => resources.ChangeDraft(NativeResourceField.MediaUrl, value), false, enabled, "https://..."));
@@ -398,6 +402,27 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
             },
         };
     }
+
+    /// <summary>"Where is this from?": six kinds, or not set, which names what the type says.</summary>
+    private static Picker SourcePicker(LearningResourceViewState state, AppResourcesBrowser resources,
+        bool enabled, Func<string, string> text) => new(Id + "source")
+    {
+        SystemFont = true,
+        TintLight = AppColors.PrimaryText.Light,
+        TintDark = AppColors.PrimaryText.Dark,
+        Title = text("WordSource_Question"),
+        Style = "menu",
+        IsEnabled = enabled,
+        Options =
+        [
+            new PickerOption { Value = SourceNotSet, Title = WordSources.NotSetText(state.MediaType, text) },
+            .. WordSources.All.Select(source => new PickerOption { Value = source, Title = text(WordSources.TextKey(source)) }),
+        ],
+        Selection = WordSources.Known(state.SourceKind) ?? SourceNotSet,
+        Changed = value => resources.ChangeDraft(NativeResourceField.SourceKind, WordSources.Known(value)),
+    };
+
+    private const string SourceNotSet = "not-set";
 
     // ------------------------------------------------------------------ study history
 
