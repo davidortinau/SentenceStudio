@@ -325,6 +325,8 @@ internal sealed partial class AppController : IDisposable
             FollowUpIfPending();
             // The load in flight when the app came back has ended.
             ReloadStudyIfDue();
+            if (_newLearnerWaits)
+                ReloadStudyOfNewLearner();
         }
     }
 

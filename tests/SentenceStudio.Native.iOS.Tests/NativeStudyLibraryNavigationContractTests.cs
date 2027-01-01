@@ -74,6 +74,31 @@ public sealed class NativeStudyLibraryNavigationContractTests
     }
 
     [Fact]
+    public void TheMountain_SaysWhatDidNotOpen_AndAWordThatIsBeingSavedStaysAWordOfTheMountain()
+    {
+        var mountain = Source("App/AppController.Mountain.cs");
+        var vocabulary = Source("App/AppController.Vocabulary.cs");
+        var practice = mountain[mountain.IndexOf("void PracticeFromMountain(", StringComparison.Ordinal)..];
+
+        // A failure that reached Run would be Study's, which is not on screen.
+        Assert.Contains("catch (Exception ex) when (!_lifetime.IsCancellationRequested)", practice);
+        Assert.True(practice.IndexOf("catch (Exception", StringComparison.Ordinal) < practice.IndexOf("\"Mountain_PracticeFailed\"", StringComparison.Ordinal));
+        Assert.Contains("MountainBrowser.WhyNotOpened(vocabulary, wordId)", mountain);
+
+        var close = vocabulary[vocabulary.IndexOf("void CloseVocabulary()", StringComparison.Ordinal)..];
+        Assert.InRange(close.IndexOf("if (vocabulary.IsOpen)", StringComparison.Ordinal), 0, close.IndexOf("_wordFromMountain = false;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheLibraryAndSettings_StayMadeWhileAnActivityIsOpen_AndKeepTheRoomUnderTheTabBar()
+    {
+        var root = Source("App/AppRootComponent.cs");
+
+        Assert.Contains("[UnderTabBar(\"library\", LibrarySplit())]", root);
+        Assert.Contains("[UnderTabBar(\"settings\", SettingsSplit())]", root);
+    }
+
+    [Fact]
     public void Dashboard_ShowsTheStudyBoardAndTheSelectorSheet()
     {
         var sections = Source("Views/Dashboard/DashboardSections.cs");

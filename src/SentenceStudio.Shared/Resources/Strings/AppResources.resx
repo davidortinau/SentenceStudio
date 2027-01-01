@@ -10098,4 +10098,12 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_Speed" xml:space="preserve">
     <value>Speed {0}</value>
   </data>
+  <data name="Mountain_PutSkipped" xml:space="preserve">
+    <value>{0} words could not be put in.</value>
+    <comment>Follows "12 words are in Night Ferry now."</comment>
+  </data>
+  <data name="Mountain_PutSkippedOne" xml:space="preserve">
+    <value>{0} word could not be put in.</value>
+    <comment>Follows "12 words are in Night Ferry now."</comment>
+  </data>
 </root>

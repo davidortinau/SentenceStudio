@@ -432,6 +432,7 @@ public sealed class MountainTests
         say.NotKnownCount(3207).Should().Be("Not known, 3,207");
         say.WithoutResource(1).Should().Be("1 word is in no resource.");
         say.PutDone(1200, "Night Ferry").Should().Be("1,200 words are in Night Ferry now.");
+        say.PutDone(1, "Night Ferry", 2).Should().Be("1 word is in Night Ferry now. 2 words could not be put in.");
     }
 
     [Fact]

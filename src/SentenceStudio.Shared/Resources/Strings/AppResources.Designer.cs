@@ -11830,6 +11830,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} words could not be put in..
+        /// </summary>
+        internal static string Mountain_PutSkipped {
+            get {
+                return ResourceManager.GetString("Mountain_PutSkipped", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} word could not be put in..
+        /// </summary>
+        internal static string Mountain_PutSkippedOne {
+            get {
+                return ResourceManager.GetString("Mountain_PutSkippedOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No new words, and {0} became known..
         /// </summary>
         internal static string Mountain_QuietKnown {

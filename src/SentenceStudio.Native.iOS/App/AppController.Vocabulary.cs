@@ -75,8 +75,14 @@ internal sealed partial class AppController
     {
         if (_vocabulary is not { IsOpen: true } vocabulary)
             return;
-        ReleaseRecentLookups();
         vocabulary.Close();
+        // A save holds it open: its page comes back, and closes when the save has ended.
+        if (vocabulary.IsOpen)
+        {
+            Publish();
+            return;
+        }
+        ReleaseRecentLookups();
         _wordFromMountain = false;
         RefreshLibraryCounts();
         // A word saved without a resource can have made My Words.

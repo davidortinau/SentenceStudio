@@ -185,6 +185,39 @@ public sealed class NativeStudyStartByLanguageTests
         Assert.Contains("Spanish", welcome.AddableLanguages);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheStartPage_StaysOnAReturnToStudy_UntilThereIsSomethingToStudy(bool inAnotherLanguage)
+    {
+        using var fixture = new NativeSliceFixture();
+        await SeedAsync(fixture, db => db.LearningResources.Add(Resource("korean-other", inAnotherLanguage ? A : B, "Korean")));
+        fixture.Activate(A);
+        if (inAnotherLanguage)
+            await SwitchAsync(fixture, "German");
+        var dashboard = fixture.Dashboard;
+        var start = await dashboard.LoadAsync();
+        Assert.True(start.IsNewUser);
+
+        // Offline, and nothing new: no load, no sync and no other state.
+        fixture.Sync.Outcome = NativeSyncOutcome.Unconfirmed;
+        var synced = fixture.Sync.RequestedOwners.Count;
+        var seen = new List<NativeDashboardState>();
+        dashboard.StateChanged += seen.Add;
+        Assert.Same(start, await dashboard.LeaveStartAsync());
+        Assert.Empty(seen);
+
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.LearningResources.Add(Resource("first", A, inAnotherLanguage ? "German" : "Korean"));
+            await db.SaveChangesAsync();
+        }
+        Assert.False((await dashboard.LeaveStartAsync()).IsNewUser);
+        Assert.DoesNotContain(seen, state => state.Phase is NativePhase.Loading or NativePhase.PendingSync);
+        Assert.Equal(synced, fixture.Sync.RequestedOwners.Count);
+    }
+
     [Fact]
     public async Task WhatAnotherDeviceMadeInTheLanguage_ArrivesWithOneSync_BeforeTheStartViewIsShown()
     {

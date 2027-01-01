@@ -407,7 +407,7 @@ internal sealed class MountainComponent : Component
         if (browser.NoticeKey is { } notice)
             notes.Add(style.Text(key + ".notice", text(notice), TextRole.Body1, AppTextTone.Danger));
         if (browser.Put is { } put)
-            notes.Add(style.Text(key + ".put", _say.PutDone(put.Words, put.Resource), TextRole.Body1, AppTextTone.Success));
+            notes.Add(style.Text(key + ".put", _say.PutDone(put.Words, put.Resource, browser.PutSkipped), TextRole.Body1, AppTextTone.Success));
         if (browser.Unsorted is not { } unsorted)
             notes.Add(new Progress(key + ".loading") { Title = string.Empty, AccessibilityText = text("Common_Loading") });
         else

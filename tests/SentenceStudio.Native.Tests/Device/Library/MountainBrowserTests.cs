@@ -384,6 +384,22 @@ public sealed class MountainBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task WordsGoIntoAResource_ByTheLanguageRuleThatShowsThem_AndTheLeftOutOnesAreSaid()
+    {
+        await SeedAsync();
+        // Shown as Korean, though written otherwise, or only said by My Words.
+        await WordsAsync(null, "spaced", "lost");
+        await _db.ExecAsync(A, "UPDATE \"VocabularyWord\" SET \"Language\" = ' korean ' WHERE \"Id\" = 'spaced'");
+        await _db.ExecAsync(A, "UPDATE \"LearningResource\" SET \"Language\" = 'korean' WHERE \"Id\" = 'film'");
+        await _mountain.OpenAsync(A);
+        await _mountain.OpenSortingAsync(A);
+        Assert.Equal(3, _mountain.Unsorted!.WithoutResource.Count);
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'lost'");
+        Assert.True(await _mountain.PutInAsync(A, "film"));
+        Assert.Equal(((2, "film"), 1), (_mountain.Put!.Value, _mountain.PutSkipped));
+    }
+
+    [Fact]
     public void TheListOfWordsNotKnown_HasEveryWordWithoutTheMark()
     {
         var filters = new VocabularyFilterState(null, _ => { });

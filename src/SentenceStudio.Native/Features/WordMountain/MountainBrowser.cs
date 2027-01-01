@@ -86,6 +86,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     /// <summary>What was done: how many words went into which resource.</summary>
     internal (int Words, string Resource)? Put { get; private set; }
 
+    /// <summary>With <see cref="Put"/>: how many of the words did not go in, as they were changed elsewhere meanwhile.</summary>
+    internal int PutSkipped { get; private set; }
+
     /// <summary>Reads the words the first time; later the picture is there at once.</summary>
     internal Task OpenAsync(string owner) => _words is not null && _owner == owner ? Task.CompletedTask : ReadAsync(owner);
 
@@ -409,13 +412,13 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         if (Unsorted is not { WithoutResource: { Count: > 0 } words } || Targets.FirstOrDefault(target => target.Id == resourceId) is not { } target)
             return Task.FromResult(false);
-        var added = 0;
+        var (added, skipped) = (0, 0);
         return SaveAsync(owner, async () =>
         {
             var result = await store.AttachVocabularyAsync(owner, resourceId, words, _lifetime.Token);
-            added = result.Added;
+            (added, skipped) = (result.Added, result.Skipped);
             return result is { Result: NativeResourceMutationResult.Success, Added: > 0 };
-        }, () => Put = (added, target.Title));
+        }, () => (Put, PutSkipped) = ((added, target.Title), skipped));
     }
 
     /// <param name="saved">What the page then shows; run where the state is changed, not where the store works.</param>

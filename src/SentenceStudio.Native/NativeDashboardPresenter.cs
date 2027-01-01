@@ -115,6 +115,28 @@ public sealed partial class NativeDashboardPresenter(
             keepLoadedBoard: true);
 
     /// <summary>
+    /// Comes back to a new learner's start view after the Library was used: the board replaces it when there is now
+    /// something to study. Until then, also offline, it stays as it is and nothing is loaded.
+    /// </summary>
+    public async Task<NativeDashboardState> LeaveStartAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryCurrentUser(out var owner) || _stateOwner != owner || !_state.IsNewUser)
+            return State;
+        using (var lease = plans.ForOwner(owner))
+        {
+            var scope = new NativeStudyScope(lease);
+            // The rules by which a load shows the start view, or waits for the first sync.
+            var presence = await queries.GetResourcePresenceAsync(scope, owner, cancellationToken);
+            if (!presence.Any && pendingWrites.IsPending(owner)
+                || !presence.Own && !await queries.HasVocabularyWordsAsync(scope, owner, cancellationToken)
+                || await queries.GetTargetLanguageAsync(scope, owner, cancellationToken) is { } studied
+                && !await queries.HasStudyContentAsync(scope, owner, studied, cancellationToken))
+                return State;
+        }
+        return await ReturnAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Reads the Vocabulary counts again and nothing else (no plan, no sync): the learner comes
     /// back to Study after changing word statuses, deleting or adding words elsewhere in the
     /// app ("the counts on the dashboard aren't updating"). While a full

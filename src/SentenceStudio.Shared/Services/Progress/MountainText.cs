@@ -62,9 +62,10 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     /// <summary>"12 words are in no resource."</summary>
     public string WithoutResource(int words) => Format(words == 1 ? "Mountain_NoResourceOne" : "Mountain_NoResource", words);
 
-    /// <summary>"12 words are in Night Ferry now."</summary>
-    public string PutDone(int words, string resource) =>
-        string.Format(_culture, text(words == 1 ? "Mountain_PutDoneOne" : "Mountain_PutDone"), words.ToString("N0", _culture), resource);
+    /// <summary>"12 words are in Night Ferry now."; with words left out also "2 words could not be put in."</summary>
+    public string PutDone(int words, string resource, int skipped = 0) =>
+        string.Format(_culture, text(words == 1 ? "Mountain_PutDoneOne" : "Mountain_PutDone"), words.ToString("N0", _culture), resource)
+        + (skipped == 0 ? string.Empty : " " + Format(skipped == 1 ? "Mountain_PutSkippedOne" : "Mountain_PutSkipped", skipped));
 
     /// <summary>"Bring 10 old ones back up", with how many there are.</summary>
     public string BringBack(int count) => Format(count == 1 ? "Mountain_BringBackOne" : "Mountain_BringBack", count);

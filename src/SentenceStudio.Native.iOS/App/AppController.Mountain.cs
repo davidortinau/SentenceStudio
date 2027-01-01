@@ -125,10 +125,22 @@ internal sealed partial class AppController
         var vocabulary = _vocabulary ??= CreateVocabularyBrowser();
         RunVocabulary(async () =>
         {
-            if (await vocabulary.OpenAsync(owner) && await vocabulary.OpenWordAsync(wordId))
+            string? reason;
+            try
+            {
+                if (await vocabulary.OpenAsync(owner))
+                    await vocabulary.OpenWordAsync(wordId);
+                reason = MountainBrowser.WhyNotOpened(vocabulary, wordId);
+            }
+            catch (Exception ex) when (!_lifetime.IsCancellationRequested)
+            {
+                _logger?.LogError(ex, "A word of the mountain could not open.");
+                reason = "NativeVocabulary_LoadFailed";
+            }
+            if (reason is null || !_wordFromMountain)
                 return;
-            _logger?.LogWarning("A word of the mountain could not open.");
             CloseVocabulary();
+            _mountain?.Notice(reason);
         });
     }
 
@@ -165,8 +177,17 @@ internal sealed partial class AppController
         _mountainOpen = true;
         Run(async () =>
         {
-            var launch = await _services.Provider.GetRequiredService<NativeQuizLaunchService>()
-                .CreateChooseOwnAsync(owner, [], null, focusVocabularyIds: wordIds, cancellationToken: _lifetime.Token);
+            NativeQuizLaunch? launch = null;
+            try
+            {
+                launch = await _services.Provider.GetRequiredService<NativeQuizLaunchService>()
+                    .CreateChooseOwnAsync(owner, [], null, focusVocabularyIds: wordIds, cancellationToken: _lifetime.Token);
+            }
+            catch (Exception ex) when (!_lifetime.IsCancellationRequested)
+            {
+                // Said here: a failure left to Run is Study's, which is not on screen.
+                _logger?.LogError(ex, "A quiz could not start from the mountain.");
+            }
             if (launch is null)
             {
                 mountain.Notice("Mountain_PracticeFailed");

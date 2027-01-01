@@ -192,9 +192,15 @@ internal sealed partial class AppController
     /// </summary>
     private void OnResourceCreated() => ReloadStudyOfNewLearner();
 
+    private bool _newLearnerWaits;
+
+    /// <summary>A first word or resource: the start page gives way to the plan, and stays while there is none.</summary>
     private void ReloadStudyOfNewLearner()
     {
         if (_dashboard is not { } dashboard || _disposed || !Dashboard.IsNewUser || _dashboardOwner != LibraryOwner())
+            return;
+        // What runs now can load Study itself; it is looked at again when that has ended.
+        if (_newLearnerWaits = IsBusy)
             return;
         ReloadDashboardAfterFirstResourceAsync(dashboard).Observe(ex =>
             _logger?.LogWarning(ex, "Study reload after the first resource or word failed."));
@@ -204,7 +210,7 @@ internal sealed partial class AppController
     {
         try
         {
-            Dashboard = await dashboard.LoadAsync(_lifetime.Token);
+            Dashboard = await dashboard.LeaveStartAsync(_lifetime.Token);
         }
         catch (OperationCanceledException) when (_disposed)
         {

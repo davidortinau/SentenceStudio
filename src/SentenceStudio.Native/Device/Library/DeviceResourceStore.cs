@@ -354,13 +354,15 @@ public sealed partial class DeviceResourceStore(
                 cancellationToken).ConfigureAwait(false);
             if (refusal != NativeResourceMutationResult.Success)
                 return new NativeResourceImportResult(0, wordIds.Count, refusal);
+            if (DeviceStoreAccess.LanguageKey(language) is not { } key)
+                return new NativeResourceImportResult(0, wordIds.Count, NativeResourceMutationResult.Invalid);
             var link = new List<string>();
             foreach (var wordId in wordIds.Distinct(StringComparer.Ordinal))
                 if (await connection.ExistsAsync(transaction,
-                        """
-                        SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = @w AND w."UserProfileId" = @owner AND w."Language" = @language
+                        $"""
+                        SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = @w AND {DeviceStoreAccess.MetWord("w")}
                           AND NOT EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" m WHERE m."ResourceId" = @r AND m."VocabularyWordId" = w."Id")
-                        """, cancellationToken, ("@w", wordId), ("@owner", owner), ("@language", language), ("@r", resourceId))
+                        """, cancellationToken, ("@w", wordId), ("@owner", owner), ("@key", key), ("@r", resourceId))
                         .ConfigureAwait(false))
                 {
                     await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, wordId, cancellationToken).ConfigureAwait(false);

@@ -274,7 +274,7 @@ internal sealed partial class AndroidSliceShell
         _ => $"{resource.Title}: {Localize(WordSources.TextKey(source))}");
 
     private void PutWordsIn(NativeResourceItem target) => Sort(browser => browser.PutInAsync(MoreOwner()!, target.Id),
-        browser => browser.Put is { } put ? MountainWordsText.PutDone(put.Words, put.Resource) : null);
+        browser => browser.Put is { } put ? MountainWordsText.PutDone(put.Words, put.Resource, browser.PutSkipped) : null);
 
     private void Sort(Func<MountainBrowser, Task<bool>> save, Func<MountainBrowser, string?> saved) => RunMoreOnUi(async () =>
     {

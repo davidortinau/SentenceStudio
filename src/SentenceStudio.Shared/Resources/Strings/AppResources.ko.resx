@@ -9648,4 +9648,10 @@
   <data name="Mountain_Speed" xml:space="preserve">
     <value>재생 속도 {0}배</value>
   </data>
+  <data name="Mountain_PutSkipped" xml:space="preserve">
+    <value>단어 {0}개는 넣지 못했어요.</value>
+  </data>
+  <data name="Mountain_PutSkippedOne" xml:space="preserve">
+    <value>단어 {0}개는 넣지 못했어요.</value>
+  </data>
 </root>

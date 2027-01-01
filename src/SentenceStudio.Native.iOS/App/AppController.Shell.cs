@@ -62,7 +62,6 @@ internal sealed partial class AppController
     {
         if (_dashboard is not { } dashboard || Dashboard.Phase is NativePhase.Loading or NativePhase.Blocked)
             return;
-        // A first word or resource: the start page gives way to the plan.
         if (Dashboard.IsNewUser)
         {
             ReloadStudyOfNewLearner();

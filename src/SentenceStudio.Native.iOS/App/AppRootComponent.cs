@@ -187,7 +187,16 @@ internal sealed class AppRootComponent : Component, IDisposable
         _ => _signIn,
     };
 
-    private bool _splitsAside, _splitsReturning;
+    /// <summary>
+    /// A split view in a tab. On a wide iPad window the bar is over the tabs, and a split view keeps no room for it
+    /// once another tab hid the bar (an activity on Study) and showed it again; one in a navigation stack does. Plain
+    /// SwiftUI has it too: TabSplitProbe in the package's SwiftUIPlainProbe.
+    /// </summary>
+    private Element UnderTabBar(string tab, Element split) => NativeDeviceIdiom.IsPhone || !_controller.IsRegularWidth ? split
+        : new NavigationStack($"native.tab.{tab}.room")
+        {
+            Children = [split.ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar).Background(AppColors.Page.ToColor())],
+        };
 
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
     // own navigation path, and Sam's slot (search role, trailing on iOS 26). A tap on Sam's slot
@@ -199,24 +208,6 @@ internal sealed class AppRootComponent : Component, IDisposable
         var text = AppController.Text;
         _controller.ReconcileNotices();
         var state = _controller.SamState;
-        // A split view made before an activity hid the tab bar does not get the room under the bar back, on a wide window.
-        // So both are made again when an activity returns to their tab, after the bar. (After a return to Study the first
-        // tab opened still lacks it: see docs/moeum.md.)
-        if (_controller.IsRegularWidth && (_controller.IsQuizOpen || _controller.IsActivityOpen))
-            (_splitsAside, _splitsReturning) = (true, false);
-        else if (_splitsAside && !_splitsReturning && _controller.SelectedTab != AppController.StudyTab)
-        {
-            _splitsReturning = true;
-            DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, TimeSpan.FromMilliseconds(50)), () =>
-            {
-                if (!_splitsReturning)
-                    return;
-                (_splitsAside, _splitsReturning) = (false, false);
-                Render("splits");
-            });
-        }
-        var aside = _splitsAside;
-        static Element Aside(string tab) => new VStack($"native.tab.{tab}.aside");
         var tabs = new Tabs("native.shell")
         {
             Selection = _controller.SelectedTab,
@@ -232,11 +223,11 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
                 new Tab(AppController.LibraryTab)
                 {
-                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [aside ? Aside("library") : LibrarySplit()]
+                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [UnderTabBar("library", LibrarySplit())]
                 },
                 new Tab(AppController.SettingsTab)
                 {
-                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [aside ? Aside("settings") : SettingsSplit()]
+                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [UnderTabBar("settings", SettingsSplit())]
                 },
                 // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(AppController.SamTab)
