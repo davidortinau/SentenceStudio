@@ -262,11 +262,8 @@ internal sealed partial class AndroidSliceShell
         var label = DailyReviewWords[state.IsRecording ? "DailyReview_Recording"
             : state.HasRecording ? "DailyReview_TapToRecordAgain" : "DailyReview_TapToRecord"];
         var size = two ? 116 : 96;
-        var record = new FilledIconButton(() => DailyReviewCommand((presenter, token) => presenter.RecordAsync(token)), enabled: true)
-        {
-            Modifier = Modifier.Size(size).TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
-        };
-        record.Add(new Icon(state.IsRecording ? Resource.Drawable.ic_stop : Resource.Drawable.ic_mic, null)
+        var record = FilledIcon(() => DailyReviewCommand((presenter, token) => presenter.RecordAsync(token)), true,
+            Modifier.Size(size).TestTag(id).Semantics(semantics => semantics.ContentDescription(label)), new Icon(state.IsRecording ? Resource.Drawable.ic_stop : Resource.Drawable.ic_mic, null)
         {
             Modifier = Modifier.Size(size * 2 / 5),
             Tint = palette.OnPrimary,

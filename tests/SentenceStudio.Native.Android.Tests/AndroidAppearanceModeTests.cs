@@ -185,6 +185,15 @@ public sealed class AndroidAppearanceModeTests
     }
 
     [Fact]
+    public void AChapterIsFilledInThePrimary_WhichItsTextBelongsOn()
+    {
+        // Two panes paint the pane; in one column the upper part has the colour.
+        var screen = Source("AndroidSliceShell.ActivityScreen.Compose.cs");
+        Assert.Contains("page.Chapter ? place.Background(palette.Primary)", screen);
+        Assert.Matches(@"Part\(ids\.Subject, .*palette\.Primary\)", screen);
+    }
+
+    [Fact]
     public void AFilledButtonTakesTheThemesButtonColours()
     {
         // Material's primary is the text's, so a filled button made without colours would take that.
@@ -194,6 +203,8 @@ public sealed class AndroidAppearanceModeTests
         foreach (var file in Directory.EnumerateFiles(root, "AndroidSliceShell*.cs"))
         {
             var source = File.ReadAllText(file);
+            // The facade's round one takes no colours; FilledIcon is the one that does.
+            Assert.DoesNotContain("new FilledIconButton(", source);
             foreach (Match made in Regex.Matches(source, @"var (\w+) = new (?:AndroidX\.Compose\.Button|ComposeButton)\("))
             {
                 var after = source[made.Index..];

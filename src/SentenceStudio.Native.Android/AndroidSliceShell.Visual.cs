@@ -103,6 +103,19 @@ internal sealed partial class AndroidSliceShell
         return Filled(button);
     }
 
+    /// <summary>A round button filled as <see cref="Filled"/>: the facade's FilledIconButton takes no colours.</summary>
+    private static ComposableNode FilledIcon(Action command, bool enabled, Modifier modifier, Icon icon)
+    {
+        var round = new ComposeButton(onClick: command, enabled: enabled)
+        {
+            Modifier = modifier,
+            Shape = Shape.Circle(),
+            ContentPadding = new PaddingValues(0),
+        };
+        round.Add(icon);
+        return Filled(round);
+    }
+
     private ComposableNode ScreenHeader(string title, AndroidVisualPalette palette,
         bool back = false, string backAutomationId = "native.quiz.back")
     {

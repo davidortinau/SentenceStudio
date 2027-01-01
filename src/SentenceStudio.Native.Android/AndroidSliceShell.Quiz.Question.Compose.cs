@@ -165,11 +165,9 @@ internal sealed partial class AndroidSliceShell
     {
         const string id = "native.quiz.audio";
         var label = QuizWords["VocabQuiz_PlayAgain"];
-        var play = new FilledIconButton(PlayPrompt, enabled: state.Phase is NativePhase.Ready or NativePhase.Feedback && !Busy.Value)
-        {
-            Modifier = Modifier.Size(size).TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
-        };
-        play.Add(new Icon(Resource.Drawable.ic_volume_up, null) { Modifier = Modifier.Size(size * 2 / 5), Tint = palette.OnPrimary });
+        var play = FilledIcon(PlayPrompt, state.Phase is NativePhase.Ready or NativePhase.Feedback && !Busy.Value,
+            Modifier.Size(size).TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
+            new Icon(Resource.Drawable.ic_volume_up, null) { Modifier = Modifier.Size(size * 2 / 5), Tint = palette.OnPrimary });
         var listen = new Column(Arrangement.SpacedBy(10), Alignment.Horizontal.CenterHorizontally) { Modifier.FillMaxWidth().TestTag("native.quiz.listen"), play };
         if (under is not null)
             // The word is in another font than the label, and its line is taller.

@@ -736,7 +736,7 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics => semantics.ContentDescription(endLabel)),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
         };
-        end.Add(new Icon(Resource.Drawable.ic_stop, null) { Modifier = Modifier.Size(18), Tint = palette.Text });
+        end.Add(new Icon(Resource.Drawable.ic_stop, null) { Modifier = Modifier.Size(18), Tint = palette.OnSelectedContainer });
         end.Add(new Text(endLabel));
         var surface = new Surface
         {

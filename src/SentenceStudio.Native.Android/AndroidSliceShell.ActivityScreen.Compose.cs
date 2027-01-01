@@ -359,7 +359,7 @@ internal sealed partial class AndroidSliceShell
                 return new Column
                 {
                     Modifier.FillMaxSize().VerticalScroll(scroll),
-                    Part(ids.Subject, page.Subject(inside), inside.Height * 0.55, 12, 20, palette.PrimaryText),
+                    Part(ids.Subject, page.Subject(inside), inside.Height * 0.55, 12, 20, palette.Primary),
                     Part(ids.Action, page.Action!(inside), inside.Height * 0.45, 8, 12, palette.Background),
                 };
             })

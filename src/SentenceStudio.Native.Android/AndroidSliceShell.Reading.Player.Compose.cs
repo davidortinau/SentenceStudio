@@ -14,17 +14,13 @@ internal sealed partial class AndroidSliceShell
         bool collapsed, int gutter)
     {
         var playLabel = Localize(state.IsPlaying ? NativeReadingText.Pause : NativeReadingText.Play);
-        var play = new FilledIconButton(
-            () => ReadingCommand((presenter, token) => presenter.TogglePlaybackAsync(token)),
-            enabled: state.IsAudioLoaded)
-        {
-            Modifier = Modifier.Size(AndroidReadingLayout.MinimumTouchDp).TestTag(NativeReadingAccess.PlayPause)
-                .Semantics(semantics => semantics.ContentDescription(playLabel)),
-        };
         var glyph = state.IsPlaying ? new Icon(Resource.Drawable.ic_pause, null) : new Icon(Icons.Default.PlayArrow, null);
         glyph.Modifier = Modifier.Size(24);
         glyph.Tint = palette.OnPrimary;
-        play.Add(glyph);
+        var play = FilledIcon(
+            () => ReadingCommand((presenter, token) => presenter.TogglePlaybackAsync(token)), state.IsAudioLoaded,
+            Modifier.Size(AndroidReadingLayout.MinimumTouchDp).TestTag(NativeReadingAccess.PlayPause)
+                .Semantics(semantics => semantics.ContentDescription(playLabel)), glyph);
         var place = Modifier.Align(Alignment.BottomStart).Padding(start: gutter, end: gutter, bottom: 12);
         if (!collapsed)
             place = place.WidthIn(max: AndroidReadingLayout.TextMaxWidthDp - 2 * gutter).FillMaxWidth();
