@@ -34,6 +34,35 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string Spoken(MountainSource source) =>
         $"{Name(source.Source)}. {Counted("Mountain_Counts", "Mountain_CountsOne", source.Met, source.Known)}";
 
+    /// <summary>The large number over the mountain, and what stands under it: "1,284", "words met".</summary>
+    public (string Number, string Label) Met(int words) =>
+        (words.ToString("N0", _culture), text(words == 1 ? "Mountain_WordsMetOne" : "Mountain_WordsMet"));
+
+    /// <summary>"1,284 met".</summary>
+    public string MetCount(int words) => Format("Study_Met", words);
+
+    /// <summary>"376 known".</summary>
+    public string Known(int words) => Format("Study_Known", words);
+
+    /// <summary>The legend: an open ring is met, a filled dot is known.</summary>
+    public (string Met, string Known) Legend => (text("Mountain_Met"), text("Mountain_StateKnown"));
+
+    public string Hint => text("Mountain_Hint");
+    public string PracticeExplained => text("Mountain_PracticeExplained");
+    public string NotKnownCount(int words) => Format("Mountain_NotKnownCount", words);
+
+    public string Sort => text("Mountain_Sort");
+    public string SortHint => text("Mountain_SortHint");
+    public string SortDone => text("Mountain_SortDone");
+    public string PutInResource => text("Mountain_PutInResource");
+
+    /// <summary>"12 words are in no resource."</summary>
+    public string WithoutResource(int words) => Format(words == 1 ? "Mountain_NoResourceOne" : "Mountain_NoResource", words);
+
+    /// <summary>"12 words are in Night Ferry now."</summary>
+    public string PutDone(int words, string resource) =>
+        string.Format(_culture, text(words == 1 ? "Mountain_PutDoneOne" : "Mountain_PutDone"), words.ToString("N0", _culture), resource);
+
     /// <summary>"Bring 10 old ones back up", with how many there are.</summary>
     public string BringBack(int count) => Format(count == 1 ? "Mountain_BringBackOne" : "Mountain_BringBack", count);
 
@@ -64,5 +93,5 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     private string Counted(string many, string one, int met, int known) =>
         string.Format(_culture, text(met == 1 ? one : many), met.ToString("N0", _culture), known.ToString("N0", _culture));
 
-    private string Format(string key, int number) => string.Format(_culture, text(key), number);
+    private string Format(string key, int number) => string.Format(_culture, text(key), number.ToString("N0", _culture));
 }

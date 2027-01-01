@@ -39,6 +39,8 @@ internal sealed partial class AppController
     {
         RefreshLibraryCounts();
         RefreshResourceCount();
+        if (_mountain is null)
+            LoadMountain();
     }
 
     /// <summary>Reads the counts again; a failure keeps the last ones (a side read never fails an action).</summary>
@@ -46,6 +48,7 @@ internal sealed partial class AppController
     {
         if (_disposed || _services is null || LibraryOwner() is not { } owner)
             return;
+        RefreshMountain();
         var generation = Interlocked.Increment(ref _libraryCountGeneration);
         var counter = new NativeLibraryCounts(
             _services.Provider.GetRequiredService<IServiceScopeFactory>());
@@ -157,6 +160,7 @@ internal sealed partial class AppController
         Interlocked.Increment(ref _libraryCountGeneration);
         _libraryCounts = null;
         ReleaseNewWord();
+        ReleaseMountain();
         CloseVocabularyBrowser();
         ReleaseMinimalPairs();
         ReleaseResources();

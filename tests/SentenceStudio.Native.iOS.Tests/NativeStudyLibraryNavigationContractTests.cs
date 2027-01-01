@@ -159,6 +159,31 @@ public sealed class NativeStudyLibraryNavigationContractTests
     }
 
     [Fact]
+    public void TheMountain_IsTheLibrarysFirstPlace_AndNeedsNothingOpenBesideTheList()
+    {
+        var root = Source("App/AppRootComponent.cs");
+        Assert.True(root.IndexOf("native.library.row.mountain", StringComparison.Ordinal) < root.IndexOf("native.library.row.resources", StringComparison.Ordinal));
+        var page = Source("Views/Library/MountainComponent.cs");
+        // Over time has no segment before it has a picture.
+        Assert.Equal(2, page.Split("new PickerOption").Length - 1);
+        Assert.DoesNotContain("OverTime", page);
+        // The page's drag: on the picture no scroll could start. The dots that stay are not in the picture that follows a finger.
+        Assert.Contains("page.ScrollDisabled(_held == true)", page);
+        var picture = Source("Views/Library/MountainPicture.cs");
+        Assert.DoesNotContain(".Gesture(", picture);
+        Assert.Equal(2, picture.Split("new Canvas(").Length - 1);
+        Assert.Contains("AccessibilityAdjustableAction", picture);
+    }
+
+    [Fact]
+    public void AQuizFromTheMountain_ComesBackToTheLibrary()
+    {
+        var mountain = Source("App/AppController.Mountain.cs");
+        Assert.Contains("SelectedTab = LibraryTab;", mountain[mountain.IndexOf("private void ReturnFromQuizToMountain()", StringComparison.Ordinal)..]);
+        Assert.Contains("ReturnFromQuizToMountain();", Source("App/AppController.Study.cs"));
+    }
+
+    [Fact]
     public void StudyAndTheLibrary_DrawNoTextUnder17Points()
     {
         // Every page of the two areas takes the readable style; another screen's roles keep their size.

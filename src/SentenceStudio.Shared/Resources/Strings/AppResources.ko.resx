@@ -9501,4 +9501,55 @@
   <data name="Mountain_PracticedYears" xml:space="preserve">
     <value>{0}년 전에 마지막으로 연습</value>
   </data>
+  <data name="Mountain_WordsMet" xml:space="preserve">
+    <value>만난 단어</value>
+  </data>
+  <data name="Mountain_WordsMetOne" xml:space="preserve">
+    <value>만난 단어</value>
+  </data>
+  <data name="Mountain_Met" xml:space="preserve">
+    <value>만남</value>
+  </data>
+  <data name="Mountain_Hint" xml:space="preserve">
+    <value>출처나 점을 눌러 보세요.</value>
+  </data>
+  <data name="Mountain_PracticeExplained" xml:space="preserve">
+    <value>가장 최근에 연습한 단어가 맨 위에 있고, 가장 오래 기다린 단어가 맨 아래에 있어요.</value>
+  </data>
+  <data name="Mountain_NotKnownCount" xml:space="preserve">
+    <value>아직 모르는 단어 {0}개</value>
+  </data>
+  <data name="Mountain_Sort" xml:space="preserve">
+    <value>출처 정하기</value>
+  </data>
+  <data name="Mountain_SortHint" xml:space="preserve">
+    <value>어디에서 왔는지 정하면 단어의 색이 바뀌어요.</value>
+  </data>
+  <data name="Mountain_SortDone" xml:space="preserve">
+    <value>모든 리소스의 출처가 정해졌어요.</value>
+  </data>
+  <data name="Mountain_NoResource" xml:space="preserve">
+    <value>리소스에 없는 단어가 {0}개 있어요.</value>
+  </data>
+  <data name="Mountain_NoResourceOne" xml:space="preserve">
+    <value>리소스에 없는 단어가 {0}개 있어요.</value>
+  </data>
+  <data name="Mountain_PutInResource" xml:space="preserve">
+    <value>리소스에 넣기</value>
+  </data>
+  <data name="Mountain_PutDone" xml:space="preserve">
+    <value>단어 {0}개를 {1}에 넣었어요.</value>
+  </data>
+  <data name="Mountain_PutDoneOne" xml:space="preserve">
+    <value>단어 {0}개를 {1}에 넣었어요.</value>
+  </data>
+  <data name="Mountain_ChangeFailed" xml:space="preserve">
+    <value>저장하지 못했어요. 다시 시도해 주세요.</value>
+  </data>
+  <data name="Mountain_PracticeBusy" xml:space="preserve">
+    <value>먼저 학습 탭에서 열려 있는 활동을 끝내 주세요.</value>
+  </data>
+  <data name="Mountain_PracticeFailed" xml:space="preserve">
+    <value>퀴즈를 시작하지 못했어요. 다시 시도해 주세요.</value>
+  </data>
 </root>

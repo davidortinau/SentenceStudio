@@ -81,8 +81,11 @@ internal sealed partial class AppController
         }
     }
 
-    private void StartSyncMonitor(IServiceProvider provider) =>
+    private void StartSyncMonitor(IServiceProvider provider)
+    {
         _syncMonitor = provider.GetRequiredService<NativeSyncMonitor>();
+        _syncMonitor.Changed += OnSyncChanged;
+    }
 
     /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
     internal void OnScenePhaseChanged(SwiftUIScenePhase phase)

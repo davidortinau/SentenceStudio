@@ -215,6 +215,8 @@ internal sealed class VocabularyFilterState
                 "association" when value.Equals("orphaned",
                     StringComparison.OrdinalIgnoreCase) =>
                     filtered.Where(word => word.AssociatedResources.Count == 0),
+                "status" when value.Equals(SearchQueryParser.StatusNotKnown, StringComparison.OrdinalIgnoreCase) =>
+                    filtered.Where(word => !word.IsKnown),
                 "status" => filtered.Where(word =>
                     word.Status.ToString().Equals(value,
                         StringComparison.OrdinalIgnoreCase)),
