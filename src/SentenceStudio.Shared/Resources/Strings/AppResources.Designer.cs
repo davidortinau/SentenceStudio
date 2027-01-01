@@ -12091,7 +12091,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {3} practiced today, {1} known. Open your mountain..
+        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {1} practiced today, {2} known. Open your mountain..
         /// </summary>
         internal static string Mountain_TodayPracticedSpoken {
             get {

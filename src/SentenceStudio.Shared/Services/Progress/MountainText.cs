@@ -87,13 +87,17 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
 
     /// <summary>"Today's words, 12 met, 8 practiced today, 1 known. Open your mountain."; without the
     /// second when none was, with "120 of 640" in it when not every word is shown.</summary>
-    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text((today.IsPart, today.PracticedToday > 0) switch
+    public string SpokenToday(TodaysMountain today)
+    {
+        var (met, known, practiced, shown) = (Number(today.Met), Number(today.Known), Number(today.PracticedToday), Number(today.Mountain.Met));
+        return (today.IsPart, today.PracticedToday > 0) switch
         {
-            (false, false) => "Mountain_TodaySpoken",
-            (false, true) => "Mountain_TodayPracticedSpoken",
-            (true, false) => "Mountain_TodayPartSpoken",
-            _ => "Mountain_TodayPartPracticedSpoken",
-        }), Number(today.Met), Number(today.Known), Number(today.Mountain.Met), Number(today.PracticedToday));
+            (false, false) => string.Format(_culture, text("Mountain_TodaySpoken"), met, known),
+            (false, true) => string.Format(_culture, text("Mountain_TodayPracticedSpoken"), met, practiced, known),
+            (true, false) => string.Format(_culture, text("Mountain_TodayPartSpoken"), met, known, shown),
+            _ => string.Format(_culture, text("Mountain_TodayPartPracticedSpoken"), met, known, shown, practiced),
+        };
+    }
 
     /// <summary>"120 of 640", under the mountain; null when every word is shown.</summary>
     public string? Part(TodaysMountain today) => today.IsPart

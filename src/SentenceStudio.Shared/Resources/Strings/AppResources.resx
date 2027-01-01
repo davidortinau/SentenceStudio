@@ -10009,7 +10009,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Today's words, {0} met, {1} known. Showing {2} of them. Open your mountain.</value>
   </data>
   <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
-    <value>Today's words, {0} met, {3} practiced today, {1} known. Open your mountain.</value>
+    <value>Today's words, {0} met, {1} practiced today, {2} known. Open your mountain.</value>
   </data>
   <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
     <value>Today's words, {0} met, {3} practiced today, {1} known. Showing {2} of them. Open your mountain.</value>
