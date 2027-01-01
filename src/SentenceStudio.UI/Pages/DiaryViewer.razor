@@ -15,9 +15,7 @@
 <div class="activity-content">
     @if (isLoading)
     {
-        <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-            <div class="spinner-border text-primary mb-3" role="status"></div>
-        </div>
+        <ActivityWaiting Id="diary-entry-loading" For="WaitingFor.Entry" Said="@Localize["Common_Loading"]" />
     }
     else if (entry is null)
     {

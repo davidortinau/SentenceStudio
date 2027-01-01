@@ -1,0 +1,235 @@
+@* While what an activity needs is read or written: the page it will be on, with bars where its content will stand.
+   It says what is being done, and after a while that it can take longer. Both have their room from the start, so
+   nothing moves when they come. The styles are under "Waiting for an activity" in app.css. *@
+@implements IDisposable
+@inject BlazorLocalizationService Localize
+@inject ILogger<ActivityWaiting> Logger
+
+@* A screen reader hears it once, as a change; outside what is busy, which it may keep silent about. *@
+<div class="visually-hidden" role="status" data-testid="@($"{Id}-announcement")">@(isNoticed ? Said : null)</div>
+@switch (For)
+{
+    case WaitingFor.Sentence or WaitingFor.Words or WaitingFor.Word or WaitingFor.Choices:
+        <div class="practice-column practice-step" aria-busy="true" id="@Id" data-testid="@Id">
+            @if (Marks > 0)
+            {
+                <div class="round-marks" aria-hidden="true">
+                    @for (var i = 0; i < Marks; i++)
+                    {
+                        <span class="round-mark" data-mark="ahead"></span>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="coming coming-marks" aria-hidden="true"></div>
+            }
+            @SaidView(Said)
+            <div class="waiting-bars" aria-hidden="true">@Asked</div>
+            @if (For == WaitingFor.Choices)
+            {
+                <div class="practice-between" aria-hidden="true"></div>
+                <div class="practice-choices practice-choices-lines" aria-hidden="true">@Blocks(4, "practice-option")</div>
+            }
+            else
+            {
+                <div class="practice-middle" aria-hidden="true">
+                    <div class="coming coming-line" style="width: 45%"></div>
+                    <div class="coming-rule"></div>
+                </div>
+            }
+        </div>
+        break;
+    case WaitingFor.Picture:
+        <div class="practice-column practice-step" aria-busy="true" id="@Id" data-testid="@Id">
+            @SaidView(Said)
+            <div class="coming coming-block waiting-picture" aria-hidden="true"></div>
+        </div>
+        break;
+    case WaitingFor.Chapter:
+        <ChapterScreen Label="@Label">
+            <Message>
+                <div class="waiting waiting-on-color" aria-busy="true" id="@Id" data-testid="@Id">
+                    @if (Message is not null)
+                    {
+                        <h2 class="practice-headline">@Message</h2>
+                    }
+                    else
+                    {
+                        <div class="waiting-bars" aria-hidden="true">@Bar("coming-headline", 90)@Bar("coming-headline", 55)</div>
+                    }
+                    @SaidView(Message is null ? Said : null)
+                </div>
+            </Message>
+            <ChildContent>
+                <div class="waiting-bars" aria-hidden="true">@Bar("coming-meaning", 25)@Bar("coming-sentence", 60)@Bar("coming-meaning", 80)</div>
+            </ChildContent>
+        </ChapterScreen>
+        break;
+    default:
+        <div class="waiting waiting-@For.ToString().ToLowerInvariant()" aria-busy="true" id="@Id" data-testid="@Id">
+            @if (For is WaitingFor.Options or WaitingFor.Sound)
+            {
+                @* On the page's card, which then stays where it is. *@
+                <div class="card card-ss p-4">
+                    <div class="waiting-bars">
+                        @SaidView(Said)
+                        @PageBars
+                    </div>
+                </div>
+            }
+            else
+            {
+                @SaidView(Said)
+                @PageBars
+            }
+            @if (For == WaitingFor.Sound)
+            {
+                <div class="coming coming-block" style="height: 6rem" aria-hidden="true"></div>
+            }
+        </div>
+        break;
+}
+
+@code {
+    // What is there sooner than this was not waited for, so it is not said; the styles keep the line back as long.
+    private static readonly TimeSpan Unnoticed = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan SlowAfter = TimeSpan.FromSeconds(8);
+
+    /// <summary>The element and test ID; that of the second line is this one and "-slow".</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public WaitingFor For { get; set; }
+
+    /// <summary>What is being done.</summary>
+    [Parameter, EditorRequired] public string Said { get; set; } = string.Empty;
+
+    /// <summary>How many are made, when that is known.</summary>
+    [Parameter] public int Marks { get; set; }
+
+    /// <summary>The name over the message of a <see cref="WaitingFor.Chapter"/>.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>The message of a <see cref="WaitingFor.Chapter"/> when it is known already: it says what is being done itself.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    private readonly CancellationTokenSource gone = new();
+    private bool isNoticed;
+    private bool isSlow;
+
+    private RenderFragment SaidView(string? said) => @<div>
+        <div class="waiting-now" aria-hidden="true">
+            <div class="spinner-border spinner-border-sm"></div>
+            <div class="practice-text fw-semibold">@said</div>
+        </div>
+        <div class="practice-label waiting-slow @(isSlow ? null : "invisible")" data-testid="@($"{Id}-slow")">@Localize["Sentence_MakingSlow"]</div>
+    </div>;
+
+    private RenderFragment Asked => For switch
+    {
+        WaitingFor.Word or WaitingFor.Choices => Bar("coming-word", 50),
+        WaitingFor.Words => @<text>
+            <div class="waiting-row">@Blocks(3, "coming-pill")</div>
+            <div class="waiting-row" style="width: 66%">@Blocks(2, "coming-pill")</div>
+        </text>,
+        _ => @<text>@Bar("coming-sentence", 92)@Bar("coming-sentence", 60)@Bar("coming-meaning", 74)</text>,
+    };
+
+    private RenderFragment PageBars => For switch
+    {
+        WaitingFor.Pictures => @<div class="scene-gallery-grid" aria-hidden="true">@Blocks(6, "waiting-tile-picture")</div>,
+        WaitingFor.Text => @<div class="waiting-bars" aria-hidden="true">@Bar("coming-title", 60)@Lines(9)</div>,
+        WaitingFor.Video => @<div class="waiting-bars" aria-hidden="true">
+            @Bar("coming-sentence", 60)
+            <div class="coming coming-block waiting-video"></div>
+            @Bar("coming-sentence", 40)
+        </div>,
+        WaitingFor.Tiles => @<div class="matching-tile-grid" aria-hidden="true">@Blocks(16)</div>,
+        WaitingFor.Messages => @<div class="waiting-bars" aria-hidden="true">
+            @Block("width: 72%; height: 4.75rem")
+            @Block("width: 50%; height: 3rem; align-self: flex-end")
+            @Block("width: 62%; height: 4rem")
+        </div>,
+        WaitingFor.History => @<div class="waiting-bars" aria-hidden="true">@Bar("coming-sentence", 35)@Blocks(2, "coming-row")</div>,
+        WaitingFor.Options => @<div class="waiting-bars" aria-hidden="true">
+            @for (var group = 0; group < 3; group++)
+            {
+                @Bar("coming-meaning", 35)
+                <div class="waiting-row mb-2">@Blocks(3, "coming-button")</div>
+            }
+            @Blocks(1, "coming-button")
+        </div>,
+        WaitingFor.Card => @<div class="waiting-bars" aria-hidden="true">
+            @Block("height: 280px")
+            <div class="waiting-row">@Blocks(2, "coming-button")</div>
+        </div>,
+        WaitingFor.Sound => @<div class="waiting-bars align-items-center" aria-hidden="true">@Bar("coming-title", 90)@Bar("coming-title", 45)@Bar("coming-meaning", 70)</div>,
+        WaitingFor.Entries => @<div class="waiting-bars" aria-hidden="true">
+            @Block("height: 5.5rem")
+            @Bar("coming-sentence", 40)
+            @Blocks(3, "coming-row")
+        </div>,
+        WaitingFor.Entry => @<div class="waiting-bars" aria-hidden="true">@Block("height: 6rem")@Lines(6)</div>,
+        WaitingFor.Cards => @<div class="row g-3" aria-hidden="true">
+            @for (var i = 0; i < 6; i++)
+            {
+                <div class="col-12 col-md-6 col-lg-4"><div class="coming coming-block coming-row"></div></div>
+            }
+        </div>,
+        WaitingFor.Pair => @<div class="waiting-bars align-items-center" aria-hidden="true">
+            <div class="d-flex justify-content-center gap-4 my-5">@Blocks(2, "waiting-tile-word")</div>
+            <div class="waiting-row" style="max-width: 18rem">@Blocks(2, "coming-button")</div>
+        </div>,
+        _ => @<div class="waiting-bars" aria-hidden="true">@Blocks(4, "coming-row")</div>,
+    };
+
+    private static RenderFragment Bar(string kind, int percent) => @<div class="coming @kind" style="width: @percent%"></div>;
+
+    private static RenderFragment Block(string style) => @<div class="coming coming-block" style="@style"></div>;
+
+    private static RenderFragment Blocks(int count, string? kind = null) => __builder =>
+    {
+        @for (var i = 0; i < count; i++)
+        {
+            <div class="coming coming-block @kind"></div>
+        }
+    };
+
+    /// <summary>Lines of a text, no two beside each other as long.</summary>
+    private static RenderFragment Lines(int count) => __builder =>
+    {
+        @for (var i = 0; i < count; i++)
+        {
+            @Bar("coming-text", i == count - 1 ? 45 : (i % 3) switch { 0 => 96, 1 => 88, _ => 93 })
+        }
+    };
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            SayAsync().Observe(ex => Logger.LogError(ex, "An activity could not say what it waits for."));
+    }
+
+    private async Task SayAsync()
+    {
+        try
+        {
+            await Task.Delay(Unnoticed, gone.Token);
+            isNoticed = true;
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(SlowAfter - Unnoticed, gone.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        isSlow = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        gone.Cancel();
+        gone.Dispose();
+    }
+}

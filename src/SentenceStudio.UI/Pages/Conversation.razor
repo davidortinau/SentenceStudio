@@ -41,10 +41,7 @@
 </PageHeader>
 @if (isBusy && !chunks.Any())
 {
-    <div class="d-flex flex-column align-items-center justify-content-center flex-grow-1">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["Conversation_StartingConversation"]</p>
-    </div>
+    <ActivityWaiting Id="conversation-loading" For="WaitingFor.Messages" Said="@Localize["Conversation_StartingConversation"]" />
 }
 else
 {
@@ -298,7 +295,8 @@ else
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
-    private bool isBusy;
+    // From the start: until the conversation has begun there is nothing to answer.
+    private bool isBusy = true;
     private bool isWaitingForReply;
     // The learner the page was opened for. Words are scored only for this owner, and only while
     // it is still the active profile (fail closed).
@@ -381,6 +379,7 @@ else
         {
             Logger.LogWarning("Activity {ActivityName} opened without an active profile; nothing is loaded.", nameof(Conversation));
             Toast.ShowError(Localize["Vocabulary_NoActiveProfile"]);
+            isBusy = false;
             return;
         }
 
@@ -429,6 +428,9 @@ else
         {
             Logger.LogError(ex, "Failed to initialize conversation");
             Toast.ShowError(Localize["NativeConversation_LoadFailed"]);
+            // Another language chosen meanwhile has begun one of its own.
+            if (_conversationGeneration == 0)
+                isBusy = false;
         }
     }
 

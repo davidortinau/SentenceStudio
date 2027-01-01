@@ -10,10 +10,11 @@
 
 @if (isBusy)
 {
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["VideoWatching_LoadingVideo"]</p>
-    </div>
+    <ActivityWaiting Id="video-loading" For="WaitingFor.Video" Said="@Localize["VideoWatching_LoadingVideo"]" />
+}
+else if (asksForResource)
+{
+    <ActivityResourceChoice @key="openedFor" Route="@StudyBoardRules.VideoWatchingRoute" ReasonKey="@askReasonKey" OnBack="GoBack" />
 }
 else if (!string.IsNullOrEmpty(embedUrl))
 {
@@ -25,7 +26,7 @@ else if (!string.IsNullOrEmpty(embedUrl))
 
     @* Title *@
     <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="ss-title2 mb-0">@(resource?.Title ?? "Video")</h2>
+        <h2 class="ss-title2 mb-0">@VideoTitle</h2>
         @if (!string.IsNullOrEmpty(resource?.MediaUrl))
         {
             <a href="@resource.MediaUrl" target="_blank" class="btn btn-sm btn-ss-secondary">
@@ -36,7 +37,7 @@ else if (!string.IsNullOrEmpty(embedUrl))
 
     @* Video player *@
     <div class="card card-ss p-0 mb-3 overflow-hidden" style="aspect-ratio: 16/9;">
-        <iframe src="@embedUrl"
+        <iframe src="@embedUrl" title="@VideoTitle"
                 style="width: 100%; height: 100%; border: none;"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowfullscreen></iframe>
@@ -61,17 +62,10 @@ else if (!string.IsNullOrEmpty(embedUrl))
         </div>
     }
 }
-else if (!string.IsNullOrEmpty(errorMessage))
-{
-    <div class="text-center p-5">
-        <p class="ss-body1 text-danger">@errorMessage</p>
-        <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
-    </div>
-}
 else
 {
-    <div class="text-center p-5">
-        <p class="ss-body1 text-secondary-ss">@Localize["VideoWatching_NoVideo"]</p>
+    <div class="text-center p-5" data-testid="video-error">
+        <p class="ss-body1 text-danger">@Localize[errorKey ?? "VideoWatching_NoVideo"]</p>
         <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
     </div>
 }
@@ -91,6 +85,7 @@ else
 
     [Inject] private VideoWatchingService VideoSvc { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<VideoWatching> Logger { get; set; } = default!;
@@ -103,69 +98,114 @@ else
     private bool fromPlan;
     private int targetMinutes;
     private string embedUrl = "";
-    private string errorMessage = "";
+    private string? errorKey;
     private LearningResource? resource;
+    // The resource of the address that was last opened; empty when it had none.
+    private string? openedFor;
+    private bool asksForResource;
+    private string? askReasonKey;
+    private bool isGone;
 
-    protected override async Task OnInitializedAsync()
+    private string VideoTitle => string.IsNullOrEmpty(resource?.Title) ? Localize["VideoWatching_DefaultTitle"] : resource.Title;
+
+    protected override void OnInitialized()
     {
         Localize.CultureChanged += OnCultureChanged;
         Logger.LogInformation("VideoWatching initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
-        activityTimerLease = ActivityTimer.StartSession("VideoWatching", PlanItemId, ResourceIdParam, null);
         fromPlan = FromPlanParam;
         targetMinutes = TargetMinutesParam ?? 20;
-        await LoadVideo();
+    }
+
+    // The address has a resource from the start, or gets it once one is picked. A video that is open stays when the
+    // address loses it.
+    protected override Task OnParametersSetAsync()
+    {
+        var wanted = ResourceIdParam ?? string.Empty;
+        return openedFor == wanted || (wanted.Length == 0 && embedUrl.Length > 0) ? Task.CompletedTask : LoadVideo(wanted);
     }
 
     private void OnCultureChanged() => InvokeAsync(StateHasChanged);
 
-    private async Task LoadVideo()
+    private async Task LoadVideo(string resourceId)
     {
-        if (string.IsNullOrEmpty(ResourceIdParam))
-        {
-            errorMessage = "No resource specified.";
+        openedFor = resourceId;
+        ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
+        activityTimerLease = null;
+        (resource, embedUrl, errorKey, askReasonKey) = (null, "", null, null);
+        asksForResource = resourceId.Length == 0;
+        if (asksForResource)
             return;
-        }
 
         isBusy = true;
         try
         {
-            resource = await ResourceRepo.GetResourceAsync(ResourceIdParam);
-            if (resource is null)
+            var owner = Preferences.Get("active_profile_id", string.Empty);
+            if (string.IsNullOrWhiteSpace(owner))
             {
-                errorMessage = "Resource not found.";
+                Logger.LogWarning("Activity {ActivityName} opened without an active profile; nothing is loaded.", nameof(VideoWatching));
+                errorKey = "Vocabulary_NoActiveProfile";
                 return;
             }
 
-            var videoId = VideoSvc.ExtractYouTubeVideoId(resource.MediaUrl);
+            var loaded = await ResourceRepo.GetResourceAsync(resourceId, owner);
+            // Left, or on the way to another video.
+            if (isGone || openedFor != resourceId)
+                return;
+            if (loaded is null)
+            {
+                Refuse("Reading_ResourceNotFound");
+                return;
+            }
+
+            var videoId = VideoSvc.ExtractYouTubeVideoId(loaded.MediaUrl);
             if (string.IsNullOrEmpty(videoId))
             {
-                errorMessage = "Could not extract YouTube video ID from this resource.";
+                Refuse("VideoWatching_NoVideoId");
                 return;
             }
 
+            resource = loaded;
             embedUrl = VideoSvc.GetEmbedUrl(videoId);
+            // Only now is there something to watch, and time to count.
+            activityTimerLease = ActivityTimer.StartSession("VideoWatching", PlanItemId, resourceId, null);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to load video");
-            errorMessage = $"Error loading video: {ex.Message}";
+            if (openedFor == resourceId)
+                errorKey = "NativeActivity_LoadFailed";
         }
         finally
         {
-            isBusy = false;
+            if (openedFor == resourceId)
+                isBusy = false;
         }
+    }
+
+    /// <summary>The address's resource has no video to play: a plan step says so, and otherwise the learner picks another.</summary>
+    private void Refuse(string reasonKey)
+    {
+        if (!string.IsNullOrEmpty(PlanItemId))
+        {
+            errorKey = reasonKey;
+            return;
+        }
+        asksForResource = true;
+        askReasonKey = reasonKey;
     }
 
     private void ToggleTranscript() => showTranscript = !showTranscript;
 
     private void GoBack()
     {
+        isGone = true;
         ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
         NavManager.NavigateTo("/");
     }
 
     public ValueTask DisposeAsync()
     {
+        isGone = true;
         Localize.CultureChanged -= OnCultureChanged;
         ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
         return ValueTask.CompletedTask;

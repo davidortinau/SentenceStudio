@@ -12,9 +12,7 @@
     <div class="activity-content">
         @if (isBusy)
         {
-            <div class="d-flex justify-content-center p-5">
-                <div class="spinner-border text-primary" role="status"></div>
-            </div>
+            <ActivityWaiting Id="flashcard-loading" For="WaitingFor.Card" Said="@Localize["Common_Loading"]" />
         }
         else if (!string.IsNullOrWhiteSpace(loadError))
         {

@@ -45,10 +45,13 @@
         <div class="reading-page__content" @ref="_scroller" data-testid="reading-content">
             @if (isBusy)
             {
-                <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-                    <div class="spinner-border text-primary mb-3" role="status"></div>
-                    <p class="ss-body1 text-secondary-ss">@Localize["Reading_LoadingPassage"]</p>
+                <div class="reading-column reading-title">
+                    <ActivityWaiting Id="reading-loading" For="WaitingFor.Text" Said="@Localize["Reading_LoadingPassage"]" />
                 </div>
+            }
+            else if (asksForResource)
+            {
+                <ActivityResourceChoice @key="openedFor" Route="@StudyBoardRules.ReadingRoute" ReasonKey="@askReasonKey" OnBack="GoBack" />
             }
             else if (!string.IsNullOrEmpty(errorMessage))
             {
@@ -91,6 +94,11 @@
                 </div>
             }
         </div>
+        @if (isBusy)
+        {
+            @* The word panel's place, so the text will be as wide as its bars. *@
+            <div class="reading-page__side"></div>
+        }
         @if (Ready)
         {
             <div class="reading-page__side" @ref="_panel">
@@ -165,6 +173,10 @@
     private bool fromPlan;
     private int targetMinutes;
     private string errorMessage = "";
+    // The resource of the address that was last opened; empty when it had none.
+    private string? openedFor;
+    private bool asksForResource;
+    private string? askReasonKey;
     private int fontSize = 20;
     private float playbackSpeed = 1.0f;
     private LearningResource? resource;
@@ -298,12 +310,11 @@
         return new(items);
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         _coachScreen = SentenceStudio.WebUI.Services.CoachScreenSubject.Publish(CoachScreenServices, InvokeAsync, DescribeForSam);
         Logger.LogInformation("Reading initialized — planItemId={PlanItemId}, resourceId={ResourceId}, skillId={SkillId}",
             PlanItemId ?? "(none)", ResourceIdParam ?? "(none)", SkillIdParam ?? "(none)");
-        activityTimerLease = ActivityTimer.StartSession("Reading", PlanItemId, ResourceIdParam, SkillIdParam);
         fromPlan = FromPlanParam;
         targetMinutes = TargetMinutesParam ?? 15;
 
@@ -312,8 +323,11 @@
         playbackSpeed = Preferences.Get("ReadingActivity_PlaybackSpeed", 1.0f);
         hasShownJumpHint = Preferences.Get("ReadingActivity_HasShownJumpHint", false);
 
-        await LoadResource();
     }
+
+    // The address has a resource from the start, or gets it once one is picked. A text that is open stays.
+    protected override Task OnParametersSetAsync() =>
+        isBusy || Ready || openedFor == (ResourceIdParam ?? string.Empty) ? Task.CompletedTask : LoadResource();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -381,7 +395,12 @@
 
     private async Task LoadResource()
     {
-        if (string.IsNullOrEmpty(ResourceIdParam)) return;
+        openedFor = ResourceIdParam ?? string.Empty;
+        askReasonKey = null;
+        errorMessage = "";
+        asksForResource = openedFor.Length == 0;
+        if (asksForResource)
+            return;
         isBusy = true;
         try
         {
@@ -393,10 +412,10 @@
                 return;
             }
 
-            resource = await ResourceRepo.GetResourceAsync(ResourceIdParam, _owner);
+            resource = await ResourceRepo.GetResourceAsync(openedFor, _owner);
             if (resource is null)
             {
-                errorMessage = Localize["Reading_ResourceNotFound"];
+                Refuse("Reading_ResourceNotFound");
                 return;
             }
 
@@ -416,14 +435,21 @@
 
             if (string.IsNullOrEmpty(resource.Transcript))
             {
-                errorMessage = Localize["Reading_NoTranscript"];
+                Refuse("Reading_NoTranscript");
                 return;
             }
             var layout = ReadingLayout.Parse(resource.Transcript);
             if (layout.Sentences.Length == 0)
+            {
+                Refuse("Reading_NoContent");
                 return;
+            }
             _nativeLanguage = await NativeLanguageAsync(_owner);
+            if (_disposed)
+                return;
             UseLayout(layout);
+            // Only now is there something to read, and time to count.
+            activityTimerLease = ActivityTimer.StartSession("Reading", PlanItemId, openedFor, SkillIdParam);
         }
         catch (Exception ex)
         {
@@ -438,6 +464,19 @@
         // Audio is made in the background; the text can be read meanwhile.
         if (Ready)
             _ = InitializeAudioAsync();
+    }
+
+    /// <summary>The address's resource cannot be read: a plan step says so, and otherwise the learner picks another.</summary>
+    private void Refuse(string reasonKey)
+    {
+        resource = null;
+        if (!string.IsNullOrEmpty(PlanItemId))
+        {
+            errorMessage = Localize[reasonKey];
+            return;
+        }
+        asksForResource = true;
+        askReasonKey = reasonKey;
     }
 
     private void UseLayout(ReadingLayout layout)

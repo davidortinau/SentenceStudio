@@ -20,7 +20,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <ActivityLoading Id="writing-loading" Text="@Localize["Writing_LoadingVocab"]" />
+            <ActivityWaiting Id="writing-loading" For="WaitingFor.Words" Said="@Localize["Writing_LoadingVocab"]" />
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
@@ -182,6 +182,7 @@
 
     private RenderFragment? Buttons => phase switch
     {
+        Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
         Phase.Nothing => @<StepButton Id="writing-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
         Phase.Write when isGrading || meaning is not null => CheckButtonView,
         // With nothing written there is nothing to see in the other language, and after three sentences there is a finish to go to.

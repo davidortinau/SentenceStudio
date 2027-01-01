@@ -165,7 +165,7 @@ public sealed class ClozeRoundPageTests
         var page = await prerender.Dispatcher.InvokeAsync(async () => (await prerender.RenderComponentAsync<ClozePage>()).ToHtmlString());
 
         page.Should().Contain("Writing 8 sentences with your words").And.Contain("aria-busy=\"true\"");
-        Regex.Match(page, @"data-testid=""cloze-announcement"">([^<]*)<").Groups[1].Value.Should().BeEmpty("what a page says before it is live is not read out");
+        Regex.Match(page, @"data-testid=""cloze-loading-announcement"">([^<]*)<").Groups[1].Value.Should().BeEmpty("what a page says before it is live is not read out");
         fixture.Ai.Prompts.Should().BeEmpty();
     }
 

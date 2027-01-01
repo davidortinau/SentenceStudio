@@ -29,7 +29,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <ActivityLoading Id="scene-loading" Text="@Localize["Scene_LoadingScene"]" />
+            <ActivityWaiting Id="scene-loading" For="WaitingFor.Picture" Said="@Localize["Scene_LoadingScene"]" />
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
@@ -119,10 +119,7 @@
                 }
                 @if (isLoadingGallery)
                 {
-                    <div class="text-center p-4" role="status" data-testid="scene-gallery-loading">
-                        <div class="spinner-border text-primary" aria-hidden="true"></div>
-                        <span class="visually-hidden">@Localize["Scene_LoadingScene"]</span>
-                    </div>
+                    <ActivityWaiting Id="scene-gallery-loading" For="WaitingFor.Pictures" Said="@Localize["Common_Loading"]" />
                 }
                 else if (galleryImages.Count == 0)
                 {
@@ -289,6 +286,7 @@
 
     private RenderFragment? Buttons => phase switch
     {
+        Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
         Phase.Nothing => @<text>
             <StepButton Id="scene-back" Title="@Localize["Common_GoBack"]" OnClick="GoBack" />
             <StepButton Id="scene-open-gallery" Title="@Text["Scene_YourPictures"]" IsMain="true" OnClick="OpenGallery" />
