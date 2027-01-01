@@ -70,6 +70,8 @@
              Link="AndroidStartRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStartFall.cs"
              Link="AndroidStartFall.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidNetworkChange.cs"
+             Link="AndroidNetworkChange.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
              Link="AndroidReadingLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWindowPosture.cs"

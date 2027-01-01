@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Adapters;
 
 namespace SentenceStudio.Native.Android;
 
@@ -52,6 +53,13 @@ internal sealed partial class AndroidSliceShell
         _studyReload.Returned(_dashboard is not null && IsOnStudyPage
             && (Busy.Value || Dashboard.Phase is NativePhase.Error or NativePhase.Loading));
         ReloadStudyIfDue();
+    });
+
+    /// <summary>The next request opens its own connection; one under way goes on (any thread).</summary>
+    public void OnNetworkChanged() => Post(() =>
+    {
+        ShellLog.LogInformation("The network changed: the next requests open new connections.");
+        _scope?.ServiceProvider.GetService<NativeConnections>()?.Renew();
     });
 
     /// <summary>On the return, when an action ends and when the Study tab is chosen (UI thread).</summary>

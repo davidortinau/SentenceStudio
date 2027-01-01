@@ -1037,10 +1037,34 @@ phone has the Library's card only while the list has not shown it.
 - **The words** show in Debug, and in a Release build with an app ID of its own and `-p:ShowUnreviewedStartWords=true`. MSBuild calls an Android app a
   Library, so `Directory.Build.targets` asks for `AndroidApplication` too, also where it refuses them in a shipped app.
 - **Given up after 20 seconds** (`NativeStartConfirmation`): after airplane mode a request can wait for its whole time-out on a dead connection.
-  Retry forgets that the server did not answer a moment ago (`TryAgain`). The sync of a sign-in itself keeps its 60 seconds.
+  Retry forgets that the server did not answer a moment ago (`TryAgain`).
 - **Introductions** are read before Study is shown, so nothing moves for them. Sam's is the first row of the conversation and scrolls with it; the Library's is over
   its list on a phone and over the mountain beside it. What the start or "Got it" saves does not show "Sync is pending" unless that sync fails.
 - **The address** of who is signed in (`IAuthService.UserName`) was the display name until the next launch, so a new account was asked about its own words.
+
+### The connections on Android
+
+Sign-in and sync go through .NET's own handler (`NativeConnections`). That is no change for Android: `IHttpClientFactory` takes it when no
+other is named, as a probe on the emulator showed. The AI clients name `HttpClientHandler`, which is the platform's. Both were asked the same
+things on `SS_Fold`, API 36:
+
+| | .NET's | The platform's |
+| --- | --- | --- |
+| A certificate by a user-installed CA | Refused | Refused |
+| The device's proxy | Ignored; used with `AndroidSystemProxy` | Used |
+| Plain HTTP that the network security configuration forbids | Sent | Refused |
+| The first request after airplane mode | No answer in 40 s; answered with `Renew()` | 10 ms: it drops its connections itself |
+
+.NET's stays: it is the one sign-in and sync ran on before, and what it does with a request under way has the same tests as on iOS. With the platform's
+all of that would have to be proven again for no gain that is left, now that what .NET's lacked is added:
+
+- **Dead connections:** `AndroidNetworkWatch` calls `Renew()` when the default network is another one, or the same after it was lost
+  (`AndroidNetworkChange`). It is registered from `OnCreate` to `OnDestroy`, and `OnResume` looks once itself. The same network is no change.
+- **The proxy:** `AndroidSystemProxy` asks Android's `ProxySelector`, set as `HttpClient.DefaultProxy`. A VPN is under both.
+- **Plain HTTP** is left to the build: Release takes no API address but HTTPS.
+
+R8 has nothing to do with the choice, as the app uses both. Signing in right after airplane mode took a second, where it was 60. A sync that had waited eight seconds for its
+answer while the device went from mobile data to Wi-Fi got it.
 
 | The old onboarding | Now |
 | --- | --- |
