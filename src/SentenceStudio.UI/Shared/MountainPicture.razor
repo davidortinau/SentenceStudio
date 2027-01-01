@@ -8,11 +8,21 @@
 <div @ref="stage" class="mountain-stage @Class" @attributes="Attributes"></div>
 
 @code {
-    /// <summary>The largest distance between two dots, for a mountain of a few words.</summary>
-    private const double LargestSpacing = 44;
+    internal const double UsualSpacing = 44;
 
     [Parameter] public Mountain? Mountain { get; set; }
     [Parameter] public MountainLight Light { get; set; } = MountainLight.All;
+
+    /// <summary>The largest distance between two dots, for a mountain of a few words.</summary>
+    [Parameter] public double LargestSpacing { get; set; } = UsualSpacing;
+
+    /// <summary>Its size where the page knows it; otherwise the one it has on the page.</summary>
+    [Parameter] public (double Width, double Height)? Room { get; set; }
+
+    /// <summary>The same words before <see cref="Filling"/> became known. They fill in one after another, and then <see cref="OnFilled"/> is called.</summary>
+    [Parameter] public Mountain? Before { get; set; }
+    [Parameter] public IReadOnlyList<string> Filling { get; set; } = [];
+    [Parameter] public EventCallback OnFilled { get; set; }
 
     /// <summary>The picked word's index, or -1.</summary>
     [Parameter] public int Picked { get; set; } = -1;
@@ -35,6 +45,7 @@
     private (double Width, double Height) size;
     private (Mountain Mountain, double Width, double Height)? shown;
     private (MountainLight Light, bool Dark)? styled;
+    private byte[] sorted = [];
     private int marked = -1;
     private bool disposed;
     private readonly SemaphoreSlim drawing = new(1, 1);
@@ -84,21 +95,33 @@
                 }
                 return;
             }
-            if (size.Width <= 0)
+            var (width, height) = Room ?? size;
+            if (width <= 0)
                 return;
             var (light, dark, picked) = (Light, Theme.IsDarkMode, Picked);
-            if (shown != (mountain, size.Width, size.Height))
+            if (shown != (mountain, width, height))
             {
-                var layout = MountainLayout.For(mountain.Met, size.Width, size.Height, LargestSpacing);
-                var (kinds, layers) = Kinds(mountain, layout, dark, light);
-                (shown, styled) = ((mountain, size.Width, size.Height), (light, dark));
-                await picture.InvokeVoidAsync("show", Places(layout), kinds, layout.Spacing, size.Width, size.Height, layers);
+                var layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
+                var (kinds, after, layers) = Kinds(mountain, Before, layout, dark, light);
+                (shown, styled, sorted, marked) = ((mountain, width, height), (light, dark), kinds, -1);
+                await picture.InvokeVoidAsync("show", Places(layout), kinds, layout.Spacing, width, height, layers);
+                if (Before is not null)
+                {
+                    sorted = after;
+                    await picture.InvokeVoidAsync("fill", Filling.Select(mountain.IndexOf).ToArray(), after);
+                }
             }
             else if (styled != (light, dark))
             {
-                var layout = MountainLayout.For(mountain.Met, size.Width, size.Height, LargestSpacing);
+                var layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
+                var (_, kinds, layers) = Kinds(mountain, null, layout, dark, light);
                 styled = (light, dark);
-                await picture.InvokeVoidAsync("style", (object)Kinds(mountain, layout, dark, light).Layers);
+                // What is lit is most often whole kinds, and then a word keeps the one it has.
+                if (sorted.AsSpan().SequenceEqual(kinds))
+                    await picture.InvokeVoidAsync("style", (object)layers);
+                else
+                    await picture.InvokeVoidAsync("sort", kinds, layers);
+                sorted = kinds;
             }
             if (picked != marked)
             {
@@ -128,32 +151,41 @@
     }
 
     /// <summary>
-    /// Each word's kind, which is its source and whether it is known, and how each kind is drawn: what
-    /// <see cref="MountainDrawing"/> and <see cref="MountainLens"/> say of one word of it.
+    /// Each word's kind, which is its source, whether it is known and whether it is lit, before and after the
+    /// words that fill in, and how each kind is drawn: what <see cref="MountainDrawing"/> and
+    /// <see cref="MountainLens"/> say of one word of it.
     /// </summary>
-    private static (byte[] Kinds, List<Layer> Layers) Kinds(Mountain mountain, MountainLayout layout, bool dark, MountainLight light)
+    private static (byte[] Kinds, byte[] After, List<Layer> Layers) Kinds(Mountain mountain, Mountain? before, MountainLayout layout, bool dark, MountainLight light)
     {
-        var kindOf = new Dictionary<(string, bool), byte>();
-        var examples = new List<int>();
-        var kinds = new byte[mountain.Words.Count];
-        for (var at = 0; at < kinds.Length; at++)
+        var kindOf = new Dictionary<(string, bool, bool), byte>();
+        var layers = new List<Layer>();
+        byte[] Sort(Mountain words)
         {
-            var key = (mountain.Words[at].Source ?? WordSources.Unsorted, mountain.Words[at].IsKnown);
-            if (!kindOf.TryGetValue(key, out var kind))
+            var (kinds, examples) = (new byte[words.Words.Count], new List<int>());
+            for (var at = 0; at < kinds.Length; at++)
             {
-                kindOf[key] = kind = (byte)examples.Count;
-                examples.Add(at);
+                var key = (words.Words[at].Source ?? WordSources.Unsorted, words.Words[at].IsKnown, light.On(words.Words[at]));
+                if (!kindOf.TryGetValue(key, out var kind))
+                {
+                    kindOf[key] = kind = (byte)kindOf.Count;
+                    examples.Add(at);
+                }
+                kinds[at] = kind;
             }
-            kinds[at] = kind;
+            if (examples.Count == 0)
+                return kinds;
+            static (string, bool, bool) KeyOf(MountainLayer layer) => (layer.Source ?? WordSources.Unsorted, layer.IsKnown, layer.IsLit);
+            var inMountain = MountainDrawing.For(words, layout, dark, light).Layers.ToDictionary(KeyOf);
+            var inLens = new MountainLens(0, 0, -1, examples, examples.ConvertAll(_ => new MountainPoint())).Draw(words, dark, light).Layers.ToDictionary(KeyOf);
+            foreach (var (key, _) in kindOf.Skip(layers.Count).ToList())
+            {
+                var (dot, large) = (inMountain[key], inLens[key]);
+                layers.Add(new(key.Item1, dot.Circles[2], dot.Line, dot.Opacity, large.Circles[2], large.Line, large.Opacity));
+            }
+            return kinds;
         }
-        var inMountain = MountainDrawing.For(mountain, layout, dark, light).Layers.ToDictionary(layer => (layer.Source ?? WordSources.Unsorted, layer.IsKnown));
-        var inLens = new MountainLens(0, 0, -1, examples, examples.ConvertAll(_ => new MountainPoint())).Draw(mountain, dark, light)
-            .Layers.ToDictionary(layer => (layer.Source ?? WordSources.Unsorted, layer.IsKnown));
-        return (kinds, kindOf.OrderBy(kind => kind.Value).Select(kind =>
-        {
-            var (dot, large) = (inMountain[kind.Key], inLens[kind.Key]);
-            return new Layer(kind.Key.Item1, dot.Circles[2], dot.Line, dot.Opacity, large.Circles[2], large.Line, large.Opacity);
-        }).ToList());
+        var first = Sort(before ?? mountain);
+        return (first, before is null ? first : Sort(mountain), layers);
     }
 
     [JSInvokable]
@@ -170,6 +202,9 @@
         marked = index;
         return OnPicked.InvokeAsync(index);
     });
+
+    [JSInvokable]
+    public Task Filled() => InvokeAsync(OnFilled.InvokeAsync);
 
     [JSInvokable]
     public Task Key(string name) => InvokeAsync(() => OnKey.InvokeAsync(name));

@@ -99,6 +99,29 @@ public sealed class ProgressServiceFocusVocabularyContractTests : IDisposable
         AssertTodaysPlanCarriesFocus(reloaded!, focusIds);
     }
 
+    [Fact]
+    public async Task AFocusWordThatIsKnownByNow_LeavesTheSteps_ButNotTheDaysWords()
+    {
+        _llmPlanService.Response = CreateFocusResponse(["word-1", "word-2", "word-3", "word-4", "word-5"]);
+        await NewService().GenerateTodaysPlanAsync();
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.Add(new VocabularyWord { Id = "word-2", UserProfileId = UserA, TargetLanguageTerm = "말", NativeLanguageTerm = "word" });
+            db.VocabularyProgresses.Add(new VocabularyProgress { Id = "p", VocabularyWordId = "word-2", UserId = UserA, VerificationState = VerificationStatus.Confirmed });
+            await db.SaveChangesAsync();
+        }
+
+        // Read twice, as the second time it comes from what the first one kept.
+        for (var read = 0; read < 2; read++)
+        {
+            _provider.GetRequiredService<ProgressCacheService>().InvalidateTodaysPlan(DateTime.UtcNow.Date);
+            var plan = (await NewService().GetCachedPlanAsync(DateTime.UtcNow.Date))!;
+            plan.FocusVocabularyIds.Should().Equal("word-1", "word-3", "word-4", "word-5");
+            plan.DayFocusVocabularyIds.Should().Equal(["word-1", "word-2", "word-3", "word-4", "word-5"], "today's mountain shows it filled in");
+        }
+    }
+
     // A plan another client made can hold a step this build does not know. Failing on it used to
     // look like "no plan", so a new one was generated and today's steps were archived.
     [Fact]

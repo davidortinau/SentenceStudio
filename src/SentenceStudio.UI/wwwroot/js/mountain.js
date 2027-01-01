@@ -61,6 +61,7 @@ class Picture {
     }
 
     show(points, kinds, spacing, width, height, layers) {
+        this.filling = null;
         // A view of the bytes needs them aligned to four, so they are copied.
         this.points = new Float32Array(points.slice().buffer);
         this.kinds = kinds.slice();
@@ -74,7 +75,41 @@ class Picture {
         this.style(layers);
     }
 
+    /** Other words are lit: the same places, sorted anew. */
+    sort(kinds, layers) {
+        this.kinds = kinds.slice();
+        this.words = layers.map(() => []);
+        this.kinds.forEach((kind, at) => this.words[kind].push(at));
+        this.paths = null;
+        this.style(layers);
+    }
+
+    /** Words that became known fill in one after another where they stand; with Reduce Motion at once. */
+    async fill(order, kinds) {
+        const filling = this.filling = {};
+        const last = kinds.slice();
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const each = Math.max(60, Math.min(350, 4000 / order.length));
+            await new Promise(done => setTimeout(done, 500));
+            for (const at of order) {
+                if (this.gone || this.filling !== filling) return;
+                const layer = this.layers[last[at]];
+                const dot = element('circle', { cx: this.points[at * 2], cy: this.points[at * 2 + 1], r: layer.radius, fill: 'currentColor' });
+                dot.style.color = `var(--ss-source-${layer.color})`;
+                dot.style.transformOrigin = `${this.points[at * 2]}px ${this.points[at * 2 + 1]}px`;
+                this.dots.append(dot);
+                dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: each * 1.5, easing: 'ease-out' });
+                await new Promise(done => setTimeout(done, each));
+            }
+            await new Promise(done => setTimeout(done, each));
+            if (this.gone || this.filling !== filling) return;
+        }
+        this.sort(last, this.layers);
+        this.tell('Filled');
+    }
+
     clear() {
+        this.filling = null;
         this.points = new Float32Array();
         this.paths = null;
         this.picked = -1;

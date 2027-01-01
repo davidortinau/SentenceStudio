@@ -4700,6 +4700,38 @@ body:has(.sam-fab) .shared-ingest-toast {
     }
 }
 
+/* Today's words as a small mountain: over the board in the room it leaves, so no card moves for it. */
+.study-board {
+    position: relative;
+}
+
+.study-mountain {
+    position: absolute;
+}
+
+.study-mountain-link {
+    display: flex;
+    flex-direction: column;
+    color: var(--bs-secondary-color);
+    text-align: center;
+    text-decoration: none;
+}
+
+.study-mountain-link > .mountain-stage {
+    flex: 0 0 auto;
+    height: var(--height);
+}
+
+.study-mountain-link:focus-visible {
+    outline: 3px solid var(--ss-primary-ink);
+    outline-offset: 4px;
+    border-radius: 0.5rem;
+}
+
+.study-mountain-part {
+    line-height: 1.5;
+}
+
 /* Met beside an open ring, known beside a filled dot. */
 .study-summary {
     margin-top: 0.25rem;
@@ -5176,6 +5208,9 @@ body:has(.sam-fab) .shared-ingest-toast {
 }
 
 .mountain-link {
+    border: 0;
+    padding: 0;
+    background: none;
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -5259,6 +5294,183 @@ body:has(.sam-fab) .shared-ingest-toast {
 .mountain-outlined {
     border-width: 2px;
     color: var(--bs-body-color);
+}
+
+/* ---- Over time ---- */
+.mountain-now {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+/* Measured and drawn in its place before it is shown. */
+.mountain-waiting {
+    position: absolute;
+    visibility: hidden;
+    width: 100%;
+    pointer-events: none;
+}
+
+.mountain-time {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.mountain-stage-played {
+    touch-action: auto;
+    cursor: default;
+}
+
+.mountain-stage-played > canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* The date is under the counts, which stay where the other views have them; beside them where the counts stand over the mountain. */
+.mountain-dated {
+    display: flex;
+    gap: 0 0.75em;
+    white-space: nowrap;
+}
+
+@container mountain (min-width: 20em) {
+    .mountain-dated { flex-direction: column; }
+}
+
+.mountain-month {
+    color: var(--ss-primary-ink);
+    font-weight: 600;
+}
+
+.mountain-player {
+    display: grid;
+    grid-template: "play caption buttons" auto "graph graph graph" auto / auto 1fr auto;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+}
+
+.mountain-play {
+    grid-area: play;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary, #fff);
+    font-size: 1.7rem;
+}
+
+/* Two lines, so the graph under it stays where it is. */
+.mountain-caption {
+    grid-area: caption;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 2.7em;
+    line-height: 1.35;
+}
+
+.mountain-player-buttons {
+    grid-area: buttons;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.mountain-player-buttons > .btn > .bi {
+    font-size: 1.6rem;
+}
+
+.mountain-speed {
+    min-width: 3.25rem;
+    min-height: 2.75rem;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 999px;
+    background: none;
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.mountain-graph {
+    grid-area: graph;
+    position: relative;
+    border-radius: 0.5rem;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+}
+
+.mountain-graph:focus-visible {
+    outline: 3px solid var(--ss-primary-ink) !important;
+    outline-offset: 2px;
+}
+
+.mountain-graph svg {
+    display: block;
+    overflow: visible;
+}
+
+.mountain-graph-names {
+    display: flex;
+    gap: 1rem;
+    padding-left: 0.7rem;
+}
+
+.mountain-graph-names > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.mountain-graph-line {
+    width: 1.1rem;
+    border-top: 3px solid var(--bs-body-color);
+}
+
+.mountain-graph-area {
+    width: 1rem;
+    height: 0.8rem;
+    border-radius: 2px;
+    background-color: var(--bs-primary);
+}
+
+.mountain-graph-all { fill: var(--bs-tertiary-bg); }
+.mountain-graph-met { fill: color-mix(in srgb, var(--bs-primary) 28%, var(--bs-tertiary-bg)); }
+.mountain-graph-known { fill: var(--bs-primary); }
+.mountain-graph-met-line { fill: none; stroke: var(--bs-body-color); stroke-width: 2.5; stroke-linejoin: round; }
+.mountain-graph-now { stroke: var(--bs-body-color); stroke-width: 2; }
+.mountain-graph-handle { fill: var(--bs-primary); stroke: var(--bs-body-color); stroke-width: 2.5; }
+.mountain-graph-moment { fill: var(--bs-tertiary-color); stroke: var(--bs-body-bg); stroke-width: 1.5; }
+.mountain-graph-past { fill: var(--bs-body-color); }
+
+.mountain-graph-dates {
+    position: relative;
+    height: 1.6em;
+    margin-top: 0.25rem;
+    white-space: nowrap;
+}
+
+.mountain-graph-dates > span {
+    position: absolute;
+}
+
+/* On a phone the controls stand under the graph, in the middle. */
+@container mountain (max-width: 27em) {
+    .mountain-player {
+        grid-template: "caption caption caption" auto "graph graph graph" auto "previous play next" auto / 1fr auto 1fr;
+    }
+
+    .mountain-play { justify-self: center; }
+    .mountain-player-buttons { display: contents; }
+    .mountain-player-buttons > :nth-child(1) { grid-area: previous; justify-self: end; }
+    .mountain-player-buttons > :nth-child(2) { grid-area: next; justify-self: start; }
+    .mountain-speed { grid-area: next; justify-self: end; }
 }
 
 .mountain-empty {

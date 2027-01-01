@@ -343,6 +343,22 @@ public sealed class StudyBoardTests
     }
 
     [Fact]
+    public async Task TheSmallMountain_HasTheWordsOfTheFocusInUse_AndNoneWithNothingChosen()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        TodaysWords? Words() => Members.Get<TodaysWords?>(page, "todaysWords");
+
+        Words()!.Words.Should().HaveCount(2, "the plan names no focus words, so they are its resource's");
+        Members.Get<TodaysSet?>(page, "todaysSet")!.ResourceIds.Should().Equal(fixture.ResourceOf(Owner));
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+        Words().Should().BeNull("nothing is chosen in Self study");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-guided-collapsed");
+        Words()!.Words.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task TheDay_OpensOnGuided_AndSelfStudyIsKeptForThatDayOnly_ForTheLearnerWhoChoseIt()
     {
         await using var fixture = await CreateAsync();

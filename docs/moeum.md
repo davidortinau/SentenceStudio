@@ -386,7 +386,7 @@ On the Mac that builds it, in a browser without a graphics card and with the ser
 | A move of a drag, in the browser | 0.1 ms | 0.2 ms |
 | Time between two frames of a drag, half and 95 of 100 | 10, 27 ms | 11, 26 ms |
 
-Not as in the plan: no Over time; the sources have their short names on the buttons, and the full one for a screen reader and when lit.
+Not as in the plan: the sources have their short names on the buttons, and the full one for a screen reader and when lit.
 ## Milestone 5: shared
 
 Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest, and the room rules in
@@ -431,6 +431,22 @@ counts as never practiced.
 filled them in, keep `filled.With(mountain.Filling).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
+
+### Today's mountain on the web
+
+For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `wwwroot/js/study-mountain.js`, which measures.
+
+- The room is the shared rule's, now in `StudyMountainRoom` beside the rest, so that the web has it too; `NativeAdaptiveLayout`
+  calls it. The browser only says how large things are.
+- It stands over the board and not in it, so no card moves for it. Under the cards it goes down to the end of the page or of the
+  activities, whichever comes first.
+- Beside the header it has what the text leaves. With four-figure counts in Korean that is nothing, and it is not there.
+- Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
+  due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
+- A word that became known fills in once in each browser, one after another; with Reduce Motion they are all filled in at once. Which ones were is
+  kept in the browser's own storage, and in the preferences in the MAUI apps.
+- A tap opens the Library, or the mountain's page on a phone, with these words lit, and "Show all" lights the rest again. "See the
+  list" there is the whole list, because the list has no filter for today's words.
 
 ## Milestone 6: shared
 
@@ -494,3 +510,30 @@ Three years, two resources for each word, half of them practiced (device and sha
 | All 157 weeks | 3 ms | 8 ms |
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
+
+### Over time on the web
+
+For the web and MAUI: `MountainFilm.cs` makes the data, `MountainOverTime.razor` is the frame, `wwwroot/js/mountain-time.js` plays it.
+
+- **Sent once.** Each week is the difference between two pictures of the shared rule (`MountainStage.At`), with its captions
+  and the time it comes on. The browser has no rule of its own, and nothing crosses the connection while it plays.
+  `MountainOverTimeTests` compares every week with the shared picture and writes `tests/fixtures/mountain/film.json`, which
+  `tests/js/mountain-film.test.js` plays forwards, backwards and by jumps.
+- It is drawn on a canvas, since it changes several times a second. The words new in a week grow in; with Reduce Motion each week replaces the last.
+- The view before stays until this one is drawn, and the mountain has the same place and size in all three, so nothing jumps.
+  For the same reason the date stands under the counts and not over them as in the picture.
+- It opens at today, which has today's counts, and plays from the first week. It stops when the page is hidden, another view is opened or a week
+  is chosen.
+- The graph is one tab stop, a slider: the arrow keys go by week, Home and End to the ends, the space bar plays and stops. Met is a line
+  and known a filled area, each named over the graph; the moments are dots on the line.
+- When it is not offered, a line under the mountain says from when.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug, for three years:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap to the picture, the first time | 824 ms | 1,337 ms |
+| The next times | 216 ms | 826 ms |
+| Sent | 86 kB | 449 kB |
+| Sent while it plays | 0 | 0 |
+| Time between two frames while it plays, half and 95 of 100 | 11, 27 ms | 11, 26 ms |

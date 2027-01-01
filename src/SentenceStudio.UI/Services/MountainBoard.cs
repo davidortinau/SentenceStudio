@@ -6,7 +6,7 @@ using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.WebUI.Services;
 
-public enum MountainView { Source, Practice }
+public enum MountainView { Source, Practice, Time }
 
 /// <summary>
 /// The learner's mountain as it was left: its words, the view, what is lit and the picked word. One for each
@@ -15,21 +15,39 @@ public enum MountainView { Source, Practice }
 /// (docs/moeum.md, "Milestone 4: shared").
 /// </summary>
 public sealed class MountainBoard(
-    IMountainWordStore store, ILearningResourceAppStore resources, IPreferencesService preferences,
+    IMountainWordStore store, IMountainHistoryStore histories, ILearningResourceAppStore resources, IPreferencesService preferences,
     IAppState app, ProgressCacheService progress, ILogger<MountainBoard> logger)
 {
     /// <summary>What is lit when it is not one source.</summary>
     public const string NotKnown = "not-known";
+    public const string Today = "today";
 
     private IReadOnlyList<MountainWord>? _words;
     private (string Owner, string? Language) _of;
     private Mountain? _bySource, _byPractice;
     private Task? _reading;
     private string? _studied;
+    private MountainTimeline? _timeline;
+    private Task? _readingTimeline;
+    private IReadOnlyCollection<string> _today = [];
+    private bool _isTodayAsked;
 
     public event Action? Changed;
 
     public MountainView View { get; private set; }
+
+    /// <summary>The view of the words as they are now: what was open before "Over time", and stands until that is drawn.</summary>
+    public MountainView Now { get; private set; }
+
+    /// <summary>The mountain over time; null when it is not read yet or not offered.</summary>
+    public MountainTimeline? Timeline => Words is null ? null : _timeline;
+
+    /// <summary>"Over time" was read for these words. Without a timeline it is not offered yet.</summary>
+    public bool IsTimelineRead { get; private set; }
+    public bool TimelineFailed { get; private set; }
+
+    /// <summary>The first day it is offered, when something changes from then on; null without any date.</summary>
+    public DateOnly? TimelineFrom { get; private set; }
 
     /// <summary>A kind of <see cref="WordSources"/>, <see cref="WordSources.Unsorted"/>, <see cref="NotKnown"/>, or null for every word.</summary>
     public string? Lit
@@ -44,6 +62,7 @@ public sealed class MountainBoard(
             {
                 null => MountainLight.All,
                 NotKnown => MountainLight.NotKnown,
+                Today => MountainLight.These(_today),
                 WordSources.Unsorted => MountainLight.Of(null),
                 _ => MountainLight.Of(value),
             };
@@ -63,7 +82,7 @@ public sealed class MountainBoard(
 
     /// <summary>The words in the order of the view; null before the first read.</summary>
     public Mountain? Mountain => Words is not { } words ? null
-        : View == MountainView.Source ? BySource : _byPractice ??= Mountain.ByPractice(words);
+        : Now == MountainView.Source ? BySource : _byPractice ??= Mountain.ByPractice(words);
 
     /// <summary>The words by source, whatever the view, for the small picture.</summary>
     public Mountain? BySource => Words is not { } words ? null : _bySource ??= Mountain.BySource(words);
@@ -120,7 +139,11 @@ public sealed class MountainBoard(
             Failed = false;
             // The same words are the same mountain, and its picture is not sent again.
             if (_words is null || !_words.SequenceEqual(words))
+            {
                 (_words, _bySource, _byPractice) = (words, null, null);
+                ForgetTimeline();
+            }
+            _isTodayAsked = false;
             // What is lit or picked may have gone: the last of a source, or a deleted word.
             if (PickedId is not null && Picked < 0)
                 PickedId = null;
@@ -145,18 +168,70 @@ public sealed class MountainBoard(
     private void Forget()
     {
         (_words, _bySource, _byPractice, _of) = (null, null, null, default);
-        (Lit, PickedId, Failed) = (null, null, false);
+        (PickedId, Failed) = (null, false);
+        // Study asked for its words before the Library read any.
+        if (!_isTodayAsked)
+            Lit = null;
+        ForgetTimeline();
     }
 
-    /// <summary>What is lit belongs to its view.</summary>
+    private void ForgetTimeline() => (_timeline, IsTimelineRead, TimelineFailed, TimelineFrom) = (null, false, false, null);
+
+    /// <summary>
+    /// Reads the words' past for "Over time", once for the same words. What is shown before stays until it is there.
+    /// </summary>
+    public Task ReadTimelineAsync(TimeZoneInfo zone, DateTime nowUtc) =>
+        IsTimelineRead || _words is null ? Task.CompletedTask
+            : _readingTimeline is { IsCompleted: false } ? _readingTimeline : _readingTimeline = ReadTimelineOnceAsync(zone, nowUtc);
+
+    private async Task ReadTimelineOnceAsync(TimeZoneInfo zone, DateTime nowUtc)
+    {
+        var (owner, words) = (_of.Owner, _words);
+        TimelineFailed = false;
+        try
+        {
+            var history = await histories.GetMountainHistoryAsync(owner);
+            if (Owner != owner || !ReferenceEquals(words, _words))
+                return;
+            _timeline = MountainTimeline.From(history, zone, nowUtc);
+            TimelineFrom = history.Words.Min(past => past.MetAt) is { } first
+                ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
+            IsTimelineRead = true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The mountain over time could not be read.");
+            TimelineFailed = true;
+        }
+        finally
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>What is lit belongs to its view; "Over time" has nothing lit and leaves the one before as it was.</summary>
     public void Show(MountainView view)
     {
-        if (view != View)
-            Set(() => (View, Lit, PickedId) = (view, null, null));
+        if (view == View)
+            return;
+        Set(() =>
+        {
+            View = view;
+            if (view != MountainView.Time && view != Now)
+                (Now, Lit, PickedId) = (view, null, null);
+        });
     }
 
     /// <summary>Lights these words, or all again when they are lit already.</summary>
     public void Toggle(string light) => Set(() => (Lit, PickedId) = (Lit == light ? null : light, null));
+
+    /// <summary>Lights today's words, from Study, in the view by source.</summary>
+    public void LightToday(IEnumerable<string> wordIds) => Set(() =>
+    {
+        (View, Now, Lit, PickedId) = (MountainView.Source, MountainView.Source, null, null);
+        _today = wordIds.ToList();
+        (Lit, _isTodayAsked) = (Today, true);
+    });
 
     /// <summary>The word of a dot; none for -1.</summary>
     public void Pick(int index) => Set(() =>
