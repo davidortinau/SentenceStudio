@@ -14638,6 +14638,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The deletion could not be confirmed, and your account may already be deleted. Please try again: if it is already gone, you will be signed out..
+        /// </summary>
+        internal static string Profile_DeletionUnconfirmed {
+            get {
+                return ResourceManager.GetString("Profile_DeletionUnconfirmed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Email.
         /// </summary>
         internal static string Profile_Email {

@@ -89,6 +89,42 @@ public class IdentityAuthServiceAccountRequestTests
     }
 
     [Fact]
+    public async Task DeleteAccountAsync_NoAnswer_IsUnconfirmed_SentOnce_AndStaysSignedIn()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK,
+            accountFailure: new TaskCanceledException("The request timed out."));
+        var auth = await CreateAsync(handler, withRefreshToken: true);
+
+        var result = await auth.DeleteAccountWithOutcomeAsync();
+
+        result.Should().Be(new AuthAccountDeletionResult(false, Unconfirmed: true),
+            "the account may be gone already, so this is not a refusal that removed nothing");
+        handler.Requests.Should().ContainSingle(r => r.Path == "/api/auth/account");
+        auth.IsSignedIn.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_ASecondTryThatFindsNoAccount_IsADeletion_AndSignsOut()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.NotFound,
+            JsonSerializer.Serialize(new { error = AccountDeletionProblem.AccountNotFound }));
+        var auth = await CreateAsync(handler, withRefreshToken: true);
+
+        (await auth.DeleteAccountWithOutcomeAsync()).Should().Be(new AuthAccountDeletionResult(true));
+        auth.IsSignedIn.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_ANotFoundFromSomethingElse_IsNotADeletion()
+    {
+        var auth = await CreateAsync(
+            new RecordingHandler(HttpStatusCode.NotFound, "<html>no such page</html>"), withRefreshToken: true);
+
+        (await auth.DeleteAccountWithOutcomeAsync()).Deleted.Should().BeFalse();
+        auth.IsSignedIn.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AccountCalls_WithoutToken_FailWithoutSendingAnonymousRequests()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK);
@@ -118,7 +154,8 @@ public class IdentityAuthServiceAccountRequestTests
 
     private sealed record RecordedRequest(HttpMethod Method, string Path, string? Authorization, string Body);
 
-    private sealed class RecordingHandler(HttpStatusCode accountStatus, string? accountBody = null) : HttpMessageHandler
+    private sealed class RecordingHandler(
+        HttpStatusCode accountStatus, string? accountBody = null, Exception? accountFailure = null) : HttpMessageHandler
     {
         public List<RecordedRequest> Requests { get; } = new();
 
@@ -143,6 +180,8 @@ public class IdentityAuthServiceAccountRequestTests
 
             var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add(new RecordedRequest(request.Method, path, request.Headers.Authorization?.ToString(), body));
+            if (accountFailure is not null)
+                throw accountFailure;
             var response = new HttpResponseMessage(accountStatus);
             if (accountBody is not null)
                 response.Content = new StringContent(accountBody, System.Text.Encoding.UTF8, "application/problem+json");

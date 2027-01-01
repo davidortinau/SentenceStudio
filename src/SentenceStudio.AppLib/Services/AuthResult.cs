@@ -32,5 +32,7 @@ public sealed record AuthPasswordRecoveryResult(AuthPasswordRecoveryOutcome Outc
 /// <summary>
 /// The account deletion outcome. <see cref="Detail"/> is the server's problem detail when it
 /// refused the request (for example that part of the data was already removed), else null.
+/// <see cref="Unconfirmed"/> is true when the request got no answer (a timeout or a dropped
+/// connection): the server may have deleted the account, so nothing is known either way.
 /// </summary>
-public sealed record AuthAccountDeletionResult(bool Deleted, string? Detail = null);
+public sealed record AuthAccountDeletionResult(bool Deleted, string? Detail = null, bool Unconfirmed = false);

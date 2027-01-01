@@ -685,6 +685,10 @@
     <value>일부 데이터를 지울 수 없어 계정을 삭제하지 못했습니다. 데이터의 일부는 이미 삭제되었으며 복원할 수 없습니다. 나머지를 삭제하려면 다시 시도해 주세요.</value>
     <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
   </data>
+  <data name="Profile_DeletionUnconfirmed" xml:space="preserve">
+    <value>삭제가 완료되었는지 확인하지 못했습니다. 계정이 이미 삭제되었을 수 있습니다. 다시 시도해 주세요. 이미 삭제되었다면 로그아웃됩니다.</value>
+    <comment>Profile: Account deletion got no answer the page can read, so whether the account is gone is unknown</comment>
+  </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>프로필을 보려면 확인된 계정으로 로그인하세요.</value>
     <comment>Native Profile: no current verified owner</comment>

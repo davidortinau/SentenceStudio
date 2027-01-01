@@ -10,6 +10,12 @@ namespace SentenceStudio;
 public interface IAppState
 {
     UserProfile CurrentUserProfile { get; set; }
+
+    /// <summary>
+    /// Drops the cached profile of <paramref name="profileId"/>, whether or not it is still the
+    /// active one (sign-out clears the active id before a page can ask).
+    /// </summary>
+    void Evict(string profileId);
 }
 
 /// <summary>
@@ -69,6 +75,15 @@ public class AppState : IAppState
             if (!string.IsNullOrEmpty(value.Id))
                 _profiles[value.Id] = value;
         }
+    }
+
+    public void Evict(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+        _profiles.TryRemove(profileId, out _);
+        if (_unscopedProfile?.Id == profileId)
+            _unscopedProfile = null;
     }
 
     private string ActiveProfileId()

@@ -709,6 +709,10 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>The account could not be deleted because some data could not be erased. Part of your data has already been removed and cannot be restored. Please try again to finish removing the rest.</value>
     <comment>Profile: Account deletion failure reason when part of the data was already erased</comment>
   </data>
+  <data name="Profile_DeletionUnconfirmed" xml:space="preserve">
+    <value>The deletion could not be confirmed, and your account may already be deleted. Please try again: if it is already gone, you will be signed out.</value>
+    <comment>Profile: Account deletion got no answer the page can read, so whether the account is gone is unknown</comment>
+  </data>
   <data name="NativeProfile_OwnerUnavailable" xml:space="preserve">
     <value>Sign in with a verified account to view your profile.</value>
     <comment>Native Profile: no current verified owner</comment>

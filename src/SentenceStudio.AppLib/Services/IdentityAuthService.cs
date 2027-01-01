@@ -509,8 +509,21 @@ public sealed partial class IdentityAuthService : IAuthService
                 _logger.LogWarning("Account deletion failed: no valid access token");
                 return new(false);
             }
-            using var response = await _http.SendAsync(request);
-            if (response.IsSuccessStatusCode)
+            HttpResponseMessage answer;
+            try
+            {
+                answer = await _http.SendAsync(request);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                // The request may have reached the server and deleted the account before the
+                // answer was lost, so "nothing was deleted" would be a guess.
+                _logger.LogWarning(ex, "Account deletion got no answer; whether it happened is unknown");
+                return new(false, Unconfirmed: true);
+            }
+            using var response = answer;
+            var outcome = await AccountDeletionResponse.ReadAsync(response).ConfigureAwait(false);
+            if (outcome.Deleted)
             {
                 try
                 {
@@ -527,39 +540,15 @@ public sealed partial class IdentityAuthService : IAuthService
                         "for {Count} key(s). Silent restore is blocked.",
                         ex.AffectedKeys.Count);
                 }
-                return new(true);
+                return outcome;
             }
             _logger.LogWarning("Account deletion failed: {Status}", response.StatusCode);
-            return new(false, await ReadProblemDetailAsync(response).ConfigureAwait(false));
+            return outcome;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Account deletion failed");
             return new(false);
-        }
-    }
-
-    // The API refuses a delete with a ProblemDetails body whose detail tells the learner what
-    // happened to their data; any other body yields no detail.
-    private static async Task<string?> ReadProblemDetailAsync(HttpResponseMessage response)
-    {
-        try
-        {
-            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(body))
-                return null;
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.ValueKind != JsonValueKind.Object
-                || !document.RootElement.TryGetProperty("detail", out var detail)
-                || detail.ValueKind != JsonValueKind.String)
-                return null;
-            // Only the first line: a development exception page puts a stack trace after it.
-            var text = detail.GetString()!.Split('\n', 2)[0].Trim();
-            return text.Length == 0 ? null : text;
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 
