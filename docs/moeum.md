@@ -1205,5 +1205,9 @@ An activity without anything to work with lets the learner bring it in on its em
 - Words are offered only to somebody who has none in the language studied. With words, an empty activity is empty for another reason and says it as before.
 - A learner with no resource at all still sees Study's own start page, which has no activity tiles.
 - **iOS:** `AppController.Material.cs` and `MaterialPage`. A page says `IsEmpty`, and the app draws this one in its place.
+- **Android:** `AndroidSliceShell.Material.cs` has the steps and `AndroidSliceShell.Material.Compose.cs` the page; what reading or watching needs is asked in the
+  picker's sheet. `FollowEmptyPage` runs with each publish and finds what is empty on the screen. What is typed is kept with the visit, so a fold or a turn of the
+  phone keeps it; like the other fields, it is gone when the system ends the app. The field in use and its button are moved over the keyboard together.
+  A page of the same kind that is opened while something is still being added waits for it and then goes on.
 
 The name is written **moeum**, in lowercase, also at the start of a sentence. `validate-code-rules.py` finds any other spelling.

@@ -86,6 +86,7 @@ internal sealed partial class AndroidSliceShell
         _minimalPairsOpenCreate = openMinimalPairsCreate;
         if (_host is null)
             return Task.CompletedTask;
+        _activityStep = (planCard, launchOwner);
         // As on iOS: the activity's transient presenter and timer live in their
         // own scope, not in the shell scope until sign-out.
         var scope = _host.CreateScope();
@@ -201,6 +202,8 @@ internal sealed partial class AndroidSliceShell
 
     private ComposableNode RenderActivity(AndroidVisualPalette palette) => _activityOpenFailed
         ? RenderActivityOpenFailure(palette)
+        : MaterialFor(_activityScope) is { } material
+        ? RenderMaterial(material, ScreenHeader(Localize(ActivityTitleKey(_activityRoute)), palette, back: true, backAutomationId: MaterialKey + ".back"), palette)
         : _activityRoute switch
     {
         NativeActivityCatalog.VocabularyMatching => RenderMatching(palette),
@@ -377,6 +380,7 @@ internal sealed partial class AndroidSliceShell
         _activityScope = null;
         _activityRoute = null;
         _activityLaunch = null;
+        _activityStep = default;
         _activityOpenFailed = false;
         ResetActivityToast();
     }

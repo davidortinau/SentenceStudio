@@ -58,8 +58,9 @@ internal sealed partial class AndroidSliceShell
     /// <param name="content">The page, for two groups beside each other or for one column.</param>
     /// <param name="types">A field is on screen and takes text.</param>
     /// <param name="scrollKey">Another key starts at the top of its own scroll, as each step and its answer do.</param>
+    /// <param name="scroll">The page's own, when it moves itself.</param>
     private ComposableNode RenderActivityScreen(ActivityScreenIds ids, ComposableNode header, Func<bool, ActivityPage> content, bool types,
-        string scrollKey, AndroidVisualPalette palette)
+        string scrollKey, AndroidVisualPalette palette, ComposeScrollState? scroll = null)
     {
         var window = WindowPosture;
         var layout = NativeAdaptiveLayout.ActivityLayout(window, WindowFontScale);
@@ -71,7 +72,8 @@ internal sealed partial class AndroidSliceShell
 
         return new Composed(composer =>
         {
-            var subjectScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
+            var ownScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
+            var subjectScroll = scroll ?? ownScroll;
             var actionScroll = composer.Remember(() => new ComposeScrollState(), scrollKey);
 
             ComposableNode OneColumn(Modifier place, List<ComposableNode> buttons) => page.Chapter

@@ -851,6 +851,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ClosePhotoDialogWithoutRestore();
         NoteActivityPractice();
         FollowLibrary();
+        FollowEmptyPage();
         activity.UpdateBackHandling(IsMoreScreenOpen
             || IsNewWordShown
             || IsLevelsShown

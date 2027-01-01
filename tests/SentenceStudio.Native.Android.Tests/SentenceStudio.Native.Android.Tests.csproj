@@ -68,6 +68,8 @@
              Link="AndroidMountainPaths.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWaits.cs"
              Link="AndroidWaits.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidMaterialRules.cs"
+             Link="AndroidMaterialRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStartRules.cs"
              Link="AndroidStartRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStartFall.cs"
