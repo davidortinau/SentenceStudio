@@ -21,7 +21,7 @@ public sealed class MountainTimelineTests
     private static MountainPast Past(string id, double? met, bool known = false, double? mastered = null, double? declared = null,
         string? source = "drama", params (Stage From, Stage To, double At)[] changes) => new(
             new(id, "단어" + id, "meaning", source, known, met is { } a ? Day(a) : null, null, 0), met is { } m ? Day(m) : null,
-            mastered is { } x ? Day(x) : null, declared is { } d ? Day(d) : null,
+            mastered is { } x ? Day(x) : null, declared is { } d ? Day(d) : null, VerificationStatus.None,
             changes.Select(change => new MountainChange(change.From, change.To, Day(change.At))).ToList());
 
     private static MountainTimeline From(double today, double? keptSince, params MountainPast[] words) =>
@@ -55,6 +55,22 @@ public sealed class MountainTimelineTests
         Line(timeline).Should().Equal((3, 0), (3, 2), (3, 0), (3, 1), (3, 1));
         timeline.Weeks.Select(week => (week.BecameKnown, week.WentBack)).Should().Equal((0, 0), (2, 0), (0, 2), (1, 0), (0, 0));
         timeline.In(300, 300, 44).At(2, dark: true).Changed.Should().HaveCount(6);
+    }
+
+    [Theory]
+    [InlineData(VerificationStatus.Reopened), InlineData(VerificationStatus.StartedOver)]
+    public void AResetDatesTheMark_NotSinceWhenTheWordWasKnown(VerificationStatus reset)
+    {
+        // The mark is dated as the reset was made, its change is recorded just after.
+        var word = new MountainWord("reset", "말", "word", "drama", false, Day(0), null, 0);
+        var history = MountainHistory.From([word, word with { Id = "other" }],
+            [new("reset", reset, 0, 0, 3, null) { FirstSeenAt = Day(0), DeclaredAt = Day(15) }],
+            [("reset", new(Stage.Known, Stage.Learning, Day(15.001)))], Day(15));
+
+        var timeline = MountainTimeline.From(history, Chicago, Day(30))!;
+
+        Line(timeline).Should().Equal((2, 0), (2, 1), (2, 0), (2, 0), (2, 0));
+        timeline.Weeks[2].WentBack.Should().Be(1);
     }
 
     [Fact]

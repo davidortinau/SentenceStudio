@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using SentenceStudio.Contracts.Sync;
 using SentenceStudio.DeviceData;
+using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
@@ -85,6 +88,66 @@ internal static class DeviceLibraryRows
         ("Translation", resource.Translation), ("Language", resource.Language),
         ("SkillID", resource.SkillID), ("UpdatedAt", resource.UpdatedAt),
     ];
+
+    /// <summary>
+    /// An edit from a resource's form: the fields changed in it, in the learner's row and queued. Nothing
+    /// without one. False when the row is not there or <paramref name="only"/> leaves it out.
+    /// </summary>
+    /// <param name="only">A further condition on the row, with its arguments.</param>
+    internal static async Task<bool> UpdateResourceAsync(SqliteConnection connection, SqliteTransaction transaction,
+        string owner, string resourceId, IReadOnlyList<(string Column, string? Value)> changes, DateTime at,
+        CancellationToken cancellationToken, string? only = null, (string, object?)[]? args = null)
+    {
+        if (changes.Count == 0)
+            return true;
+        var sets = string.Concat(changes.Select((field, index) => $"\"{field.Column}\" = @set{index}, "));
+        if (await connection.ExecuteAsync(transaction,
+                $"UPDATE \"LearningResource\" SET {sets}\"UpdatedAt\" = @now WHERE \"Id\" = @id AND \"UserProfileId\" = @owner{only}",
+                cancellationToken, [("@now", at), ("@id", resourceId), ("@owner", owner),
+                    .. changes.Select((field, index) => ($"@set{index}", (object?)field.Value)), .. args ?? []]).ConfigureAwait(false) == 0)
+            return false;
+        await QueueEditAsync(connection, transaction, owner, resourceId, changes, at, harvest: false, cancellationToken)
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Queues an edit of a stored resource together with its edits not sent yet, as one. The server takes or
+    /// refuses an edit whole by its time, so an earlier one on its own could lose to a change made elsewhere
+    /// in between, and its fields with it. One a push is sending now is sent again with this one.
+    /// </summary>
+    /// <param name="harvest">"Harvest transcript", not the resource's form (<see cref="SyncRowUpsert.Form"/>).</param>
+    internal static async Task QueueEditAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
+        string resourceId, IReadOnlyList<(string Column, string? Value)> changes, DateTime at, bool harvest,
+        CancellationToken cancellationToken)
+    {
+        var fields = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var typeHarvested = harvest;
+        foreach (var (seq, data, queuedAt) in await connection.QueryAsync(transaction,
+                     "SELECT \"Seq\", \"Data\", \"At\" FROM \"_sync_outbox\" WHERE \"OwnerId\" = @owner AND \"Kind\" = @kind AND \"TableName\" = 'LearningResource' AND \"RowId\" = @id ORDER BY \"Seq\"",
+                     r => (r.Long("Seq"), r.Str("Data"), r.Time("At")), cancellationToken, ("@owner", owner), ("@kind", SyncChangeKinds.RowUpsert), ("@id", resourceId))
+                     .ConfigureAwait(false))
+        {
+            using var unsent = JsonDocument.Parse(data);
+            var sent = unsent.RootElement.GetProperty("fields");
+            if (sent.TryGetProperty("MediaType", out _))
+                typeHarvested = !(unsent.RootElement.TryGetProperty("form", out var form) ? form.GetBoolean() : sent.TryGetProperty("Title", out _));
+            foreach (var field in sent.EnumerateObject().Where(field => field.Name != "UpdatedAt"))
+                fields[field.Name] = field.Value.GetString();
+            // The device's clock may have been set back since.
+            at = queuedAt > at ? queuedAt : at;
+            await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_outbox\" WHERE \"Seq\" = @seq", cancellationToken,
+                ("@seq", seq)).ConfigureAwait(false);
+        }
+        // The last edit that set the type says whether it is a harvest's.
+        if (changes.Any(field => field.Column == "MediaType"))
+            typeHarvested = harvest;
+        foreach (var (column, value) in changes)
+            fields[column] = value;
+        await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
+            [.. fields.Select(field => (field.Key, (object?)field.Value)), ("UpdatedAt", at)], at, cancellationToken, form: !typeHarvested)
+            .ConfigureAwait(false);
+    }
 
     /// <summary>The learner's own words with the lower-case target term, for the "is it already here" checks.</summary>
     internal static Task<List<(string Id, string? Term)>> WordTermsAsync(SqliteConnection connection,

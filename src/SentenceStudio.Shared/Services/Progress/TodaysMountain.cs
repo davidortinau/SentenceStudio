@@ -32,16 +32,16 @@ public sealed record TodaysSet(IReadOnlyList<string> WordIds, IReadOnlyList<stri
     public static TodaysSet SelfStudy(IEnumerable<string> chosenResourceIds) => new([], Clean(chosenResourceIds));
 
     /// <summary>
-    /// The words of today's Daily Review: those coming back, the chosen one and the ones added. Not the
-    /// other candidates, nor the words its wrong choices come from.
+    /// The words of today's Daily Review: those coming back, the one the day was planned with, the chosen one
+    /// and the ones added. Not the other candidates, nor the words its wrong choices come from.
     /// </summary>
     public static IEnumerable<string> ReviewWords(DailyReviewDay? review)
     {
         if (review is null)
             return [];
-        var pick = review.Session is { } session ? session.PickWordId
-            : review.Material.HasPlannedPick ? review.Material.Candidates[0].WordId : null;
-        return review.Material.Returning.Select(word => word.WordId).Concat(pick is null ? [] : [pick])
+        string?[] picks = [review.PlannedWordId, review.Session is { } session ? session.PickWordId
+            : review.PlannedWordId is null && review.Material.HasPlannedPick ? review.Material.Candidates[0].WordId : null];
+        return review.Material.Returning.Select(word => word.WordId).Concat(picks.OfType<string>())
             .Concat(review.Session?.AddedWordIds ?? []);
     }
 

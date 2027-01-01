@@ -312,4 +312,8 @@ public sealed record SyncVocabularyAttempt(
     float? PenaltyOverride,
     DateTime LearnedAt);
 
-public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields);
+/// <param name="Form">
+/// Whether the edit was made in the row's own form. A resource's tells a type chosen there (true) from a
+/// harvested transcript's (false); null, from an older app, leaves it to whether the title is named.
+/// </param>
+public sealed record SyncRowUpsert(string Table, string Id, JsonElement Fields, bool? Form = null);

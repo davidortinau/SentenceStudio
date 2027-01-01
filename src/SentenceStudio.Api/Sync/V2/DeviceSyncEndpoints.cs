@@ -641,7 +641,7 @@ public static partial class DeviceSyncEndpoints
         context.CreatedAt = now;
         context.UpdatedAt = now;
         db.VocabularyLearningContexts.Add(context);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveMadeAtAsync(learnedAt, cancellationToken);
         return null;
     }
 

@@ -314,7 +314,6 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         if (sourceAsked)
         {
             resource.SourceKind = source;
-            resource.SourceKindChosen = true;
         }
 
         resource.UpdatedAt = DateTime.UtcNow;
@@ -349,7 +348,6 @@ public sealed class CoachResourceEditHandler : CoachWriteHandlerBase<CoachResour
         if (prior.SourceChanged)
         {
             resource.SourceKind = prior.SourceKind;
-            resource.SourceKindChosen = true;
         }
 
         resource.UpdatedAt = DateTime.UtcNow;

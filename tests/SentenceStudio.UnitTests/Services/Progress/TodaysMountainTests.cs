@@ -41,6 +41,18 @@ public sealed class TodaysMountainTests
     }
 
     [Fact]
+    public void TheWordTheDayWasPlannedWith_StaysWhenItBecomesKnown()
+    {
+        // It is no candidate any more, and the next one is not today's word.
+        var known = Review(candidates: ["next", "spare"]) with { PlannedWordId = "planned" };
+        TodaysSet.Guided(true, ["a"], known, []).WordIds.Should().Equal("a", "planned");
+
+        // The session begun after it chose another.
+        var begun = Review(new() { Started = true, PickWordId = "next" }, candidates: ["next", "spare"]) with { PlannedWordId = "planned" };
+        TodaysSet.Guided(true, [], begun, []).WordIds.Should().Equal("planned", "next");
+    }
+
+    [Fact]
     public void WithoutFocusOrReviewWords_ItIsThePlansResources_AndWithoutAPlanNothing()
     {
         var set = TodaysSet.Guided(true, [], null, ["res", "res", " "]);

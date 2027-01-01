@@ -29,6 +29,9 @@ public class VocabularyStageChange
 
     public VocabularyStage ToStage { get; set; }
 
-    /// <summary>UTC instant of the save that changed the stage.</summary>
+    /// <summary>
+    /// UTC instant of the answer or mark that changed the stage, as the device that sent it timed it; never
+    /// later than the server's clock, nor earlier than the word's change before it.
+    /// </summary>
     public DateTime ChangedAt { get; set; }
 }

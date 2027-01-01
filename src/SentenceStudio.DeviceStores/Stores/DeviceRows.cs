@@ -111,7 +111,14 @@ public static class DeviceRows
         DifficultyLevel = r.IntOrNull("DifficultyLevel"), UserProfileId = r.StrOrNull("UserProfileId"),
     };
 
-    public static LearningResource ReadLearningResource(SqliteDataReader reader) => new()
+    public static LearningResource ReadLearningResource(SqliteDataReader reader)
+    {
+        var resource = ReadResourceColumns(reader);
+        resource.Loaded = LearningResourceValues.Of(resource);
+        return resource;
+    }
+
+    private static LearningResource ReadResourceColumns(SqliteDataReader reader) => new()
     {
         Id = reader.Str("Id"),
         Title = reader.StrOrNull("Title"),

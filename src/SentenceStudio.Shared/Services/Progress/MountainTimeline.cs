@@ -90,7 +90,7 @@ public sealed class MountainTimeline
         var metOn = words.Select(past => past.MetAt is { } at ? Day(at) : (DateOnly?)null).ToList();
         var known = words.SelectMany(past => past.Changes.Count > 0
                 ? past.Changes.Where(change => (change.From == VocabularyStage.Known) != (change.To == VocabularyStage.Known)).Select(change => change.At)
-                : past.Word.IsKnown && (past.MasteredAt ?? past.DeclaredAt) is { } at ? [at] : [])
+                : past.Word.IsKnown && past.KnownSince is { } at ? [at] : [])
             .Select(Day).ToList();
         var dated = metOn.OfType<DateOnly>().ToList();
         var all = dated.Concat(known).ToList();
@@ -179,7 +179,7 @@ public sealed class MountainTimeline
                 turns.Add(week);
         }
 
-        var since = past.MasteredAt ?? past.DeclaredAt;
+        var since = past.KnownSince;
         if (past.Changes.Count == 0)
         {
             if (past.Word.IsKnown && since is { } at)

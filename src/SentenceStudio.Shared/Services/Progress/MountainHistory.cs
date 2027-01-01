@@ -7,9 +7,17 @@ public readonly record struct MountainChange(VocabularyStage From, VocabularySta
 
 /// <summary>A word with what is recorded of its past. Dates are UTC; one nobody recorded is null.</summary>
 /// <param name="MetAt">The earlier of when it was added and when it was first seen in practice.</param>
+/// <param name="DeclaredAt">When the learner made the mark the word has (<paramref name="Mark"/>).</param>
 /// <param name="Changes">Every recorded change of its stage, oldest first.</param>
 public sealed record MountainPast(MountainWord Word, DateTime? MetAt, DateTime? MasteredAt, DateTime? DeclaredAt,
-    IReadOnlyList<MountainChange> Changes);
+    VerificationStatus Mark, IReadOnlyList<MountainChange> Changes)
+{
+    /// <summary>
+    /// Since when it is known, without its changes: mastered, else declared. Practice again and Start over
+    /// date the mark too, and say nothing of when the word became known.
+    /// </summary>
+    public DateTime? KnownSince => MasteredAt ?? (VocabularyKnownRule.IsResetMark(Mark) ? null : DeclaredAt);
+}
 
 /// <summary>The learner's words with their past.</summary>
 /// <param name="ChangesKeptSince">
@@ -41,7 +49,7 @@ public sealed record MountainHistory(IReadOnlyList<MountainPast> Words, DateTime
             var seen = practiceOf.GetValueOrDefault(word.Id);
             var first = MountainWords.Usable(seen.FirstSeenAt);
             return new MountainPast(word, word.AddedAt is { } added && !(first < added) ? added : first ?? word.AddedAt,
-                MountainWords.Usable(seen.MasteredAt), MountainWords.Usable(seen.DeclaredAt),
+                MountainWords.Usable(seen.MasteredAt), MountainWords.Usable(seen.DeclaredAt), seen.Mark,
                 changesOf.TryGetValue(word.Id, out var own) ? own.OrderBy(change => change.At).ToList() : []);
         }).ToList(), MountainWords.Usable(changesKeptSince));
     }

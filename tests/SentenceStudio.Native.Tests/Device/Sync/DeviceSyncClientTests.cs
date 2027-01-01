@@ -93,6 +93,38 @@ public sealed class DeviceSyncClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_resource_edited_while_its_last_edit_is_being_sent_sends_both_fields_even_when_that_one_is_refused()
+    {
+        Task EditAsync(string column, string value) => _database.WriteAsync((connection, transaction) =>
+            Native.Device.Library.DeviceLibraryRows.UpdateResourceAsync(connection, transaction, Owner, "film", [(column, value)],
+                DateTime.UtcNow, CancellationToken.None), CancellationToken.None);
+        await _database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO "LearningResource" ("Id", "IsSmartResource", "CreatedAt", "UpdatedAt", "UserProfileId", "Title")
+            VALUES ('film', 0, @at, @at, @owner, 'Film')
+            """, CancellationToken.None, ("@at", DateTime.UtcNow), ("@owner", Owner)), CancellationToken.None);
+        await EditAsync("Title", "Film 2");
+        _server.PushAnswer = _ =>
+        {
+            if (_server.PushRequests.Count > 1)
+                return SyncPushStatus.Applied;
+            EditAsync("Description", "New").GetAwaiter().GetResult();
+            return SyncPushStatus.Refused;
+        };
+        _server.PushCurrent = _ => _server.PushRequests.Count > 1 ? null
+            : new SyncPulledRow("LearningResource", "film", JsonSerializer.SerializeToElement(new { Id = "film", Title = "Film" }));
+        _server.Pulls.Enqueue(Page(more: false, position: 1, cursor: null));
+
+        await Client().SyncAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(2, _server.PushRequests.Count);
+        var last = Assert.Single(_server.PushRequests[^1].Changes).Data.GetProperty("fields");
+        Assert.Equal(("Film 2", "New"), (last.GetProperty("Title").GetString(), last.GetProperty("Description").GetString()));
+        Assert.Equal(["Film 2"], await ValuesAsync("SELECT \"Title\" FROM \"LearningResource\""));
+        Assert.Equal(["0"], await ValuesAsync("SELECT COUNT(*) FROM \"_sync_outbox\""));
+    }
+
+    [Fact]
     public async Task A_push_removes_answered_changes_including_refused_ones()
     {
         await _database.WriteAsync(async (connection, transaction) =>

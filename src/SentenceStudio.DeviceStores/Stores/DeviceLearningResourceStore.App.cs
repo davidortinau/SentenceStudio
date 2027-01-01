@@ -96,15 +96,18 @@ public sealed partial class DeviceLearningResourceStore
     /// <summary>
     /// Creates or updates the owner's resource and links the owner's words listed in its
     /// <see cref="LearningResource.Vocabulary"/>; a link is never removed here. A new resource is
-    /// queued as <c>resource.create</c>; an edit as a <c>row.upsert</c> of its fields and a
-    /// <c>resource.link</c> of the words it adds. Empty, logged, for another learner's resource,
+    /// queued as <c>resource.create</c>; an edit as a <c>row.upsert</c> of the fields changed since the
+    /// resource was read and a <c>resource.link</c> of the words it adds. Empty, logged, for another learner's resource,
     /// a smart list, or a listed word that is not the owner's.
     /// </summary>
-    public Task<string> SaveResourceAsync(LearningResource resource, string? userProfileId = null) =>
-        WriteAsync(userProfileId, nameof(SaveResourceAsync), string.Empty, async (connection, transaction, owner) =>
+    public async Task<string> SaveResourceAsync(LearningResource resource, string? userProfileId = null)
+    {
+        if (resource is null)
+            return string.Empty;
+        var form = LearningResourceValues.Of(resource);
+        LearningResource? saved = null;
+        var id = await WriteAsync(userProfileId, nameof(SaveResourceAsync), string.Empty, async (connection, transaction, owner) =>
         {
-            if (resource is null)
-                return string.Empty;
             var wordIds = (resource.Vocabulary ?? []).Select(word => word.Id).Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct(StringComparer.Ordinal).ToList();
             if (wordIds.Count > 0 && await OwnedCountAsync(connection, transaction, owner, wordIds).ConfigureAwait(false)
@@ -116,12 +119,10 @@ public sealed partial class DeviceLearningResourceStore
             if (string.IsNullOrWhiteSpace(resource.Id))
                 resource.Id = Guid.NewGuid().ToString();
             var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\", \"SourceKind\", \"MediaType\" FROM \"LearningResource\" WHERE \"Id\" = @id",
-                r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"),
-                    Language: r.StrOrNull("Language"), SourceKind: r.StrOrNull("SourceKind"), MediaType: r.StrOrNull("MediaType"), Found: true),
+                "SELECT * FROM \"LearningResource\" WHERE \"Id\" = @id", DeviceRows.ReadLearningResource,
                 default, ("@id", resource.Id)).ConfigureAwait(false);
             var now = DateTime.UtcNow;
-            if (!stored.Found)
+            if (stored is null)
             {
                 resource.UserProfileId = owner;
                 if (resource.CreatedAt == default)
@@ -134,44 +135,35 @@ public sealed partial class DeviceLearningResourceStore
                     logger.LogWarning("SaveResourceAsync could not create the resource: {Status}.", status);
                     return string.Empty;
                 }
+                saved = resource;
                 return resource.Id;
             }
-            if (stored.Owner != owner || stored.Smart)
+            if (stored.UserProfileId != owner || stored.IsSmartResource)
             {
                 logger.LogWarning("SaveResourceAsync refused an unowned resource or a smart list.");
                 return string.Empty;
             }
             resource.UserProfileId = owner;
-            resource.UpdatedAt = now;
             // A My Words list's language is fixed.
-            if (MyWords.Is(resource.Id))
-                resource.Language = stored.Language;
-            // Written and sent only when the learner changed it here (LearningResource.SourceKindChosen).
-            var source = resource.SourceKindChosen ? WordSources.Known(resource.SourceKind) : stored.SourceKind;
-            resource.SourceKind = source;
-            var fields = DeviceLibraryRows.ResourceFields(resource);
-            if (resource.MediaType == stored.MediaType)
-                fields = [.. fields.Where(field => field.Column != "MediaType")];
-            if (source != stored.SourceKind)
-                fields = [.. fields, ("SourceKind", source)];
-            await connection.ExecuteAsync(transaction,
-                """
-                UPDATE "LearningResource" SET "Title" = @title, "Description" = @description, "MediaType" = @mediaType,
-                    "MediaUrl" = @mediaUrl, "Transcript" = @transcript, "Translation" = @translation,
-                    "Language" = @language, "Tags" = @tags, "SkillID" = @skill, "SourceKind" = @source,
-                    "UpdatedAt" = @now
-                WHERE "Id" = @id AND "UserProfileId" = @owner
-                """, default, ("@title", resource.Title), ("@description", resource.Description),
-                ("@mediaType", resource.MediaType), ("@mediaUrl", resource.MediaUrl),
-                ("@transcript", resource.Transcript), ("@translation", resource.Translation),
-                ("@language", resource.Language), ("@tags", resource.Tags), ("@skill", resource.SkillID),
-                ("@source", source), ("@now", now), ("@id", resource.Id), ("@owner", owner)).ConfigureAwait(false);
-            await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resource.Id,
-                fields, now, default).ConfigureAwait(false);
+            var changes = form.ChangedFrom(resource.Loaded ?? stored.Loaded!)
+                .Where(field => field.Column != "Language" || !MyWords.Is(resource.Id)).ToList();
+            await DeviceLibraryRows.UpdateResourceAsync(connection, transaction, owner, resource.Id, changes, now, default)
+                .ConfigureAwait(false);
+            LearningResourceValues.Apply(stored, changes);
             await LinkWordsAsync(connection, transaction, owner, resource.Id, wordIds, now).ConfigureAwait(false);
-            resource.SourceKindChosen = false;
+            if (changes.Count > 0)
+                stored.UpdatedAt = now;
+            saved = stored;
             return resource.Id;
-        }, default);
+        }, default).ConfigureAwait(false);
+        // Only once it is committed: a failed save leaves the form's changes to be saved again.
+        if (saved is not null)
+        {
+            form.Saved(resource, saved);
+            resource.UpdatedAt = saved.UpdatedAt;
+        }
+        return id;
+    }
 
     public Task<ResourceCreationResult> CreateOwnedResourceWithVocabularyAsync(
         LearningResource resource, IReadOnlyList<VocabularyWord> words, string userProfileId,

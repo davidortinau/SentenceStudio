@@ -693,6 +693,44 @@ public sealed class DeviceSyncKindsPostgresTests
         stored.Translation.Should().Be("apple");
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task A_stage_change_has_the_time_of_the_answer_or_mark_in_order_and_never_a_later_one_than_the_servers()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_stagetimes");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        var (word, ahead, other) = (await SeedWordAsync(harness, a, "사과", "apple"), await SeedWordAsync(harness, a, "배", "pear"),
+            await SeedWordAsync(harness, b, "감", "persimmon"));
+        SyncPushedChange Mark(string id, string mark, DateTime at, params string[] words) =>
+            Change(id, SyncChangeKinds.VocabularyMark, new SyncVocabularyMark(words, mark), at);
+
+        // A tick PostgreSQL does not keep must not put the next change at the same time as this one.
+        var known = Monday.AddDays(1).AddTicks(7);
+        var before = DateTime.UtcNow;
+        (await PushAsync(harness, a, Attempt("1", word), Mark("2", SyncVocabularyMarks.Known, known, word),
+            Mark("3", SyncVocabularyMarks.StartOver, known, word), Mark("4", SyncVocabularyMarks.Known, before.AddYears(1), ahead)))
+            .Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+        await PushAsync(harness, b, Mark("5", SyncVocabularyMarks.Known, Monday, other));
+        // The word became known on the web meanwhile.
+        await using (var db = harness.NewContext())
+        {
+            (await VocabularyProgressRepository.ApplyLearnerActionAsync(db, [word], VocabularyLearnerAction.MarkKnown, a, NullLogger.Instance))
+                .Changed.Should().Be(1);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = harness.NewContext();
+        var changes = await check.VocabularyStageChanges.AsNoTracking().Where(change => change.VocabularyWordId == word)
+            .OrderBy(change => change.ChangedAt).ToListAsync();
+        changes.Select(change => (change.FromStage, change.ToStage)).Should().Equal((VocabularyStage.New, VocabularyStage.Learning),
+            (VocabularyStage.Learning, VocabularyStage.Known), (VocabularyStage.Known, VocabularyStage.Learning), (VocabularyStage.Learning, VocabularyStage.Known));
+        changes.Take(3).Select(change => change.ChangedAt).Should().Equal(Monday, Monday.AddDays(1), Monday.AddDays(1).AddMicroseconds(1));
+        changes[3].ChangedAt.Should().BeOnOrAfter(before.AddSeconds(-1), "the web's own save is timed as it is made");
+        (await check.VocabularyStageChanges.SingleAsync(change => change.VocabularyWordId == ahead)).ChangedAt
+            .Should().BeOnOrAfter(before.AddSeconds(-1)).And.BeOnOrBefore(DateTime.UtcNow);
+        (await check.VocabularyStageChanges.SingleAsync(change => change.VocabularyWordId == other)).ChangedAt.Should().Be(Monday);
+    }
+
     private sealed record PairAnswer(string SessionId, string PairId, string PromptWordId, string SelectedWordId,
         bool IsCorrect, int SequenceNumber, DateTime CreatedAt);
 

@@ -6,8 +6,7 @@ namespace SentenceStudio.Data;
 
 // Every save of a word's progress that changes its stage writes a VocabularyStageChange (Study
 // dashboard redesign). Here rather than at each caller, so answers, Known marks,
-// resets and imports through EF are all counted. Rows a device sync applies do not pass
-// through EF, so a change is written once, by the client that made it, and then synced.
+// resets and imports through EF are all counted.
 public partial class ApplicationDbContext
 {
     // Called from the save overrides (ApplicationDbContext.VocabularyOwnership.cs).
@@ -28,7 +27,52 @@ public partial class ApplicationDbContext
         var modes = new Dictionary<string, LearningMode>(StringComparer.Ordinal);
         foreach (var owner in tracked.Select(entry => entry.Entity.UserId).Where(id => !string.IsNullOrEmpty(id)).Distinct())
             modes[owner!] = await this.GetLearningModeAsync(owner, cancellationToken);
-        return AddStageChanges(tracked, stored, owner => modes.GetValueOrDefault(owner, LearningMode.LearnerLed));
+        var added = AddStageChanges(tracked, stored, owner => modes.GetValueOrDefault(owner, LearningMode.LearnerLed));
+        if (_madeAt is { } madeAt)
+            await TimeAsMadeAsync(added, madeAt, cancellationToken);
+        return added;
+    }
+
+    private DateTime? _madeAt;
+
+    /// <summary>
+    /// Saves what the learner did earlier on a device (a synced answer or mark): its stage changes take that
+    /// time (<see cref="VocabularyStageChange.ChangedAt"/>), not the time it arrived.
+    /// </summary>
+    public async Task<int> SaveMadeAtAsync(DateTime madeAt, CancellationToken cancellationToken = default)
+    {
+        _madeAt = madeAt;
+        try
+        {
+            return await SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _madeAt = null;
+        }
+    }
+
+    // A word's changes are read in the order of their times and each begins where the one before ended, so
+    // one that arrives late comes just after the last. PostgreSQL keeps microseconds.
+    private async Task TimeAsMadeAsync(List<VocabularyStageChange> added, DateTime madeAt, CancellationToken cancellationToken)
+    {
+        if (added.Count == 0)
+            return;
+        var owner = added[0].UserProfileId;
+        var words = added.Select(change => change.VocabularyWordId).Distinct().ToList();
+        var last = await VocabularyStageChanges.AsNoTracking()
+            .Where(change => change.UserProfileId == owner && words.Contains(change.VocabularyWordId))
+            .GroupBy(change => change.VocabularyWordId).Select(word => new { Id = word.Key, At = word.Max(change => change.ChangedAt) })
+            .ToDictionaryAsync(word => word.Id, word => word.At, cancellationToken);
+        var made = UtcInstantModelConfiguration.ToUtcInstant(madeAt);
+        made = made.AddTicks(-(made.Ticks % TimeSpan.TicksPerMicrosecond));
+        foreach (var change in added)
+        {
+            var at = last.TryGetValue(change.VocabularyWordId, out var before) && UtcInstantModelConfiguration.ToUtcInstant(before) is var previous && made <= previous
+                ? previous.AddMicroseconds(1) : made;
+            if (at < change.ChangedAt)
+                change.ChangedAt = at;
+        }
     }
 
     // A save that failed leaves the progress changes tracked for a retry; the stage changes it
