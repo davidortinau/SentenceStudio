@@ -28,6 +28,9 @@ public sealed class AndroidNetworkChangeTests
         var activity = Source("MainActivity.cs");
         Assert.Contains("_network.Start(this);", activity);
         Assert.Contains("_network?.Look();", activity);
+        // The sync of a return to the app must not take a connection of the network before.
+        Assert.True(activity.IndexOf("_network?.Look();", StringComparison.Ordinal)
+            < activity.IndexOf("_shell?.OnReturnedToForeground();", StringComparison.Ordinal));
         // Before the shell it calls.
         Assert.True(activity.IndexOf("_network?.Stop();", StringComparison.Ordinal) is > 0 and var stops
             && stops < activity.IndexOf("_shell?.Dispose();", StringComparison.Ordinal));

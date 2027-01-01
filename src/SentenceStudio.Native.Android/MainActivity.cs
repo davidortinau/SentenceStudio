@@ -68,6 +68,8 @@ public sealed class MainActivity : ComponentActivity
     protected override void OnStart()
     {
         base.OnStart();
+        // Before the sync below, which would take a connection of the network before.
+        _network?.Look();
         // Back on screen: sync retries and a Study load the trip away broke reloads.
         _shell?.OnReturnedToForeground();
     }
