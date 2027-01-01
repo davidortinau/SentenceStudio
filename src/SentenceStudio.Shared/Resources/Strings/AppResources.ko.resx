@@ -9547,7 +9547,7 @@
     <value>오늘의 단어, 만난 단어 {0}개, 아는 단어 {1}개. 그중 {2}개 표시. 나의 산 열기.</value>
   </data>
   <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
-    <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {3}개, 아는 단어 {1}개. 나의 산 열기.</value>
+    <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {1}개, 아는 단어 {2}개. 나의 산 열기.</value>
   </data>
   <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
     <value>오늘의 단어, 만난 단어 {0}개, 오늘 연습한 단어 {3}개, 아는 단어 {1}개. 그중 {2}개 표시. 나의 산 열기.</value>
