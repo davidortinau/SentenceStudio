@@ -52,7 +52,7 @@ echo "device" >> "$STUB/build.log"
 [ ! -e "$STUB/build-fails" ] || { echo "FAIL: the build failed"; exit 1; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/%s"
-echo built >> "$ROOT/%s/SentenceStudio.Native.iOS.dll"
+echo built >> "$ROOT/%s/SentenceStudio.Native.iOS"
 echo "APP=$ROOT/%s"
 """ % (APP, APP, APP)
 
@@ -252,7 +252,7 @@ class AppInstallLogTests(unittest.TestCase):
         self.phone("Duotopia")
         head = self.commit("feat: built by hand after the script's build")
         later = time.time() + 120
-        os.utime(self.tree / APP / "SentenceStudio.Native.iOS.dll", (later, later))
+        os.utime(self.tree / APP / "SentenceStudio.Native.iOS", (later, later))
         done = self.phone("Duotopia", "--yes", "--no-build")
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertTrue(self.added()[0].endswith(

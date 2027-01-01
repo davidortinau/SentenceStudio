@@ -77,7 +77,8 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Contains("NativeStudyBoard.GuidedContent(state.Cards)", guided);
         Assert.Contains("\"Study_ResourceStats\"", guided);
         Assert.Contains("\"Study_WordsInReview\"", guided);
-        Assert.Contains("\"Study_Skill\"", guided);
+        Assert.Contains("GuidedSkillRow(key + \".skill\"", guided);
+        Assert.Contains("Localize(\"Study_Skill\")", SourceSlice.Between(Source(Board), "private ComposableNode GuidedSkillRow(", "private ComposableNode SkillDetailsDialog("));
         Assert.Contains("OpenFlashcardPreview", guided);
         foreach (var phase in new[] { "case NativePhase.Ready:", "case NativePhase.Idle or NativePhase.Loading:",
                      "case NativePhase.Empty:", "case NativePhase.PendingSync:", "default:" })
