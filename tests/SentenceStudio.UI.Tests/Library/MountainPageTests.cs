@@ -132,7 +132,15 @@ public sealed class MountainPageTests
         await board.RefreshAsync();
         board.Pick(0);
 
+        var app = fixture.Services.GetRequiredService<IAppState>();
+        app.CurrentUserProfile = new UserProfile { Id = Owner, TargetLanguage = "Korean" };
+        await board.RefreshAsync();
+        board.Mountain.Should().NotBeNull();
+        app.CurrentUserProfile = new UserProfile { Id = Owner, TargetLanguage = "German" };
+        board.Mountain.Should().BeNull("another language is studied now, and its words are not read yet");
+
         fixture.Preferences.ActiveId = Other;
+        board.Mountain.Should().BeNull("these are the last learner's words, before the next read too");
         await board.RefreshAsync();
         board.PickedId.Should().BeNull();
         board.Mountain!.Words.Select(word => word.Id).Should().Equal(theirs[0].Id);

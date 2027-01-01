@@ -16,7 +16,7 @@ public enum MountainView { Source, Practice }
 /// </summary>
 public sealed class MountainBoard(
     IMountainWordStore store, ILearningResourceAppStore resources, IPreferencesService preferences,
-    ProgressCacheService progress, ILogger<MountainBoard> logger)
+    IAppState app, ProgressCacheService progress, ILogger<MountainBoard> logger)
 {
     /// <summary>What is lit when it is not one source.</summary>
     public const string NotKnown = "not-known";
@@ -25,6 +25,7 @@ public sealed class MountainBoard(
     private (string Owner, string? Language) _of;
     private Mountain? _bySource, _byPractice;
     private Task? _reading;
+    private string? _studied;
 
     public event Action? Changed;
 
@@ -60,16 +61,23 @@ public sealed class MountainBoard(
     public bool Failed { get; private set; }
 
     /// <summary>The words in the order of the view; null before the first read.</summary>
-    public Mountain? Mountain => _words is null ? null
-        : View == MountainView.Source ? BySource : _byPractice ??= Mountain.ByPractice(_words);
+    public Mountain? Mountain => Words is not { } words ? null
+        : View == MountainView.Source ? BySource : _byPractice ??= Mountain.ByPractice(words);
 
     /// <summary>The words by source, whatever the view, for the small picture.</summary>
-    public Mountain? BySource => _words is null ? null : _bySource ??= Mountain.BySource(_words);
+    public Mountain? BySource => Words is not { } words ? null : _bySource ??= Mountain.BySource(words);
 
     /// <summary>The same object until something else is lit.</summary>
     public MountainLight Light { get; private set; } = MountainLight.All;
 
     public int Picked => PickedId is { } id && Mountain is { } mountain ? mountain.IndexOf(id) : -1;
+
+    // In the MAUI apps this outlives a sign-out, and everywhere a change of the language studied: neither
+    // another learner's words nor another language's are shown until the next read.
+    private IReadOnlyList<MountainWord>? Words => _of.Owner == Owner && (Studied is not { } now || (_studied ?? now) == now) ? _words : null;
+
+    /// <summary>The language the app last saved for the learner; null while it has not looked.</summary>
+    private string? Studied => app.CurrentUserProfile is { } profile && profile.Id == Owner ? profile.TargetLanguage : null;
 
     private string Owner => preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
 
@@ -92,7 +100,7 @@ public sealed class MountainBoard(
             // Another language's words are not shown while this one's are read.
             if (_of != of)
                 Forget();
-            _of = of;
+            (_of, _studied) = (of, Studied);
             var words = await store.GetMountainWordsAsync(owner);
             if (Owner != owner)
             {
