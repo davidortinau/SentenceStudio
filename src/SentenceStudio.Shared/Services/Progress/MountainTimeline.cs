@@ -77,6 +77,10 @@ public sealed class MountainTimeline
         ? Moments.FirstOrDefault(moment => moment.Week > week)?.Week ?? Last
         : Moments.LastOrDefault(moment => moment.Week < week)?.Week ?? 0;
 
+    /// <summary>The first day the mountain over time is offered when something changes from then on; null without any date.</summary>
+    public static DateOnly? OfferedFrom(MountainHistory history, TimeZoneInfo zone) => history.Words.Min(past => past.MetAt) is { } first
+        ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
+
     /// <summary>
     /// The learner's history; null when it is not offered: its first and last change are less than seven
     /// days apart.

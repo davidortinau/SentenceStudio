@@ -7,6 +7,7 @@ using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Native.Features.WordMountain;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.Tests.Device.Library;
@@ -28,7 +29,10 @@ public sealed class MountainBrowserTests : IDisposable
     {
         _store = new(_db.Databases, _db.Scope, NullLogger<DeviceResourceStore>.Instance);
         _words = new(new DeviceMountainWordStore(_db.Databases, _db.Scope, NullLogger<DeviceMountainWordStore>.Instance));
-        _services = new ServiceCollection().AddSingleton<IMountainWordStore>(_words).BuildServiceProvider();
+        _services = new ServiceCollection().AddSingleton<IMountainWordStore>(_words)
+            .AddTransient<IMountainHistoryStore>(_ => _words.Fails ? throw new IOException("no disk")
+                : new DeviceMountainWordStore(_db.Databases, _db.Scope, NullLogger<DeviceMountainWordStore>.Instance))
+            .AddTransient<IPlanDateContext>(_ => new PlanDateContext(TimeZoneInfo.Utc)).BuildServiceProvider();
         _mountain = new(_services.GetRequiredService<IServiceScopeFactory>(), _store, _scope, _pending, NullLogger<MountainBrowser>.Instance);
         SignIn(A);
     }
@@ -198,6 +202,59 @@ public sealed class MountainBrowserTests : IDisposable
         _mountain.LightWords(["f1"]);
         _mountain.Reset();
         Assert.Equal(MountainChoice.All, _mountain.Choice);
+    }
+
+    [Fact]
+    public async Task OverTime_IsReadOnceForItsWords_AndLeavesTheViewBeforeAsItWas()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _mountain.LightSource(WordSources.Drama);
+
+        // Every word is of today: not offered yet, with the day it is.
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Equal((true, true, false), (_mountain.IsOverTime, _mountain.IsOverTimeLater, _mountain.Player is not null));
+        Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7), _mountain.OverTimeFrom);
+
+        // A word of an earlier week comes with a sync: the page that is open gets its player.
+        await WordsAsync("film", "early");
+        await _db.ExecAsync(A, "UPDATE \"VocabularyWord\" SET \"CreatedAt\" = @then WHERE \"Id\" = 'early'", ("@then", DateTime.UtcNow.AddDays(-30)));
+        await _mountain.RefreshAsync(A);
+        var player = _mountain.Player!;
+        Assert.False(_mountain.IsOverTimeLater);
+        Assert.Equal((4, 8, _mountain.Mountain!.Known), (player.Week, player.Timeline.Weeks[^1].Met, player.Timeline.Weeks[^1].Known));
+
+        player.Go(1);
+        player.Play();
+        _mountain.Show(MountainView.BySource);
+        Assert.Equal((false, false, MountainChoice.Source), (_mountain.IsOverTime, player.IsPlaying, _mountain.Choice));
+        _words.Fails = true;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Same(player, _mountain.Player);
+        Assert.False(_mountain.OverTimeFailed);
+
+        // Another language or learner: nothing of the last one.
+        _mountain.Reset();
+        Assert.Null(_mountain.Player);
+        _words.Fails = false;
+        await _mountain.RefreshAsync(A);
+        Assert.NotNull(_mountain.Player);
+        _mountain.LightWords(["f1"]);
+        Assert.False(_mountain.IsOverTime);
+    }
+
+    [Fact]
+    public async Task OverTime_ThatCannotBeRead_SaysSo_AndIsReadOnTryingAgain()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _words.Fails = true;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.True(_mountain.OverTimeFailed);
+        Assert.False(_mountain.IsOverTimeLater);
+        _words.Fails = false;
+        await _mountain.ShowOverTimeAsync(A);
+        Assert.Equal((false, true), (_mountain.OverTimeFailed, _mountain.IsOverTimeLater));
     }
 
     [Fact]

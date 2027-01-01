@@ -4,6 +4,7 @@ using SentenceStudio.Data;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Native.Features.WordMountain;
@@ -27,6 +28,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     private string? _owner;
     private long _reading;
     private bool _disposed;
+    private IReadOnlyList<MountainWord>? _pastOf;
+    private DateOnly _pastOn;
+    private long _readingPast;
 
     internal event Action? Changed;
 
@@ -42,6 +46,22 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     internal MountainChoice Choice { get; private set; }
     internal string? Source { get; private set; }
     internal MountainLight Light { get; private set; } = MountainLight.All;
+
+    /// <summary>
+    /// "Over time" is chosen. <see cref="View"/>, what is lit and the picked word stay as they were: they stand until
+    /// <see cref="Player"/> is there, and again when one of the two is chosen.
+    /// </summary>
+    internal bool IsOverTime { get; private set; }
+
+    /// <summary>The mountain over time; null while it is not read yet and when it is not offered.</summary>
+    internal MountainPlayer? Player { get; private set; }
+
+    /// <summary>It was read for the words shown and there is not enough of it yet: say <see cref="MountainText.OverTimeLater"/>.</summary>
+    internal bool IsOverTimeLater { get; private set; }
+    internal bool OverTimeFailed { get; private set; }
+
+    /// <summary>The first day it is offered (<see cref="MountainTimeline.OfferedFrom"/>).</summary>
+    internal DateOnly? OverTimeFrom { get; private set; }
 
     /// <summary>The picked word's place in <see cref="Mountain"/>, or -1.</summary>
     internal int Picked { get; private set; } = -1;
@@ -76,7 +96,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     internal void Reset()
     {
         Interlocked.Increment(ref _reading);
+        Interlocked.Increment(ref _readingPast);
         (_words, _owner, Mountain, Unsorted, OldOnes, Targets) = (null, null, null, null, [], []);
+        (_pastOf, Player, IsOverTimeLater, OverTimeFailed, OverTimeFrom) = (null, null, false, false, null);
         (IsLoading, HasFailed, IsSorting, IsSaving, NoticeKey, Put) = (false, false, false, false, null, null);
         Choose(MountainChoice.All, null);
         Picked = -1;
@@ -114,6 +136,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
                 Order();
             }
             Raise();
+            if (IsOverTime)
+                await ReadPastAsync(owner);
             if (IsSorting)
                 await ReadUnsortedAsync(owner);
         }
@@ -159,11 +183,72 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
 
     internal void Show(MountainView view)
     {
+        var wasOverTime = IsOverTime;
+        LeaveOverTime();
         if (View == view)
+        {
+            if (wasOverTime)
+                Raise();
             return;
+        }
         View = view;
         Choose(MountainChoice.All, null);
         Order();
+        Raise();
+    }
+
+    /// <summary>The third view: the words' past is read once for the words that are shown, and the picture before stands until then.</summary>
+    internal Task ShowOverTimeAsync(string owner)
+    {
+        if (!IsOverTime)
+        {
+            IsOverTime = true;
+            Raise();
+        }
+        return ReadPastAsync(owner);
+    }
+
+    private void LeaveOverTime()
+    {
+        IsOverTime = false;
+        Player?.Pause();
+    }
+
+    private async Task ReadPastAsync(string owner)
+    {
+        if (_disposed || !Trusted(owner) || _owner != owner || _words is not { } words)
+            return;
+        var reading = Interlocked.Increment(ref _readingPast);
+        bool IsLate() => reading != Volatile.Read(ref _readingPast) || _disposed || !Trusted(owner);
+        try
+        {
+            var (day, past) = await OffUiAsync(async () =>
+            {
+                using var scope = scopes.CreateScope();
+                var date = scope.ServiceProvider.GetRequiredService<IPlanDateContext>();
+                if (ReferenceEquals(words, _pastOf) && _pastOn == date.UserLocalDate)
+                    return (date.UserLocalDate, default((MountainTimeline? Timeline, DateOnly? From)?));
+                var history = await scope.ServiceProvider.GetRequiredService<IMountainHistoryStore>().GetMountainHistoryAsync(owner, _lifetime.Token);
+                return (date.UserLocalDate, (MountainTimeline.From(history, date.TimeZone, date.UtcNow), MountainTimeline.OfferedFrom(history, date.TimeZone)));
+            });
+            if (IsLate())
+                return;
+            if (past is var (timeline, from) && past is not null)
+                (_pastOf, _pastOn, Player, OverTimeFrom) = (words, day, timeline is null ? null : MountainPlayer.After(Player, timeline), from);
+            (IsOverTimeLater, OverTimeFailed) = (Player is null, false);
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The mountain over time could not be read.");
+            if (IsLate())
+                return;
+            // An earlier one is older, not wrong.
+            OverTimeFailed = Player is null;
+        }
         Raise();
     }
 
@@ -191,6 +276,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     /// </summary>
     internal void LightWords(IEnumerable<string> wordIds)
     {
+        LeaveOverTime();
         View = MountainView.BySource;
         (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds), -1);
         Order();
