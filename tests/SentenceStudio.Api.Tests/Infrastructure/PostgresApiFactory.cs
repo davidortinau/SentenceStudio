@@ -15,6 +15,8 @@ internal sealed class PostgresApiFactory(string connectionString) : WebApplicati
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Its learners have a token and no account.
+        builder.UseSetting(SentenceStudio.Api.Auth.AccountExistsMiddleware.Setting, "false");
         builder.UseSetting("ConnectionStrings:sentencestudio", connectionString);
         builder.UseSetting("Database:SkipMigrateOnStartup", "true");
         builder.UseSetting("Auth:SeedDevTestAccounts", "false");

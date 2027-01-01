@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Api.Auth;
 using SentenceStudio.Api.Coach.Persistence;
 using SentenceStudio.Api.Feedback.Persistence;
 using SentenceStudio.Api.Media;
@@ -102,8 +103,9 @@ public sealed class LearnerDataErasurePostgresTests
         var photos = new InMemoryScenePhotoStore();
         await photos.WriteAsync(owner, $"{Guid.NewGuid():N}.jpg", [1], "image/jpeg", default);
         await photos.WriteAsync(Guid.NewGuid().ToString(), $"{Guid.NewGuid():N}.jpg", [1], "image/jpeg", default);
-        using var api = new PostgresApiFactory(harness.ConnectionString).WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<IScenePhotoStore>(photos)));
+        using var api = new PostgresApiFactory(harness.ConnectionString).WithWebHostBuilder(builder => builder
+            .UseSetting(AccountExistsMiddleware.Setting, "true")
+            .ConfigureServices(services => services.AddSingleton<IScenePhotoStore>(photos)));
         var client = api.CreateClient();
         await using (var tables = api.Services.CreateAsyncScope())
         {
@@ -120,6 +122,9 @@ public sealed class LearnerDataErasurePostgresTests
         }
         client.DefaultRequestHeaders.Authorization = new("Bearer", TestJwtGenerator.GenerateToken(userId: login, userProfileId: owner));
 
+        object channel = new { channelUrl = "https://www.youtube.com/@somebody", channelName = "somebody" };
+        Assert.NotEqual(System.Net.HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/channels", channel)).StatusCode);
+
         var answer = await client.DeleteAsync("/api/auth/account");
 
         Assert.True(answer.IsSuccessStatusCode, await answer.Content.ReadAsStringAsync());
@@ -130,7 +135,40 @@ public sealed class LearnerDataErasurePostgresTests
 
         var push = await client.PostAsJsonAsync("/api/sync/v2/push", new { deviceId = "phone", changes = Array.Empty<object>() });
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, push.StatusCode);
+        // The same token is good for hours yet, and nothing else can be saved with it either.
+        foreach (var path in new[] { "/api/channels", "/api/v1/coach/sessions", "/api/v1/feedback/preview", "/api/v1/realtime/client-secret" })
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(path, channel)).StatusCode);
         Assert.Empty(await FoundAsync(harness, owner));
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task NothingIsSavedForSomebodyWhoIsGone()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("owner_gone");
+        var owner = Guid.NewGuid().ToString();
+        await using (var db = harness.NewContext(new OwnerExistsInterceptor()))
+        {
+            // The profile may come in the same save, as when somebody registers.
+            db.UserProfiles.Add(new UserProfile { Id = owner, Name = "n", NativeLanguage = "English", TargetLanguage = "Korean" });
+            db.SkillProfiles.Add(new SkillProfile { Id = Guid.NewGuid().ToString(), UserProfileId = owner, Title = "first", Language = "Korean" });
+            await db.SaveChangesAsync();
+            db.SkillProfiles.Add(new SkillProfile { Id = Guid.NewGuid().ToString(), UserProfileId = owner, Title = "second", Language = "Korean" });
+            await db.SaveChangesAsync();
+        }
+        await using (var page = harness.NewContext(new OwnerExistsInterceptor()))
+        {
+            // A page that was open, or an import that was running, when the account went.
+            await using (var deletion = harness.NewContext())
+            {
+                await LearnerDataErasure.DeleteAsync(deletion, owner);
+                await deletion.UserProfiles.Where(profile => profile.Id == owner).ExecuteDeleteAsync();
+            }
+            page.LearningResources.Add(new LearningResource { Id = Guid.NewGuid().ToString(), UserProfileId = owner, Title = "late", Language = "Korean" });
+            await Assert.ThrowsAsync<OwnerIsGoneException>(() => page.SaveChangesAsync());
+            Assert.Throws<OwnerIsGoneException>(() => page.SaveChanges());
+        }
+        await using var check = harness.NewContext();
+        Assert.Empty(await check.LearningResources.ToListAsync());
     }
 
     // One row in every table, parents first, with whatever a required column takes.

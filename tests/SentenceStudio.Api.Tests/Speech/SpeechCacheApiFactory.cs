@@ -27,6 +27,8 @@ public sealed class SpeechCacheApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        // Its learners have a token and no account.
+        builder.UseSetting(SentenceStudio.Api.Auth.AccountExistsMiddleware.Setting, "false");
         builder.UseSetting("ConnectionStrings:sentencestudio",
             TestApiHostConfigurator.DummyPostgresConnectionString);
         builder.UseSetting("Database:SkipMigrateOnStartup", "true");

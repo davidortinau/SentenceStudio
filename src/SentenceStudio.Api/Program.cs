@@ -278,6 +278,8 @@ builder.Services.AddHsts(options =>
 // Database - Aspire-managed PostgreSQL
 builder.AddNpgsqlDbContext<ApplicationDbContext>("sentencestudio", configureDbContextOptions: options =>
 {
+    // Nothing is saved for an account that was deleted meanwhile.
+    options.AddInterceptors(new OwnerExistsInterceptor());
     options.ConfigureWarnings(w =>
         // code-rules: allow pending-model-changes (the legacy timestamp switch makes every DateTime column differ from the snapshot; ApplicationModelDriftTests checks every other change; issue 712)
         w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
@@ -769,6 +771,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAdminPortal();
+app.UseMiddleware<AccountExistsMiddleware>();
 app.UseMiddleware<TenantContextMiddleware>();
 
 // Health endpoints — exposed in Development so the Aspire dashboard can render check

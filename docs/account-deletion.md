@@ -15,8 +15,10 @@ What is the learner's comes from the model (`LearnerDataErasure.Tables`): a tabl
   Deleting it would take their rows with it.
 - **The change log for devices** is written by triggers that wait for the end of the transaction. They are asked to write at once
   (`SET CONSTRAINTS ALL IMMEDIATE`), and the log is then emptied.
-- **A device that is still signed in** cannot bring anything back by syncing: a push for a profile that is gone is refused, and the device signs out.
-  Its access token is good for other requests until it expires.
+- **Nothing is saved for an account that is gone.** An access token stays valid until it expires, so before any request that can save something
+  the API looks whether the account exists (`AccountExistsMiddleware`) and otherwise refuses it like an expired token: the app signs out. It asks for the
+  sign-in account, as some saves make a missing profile. Pages open in a browser and imports that were running save to the database themselves, so the API, the
+  web app and the workers also refuse new rows for a learner without a profile (`OwnerExistsInterceptor`).
 
 Not removed: tables that name no owner (`Story`, `Challenge`, `GradeResponse`, `VocabularyList`), the speech clip cache, which is shared and named by a hash of the text,
 the administrators' audit entries, and the copy on the learner's devices until the app is deleted there.
