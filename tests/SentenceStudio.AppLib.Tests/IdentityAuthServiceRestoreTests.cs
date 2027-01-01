@@ -95,6 +95,19 @@ public class IdentityAuthServiceRestoreTests
         preferences.Get(ActiveProfile.PreferenceKey, string.Empty).Should().Be(Owner);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Owner)]
+    public async Task Who_is_signed_in_is_the_address_from_the_server_and_after_a_restart(string? activeOwner)
+    {
+        var (sut, _, _, _, _) = Build(storedOwner: Owner, activeOwner);
+
+        var result = await sut.SignInAsync();
+
+        // The start knows an account by it: with the display name, somebody new is taken for somebody else.
+        (result!.UserName, sut.UserName).Should().Be(("learner@test.local", "learner@test.local"));
+    }
+
     private static (IdentityAuthService Sut, MemorySecureStorage Storage, MemoryPreferences Preferences,
         RefreshHandler Handler, Mock<RecordingSync> Sync) Build(string storedOwner, string? activeOwner, bool offline = false)
     {
@@ -121,7 +134,7 @@ public class IdentityAuthServiceRestoreTests
     private static string Jwt(string owner, string label) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             issuer: "test",
-            claims: [new Claim(AuthClaimTypes.UserProfileId, owner), new Claim("label", label)],
+            claims: [new Claim(AuthClaimTypes.UserProfileId, owner), new Claim(ClaimTypes.Email, "learner@test.local"), new Claim("label", label)],
             expires: DateTime.UtcNow.AddHours(1)));
 
     /// <summary>A sync service whose trigger the test can wait for.</summary>
@@ -159,7 +172,7 @@ public class IdentityAuthServiceRestoreTests
                 token = issuedToken,
                 refreshToken = "R2",
                 expiresAt = DateTime.UtcNow.AddHours(1),
-                userName = "e2e@test.local",
+                userName = "A Learner",
                 userProfileId = owner,
             });
             return new HttpResponseMessage(HttpStatusCode.OK)
