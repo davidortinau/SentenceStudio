@@ -1,144 +1,147 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Sentence Studio — AI language learning that sticks";
-    ViewData["MetaDescription"] = "Train speaking, listening, reading, and vocabulary with adaptive daily plans, AI conversation practice, and progress tracking in Sentence Studio.";
+    ViewData["Title"] = "moeum: The drama counts.";
+    ViewData["MetaDescription"] = "So does the webtoon, the textbook, the video at midnight and the app you gave up on. moeum adds up every word you meet into one picture of what you can do.";
 }
 
-<section class="hero-section py-5 py-lg-6">
-    <div class="container">
-        <div class="row align-items-center g-4">
-            <div class="col-lg-7">
-                <span class="eyebrow-pill mb-3 d-inline-flex align-items-center">
-                    <span class="dot me-2"></span> Built for serious language learners
-                </span>
-                <h1 class="display-3 fw-bold lh-tight mb-3">
-                    Learn faster with <span class="text-gradient">daily AI coaching</span>
-                </h1>
-                <p class="hero-subtitle mb-4">
-                    Sentence Studio turns your resources into focused speaking, reading, and vocabulary practice with adaptive plans and measurable progress.
-                </p>
-                <div class="d-flex flex-wrap gap-3">
-                    <a class="btn btn-primary btn-lg px-4" href="https://app.sentence.studio" target="_blank" rel="noopener noreferrer">
-                        Start learning
-                    </a>
-                    <a class="btn btn-outline-light btn-lg px-4" href="#features">
-                        Explore features
-                    </a>
-                </div>
-                <div class="hero-metrics row g-3 mt-3">
-                    <div class="col-sm-4">
-                        <div class="metric-card">
-                            <div class="metric-value">10+</div>
-                            <div class="metric-label">activity types</div>
-                        </div>
-                    </div>
-                    <div class="col-sm-4">
-                        <div class="metric-card">
-                            <div class="metric-value">Daily</div>
-                            <div class="metric-label">adaptive plans</div>
-                        </div>
-                    </div>
-                    <div class="col-sm-4">
-                        <div class="metric-card">
-                            <div class="metric-value">All-in-one</div>
-                            <div class="metric-label">speaking + vocab</div>
-                        </div>
-                    </div>
+<section class="start persimmon">
+    <div class="start-text">
+        <h1>The drama counts.</h1>
+        <div class="start-copy">
+            <p>So does the webtoon, the textbook, the video at midnight and the app you gave up on. moeum adds up every word you meet into one picture of what you can do.</p>
+            <a class="button button-ink" href="https://app.sentence.studio">Start your mountain</a>
+        </div>
+    </div>
+    <picture class="start-mountain">
+        <source media="(min-width: 720px)" srcset="~/images/mountain-start.svg" width="1280" height="520" />
+        <img src="~/images/mountain-start-phone.svg" width="390" height="300" alt="A mountain of dots. 1,284 words met, 412 can use." />
+    </picture>
+</section>
+
+<section class="band roast">
+    <div class="inner">
+        <h2 class="title-nobody">Nobody is adding this up.</h2>
+        <div class="hills">
+            <div class="hill">
+                <picture>
+                    <source media="(min-width: 720px)" srcset="~/images/hill-apps.svg" width="260" height="165" />
+                    <img src="~/images/hill-apps-phone.svg" width="200" height="120" alt="Other apps and lists: 254 words met, 96 can use" loading="lazy" />
+                </picture>
+                <p><strong>Your flashcard app</strong> thinks you know 254 words.</p>
+            </div>
+            <div class="hill">
+                <picture>
+                    <source media="(min-width: 720px)" srcset="~/images/hill-books.svg" width="260" height="165" />
+                    <img src="~/images/hill-books-phone.svg" width="200" height="120" alt="Books: 288 words met, 121 can use" loading="lazy" />
+                </picture>
+                <p><strong>Your textbook</strong> thinks you’re in chapter 6.</p>
+            </div>
+            <div class="hill">
+                <picture>
+                    <source media="(min-width: 720px)" srcset="~/images/hill-dramas.svg" width="260" height="165" />
+                    <img src="~/images/hill-dramas-phone.svg" width="200" height="120" alt="Dramas and videos: 402 words met, 106 can use" loading="lazy" />
+                </picture>
+                <p><strong>The drama</strong> has no idea you were there.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="band rice">
+    <div class="inner">
+        <div class="one-mountain">
+            <h2>One mountain. Every dot is a word.</h2>
+            <p>Each color is a place you learned from. Bring your videos, books, webtoons, podcasts and old word lists, and the pile grows.</p>
+        </div>
+        <partial name="_AppOnDuo" />
+        <partial name="_AppOnPhone" />
+    </div>
+</section>
+
+<section id="counts" class="band yolk">
+    <div class="inner">
+        <h2 class="title-counts">Watching counts. Using it counts more.</h2>
+        <div class="meanings">
+            <div class="meaning">
+                <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="3.4" /></svg>
+                <div>
+                    <h3>Met</h3>
+                    <p>You saw it or heard it somewhere. It goes on the mountain as an open circle, and it stays there.</p>
                 </div>
             </div>
-            <div class="col-lg-5">
-                <div class="hero-preview-card">
-                    <h2 class="h5 mb-3">Today’s plan</h2>
-                    <ul class="plan-list list-unstyled mb-0">
-                        <li><span>Vocabulary Review</span><span>8 min</span></li>
-                        <li><span>Conversation Warmup</span><span>12 min</span></li>
-                        <li><span>Reading + Audio</span><span>10 min</span></li>
-                        <li><span>Shadowing Practice</span><span>10 min</span></li>
-                    </ul>
-                    <div class="progress mt-4" style="height: 10px;">
-                        <div class="progress-bar" role="progressbar" style="width: 65%;" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>
-                    <p class="small text-secondary mt-2 mb-0">65% complete • keep your streak alive</p>
+            <div class="meaning">
+                <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor" /></svg>
+                <div>
+                    <h3>Can use</h3>
+                    <p>You brought it back yourself, more than once. The circle fills in.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<section id="features" class="py-5">
-    <div class="container">
-        <div class="section-header text-center mb-5">
-            <h2 class="display-6 fw-semibold mb-3">A complete language training studio</h2>
-            <p class="section-subtitle">
-                Everything you need to move from recognition to confident production.
-            </p>
+<section id="again" class="band roast">
+    <div class="inner again">
+        <div>
+            <h2>You again?</h2>
+            <p>The word from chapter 6 turns up in a webtoon. Then in the drama. moeum notices, shows you all three, and asks if you’re ready to use it.</p>
         </div>
-        <div class="row g-4">
-            <div class="col-md-6 col-xl-3">
-                <article class="feature-card h-100">
-                    <h3 class="h5">Adaptive daily plans</h3>
-                    <p>Create focused sessions that balance vocabulary review, reading, listening, and speaking based on your progress.</p>
-                </article>
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <article class="feature-card h-100">
-                    <h3 class="h5">AI conversation coaching</h3>
-                    <p>Practice realistic dialogues, get instant grammar feedback, and build speaking confidence in your target language.</p>
-                </article>
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <article class="feature-card h-100">
-                    <h3 class="h5">Resource-powered learning</h3>
-                    <p>Turn videos, transcripts, and vocabulary lists into meaningful exercises aligned to your goals.</p>
-                </article>
-            </div>
-            <div class="col-md-6 col-xl-3">
-                <article class="feature-card h-100">
-                    <h3 class="h5">Measurable progress</h3>
-                    <p>Track streaks, mastery, and activity history so you can see real momentum week after week.</p>
-                </article>
-            </div>
+        <div>
+            <p class="word" lang="ko">익숙하다</p>
+            <p class="word-meaning">to be familiar, to be used to</p>
+            <ul class="sightings">
+                <li class="from-book">
+                    <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="3.4" /></svg>
+                    <div><p>Textbook, chapter 6</p><p class="line" lang="ko">이 노래가 익숙해요.</p></div>
+                </li>
+                <li class="from-webtoon">
+                    <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="3.4" /></svg>
+                    <div><p>Corner Store Ghost, episode 12</p><p class="line" lang="ko">익숙한 목소리인데?</p></div>
+                </li>
+                <li class="from-drama">
+                    <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="3.4" /></svg>
+                    <div><p>Night Ferry, episode 4</p><p class="line" lang="ko">이제 익숙해졌어요.</p></div>
+                </li>
+            </ul>
         </div>
     </div>
 </section>
 
-<section id="how-it-works" class="py-5">
-    <div class="container">
-        <div class="row g-4">
-            <div class="col-lg-4">
-                <div class="step-card">
-                    <span class="step-number">01</span>
-                    <h3 class="h5 mt-3">Import your material</h3>
-                    <p>Bring in videos, text, and vocabulary so learning starts from content you actually care about.</p>
-                </div>
-            </div>
-            <div class="col-lg-4">
-                <div class="step-card">
-                    <span class="step-number">02</span>
-                    <h3 class="h5 mt-3">Train with guided activities</h3>
-                    <p>Move through conversation, reading, shadowing, and quiz flows designed for retention and output.</p>
-                </div>
-            </div>
-            <div class="col-lg-4">
-                <div class="step-card">
-                    <span class="step-number">03</span>
-                    <h3 class="h5 mt-3">Review and improve daily</h3>
-                    <p>Use progress insights and personalized plans to stay consistent and level up faster.</p>
-                </div>
-            </div>
+<section class="band rice">
+    <div class="inner">
+        <h2 class="title-practice">Then practice with your own stuff.</h2>
+        <div class="practices">
+            <div><h3>Type it</h3><p>until it comes without thinking.</p></div>
+            <div><h3>Say it</h3><p>along with the line you just heard.</p></div>
+            <div><h3>Write it</h3><p>in a sentence of your own, and see the one part to fix.</p></div>
+            <div><h3>Talk it over</h3><p>with Sam, who knows which words you have.</p></div>
         </div>
     </div>
 </section>
 
-<section id="cta" class="py-5 pb-6">
-    <div class="container">
-        <div class="cta-panel text-center">
-            <h2 class="display-6 fw-semibold mb-3">Ready to build real fluency?</h2>
-            <p class="mb-4">Start your next session in Sentence Studio and make daily progress that compounds.</p>
-            <a class="btn btn-primary btn-lg px-5" href="https://app.sentence.studio" target="_blank" rel="noopener noreferrer">
-                Open Sentence Studio
-            </a>
-        </div>
+<section id="languages" class="languages persimmon">
+    <div class="inner">
+        <h2>Seven languages, one mountain each</h2>
+        <ul>
+            <li lang="ko">한국어</li>
+            <li lang="ja">日本語</li>
+            <li lang="zh-Hans">中文</li>
+            <li lang="es">Español</li>
+            <li lang="fr">Français</li>
+            <li lang="de">Deutsch</li>
+            <li>English</li>
+        </ul>
     </div>
+</section>
+
+<section class="end roast">
+    <p class="proverb" lang="ko">티끌 모아 태산</p>
+    <h2>Gather dust, get a mountain.</h2>
+    <p class="proverb-note">An old Korean proverb, and the whole idea.</p>
+    <a class="button button-persimmon" href="https://app.sentence.studio">Start your mountain</a>
+    <picture class="end-mountain">
+        <source media="(min-width: 720px)" srcset="~/images/mountain-end.svg" width="1280" height="360" />
+        <img src="~/images/mountain-end-phone.svg" width="390" height="220" alt="A mountain of dots. 1,284 words met, 412 can use." loading="lazy" />
+    </picture>
 </section>
