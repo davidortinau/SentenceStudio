@@ -76,7 +76,11 @@ internal sealed partial class AppController
                 _startDoneFor = owner;
             }
             else
-                Auth = new(NativePhase.Blocked, NativeDestination.SignIn, ErrorKey: NativeText.InvalidCredentials);
+            {
+                // Somebody else's session meanwhile: to the sign-in, with the reason.
+                (Auth, _startOf) = (new(NativePhase.Blocked, NativeDestination.SignIn, ErrorKey: NativeText.InvalidCredentials), null);
+                await FollowStartAsync();
+            }
         }
         else if (Auth is { UserId: null, Phase: not NativePhase.Loading } && _startOf is null)
         {
@@ -145,6 +149,7 @@ internal sealed partial class AppController
         if (IsBusy)
             return;
         ClearAccountEntry(AccountEntryPage.SignIn);
+        ClearSignInError();
         if (IsRestoreWaiting)
         {
             _signsInOffline = true;

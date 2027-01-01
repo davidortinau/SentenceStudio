@@ -34,7 +34,15 @@ internal sealed partial class AppController
         if (IsBusy || Auth.UserId is not null)
             return;
         ClearAccountEntry(entry);
+        ClearSignInError();
         Publish();
+    }
+
+    // A form that is opened again says nothing of the last try. What blocks every sign-in stays.
+    private void ClearSignInError()
+    {
+        if (Auth is { Phase: NativePhase.Error, UserId: null })
+            Auth = Auth with { Phase = NativePhase.Ready, ErrorKey = null };
     }
 
     private void ClearAccountEntry(AccountEntryPage entry)
