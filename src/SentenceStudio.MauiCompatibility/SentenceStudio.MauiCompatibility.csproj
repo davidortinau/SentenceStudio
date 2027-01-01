@@ -28,8 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <MauiIcon Include="..\SentenceStudio.AppLib\Resources\AppIcon\appicon.svg" ForegroundFile="..\SentenceStudio.AppLib\Resources\AppIcon\studio_icon.png" Color="#0c0b10" />
-    <MauiSplashScreen Include="..\SentenceStudio.AppLib\Resources\AppIcon\studio_icon.png" Color="#0c0b10" BaseSize="400,400" />
+    <!-- Ten dots on the ink, drawn by scripts/draw-icons.py. Android shows the middle 72 of 108 and a launcher may cut that to a circle. -->
+    <MauiIcon Include="..\SentenceStudio.AppLib\Resources\AppIcon\appicon.svg" ForegroundFile="..\SentenceStudio.AppLib\Resources\AppIcon\appiconfg.svg" Color="#2A0F05" />
+    <MauiIcon Update="..\SentenceStudio.AppLib\Resources\AppIcon\appicon.svg" ForegroundScale="0.65" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
+    <MauiSplashScreen Include="..\SentenceStudio.AppLib\Resources\Splash\splash.svg" Color="#1F0B04" BaseSize="400,400" />
     <MauiImage Include="..\SentenceStudio.AppLib\Resources\Images\*" />
     <MauiImage Update="..\SentenceStudio.AppLib\Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
     <MauiFont Include="..\SentenceStudio.AppLib\Resources\Fonts\*" />

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,8 @@ public sealed class StartPageTests
 
         await ClickAsync(fixture, page, "start-begin");
         await ClickAsync(fixture, page, "start-word");
-        fixture.Renderer.Everything(page).Should().Contain("1 word").And.Contain("start-falls");
+        // The number is larger than the word beside it, and the two are read as one line.
+        Regex.Replace(fixture.Renderer.Everything(page), @"\s+", " ").Should().Contain("start-number 1 word").And.Contain("start-falls");
         await ClickAsync(fixture, page, "start-enough");
         // With a word tapped it is about a new account; the other form is one tap away, and neither asks for a name.
         fixture.Renderer.Everything(page).Should().Contain("Keep your word").And.Contain("confirmPassword").And.NotContain("displayName");

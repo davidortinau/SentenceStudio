@@ -19,7 +19,7 @@
             </div>
             <div class="mb-3">
                 <span class="ss-body1">@Localize["MinimalPairSession_Incorrect"]</span>
-                <span class="ss-title2 text-danger ms-2">@incorrectCount</span>
+                <span class="ss-title2 text-wrong ms-2">@incorrectCount</span>
             </div>
             <div class="mb-3">
                 <span class="ss-body1">@Localize["Common_Accuracy"]</span>
@@ -30,7 +30,7 @@
                 <span class="ss-title2 ms-2">@Localize.Get("NativeMinimalPairs_DurationValue", Duration)</span>
             </div>
         </div>
-        <button class="btn btn-ss-primary mt-4" @onclick="GoBack">@Localize["Common_Done"]</button>
+        <button class="btn btn-ss-primary activity-button mt-4" @onclick="GoBack">@Localize["Common_Done"]</button>
     </div>
 }
 else if (isInitializing)
@@ -46,7 +46,7 @@ else if (promptWord != null && leftWord != null && rightWord != null)
         <p class="ss-body2 text-secondary-ss mb-2">@string.Format(Localize["MinimalPairSession_Trial"], currentTrialIndex + 1, totalTrials)</p>
         <div class="d-flex justify-content-center gap-4">
             <span class="ss-title3 text-success"><i class="bi bi-check-lg"></i> @correctCount</span>
-            <span class="ss-title3 text-danger"><i class="bi bi-x-lg"></i> @incorrectCount</span>
+            <span class="ss-title3 text-wrong"><i class="bi bi-x-lg"></i> @incorrectCount</span>
         </div>
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -62,11 +62,11 @@ else if (promptWord != null && leftWord != null && rightWord != null)
 
     @* Action buttons *@
     <div class="d-flex justify-content-center gap-3">
-        <button class="btn btn-ss-secondary" @onclick="ReplayAudio"
+        <button class="btn btn-ss-secondary activity-button" @onclick="ReplayAudio"
                 disabled="@(isPlayingAudio || hasCheckedAnswer)">
             <i class="bi bi-volume-up me-1"></i> @Localize["MinimalPairSession_Replay"]
         </button>
-        <button class="btn btn-ss-primary" @onclick="CheckAnswer"
+        <button class="btn btn-ss-primary activity-button" @onclick="CheckAnswer"
                 disabled="@(selectedWordId == null || isDebouncing || hasCheckedAnswer)">
             @Localize["MinimalPairSession_CheckAnswer"]
         </button>
@@ -76,7 +76,7 @@ else
 {
     <div class="text-center p-5">
         <p class="ss-body1 text-secondary-ss">@Localize["MinimalPairSession_NoPairs"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+        <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
     </div>
 }
 
@@ -397,7 +397,7 @@ else
 
         var borderClass = "";
         var bgClass = "";
-        var iconHtml = "";
+        var isWrong = false;
 
         if (!hasCheckedAnswer && isSelected)
         {
@@ -412,26 +412,27 @@ else
             }
             else if (isSelected && answerWasCorrect == false)
             {
-                borderClass = "border-danger";
-                bgClass = "bg-danger bg-opacity-10";
+                borderClass = "answer-wrong";
+                isWrong = true;
             }
             else if (isCorrectAnswer && answerWasCorrect == false)
             {
                 borderClass = "border-info";
                 bgClass = "bg-info bg-opacity-10";
             }
-
-            if (isCorrectAnswer)
-                iconHtml = "<i class='bi bi-check-lg'></i>";
         }
 
         <div class="card card-ss clickable p-4 text-center @borderClass @bgClass"
              style="width: 150px; height: 150px; border-width: 3px !important; display: flex; align-items: center; justify-content: center; position: relative;"
              @onclick="() => SelectWord(word.Id)">
             <span class="ss-title2">@word.TargetLanguageTerm</span>
-            @if (!string.IsNullOrEmpty(iconHtml))
+            @if (hasCheckedAnswer && isCorrectAnswer)
             {
-                <span class="position-absolute top-0 end-0 m-1 text-info fw-bold">@iconHtml</span>
+                <i class="bi bi-check-lg position-absolute top-0 end-0 m-1 text-info fw-bold" aria-hidden="true"></i>
+            }
+            else if (isWrong)
+            {
+                <i class="bi bi-x-lg position-absolute top-0 end-0 m-1 fw-bold answer-sign" aria-hidden="true"></i>
             }
         </div>
     };

@@ -144,11 +144,6 @@ export function destroyTomSelect(elementId) {
 const BOOTSTRAP_CDN = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css';
 const BOOTSWATCH_THEMES = ['flatly', 'sketchy', 'slate', 'vapor', 'brite'];
 
-// The web fonts a theme takes from Google; its own faces are in app.css (ThemeDescriptor.WebFonts).
-const THEME_WEB_FONTS = {
-    moeum: 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap'
-};
-
 export function applyTheme(theme, mode) {
     const html = document.documentElement;
     html.setAttribute('data-bs-theme', mode);
@@ -162,18 +157,6 @@ export function applyTheme(theme, mode) {
         } else {
             link.href = BOOTSTRAP_CDN;
         }
-    }
-
-    const fonts = document.getElementById('theme-fonts');
-    const url = THEME_WEB_FONTS[theme];
-    if (!url) {
-        fonts?.remove();
-    } else if (fonts?.href !== url) {
-        const next = fonts ?? document.createElement('link');
-        next.id = 'theme-fonts';
-        next.rel = 'stylesheet';
-        next.href = url;
-        document.head.appendChild(next);
     }
 }
 

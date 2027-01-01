@@ -5,9 +5,9 @@
 <div>
     @if (Compared is not null)
     {
-        <div class="practice-label">@Text["DailyReview_YouWrote"]</div>
+        <div class="practice-label practice-label-wrong">@Text["DailyReview_YouWrote"]<i class="bi bi-x-lg answer-sign" aria-hidden="true"></i></div>
         <MarkedSentence Words="Compared.Wrote" Tone="SquareTone.Wrong" Spoken="@Wrote" Language="@LanguageTag" TestId="@($"{TestId}-answer")" />
-        <div class="practice-label mt-3">@Text["DailyReview_Corrected"]</div>
+        <div class="practice-label practice-label-right mt-3">@Text["DailyReview_Corrected"]<i class="bi bi-check-lg answer-sign" aria-hidden="true"></i></div>
         <MarkedSentence Words="Compared.Correct" Tone="SquareTone.Right" Spoken="@Correct" Language="@LanguageTag" TestId="@($"{TestId}-corrected")" />
     }
     else

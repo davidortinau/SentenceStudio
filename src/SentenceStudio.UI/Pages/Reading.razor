@@ -55,7 +55,7 @@
                 <div class="text-center p-5" data-testid="reading-error">
                     <i class="bi bi-exclamation-triangle fs-1 text-warning-ss d-block mb-3"></i>
                     <p class="ss-body1 text-secondary-ss">@errorMessage</p>
-                    <button class="btn btn-ss-secondary mt-3" data-testid="reading-go-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+                    <button class="btn btn-ss-secondary activity-button mt-3" data-testid="reading-go-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>
                 </div>
             }
             else if (Ready)
@@ -87,7 +87,7 @@
             {
                 <div class="text-center p-5" data-testid="reading-empty">
                     <p class="ss-body1 text-secondary-ss">@Localize["Reading_NoContent"]</p>
-                    <button class="btn btn-ss-secondary mt-3" data-testid="reading-go-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+                    <button class="btn btn-ss-secondary activity-button mt-3" data-testid="reading-go-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>
                 </div>
             }
         </div>

@@ -26,10 +26,10 @@
         @if (IsWelcome)
         {
             var welcome = StartText.Welcome(Text);
-            <p class="start-brand">모음 moeum</p>
-            <p class="ss-display start-headline">@welcome.Headline</p>
+            <p class="start-brand wordmark"><span lang="ko">모음</span> moeum</p>
+            <p class="ss-display start-headline" lang="@Localize.Culture.TwoLetterISOLanguageName">@welcome.Headline</p>
             <p class="start-tagline">@welcome.Tagline</p>
-            <svg class="start-picture" viewBox="0 0 @PictureWidth @PictureHeight" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <svg class="start-picture" viewBox="0 0 @PictureWidth @PictureHeight" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
                 @foreach (var layer in Picture)
                 {
                     <path class="start-tone-@layer.Tone.ToString().ToLowerInvariant() @(layer.IsRing ? "start-ring" : "start-dot")"
@@ -186,8 +186,16 @@
                             stroke="var(--ss-source-@dot.Source)" stroke-width="@Number(ring.Line)" fill="none" />
                 }
             </svg>
-            <p class="start-count" role="status" data-testid="@(place)-count">@StartText.Count(State.Tapped.Count, Text)</p>
+            <p class="start-count" role="status" data-testid="@(place)-count">@CountOf(State.Tapped.Count)</p>
         </div>
+    };
+
+    // The number is the large part, wherever the language puts it.
+    private RenderFragment CountOf(int count) => __builder =>
+    {
+        var said = StartText.Count(count, Text);
+        var number = System.Text.RegularExpressions.Regex.Match(said, @"[\d.,]*\d");
+        @said[..number.Index]<span class="start-number">@number.Value</span>@said[(number.Index + number.Length)..]
     };
 
     private const string Path = "/start";

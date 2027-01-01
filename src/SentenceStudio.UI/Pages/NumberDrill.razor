@@ -41,7 +41,7 @@
             @* ============ NOT AVAILABLE (non-Korean learner or no active owner) ============ *@
             <div class="mx-auto text-center p-4" style="max-width: 640px;" id="numberdrill-gate">
                 <p class="ss-body1 text-secondary-ss mb-3">@Localize[gateKey]</p>
-                <button type="button" class="btn btn-ss-secondary" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+                <button type="button" class="btn btn-ss-secondary activity-button" @onclick="GoBack">@Localize["Common_GoBack"]</button>
             </div>
         }
         else if (state == State.Setup)
@@ -112,7 +112,7 @@
                     </div>
                     
                     @* Start button *@
-                    <button type="button" class="btn btn-ss-primary w-100" @onclick="StartSessionAsync"
+                    <button type="button" class="btn btn-ss-primary activity-button w-100" @onclick="StartSessionAsync"
                             disabled="@(isBusy || string.IsNullOrEmpty(selectedSubMode))">
                         @if (isBusy)
                         {
@@ -328,7 +328,7 @@
                             @if (!showFeedback)
                             {
                                 <button type="button"
-                                        class="btn btn-ss-primary w-100 mt-3"
+                                        class="btn btn-ss-primary activity-button w-100 mt-3"
                                         @onclick="SubmitBothAsync"
                                         disabled="@(isBusy || string.IsNullOrEmpty(selectedAnswerA) || string.IsNullOrEmpty(selectedAnswerB))">
                                     @if (isBusy)
@@ -374,7 +374,7 @@
                                        disabled="@isBusy"
                                        autocomplete="off" />
                                 
-                                <button type="submit" class="btn btn-ss-primary w-100" disabled="@(isBusy || string.IsNullOrWhiteSpace(userAnswer))">
+                                <button type="submit" class="btn btn-ss-primary activity-button w-100" disabled="@(isBusy || string.IsNullOrWhiteSpace(userAnswer))">
                                     @if (isBusy)
                                     {
                                         <span class="spinner-border spinner-border-sm me-2"></span>
@@ -389,7 +389,7 @@
                         @* Feedback panel *@
                         @if (lastGrade != null)
                         {
-                            <div class="alert @(lastGrade.IsCorrect ? "alert-success" : "alert-danger") mb-3" id="numberdrill-feedback">
+                            <div class="alert @(lastGrade.IsCorrect ? "alert-success" : "alert-danger alert-answer-wrong") mb-3" id="numberdrill-feedback">
                                 <div class="d-flex align-items-center gap-2 mb-2">
                                     <i class="bi @(lastGrade.IsCorrect ? "bi-check-circle-fill" : "bi-x-circle-fill") fs-4"></i>
                                     <span class="ss-title3">@lastGrade.Verdict</span>
@@ -448,7 +448,7 @@
                                 </div>
                             }
                             
-                            <button type="button" class="btn btn-ss-primary w-100" @onclick="NextItemAsync"
+                            <button type="button" class="btn btn-ss-primary activity-button w-100" @onclick="NextItemAsync"
                                     id="numberdrill-next" disabled="@(isBusy || _overrideInFlight)">
                                 @if (currentIndex < session!.Items.Count - 1)
                                 {
@@ -497,10 +497,10 @@
                     }
                     
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-ss-primary flex-fill" @onclick="TryAgain">
+                        <button type="button" class="btn btn-ss-primary activity-button flex-fill" @onclick="TryAgain">
                             <i class="bi bi-arrow-clockwise me-1"></i>@Localize["NumberDrill_AnotherRound"]
                         </button>
-                        <button type="button" class="btn btn-ss-secondary flex-fill" @onclick="GoBack">
+                        <button type="button" class="btn btn-ss-secondary activity-button flex-fill" @onclick="GoBack">
                             <i class="bi bi-check-lg me-1"></i>@Localize["Common_Done"]
                         </button>
                     </div>

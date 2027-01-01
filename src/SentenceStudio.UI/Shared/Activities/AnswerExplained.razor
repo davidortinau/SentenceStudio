@@ -8,7 +8,7 @@
     }
     @if (MustRetype)
     {
-        <div class="@(IsWrongAgain ? "practice-text fw-semibold text-danger" : "practice-label")" data-testid="@($"{Name}-type-to-go-on")">@Text["VocabQuiz_TypeToGoOn"]</div>
+        <div class="@(IsWrongAgain ? "practice-text fw-semibold text-wrong" : "practice-label")" data-testid="@($"{Name}-type-to-go-on")">@Text["VocabQuiz_TypeToGoOn"]</div>
     }
     @if (Caption is not null && Detail is not null)
     {

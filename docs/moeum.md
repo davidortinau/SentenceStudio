@@ -86,8 +86,8 @@ rest, both under the SIL Open Font License, as the static files of their makers'
 - iOS has the files; Android takes the same ones from the iOS head's folder; the web and MAUI have WOFF2
   copies in `src/SentenceStudio.UI/wwwroot/fonts/`, so MAUI needs no network for them.
 - "Large" is 22 points and up. Smaller headings are Instrument Sans, as in the pictures.
-- Neither has Korean. The native apps take the system's, on iOS in the weight of the text beside it. The web
-  loads Noto Sans KR from Google, for this theme only; without a network it is the system's.
+- Neither has Korean. The iOS app and the web and MAUI carry Noto Sans KR in five weights; a browser fetches a weight (650 kB) only when
+  a page shows Korean in it. Nothing is asked of Google any more.
 
 ### Icons
 
@@ -784,7 +784,7 @@ For the web and MAUI: `MountainFilm.cs` makes the data, `MountainOverTime.razor`
   `tests/js/mountain-film.test.js` plays forwards, backwards and by jumps.
 - It is drawn on a canvas, since it changes several times a second. The words new in a week grow in; with Reduce Motion each week replaces the last.
 - The view before stays until this one is drawn, and the mountain has the same place and size in all three, so nothing jumps.
-  For the same reason the date stands under the counts and not over them as in the picture. On a phone its month is short.
+  The date stands over the counts, as in the design. On a phone its month is short.
 - It opens at today, which has today's counts, and plays from the first week. It stops when the page is hidden, another view is opened or a week
   is chosen.
 - The graph is one tab stop, a slider: the arrow keys go by week, Home and End to the ends, the space bar plays and stops. Met is a line
@@ -1109,3 +1109,17 @@ The plan's pictures are exports of the Captain's design canvas ("Moeum: app and 
 Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; Korean in the
 system's face in the native apps (the plan's choice, Noto Sans KR is several megabytes); a second chip width where the ring has its
 room, so that a tap moves nothing; an email form in place of Apple, Google and a code (milestone 8).
+
+### The design on the web and in MAUI
+
+| What | Where |
+| --- | --- |
+| The four line icons, for every theme | `.ss-icon-mountain`, `-books`, `-gear`, `-chats` in `app.css`; `scripts/draw-icons.py` draws them |
+| The wordmark | `.wordmark`, on the start and the sign-in pages |
+| `favicon.png`, and MAUI's `appicon.svg`, `appiconfg.svg`, `splash.svg` | `scripts/draw-icons.py`. On Android the dots are drawn at 0.65, inside what a round launcher icon shows |
+| A wrong answer | `--ss-wrong` and `--ss-wrong-fill`: every theme's danger colour but Moeum's, which is the text's with a dashed line, a cross and "You wrote". `.text-wrong`, `.alert-answer-wrong`, `.btn-answer-wrong`, `.answer-sign` |
+| The buttons of a step | `.practice-buttons .btn`, and `.activity-button` in the activities that do not have the shared screen. Capsules in Moeum only |
+
+The start's sizes and the 32 pixels between its groups are for every theme, as on iOS; Brick and the faces are Moeum's.
+On a phone "First, two quick answers" is only for a screen reader, as the design has no such line there. The three views of the mountain
+were never blocked on the web: nothing around them holds a gesture.

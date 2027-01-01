@@ -31,7 +31,7 @@
                 <span class="practice-mark">
                     @if (chosen || option.IsRight)
                     {
-                        <i class="bi @(option.IsRight ? chosen ? "bi-check-circle-fill text-success" : "bi-circle text-success" : "bi-x-circle-fill text-danger")" aria-hidden="true"></i>
+                        <i class="bi @(option.IsRight ? chosen ? "bi-check-circle-fill text-success" : "bi-circle text-success" : "bi-x-circle-fill text-wrong")" aria-hidden="true"></i>
                     }
                     @if (chosen)
                     {

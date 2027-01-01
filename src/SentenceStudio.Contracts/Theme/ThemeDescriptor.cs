@@ -30,18 +30,13 @@ namespace SentenceStudio.Contracts.Theme;
 /// For Bootswatch themes, the stylesheet the browser must load instead of stock Bootstrap. Null for
 /// the CSS-variable themes, which overlay stock Bootstrap rather than replacing it.
 /// </param>
-/// <param name="WebFonts">
-/// The stylesheet of web fonts the theme takes from Google, or null. A theme's own faces are in
-/// <c>app.css</c> and need no request to another site.
-/// </param>
 public sealed record ThemeDescriptor(
     string Id,
     string LocalizationKey,
     ThemePalette Light,
     ThemePalette Dark,
     ThemeModeBehavior ModeBehavior,
-    string? StylesheetSwap,
-    string? WebFonts = null)
+    string? StylesheetSwap)
 {
     /// <summary>The palette for <paramref name="mode"/>.</summary>
     public ThemePalette PaletteFor(ThemeMode mode) => mode switch

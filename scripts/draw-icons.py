@@ -1,6 +1,8 @@
 """Draws the tab icons and the app icon as SVG into the folder named on the command line.
 
-A browser at 1024 x 1024 makes the app icon's PNG files of AppIcon*.svg.
+A browser at 1024 x 1024 makes the app icon's PNG files of AppIcon*.svg, and at 64 x 64 on no background
+the web's favicon.png of favicon.svg. MAUI makes its own of appicon.svg, appiconfg.svg and splash.svg
+(src/SentenceStudio.AppLib/Resources).
 """
 import math,os,sys
 os.makedirs(sys.argv[1],exist_ok=True); os.chdir(sys.argv[1])
@@ -29,12 +31,20 @@ def dots(persimmon, yolk):
     return out
 
 
-def picture(size, back, inner):
+def picture(size, back, inner, corner=0):
+    ground = f'<rect width="1024" height="1024" rx="{corner}" fill="{back}"/>' if back else ''
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 1024 1024">'
-            f'<rect width="1024" height="1024" fill="{back}"/>{inner}</svg>')
+            f'{ground}{inner}</svg>')
 
 
 open('AppIcon.svg', 'w').write(picture(1024, INK, dots(PERSIMMON, YOLK)))
 open('AppIcon-tinted.svg', 'w').write(picture(1024, '#000', dots('#B8B8B8', '#FFF')))
 # The launch screen has the same mountain, at half its room, on the page's colour.
-open('LaunchLogo.svg', 'w').write(picture(400, '#1F0B04', f'<g transform="translate(256 256) scale(.5)">{dots(PERSIMMON, YOLK)}</g>'))
+half = f'<g transform="translate(256 256) scale(.5)">{dots(PERSIMMON, YOLK)}</g>'
+open('LaunchLogo.svg', 'w').write(picture(400, '#1F0B04', half))
+# A browser does not round an icon; the sheet has the corner.
+open('favicon.svg', 'w').write(picture(64, INK, dots(PERSIMMON, YOLK), corner=235.5))
+# MAUI puts the ground and the dots together, and Android moves them apart.
+open('appicon.svg', 'w').write(picture(1024, INK, '') + '\n')
+open('appiconfg.svg', 'w').write(picture(1024, None, dots(PERSIMMON, YOLK)) + '\n')
+open('splash.svg', 'w').write(picture(400, None, half) + '\n')

@@ -72,8 +72,7 @@ public static class ThemeCatalog
             Light: new ThemePalette(primary: "#FF7F4D", accent: "#B82F66", surface: "#FFF9F3"),
             Dark: new ThemePalette(primary: "#FF7F4D", accent: "#FF9FC6", surface: "#1F0B04"),
             ModeBehavior: ThemeModeBehavior.PaletteFollowsMode,
-            StylesheetSwap: null,
-            WebFonts: "https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap"),
+            StylesheetSwap: null),
 
         // ---- Bootswatch themes: swap the whole stylesheet, brand palette fixed across modes ----
         new(

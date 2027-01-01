@@ -84,7 +84,7 @@
     {
         var (word, meaning, isRight, isChosen) = Choices[index];
         var (state, icon, said) = isRight ? ("right", "bi-check-circle-fill text-success", Text["DailyReview_Correct"])
-            : isChosen ? ("wrong", "bi-x-circle-fill text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
+            : isChosen ? ("wrong", "bi-x-circle-fill text-wrong", Text["DailyReview_YourChoice"]) : ("other", null, null);
         <div id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")" data-state="@state">
             @if (word is { Length: > 0 })
             {
@@ -109,7 +109,7 @@
         var covered = IsAnswered ? null : Covered?.Invoke(index);
         var (state, icon, said) = !IsAnswered ? (null, null, null)
             : isRight ? ("right", "bi-check-lg text-success", Text["DailyReview_CorrectAnswer"])
-            : isChosen ? ("wrong", "bi-x-lg text-danger", Text["DailyReview_YourChoice"]) : ("other", null, null);
+            : isChosen ? ("wrong", "bi-x-lg text-wrong", Text["DailyReview_YourChoice"]) : ("other", null, null);
         <button type="button" id="@OptionId?.Invoke(index)" class="practice-option" data-testid="@($"{TestId}-{index}")" data-state="@state"
                 disabled="@Hidden" aria-disabled="@(IsAnswered ? "true" : null)" aria-hidden="@(Hidden ? "true" : null)" tabindex="@(Hidden || IsAnswered ? "-1" : null)" aria-label="@covered?.Label"
                 @onclick="() => IsAnswered ? Task.CompletedTask : OnChoose.InvokeAsync(index)" @onclick:stopPropagation="@(!Hidden)">
