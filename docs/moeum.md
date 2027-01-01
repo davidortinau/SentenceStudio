@@ -219,9 +219,9 @@ change a word's colour.
 One nullable column, `LearningResource.SourceKind`, only when the learner chose it. `docs/sync-contract.md`,
 "Where a resource is from", has the sync. **The server is deployed before any app that sends it.**
 
-A form sets `LearningResource.SourceKindChosen` with the kind, and a save of a whole object writes the kind only
-then: the web and MAUI pages save everything they read, and a page opened before another device's choice would
-undo it.
+A form sets `LearningResource.SourceKind`, and a save writes it, like every field of the form, only when it differs
+from what the form loaded (`docs/sync-contract.md`, "A resource's form"). So a page opened before another device's
+choice or harvest does not undo it.
 
 ### Where it shows
 
@@ -333,6 +333,10 @@ Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest
 
 - **Guided:** the plan's focus words and the Daily Review words of today: those coming back, the chosen one, the
   added ones. Not the spare candidates. With neither, the words of the plan's resources.
+- **The word the day was planned with** stays when it becomes known before its review is begun, and fills in
+  (`DailyReviewDay.PlannedWordId`). Nothing is stored for it: it is the first candidate that was not known as the day
+  began, which today's stage changes say. The review itself then takes the next candidate, which joins when the session is
+  begun. A planned word the learner swapped for another leaves.
 - **Order:** by source, then word ID. A word that becomes known fills in where it stands.
 - **Daily Review changes no word's score**, so its words never fill in by being reviewed. They do when a quiz or the learner
   makes them known.
@@ -350,7 +354,8 @@ counts as never practiced.
 
 ### Filling in once
 
-`Filling` has the words that became known today, by their stage changes, that this device has not shown yet. After it has
+`Filling` has the words that became known today, by their stage changes, that this device has not shown yet. A change has
+the time of the answer or mark, also one synced later, so a word learned offline yesterday does not fill in today. After it has
 filled them in, keep `filled.With(mountain.Filling).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
@@ -378,7 +383,7 @@ The mountain over time, without a screen: `MountainHistory.cs` and `MountainTime
 | --- | --- |
 | Met | The earlier usable date of the word's own and its first practice. Without one it is there from the first week, and is not new in it |
 | Known | The recorded stage changes; without any, when it was mastered, else when the learner declared it |
-| Known before its first recorded change | Mastered or declared if that is earlier, else the week before the change |
+| Known before its first recorded change | Mastered or declared if that is earlier, else the week before the change. Practice again and Start over date the same field: that is no declaring |
 | Known without any date | The last week |
 
 The last week is always today's rule: a mode that was changed, a merge or a reset leaves no change behind. What only the

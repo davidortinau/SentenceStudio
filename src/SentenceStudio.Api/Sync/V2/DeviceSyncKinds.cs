@@ -201,7 +201,7 @@ public static partial class DeviceSyncEndpoints
             owner, logger, cancellationToken, madeAt: at);
         if (result.RefusalKey is { } key)
             return new Refusal(key);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveMadeAtAsync(at, cancellationToken);
         // Words with a later mark keep it. The refusal brings the server's rows for every word
         // the mark named back to the device, which would otherwise keep its stale mark on them;
         // the words it did change stay changed.
