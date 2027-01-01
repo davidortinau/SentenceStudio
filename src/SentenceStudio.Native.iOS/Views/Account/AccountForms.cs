@@ -142,13 +142,13 @@ internal static class AccountForms
                     IsEnabled = enabled,
                     AccessibilityText = Text(shown ? NativeText.HidePassword : NativeText.ShowPassword),
                     Action = toggle,
-                    Children = [((Element)AppStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye", AppColors.Secondary, size: 18))
+                    Children = [((Element)AppStyle.Glyph(id + ".visibility.icon", shown ? "eye.slash" : "eye", AppColors.Secondary, size: 18 * Math.Clamp(style.TextScale, 1, 1.8)))
                         .Frame(width: LayoutMetrics.MinimumTouchHeight, height: LayoutMetrics.MinimumTouchHeight).ContentShape(Shape.Rectangle)],
                 },
             ],
         });
 
-    private static Font FieldFont(AppStyle style) => style.SizedFont(FieldSize * Math.Min(style.TextScale, 2), 600);
+    private static Font FieldFont(AppStyle style) => style.SizedFont(Math.Max(FieldSize * Math.Min(style.TextScale, 1.6), AppStyle.ReadableText * style.TextScale), 600);
 
     private static VStack OnRule(AppStyle style, string id, string label, bool focused, Element field) => new(id + ".row")
     {
@@ -175,6 +175,6 @@ internal static class AccountForms
     {
         AccessibilityText = label,
         Spacing = 4,
-        Children = [AppStyle.Glyph(id + ".icon", symbol, AppStyle.RoleOf(tone), size: 15), style.Text(id + ".label", label, TextRole.Body1, tone)],
+        Children = [AppStyle.Glyph(id + ".icon", symbol, AppStyle.RoleOf(tone), size: 15 * style.TextScale), style.Text(id + ".label", label, TextRole.Body1, tone)],
     };
 }

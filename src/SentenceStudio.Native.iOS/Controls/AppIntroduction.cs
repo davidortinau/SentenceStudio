@@ -30,7 +30,8 @@ internal static class AppIntroduction
             Alignment = HorizontalAlignment.Leading,
             Children =
             [
-                style.Text(id + ".title", card.Title, TextRole.Title2, heading: true, color: AppColors.OnPrimary),
+                // Large text grows less, so that no word is broken beside a page.
+                new Text(id + ".title") { Value = card.Title }.Font(style.SizedFont(22 * Math.Min(style.TextScale, 1.8), 700, heading: true)).ForegroundStyle(AppColors.OnPrimary.ToColor()),
                 style.Text(id + ".body", card.Body, TextRole.Body1, color: AppColors.OnPrimary),
                 new ActionButton(id + ".got-it")
                 {

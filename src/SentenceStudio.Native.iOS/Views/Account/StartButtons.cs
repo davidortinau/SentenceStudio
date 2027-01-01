@@ -13,7 +13,7 @@ internal static class StartButtons
         AccessibilityText = title,
         Action = action,
         Children = [Label(style, id, title, TextRole.Body1Bold, AppColors.OnPrimary, 56)
-            .Background(AppColors.Primary.ToColor(), Shape.Capsule).ContentShape(Shape.Capsule).Opacity(enabled ? 1 : 0.65)],
+            .Background(AppColors.Primary.ToColor(), Shape.Capsule).ContentShape(Shape.Capsule)],
     };
 
     internal static ActionButton Quiet(AppStyle style, string id, string title, Action action, string symbol = "") => new(id)

@@ -135,5 +135,6 @@ public sealed class StartMountainTests
         picture.SelectMany(layer => layer.Circles.Chunk(3)).Should().OnlyContain(dot => dot[0] >= dot[2] && dot[0] <= 600 - dot[2] && dot[1] >= dot[2] && dot[1] <= 300 - dot[2]);
         picture.Should().BeEquivalentTo(StartPicture.For(600, 300, 14));
         StartPicture.For(3, 300, 14).Should().BeEmpty();
+        StartPicture.For(0, 0, 0).Should().BeEmpty("a client can ask before its page has a size");
     }
 }

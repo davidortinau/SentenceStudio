@@ -58,7 +58,8 @@ internal sealed class SamComponent(AppController controller) : Component
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
             // Source Scroll.anchoredToBottom: the stream's bottom, including its padding, stays in view.
-            ScrollTarget = stream.Children.Length > 0 ? stream.Key : string.Empty,
+            // His introduction is read from its top.
+            ScrollTarget = stream.Children.Length > 0 && !(state.SafeEntries.IsEmpty && controller.Introduction(IntroducedTab.Sam) is not null) ? stream.Key : string.Empty,
             ScrollAnchor = "bottom",
             ScrollRequest = state.Version,
             ScrollAnimated = true,

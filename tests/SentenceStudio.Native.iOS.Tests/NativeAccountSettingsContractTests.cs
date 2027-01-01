@@ -288,7 +288,8 @@ public sealed class NativeAccountSettingsContractTests
         // R8-19 (Captain-approved deviation): Sign In is a full-width theme Primary button that keeps
         // the Primary fill when disabled; the other Prominent callers keep the source style.
         Assert.Contains("StartButtons.Leading(style, NativeAccess.SignIn,", Source("Views/Account/AccountForms.cs"));
-        Assert.Contains("Opacity(enabled ? 1 : 0.65)", Source("Views/Account/StartButtons.cs"));
+        // The system dims it while it is disabled.
+        Assert.Contains("Background(AppColors.Primary.ToColor(), Shape.Capsule)", Source("Views/Account/StartButtons.cs"));
         var button = SourceSlice.Between(style, "internal ActionButton Button(", "internal const double InputLineHeight");
         Assert.Contains("AppButtonRole.Primary => appearance.Primary,", button);
         Assert.Contains("AppButtonRole.Primary => appearance.OnPrimary,", button);

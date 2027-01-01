@@ -52,7 +52,8 @@ internal sealed class StartPictures : IDisposable
         }
         _isVisit = isVisit;
         _words.Render("start-words");
-        _welcome.Render("start-words");
+        if (state.Step is StartStep.Open or StartStep.Loading)
+            _welcome.Render("start-words");
     }
 
     /// <param name="spacing">How far the dots stand from each other.</param>

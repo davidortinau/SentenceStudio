@@ -85,7 +85,8 @@ internal sealed class StartComponent : Component, IDisposable
                 Count(style, state),
             ]
             : [Says(style, screen, side), new Spacer(Prefix + ".side.rest")];
-        Element left = new VStack(Prefix + ".side") { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = said };
+        // Not the same element in another shape: the picture's room is measured anew.
+        Element left = new VStack(Prefix + (isWelcome ? ".side.welcome" : ".side")) { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = said };
         if (!isWelcome)
             left = left.Padding(new EdgeInsets(inset, inset, inset, inset));
         left = left.Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading).Frame(width: side)
@@ -122,7 +123,7 @@ internal sealed class StartComponent : Component, IDisposable
                 over.Add(Mountain(style, state, 150));
             return Answers(style, state, screen, inset, over);
         }
-        var said = new VStack(Prefix + ".side")
+        var said = new VStack(Prefix + ".side.welcome")
         {
             Spacing = 0,
             Alignment = HorizontalAlignment.Leading,
@@ -160,13 +161,13 @@ internal sealed class StartComponent : Component, IDisposable
         var (headline, tagline) = StartText.Welcome(Text);
         return new VStack(Prefix + ".welcome")
         {
-            Spacing = 10,
+            Spacing = 14,
             Alignment = HorizontalAlignment.Leading,
             Children =
             [
-                style.Text(Prefix + ".brand", "SentenceStudio", TextRole.Title3, color: AppColors.OnPrimary),
+                style.Sized(Prefix + ".brand", "SentenceStudio", 20 * Math.Min(style.TextScale, 1.6), 600, AppColors.OnPrimary),
                 Large(style, Prefix + ".headline", headline, Math.Clamp(width * 0.115, 38, 66), AppColors.OnPrimary),
-                style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400),
+                ((Element)style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400)).FixedSize(horizontal: false, vertical: true),
             ],
         };
     }
@@ -174,37 +175,44 @@ internal sealed class StartComponent : Component, IDisposable
     // No steeper than this, and at the bottom of its room.
     private Element WelcomePicture(double spacing, double width, double least) => _pictures.WelcomePicture(spacing)
         .Frame(maxWidth: double.PositiveInfinity, minHeight: least, maxHeight: Math.Round(width * 0.68))
-        .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Bottom);
+        .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Bottom)
+        // A closed Duo has its clock beside the page.
+        .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Horizontal);
 
     // Large text grows less than the rest, so that no word is broken.
     private static Element Large(AppStyle style, string id, string value, double size, ColorPair color) =>
         new Text(id) { Value = value }.Font(style.SizedFont(size * Math.Clamp(style.TextScale, 0.9, 1.35), 800, heading: true))
-            .LineHeight(LineHeight.Multiple(1.02)).ForegroundStyle(color.ToColor());
+            .LineHeight(LineHeight.Multiple(1.02)).ForegroundStyle(color.ToColor())
+            .FixedSize(horizontal: false, vertical: true);
 
     private static VStack Says(AppStyle style, StartScreenText screen, double width) => new(Prefix + ".says")
     {
-        Spacing = 10,
+        Spacing = 14,
         Alignment = HorizontalAlignment.Leading,
         Children =
         [
             Large(style, Prefix + ".title", screen.Title, Math.Clamp(width * 0.082, 32, 46), AppColors.Text),
-            .. screen.Body is { } body ? [style.Text(Prefix + ".body", body, TextRole.Body1, AppTextTone.Secondary)] : Array.Empty<Element>(),
+            .. screen.Body is { } body
+                ? [((Element)style.Text(Prefix + ".body", body, TextRole.Body1, AppTextTone.Secondary)).FixedSize(horizontal: false, vertical: true)] : Array.Empty<Element>(),
         ],
     };
 
     private static Element Count(AppStyle style, StartState state) =>
         style.Text(Prefix + ".count", StartText.Count(state.Tapped.Count, Text), TextRole.Title3, weight: 700);
 
-    private HStack Mountain(AppStyle style, StartState state, double width) => new(Prefix + ".mountain.row")
+    private Element Mountain(AppStyle style, StartState state, double width)
     {
-        Spacing = 16,
-        Alignment = VerticalAlignment.Bottom,
-        Children =
-        [
-            _pictures.WordsPicture(isCentered: false).Frame(width: width, height: Math.Round(width * StartPictures.Flatness)), Count(style, state),
-            new Spacer(Prefix + ".mountain.rest"),
-        ],
-    };
+        var picture = _pictures.WordsPicture(isCentered: false).Frame(width: width, height: Math.Round(width * StartPictures.Flatness));
+        // Very large text has no room for the count beside it.
+        return style.TextScale > NativeAdaptiveLayout.ActivitySideBySideMaxTextScale
+            ? new VStack(Prefix + ".mountain.column") { Spacing = 8, Alignment = HorizontalAlignment.Leading, Children = [picture, Count(style, state)] }
+            : new HStack(Prefix + ".mountain.row")
+            {
+                Spacing = 16,
+                Alignment = VerticalAlignment.Bottom,
+                Children = [picture, Count(style, state), new Spacer(Prefix + ".mountain.rest")],
+            };
+    }
 
     private ActionButton? Back(StartState state) => !state.CanGoBack ? null : new(Prefix + ".back")
     {
@@ -352,9 +360,9 @@ internal sealed class StartComponent : Component, IDisposable
                             Children =
                             [
                                 new Text(Prefix + id + ".value.text") { Value = shown }
-                                    .Font(style.SizedFont(26 * Math.Min(style.TextScale, 1.6), 700, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
+                                    .Font(style.SizedFont(Math.Max(26 * Math.Min(style.TextScale, 1.6), AppStyle.ReadableText * style.TextScale), 700, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
                                 new Spacer(Prefix + id + ".value.rest"),
-                                AppStyle.Glyph(Prefix + id + ".chevron", "chevron.down", AppColors.Secondary, size: 18),
+                                AppStyle.Glyph(Prefix + id + ".chevron", "chevron.down", AppColors.Secondary, size: 18 * Math.Clamp(style.TextScale, 1, 1.8)),
                             ],
                         }.Frame(minHeight: 46).ContentShape(Shape.Rectangle),
                     ],
@@ -393,7 +401,7 @@ internal sealed class StartComponent : Component, IDisposable
     {
         var isTapped = state.IsTapped(word.Term);
         var source = _controller.Appearance.Source(word.Source);
-        var ring = Math.Round(14 * Math.Min(style.TextScale, 1.6));
+        var ring = Math.Round(14 * Math.Min(style.TextScale, 2));
         return new ActionButton(id)
         {
             Style = "plain",

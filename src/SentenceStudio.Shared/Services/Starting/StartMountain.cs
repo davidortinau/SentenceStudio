@@ -76,7 +76,7 @@ public static class StartPicture
     /// <summary>A high mountain and a lower one beside it, as wide as the room and standing at its bottom.</summary>
     public static IReadOnlyList<Layer> For(double width, double height, double spacing)
     {
-        if (width < spacing || height < spacing)
+        if (spacing <= 0 || width < spacing || height < spacing)
             return [];
         var (radius, line) = (spacing * 0.38, spacing * 0.13);
         var layers = new Dictionary<(Tone, bool), List<float>>();
