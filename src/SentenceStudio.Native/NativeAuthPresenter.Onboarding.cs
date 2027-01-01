@@ -211,7 +211,9 @@ public sealed partial class NativeAuthPresenter
 
     /// <summary>
     /// The start is done (<see cref="SentenceStudio.Services.Starting.StartStep.Done"/>): the signed-in owner goes to
-    /// Study, with the language and the minutes it saved. False when the owner is no longer the one signed in.
+    /// Study, with the language and the minutes it saved. False when the owner is no longer the one signed in, and also, with
+    /// <see cref="State"/> still theirs, when their token could not be renewed just now: ask again when the learner does,
+    /// not by itself.
     /// </summary>
     public async Task<bool> CompleteStartAsync(CancellationToken cancellationToken = default)
     {

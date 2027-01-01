@@ -231,6 +231,7 @@ public sealed class StartPresenter(
     {
         if (_owner is null || State.Problem == StartProblem.None)
             return;
+        confirmation.TryAgain();
         if (State.Step == StartStep.Saving)
             await SaveAsync(cancellationToken);
         else

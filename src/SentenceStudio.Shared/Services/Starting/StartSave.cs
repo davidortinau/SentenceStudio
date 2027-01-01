@@ -136,6 +136,11 @@ public interface IStartStore
 public interface IStartConfirmation
 {
     Task<bool> ConfirmAsync(string owner, CancellationToken cancellationToken = default);
+
+    /// <summary>The learner asks to try again: the next confirmation reaches the server and does not repeat a remembered failure.</summary>
+    void TryAgain()
+    {
+    }
 }
 
 /// <summary>Starter words by the AI, for a language without a reviewed pack. Not saved; empty when it gave none.</summary>
