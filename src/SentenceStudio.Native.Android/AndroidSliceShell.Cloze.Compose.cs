@@ -73,8 +73,6 @@ internal sealed partial class AndroidSliceShell
         // Another sentence, or none: what was typed for the last one goes.
         if (state.Generation != Cloze.Generation)
             ClearClozeDrafts();
-        if (state.Phase is not (NativePhase.Idle or NativePhase.Loading))
-            _clozeWaitingSince = null;
         Cloze = state;
     }
 
@@ -132,7 +130,8 @@ internal sealed partial class AndroidSliceShell
         switch (state.Phase)
         {
             case NativePhase.Idle or NativePhase.Loading:
-                return ClozeWaitPage(two, palette);
+                return ActivityWaiting(NativeClozeAccess.Loading, ClozeWords.Answers.Format("Sentence_Making", NativeClozePresenter.SentenceCount), two, palette,
+                    marks: NativeClozePresenter.SentenceCount);
             case NativePhase.Ready when state.Total > 0:
                 return ClozeSentencePage(state, two, palette);
             case NativePhase.Summary:
@@ -158,71 +157,6 @@ internal sealed partial class AndroidSliceShell
     }
 
     private static bool ClozeIsTyped(NativeClozeState state) => state.Answered?.Typed ?? state.InputMode == NativeClozeInputMode.Text;
-
-    // ---- The wait -----------------------------------------------------------------------------
-
-    private static readonly TimeSpan ClozeIsSlow = TimeSpan.FromSeconds(8);
-
-    /// <summary>When the wait for sentences began; a fold in the middle of it does not begin it again.</summary>
-    private DateTimeOffset? _clozeWaitingSince;
-
-    /// <summary>
-    /// While the sentences are written: the screen they will be on, with where the text will stand. It takes
-    /// some seconds, so it says what is being done, and after a while that it goes on.
-    /// </summary>
-    private ActivityPage ClozeWaitPage(bool two, AndroidVisualPalette palette)
-    {
-        const string id = NativeClozeAccess.Loading;
-        var since = _clozeWaitingSince ??= DateTimeOffset.UtcNow;
-        var points = ActivityDp(two ? 32 : 28);
-        var making = ActivitySized(id + ".text", ClozeWords.Answers.Format("Sentence_Making", NativeClozePresenter.SentenceCount), two ? 22 : 19, palette.Text, FontWeight.SemiBold);
-        making.Modifier = Modifier.Weight(1f).TestTag(id + ".text");
-        List<ComposableNode> said =
-        [
-            RoundProgress(id + ".marks", [.. Enumerable.Repeat(VocabQuizMark.Ahead, NativeClozePresenter.SentenceCount)], string.Empty, bare: true, palette),
-            new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth().TestTag(id).Semantics(mergeDescendants: true, _ => { }),
-                new CircularProgressIndicator { Modifier = Modifier.Size(24) },
-                making,
-            },
-            new Composed(composer =>
-            {
-                var slow = composer.Remember(() => new MutableState<bool>(DateTimeOffset.UtcNow - since >= ClozeIsSlow));
-                composer.Effect(AndroidEffectKey.Of(id + ".slow", since.UtcTicks), async cancellationToken =>
-                {
-                    if (ClozeIsSlow - (DateTimeOffset.UtcNow - since) is { Ticks: > 0 } left)
-                        await Task.Delay(left, cancellationToken);
-                    slow.Value = true;
-                });
-                return ActivitySmall(id + ".slow", slow.Value ? ClozeWords["Sentence_MakingSlow"] : " ", palette);
-            }),
-        ];
-        List<ComposableNode> asked = [ComingText(id + ".sentence.0", 0.92f, points, palette), ComingText(id + ".sentence.1", 0.6f, points, palette),
-            ComingText(id + ".meaning", 0.74f, ActivityDp(ActivityLabelSize), palette)];
-        List<ComposableNode> answer = [ComingText(id + ".line", 0.45f, 40, palette), new Box { Modifier.FillMaxWidth().Height(2).Background(palette.Border) }];
-        List<ComposableNode> check = [KeptPlace(Action(ClozeWords["DailyReview_Check"], id + ".check", () => { }, false))];
-        return two ? new(_ => new(said, asked, []), _ => new([], answer, []), check) : new(_ => new([.. said, .. asked], answer, []), null, check);
-    }
-
-    /// <summary>Where a line of text will stand. It grows lighter and darker; without motion it stays still.</summary>
-    /// <param name="share">Of the width there is.</param>
-    private static ComposableNode ComingText(string id, float share, double height, AndroidVisualPalette palette) => new Composed(composer =>
-    {
-        const double seconds = 1.8;
-        double Lit() => 0.62 - 0.28 * Math.Cos(DateTimeOffset.UtcNow.TimeOfDay.TotalSeconds / seconds * 2 * Math.PI);
-        var moves = global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
-        var lit = composer.Remember(() => new MutableState<float>(moves ? (float)Lit() : 0.6f));
-        composer.Effect(AndroidEffectKey.Of(id, moves), async cancellationToken =>
-        {
-            while (moves)
-            {
-                await Task.Delay(50, cancellationToken);
-                lit.Value = (float)Lit();
-            }
-        });
-        return new Box { Modifier.FillMaxWidth(share).Height((float)height).Background(palette.Border.WithOpacity(lit.Value), Shape.RoundedCorners(6)).TestTag(id) };
-    });
 
     // ---- A sentence ---------------------------------------------------------------------------
 

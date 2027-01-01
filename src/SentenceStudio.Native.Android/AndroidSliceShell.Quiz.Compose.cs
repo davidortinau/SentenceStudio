@@ -164,7 +164,7 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading when state.Sentence is null:
-                return ActivityLoading("native.quiz.status", Localize("Common_Loading"), palette);
+                return ActivityWaiting("native.quiz.status", Localize("Common_Loading"), two, palette, ActivityAsks.Word, choices: true);
             case NativePhase.ResumeChoice:
                 return QuizPickUpPage(state, two, palette);
             case NativePhase.Summary:

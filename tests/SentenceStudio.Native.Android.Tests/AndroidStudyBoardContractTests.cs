@@ -269,16 +269,21 @@ public sealed class AndroidStudyBoardContractTests
         var open = SourceSlice.Between(commands, "private async Task<bool> ChooseResourceAsync(", "private void PickResource(");
         Assert.Contains("GetRequiredService<NativeResourceChooser>()", open);
         Assert.Contains(".ChooseAsync(owner, route,", open);
-        Assert.Contains("_resourcePicker = (route, choice.Offered)", open);
+        Assert.Contains("_resourcePicker = new(route, choice.Offered)", open);
         var pick = SourceSlice.Between(commands, "private void PickResource(", "private void DismissResourcePicker(");
         Assert.Contains(".FromPickAsync(owner, route, resourceId, cancellationToken)", pick);
         Assert.Contains("_studyLaunchErrorKey = \"Study_LaunchUnavailable\"", pick);
         var sheet = SourceSlice.Between(Source(Board), "private ComposableNode RenderResourcePicker(",
             "// ---- Shared pieces");
-        Assert.Contains("new ModalBottomSheet(onDismissRequest: DismissResourcePicker)", sheet);
-        Assert.Contains("ActivityResources.Keys(route)", sheet);
+        Assert.Contains("new ModalBottomSheet(DismissResourcePicker,", sheet);
+        Assert.Contains("ActivityResources.Keys(picker.Route)", sheet);
+        Assert.Contains("picker.Offered.Length >= ActivityResources.SearchFrom", sheet);
+        Assert.Contains("ActivityResources.Found(picker.Offered, picker.Search.Value.Text)", sheet);
+        Assert.Contains("picker.Offered.IsEmpty ? none : \"Study_NoneFound\"", sheet);
+        // The whole row is the button: its width and height come before the touch, the room inside after it.
+        Assert.Matches(@"Modifier\.FillMaxWidth\(\)\.HeightIn\(min: AndroidVisualTheme\.ControlHeight\)\.TestTag\(id\)\s+\.Clickable\(\(\) => PickResource\(resourceId\)\)", sheet);
         Assert.Contains("PickResource(resourceId)", sheet);
-        Assert.Contains("RenderResourcePicker(picker.Route, picker.Offered, palette)", Source("AndroidSliceShell.Compose.cs"));
+        Assert.Contains("RenderResourcePicker(picker, palette)", Source("AndroidSliceShell.Compose.cs"));
     }
 
     [Fact]

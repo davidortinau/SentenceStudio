@@ -87,7 +87,7 @@ internal sealed partial class AndroidSliceShell
         var state = Matching;
         // Source CSS: the playing board fills the height below the header without
         // scrolling; other phases keep the scrolling page.
-        var board = state.Phase == NativePhase.Ready;
+        var board = state.Phase is NativePhase.Ready or NativePhase.Idle or NativePhase.Loading;
         var viewportModifier = Modifier.FillMaxWidth().Weight(1f);
         if (!board)
             viewportModifier = viewportModifier.VerticalScroll(_quizScroll);
@@ -101,11 +101,8 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeMatchingAccess.Loading)
-                });
-                viewport.Add(Body(Localize(NativeMatchingText.Loading), palette, secondary: true));
+                viewport.Add(WaitSaid(NativeMatchingAccess.Loading, Localize(NativeMatchingText.Loading), palette));
+                viewport.Add(MatchingWaitGrid(palette));
                 break;
             case NativePhase.Summary:
                 viewport.Add(MatchingComplete(state, palette));
@@ -212,11 +209,31 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
+    private (int Columns, int Gap) MatchingColumns => WindowWidthDp > 768 ? (4, 8) : (2, 4);
+
+    /// <summary>Where the tiles of a game of eight pairs will stand.</summary>
+    private ComposableNode MatchingWaitGrid(AndroidVisualPalette palette)
+    {
+        var (columns, gap) = MatchingColumns;
+        var grid = new Column(Arrangement.SpacedBy(gap)) { Modifier.WidthIn(max: 1100).FillMaxWidth().Weight(1f) };
+        for (var at = 0; at < 16; at += columns)
+        {
+            var row = new Row(Arrangement.SpacedBy(gap)) { Modifier.FillMaxWidth().Weight(1f) };
+            for (var tile = at; tile < at + columns; tile++)
+                row.Add(new Box
+                {
+                    Modifier.Weight(1f).FillMaxHeight(1f),
+                    WaitBlock($"{NativeMatchingAccess.Loading}.tile.{tile}", Modifier.FillMaxSize(), palette, AndroidVisualTheme.ControlRadius),
+                });
+            grid.Add(row);
+        }
+        return grid;
+    }
+
     private ComposableNode MatchingGrid(NativeMatchingState state, AndroidVisualPalette palette)
     {
         var tiles = state.Tiles.IsDefault ? [] : state.Tiles;
-        var columns = WindowWidthDp > 768 ? 4 : 2;
-        var gap = WindowWidthDp > 768 ? 8 : 4;
+        var (columns, gap) = MatchingColumns;
         // Source CSS grid: equal rows and columns share the height below the status
         // bar; wide windows keep the board centered instead of stretching tiles.
         var grid = new Column(Arrangement.SpacedBy(gap))

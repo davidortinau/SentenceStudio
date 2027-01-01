@@ -156,7 +156,10 @@ internal sealed partial class AndroidSliceShell
         }
         if (state.Phase != NativePhase.Ready || state.List is null)
         {
-            page.Add(MinimalPairsScroll(palette, MinimalPairsSpinner()));
+            // Under the places of Create and the mode, where the list then reads its pairs.
+            const string wait = NativeMinimalPairsAccess.Loading;
+            page.Add(MinimalPairsScroll(palette, [WaitButton(wait + ".create", palette),
+                WaitRow(wait + ".modes", 3, AndroidVisualTheme.ControlHeight, palette, AndroidVisualTheme.ControlRadius, gap: 8), .. MinimalPairsWait(palette)]));
             return page;
         }
         switch (state.Page)
@@ -189,10 +192,19 @@ internal sealed partial class AndroidSliceShell
         return viewport;
     }
 
-    private static ComposableNode MinimalPairsSpinner() => new CircularProgressIndicator
+    /// <summary>Where the pairs will stand.</summary>
+    private List<ComposableNode> MinimalPairsWait(AndroidVisualPalette palette, int rows = 4) =>
+        [WaitSaid(NativeMinimalPairsAccess.Loading, Localize("Common_Loading"), palette),
+            .. Enumerable.Range(0, rows).Select(row => WaitBlock($"{NativeMinimalPairsAccess.Loading}.row.{row}", 88, palette))];
+
+    /// <summary>Where the two answers and their buttons will stand.</summary>
+    private List<ComposableNode> MinimalPairsSessionWait(AndroidVisualPalette palette)
     {
-        Modifier = Modifier.Size(28).TestTag(NativeMinimalPairsAccess.Loading)
-    };
+        const string id = NativeMinimalPairsAccess.Loading;
+        return [WaitSaid(id, Localize("Common_Loading"), palette),
+            new Box { Modifier.FillMaxWidth().Padding(vertical: 24), WaitRow(id + ".tiles", 2, 150, palette, AndroidVisualTheme.CardRadius, gap: 16) },
+            WaitRow(id + ".buttons", 2, AndroidVisualTheme.ControlHeight, palette, WaitButtonCorner(palette), share: 0.7f)];
+    }
 
     // ---- List ----
 
@@ -232,7 +244,7 @@ internal sealed partial class AndroidSliceShell
         }
 
         if (list.IsLoading)
-            items.Add(MinimalPairsSpinner());
+            items.AddRange(MinimalPairsWait(palette));
         else if (list.IsEmpty)
         {
             items.Add(Body(Localize(NativeMinimalPairsText.NoPairs), palette, secondary: true,
@@ -377,7 +389,7 @@ internal sealed partial class AndroidSliceShell
         };
         if (create.IsLoading)
         {
-            items.Add(MinimalPairsSpinner());
+            items.AddRange(MinimalPairsWait(palette, rows: 2));
             return MinimalPairsScroll(palette, [.. items]);
         }
         if (!state.Notices.IsDefaultOrEmpty)
@@ -495,7 +507,7 @@ internal sealed partial class AndroidSliceShell
         }
         if (session.IsInitializing)
         {
-            items.Add(MinimalPairsSpinner());
+            items.AddRange(MinimalPairsSessionWait(palette));
             return MinimalPairsScroll(palette, [.. items]);
         }
         if (!session.HasTrial)

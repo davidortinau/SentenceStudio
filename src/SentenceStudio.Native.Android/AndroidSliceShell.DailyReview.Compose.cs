@@ -36,7 +36,10 @@ internal sealed partial class AndroidSliceShell
         switch (state.Phase)
         {
             case NativePhase.Idle or NativePhase.Loading:
-                return ActivityLoading(NativeDailyReviewAccess.Loading, Localize("Common_Loading"), palette);
+                const string wait = NativeDailyReviewAccess.Loading;
+                return ActivityWaitingChapter(wait, [], Localize("Common_Loading"), null, new([],
+                    [WaitBar(wait + ".after.label", 0.25f, ActivityDp(ActivityLabelSize), palette), WaitBar(wait + ".after.title", 0.6f, ActivityDp(two ? 28 : 21), palette),
+                        WaitBar(wait + ".after.body", 0.8f, ActivityDp(ActivityLabelSize), palette)], []), two, palette);
             case NativePhase.Empty:
                 var empty = DailyReviewWords.Empty(state.Mode == DailyReviewMode.Conjugation, state.Language);
                 var title = ActivitySized(NativeDailyReviewAccess.Empty, empty.Title, 22, palette.Text, FontWeight.SemiBold);

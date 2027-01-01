@@ -21,6 +21,8 @@ internal sealed partial class AndroidSliceShell
     private const int SceneTileEdge = 480;
     private const int SceneTileHeight = 118;
 
+    private int SceneColumns => WindowWidthDp < 600 ? 2 : 3;
+
     private readonly Dictionary<string, (byte[] Source, Bitmap? Bitmap)> _sceneBitmaps = new(StringComparer.Ordinal);
 
     /// <summary>The field for a link is open.</summary>
@@ -36,8 +38,9 @@ internal sealed partial class AndroidSliceShell
         if (image.Load == NativeSceneImageLoad.Loading)
             return new Box
             {
-                Modifier.FillMaxWidth().HeightIn(min: 120).TestTag(NativeSceneAccess.ImageLoading)
+                Modifier.FillMaxWidth().TestTag(NativeSceneAccess.ImageLoading)
                     .Semantics(semantics => semantics.ContentDescription(Localize(NativeSceneText.Loading))),
+                WaitBlock(NativeSceneAccess.ImageLoading + ".picture", (int)Math.Max(80, height), palette, AndroidVisualTheme.ControlRadius),
                 new CircularProgressIndicator { Modifier = Modifier.Align(Alignment.Center).Size(28) },
             };
         if (image is not { Load: NativeSceneImageLoad.Loaded, Bytes: { } bytes } || SceneBitmap(image.Id, bytes, SceneMaxPhotoEdge) is not { } bitmap)
@@ -184,13 +187,19 @@ internal sealed partial class AndroidSliceShell
             content.Add(notice);
         if (_scenePasting && !gallery.IsSelecting)
             content.Add(SceneLinkRow(gallery));
-        content.Add(gallery.IsLoading ? new Box { Modifier.FillMaxWidth().Weight(1f), StudyLoading(NativeSceneAccess.GalleryLoading, palette, NativeSceneText.Loading) }
+        content.Add(gallery.IsLoading ? new Column(Arrangement.SpacedBy(12))
+            {
+                Modifier.FillMaxWidth().Weight(1f),
+                WaitSaid(NativeSceneAccess.GalleryLoading, Localize("Common_Loading"), palette),
+                WaitRow(NativeSceneAccess.GalleryLoading + ".row.0", SceneColumns, SceneTileHeight, palette, 8),
+                WaitRow(NativeSceneAccess.GalleryLoading + ".row.1", SceneColumns, SceneTileHeight, palette, 8),
+            }
             : gallery.Items.IsDefaultOrEmpty ? new Box
             {
                 Modifier.FillMaxWidth().Weight(1f),
                 ActivitySized(NativeSceneAccess.GalleryEmpty, Localize(NativeSceneText.GalleryEmpty), ActivityLabelSize, palette.SecondaryText),
             }
-            : new LazyVerticalGrid<NativeSceneGalleryItem>(GridCells.Fixed(WindowWidthDp < 600 ? 2 : 3), gallery.Items, item => SceneTile(item, gallery.IsSelecting, state.IsGrading, palette))
+            : new LazyVerticalGrid<NativeSceneGalleryItem>(GridCells.Fixed(SceneColumns), gallery.Items, item => SceneTile(item, gallery.IsSelecting, state.IsGrading, palette))
             {
                 Key = item => item.Id,
                 Modifier = Modifier.FillMaxWidth().Weight(1f).TestTag(id + ".grid"),

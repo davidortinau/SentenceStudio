@@ -1128,35 +1128,53 @@ internal sealed partial class AndroidSliceShell
     /// The learner's resources that work for Reading or Video Watching, newest first, when none that was
     /// chosen does. A row starts the activity with it.
     /// </summary>
-    private ComposableNode RenderResourcePicker(string route, ImmutableArray<ActivityResourceOption> offered, AndroidVisualPalette palette)
+    private ComposableNode RenderResourcePicker(ResourcePick picker, AndroidVisualPalette palette) => new Composed(composer =>
     {
         const string key = StudyPrefix + ".resource";
-        var (title, none) = ActivityResources.Keys(route);
-        var sheet = new ModalBottomSheet(onDismissRequest: DismissResourcePicker)
-        {
-            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".screen")),
-        };
+        var (title, none) = ActivityResources.Keys(picker.Route);
+        var searches = picker.Offered.Length >= ActivityResources.SearchFrom;
         var content = new Column(Arrangement.SpacedBy(8))
         {
-            Modifier.FillMaxWidth()
+            // With a search field the sheet keeps its height, however few are found.
+            (searches ? Modifier.FillMaxWidth().FillMaxHeight(0.94f).ImePadding() : Modifier.FillMaxWidth())
                 .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: AndroidVisualTheme.CardPadding),
             Heading(Localize(title), palette, 20,
                 Modifier.Semantics(semantics => semantics.Heading())),
         };
-        if (offered.IsDefaultOrEmpty)
-            content.Add(Body(Localize(none), palette, secondary: true,
-                modifier: Modifier.TestTag(key + ".empty")));
-        else
-            content.Add(new LazyColumn<ActivityResourceOption>(offered, option => ResourceRow(route, option, palette))
+        if (searches)
+        {
+            var label = Localize("Study_SearchResources");
+            content.Add(new OutlinedTextField(picker.Search, enabled: true, singleLine: true)
             {
-                Key = option => option.ResourceId,
-                Modifier = Modifier.FillMaxWidth().HeightIn(max: 440).TestTag(key + ".rows"),
+                Modifier = Modifier.FillMaxWidth().TestTag(key + ".search").Semantics(semantics => semantics.ContentDescription(label)),
+                Placeholder = new Text(label),
+                LeadingIcon = new Icon(Icons.Default.Search, null) { Modifier = Modifier.Size(20), Tint = palette.SecondaryText },
             });
+        }
+        content.Add(new Composed(_ =>
+        {
+            // Only the list is composed again for a letter.
+            var shown = ActivityResources.Found(picker.Offered, picker.Search.Value.Text);
+            return new Column
+            {
+                Modifier.FillMaxWidth().Weight(1f, fill: searches),
+                shown.IsEmpty ? Body(Localize(picker.Offered.IsEmpty ? none : "Study_NoneFound"), palette, secondary: true, modifier: Modifier.TestTag(key + ".empty"))
+                    : new LazyColumn<ActivityResourceOption>(shown, option => ResourceRow(picker.Route, option, palette))
+                    {
+                        Key = option => option.ResourceId,
+                        Modifier = Modifier.FillMaxWidth().TestTag(key + ".rows"),
+                    },
+            };
+        }));
         content.Add(Action(Localize("Common_Cancel"), key + ".cancel", DismissResourcePicker,
             !Busy.Value, primary: false));
+        var sheet = new ModalBottomSheet(DismissResourcePicker, composer.Remember(() => new SheetStateHolder(skipPartiallyExpanded: true)))
+        {
+            Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".screen")),
+        };
         sheet.Add(content);
         return sheet;
-    }
+    });
 
     private ComposableNode ResourceRow(string route, ActivityResourceOption option, AndroidVisualPalette palette)
     {
@@ -1209,9 +1227,9 @@ internal sealed partial class AndroidSliceShell
         return text;
     }
 
-    private ComposableNode StudyLoading(string tag, AndroidVisualPalette palette, string textKey = "Common_Loading")
+    private ComposableNode StudyLoading(string tag, AndroidVisualPalette palette)
     {
-        var label = Localize(textKey);
+        var label = Localize("Common_Loading");
         return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth().Padding(vertical: 8).TestTag(tag)

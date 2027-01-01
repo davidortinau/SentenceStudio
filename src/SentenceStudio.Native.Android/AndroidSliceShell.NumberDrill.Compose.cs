@@ -126,10 +126,17 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeNumberDrillAccess.Loading)
-                });
+                const string wait = NativeNumberDrillAccess.Loading;
+                viewport.Add(WaitSaid(wait, Localize("Common_Loading"), palette));
+                viewport.Add(Card(palette, null,
+                [
+                    .. Enumerable.Range(0, 3).SelectMany(group => new[]
+                    {
+                        WaitBar($"{wait}.label.{group}", 0.35f, 20, palette),
+                        WaitRow($"{wait}.choices.{group}", 3, 44, palette, 22),
+                    }),
+                    WaitButton(wait + ".start", palette),
+                ]));
                 break;
             case NativePhase.Empty:
             case NativePhase.Blocked:

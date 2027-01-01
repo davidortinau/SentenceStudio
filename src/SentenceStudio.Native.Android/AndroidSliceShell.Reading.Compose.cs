@@ -133,11 +133,18 @@ internal sealed partial class AndroidSliceShell
         };
         if (state.Phase is NativePhase.Idle or NativePhase.Loading)
         {
-            viewport.Add(new CircularProgressIndicator
+            const string wait = NativeReadingAccess.Loading;
+            // The text's column, without the word panel's place beside it.
+            var beside = AndroidReadingLayout.IsSideBySide(WindowWidthDp, WindowHeightDp, SmallestWidthDp) ? AndroidReadingLayout.PanelWidthDp(WindowWidthDp) : 0;
+            var text = new Column(Arrangement.SpacedBy(12))
             {
-                Modifier = Modifier.Size(28).TestTag(NativeReadingAccess.Loading)
-            });
-            viewport.Add(Body(Localize(NativeReadingText.LoadingPassage), palette, secondary: true));
+                Modifier.WidthIn(max: Math.Min(AndroidReadingLayout.TextMaxWidthDp, WindowWidthDp - beside) - 2 * AndroidVisualTheme.PagePadding).FillMaxWidth(),
+                WaitSaid(wait, Localize(NativeReadingText.LoadingPassage), palette),
+                WaitBar(wait + ".title", 0.6f, ActivityDp(32), palette),
+            };
+            foreach (var line in WaitLines(wait + ".line", 9, ActivityDp(22), palette))
+                text.Add(line);
+            viewport.Add(text);
             return viewport;
         }
         var empty = state.Phase == NativePhase.Empty;

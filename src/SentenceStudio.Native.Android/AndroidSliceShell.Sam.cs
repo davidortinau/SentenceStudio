@@ -593,6 +593,22 @@ internal sealed partial class AndroidSliceShell
             _sam?.ReportActivityBlockedByScreen();
             return;
         }
+        if (!ActivityResources.Asks(route))
+        {
+            OpenSamActivity(owner, launch, route);
+            return;
+        }
+        // The picker, and why it could not open, are on Study.
+        Publish(() =>
+        {
+            if (_tab != ShellTab.Study && !SelectTabNow(ShellTab.Study))
+                _sam?.ReportActivityBlockedByScreen();
+            else
+                OpenSamActivity(owner, launch, route);
+        });
+    }
+
+    private void OpenSamActivity(string owner, CoachActivityLaunchDto launch, string route) =>
         Execute(async cancellationToken =>
         {
             if (_scope is null)
@@ -631,7 +647,6 @@ internal sealed partial class AndroidSliceShell
             await StartActivityAsync(activity with { ScenarioId = launch.ScenarioId, Language = launch.Language },
                 cancellationToken);
         });
-    }
 
     private void StartSamVocabularyReview(string owner, string resourceId) => Execute(async cancellationToken =>
     {

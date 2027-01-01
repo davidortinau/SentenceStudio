@@ -99,11 +99,11 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeShadowingAccess.Loading)
-                });
-                viewport.Add(Body(Localize(NativeShadowingText.Generating), palette, secondary: true));
+                const string wait = NativeShadowingAccess.Loading;
+                viewport.Add(WaitSaid(wait, Localize(NativeShadowingText.Generating), palette));
+                viewport.Add(Card(palette, null,
+                    [.. WaitLines(wait + ".sentence", 2, ActivityDp(30), palette), WaitBar(wait + ".meaning", 0.7f, ActivityDp(18), palette)]));
+                viewport.Add(WaitBlock(wait + ".wave", 96, palette));
                 break;
             case NativePhase.Ready when state.Current is { } sentence:
                 if (state.ErrorKey is { } error)
