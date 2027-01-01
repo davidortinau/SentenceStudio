@@ -801,24 +801,33 @@ internal sealed partial class AndroidSliceShell
         var marks = guided && state.Phase == NativePhase.Ready
             ? NativeStudyBoard.Marks(state.Cards)
             : ImmutableDictionary<string, NativePlanMark>.Empty;
-        var header = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-        {
-            Modifier.FillMaxWidth(),
-            Heading(Localize("Dashboard_Activities"), palette, 20,
-                Modifier.Weight(1f).TestTag(key + ".title").Semantics(semantics => semantics.Heading())),
-        };
+        var name = Heading(Localize("Dashboard_Activities"), palette, 20,
+            Modifier.TestTag(key + ".title").Semantics(semantics => semantics.Heading()));
+        var width = aloneWidth ?? (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale)
+            ? WindowWidthDp - NativeAdaptiveLayout.StudyFocusColumnWidth : WindowWidthDp);
+        // In large text the name has the row, whole, and the time and the filter go under it.
+        var isStacked = WindowFontScale > 1 && NativeAdaptiveLayout.EffectiveWidth(width, WindowFontScale) < 350;
+        var header = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth() };
+        if (!isStacked)
+            header.Add(new Box { Modifier.Weight(1f), name });
         if (guided && state.Phase == NativePhase.Ready && !state.Cards.IsDefaultOrEmpty)
         {
             var remaining = NativeStudyBoard.RemainingMinutes(state.Cards);
-            header.Add(StudyCaption(remaining == 0
-                ? Localize("Study_PlanComplete") : StudyFormat("Study_MinutesToGo", remaining), palette, key + ".remaining"));
+            header.Add(new Box
+            {
+                isStacked ? Modifier.Weight(1f) : Modifier.Companion,
+                StudyCaption(remaining == 0
+                    ? Localize("Study_PlanComplete") : StudyFormat("Study_MinutesToGo", remaining), palette, key + ".remaining"),
+            });
         }
+        else if (isStacked)
+            header.Add(new Box { Modifier.Weight(1f) });
         header.Add(StudyFilterMenu(focus, palette));
         var content = new Column(Arrangement.SpacedBy(12))
         {
             // Narrower than other cards: a tile keeps its longest word ("Conversation") whole.
             Modifier.FillMaxWidth().Padding(horizontal: 12, vertical: AndroidVisualTheme.CardPadding),
-            header,
+            isStacked ? new Column { Modifier.FillMaxWidth(), name, header } : header,
         };
         if (_studyLaunchErrorKey is { } launchError)
             content.Add(StatusAlert(Localize(launchError), palette, automationId: key + ".launch-error"));

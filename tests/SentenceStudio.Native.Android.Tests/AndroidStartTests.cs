@@ -1,5 +1,6 @@
 using System.Reflection;
 using SentenceStudio.Native;
+using SentenceStudio.Native.iOS.Tests;
 using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.Android.Tests;
@@ -29,9 +30,41 @@ public sealed class AndroidStartTests
     public void AKeptSessionThatCannotBeConfirmed_ShowsTheSignInAndNoOtherStep(NativePhase phase)
     {
         var auth = new NativeAuthState(phase, NativeDestination.SignIn, ErrorKey: NativeText.ConnectionError);
-        Assert.True(AndroidStartRules.IsSessionHeld(auth));
-        var shown = AndroidStartRules.Shown(Words, auth);
-        Assert.Equal((StartStep.Account, false), (shown.Step, shown.CanGoBack));
+        var held = AndroidStartRules.HoldsSession(false, auth);
+        // Retry, or a sign-in that is refused: the same page, where its reason is.
+        foreach (var next in new[] { auth, new(NativePhase.Loading, NativeDestination.SignIn),
+            new(NativePhase.Error, NativeDestination.SignIn, ErrorKey: NativeText.InvalidCredentials), new(NativePhase.Loading, NativeDestination.SignIn) })
+        {
+            held = AndroidStartRules.HoldsSession(held, next);
+            Assert.True(held);
+            var shown = AndroidStartRules.Shown(Words with { Step = StartStep.Open }, next, held);
+            Assert.Equal((StartStep.Account, false), (shown.Step, shown.CanGoBack));
+        }
+        // Somebody is signed in, or the session is over.
+        Assert.False(AndroidStartRules.HoldsSession(held, new(NativePhase.Ready, NativeDestination.Dashboard, "a")));
+        Assert.False(AndroidStartRules.HoldsSession(held, new(NativePhase.Ready, NativeDestination.SignIn)));
+        Assert.False(AndroidStartRules.HoldsSession(false, new(NativePhase.Error, NativeDestination.SignIn)));
+    }
+
+    [Fact]
+    public void AnAccountThatCannotBeConfirmed_WaitsForTheLearner_AndNotByItself()
+    {
+        var ready = new NativeAuthState(NativePhase.Ready, NativeDestination.Dashboard, "a");
+        var waits = AndroidStartRules.Shown(Words with { Step = StartStep.Done, SignedIn = true }, ready, waits: true);
+        Assert.Equal((StartStep.Checking, StartProblem.Offline, true), (waits.Step, waits.Problem, waits.SignedIn));
+        var follow = SourceSlice.Between(Source("AndroidSliceShell.Start.cs"), "private async Task FollowStartAsync(", "private void OnStart(");
+        Assert.True(follow.IndexOf("_doesStudyWait = true;", StringComparison.Ordinal) is > 0 and var stops
+            && stops < follow.IndexOf("HandleAuthAsync(auth.State", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheSignIn_SaysWhatWentWrong_AndOffersNoOtherAccountWhileASessionWaits()
+    {
+        var form = SourceSlice.Between(Source("AndroidSliceShell.Auth.cs"), "private List<ComposableNode> SignInForm(", "private static Text AccountFormTitle(");
+        Assert.Contains("fields.Add(StatusAlert(Error.Value, palette, error: true", form);
+        Assert.Contains("if (!_isSessionHeld)\n            fields.Add(Action($\"{Localize(\"Login_NoAccountCreateOne\")} \"", form);
+        // Every state goes through the one place that remembers the session.
+        Assert.DoesNotContain(" Auth = state;", Source("AndroidSliceShell.cs"));
     }
 
     [Fact]
