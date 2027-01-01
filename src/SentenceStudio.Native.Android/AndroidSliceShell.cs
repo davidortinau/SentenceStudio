@@ -142,6 +142,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
 
     public bool HandleBack()
     {
+        if (HandleNewWordBack())
+            return true;
         if (HandleMoreBack())
             return true;
         if (HandleSettingsBack())
@@ -874,7 +876,10 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             && Destination != NativeDestination.VocabularyQuiz)
             ClosePhotoDialogWithoutRestore();
         NoteActivityPractice();
+        ReturnToMountain();
         activity.UpdateBackHandling(IsMoreScreenOpen
+            || IsNewWordShown
+            || IsSortingShown
             || HandlesTabRootBack
             || AndroidRoutePolicy.HandlesBack(Destination)
             || Destination == NativeDestination.Activity
@@ -935,7 +940,13 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     /// pending") follows the owner's pending writes on the UI thread, without reloading Study.
     /// </summary>
     private void OnSyncStatusChanged(string owner, NativeSyncStatus status) =>
-        Post(() => _dashboard?.RefreshPendingSync());
+        Post(() =>
+        {
+            _dashboard?.RefreshPendingSync();
+            // What came from another device is in the Library and on the mountain at once.
+            if (_tab == ShellTab.Library && !IsRunOpen)
+                RefreshLibrary();
+        });
 
     private void DetachSyncMonitor()
     {

@@ -51,7 +51,7 @@ internal sealed partial class AndroidSliceShell
     /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it, and
     /// so does an editor beside the Library list (iOS departure 74).
     /// </summary>
-    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || MorePage switch
+    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || IsNewWordShown || MorePage switch
     {
         MoreScreen.Skills => _skills?.IsFormOpen == true,
         MoreScreen.Vocabulary => _vocabulary?.IsFormOpen == true,
@@ -65,7 +65,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>A save is running on the shown page: the tabs wait, as Back does.</summary>
     private bool IsTabNavigationBlocked => Busy.Value || _resources?.IsNavigationBlocked == true
-        || IsMorePageBlocked(MorePage) || IsSettingsPageBlocked;
+        || IsMorePageBlocked(MorePage) || IsSettingsPageBlocked || _newWord?.IsSaving == true || _sorting?.IsSaving == true;
 
     /// <summary>
     /// A tab tap. The shown tab returns to its root (iOS pops the Library to its list);
@@ -115,6 +115,8 @@ internal sealed partial class AndroidSliceShell
                     _studyReloadPending = false;
                     ReloadDashboardAfterResources();
                 }
+                else if (_dashboard is { } dashboard)
+                    RunMoreOnUi(() => dashboard.RefreshVocabularyAsync(_lifetime.Token));
                 // A Study load the trip away from the app broke reloads once it is looked at.
                 ReloadStudyIfDue();
                 break;
@@ -138,11 +140,14 @@ internal sealed partial class AndroidSliceShell
             _libraryResourcesOpen = false;
         // The Resources row's count (and the page when it is shown) follows the device's list.
         resources?.OnBrowserAppeared();
+        RefreshLibrary();
     }
 
     /// <summary>Re-tapping the shown tab: its page closes (unless saving) and the root shows.</summary>
     private void PopTabToRoot()
     {
+        if (_tab == ShellTab.Library && !LeaveNewWord())
+            return;
         if (IsMoreScreenOpen)
         {
             CloseMoreScreen();
@@ -158,6 +163,7 @@ internal sealed partial class AndroidSliceShell
         {
             _libraryResourcesOpen = false;
             Destination = NativeDestination.Dashboard;
+            RefreshLibrary();
         }
     }
 
@@ -187,6 +193,7 @@ internal sealed partial class AndroidSliceShell
         _studyReloadPending = false;
         _profileSummary = null;
         _profileSummaryRequest++;
+        ResetLibrary();
         ResetSamSlot();
     }
 
@@ -195,7 +202,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>A Library row: opens its page above the list.</summary>
     private void OpenLibraryPage(LibrarySection section) => Publish(() =>
     {
-        if (!IsLibraryListShown || Busy.Value || !Enum.IsDefined(section))
+        if (!IsLibraryListShown || Busy.Value || !Enum.IsDefined(section) || !LeaveNewWord())
             return;
         _libraryErrorKey = null;
         switch (section)
@@ -230,11 +237,12 @@ internal sealed partial class AndroidSliceShell
     private IReadOnlyList<LibraryQuickAddItem>? _libraryQuickAddItems;
 
     /// <summary>
-    /// The quick-add grid under the Library list, in iOS order: a new resource, skill profile
+    /// The quick-add grid under the Library list, in iOS order: a new word, resource, skill profile
     /// or minimal pair, then Import Content and YouTube import.
     /// </summary>
     private IReadOnlyList<LibraryQuickAddItem> LibraryQuickAddItems => _libraryQuickAddItems ??=
     [
+        new("word", Resource.Drawable.ic_add_word, "Library_AddWord", OpenNewWord),
         new("resource", Resource.Drawable.ic_note_add, "Resources_AddResource",
             () => OpenLibraryQuickAdd(OpenLibraryResourceCreate)),
         new("skill", Resource.Drawable.ic_track_changes, "Skills_AddSkillProfile",
@@ -249,7 +257,7 @@ internal sealed partial class AndroidSliceShell
 
     private void OpenLibraryQuickAdd(Action open)
     {
-        if (!IsLibraryListShown || Busy.Value)
+        if (!IsLibraryListShown || Busy.Value || !LeaveNewWord())
             return;
         Publish(() => _libraryErrorKey = null);
         open();

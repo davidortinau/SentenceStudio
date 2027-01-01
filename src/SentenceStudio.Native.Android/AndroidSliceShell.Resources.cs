@@ -81,6 +81,8 @@ internal sealed partial class AndroidSliceShell
         _resourceFormReturn = NativeDestination.Dashboard;
         // The resource may have been renamed or deleted; refresh the insight links.
         ReloadDashboardAfterResources();
+        if (_tab == ShellTab.Library)
+            RefreshLibrary();
     }
 
     // Resource adds and deletes change the Choose My Own catalog and the plan.
@@ -255,6 +257,7 @@ internal sealed partial class AndroidSliceShell
             _resourceMenu = ResourceMenu.None;
             _libraryResourcesOpen = false;
             Destination = NativeDestination.Dashboard;
+            RefreshLibrary();
         });
         return true;
     }

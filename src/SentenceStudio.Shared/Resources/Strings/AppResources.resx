@@ -9934,4 +9934,70 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_PracticedYears" xml:space="preserve">
     <value>Last practiced {0} years ago</value>
   </data>
+  <data name="Mountain_MetLabel" xml:space="preserve">
+    <value>words met</value>
+  </data>
+  <data name="Mountain_MetLabelOne" xml:space="preserve">
+    <value>word met</value>
+  </data>
+  <data name="Mountain_LegendMet" xml:space="preserve">
+    <value>Met</value>
+  </data>
+  <data name="Mountain_LegendKnown" xml:space="preserve">
+    <value>Known</value>
+  </data>
+  <data name="Mountain_TapHint" xml:space="preserve">
+    <value>Tap a source or a dot.</value>
+  </data>
+  <data name="Mountain_PracticeHint" xml:space="preserve">
+    <value>The word you practiced last is on top. Words you never practiced are at the bottom.</value>
+  </data>
+  <data name="Mountain_Empty" xml:space="preserve">
+    <value>Every word you meet becomes a dot on your mountain.</value>
+  </data>
+  <data name="Mountain_ReadFailed" xml:space="preserve">
+    <value>Your mountain could not be read. Try again.</value>
+  </data>
+  <data name="Mountain_QuizFailed" xml:space="preserve">
+    <value>A quiz with these words could not start. Try again.</value>
+  </data>
+  <data name="Mountain_Sort" xml:space="preserve">
+    <value>Sort them</value>
+  </data>
+  <data name="Mountain_SortResources" xml:space="preserve">
+    <value>Say where each one is from. Its words take that color.</value>
+  </data>
+  <data name="Mountain_SortDone" xml:space="preserve">
+    <value>Everything is sorted.</value>
+  </data>
+  <data name="Mountain_SortWords" xml:space="preserve">
+    <value>Words in no resource</value>
+  </data>
+  <data name="Mountain_SortWordsBody" xml:space="preserve">
+    <value>They are in no resource, or only in My Words, so nothing says where they came from. Put them in one that does.</value>
+  </data>
+  <data name="Mountain_PutIn" xml:space="preserve">
+    <value>Put in a resource</value>
+  </data>
+  <data name="Mountain_PutInDone" xml:space="preserve">
+    <value>{0} words are now in {1}.</value>
+  </data>
+  <data name="Mountain_PutInDoneOne" xml:space="preserve">
+    <value>{0} word is now in {1}.</value>
+  </data>
+  <data name="Mountain_NoSortedResource" xml:space="preserve">
+    <value>No resource says where it is from yet. Sort one first, or add one.</value>
+  </data>
+  <data name="Mountain_WordCount" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Mountain_WordCountOne" xml:space="preserve">
+    <value>{0} word</value>
+  </data>
+  <data name="Mountain_ChooseNone" xml:space="preserve">
+    <value>Select None</value>
+  </data>
+  <data name="VocabWordEdit_NotAddedYet" xml:space="preserve">
+    <value>This word is not added yet. Add it or discard it.</value>
+  </data>
 </root>

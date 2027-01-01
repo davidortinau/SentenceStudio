@@ -26,7 +26,15 @@ internal sealed partial class AndroidSliceShell
     private (byte[] Source, Bitmap? Bitmap) _vocabularyPhoto;
 
     private ComposableNode RenderVocabulary(AndroidVisualPalette palette) =>
-        VocabularyDetail(palette) ?? VocabularyList(palette);
+        VocabularyDetail(palette) ?? (_mountainWordLoading ? MountainWordLoading(palette) : VocabularyList(palette));
+
+    // The mountain's "Open word" reads the list first; its page is on screen from the start.
+    private ComposableNode MountainWordLoading(AndroidVisualPalette palette) => new Column
+    {
+        Modifier.FillMaxSize().TestTag("native.vocabulary.edit.page"),
+        ScreenHeader(Localize("VocabWordEdit_EditTitle"), palette, back: true, backAutomationId: "native.vocabulary.edit.back"),
+        new Box { Modifier.Padding(AndroidVisualTheme.PagePadding), StudyLoading("native.vocabulary.edit.status", palette) },
+    };
 
     /// <summary>
     /// What opens above the list: Recent lookups, the word editor, or the duplicate page (as on
@@ -280,6 +288,17 @@ internal sealed partial class AndroidSliceShell
             });
             search.Add(clear);
         }
+        // Beside the search, where the title keeps its room.
+        if (!selecting)
+        {
+            var add = new IconButton(() => OpenNewWordFromVocabulary(vocabulary!), enabled: !state.Blocked && !state.Loading)
+            {
+                Modifier = Modifier.TestTag("native.vocabulary.add")
+                    .Semantics(semantics => semantics.ContentDescription(Localize("Library_AddWord"))),
+            };
+            add.Add(new Icon(Icons.Default.Add, null) { Modifier = Modifier.Size(26), Tint = palette.PrimaryText });
+            search.Add(add);
+        }
         results.Add(new Column(Arrangement.SpacedBy(10))
         {
             Modifier.FillMaxWidth().Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8),
@@ -528,7 +547,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.Padding(horizontal: 10, vertical: 4),
             Color = word.IsKnown ? palette.OnSuccess : palette.Text,
-            FontSize = new Sp(AndroidVisualTheme.CaptionSize),
+            FontSize = palette.Sp(AndroidVisualTheme.CaptionSize),
         });
         var target = Heading(word.TargetTerm, palette, 20,
             Modifier.TestTag($"native.vocabulary.card.{word.Id}.target"));
@@ -793,70 +812,85 @@ internal sealed partial class AndroidSliceShell
 
     // ------------------------------------------------------------ Word editor
 
+    /// <summary>A word's page; for Add Word (<see cref="NewWord"/>) the same form with what a new word has.</summary>
     private ComposableNode VocabularyWordPage(VocabularyBrowser vocabulary, AndroidVisualPalette palette)
     {
         var state = vocabulary.EditState;
-        var header = ScreenHeader(Localize("VocabWordEdit_EditTitle"), palette, back: true,
+        var adding = state.Creating;
+        Action save = adding ? SaveNewWord : () => RunMoreOnUi(vocabulary.SaveAsync);
+        Action leave = adding ? CloseNewWord : vocabulary.CloseWord;
+        var saveLabel = Localize(adding ? "Common_Add" : "Common_Save");
+        var header = ScreenHeader(Localize(adding ? "VocabWordEdit_AddTitle" : "VocabWordEdit_EditTitle"), palette, back: true,
             backAutomationId: "native.vocabulary.edit.back");
         if (state.Detail is not null && state.Draft is not null && header is TopAppBar bar)
             bar.Actions = VocabularyWordActions(vocabulary, state, palette);
         var rows = new List<VocabularyRow>();
         void Add(string key, Func<ComposableNode> content) => rows.Add(new(key, content));
+        // What the page says stays above the fields: a row added over a scrolled list is out of sight.
+        var notices = new List<ComposableNode>();
         if (state.Loading)
-            Add("loading", () => new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+            notices.Add(new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth().TestTag("native.vocabulary.edit.status"),
                 new CircularProgressIndicator { Modifier = Modifier.Size(24) },
                 Body(Localize("Common_Loading"), palette, secondary: true),
             });
-        if (state.ErrorText(Localize) is { } error)
-            Add("error", () => StatusAlert(error, palette, error: true,
+        var asksToLeave = adding && state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey;
+        if ((asksToLeave ? Localize("VocabWordEdit_NotAddedYet") : state.ErrorText(Localize)) is { } error)
+            notices.Add(StatusAlert(error, palette, error: !asksToLeave,
                 automationId: "native.vocabulary.edit.error"));
         // "Save or undo your changes": both actions under the message (as on iOS).
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
-            && state is { Detail: not null, Draft: not null, Creating: false })
+            && state is { Detail: not null, Draft: not null })
         {
-            Add("unsaved.save", () => Action(Localize("Common_Save"), "native.vocabulary.edit.unsaved.save",
-                () => RunMoreOnUi(vocabulary.SaveAsync), state.CanSave));
-            Add("unsaved.discard", () => Action(Localize("VocabWordEdit_DiscardChanges"),
-                "native.vocabulary.edit.unsaved.discard", vocabulary.DiscardEdits,
+            notices.Add(Action(saveLabel, "native.vocabulary.edit.unsaved.save", save, state.CanSave));
+            notices.Add(Action(Localize("VocabWordEdit_DiscardChanges"),
+                "native.vocabulary.edit.unsaved.discard", adding ? leave : vocabulary.DiscardEdits,
                 !state.Saving && !state.Deleting, primary: false));
         }
         if (state.DeleteError is { } deleteError)
-            Add("delete.error", () => StatusAlert(deleteError, palette, error: true,
+            notices.Add(StatusAlert(deleteError, palette, error: true,
                 automationId: "native.vocabulary.edit.delete.error"));
         if (state.Detail is not { } detail || state.Draft is not { } draft)
         {
             if (!state.Loading)
-                Add("retry", () => Action(Localize("Common_Retry"), "native.vocabulary.edit.retry",
+                notices.Add(Action(Localize("Common_Retry"), "native.vocabulary.edit.retry",
                     () => RunMoreOnUi(vocabulary.RetryWordAsync), true, primary: false));
-            Add("cancel", () => Action(Localize("Common_Cancel"), "native.vocabulary.edit.cancel",
-                vocabulary.CloseWord, true, primary: false));
-            return VocabularyWordColumn(header, rows);
+            notices.Add(Action(Localize("Common_Cancel"), "native.vocabulary.edit.cancel",
+                leave, true, primary: false));
+            return VocabularyWordColumn(header, notices, rows);
         }
         var editable = !state.Saving;
         if (state.Saving)
-            Add("saving", () => new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
+            notices.Add(new Row(Arrangement.SpacedBy(10), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth().TestTag("native.vocabulary.edit.saving"),
                 new CircularProgressIndicator { Modifier = Modifier.Size(24) },
-                Body(Localize("Common_Save"), palette, secondary: true),
+                Body(saveLabel, palette, secondary: true),
             });
 
-        Add("terms", () => Card(palette, "native.vocabulary.edit.terms",
-            new ComposableNode[]
+        Add("terms", () =>
+        {
+            var terms = new List<ComposableNode>
             {
                 VocabularyTermsHeading(vocabulary, state, palette),
                 VocabularyTargetField(vocabulary, state, draft, palette),
                 WordField(vocabulary, "VocabWordEdit_NativeLanguageTerm", "VocabWordEdit_NativePlaceholder",
                     "native.vocabulary.edit.native", draft.NativeTerm, nameof(draft.NativeTerm),
                     editable, palette),
-                VocabularySourceRow(detail.Word, palette),
-            }.Concat(VocabularyTranslationCheckRows(vocabulary, state, palette)).ToArray()));
+            };
+            if (!adding)
+            {
+                terms.Add(VocabularySourceRow(detail.Word, palette));
+                terms.AddRange(VocabularyTranslationCheckRows(vocabulary, state, palette));
+            }
+            return Card(palette, "native.vocabulary.edit.terms", terms.ToArray());
+        });
         Add("encoding", () => VocabularyEncodingCard(vocabulary, state, detail, draft,
             editable, palette));
-        // Source: Reference Sentences for an existing word (every word the editor opens).
-        Add("examples", () => VocabularyExamplesCard(vocabulary, state, palette));
+        // Source: Reference Sentences for an existing word; a new one has none yet.
+        if (!adding)
+            Add("examples", () => VocabularyExamplesCard(vocabulary, state, palette));
         if (draft.LexicalUnitType is LexicalUnitType.Phrase or LexicalUnitType.Sentence
             || detail.HasConstituentLinks)
             Add("constituents", () =>
@@ -875,9 +909,12 @@ internal sealed partial class AndroidSliceShell
                         modifier: Modifier.TestTag($"native.vocabulary.edit.constituent.{constituent.Id}")));
                 return Card(palette, "native.vocabulary.edit.constituents", items.ToArray());
             });
-        Add("progress", () => VocabularyProgressCard(vocabulary, state, detail, palette));
         // History: a heading row, then one lazy row per learning event.
-        Add("history", () => VocabularyHistoryHeading(detail, palette));
+        if (!adding)
+        {
+            Add("progress", () => VocabularyProgressCard(vocabulary, state, detail, palette));
+            Add("history", () => VocabularyHistoryHeading(detail, palette));
+        }
         foreach (var item in detail.History)
         {
             var entry = item;
@@ -889,26 +926,39 @@ internal sealed partial class AndroidSliceShell
         if (VocabularyWordCommands.DeleteBlockedReason(detail, Localize) is { } deleteBlocked)
             Add("delete.blocked", () => Caption(deleteBlocked, palette,
                 "native.vocabulary.edit.delete.blocked"));
-        var page = VocabularyWordColumn(header, rows);
+        var page = VocabularyWordColumn(header, notices, rows);
         if (vocabulary.IsDeleteConfirmationPresented)
             page.Add(VocabularyDeleteDialog(vocabulary, state, detail, palette));
         return page;
     }
 
-    private static Column VocabularyWordColumn(ComposableNode header, List<VocabularyRow> rows) =>
-        new Column
+    private static Column VocabularyWordColumn(ComposableNode header, List<ComposableNode> notices, List<VocabularyRow> rows)
+    {
+        var page = new Column
         {
             Modifier.FillMaxSize().TestTag("native.vocabulary.edit.page"),
             header,
-            new LazyColumn<VocabularyRow>(rows, row => row.Content())
-            {
-                Key = row => row.Key,
-                Modifier = Modifier.FillMaxWidth().Weight(1f)
-                    .Padding(horizontal: AndroidVisualTheme.PagePadding)
-                    .TestTag("native.vocabulary.edit.scroll"),
-                VerticalArrangement = Arrangement.SpacedBy(12),
-            },
         };
+        if (notices.Count > 0)
+        {
+            var above = new Column(Arrangement.SpacedBy(8))
+            {
+                Modifier.FillMaxWidth().Padding(start: AndroidVisualTheme.PagePadding, end: AndroidVisualTheme.PagePadding, bottom: 12),
+            };
+            foreach (var notice in notices)
+                above.Add(notice);
+            page.Add(above);
+        }
+        page.Add(new LazyColumn<VocabularyRow>(rows, row => row.Content())
+        {
+            Key = row => row.Key,
+            Modifier = Modifier.FillMaxWidth().Weight(1f)
+                .Padding(horizontal: AndroidVisualTheme.PagePadding)
+                .TestTag("native.vocabulary.edit.scroll"),
+            VerticalArrangement = Arrangement.SpacedBy(12),
+        });
+        return page;
+    }
 
     private static ComposableNode WordSectionHeading(string key, AndroidVisualPalette palette) =>
         Heading(Localize(key), palette, 20, Modifier.TestTag($"native.vocabulary.edit.section.{key}")
@@ -974,12 +1024,13 @@ internal sealed partial class AndroidSliceShell
         var items = new List<ComposableNode>
         {
             WordSectionHeading("VocabWordEdit_EncodingMemoryAids", palette),
-            Body($"{Localize("VocabWordEdit_EncodingStrength")} {Localize(EncodingKey(detail.Word.EncodingLabel))}",
-                palette, modifier: Modifier.TestTag("native.vocabulary.edit.encoding")),
             WordField(vocabulary, "VocabWordEdit_Lemma", "VocabWordEdit_LemmaPlaceholder",
                 "native.vocabulary.edit.lemma", draft.Lemma ?? string.Empty, nameof(draft.Lemma),
                 editable, palette),
         };
+        if (!state.Creating)
+            items.Insert(1, Body($"{Localize("VocabWordEdit_EncodingStrength")} {Localize(EncodingKey(detail.Word.EncodingLabel))}",
+                palette, modifier: Modifier.TestTag("native.vocabulary.edit.encoding")));
         var languages = new[] { string.Empty }.Concat(Constants.Languages)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var selectedLanguage = languages.FirstOrDefault(value =>

@@ -5,8 +5,8 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// The Library as a list-detail split view on a wide window (iOS SplitLayout, departures 72-75):
-/// on a tablet or an unfolded foldable from 678 dp, the Library list sits beside "Choose a place
-/// in your library" while nothing is open; once Resources, Vocabulary or Skills is open, its page
+/// on a tablet or an unfolded foldable from 678 dp, the Library list sits beside the learner's
+/// mountain while nothing is open; once Resources, Vocabulary or Skills is open, its page
 /// takes the list column (380 dp, down to 300) and the open resource, word or skill fills the
 /// rest, or "Choose an item to see it here" while none is. An editor beside the list keeps the
 /// tab bar. Back closes the editor first, then the page, as on a phone. A foldable held as a book
@@ -22,7 +22,7 @@ internal sealed partial class AndroidSliceShell
     private bool IsLibrarySplitShown => IsLibrarySplit && Destination switch
     {
         NativeDestination.Dashboard or NativeDestination.TodaysPlan =>
-            MorePage is MoreScreen.None or MoreScreen.Vocabulary or MoreScreen.Skills,
+            MorePage is MoreScreen.None or MoreScreen.Mountain or MoreScreen.Vocabulary or MoreScreen.Skills,
         NativeDestination.Resources => !IsMoreScreenOpen,
         _ => false,
     };
@@ -42,9 +42,11 @@ internal sealed partial class AndroidSliceShell
 
     private ComposableNode RenderLibrarySplit(IComposer composer, AndroidVisualPalette palette)
     {
-        if (Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan && !IsMoreScreenOpen)
-            return LibrarySplitRow(NativeAdaptiveLayout.LibrarySidebarWidth, 0, RenderLibrary(palette),
-                LibraryPlaceholder("native.library.content.placeholder", "Library_ChooseSection", palette), palette);
+        // Add Word is over the item, or over the mountain.
+        var adding = IsNewWordShown ? VocabularyWordPage(NewWord!, palette) : null;
+        if (Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan && MorePage is MoreScreen.None or MoreScreen.Mountain)
+            return WithMoreToast(composer, LibrarySplitRow(NativeAdaptiveLayout.LibrarySidebarWidth, 0, RenderLibrary(palette),
+                adding ?? MountainPane(palette), palette));
         ComposableNode list;
         ComposableNode? detail;
         switch (MorePage)
@@ -64,9 +66,9 @@ internal sealed partial class AndroidSliceShell
         }
         var (content, gap) = LibraryColumns();
         var row = LibrarySplitRow(content, gap, list,
-            detail ?? LibraryPlaceholder("native.library.detail.placeholder", "Library_ChooseItem", palette),
+            adding ?? detail ?? LibraryPlaceholder("native.library.detail.placeholder", "Library_ChooseItem", palette),
             palette);
-        return IsMoreScreenOpen ? WithMoreToast(composer, row) : row;
+        return WithMoreToast(composer, row);
     }
 
     private static ComposableNode LibrarySplitRow(double listWidth, double gap, ComposableNode list,

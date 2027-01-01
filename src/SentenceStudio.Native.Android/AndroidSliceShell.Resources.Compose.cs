@@ -248,7 +248,7 @@ internal sealed partial class AndroidSliceShell
             Localize("Resources_ResourcesCount"), items.Length), palette, secondary: true,
             modifier: Modifier.Padding(horizontal: AndroidVisualTheme.PagePadding)
                 .TestTag("native.resources.count"));
-        count.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        count.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
         page.Add(count);
         // The last card or row scrolls clear of the floating Sam button, and its
         // hide-on-scroll rule reads this list's edges (docs/sam-entry.md). Each state is
@@ -408,10 +408,10 @@ internal sealed partial class AndroidSliceShell
         name.MaxLines = 1;
         var mediaText = Body(media, palette, secondary: true,
             modifier: Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.metadata"));
-        mediaText.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        mediaText.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
         var time = Body(date, palette, secondary: true,
             modifier: Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.created"));
-        time.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        time.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
         var facts = new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText };
         if (source is not null)
             facts.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)

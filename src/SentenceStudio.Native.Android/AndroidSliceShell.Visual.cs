@@ -11,7 +11,7 @@ internal sealed partial class AndroidSliceShell
     {
         Modifier = modifier,
         Color = palette.Text,
-        FontSize = new Sp(size),
+        FontSize = palette.Sp(size),
         // The heading face is for large text (iOS ThemeAppearance.TakesHeadingFace).
         FontFamily = size >= 22 ? palette.HeadingFont : null,
         FontWeight = size >= 22 && palette.HeadingFont is not null ? FontWeight.ExtraBold : FontWeight.SemiBold,
@@ -36,7 +36,7 @@ internal sealed partial class AndroidSliceShell
     {
         Modifier = modifier,
         Color = secondary ? palette.SecondaryText : palette.Text,
-        FontSize = new Sp(15),
+        FontSize = palette.Sp(15),
     };
 
     private static ComposableNode Card(AndroidVisualPalette palette,

@@ -22,14 +22,18 @@ internal sealed partial class AndroidSliceShell
         VocabularyBrowserEdit state, AndroidVisualPalette palette)
     {
         var actions = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically);
-        var save = new TextButton(() => RunMoreOnUi(vocabulary.SaveAsync), enabled: state.CanSave)
+        var label = Localize(state.Creating ? "Common_Add" : "Common_Save");
+        var save = new TextButton(state.Creating ? SaveNewWord : () => RunMoreOnUi(vocabulary.SaveAsync), enabled: state.CanSave)
         {
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .TestTag("native.vocabulary.edit.save")
-                .Semantics(semantics => semantics.ContentDescription(Localize("Common_Save"))),
+                .Semantics(semantics => semantics.ContentDescription(label)),
         };
-        save.Add(new Text(Localize("Common_Save")));
+        save.Add(new Text(label));
         actions.Add(save);
+        // A new word has nothing to merge or delete.
+        if (state.Creating)
+            return actions;
         var more = new IconButton(() => ToggleMoreMenu(VocabularyWordMenu),
             enabled: !state.Saving && !state.Deleting)
         {
@@ -133,7 +137,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag("native.vocabulary.edit.terms.header"),
             heading,
-            find,
+            state.Creating ? null : find,
         };
     }
 
