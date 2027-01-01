@@ -93,7 +93,7 @@ public sealed class MaterialAdding
         var written = Written.Trim();
         var made = new LearningResource { Title = TitleOf(written), MediaType = "Article", Language = _language, Transcript = written };
         return ActivityResources.Works(StudyBoardRules.ReadingRoute, made) ? SaveAsync(made, [], cancellationToken) : throw new Refused("Material_NoText");
-    });
+    }, cancellationToken);
 
     /// <summary>The video behind the link, with its captions in the language studied. For reading it has to have them.</summary>
     public Task<IReadOnlyList<string>?> AddVideoAsync(CancellationToken cancellationToken = default) => AddAsync(async () =>
@@ -106,7 +106,7 @@ public sealed class MaterialAdding
         {
             title = await _source.VideoTitleAsync(_owner, link, cancellationToken);
         }
-        catch (Exception error) when (error is not (OperationCanceledException or UnauthorizedAccessException))
+        catch (Exception error) when (error is not UnauthorizedAccessException && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(error, "The video of a pasted link could not be read.");
             throw new Refused("Material_NoVideo");
@@ -120,7 +120,7 @@ public sealed class MaterialAdding
             if (tracks.FirstOrDefault() is { } track)
                 captions = await _source.ReadCaptionsAsync(_owner, track, cancellationToken) ?? string.Empty;
         }
-        catch (Exception error) when (error is not (OperationCanceledException or UnauthorizedAccessException) && Material == ActivityMaterial.Video)
+        catch (Exception error) when (error is not UnauthorizedAccessException && !cancellationToken.IsCancellationRequested && Material == ActivityMaterial.Video)
         {
             // It can be watched without them.
             _logger.LogWarning(error, "The captions of a pasted video could not be read.");
@@ -133,7 +133,7 @@ public sealed class MaterialAdding
         if (Material == ActivityMaterial.Text && !ActivityResources.Works(StudyBoardRules.ReadingRoute, made))
             throw new Refused("Material_NoCaptions");
         return await SaveAsync(made, [], cancellationToken);
-    });
+    }, cancellationToken);
 
     /// <summary>The words written, one on each line with its meaning.</summary>
     public Task<IReadOnlyList<string>?> AddWordsAsync(CancellationToken cancellationToken = default) => AddAsync(() =>
@@ -145,7 +145,7 @@ public sealed class MaterialAdding
         }).ToArray();
         return words.Length == 0 ? throw new Refused("Material_NoWords")
             : SaveAsync(new() { Title = _text("Material_WordsList"), MediaType = "Vocabulary List", Language = _language }, words, cancellationToken);
-    });
+    }, cancellationToken);
 
     /// <summary>Everyday words, written for the learner as at the start.</summary>
     public Task<IReadOnlyList<string>?> AddStarterAsync(CancellationToken cancellationToken = default) => AddAsync(async () =>
@@ -153,7 +153,7 @@ public sealed class MaterialAdding
         var words = OffersStarter ? await _starter!.WriteAsync(_owner, _explainedIn!, _language, cancellationToken) : [];
         return words.Count == 0 ? throw new Refused("Material_NoStarter")
             : await SaveAsync(new() { Title = _text("Start_StarterTitle"), Description = _text("Start_StarterDescription"), MediaType = "Vocabulary List", Language = _language, Tags = "starter,vocabulary" }, words, cancellationToken);
-    });
+    }, cancellationToken);
 
     /// <summary>The words up to the level picked.</summary>
     public Task<IReadOnlyList<string>?> AddLevelsAsync(CancellationToken cancellationToken = default) => AddAsync(async () =>
@@ -162,7 +162,7 @@ public sealed class MaterialAdding
             throw new Refused("Material_Failed");
         await levels.AddAsync(_text, cancellationToken);
         return levels.SavedIds;
-    });
+    }, cancellationToken);
 
     /// <summary>A word and its meaning from each line that has both, parted by a tab, an equals sign, a comma or a dash with spaces; each word once.</summary>
     public static IReadOnlyList<(string Word, string Meaning)> ReadWords(string? written)
@@ -199,7 +199,7 @@ public sealed class MaterialAdding
     private async Task<IReadOnlyList<string>> SaveAsync(LearningResource resource, IReadOnlyList<VocabularyWord> words, CancellationToken cancellationToken) =>
         await _source.SaveAsync(_owner, resource, words, cancellationToken) is { Length: > 0 } id ? [id] : throw new Refused("Material_Failed");
 
-    private async Task<IReadOnlyList<string>?> AddAsync(Func<Task<IReadOnlyList<string>>> adds)
+    private async Task<IReadOnlyList<string>?> AddAsync(Func<Task<IReadOnlyList<string>>> adds, CancellationToken cancellationToken)
     {
         if (IsAdding)
             return null;
@@ -212,7 +212,8 @@ public sealed class MaterialAdding
         {
             ErrorKey = refused.Key;
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        // A request that ran out of time is cancelled too, and the learner did not leave.
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(error, "What an activity needs could not be added.");
             ErrorKey = "Material_Failed";

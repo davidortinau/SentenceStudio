@@ -207,7 +207,7 @@ public sealed class CoachWriteAuthority
     [
         "conversation", "cloze", "translation", "reading", "writing", "shadowing", "quiz",
         "vocabulary quiz", "vocab quiz", "flashcards", "number drill", "word association",
-        "describe a scene", "scene", "how do you say", "minimal pairs", "vocabulary matching",
+        "describe a scene", "scene", "describe a picture", "describing a picture", "how do you say", "minimal pairs", "vocabulary matching",
         "matching", "diary", "activity", "translate", "cloze exercise", "daily review", "conjugation",
         "conjugations", "listening", "flashcard", "video watching", "video", "videos",
         "대화", "회화", "읽기", "쓰기", "퀴즈", "번역", "일기", "활동", "빈칸", "장면", "섀도잉", "듣기",

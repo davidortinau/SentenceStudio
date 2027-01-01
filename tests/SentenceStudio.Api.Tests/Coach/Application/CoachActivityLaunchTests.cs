@@ -152,6 +152,9 @@ public class CoachActivityLaunchTests
         var told = typeof(CoachActivityLaunchIntent).GetProperty(nameof(CoachActivityLaunchIntent.Activity))!
             .GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
             .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        var korean = Texts("AppResources.ko.resx");
+        foreach (var tile in StudyBoardRules.Tiles)
+            told.Should().Contain(korean[tile.LabelKey], "a learner asks by the name on the tile");
         foreach (var activity in Activities())
         {
             System.Text.RegularExpressions.Regex.IsMatch(told, $@"\b{activity}\b").Should().BeTrue($"{activity} has to be named");
@@ -164,8 +167,7 @@ public class CoachActivityLaunchTests
     [InlineData("AppResources.ko.resx", "{0} 시작해줘")]
     public void Asking_to_start_an_activity_by_the_name_on_its_tile_opens_it(string file, string asks)
     {
-        var texts = System.Xml.Linq.XDocument.Load(FindSource("src/SentenceStudio.Shared/Resources/Strings/" + file)).Root!.Elements("data")
-            .ToDictionary(text => text.Attribute("name")!.Value, text => text.Element("value")!.Value);
+        var texts = Texts(file);
         foreach (var tile in StudyBoardRules.Tiles)
         {
             var said = string.Format(asks, texts[tile.LabelKey]);
@@ -197,6 +199,10 @@ public class CoachActivityLaunchTests
         launch.Activity.Should().Be(CoachActivityKind.VideoWatching);
         launch.ResourceIds.Should().Equal("video-1");
     }
+
+    private static Dictionary<string, string> Texts(string file) =>
+        System.Xml.Linq.XDocument.Load(FindSource("src/SentenceStudio.Shared/Resources/Strings/" + file)).Root!.Elements("data")
+            .ToDictionary(text => text.Attribute("name")!.Value, text => text.Element("value")!.Value);
 
     private static IEnumerable<CoachActivityKind> Activities() => Enum.GetValues<CoachActivityKind>().Where(activity => activity != CoachActivityKind.Unknown);
 

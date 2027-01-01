@@ -90,6 +90,19 @@ public sealed class MaterialAddingTests
         Assert.Single(_source.Saved);
     }
 
+    [Fact]
+    public async Task ARequestThatRunsOutOfTimeIsAFailureAndLeavingIsNot()
+    {
+        _source.TimesOut = true;
+        var adding = (await OpenAsync("reading"))!;
+        adding.Written = "안녕하세요. 저는 학생이에요.";
+        Assert.Null(await adding.AddTextAsync());
+        Assert.Equal("Material_Failed", adding.ErrorKey);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => adding.AddTextAsync(new CancellationToken(canceled: true)));
+        Assert.False(adding.IsAdding);
+    }
+
     [Theory]
     [InlineData("https://example.invalid/clip", false, "Material_NoLink")]
     [InlineData("https://youtu.be/dQw4w9WgXcQ", true, "Material_NoVideo")]
@@ -161,7 +174,7 @@ public sealed class MaterialAddingTests
 
     private sealed class Source : IActivityMaterialSource
     {
-        public bool HasWords, IsOffline, Refuses;
+        public bool HasWords, IsOffline, Refuses, TimesOut;
         public TranscriptTrack[] Tracks = [];
         public List<(LearningResource Resource, IReadOnlyList<VocabularyWord> Words)> Saved { get; } = [];
 
@@ -174,6 +187,8 @@ public sealed class MaterialAddingTests
         public Task<string?> SaveAsync(string owner, LearningResource resource, IReadOnlyList<VocabularyWord> words, CancellationToken cancellationToken)
         {
             Assert.Equal(Owner, owner);
+            if (TimesOut)
+                throw new TaskCanceledException();
             if (Refuses)
                 return Task.FromResult<string?>(null);
             Saved.Add((resource, words));

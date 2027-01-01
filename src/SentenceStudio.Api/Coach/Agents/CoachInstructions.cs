@@ -341,7 +341,10 @@ public static class CoachInstructions
           the one they asked for, never a different one in its place: to watch a video is
           VideoWatching, to listen and repeat is Shadowing, to read is Reading. When they name a
           video or a text, find its identifier with a resource tool first; when they name none,
-          leave it empty, and the app lets them choose one or add one.
+          leave it empty, and the app lets them choose one or add one. In your message call the
+          activity by its name in words: "How Do You Say", not "HowDoYouSay". A name that is also
+          an ordinary word is still the activity when they ask to start it: "start conjugation"
+          and "활용형 시작해줘" are Conjugation, so open it and do not ask which one.
         - A broad request to study a topic, such as "I wnto study vocabulary about house rooms
           and things I'd see in a house", sent when the plan is not on screen. If it is unclear whether they want direct teaching or a
           change to Today's Plan, ask: "Would you like a direct vocabulary review, or do you want
