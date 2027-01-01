@@ -34,7 +34,8 @@ public sealed class AndroidMountainDrawingContractTests
         Assert.Contains("FollowStudyMountain();", SourceSlice.Between(shell, "private void OnDashboardChanged(", "private void OnQuizChanged("));
         Assert.Contains("else if (_tab == ShellTab.Study && !IsRunOpen)\n                FollowStudyMountain();", shell);
         var open = SourceSlice.Between(Source("AndroidSliceShell.Mountain.cs"), "private void OpenTodayOnMountain()", "private void UseMountain(");
-        Assert.Contains("SelectTabNow(ShellTab.Library)", open);
+        // In the Library, where the form that asks can be seen.
+        Assert.Contains("if (!SelectTabNow(ShellTab.Library) || !LeaveNewWord())\n            return;", open);
         Assert.Contains("browser.LightWords(words, practiced);", open);
         Assert.Contains("ResetStudyMountain();", SourceSlice.Between(Source("AndroidSliceShell.Mountain.cs"), "private void ResetMountain()", "private void LeaveMountain()"));
     }
@@ -57,9 +58,12 @@ public sealed class AndroidMountainDrawingContractTests
         var picture = Source("AndroidMountainPicture.cs");
         Assert.Contains("_layers.Concat(_marks.Concat(_raised).Select(", picture);
         Assert.Contains("layer.IsPage ? palette.Theme.Body", picture);
-        // A ring is thinner where there are marks, so its line is part of what a kept path is known by.
-        Assert.Contains("layer.IsKnown, layer.Count, layer.Line)", picture);
+        Assert.Contains("AndroidMountainPaths.Keep(_of == of ? _layers : [], drawing.Layers", picture);
     }
+
+    [Fact]
+    public void ATapOnTheGraph_GoesToTheWeekOfTheGraphThatIsShown() =>
+        Assert.Contains("DetectTapGestures(onTap: at => Go(graph.WeekAt(at.X / WindowDensity)), key: AndroidEffectKey.Of(timeline, width))", TimePage);
 
     [Fact]
     public void OverTime_StopsWhenItIsNotLookedAt()
