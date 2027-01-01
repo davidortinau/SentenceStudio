@@ -139,6 +139,45 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync()).Should().Be(1);
     }
 
+    // The web app's HttpClient stack re-sends a request whose connection the server closed without
+    // an answer (SocketsHttpHandler does, even on a new connection), so a lost reply can turn into
+    // a second DELETE before ServerAuthService sees anything fail. It finds no account, which is a
+    // deletion: the learner ends signed out, as the browser run for issue 927 showed.
+    [Fact]
+    public async Task ALostReply_ThatTheTransportResends_EndsAsADeletion()
+    {
+        await using var api = new LostReplyApi(lostReplies: 1);
+        _api.Real = api;
+        var auth = CreateService();
+        await auth.RegisterAsync(Email, Password, "Learner");
+        await SignInAsync();
+
+        var outcome = await ((IAuthService)auth).DeleteAccountWithOutcomeAsync();
+
+        outcome.Deleted.Should().BeTrue("the re-sent request found no account");
+        api.Requests.Should().BeGreaterThan(1, "the first request reached the API and its answer was lost");
+    }
+
+    [Fact]
+    public async Task WhenNoAnswerEverArrives_TheOutcomeIsUnconfirmed_AndASecondPressFindingNoAccountIsADeletion()
+    {
+        await using var api = new LostReplyApi(lostReplies: int.MaxValue);
+        _api.Real = api;
+        var auth = CreateService();
+        await auth.RegisterAsync(Email, Password, "Learner");
+        await SignInAsync();
+
+        var first = await ((IAuthService)auth).DeleteAccountWithOutcomeAsync();
+
+        first.Deleted.Should().BeFalse();
+        first.Unconfirmed.Should().BeTrue("the page then says the deletion could not be confirmed");
+
+        api.StopLosingReplies();
+        var second = await ((IAuthService)auth).DeleteAccountWithOutcomeAsync();
+
+        second.Deleted.Should().BeTrue("the account is gone, so the second press goes through sign-out");
+    }
+
     private ServerAuthService CreateService() => new(
         _provider.GetRequiredService<IServiceScopeFactory>(),
         _http,
@@ -163,13 +202,94 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         public List<SentRequest> Requests { get; } = new();
         public Func<HttpResponseMessage> Answer { get; set; } = () => new HttpResponseMessage(HttpStatusCode.OK);
 
-        public HttpClient CreateClient(string name) =>
-            new(this, disposeHandler: false) { BaseAddress = new Uri("https://api.test") };
+        // A real socket server instead of the recording handler, for the cases where the
+        // transport's own behaviour matters.
+        public LostReplyApi? Real { get; set; }
+
+        public HttpClient CreateClient(string name) => Real is { } real
+            ? new(new SocketsHttpHandler(), disposeHandler: true) { BaseAddress = real.Address }
+            : new(this, disposeHandler: false) { BaseAddress = new Uri("https://api.test") };
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(new(request.Method, request.RequestUri!.AbsolutePath, request.Headers.Authorization?.Parameter));
             return Task.FromResult(Answer());
+        }
+    }
+
+
+    /// <summary>
+    /// An API on a real socket whose first <c>lostReplies</c> requests reach it and get no answer:
+    /// the connection is closed after the request was read. Every later request is answered
+    /// <c>404</c> "Account not found.", which is what the API says once the account is gone.
+    /// </summary>
+    private sealed class LostReplyApi : IAsyncDisposable
+    {
+        private readonly System.Net.Sockets.TcpListener _listener = new(IPAddress.Loopback, 0);
+        private int _lostReplies;
+        private int _requests;
+
+        public LostReplyApi(int lostReplies)
+        {
+            _lostReplies = lostReplies;
+            _listener.Start();
+            _ = Task.Run(AcceptAsync);
+        }
+
+        public Uri Address => new($"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}");
+        public int Requests => Volatile.Read(ref _requests);
+        public void StopLosingReplies() => Volatile.Write(ref _lostReplies, 0);
+
+        private async Task AcceptAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    var client = await _listener.AcceptTcpClientAsync();
+                    _ = Task.Run(() => ServeAsync(client));
+                }
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or System.Net.Sockets.SocketException or InvalidOperationException)
+            {
+                // The listener was stopped by DisposeAsync.
+            }
+        }
+
+        private async Task ServeAsync(System.Net.Sockets.TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    var stream = client.GetStream();
+                    var head = new StringBuilder();
+                    var buffer = new byte[1024];
+                    while (!head.ToString().Contains("\r\n\r\n"))
+                    {
+                        var read = await stream.ReadAsync(buffer);
+                        if (read == 0)
+                            return;
+                        head.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                    }
+                    var number = Interlocked.Increment(ref _requests);
+                    if (number <= Volatile.Read(ref _lostReplies))
+                        return;
+                    var body = """{"error":"Account not found."}""";
+                    var answer = $"HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}";
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(answer));
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+                {
+                    // The client went away first.
+                }
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _listener.Stop();
+            return ValueTask.CompletedTask;
         }
     }
 
