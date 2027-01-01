@@ -785,6 +785,12 @@ public static partial class DeviceSyncEndpoints
                 return new Refusal($"{table.Name}.{counter} is only added to (plan.progress), never set on a stored row.");
             if (names.Count == 2)
                 return null;
+            if (table.Name == "LearningResource" && !names.Contains("SourceKind")
+                && await SourceKeptAsTranscriptAsync(connection, transaction, upsert, cancellationToken) is { } source)
+            {
+                names.Add("SourceKind");
+                values.Add(new NpgsqlParameter($"p{values.Count}", source));
+            }
             var earliest = rule.KeepEarliest ?? [];
             var sets = names.Select((name, index) => (name, index)).Skip(2)
                 .Select(column => earliest.Contains(column.name)

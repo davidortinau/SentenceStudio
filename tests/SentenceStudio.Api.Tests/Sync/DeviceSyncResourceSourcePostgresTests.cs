@@ -61,6 +61,29 @@ public sealed class DeviceSyncResourceSourcePostgresTests
         (await SourceAsync(harness, film)).Should().BeNull("the learner's own later choice clears it");
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task A_harvested_transcript_keeps_the_old_types_source_only_when_nothing_was_chosen()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("source_harvest");
+        var a = await LearnerAsync(harness);
+        var (film, chosen, other) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await PushAsync(harness, a, Create(film, new { Title = "Film", MediaType = "Video" }),
+            Create(chosen, new { Title = "Lesson", MediaType = "Video" }), Create(other, new { Title = "Other", MediaType = "Other" }));
+
+        // Another device chose while this one harvested offline: what "Harvest transcript" sends, after it.
+        await PushAsync(harness, a, Edit(chosen, new { SourceKind = "class", UpdatedAt = Monday.AddHours(1) }, 1));
+        var harvests = new[] { film, chosen, other }.Select(id =>
+            Edit(id, new { Transcript = "안녕", MediaType = "Transcript", UpdatedAt = Monday.AddHours(2) }, 2)).ToArray();
+        (await PushAsync(harness, a, harvests)).Results.Should().OnlyContain(result => result.Status == SyncPushStatus.Applied);
+
+        (await SourceAsync(harness, film)).Should().Be(WordSources.Drama);
+        (await SourceAsync(harness, chosen)).Should().Be(WordSources.Class);
+        (await SourceAsync(harness, other)).Should().BeNull();
+        // A second harvest finds a transcript, which says nothing about before.
+        await PushAsync(harness, a, Edit(other, new { Transcript = "또", MediaType = "Transcript", UpdatedAt = Monday.AddHours(3) }, 3));
+        (await SourceAsync(harness, other)).Should().BeNull();
+    }
+
     private static async Task<string> LearnerAsync(ApplicationOperationPostgresHarness harness)
     {
         var id = Guid.NewGuid().ToString();

@@ -230,6 +230,24 @@ public static partial class DeviceSyncEndpoints
         return JsonSerializer.SerializeToElement(node);
     }
 
+    /// <summary>
+    /// The source to store with a change that makes a resource a transcript ("Harvest transcript"; no form
+    /// offers that type): the one its old type gave, when the stored row (locked by the caller) has none. Null
+    /// when there is nothing to store.
+    /// </summary>
+    private static async Task<string?> SourceKeptAsTranscriptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        SyncRowUpsert upsert, CancellationToken cancellationToken)
+    {
+        if (!upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
+            || type.GetString() != "Transcript")
+            return null;
+        await using var read = new NpgsqlCommand(
+            """SELECT "MediaType" FROM "LearningResource" WHERE "Id" = @id AND "SourceKind" IS NULL AND "MediaType" <> 'Transcript'""",
+            connection, transaction);
+        read.Parameters.AddWithValue("id", upsert.Id);
+        return WordSources.KeptAsTranscript(null, await read.ExecuteScalarAsync(cancellationToken) as string);
+    }
+
     /// <summary>A new resource, the words made with it and the learner's words linked to it.</summary>
     private static async Task<Refusal?> CreateResourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string owner, SyncResourceCreate create, DateTime at, CancellationToken cancellationToken)

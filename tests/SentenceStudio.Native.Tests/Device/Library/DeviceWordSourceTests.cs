@@ -182,9 +182,7 @@ public sealed class DeviceWordSourceTests : IDisposable
         var items = (await Library.ListAsync(A, default)).ToDictionary(item => item.Id);
         Assert.Equal(("Transcript", WordSources.Drama), (items["film"].MediaType, items["film"].Source));
         Assert.Equal(("Transcript", WordSources.Class), (items["lesson"].MediaType, items["lesson"].Source));
-        var sent = (await _db.OutboxAsync(A)).Where(change => change.Row == "film").Select(change => change.Data).ToList();
-        Assert.Contains(sent, data => data.Contains("\"SourceKind\":\"drama\"", StringComparison.Ordinal));
-        Assert.DoesNotContain((await _db.OutboxAsync(A)).Where(change => change.Row == "lesson"),
-            change => change.Data.Contains("SourceKind", StringComparison.Ordinal));
+        // The server works it out from its own row, so a choice made on another device meanwhile stands.
+        Assert.DoesNotContain(await _db.OutboxAsync(A), change => change.Data.Contains("SourceKind", StringComparison.Ordinal));
     }
 }

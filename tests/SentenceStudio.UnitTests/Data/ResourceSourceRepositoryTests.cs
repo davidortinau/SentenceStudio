@@ -18,6 +18,7 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
     private const string A = "learner-a";
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly Meanwhile _meanwhile = new();
     private readonly ServiceProvider _services;
     private readonly LearningResourceRepository _resources;
 
@@ -27,7 +28,11 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
         var preferences = new Mock<IPreferencesService>();
         preferences.Setup(p => p.Get("active_profile_id", string.Empty)).Returns(A);
         var services = new ServiceCollection();
-        services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+        services.AddLogging();
+        services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection).AddInterceptors(_meanwhile));
+        services.AddScoped<ExampleSentenceRepository>();
+        services.AddScoped<VocabularyProgressRepository>();
+        services.AddScoped<LearningResourceRepository>();
         services.AddSingleton(preferences.Object);
         _services = services.BuildServiceProvider();
         _resources = new LearningResourceRepository(_services, NullLogger<LearningResourceRepository>.Instance, null!);
@@ -42,6 +47,58 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
     {
         _services.Dispose();
         _connection.Dispose();
+    }
+
+    [Theory]
+    [InlineData(null, "drama")]
+    [InlineData("class", "class")]
+    public async Task ATranscriptImportedIntoAVideo_KeepsItADrama_UnlessTheLearnerChoseMeanwhile(string? chosen, string expected)
+    {
+        var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video" });
+        _meanwhile.Chosen = chosen;
+        var import = ActivatorUtilities.CreateInstance<EfContentImportCommitter>(_services);
+
+        await import.CommitImportAsync(new ContentImportCommit
+        {
+            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = id, TargetLanguage = "Korean" },
+            HarvestTranscript = true, TranscriptText = "안녕하세요", Preview = new ContentImportPreview { SourceText = "안녕하세요" },
+        });
+
+        (await _resources.GetResourceAsync(id))!.MediaType.Should().Be("Transcript");
+        (await StoredAsync(id)).Should().Be(expected);
+    }
+
+    /// <summary>Another device's choice, committed between the importer's read of the resource and its first write to it.</summary>
+    private sealed class Meanwhile : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public string? Chosen { get; set; }
+
+        private void Choose(System.Data.Common.DbCommand command)
+        {
+            if (Chosen is not { } source || !command.CommandText.Contains("UPDATE \"LearningResource\"", StringComparison.Ordinal))
+                return;
+            Chosen = null;
+            using var write = command.Connection!.CreateCommand();
+            write.Transaction = command.Transaction;
+            write.CommandText = $"UPDATE \"LearningResource\" SET \"SourceKind\" = '{source}'";
+            write.ExecuteNonQuery();
+        }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Choose(command);
+            return new(result);
+        }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Choose(command);
+            return new(result);
+        }
     }
 
     private async Task<string?> StoredAsync(string id) => (await _resources.GetResourceAsync(id))!.SourceKind;

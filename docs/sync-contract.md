@@ -235,8 +235,12 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   - *A device names it only when the learner set it*: in a `resource.create` when one was chosen, in a
     `row.upsert` when this edit changed it (null when it was taken back). An edit of other fields never
     names it, so neither an app from before the column nor a page opened before another device's choice
-    clears it. One exception: "Harvest transcript" into a resource with no choice changes its type to
-    `Transcript`, and names the source the old type gave, so that a video's words stay a drama's.
+    clears it.
+  - *"Harvest transcript"* changes a resource's type to `Transcript`, which would make a video's words
+    reading. The device keeps the source the old type gave in its own row and sends the type alone; the
+    server, when a `row.upsert` makes a resource a `Transcript` and its stored row has no choice, stores the
+    source that row's old type gave. So a choice made on another device meanwhile stands, and an older app's
+    harvest is right too. No form offers the type `Transcript`. The web's importer writes under the same condition.
   - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
     is refused and the device takes the server's row.
   - *The server checks it.* A value it knows is stored in lower case. One it does not (a newer app's) is left
