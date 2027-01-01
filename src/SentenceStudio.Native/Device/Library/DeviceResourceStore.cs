@@ -200,6 +200,9 @@ public sealed partial class DeviceResourceStore(
                 fields.Add(("UpdatedAt", updatedAt));
                 await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
                     fields, updatedAt, cancellationToken).ConfigureAwait(false);
+                if (content is not null)
+                    await DeviceMyWords.RelabelledAsync(connection, transaction, owner, resourceId, content.Language,
+                        language, cancellationToken).ConfigureAwait(false);
                 return ResourceMetadataUpdateResult.Success;
             }
             var smart = await connection.FirstOrDefaultAsync(transaction,

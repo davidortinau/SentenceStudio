@@ -260,19 +260,20 @@ public sealed partial class DeviceResourceStore
 
             var removed = currentIds.Where(id => !selectedIds.Contains(id)).ToList();
             var added = selectedIds.Where(id => !currentIds.Contains(id)).ToList();
+            // Added first, so a push that ends between them never leaves the server with a word in no resource.
+            foreach (var resourceId in added)
+            {
+                await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, draft.Id, cancellationToken)
+                    .ConfigureAwait(false);
+                await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [draft.Id], true,
+                    now, cancellationToken).ConfigureAwait(false);
+            }
             foreach (var resourceId in removed)
             {
                 await connection.ExecuteAsync(transaction,
                     "DELETE FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @r AND \"VocabularyWordId\" = @w",
                     cancellationToken, ("@r", resourceId), ("@w", draft.Id)).ConfigureAwait(false);
                 await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [draft.Id], false,
-                    now, cancellationToken).ConfigureAwait(false);
-            }
-            foreach (var resourceId in added)
-            {
-                await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, draft.Id, cancellationToken)
-                    .ConfigureAwait(false);
-                await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [draft.Id], true,
                     now, cancellationToken).ConfigureAwait(false);
             }
             await DeviceMyWords.EnsureAsync(connection, transaction, owner, [draft.Id],

@@ -201,6 +201,68 @@ public sealed class MyWordsRepositoryTests : IDisposable
         ResourcesOf("Brot").Should().Equal(German);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AListGivenAnotherLanguage_KeepsOnlyThatLanguagesWords(bool nativeSave)
+    {
+        Resource("one");
+        Word("사과", "Korean", A);
+        Word("배", null, A);
+        Word("감", "Korean", A, "one");
+        await _resources.EnsureWordsHaveResourceAsync(["사과", "배"]);
+        await _resources.AddVocabularyToResourceAsync(Korean, "감");
+        var list = (await _resources.GetResourceAsync(Korean))!;
+
+        if (nativeSave)
+        {
+            var text = Read(db => db.LearningResources.Where(row => row.Id == Korean).Select(row => row.UpdatedAt.ToString()).Single());
+            var original = new ResourceContentSnapshot(new ResourceMetadataSnapshot(list.UpdatedAt, list.Title, list.Description,
+                list.Tags, text), list.MediaType, list.Language, list.MediaUrl, list.Transcript, list.Translation);
+            (await _resources.UpdateResourceContentAsync(Korean, A, original, new ResourceContentUpdate(list.Title!, list.Description,
+                list.Tags, list.MediaType, "German", list.MediaUrl, list.Transcript, list.Translation)))
+                .Should().Be(ResourceMetadataUpdateResult.Success);
+        }
+        else
+        {
+            list.Language = "German";
+            (await _resources.SaveResourceAsync(list)).Should().Be(Korean);
+        }
+
+        var second = SyncIds.MyWords(A, "Korean", 1);
+        ResourcesOf("사과").Should().Equal(second);
+        ResourcesOf("배").Should().Equal([second], "it had the list's old language");
+        ResourcesOf("감").Should().Equal("one");
+    }
+
+    [Fact]
+    public async Task ANewWord_GoesIntoItsResourcesInTheSameWrite_OrIsNotSaved()
+    {
+        Resource("one");
+        Resource("theirs", owner: B);
+
+        (await _resources.SaveWordAsync(new VocabularyWord { Id = "사과", TargetLanguageTerm = "사과", Language = "Korean" }, A, ["one"]))
+            .Should().Be(1);
+        (await _resources.SaveWordAsync(new VocabularyWord { Id = "배", TargetLanguageTerm = "배", Language = "Korean" }, A, []))
+            .Should().Be(1);
+        (await _resources.SaveWordAsync(new VocabularyWord { Id = "감", TargetLanguageTerm = "감", Language = "Korean" }, A, ["theirs"]))
+            .Should().Be(-1);
+
+        ResourcesOf("사과").Should().Equal("one");
+        ResourcesOf("배").Should().Equal(Korean);
+        Read(db => db.VocabularyWords.Any(word => word.Id == "감")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AWordWithoutALanguage_TakesThatOfTheResourceItWasMeantFor()
+    {
+        Word("Brot", null, A);
+
+        await _resources.EnsureWordsHaveResourceAsync(["Brot"], resourceLanguage: "German");
+
+        ResourcesOf("Brot").Should().Equal(German);
+    }
+
     [Fact]
     public async Task AMerge_LeavesTheKeptWordInAResource()
     {

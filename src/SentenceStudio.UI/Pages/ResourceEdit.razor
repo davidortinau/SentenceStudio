@@ -671,8 +671,8 @@ else
         isQuickAddAttaching = true;
         try
         {
-            var word = await GetOrCreateWordAsync(targetTerm, quickAddNativeTerm.Trim(), lemma: null, language: resource.Language);
-            var added = await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
+            var (word, linked) = await GetOrCreateWordAsync(targetTerm, quickAddNativeTerm.Trim(), lemma: null, language: resource.Language);
+            var added = linked || await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
             if (added)
             {
                 AppendVocabularyWord(word);
@@ -789,7 +789,7 @@ else
 
                 if (!isDuplicate)
                 {
-                    var dbWord = await GetOrCreateWordAsync(
+                    var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
                     resource.Vocabulary.Add(dbWord);
@@ -861,7 +861,7 @@ else
 
                 if (!isDuplicate)
                 {
-                    var dbWord = await GetOrCreateWordAsync(
+                    var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
                     resource.Vocabulary.Add(dbWord);
@@ -988,7 +988,7 @@ Transcript:
 
                 try
                 {
-                    var word = await GetOrCreateWordAsync(targetTerm, nativeTerm, wordData.Lemma?.Trim(), wordData.Language?.Trim() ?? targetLanguage);
+                    var (word, _) = await GetOrCreateWordAsync(targetTerm, nativeTerm, wordData.Lemma?.Trim(), wordData.Language?.Trim() ?? targetLanguage);
                     resource.Vocabulary.Add(word);
 
                     if ((DateTime.UtcNow - word.CreatedAt).TotalSeconds < 5)
@@ -1027,7 +1027,7 @@ Transcript:
         }
     }
 
-    // Words this page saved and has yet to see linked to the resource.
+    // Words the learner already had that this page changed and has yet to see linked to the resource.
     private readonly List<string> savedWordIds = [];
 
     /// <summary>
@@ -1042,7 +1042,7 @@ Transcript:
         savedWordIds.Clear();
         try
         {
-            if (!await ResourceRepo.EnsureWordsHaveResourceAsync(words))
+            if (!await ResourceRepo.EnsureWordsHaveResourceAsync(words, resourceLanguage: resource?.Language))
                 Logger.LogError("{Count} saved words could not be checked for a resource", words.Length);
         }
         catch (Exception ex)
@@ -1052,7 +1052,8 @@ Transcript:
         }
     }
 
-    private async Task<VocabularyWord> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)
+    /// <summary>The learner's word with this term, or a new one saved into this resource in the same write (Linked).</summary>
+    private async Task<(VocabularyWord Word, bool Linked)> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)
     {
         var existing = await ResourceRepo.GetWordByTargetTermAsync(targetTerm);
         if (existing != null)
@@ -1076,7 +1077,7 @@ Transcript:
                 await ResourceRepo.SaveWordAsync(existing);
                 savedWordIds.Add(existing.Id);
             }
-            return existing;
+            return (existing, false);
         }
 
         var word = new VocabularyWord
@@ -1089,12 +1090,11 @@ Transcript:
             UpdatedAt = DateTime.UtcNow
         };
 
-        var result = await ResourceRepo.SaveWordAsync(word);
+        var result = await ResourceRepo.SaveWordAsync(word, resourceIds: [resource!.Id]);
         if (result <= 0)
             throw new Exception($"Failed to save word: {targetTerm}");
-        savedWordIds.Add(word.Id);
 
-        return word;
+        return (word, true);
     }
 
     private static bool IsLikelyLatinScript(string text)

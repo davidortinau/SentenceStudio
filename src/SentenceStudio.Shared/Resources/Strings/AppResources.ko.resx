@@ -9338,4 +9338,8 @@
     <value>My Words에는 다른 리소스에 없는 단어가 있어 삭제할 수 없습니다. 먼저 해당 단어를 다른 리소스에 추가하거나 삭제하세요.</value>
     <comment>Deleting the My Words list while it is the only resource of some of its words</comment>
   </data>
+  <data name="Coach_VocabularyUndo_StaysInMyWords" xml:space="preserve">
+    <value>변경된 것이 없습니다. “{0}”은(는) 다른 리소스에 없어 My Words에 남습니다.</value>
+    <comment>Sam's receipt when the learner undoes an add or a link to My Words and the word is in no other resource. {0} is the word.</comment>
+  </data>
 </root>

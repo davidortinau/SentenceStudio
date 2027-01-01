@@ -56,18 +56,23 @@ public static class MyWords
 
     /// <summary>
     /// What must change so that each of <paramref name="words"/> is in at least one resource. A word
-    /// with a language of its own also leaves a My Words list of another language.
+    /// with a language of its own also leaves a My Words list of another language. When
+    /// <paramref name="relabelledList"/>, a My Words list, was just given another language,
+    /// <paramref name="leavingLanguage"/> is the one it had, and a word without a language leaves it
+    /// with that one.
     /// </summary>
     public static Changes Plan(IReadOnlyCollection<Word> words, IReadOnlyCollection<Link> links,
-        string? leavingLanguage, string? targetLanguage)
+        string? leavingLanguage, string? targetLanguage, string? relabelledList = null)
     {
         var byWord = links.ToLookup(link => link.WordId, StringComparer.Ordinal);
         var leave = new List<Link>();
         var join = new List<(string Language, string WordId)>();
         foreach (var word in words)
         {
-            var wrong = IsUnknown(word.Language) ? [] : byWord[word.Id]
-                .Where(link => Is(link.ResourceId) && !SameLanguage(link.ResourceLanguage, word.Language)).ToList();
+            var unknown = IsUnknown(word.Language);
+            var wrong = byWord[word.Id].Where(link => Is(link.ResourceId)
+                && (!unknown || link.ResourceId == relabelledList && !IsUnknown(leavingLanguage))
+                && !SameLanguage(link.ResourceLanguage, unknown ? leavingLanguage : word.Language)).ToList();
             leave.AddRange(wrong);
             if (byWord[word.Id].Count() == wrong.Count)
                 join.Add((LanguageFor(word.Language, leavingLanguage, targetLanguage), word.Id));

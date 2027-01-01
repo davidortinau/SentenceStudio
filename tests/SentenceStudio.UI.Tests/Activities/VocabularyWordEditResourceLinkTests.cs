@@ -136,6 +136,66 @@ public sealed class VocabularyWordEditResourceLinkTests
     }
 
     [Fact]
+    public async Task Save_ANewWordWithAResource_IsNeverSavedWithoutIt()
+    {
+        await using var fixture = await CreateAsync();
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var (_, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = "0" }));
+        Members.Set(page, "targetLanguageTerm", "하늘");
+        Members.Set(page, "nativeLanguageTerm", "sky");
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+            Members.Get<HashSet<string>>(page, "selectedResourceIds").Add(resource.Id));
+        // A word written on its own could be synced before its link.
+        await SqlAsync(fixture, "CREATE TRIGGER no_link BEFORE INSERT ON \"ResourceVocabularyMapping\" BEGIN SELECT RAISE(ABORT, 'no'); END");
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+        (await fixture.RowsAsync<VocabularyWord>()).Should().NotContain(w => w.TargetLanguageTerm == "하늘");
+
+        await SqlAsync(fixture, "DROP TRIGGER no_link");
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+
+        fixture.Toasts.Should().Contain(t => t.Type == ToastType.Success);
+        var word = (await fixture.RowsAsync<VocabularyWord>()).Single(w => w.TargetLanguageTerm == "하늘");
+        (await fixture.RowsAsync<ResourceVocabularyMapping>()).Where(m => m.VocabularyWordId == word.Id)
+            .Select(m => m.ResourceId).Should().Equal(resource.Id);
+    }
+
+    [Fact]
+    public async Task ResourceEdit_AnImportedOrQuickAddedWord_IsNeverSavedOutsideTheResource()
+    {
+        await using var fixture = await CreateAsync();
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        await SqlAsync(fixture, $"UPDATE \"LearningResource\" SET \"Language\" = 'German' WHERE \"Id\" = '{resource.Id}'");
+        var (_, page) = await fixture.Renderer.RenderAsync<SentenceStudio.WebUI.Pages.ResourceEdit>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = resource.Id }));
+        await SqlAsync(fixture, $"CREATE TRIGGER no_link BEFORE INSERT ON \"ResourceVocabularyMapping\" WHEN NEW.\"ResourceId\" = '{resource.Id}' BEGIN SELECT RAISE(ABORT, 'no'); END");
+        Members.Set(page, "vocabList", "Brot,bread");
+        await fixture.Renderer.InvokeAsync(page, "ImportVocabulary");
+        (await fixture.RowsAsync<LearningResource>()).Should().NotContain(r => r.Id.StartsWith("mw:"),
+            "a German list's word has no business in the Korean list");
+
+        await SqlAsync(fixture, "DROP TRIGGER no_link");
+        Members.Set(page, "vocabList", "Brot,bread");
+        await fixture.Renderer.InvokeAsync(page, "ImportVocabulary");
+        Members.Set(page, "quickAddQuery", "Haus");
+        Members.Set(page, "quickAddNativeTerm", "house");
+        fixture.Toasts.Clear();
+        await fixture.Renderer.InvokeAsync(page, "ConfirmCreateQuickAddWordAsync");
+
+        fixture.Toasts.Should().Contain(t => t.Type == ToastType.Success);
+        var words = (await fixture.RowsAsync<VocabularyWord>()).Where(w => w.TargetLanguageTerm is "Brot" or "Haus").Select(w => w.Id).ToList();
+        words.Should().HaveCount(2);
+        (await fixture.RowsAsync<ResourceVocabularyMapping>()).Where(m => words.Contains(m.VocabularyWordId))
+            .Should().HaveCount(2).And.OnlyContain(m => m.ResourceId == resource.Id);
+    }
+
+    private static async Task SqlAsync(ActivityPageFixture fixture, string sql)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync(sql);
+    }
+
+    [Fact]
     public async Task Save_MovingAWordToAnotherResource_DoesNotAlsoPutItInMyWords()
     {
         await using var fixture = await CreateAsync();

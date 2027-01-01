@@ -192,7 +192,7 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
                 _logger.LogError(
                     "[Coach] A vocabulary entry created for a link that failed could not be removed ({Result}). Entity {EntityId}.",
                     cleanup, word.Id);
-                await _resources.EnsureWordsHaveResourceAsync([word.Id], userProfileId).ConfigureAwait(false);
+                await _resources.EnsureWordsHaveResourceAsync([word.Id], userProfileId, resource.Language).ConfigureAwait(false);
             }
 
             throw DataAccessFailure(new InvalidOperationException("The vocabulary entry could not be linked."));
@@ -253,6 +253,7 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         // had is merely unlinked, because the undo is of the addition, not of their collection.
         // It is deleted with its link, not unlinked first: a word left without a resource would go
         // into My Words. The delete runs to the end even if the request is cancelled meanwhile.
+        VocabularyWordDeleteResult? kept = null;
         if (prior.CreatedWord
             && await _resources.CountWordsOnlyInResourceAsync(resource.Id, prior.WordId, userProfileId)
                 .ConfigureAwait(false) > 0)
@@ -274,6 +275,13 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             // only its link goes.
             _logger.LogInformation("[Coach] Undo kept a vocabulary entry others still use ({Result}). Entity {EntityId}.",
                 result, prior.WordId);
+            kept = result;
+        }
+
+        if (await StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource.Id, prior.WordId, args.TargetTerm,
+                kept, cancellationToken).ConfigureAwait(false) is { } stays)
+        {
+            return stays;
         }
 
         // The link is what this operation created, so failing to remove it means the undo did not
@@ -293,6 +301,36 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             Array.Empty<string>(),
             prior.WordId,
             PriorStateJson: null);
+    }
+
+    /// <summary>
+    /// The receipt of an undo that would take a word out of My Words and leave it in no resource:
+    /// nothing changed, the word stays there, and why. Null when the undo can go on.
+    /// <paramref name="kept"/> is why the word itself could not be deleted, when that was tried.
+    /// </summary>
+    internal static async Task<CoachWriteExecution?> StaysInMyWordsAsync(LearningResourceRepository resources,
+        CoachWriteOwnership ownership, string userProfileId, string resourceId, string wordId, string? term,
+        VocabularyWordDeleteResult? kept, CancellationToken cancellationToken)
+    {
+        if (!MyWords.Is(resourceId)
+            || await resources.CountWordsOnlyInResourceAsync(resourceId, wordId, userProfileId).ConfigureAwait(false) == 0)
+        {
+            return null;
+        }
+
+        var culture = await ownership.InterfaceCultureAsync(userProfileId, cancellationToken).ConfigureAwait(false);
+        string Text(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
+        return new CoachWriteExecution(
+            string.Format(culture, Text("Coach_VocabularyUndo_StaysInMyWords"), Clean(term, TermMaxLength)),
+            kept switch
+            {
+                VocabularyWordDeleteResult.RefusedAnswers => [Text("NativeVocabulary_DeleteUsedByAnswers")],
+                VocabularyWordDeleteResult.RefusedShared => [Text("VocabWordEdit_DeleteRefusedShared")],
+                _ => [],
+            },
+            wordId,
+            PriorStateJson: null,
+            NothingChanged: true);
     }
 
     private async Task<(LearningResource Resource, string Target, string Native, string Tags)> ValidateAsync(
@@ -548,6 +586,12 @@ public sealed class CoachVocabularyLinkHandler : CoachWriteHandlerBase<CoachVoca
         var (word, resource) = await ValidateAsync(
                 userProfileId, new CoachVocabularyLinkArgs(prior.WordId, prior.ResourceId), cancellationToken)
             .ConfigureAwait(false);
+
+        if (await CoachVocabularyEntryHandler.StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource.Id, word.Id,
+                word.TargetLanguageTerm, null, cancellationToken).ConfigureAwait(false) is { } stays)
+        {
+            return stays;
+        }
 
         // The link is the entire effect of this operation, so a refusal to remove it means the
         // undo did not happen and must not be reported as Undone.

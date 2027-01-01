@@ -4378,6 +4378,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Nothing was changed: “{0}” is in no other resource, so it stays in My Words..
+        /// </summary>
+        internal static string Coach_VocabularyUndo_StaysInMyWords {
+            get {
+                return ResourceManager.GetString("Coach_VocabularyUndo_StaysInMyWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Opening it shows the answer.
         /// </summary>
         internal static string Coach_WordList_AnswerHidden {

@@ -13,15 +13,16 @@ public static class MyWordsLinks
     /// <summary>
     /// Puts each of the owner's words among <paramref name="wordIds"/> that is in none of their
     /// resources into My Words, made when needed. <paramref name="leavingLanguage"/> is the
-    /// language of the resource the words are leaving, for a word without one.
+    /// language of the resource the words are leaving, for a word without one. Returns the links made.
     /// </summary>
-    public static async Task EnsureAsync(ApplicationDbContext db, string owner, IEnumerable<string> wordIds,
-        string? leavingLanguage, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<(string ListId, string WordId)>> EnsureAsync(ApplicationDbContext db,
+        string owner, IEnumerable<string> wordIds, string? leavingLanguage, CancellationToken cancellationToken,
+        string? relabelledList = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         var ids = wordIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0)
-            return;
+            return [];
         await LockWordsAsync(db, owner, ids, cancellationToken);
         var words = (await db.VocabularyWords.AsNoTracking().OwnedBy(owner).Where(word => ids.Contains(word.Id))
                 .Select(word => new { word.Id, word.Language }).ToListAsync(cancellationToken))
@@ -34,7 +35,8 @@ public static class MyWordsLinks
                 .Distinct().ToListAsync(cancellationToken))
             .Select(link => new MyWords.Link(link.VocabularyWordId, link.Id, link.Language)).ToList();
         var changes = MyWords.Plan(words, links, leavingLanguage,
-            await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken));
+            await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken), relabelledList);
+        var placed = new List<(string ListId, string WordId)>();
         foreach (var (language, joining) in changes.Join)
         {
             var list = await ListAsync(db, owner, language, cancellationToken);
@@ -45,12 +47,28 @@ public static class MyWordsLinks
                     INSERT INTO "ResourceVocabularyMapping" ("Id", "ResourceId", "VocabularyWordId")
                     VALUES ({linkId}, {list}, {wordId}) ON CONFLICT ("Id") DO NOTHING
                     """, cancellationToken);
+                placed.Add((list, wordId));
             }
         }
         foreach (var link in changes.Leave)
             await db.ResourceVocabularyMappings
                 .Where(row => row.ResourceId == link.ResourceId && row.VocabularyWordId == link.WordId)
                 .ExecuteDeleteAsync(cancellationToken);
+        return placed;
+    }
+
+    /// <summary>
+    /// After the owner's resource was saved with <paramref name="language"/>: a My Words list given
+    /// another language keeps only the words that belong in it now.
+    /// </summary>
+    public static async Task RelabelledAsync(ApplicationDbContext db, string owner, string resourceId, string? oldLanguage,
+        string? language, CancellationToken cancellationToken)
+    {
+        if (!MyWords.Is(resourceId) || MyWords.SameLanguage(oldLanguage, language))
+            return;
+        var words = await db.ResourceVocabularyMappings.AsNoTracking().Where(link => link.ResourceId == resourceId)
+            .Select(link => link.VocabularyWordId).ToListAsync(cancellationToken);
+        await EnsureAsync(db, owner, words, oldLanguage, cancellationToken, resourceId);
     }
 
     /// <summary>The owner's words in this resource and in no other (smart lists do not count).</summary>

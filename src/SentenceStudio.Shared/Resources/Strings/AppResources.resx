@@ -9765,4 +9765,8 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>My Words holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first.</value>
     <comment>Deleting the My Words list while it is the only resource of some of its words</comment>
   </data>
+  <data name="Coach_VocabularyUndo_StaysInMyWords" xml:space="preserve">
+    <value>Nothing was changed: “{0}” is in no other resource, so it stays in My Words.</value>
+    <comment>Sam's receipt when the learner undoes an add or a link to My Words and the word is in no other resource. {0} is the word.</comment>
+  </data>
 </root>

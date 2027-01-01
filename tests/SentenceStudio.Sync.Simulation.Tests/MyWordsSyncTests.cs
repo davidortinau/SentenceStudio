@@ -61,6 +61,41 @@ public sealed class MyWordsSyncTests(SyncSimulationTests.Server server) : IClass
     }
 
     [SimulationFact]
+    public async Task An_older_apps_import_cut_across_pushes_leaves_its_words_only_in_their_resource()
+    {
+        await using var run = await Run.StartAsync(server);
+        var older = run.Devices[0];
+        // More words than one push holds, each queued before the links.
+        var words = Enumerable.Range(0, 250).Select(_ => Guid.NewGuid().ToString()).ToList();
+        await older.WriteAsync(async (connection, transaction) =>
+        {
+            var now = DateTime.UtcNow;
+            foreach (var id in words)
+            {
+                var word = new VocabularyWord { Id = id, UserProfileId = run.Owner, TargetLanguageTerm = id, NativeLanguageTerm = "x",
+                    Language = "Korean", LexicalUnitType = LexicalUnitType.Word, CreatedAt = now, UpdatedAt = now };
+                await SentenceStudio.Native.Device.Library.DeviceLibraryRows.InsertWordAsync(connection, transaction, word, default);
+                await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, run.Owner, id,
+                    SentenceStudio.Native.Device.Library.DeviceLibraryRows.WordFields(word), [], now, default);
+            }
+            foreach (var id in words)
+                await SentenceStudio.Native.Device.Library.DeviceLibraryRows.LinkAsync(connection, transaction, run.Resource, id, default);
+            await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, run.Owner, run.Resource, words, true, now.AddSeconds(2), default);
+        });
+
+        await run.SettleAsync();
+
+        await using var db = server.Harness.NewContext();
+        var links = await db.ResourceVocabularyMappings.AsNoTracking()
+            .Where(link => words.Contains(link.VocabularyWordId) && !link.Resource.IsSmartResource).Select(link => link.ResourceId).ToListAsync();
+        Assert.Equal(words.Count, links.Count);
+        Assert.All(links, resource => Assert.Equal(run.Resource, resource));
+        foreach (var device in run.Devices)
+            Assert.Empty(await device.QueryAsync("SELECT \"Id\" FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @list",
+                r => r.GetString(0), ("@list", run.List)));
+    }
+
+    [SimulationFact]
     public async Task Two_devices_that_each_take_one_of_a_words_last_links_leave_it_in_My_Words()
     {
         await using var run = await Run.StartAsync(server);

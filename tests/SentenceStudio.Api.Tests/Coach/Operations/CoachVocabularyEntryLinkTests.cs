@@ -199,6 +199,83 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
             .Should().Equal("other");
     }
 
+    private async Task<string> MyWordsListAsync()
+    {
+        // The list exists, with a word of its own in it.
+        Sql($"INSERT INTO VocabularyWord (Id, UserProfileId, TargetLanguageTerm, LexicalUnitType, CreatedAt, UpdatedAt) VALUES ('other-word', '{Owner}', '감', 0, '2026-01-01', '2026-01-01')");
+        await new LearningResourceRepository(_provider, NullLogger<LearningResourceRepository>.Instance, new StubFileSystem())
+            .EnsureWordsHaveResourceAsync(["other-word"], Owner);
+        return SentenceStudio.Services.SyncIds.MyWords(Owner, "Korean");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undoing_an_add_or_a_link_to_My_Words_says_the_word_stays_there_and_why(bool link)
+    {
+        var list = await MyWordsListAsync();
+        ICoachWriteHandler handler;
+        string args;
+        if (link)
+        {
+            var linking = new CoachVocabularyLinkHandler(
+                new CoachWriteOwnership(_provider.CreateScope().ServiceProvider.GetRequiredService<ApplicationDbContext>()),
+                new LearningResourceRepository(_provider, NullLogger<LearningResourceRepository>.Instance, new StubFileSystem()));
+            args = System.Text.Json.JsonSerializer.Serialize(new CoachVocabularyLinkArgs(WordId, list), CoachNormalizedJson.Options);
+            handler = linking;
+        }
+        else
+        {
+            args = System.Text.Json.JsonSerializer.Serialize(new CoachVocabularyEntryArgs(list, "사과", "apple", null), CoachNormalizedJson.Options);
+            handler = NewHandler();
+        }
+        var execution = await handler.ExecuteAsync(Owner, args, CancellationToken.None);
+
+        var undone = await handler.UndoAsync(Owner, args, execution.PriorStateJson!, CancellationToken.None);
+
+        undone.NothingChanged.Should().BeTrue();
+        undone.Summary.Should().Be("Nothing was changed: “사과” is in no other resource, so it stays in My Words.");
+    }
+
+    [Fact]
+    public async Task Undoing_an_add_to_My_Words_of_a_word_Minimal_Pairs_uses_says_why_it_stays()
+    {
+        var list = await MyWordsListAsync();
+        var args = System.Text.Json.JsonSerializer.Serialize(new CoachVocabularyEntryArgs(list, "배", "pear", null), CoachNormalizedJson.Options);
+        var handler = NewHandler();
+        var execution = await handler.ExecuteAsync(Owner, args, CancellationToken.None);
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.MinimalPairs.Add(new MinimalPair { Id = "pair", UserId = Owner, VocabularyWordAId = WordId, VocabularyWordBId = execution.EntityId! });
+            db.MinimalPairSessions.Add(new MinimalPairSession { Id = "session", UserId = Owner });
+            db.MinimalPairAttempts.Add(new MinimalPairAttempt { Id = "answer", UserId = Owner, SessionId = "session", PairId = "pair",
+                PromptWordId = execution.EntityId!, SelectedWordId = execution.EntityId! });
+            db.SaveChanges();
+        }
+
+        var undone = await handler.UndoAsync(Owner, args, execution.PriorStateJson!, CancellationToken.None);
+
+        undone.NothingChanged.Should().BeTrue();
+        undone.Lines.Should().Equal(SentenceStudio.LocalizationManager.Instance.GetString(
+            "NativeVocabulary_DeleteUsedByAnswers", System.Globalization.CultureInfo.GetCultureInfo("en")));
+    }
+
+    [Fact]
+    public async Task A_word_Sam_could_neither_link_nor_remove_goes_into_the_list_of_its_resources_language()
+    {
+        Sql($"UPDATE LearningResource SET Language = 'German' WHERE Id = '{ResourceId}'");
+        Sql($"CREATE TRIGGER refuse_link BEFORE INSERT ON ResourceVocabularyMapping WHEN NEW.ResourceId = '{ResourceId}' BEGIN SELECT RAISE(ABORT, 'link refused'); END;");
+        Sql("CREATE TRIGGER refuse_delete BEFORE DELETE ON VocabularyWord BEGIN SELECT RAISE(ABORT, 'delete refused'); END;");
+        var args = System.Text.Json.JsonSerializer.Serialize(new CoachVocabularyEntryArgs(ResourceId, "Brot", "bread", null), CoachNormalizedJson.Options);
+
+        await ((Func<Task>)(() => NewHandler().ExecuteAsync(Owner, args, CancellationToken.None))).Should().ThrowAsync<CoachToolException>();
+
+        using var scope = _provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ResourceVocabularyMappings.Select(m => m.ResourceId)
+            .Should().Equal(SentenceStudio.Services.SyncIds.MyWords(Owner, "German"));
+    }
+
     [Fact]
     public async Task Sam_does_not_delete_My_Words_while_a_word_is_in_no_other_resource_and_says_why()
     {

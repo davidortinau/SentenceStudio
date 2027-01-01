@@ -141,6 +141,47 @@ public sealed class DeviceSyncMyWordsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_link_that_comes_with_the_next_push_takes_the_word_out_of_the_list_the_server_put_it_in()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_batches");
+        var (a, resource) = await SeedAsync(harness);
+        var list = SyncIds.MyWords(a, "Korean");
+        var (split, later, mine) = (Id(), Id(), Id());
+
+        // An older app's outbox was cut between the words and their links.
+        await PushAsync(harness, a, Create(split, "사과", "Korean"), Create(later, "배", "Korean"), Create(mine, "감", "Korean"));
+        // A newer app's own choice of My Words, cut the same way.
+        await PushAsync(harness, a, Change(SyncChangeKinds.ResourceCreate,
+            new SyncResourceCreate(list, Fields(new { Title = "My Words", Language = "Korean" }), null, [mine])));
+        foreach (var word in new[] { split, later, mine })
+            (await ResourcesOfAsync(harness, word)).Should().Equal(list);
+        await PushAsync(harness, a,
+            Change(SyncChangeKinds.ResourceLink, new SyncResourceLinks(resource, [split, mine]), Monday.AddSeconds(5)),
+            Change(SyncChangeKinds.ResourceLink, new SyncResourceLinks(resource, [later]), Monday.AddHours(3)));
+
+        (await ResourcesOfAsync(harness, split)).Should().Equal(resource);
+        (await ResourcesOfAsync(harness, later)).Should().BeEquivalentTo([list, resource], "that link is another action");
+        (await ResourcesOfAsync(harness, mine)).Should().BeEquivalentTo([list, resource], "the learner chose the list");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_list_a_device_gives_another_language_keeps_only_that_languages_words()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_relabel");
+        var (a, _) = await SeedAsync(harness);
+        var list = SyncIds.MyWords(a, "Korean");
+        var (korean, plain) = (Id(), Id());
+        await PushAsync(harness, a, Create(korean, "사과", "Korean"), Create(plain, "배", null));
+        var at = DateTime.UtcNow.AddMinutes(1);
+
+        (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, new SyncRowUpsert("LearningResource", list,
+            Fields(new { Language = "German", UpdatedAt = at })), at))).Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+
+        foreach (var word in new[] { korean, plain })
+            (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "Korean", 1));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task Another_learners_word_named_in_a_push_is_not_touched()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_owner");

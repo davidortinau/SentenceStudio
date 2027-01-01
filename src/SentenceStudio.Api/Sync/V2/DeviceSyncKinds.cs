@@ -268,6 +268,7 @@ public static partial class DeviceSyncEndpoints
             """, cancellationToken, ("resource", resourceId),
             ("ids", linking.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", linking));
         await RecordLinkChangesAsync(connection, transaction, resourceId, linking, at, cancellationToken);
+        await TakeBackPlacementsAsync(connection, transaction, owner, resourceId, linking, at, cancellationToken);
         return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: false);
     }
 

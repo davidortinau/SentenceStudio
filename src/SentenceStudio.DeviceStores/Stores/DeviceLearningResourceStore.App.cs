@@ -116,8 +116,9 @@ public sealed partial class DeviceLearningResourceStore
             if (string.IsNullOrWhiteSpace(resource.Id))
                 resource.Id = Guid.NewGuid().ToString();
             var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"UserProfileId\", \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id",
-                r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"), Found: true),
+                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\" FROM \"LearningResource\" WHERE \"Id\" = @id",
+                r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"),
+                    Language: r.StrOrNull("Language"), Found: true),
                 default, ("@id", resource.Id)).ConfigureAwait(false);
             var now = DateTime.UtcNow;
             if (!stored.Found)
@@ -156,6 +157,8 @@ public sealed partial class DeviceLearningResourceStore
             await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resource.Id,
                 DeviceLibraryRows.ResourceFields(resource), now, default).ConfigureAwait(false);
             await LinkWordsAsync(connection, transaction, owner, resource.Id, wordIds, now).ConfigureAwait(false);
+            await DeviceMyWords.RelabelledAsync(connection, transaction, owner, resource.Id, stored.Language,
+                resource.Language, default).ConfigureAwait(false);
             return resource.Id;
         }, default);
 
@@ -264,10 +267,11 @@ public sealed partial class DeviceLearningResourceStore
             return true;
         }, default);
 
-    public Task<bool> EnsureWordsHaveResourceAsync(IReadOnlyCollection<string> wordIds, string? userProfileId = null) =>
+    public Task<bool> EnsureWordsHaveResourceAsync(IReadOnlyCollection<string> wordIds, string? userProfileId = null,
+        string? resourceLanguage = null) =>
         WriteAsync(userProfileId, nameof(EnsureWordsHaveResourceAsync), false, async (connection, transaction, owner) =>
         {
-            await DeviceMyWords.EnsureAsync(connection, transaction, owner, wordIds ?? [], null, default).ConfigureAwait(false);
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, wordIds ?? [], resourceLanguage, default).ConfigureAwait(false);
             return true;
         }, default);
 

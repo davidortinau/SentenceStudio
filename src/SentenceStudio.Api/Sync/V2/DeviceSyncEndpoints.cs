@@ -275,8 +275,9 @@ public static partial class DeviceSyncEndpoints
                 else if (TryReadRowsTargets(change, owner) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
-            else if (result.Status == SyncPushStatus.Applied)
+            else
             {
+                // A duplicate too: the push that applied it may have failed before the steps below.
                 touched.Add(change);
             }
             // A resent removal tries the photo again, in case it stayed the first time.
@@ -286,9 +287,16 @@ public static partial class DeviceSyncEndpoints
         }
         foreach (var id in removedScenes)
             await Media.ScenePhotoEndpoints.RemovePhotoAsync(photos, owner, id, logger, cancellationToken);
-        await PutWordsInMyWordsAsync(db, owner, request.Changes, cancellationToken);
-        if (repairs is not null)
-            await repairs.RunAsync(db, owner, touched, cancellationToken);
+        try
+        {
+            await PutWordsInMyWordsAsync(db, owner, request.Changes, cancellationToken);
+        }
+        finally
+        {
+            // Also when it failed: that fails the push, and the device sends it again.
+            if (repairs is not null)
+                await repairs.RunAsync(db, owner, touched, cancellationToken);
+        }
         return new SyncPushResponse(results);
     }
 
@@ -430,8 +438,11 @@ public static partial class DeviceSyncEndpoints
             {
                 refusal = change.Kind switch
                 {
-                    SyncChangeKinds.RowUpsert => await UpsertRowAsync(connection, npgsqlTransaction, owner,
-                        change.Data.Deserialize<SyncRowUpsert>(Json) ?? throw Malformed(), at, cancellationToken),
+                    SyncChangeKinds.RowUpsert => Read<SyncRowUpsert>(change) is { Table: "LearningResource" } resource
+                            && MyWords.Is(resource.Id)
+                        ? await UpsertMyWordsAsync(db, connection, npgsqlTransaction, owner, resource, at, cancellationToken)
+                        : await UpsertRowAsync(connection, npgsqlTransaction, owner, Read<SyncRowUpsert>(change), at,
+                            cancellationToken),
                     SyncChangeKinds.RowDelete => Read<SyncRowDelete>(change) is { Table: "LearningResource" } resource
                         ? await DeleteResourceAsync(db, connection, npgsqlTransaction, owner, resource.Id, at,
                             cancellationToken)
