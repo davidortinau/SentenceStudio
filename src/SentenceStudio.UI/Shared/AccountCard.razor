@@ -5,6 +5,8 @@
 @inject IAppState AppState
 @inject SentenceStudio.Services.Progress.ProgressCacheService CacheService
 @inject AuthenticationStateProvider AuthStateProvider
+@inject ILogger<AccountCard> Logger
+@implements IDisposable
 @* The account's pages on Settings, as in the apps: what the sidebar listed under its line. *@
 <section class="card card-ss p-4 mb-3" aria-labelledby="settings-account-title">
     <h2 class="ss-title3 mb-2" id="settings-account-title">@Localize["Settings_Account"]</h2>
@@ -31,6 +33,14 @@
         ("/activity-log?returnTo=%2Fsettings", "bi-calendar3", "Nav_Activity", "settings-activity-log"),
         ("/feedback", "bi-chat-square-text", "Nav_Feedback", "settings-feedback"),
     ];
+
+    protected override void OnInitialized() => Localize.CultureChanged += OnCultureChanged;
+
+    // In a MAUI app a new language is no page load, and a card without parameters is not drawn again with its page.
+    private void OnCultureChanged() =>
+        InvokeAsync(StateHasChanged).Observe(ex => Logger.LogError(ex, "The account card was not drawn in the new language."));
+
+    public void Dispose() => Localize.CultureChanged -= OnCultureChanged;
 
     private async Task Logout()
     {

@@ -28,6 +28,17 @@ public sealed class DisplayCultureApplier(BlazorLocalizationService localize, Na
     }
 
     /// <summary>
+    /// After a sign-in in a MAUI app: the learner's own language, where the page still has that of whoever was signed in
+    /// before. On the web the cookie says it.
+    /// </summary>
+    public async Task ShowLearnersAsync(SentenceStudio.Data.Stores.IUserProfileStore profiles, string? owner)
+    {
+        if (!BlazorHostKind.IsWebHost(navigation.BaseUri) && !string.IsNullOrWhiteSpace(owner)
+            && await profiles.GetLanguageSettingsAsync(owner) is { } settings)
+            Show(settings.InterfaceCulture);
+    }
+
+    /// <summary>
     /// Shows <paramref name="culture"/> without leaving the page or keeping it: this circuit, and in a MAUI app the
     /// process, whose texts outside Blazor (a title being saved) are in it too.
     /// </summary>
