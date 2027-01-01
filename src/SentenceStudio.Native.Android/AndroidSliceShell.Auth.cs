@@ -1,6 +1,7 @@
 using AndroidX.Compose;
 using AndroidX.Compose.UI.Text.Input;
 using SentenceStudio.Native;
+using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.Android;
 
@@ -13,13 +14,19 @@ internal sealed partial class AndroidSliceShell
             || Auth.Phase is NativePhase.Loading or NativePhase.PendingSync
                 or NativePhase.Blocked
             || !AndroidRegistrationPolicy.CanSubmit(
-                DisplayName.Value.Text, Email.Value, Password.Value,
+                Email.Value, Password.Value,
                 ConfirmPassword.Value))
             return;
 
+        var email = Email.Value.Trim();
+        // The words stay this address's, also when it is confirmed later.
+        if (_start is not null)
+            await _start.RegisteringAsync(email, cancellationToken);
         var result = await _auth.RegisterAsync(
-            Email.Value.Trim(), Password.Value, DisplayName.Value.Text!.Trim(),
-            cancellationToken);
+            email, Password.Value, StartDefaults.NameFor(null, email), cancellationToken);
+        if (_start is not null && result.Outcome is not (NativeRegistrationOutcome.SignedIn or NativeRegistrationOutcome.ConfirmationRequired)
+            && result.AuthState?.UserId is null)
+            await _start.NotRegisteredAsync(cancellationToken);
         if (result is {
             Outcome: NativeRegistrationOutcome.SignedIn,
             AuthState: { } signedIn
@@ -65,62 +72,135 @@ internal sealed partial class AndroidSliceShell
             ShowError(Localize(result.ErrorKey ?? "NativeAuth_RecoveryFailed"));
     });
 
-    private ComposableNode RenderAuthentication(AndroidVisualPalette palette)
+    private List<ComposableNode> SignInForm(AndroidVisualPalette palette)
     {
-        if (Auth is { Phase: NativePhase.Loading or NativePhase.PendingSync,
-                UserId: not null })
-            return RenderAuthReadiness(palette);
+        var state = Auth;
+        var keyboard = KeyboardOptionsCompanion.Default;
+        var emailKeyboard = keyboard.Copy(
+            keyboard.Capitalization, keyboard.AutoCorrectEnabled,
+            AndroidX.Compose.KeyboardType.Email,
+            AndroidX.Compose.ImeAction.Next, keyboard.PlatformImeOptions,
+            keyboard.ShowKeyboardOnFocus, keyboard.HintLocales);
+        var passwordKeyboard = keyboard.Copy(
+            keyboard.Capitalization, keyboard.AutoCorrectEnabled,
+            AndroidX.Compose.KeyboardType.Password,
+            AndroidX.Compose.ImeAction.Done, keyboard.PlatformImeOptions,
+            keyboard.ShowKeyboardOnFocus, keyboard.HintLocales);
 
-        return _accountEntry switch
-        {
-            AccountEntry.Register => RenderRegistration(palette),
-            AccountEntry.Recovery => RenderRecovery(palette),
-            _ => RenderSignIn(palette)
-        };
-    }
-
-    private ComposableNode RenderAuthReadiness(AndroidVisualPalette palette)
-    {
-        var contents = new List<ComposableNode>
-        {
-            Heading(Localize(Auth.Phase == NativePhase.Loading
-                ? "MainLayout_SyncingProfile" : "DebugHealth_Pending"),
-                palette, 22)
-        };
-        if (Auth.Phase == NativePhase.PendingSync)
-        {
-            contents.Add(StatusAlert(
-                Localize(Auth.ErrorKey ?? NativeText.ConnectionError),
+        var fields = new List<ComposableNode> { AccountFormTitle(NativeText.SignIn, palette) };
+        if (_accountDeletedNotice)
+            fields.Add(StatusAlert(Localize("Profile_AccountDeleted"), palette, success: true,
+                automationId: "native.auth.account.deleted"));
+        if (state.Phase is NativePhase.PendingSync or NativePhase.Error or NativePhase.Blocked)
+            fields.Add(StatusAlert(Localize(state.ErrorKey ?? NativeText.UnexpectedError),
                 palette, error: true, automationId: NativeAccess.AuthError));
-            contents.Add(Action(Localize(NativeText.Retry),
-                "native.auth.sync.retry", RetryAuth, !Busy.Value));
-            contents.Add(Action(Localize("Nav_Logout"),
-                "native.auth.sync.signout", SignOut, !Busy.Value, primary: false));
-        }
-        else
+        if (state.Phase == NativePhase.Loading)
         {
-            contents.Add(new CircularProgressIndicator
+            fields.Add(new CircularProgressIndicator
             {
-                Modifier = Modifier.Size(40)
-                    .TestTag("native.auth.sync.progress")
-                    .Semantics(semantics => semantics.ContentDescription(
-                        Localize("MainLayout_Syncing")))
+                Modifier = Modifier.Size(28).TestTag("native.auth.signin.progress")
             });
-            contents.Add(Body(Localize("Common_Loading"), palette, secondary: true));
+            fields.Add(Body(Localize("Common_Loading"), palette, secondary: true));
         }
-        return new Column(Arrangement.Center)
-        {
-            Modifier.FillMaxSize().Padding(AndroidVisualTheme.PagePadding)
-                .TestTag("native.auth.sync.screen"),
-            Card(palette, null, contents.ToArray())
-        };
+        fields.AddRange(
+        [
+            new OutlinedTextField(
+                Email, enabled: !Busy.Value
+                    && state.Phase is not (NativePhase.Loading or NativePhase.Blocked),
+                singleLine: true)
+            {
+                Modifier = Modifier.FillMaxWidth().TestTag(NativeAccess.Email)
+                    .Semantics(semantics => semantics.ContentDescription(Localize(NativeText.Email))),
+                Label = new Text(Localize(NativeText.Email)),
+                Placeholder = new Text(Localize("Common_EmailPlaceholder")),
+                KeyboardOptions = emailKeyboard,
+            },
+            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth(),
+                new OutlinedTextField(
+                    Password,
+                    enabled: !Busy.Value
+                        && state.Phase is not (NativePhase.Loading or NativePhase.Blocked),
+                    singleLine: true)
+                {
+                    Modifier = Modifier.Weight(1f).TestTag(NativeAccess.Password)
+                        .Semantics(semantics => semantics.ContentDescription(
+                            Localize(NativeText.Password))),
+                    Label = new Text(Localize(NativeText.Password)),
+                    Placeholder = new Text(Localize("Common_PasswordPlaceholder")),
+                    VisualTransformation = ShowPassword.Value
+                        ? AndroidX.Compose.UI.Text.Input.VisualTransformation.Companion.None
+                        : new PasswordVisualTransformation('\u2022'),
+                    KeyboardOptions = passwordKeyboard,
+                    KeyboardActions = KeyboardActionsHelper.Create(
+                        onDone: () =>
+                        {
+                            if (_auth is not null && !Busy.Value)
+                                SignIn();
+                        }),
+                },
+                new TextButton(
+                    onClick: () => ShowPassword.Value = !ShowPassword.Value,
+                    enabled: !Busy.Value)
+                {
+                    Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
+                        .WidthIn(min: 72)
+                        .TestTag(NativeAccess.PasswordVisibility)
+                        .Semantics(semantics => semantics.ContentDescription(
+                            Localize(ShowPassword.Value
+                                ? NativeText.HidePassword : NativeText.ShowPassword))),
+                    new Text(Localize(ShowPassword.Value
+                        ? NativeText.HidePasswordShort : NativeText.ShowPasswordShort)),
+                },
+            },
+            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
+            {
+                Modifier.FillMaxWidth(),
+                new Checkbox(@checked: Remember.Value,
+                    onCheckedChange: value => Remember.Value = value,
+                    enabled: !Busy.Value)
+                {
+                    Modifier = Modifier.TestTag(NativeAccess.RememberMe)
+                        .Semantics(semantics => semantics.ContentDescription(
+                            Localize(NativeText.RememberMe))),
+                },
+                Body(Localize(NativeText.RememberMe), palette),
+            },
+            Action(Localize(NativeText.SignIn), NativeAccess.SignIn,
+                SignIn, !Busy.Value
+                    && state.Phase is not (NativePhase.Loading or NativePhase.Blocked)
+                    && _auth is not null
+                    && !string.IsNullOrWhiteSpace(Email.Value)
+                    && !string.IsNullOrWhiteSpace(Password.Value)),
+        ]);
+        if (state.Phase == NativePhase.PendingSync)
+            fields.Add(Action(Localize(NativeText.Retry), "native.auth.retry",
+                RetryAuth, !Busy.Value, primary: false));
+        fields.Add(Action(Localize("Login_ForgotPassword"),
+            "native.auth.forgot.open", OpenRecovery,
+            !Busy.Value && state.Phase != NativePhase.Blocked,
+            primary: false));
+        fields.Add(Action($"{Localize("Login_NoAccountCreateOne")} " +
+            Localize("Login_CreateOne"), "native.auth.register.open",
+            OpenRegistration, !Busy.Value && state.Phase != NativePhase.Blocked,
+            primary: false));
+#if DEBUG
+        fields.Add(Action("Debug preview (isolated sample, no API)",
+            "native.debug.preview", OpenDebugPreview, !Busy.Value,
+            primary: false));
+#endif
+        return fields;
     }
 
-    private ComposableNode RenderRegistration(AndroidVisualPalette palette)
+    private static Text AccountFormTitle(string key, AndroidVisualPalette palette) =>
+        Heading(Localize(key), palette, 22, Modifier.Semantics(semantics => semantics.Heading()));
+
+    private List<ComposableNode> RegistrationForm(AndroidVisualPalette palette)
     {
         var contents = new List<ComposableNode>
         {
-            Heading(Localize("Register_CreateAccount"), palette, 22)
+            AccountFormTitle("Register_CreateAccount", palette)
         };
         if (Busy.Value)
             contents.Add(new CircularProgressIndicator
@@ -148,7 +228,7 @@ internal sealed partial class AndroidSliceShell
             contents.Add(sent);
             contents.Add(Action(Localize("Register_GoToSignIn"),
                 "native.auth.register.signin", ReturnToSignIn, !Busy.Value));
-            return AuthCardViewport("native.auth.register.screen", contents, palette);
+            return contents;
         }
 
         if (!string.IsNullOrWhiteSpace(Error.Value))
@@ -169,18 +249,9 @@ internal sealed partial class AndroidSliceShell
             && Auth.Phase is not (NativePhase.Loading or NativePhase.PendingSync
                 or NativePhase.Blocked);
         var canSubmit = canEdit && AndroidRegistrationPolicy.CanSubmit(
-            DisplayName.Value.Text, Email.Value, Password.Value,
+            Email.Value, Password.Value,
             ConfirmPassword.Value);
 
-        contents.Add(new OutlinedTextField(
-            DisplayName, enabled: canEdit, singleLine: true)
-        {
-            Modifier = Modifier.FillMaxWidth().TestTag("native.auth.register.name")
-                .Semantics(semantics => semantics.ContentDescription(
-                    Localize("Register_DisplayName"))),
-            Label = new Text(Localize("Register_DisplayName")),
-            Placeholder = new Text(Localize("Register_YourName"))
-        });
         contents.Add(new OutlinedTextField(
             Email, enabled: canEdit, singleLine: true)
         {
@@ -217,14 +288,14 @@ internal sealed partial class AndroidSliceShell
         contents.Add(Action(Localize("Register_GoToSignIn"),
             "native.auth.register.back", ReturnToSignIn, !Busy.Value,
             primary: false));
-        return AuthCardViewport("native.auth.register.screen", contents, palette);
+        return contents;
     }
 
-    private ComposableNode RenderRecovery(AndroidVisualPalette palette)
+    private List<ComposableNode> RecoveryForm(AndroidVisualPalette palette)
     {
         var contents = new List<ComposableNode>
         {
-            Heading(Localize("ForgotPassword_Title"), palette, 22)
+            AccountFormTitle("ForgotPassword_Title", palette)
         };
         if (Busy.Value)
             contents.Add(new CircularProgressIndicator
@@ -274,7 +345,7 @@ internal sealed partial class AndroidSliceShell
         contents.Add(Action(Localize("ForgotPassword_BackToSignIn"),
             "native.auth.recovery.back", ReturnToSignIn, !Busy.Value,
             primary: false));
-        return AuthCardViewport("native.auth.recovery.screen", contents, palette);
+        return contents;
     }
 
     private ComposableNode PasswordRuleRow(AndroidPasswordRuleRow rule, AndroidVisualPalette palette,
@@ -297,7 +368,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.Size(16),
                 Tint = color,
             },
-            new Text(label) { Color = color, FontSize = new Sp(13) },
+            new Text(label) { Color = color, FontSize = palette.Sp(13) },
         };
     }
 
@@ -337,32 +408,12 @@ internal sealed partial class AndroidSliceShell
                 {
                     if (submitOnDone && enabled
                         && AndroidRegistrationPolicy.CanSubmit(
-                            DisplayName.Value.Text, Email.Value, Password.Value,
+                            Email.Value, Password.Value,
                             ConfirmPassword.Value))
                         SubmitRegistration();
                 })
             },
             visibility
-        };
-    }
-
-    private ComposableNode AuthCardViewport(
-        string tag, IEnumerable<ComposableNode> contents, AndroidVisualPalette palette)
-    {
-        var body = new Column(Arrangement.SpacedBy(16))
-        {
-            Modifier = Modifier.FillMaxWidth().VerticalScroll(_signInScroll)
-                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 24)
-        };
-        var brand = Heading("SentenceStudio", palette, 28, Modifier.FillMaxWidth());
-        brand.Align = TextAlign.Center;
-        brand.Color = palette.PrimaryText;
-        body.Add(brand);
-        body.Add(Card(palette, null, contents.ToArray()));
-        return new Column(Arrangement.Center)
-        {
-            Modifier.FillMaxWidth().Weight(1f).TestTag(tag),
-            body
         };
     }
 }

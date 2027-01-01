@@ -21,8 +21,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private DevicePreferencesThemeStore _appearanceStore =
         new(new AndroidPreferences(activity));
     private AppearanceSelection? _appearance;
-    private ComposeScrollState _signInScroll = null!;
-    private ComposeScrollState _onboardingScroll = null!;
     private ComposeScrollState _dashboardScroll = null!;
     private ComposeScrollState _planExplanationScroll = null!;
     private ComposeScrollState _quizScroll = null!;
@@ -30,11 +28,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private AccountEntry _accountEntry;
     private bool _registrationComplete;
     private bool _resetSent;
-    private int _onboardingStep;
-    private int _onboardingMinutes = 15;
-    private string _onboardingCefr = "A2";
-    private string[] _suggestedNames = [];
-    private bool _loadingSuggestedNames;
     private AndroidServiceHost? _host;
 
     /// <summary>
@@ -67,12 +60,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     internal NativeQuizState Quiz { get; private set; } =
         new(NativePhase.Idle, NativeDestination.VocabularyQuiz);
     internal MutableState<string> Email { get; } = new(string.Empty);
-    internal MutableState<TextFieldValue> DisplayName { get; } =
-        new(ComposeExtensions.NewTextFieldValue(string.Empty));
-    internal MutableState<TextFieldValue> OnboardingName { get; } =
-        new(ComposeExtensions.NewTextFieldValue(string.Empty));
-    internal MutableState<string> NativeLanguage { get; } = new("English");
-    internal MutableState<string> TargetLanguage { get; } = new("Korean");
     internal MutableState<string> Password { get; } = new(string.Empty);
     internal MutableState<string> ConfirmPassword { get; } = new(string.Empty);
     internal MutableState<bool> Remember { get; } = new(false);
@@ -129,6 +116,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             _dashboard = _scope.ServiceProvider.GetRequiredService<NativeDashboardPresenter>();
             // The Study page shows Guided and Self study together, as on iOS.
             _dashboard.ShowsBothFocuses = true;
+            AttachStart(_scope.ServiceProvider);
             _auth.StateChanged += OnAuthChanged;
             _dashboard.StateChanged += OnDashboardChanged;
             await HandleAuthAsync(await _auth.RestoreAsync(cancellationToken), cancellationToken);
@@ -161,18 +149,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             return true;
         if (HandleTabRootBack())
             return true;
-        if (Destination == NativeDestination.Onboarding
-            && _onboardingStep > 0)
-        {
-            OnboardingPrevious();
+        if (HandleStartBack())
             return true;
-        }
-        if (Destination == NativeDestination.SignIn
-            && _accountEntry != AccountEntry.SignIn)
-        {
-            ReturnToSignIn();
-            return true;
-        }
         if (Destination == NativeDestination.Activity)
         {
             ExitActivity();
@@ -205,34 +183,11 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         await HandleAuthAsync(result, cancellationToken);
     });
 
-    public void OpenRegistration() => Publish(() =>
-    {
-        _accountEntry = AccountEntry.Register;
-        _registrationComplete = false;
-        Password.Value = string.Empty;
-        ConfirmPassword.Value = string.Empty;
-        ShowPassword.Value = false;
-        ShowConfirmPassword.Value = false;
-        Error.Value = string.Empty;
-    });
+    public void OpenRegistration() => Publish(() => ShowAccountForm(AccountEntry.Register));
 
-    public void OpenRecovery() => Publish(() =>
-    {
-        _accountEntry = AccountEntry.Recovery;
-        _resetSent = false;
-        Password.Value = string.Empty;
-        Error.Value = string.Empty;
-    });
+    public void OpenRecovery() => Publish(() => ShowAccountForm(AccountEntry.Recovery));
 
-    public void ReturnToSignIn() => Publish(() =>
-    {
-        _accountEntry = AccountEntry.SignIn;
-        Password.Value = string.Empty;
-        ConfirmPassword.Value = string.Empty;
-        ShowPassword.Value = false;
-        ShowConfirmPassword.Value = false;
-        Error.Value = string.Empty;
-    });
+    public void ReturnToSignIn() => Publish(() => ShowAccountForm(AccountEntry.SignIn));
 
     public void RetryAuth() => Execute(async cancellationToken =>
     {
@@ -308,6 +263,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(DetachSam);
         StopNotices();
         DetachSyncMonitor();
+        DetachStart();
         _scope?.Dispose();
         _host?.Dispose();
         _auth = null;
@@ -710,8 +666,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             }
             Auth = state;
             Destination = AndroidRoutePolicy.AfterAuth(state);
-            // Sign-in is resolved: Study shows at once (its plan loads in place), or Sign In.
-            EndLaunch();
             if (Destination != NativeDestination.SignIn)
             {
                 _accountEntry = AccountEntry.SignIn;
@@ -719,20 +673,30 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 ConfirmPassword.Value = string.Empty;
             }
         });
-        if (state.Phase == NativePhase.Ready
-            && state.Destination == NativeDestination.Dashboard)
+        if (state is { Phase: NativePhase.Ready, UserId: { } owner })
+            await EnterStartAsync(owner, cancellationToken);
+        else if (state.UserId is null)
+            await ShowStartAsync(cancellationToken);
+    }
+
+    /// <summary>The start is done: Study shows at once, and its plan loads in place.</summary>
+    private async Task ShowStudyAsync(NativeAuthState state, CancellationToken cancellationToken)
+    {
+        var introductions = await ReadIntroductionsAsync(state.UserId, cancellationToken);
+        Publish(() =>
         {
-            if (_dashboard is not null)
-                await _dashboard.LoadAfterSignInAsync(cancellationToken);
-            Post(RefreshSamAvailability);
-            // So that the Library opens with its counts and its mountain, not on a wait for them.
-            Post(RefreshLibrary);
-            // The owner's display language applies at sign-in and restore (issue 855).
-            await RefreshProfileSummaryAsync();
-        }
-        else if (state.Phase == NativePhase.Ready
-            && state.Destination == NativeDestination.Onboarding)
-            await LoadOnboardingAsync(state.UserId, cancellationToken);
+            Auth = state;
+            _introductions = introductions;
+            Destination = NativeDestination.Dashboard;
+            EndLaunch();
+        });
+        if (_dashboard is not null)
+            await _dashboard.LoadAfterSignInAsync(cancellationToken);
+        Post(RefreshSamAvailability);
+        // So that the Library opens with its counts and its mountain, not on a wait for them.
+        Post(RefreshLibrary);
+        // The owner's display language applies at sign-in and restore (issue 855).
+        await RefreshProfileSummaryAsync();
     }
 
     private async Task ApplyQuizStateAsync(
@@ -894,10 +858,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             || _photoDialog is not null
             || IsResourceFormOpen
             || Destination == NativeDestination.Resources
-            || Destination == NativeDestination.Onboarding
-                && _onboardingStep > 0
-            || Destination == NativeDestination.SignIn
-                && _accountEntry != AccountEntry.SignIn);
+            || HandlesStartBack);
         _revision.Value = unchecked(_revision.Value + 1);
         RunPendingSamPlanRefresh();
     }
@@ -938,6 +899,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         StopNotices();
         _noticeToasts?.Dispose();
         DetachSyncMonitor();
+        DetachStart();
         _scope?.Dispose();
         _host?.Dispose();
         _lifetime.Dispose();
@@ -950,7 +912,10 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     private void OnSyncStatusChanged(string owner, NativeSyncStatus status) =>
         Post(() =>
         {
+            if (status is { HasPendingWrites: false, Syncing: false })
+                _startSaved = false;
             _dashboard?.RefreshPendingSync();
+            RefreshIntroductions();
             // What came from another device is in the Library and on the mountain at once.
             if (_tab == ShellTab.Library && !IsRunOpen)
                 RefreshLibrary();

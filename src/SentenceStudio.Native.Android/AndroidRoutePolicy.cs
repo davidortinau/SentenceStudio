@@ -17,10 +17,10 @@ internal static class AndroidRoutePolicy
         destination == NativeDestination.TodaysPlan
         || TopLevelDestinations.Contains(destination);
 
+    /// <summary>Somebody signed in goes through the start, which opens Study when nothing is missing.</summary>
     public static NativeDestination AfterAuth(NativeAuthState state) =>
-        state.Phase == NativePhase.Ready
-            && state.Destination is NativeDestination.Dashboard or NativeDestination.Onboarding
-            ? state.Destination : NativeDestination.SignIn;
+        state is { Phase: NativePhase.Ready, UserId: not null, Destination: NativeDestination.Dashboard or NativeDestination.Onboarding }
+            ? NativeDestination.Onboarding : NativeDestination.SignIn;
 
     public static NativeDestination AfterQuiz(NativeQuizState state) =>
         state.Destination == NativeDestination.TodaysPlan

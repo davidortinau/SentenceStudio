@@ -100,6 +100,7 @@ internal sealed partial class AndroidSliceShell
                 break;
             case ShellTab.Library:
                 _libraryResourcesOpen = Destination == NativeDestination.Resources;
+                _isLibraryIntroductionSeen = false;
                 // Resources, skills or imports may have changed the plan and Choose My Own.
                 _studyReloadPending = true;
                 break;
@@ -203,6 +204,7 @@ internal sealed partial class AndroidSliceShell
         _studyReloadPending = false;
         _profileSummary = null;
         _profileSummaryRequest++;
+        ResetIntroductions();
         ResetLibrary();
         ResetSamSlot();
     }

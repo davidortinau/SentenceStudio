@@ -66,6 +66,10 @@
              Link="AndroidMountainWay.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidMountainPaths.cs"
              Link="AndroidMountainPaths.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStartRules.cs"
+             Link="AndroidStartRules.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidStartFall.cs"
+             Link="AndroidStartFall.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
              Link="AndroidReadingLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWindowPosture.cs"

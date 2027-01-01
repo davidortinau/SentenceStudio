@@ -5,18 +5,17 @@ namespace SentenceStudio.Native.Android.Tests;
 public sealed class AndroidRegistrationPolicyTests
 {
     [Theory]
-    [InlineData("", "learner@example.test", "Secure123!", "Secure123!")]
-    [InlineData("Learner", "", "Secure123!", "Secure123!")]
-    [InlineData("Learner", "learner@example.test", "short1A", "short1A")]
-    [InlineData("Learner", "learner@example.test", "Throwaway9Pass", "Throwaway9Pass")]
-    [InlineData("Learner", "learner@example.test", "alllowercase123", "alllowercase123")]
-    [InlineData("Learner", "learner@example.test", "ALLUPPERCASE", "ALLUPPERCASE")]
-    [InlineData("Learner", "learner@example.test", "Secure123!", "Wrong123!")]
+    [InlineData("", "Secure123!", "Secure123!")]
+    [InlineData("learner@example.test", "short1A", "short1A")]
+    [InlineData("learner@example.test", "Throwaway9Pass", "Throwaway9Pass")]
+    [InlineData("learner@example.test", "alllowercase123", "alllowercase123")]
+    [InlineData("learner@example.test", "ALLUPPERCASE", "ALLUPPERCASE")]
+    [InlineData("learner@example.test", "Secure123!", "Wrong123!")]
     public void InvalidOrMismatchedEntryCannotSubmit(
-        string name, string email, string password, string confirmation)
+        string email, string password, string confirmation)
     {
         Assert.False(AndroidRegistrationPolicy.CanSubmit(
-            name, email, password, confirmation));
+            email, password, confirmation));
     }
 
     [Fact]
@@ -43,6 +42,6 @@ public sealed class AndroidRegistrationPolicyTests
     public void ValidAccountEntryCanSubmit()
     {
         Assert.True(AndroidRegistrationPolicy.CanSubmit(
-            "Learner", "learner@example.test", "Secure123!", "Secure123!"));
+            "learner@example.test", "Secure123!", "Secure123!"));
     }
 }

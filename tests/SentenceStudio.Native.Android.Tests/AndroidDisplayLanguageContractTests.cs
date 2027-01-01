@@ -51,7 +51,7 @@ public sealed class AndroidDisplayLanguageContractTests
         var shell = Source("AndroidSliceShell.cs");
         var signIn = SourceSlice.FromTo(shell,
             "await _dashboard.LoadAfterSignInAsync(cancellationToken);",
-            "else if (state.Phase == NativePhase.Ready");
+            "private async Task ApplyQuizStateAsync(");
         Assert.Contains("await RefreshProfileSummaryAsync();", signIn);
     }
 

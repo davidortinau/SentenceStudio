@@ -263,6 +263,8 @@ internal sealed partial class AndroidSliceShell
             panel.Add(SamConversations(state, palette));
         else
         {
+            if (IntroductionCard(Services.Starting.IntroducedTab.Sam, AndroidVisualTheme.Readable(palette)) is { } introduction)
+                panel.Add(new Box { Modifier.FillMaxWidth().Padding(start: 16, top: 12, end: 16, bottom: 4), introduction });
             panel.Add(SamStream(state, persona, palette));
             panel.Add(new Composed(composer =>
             {
