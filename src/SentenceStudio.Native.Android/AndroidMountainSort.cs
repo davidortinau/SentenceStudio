@@ -15,7 +15,7 @@ internal sealed record AndroidUnsortedResource(NativeResourceItem Resource, int 
 /// Used on the UI thread; the store works off it.
 /// </summary>
 internal sealed class AndroidMountainSort(
-    INativeResourceStore store, IUserScopeProvider scope, NativePendingWrites pendingWrites, string owner, ILogger logger)
+    INativeResourceStore store, IUserScopeProvider scope, Action<string> markPending, string owner, ILogger logger)
 {
     private readonly HashSet<string> _chosen = [];
 
@@ -174,7 +174,7 @@ internal sealed class AndroidMountainSort(
             IsSaving = false;
             if (saved || wrote?.Invoke() == true)
             {
-                pendingWrites.MarkPending(owner);
+                markPending(owner);
                 Saved?.Invoke();
             }
             Changed?.Invoke();

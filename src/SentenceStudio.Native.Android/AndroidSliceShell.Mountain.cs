@@ -210,7 +210,7 @@ internal sealed partial class AndroidSliceShell
             return;
         var provider = _scope.ServiceProvider;
         var sorting = new AndroidMountainSort(provider.GetRequiredService<INativeResourceStore>(),
-            provider.GetRequiredService<DeviceUserScopeProvider>(), provider.GetRequiredService<NativePendingWrites>(), owner,
+            provider.GetRequiredService<DeviceUserScopeProvider>(), provider.GetRequiredService<NativePendingWrites>().MarkPending, owner,
             provider.GetRequiredService<ILoggerFactory>().CreateLogger<AndroidMountainSort>());
         sorting.Changed += OnMoreChanged;
         sorting.Saved += OnSorted;

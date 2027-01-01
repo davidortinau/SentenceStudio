@@ -34,8 +34,8 @@ public sealed class AndroidAppearanceModeTests
         Assert.Contains("AndroidFontScale.Apply(activity, selection.FontScale)", more);
         Assert.Contains("new AndroidPreferences(activity, preview)", shell);
         Assert.Contains("if (HandleMoreBack())", shell);
-        Assert.Contains("IsMoreScreenOpen\n            || HandlesTabRootBack\n            || AndroidRoutePolicy.HandlesBack(Destination)", shell);
-        Assert.Contains("when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette))", compose);
+        Assert.Contains("IsMoreScreenOpen\n            || IsNewWordShown\n            || IsSortingShown\n            || HandlesTabRootBack\n            || AndroidRoutePolicy.HandlesBack(Destination)", shell);
+        Assert.Contains("when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page))", compose);
         Assert.Contains("ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette))", compose);
         Assert.DoesNotContain("Android.Widget", settings);
     }
