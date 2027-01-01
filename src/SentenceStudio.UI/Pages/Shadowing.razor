@@ -17,10 +17,7 @@
 <div class="activity-content">
 @if (isBusy)
 {
-    <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 40vh;">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["Shadowing_GeneratingSentences"]</p>
-    </div>
+    <ActivityWaiting Id="shadowing-loading" For="WaitingFor.Sound" Said="@Localize["Shadowing_GeneratingSentences"]" />
 }
 else if (sentences.Any())
 {
@@ -148,7 +145,8 @@ else
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
-    private bool isBusy;
+    // From the start: until the sentences are read there is nothing to say about them.
+    private bool isBusy = true;
     private bool isBuffering;
     private bool isAudioPlaying;
     private bool _useJsAudio;
@@ -219,6 +217,10 @@ else
         {
             Logger.LogError(ex, "Failed to initialize shadowing");
             Toast.ShowError(Localize["NativeActivity_LoadFailed"]);
+        }
+        finally
+        {
+            isBusy = false;
         }
     }
 

@@ -22,7 +22,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <ActivityLoading Id="association-loading" Text="@Localize["WordAssoc_LoadingVocab"]" />
+            <ActivityWaiting Id="association-loading" For="WaitingFor.Word" Said="@Localize["WordAssoc_LoadingVocab"]" />
             break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
@@ -266,6 +266,7 @@
 
     private RenderFragment? Buttons => phase switch
     {
+        Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
         Phase.Nothing => @<StepButton Id="association-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
         Phase.Write when isGrading || WaitingCount > 0 => @<StepButton Id="association-check" Title="@(isGrading ? Text["WordAssoc_Checking"] : Text.Check(WaitingCount))" IsMain="true" IsBusy="isGrading" OnClick="GradeCurrentWord" />,
         Phase.Write when Current.Count == 0 => @<StepButton Id="association-skip" Title="@Text["WordAssoc_Skip"]" IsBusy="isFinishing" OnClick="SkipWord" />,

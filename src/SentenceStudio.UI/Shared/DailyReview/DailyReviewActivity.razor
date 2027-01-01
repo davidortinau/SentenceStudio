@@ -39,7 +39,7 @@
     @switch (phase)
     {
         case Phase.Loading:
-            <ActivityLoading Id="daily-review-loading" Text="@Localize["Common_Loading"]" />
+            <ActivityWaiting Id="daily-review-loading" For="WaitingFor.Chapter" Label="@Localize[TitleKey]" Said="@Localize["Common_Loading"]" />
             break;
         case Phase.Blocked or Phase.Error:
             <div class="practice-column">

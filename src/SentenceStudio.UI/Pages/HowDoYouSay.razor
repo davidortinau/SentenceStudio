@@ -52,9 +52,7 @@
 @* History *@
 @if (isLoadingHistory)
 {
-    <div class="d-flex justify-content-center p-3">
-        <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
-    </div>
+    <ActivityWaiting Id="how-do-you-say-history-loading" For="WaitingFor.History" Said="@Localize["Common_Loading"]" />
 }
 else if (history.Any())
 {

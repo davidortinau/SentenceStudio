@@ -41,10 +41,7 @@
 }
 else if (isBusy)
 {
-    <div class="d-flex flex-column align-items-center justify-content-center flex-grow-1">
-        <div class="spinner-border text-primary mb-3" role="status"></div>
-        <p class="ss-body1 text-secondary-ss">@Localize["VocabMatching_LoadingVocab"]</p>
-    </div>
+    <ActivityWaiting Id="matching-loading" For="WaitingFor.Tiles" Said="@Localize["VocabMatching_LoadingVocab"]" />
 }
 else if (tiles.Any())
 {

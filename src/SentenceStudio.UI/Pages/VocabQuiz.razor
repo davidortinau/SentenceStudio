@@ -40,7 +40,7 @@
                          Said="Text.Summary(RoundWords, roundsCompleted, missesComeBack)" />
             break;
         case Screen.Loading:
-            <ActivityLoading Id="quiz-loading" Text="@Localize["Common_Loading"]" />
+            <ActivityWaiting Id="quiz-loading" For="WaitingFor.Choices" Said="@Localize["Common_Loading"]" />
             break;
         case Screen.Sentence:
             <div class="practice-column practice-step" @key="@($"sentence|{TurnKey}")">
@@ -548,6 +548,7 @@
 
     private RenderFragment? Buttons => Showing switch
     {
+        Screen.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
         Screen.Refused => @<button type="button" class="btn btn-ss-primary" @onclick="GoBack">@Localize["Common_Done"]</button>,
         Screen.PickUp => @<button type="button" id="quiz-start-fresh" class="btn @(resumeRejected ? "btn-ss-primary" : "btn-ss-secondary")" data-testid="quiz-start-fresh"
             @onclick="StartFreshSessionAsync">@Localize["VocabQuiz_StartFresh"]</button>,

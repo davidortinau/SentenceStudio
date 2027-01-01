@@ -40,9 +40,7 @@
 
 @if (isLoading)
 {
-    <div class="d-flex justify-content-center p-5">
-        <div class="spinner-border text-primary" role="status"></div>
-    </div>
+    <ActivityWaiting Id="minimal-pairs-loading" For="WaitingFor.Cards" Said="@Localize["Common_Loading"]" />
 }
 else if (pairs.Count == 0)
 {

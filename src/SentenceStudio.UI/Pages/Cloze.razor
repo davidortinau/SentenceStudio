@@ -16,13 +16,13 @@
 <PageHeader Title='@Localize["Activity_Cloze"]' ShowBack="true" OnBack="GoBack" />
 
 <div class="activity-content practice-content">
-    @* That the sentences are being written, and then what the last answer was, said once when it changes. *@
+    @* What the last answer was, said once when it changes. *@
     <div class="visually-hidden" role="status" aria-live="polite" data-testid="cloze-announcement">@Announcement</div>
 
     @switch (phase)
     {
         case Phase.Loading:
-            <ClozeWaiting @key="turn" Text="Text" Said="@Making" Count="SentenceCount" />
+            <ActivityWaiting @key="turn" Id="cloze-loading" For="WaitingFor.Sentence" Said="@Text.Answers.Format("Sentence_Making", SentenceCount)" Marks="SentenceCount" />
             break;
         case Phase.Nothing:
             <div class="practice-column">
@@ -107,7 +107,6 @@
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
     private IDisposable? _coachScreen;
     private ClozeText? text;
-    private bool isLive;
     private bool leaving;
 
     // The learner the session was loaded for. Answers are recorded only for this owner, and
@@ -154,16 +153,11 @@
             Facts: [SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("translation", Current.Translation), SentenceStudio.WebUI.Services.CoachScreenDescription.Fact("inputMode", inputMode)]);
     }
 
-    private string Making => Text.Answers.Format("Sentence_Making", SentenceCount);
-
     /// <summary>Right or wrong, what was answered and what is correct, for a screen reader.</summary>
     private string Announcement
     {
         get
         {
-            // Nothing is said by a page that is not live yet: a change is what is read out.
-            if (phase == Phase.Loading && isLive)
-                return Making;
             if (phase != Phase.Sentence || answered is null)
                 return string.Empty;
             if (wrongRetype is not null)
@@ -276,8 +270,6 @@
         // Opened in the live page only: a prerender would wait for the sentences, and have them written a second time.
         if (firstRender)
         {
-            isLive = true;
-            StateHasChanged();
             await OpenAsync();
             StateHasChanged();
             return;

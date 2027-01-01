@@ -1,0 +1,114 @@
+@* Reading or Video Watching opened by its address with no resource, or with one it cannot use: the page asks for one.
+   The one picked goes into the address, and the page opens it from there. *@
+@using System.Collections.Immutable
+@inject BlazorLocalizationService Localize
+@inject SentenceStudio.Data.Stores.ILearningResourceAppStore Resources
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject SentenceStudio.Services.Plans.IPlanDateContext DateContext
+@inject NavigationManager NavManager
+@inject ILogger<ActivityResourceChoice> Logger
+
+<div class="activity-choice" data-testid="activity-resource-choice">
+    @if (isLoading)
+    {
+        <ActivityWaiting Id="activity-resource-loading" For="WaitingFor.Rows" Said="@Localize["Common_Loading"]" />
+    }
+    else
+    {
+        @if ((problemKey ?? ReasonKey) is { } key)
+        {
+            <div class="alert alert-warning py-2 px-3" role="alert" data-testid="activity-resource-problem">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[key]
+            </div>
+        }
+        @if (offered is { } options)
+        {
+            <h2 class="ss-title2 mb-3" data-testid="activity-resource-title">@Localize[ActivityResources.Keys(Route).Title]</h2>
+            <ActivityResourceList Options="options" Route="@Route" LocalDay="DateContext.ToUserLocal" OnPick="PickAsync" />
+        }
+        @if (offered is not { IsEmpty: false })
+        {
+            <button type="button" class="btn btn-ss-secondary activity-button mt-3" data-testid="activity-resource-back" @onclick="OnBack">@Localize["Common_GoBack"]</button>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The activity that asks (<see cref="ActivityResources.Asks"/>).</summary>
+    [Parameter, EditorRequired] public string Route { get; set; } = string.Empty;
+
+    /// <summary>Why the resource of the address could not be used; null when there was none.</summary>
+    [Parameter] public string? ReasonKey { get; set; }
+
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private ImmutableArray<ActivityResourceOption>? offered;
+    private string? problemKey;
+    private bool isLoading = true;
+    private bool isPicking;
+
+    private string Owner => Preferences.Get("active_profile_id", string.Empty);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            offered = await WorkingAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "{Route} could not list the resources to choose from.", Route);
+            problemKey = "NativeActivity_LoadFailed";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    /// <summary>The signed-in learner's own resources that work; null without one, or when another signed in meanwhile.</summary>
+    private async Task<ImmutableArray<ActivityResourceOption>?> WorkingAsync()
+    {
+        var owner = Owner;
+        if (!string.IsNullOrWhiteSpace(owner))
+        {
+            var working = await ActivityResources.WorkingAsync(Resources, owner, Route);
+            if (Owner == owner)
+                return working;
+        }
+        Logger.LogWarning("{Route} has no signed-in learner to offer resources to.", Route);
+        problemKey = "Vocabulary_NoActiveProfile";
+        return null;
+    }
+
+    private async Task PickAsync(string resourceId)
+    {
+        if (isPicking)
+            return;
+        isPicking = true;
+        problemKey = null;
+        try
+        {
+            // It was offered a while ago; it is checked again as it opens.
+            offered = await WorkingAsync();
+            if (offered is not { } working)
+                return;
+            if (working.All(option => option.ResourceId != resourceId))
+            {
+                Logger.LogWarning("{Route} refused a resource that does not work for it or is not the learner's.", Route);
+                problemKey = "Study_LaunchUnavailable";
+                return;
+            }
+            NavManager.NavigateTo(NavManager.GetUriWithQueryParameter("resourceId", resourceId), replace: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "{Route} could not open the resource that was picked.", Route);
+            problemKey = "Study_LaunchUnavailable";
+        }
+        finally
+        {
+            isPicking = false;
+        }
+    }
+}

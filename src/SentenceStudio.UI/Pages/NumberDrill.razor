@@ -30,11 +30,7 @@
     <div class="activity-content">
         @if (state == State.Loading)
         {
-            <div class="d-flex justify-content-center p-5">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">@Localize["Common_Loading"]</span>
-                </div>
-            </div>
+            <ActivityWaiting Id="numberdrill-loading" For="WaitingFor.Options" Said="@Localize["Common_Loading"]" />
         }
         else if (state == State.Gate)
         {
