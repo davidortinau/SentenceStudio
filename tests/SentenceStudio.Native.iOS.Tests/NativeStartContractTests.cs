@@ -24,7 +24,7 @@ public sealed class NativeStartContractTests
         var page = Source("Views/Account/StartComponent.cs");
         Assert.Contains("StartText.Screen(state, Text)", page);
         // The only texts of its own are buttons the other clients have under the same keys.
-        Assert.Equal(["\"Common_Loading\"", "\"Nav_Logout\"", "\"Onboarding_Back\"", "\"Start_SignInOrCreate\""],
+        Assert.Equal(["\"Common_Loading\"", "\"Levels_Question\"", "\"Nav_Logout\"", "\"Onboarding_Back\"", "\"Start_SignInOrCreate\""],
             System.Text.RegularExpressions.Regex.Matches(page, "(?<![A-Za-z])Text\\((\"[^\"]+\")\\)").Select(match => match.Groups[1].Value).Distinct().Order(StringComparer.Ordinal));
         // A tapped word never waits for another action, and none is lost while one runs.
         Assert.DoesNotContain("IsBusy", SourceSlice.Between(Source("App/AppController.Start.cs"), "internal void UseStart(", "private void OpenTabsIfStarted()"));

@@ -49,6 +49,11 @@
 		<EmbeddedResource Include="..\..\lib\content\numbers\*.json" LinkBase="Numbers" />
 	</ItemGroup>
 
+	<!-- Words by level (LevelWords); sources and licences are in the files -->
+	<ItemGroup>
+		<EmbeddedResource Include="..\..\lib\content\levels\*.tsv" LogicalName="SentenceStudio.Levels.%(Filename)%(Extension)" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" />
 		<PackageReference Include="ElevenLabs-DotNet" />

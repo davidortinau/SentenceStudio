@@ -64,6 +64,14 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _access.OpenAsync(owner, nameof(AddedLevelsAsync), cancellationToken).ConfigureAwait(false);
+        return connection is null ? new HashSet<int>() : LevelWords.Added(language, await connection.QueryAsync(
+            """SELECT "Tags" FROM "LearningResource" WHERE "UserProfileId" = @owner AND "Tags" LIKE '%-level-%'""", r => r.StrOrNull("Tags"), cancellationToken,
+            ("@owner", owner)).ConfigureAwait(false));
+    }
+
     private static async Task SaveProfileAsync(SqliteConnection connection, SqliteTransaction transaction, StartSave save,
         StartProfile profile, DateTime at, CancellationToken cancellationToken)
     {
@@ -151,13 +159,10 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
             $"SELECT w.\"Id\", w.\"TargetLanguageTerm\", w.\"NativeLanguageTerm\" FROM \"VocabularyWord\" w WHERE {DeviceStoreAccess.MetWord("w")}",
             r => (r.Str("Id"), r.StrOrNull("TargetLanguageTerm"), r.StrOrNull("NativeLanguageTerm")), cancellationToken,
             ("@owner", save.Owner), ("@key", DeviceStoreAccess.LanguageKey(save.Language))).ConfigureAwait(false);
-        var words = new List<VocabularyWord>();
-        var links = new List<string>();
+        var (owned, words, links) = (new OwnWords(own), new List<VocabularyWord>(), new List<string>());
         foreach (var word in made.Words)
         {
-            if (own.Any(row => row.Item1 == word.Id))
-                links.Add(word.Id);
-            else if (StartContent.SameWord(word, own) is { } there)
+            if (owned.Find(word) is { } there)
                 links.Add(there);
             else
                 words.Add(word);

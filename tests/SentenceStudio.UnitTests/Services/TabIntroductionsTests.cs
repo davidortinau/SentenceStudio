@@ -73,7 +73,7 @@ public sealed class TabIntroductionsTests
     public void Every_step_of_the_start_has_its_words()
     {
         StartState At(StartStep step, int tapped = 0, StartProblem problem = StartProblem.None, bool signedIn = false) =>
-            new(step, "Korean", "English", null, Enumerable.Range(0, tapped).Select(at => $"{at}").ToArray(), signedIn, false, problem);
+            new(step, "Korean", "English", null, Enumerable.Range(0, tapped).Select(at => $"{at}").ToArray(), signedIn, false, problem, WordCount: tapped);
         StartText.Screen(At(StartStep.Open), English).Second.Should().Be("Sign in or create an account");
         StartText.Screen(At(StartStep.Open, signedIn: true), English).Second.Should().BeNull();
         StartText.Screen(At(StartStep.Account, 12), English).Title.Should().Be("Keep your 12 words");
@@ -86,5 +86,6 @@ public sealed class TabIntroductionsTests
         StartText.Screen(At(StartStep.Saving), English).Main.Should().BeNull();
         StartText.Count(0, English).Should().Be("0 words");
         StartText.Count(1, English).Should().Be("1 word");
+        StartText.Count(2810, English).Should().Be("2,810 words");
     }
 }

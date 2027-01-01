@@ -46,6 +46,9 @@ public sealed class BrowserStartDraftStoreTests
 
     private sealed class NoStore : IStartStore, IStarterWordWriter
     {
+        public Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlySet<int>>(new HashSet<int>());
+
         public Task<StartAccount?> LookAsync(string owner, IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Nothing reads or writes a database before there is an account.");
 
