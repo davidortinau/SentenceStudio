@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Data.Stores;
+using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
 
@@ -278,7 +279,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     }
 
     /// <summary>Says where a resource is from, as its own form does; its other fields stay as they are stored.</summary>
-    internal Task SetSourceAsync(string owner, string resourceId, string kind) => SaveAsync(owner, async () =>
+    /// <returns>Whether it was saved; false also when another save was still running and nothing was done.</returns>
+    internal Task<bool> SetSourceAsync(string owner, string resourceId, string kind) => SaveAsync(owner, async () =>
     {
         // A change made elsewhere between the read and the save is read again once.
         for (var attempt = 0; attempt < 2; attempt++)
@@ -295,10 +297,11 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     });
 
     /// <summary>Puts the words of no resource in one, which then says where they are from.</summary>
-    internal Task PutInAsync(string owner, string resourceId)
+    /// <returns>Whether any was put in and saved, as <see cref="SetSourceAsync"/>.</returns>
+    internal Task<bool> PutInAsync(string owner, string resourceId)
     {
         if (Unsorted is not { WithoutResource: { Count: > 0 } words } || Targets.FirstOrDefault(target => target.Id == resourceId) is not { } target)
-            return Task.CompletedTask;
+            return Task.FromResult(false);
         var added = 0;
         return SaveAsync(owner, async () =>
         {
@@ -309,15 +312,17 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     }
 
     /// <param name="saved">What the page then shows; run where the state is changed, not where the store works.</param>
-    private async Task SaveAsync(string owner, Func<Task<bool>> save, Action? saved = null)
+    private async Task<bool> SaveAsync(string owner, Func<Task<bool>> save, Action? saved = null)
     {
         if (_disposed || IsSaving || !Trusted(owner))
-            return;
+            return false;
+        var isSaved = false;
         (IsSaving, NoticeKey, Put) = (true, null, null);
         Raise();
         try
         {
-            if (await OffUiAsync(save))
+            isSaved = await OffUiAsync(save);
+            if (isSaved)
             {
                 pendingWrites.MarkPending(owner);
                 saved?.Invoke();
@@ -327,7 +332,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         }
         catch (OperationCanceledException) when (_disposed)
         {
-            return;
+            return false;
         }
         catch (Exception ex)
         {
@@ -339,6 +344,25 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
             IsSaving = false;
         }
         await ReadAsync(owner);
+        return isSaved;
+    }
+
+    /// <summary>
+    /// Why the word a head asked <paramref name="vocabulary"/> to open is not there, for the mountain to say once the
+    /// head went back to it. Null is to leave Vocabulary as it is: the word is open (or its page says why not and offers
+    /// to try again), another word took its place, or the list was closed meanwhile.
+    /// </summary>
+    internal static string? WhyNotOpened(VocabularyBrowser vocabulary, string wordId)
+    {
+        if (vocabulary.IsFormOpen)
+            return vocabulary.OpenWordId == wordId && vocabulary.EditState.ErrorKey == "VocabWordEdit_NotFound" ? "VocabWordEdit_NotFound" : null;
+        var list = vocabulary.ListState;
+        // Closed while it opened, or another learner's by now.
+        if (list.Blocked)
+            return null;
+        var isRead = list is { Loading: false, ErrorKey: null };
+        return !isRead ? "NativeVocabulary_LoadFailed"
+            : list.Catalog.Words.All(word => word.Id != wordId) ? "VocabWordEdit_NotFound" : null;
     }
 
     // ------------------------------------------------------------------

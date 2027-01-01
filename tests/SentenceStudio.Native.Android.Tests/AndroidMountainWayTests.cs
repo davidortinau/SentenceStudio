@@ -150,10 +150,14 @@ public sealed class AndroidMountainWayTests
         Assert.Contains("if (_libraryRunOpen && !running && _tab == ShellTab.Library)\n            RefreshLibrary();", follow);
         // What the word's page saved is said on the mountain, also when the server has not confirmed it.
         Assert.Contains("list.FeedbackWarning ? NativeMessageKind.Info : NativeMessageKind.Success, null, saved)", follow);
-        // A word that is gone: back, with a message.
+        // A word that is not there, or a list that could not be read: back, with the reason (MountainBrowser.WhyNotOpened).
         var word = SourceSlice.Between(mountain, "private void OpenWordFromMountain(", "private void OpenMountainList()");
-        Assert.Contains("CloseMoreScreen();", word);
-        Assert.Contains("Notice(\"VocabWordEdit_NotFound\")", word);
+        Assert.Contains("MountainBrowser.WhyNotOpened(vocabulary, wordId) is { } reason", word);
+        Assert.Contains("_mountainWay.ForgetWord();\n        CloseMoreScreen();\n        _mountain?.Notice(reason);", word);
+        Assert.Contains("if (word)\n                BackToMountain(vocabulary, \"NativeVocabulary_LoadFailed\");",
+            SourceSlice.Between(mountain, "private void OpenFromMountain(", "// ---- Not sorted"));
+        // A saved source is said and followed when it was saved, whatever reading again came to.
+        Assert.Contains("if (!await save(browser) ||", SourceSlice.Between(mountain, "private void Sort(Func<", "private bool HandleSortingBack()"));
     }
 
     [Fact]

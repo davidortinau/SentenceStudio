@@ -170,18 +170,20 @@ internal sealed partial class AndroidSliceShell
 
     private void OpenWordFromMountain(string wordId) => OpenFromMountain(async vocabulary =>
     {
-        if (await vocabulary.OpenWordAsync(wordId) && vocabulary.EditState.ErrorKey != "VocabWordEdit_NotFound")
-            return;
-        Publish(() =>
-        {
-            // Closed while it opened: it is over already.
-            if (!ReferenceEquals(_vocabulary, vocabulary))
-                return;
-            _mountainWay.ForgetWord();
-            CloseMoreScreen();
-            _mountain?.Notice("VocabWordEdit_NotFound");
-        });
+        await vocabulary.OpenWordAsync(wordId);
+        if (MountainBrowser.WhyNotOpened(vocabulary, wordId) is { } reason)
+            BackToMountain(vocabulary, reason);
     }, word: true);
+
+    /// <summary>The word is not there: back to the mountain, which says why. Nothing when it was closed meanwhile.</summary>
+    private void BackToMountain(VocabularyBrowser vocabulary, string reason) => Publish(() =>
+    {
+        if (!ReferenceEquals(_vocabulary, vocabulary))
+            return;
+        _mountainWay.ForgetWord();
+        CloseMoreScreen();
+        _mountain?.Notice(reason);
+    });
 
     /// <summary>"See the list": Vocabulary with the words that are lit, beside the language it opens with.</summary>
     private void OpenMountainList()
@@ -213,8 +215,24 @@ internal sealed partial class AndroidSliceShell
         _vocabulary = vocabulary;
         RunMoreOnUi(async () =>
         {
-            if (await vocabulary.OpenAsync(owner) && ReferenceEquals(_vocabulary, vocabulary))
-                await opened(vocabulary);
+            try
+            {
+                if (!ReferenceEquals(_vocabulary, vocabulary))
+                    return;
+                if (await vocabulary.OpenAsync(owner))
+                {
+                    if (ReferenceEquals(_vocabulary, vocabulary))
+                        await opened(vocabulary);
+                    return;
+                }
+            }
+            catch (Exception ex) when (word && !_lifetime.IsCancellationRequested)
+            {
+                ShellLog.LogError(ex, "A word could not be opened from the mountain.");
+            }
+            // Its page would say that it loads for ever.
+            if (word)
+                BackToMountain(vocabulary, "NativeVocabulary_LoadFailed");
         });
     });
 
@@ -235,12 +253,12 @@ internal sealed partial class AndroidSliceShell
     private void PutWordsIn(NativeResourceItem target) => Sort(browser => browser.PutInAsync(MoreOwner()!, target.Id),
         browser => browser.Put is { } put ? MountainWordsText.PutDone(put.Words, put.Resource) : null);
 
-    private void Sort(Func<MountainBrowser, Task> save, Func<MountainBrowser, string?> saved) => RunMoreOnUi(async () =>
+    private void Sort(Func<MountainBrowser, Task<bool>> save, Func<MountainBrowser, string?> saved) => RunMoreOnUi(async () =>
     {
         if (_mountain is not { } browser || MoreOwner() is null)
             return;
-        await save(browser);
-        if (browser.NoticeKey is not null || !ReferenceEquals(_mountain, browser))
+        // Not the notice: reading again after a save can fail too, and the save stands.
+        if (!await save(browser) || !ReferenceEquals(_mountain, browser))
             return;
         Publish(() =>
         {

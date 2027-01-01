@@ -239,6 +239,9 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
     internal event Action? Changed;
     internal bool IsOpen => _listOpen;
     internal bool IsFormOpen => _listOpen && _formOpen;
+
+    /// <summary>The word the editor is open on or opening; null for a new word and when it is closed.</summary>
+    internal string? OpenWordId => IsFormOpen ? _selectedWordId : null;
     internal bool IsPhoneFilterPresented =>
         _listOpen && _filters?.PhoneSheetOpen == true;
     internal bool IsNavigationBlocked => _saving || AnyDeleting || _handingOff;

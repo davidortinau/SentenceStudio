@@ -210,6 +210,57 @@ public sealed class MountainBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task ASave_SaysWhetherItWasSaved_AlsoWhenReadingAgainFails_AndASecondOneMeanwhileIsNone()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        await _mountain.OpenSortingAsync(A);
+        Task<bool>? second = null;
+        void Twice() => second ??= _mountain.IsSaving ? _mountain.SetSourceAsync(A, "picture", WordSources.App) : null;
+        _mountain.Changed += Twice;
+        Assert.True(await _mountain.SetSourceAsync(A, "other", WordSources.Class));
+        _mountain.Changed -= Twice;
+        Assert.False(await second!);
+        Assert.Equal(["picture"], _mountain.Unsorted!.Resources.Select(resource => resource.Id));
+
+        _words.Fails = true;
+        Assert.True(await _mountain.PutInAsync(A, "film"));
+        Assert.Equal((1, "film"), _mountain.Put);
+        Assert.False(await _mountain.SetSourceAsync(A, "gone", WordSources.App));
+    }
+
+    [Fact]
+    public async Task AWordThatDidNotOpen_IsGoneOnlyWhenTheListSaysSo()
+    {
+        await SeedAsync();
+        var preferences = new NativeSliceFixture.ScratchPreferences();
+        preferences.Set(ActiveProfile.PreferenceKey, A);
+        VocabularyBrowser Vocabulary() => new(_store, _scope, preferences, new ScratchQuizMedia(),
+            NullLogger<VocabularyBrowser>.Instance, key => key);
+        using var vocabulary = Vocabulary();
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "f1"));
+        Assert.True(await vocabulary.OpenAsync(A));
+        Assert.False(await vocabulary.OpenWordAsync("gone"));
+        Assert.Equal("VocabWordEdit_NotFound", MountainBrowser.WhyNotOpened(vocabulary, "gone"));
+        Assert.True(await vocabulary.OpenWordAsync("f1"));
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "f1"));
+        // Another word took its place beside the list.
+        Assert.Null(MountainBrowser.WhyNotOpened(vocabulary, "gone"));
+
+        // Deleted elsewhere since the list was read.
+        vocabulary.CloseWord();
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'f2'");
+        await vocabulary.OpenWordAsync("f2");
+        Assert.Equal("VocabWordEdit_NotFound", MountainBrowser.WhyNotOpened(vocabulary, "f2"));
+
+        using var failing = Vocabulary();
+        await _db.ExecAsync(A, "ALTER TABLE \"VocabularyWord\" RENAME TO \"Away\"");
+        await failing.OpenAsync(A);
+        Assert.False(await failing.OpenWordAsync("f1"));
+        Assert.Equal("NativeVocabulary_LoadFailed", MountainBrowser.WhyNotOpened(failing, "f1"));
+    }
+
+    [Fact]
     public async Task ALanguageChangedOnAnotherDevice_ShowsItsWords_AndNeverWaitsForTheOldOne()
     {
         await SeedAsync();
