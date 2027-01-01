@@ -200,6 +200,8 @@ public sealed class MountainOverTimeTests
         [.. Enumerable.Range(0, count).Select(at => new MountainWord($"w{at:000}", "말", "word", "drama", becameKnown.Contains(at), Now, null, 0))],
         [], becameKnown.Select(at => ($"w{at:000}", Now.AddMinutes(at))), Now.Date);
 
+    private static JsonElement Sent(object? value) => JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web);
+
     private static async Task<(ActivityPageFixture Fixture, int Id, StudyMountain Mountain, Browser Browser)> StudyAsync(
         TodaysWords? words, StudyMountain.Measures at, string? stored = null)
     {
@@ -244,9 +246,10 @@ public sealed class MountainOverTimeTests
         await using (fixture)
         {
             var fill = browser.Calls.Where(call => call.Name == "fill").Should().ContainSingle().Subject;
-            ((int[])fill.Args[0]!).Should().Equal([3, 7], "in the order they became known");
+            var layout = MountainLayout.For(12, 300, 260, TodaysMountain.LargestSpacing);
+            Sent(fill.Args[0]).EnumerateArray().Select(step => step.GetProperty("x").GetDouble()).Should().Equal([layout.Points[3].X, layout.Points[7].X], "in the order they became known");
             browser.Calls.Should().NotContain(call => call.Name == "localStorage.setItem", "they have not filled in yet");
-            await ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Filled((int)fill.Args[2]!);
+            await ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Filled((int)fill.Args[^1]!);
             var kept = browser.Calls.Where(call => call.Name == "localStorage.setItem").Should().ContainSingle().Subject;
             kept.Args[1].Should().Be("2026-12-31|w003,w007");
             fixture.Preferences.Get(MountainFilled.PreferenceKey(ActivityPageFixture.OwnerA), "none").Should().Be("none", "the web's preferences are the server's");
@@ -255,6 +258,46 @@ public sealed class MountainOverTimeTests
         var (again, _, _, later) = await StudyAsync(Words(12, 3, 7), Wide, stored: "2026-12-31|w003,w007");
         await using (again)
             later.Calls.Should().NotContain(call => call.Name == "fill");
+    }
+
+    [Fact]
+    public async Task WordsPracticedToday_GetTheirMarkOnce_BeforeTheKnownOnesFillIn()
+    {
+        var words = Words(12, 3) with { PracticedToday = new HashSet<string> { "w003", "w005", "w001" } };
+        var (fixture, id, _, browser) = await StudyAsync(words, Wide);
+        await using (fixture)
+        {
+            Attribute(fixture, id, "study-mountain", "aria-label").Should().Be("Today's words, 12 met, 3 practiced today, 1 known. Open your mountain.");
+            var dark = fixture.Services.GetRequiredService<ThemeService>().IsDarkMode;
+            var today = ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Coming!;
+            Sent(browser.Calls.Single(call => call.Name == "show").Args[^1]).GetProperty("layers").GetArrayLength().Should().Be(0, "no mark has come in yet");
+            var fill = browser.Calls.Single(call => call.Name == "fill");
+            Sent(fill.Args[0]).EnumerateArray().Select(step => (step.GetProperty("x").GetDouble(), step.GetProperty("radius").GetDouble()))
+                .Should().Equal(today.Steps(dark).Select(step => (step.X, step.Radius))).And.HaveCount(3);
+            Sent(fill.Args[3]).GetProperty("layers").EnumerateArray().Select(layer => layer.GetProperty("path").GetString())
+                .Should().Equal(MountainDrawing.For(today.Mountain, today.Layout, dark).Marks.Select(layer => layer.SvgPath())).And.NotBeEmpty();
+            await ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Filled((int)fill.Args[^1]!);
+            browser.Calls.Single(call => call.Name == "localStorage.setItem").Args[1].Should().Be("2026-12-31|w003|w001,w005");
+        }
+
+        var (again, _, _, later) = await StudyAsync(words, Wide, stored: "2026-12-31|w003|w001,w005");
+        await using (again)
+        {
+            later.Calls.Should().NotContain(call => call.Name == "fill");
+            Sent(later.Calls.Single(call => call.Name == "show").Args[^1]).GetProperty("layers").GetArrayLength().Should().Be(1, "the marks are there at once");
+        }
+    }
+
+    [Fact]
+    public async Task AThemeThatChangesWhileMarksComeIn_SortsAnew_WhichEndsTheRun()
+    {
+        var (fixture, _, _, browser) = await StudyAsync(Words(12, 3) with { PracticedToday = new HashSet<string> { "w003" } }, Wide);
+        await using (fixture)
+        {
+            var theme = fixture.Services.GetRequiredService<ThemeService>();
+            await fixture.Renderer.Dispatcher.InvokeAsync(() => theme.SetModeAsync(theme.IsDarkMode ? "light" : "dark").AsTask());
+            browser.Calls[^1].Name.Should().Be("sort");
+        }
     }
 
     [Fact]
@@ -290,9 +333,9 @@ public sealed class MountainOverTimeTests
             fills.Should().HaveCount(2);
 
             // Its end was on the way when Self study was chosen.
-            await picture.Filled((int)fills[0].Args[2]!);
+            await picture.Filled((int)fills[0].Args[^1]!);
             browser.Calls.Last(call => call.Name == "localStorage.setItem").Args[1].Should().Be("2026-12-31|w003,w007");
-            await picture.Filled((int)fills[1].Args[2]!);
+            await picture.Filled((int)fills[1].Args[^1]!);
             browser.Calls.Last(call => call.Name == "localStorage.setItem").Args[1].Should().Be("2026-12-31|w003,w005,w007");
         }
     }
@@ -326,7 +369,7 @@ public sealed class MountainOverTimeTests
     {
         await using var fixture = await FixtureAsync(new Past(300));
         var board = fixture.Services.GetRequiredService<MountainBoard>();
-        board.LightToday(["w001", "w002"]);
+        board.LightToday(["w001", "w002"], []);
         var (id, _) = await MountainAsync(fixture);
         fixture.Renderer.RenderedText(id).Should().Contain("Today's words").And.Contain("2 words met, 0 known.");
         await fixture.Renderer.ClickElementAsync(id, "id", "mountain-show-all");
@@ -341,7 +384,7 @@ public sealed class MountainOverTimeTests
             past.Add($"w{at:000}");
         await using var fixture = await FixtureAsync(past);
         var board = fixture.Services.GetRequiredService<MountainBoard>();
-        board.LightToday(["w000", "w300"]);
+        board.LightToday(["w000", "w300"], ["w300"]);
         var (id, _) = await MountainAsync(fixture);
         var browser = (Browser)fixture.Services.GetRequiredService<IJSRuntime>();
 
@@ -349,6 +392,8 @@ public sealed class MountainOverTimeTests
         var layout = MountainLayout.For(1200, 400, 300, 44);
         var drawn = MountainDrawing.RaisedOf(board.Mountain!, layout, fixture.Services.GetRequiredService<ThemeService>().IsDarkMode, board.Light);
         raised.GetProperty("layers").EnumerateArray().Select(layer => layer.GetProperty("path").GetString()).Should().Equal(drawn.Select(layer => layer.SvgPath()));
+        drawn.Should().HaveCount(3, "the page's discs, the two rings, and the mark of the one practiced today");
+        fixture.Renderer.RenderedText(id).Should().Contain("2 words met, 1 practiced today, 0 known.");
         raised.GetProperty("layers")[0].GetProperty("color").ValueKind.Should().Be(JsonValueKind.Null, "the first is the page's colour");
         // The ring of a picked word goes around the larger one, which the rim can have moved in.
         var discs = drawn.Where(layer => layer.IsPage).SelectMany(layer => layer.Circles.Chunk(3)).ToList();

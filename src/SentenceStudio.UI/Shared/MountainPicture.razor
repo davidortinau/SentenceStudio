@@ -19,10 +19,9 @@
     /// <summary>Its size where the page knows it; otherwise the one it has on the page.</summary>
     [Parameter] public (double Width, double Height)? Room { get; set; }
 
-    /// <summary>The same words before <see cref="Filling"/> became known. They fill in one after another, and then <see cref="OnFilled"/> has them.</summary>
-    [Parameter] public Mountain? Before { get; set; }
-    [Parameter] public IReadOnlyList<string> Filling { get; set; } = [];
-    [Parameter] public EventCallback<IReadOnlyList<string>> OnFilled { get; set; }
+    /// <summary>Today's mountain whose new marks and known words come in one after another; <see cref="OnShown"/> has it when they have.</summary>
+    [Parameter] public TodaysMountain? Coming { get; set; }
+    [Parameter] public EventCallback<TodaysMountain> OnShown { get; set; }
 
     /// <summary>The picked word's index, or -1.</summary>
     [Parameter] public int Picked { get; set; } = -1;
@@ -46,8 +45,8 @@
     private (Mountain Mountain, double Width, double Height)? shown;
     private (MountainLight Light, bool Dark)? styled;
     private byte[] sorted = [];
-    // What each fill was asked for: its end can come when the next one has been.
-    private readonly List<IReadOnlyList<string>> runs = [];
+    // What each run was asked for: its end can come when the next one has been.
+    private readonly List<TodaysMountain> runs = [];
     private int marked = -1;
     private bool disposed;
     private readonly SemaphoreSlim drawing = new(1, 1);
@@ -56,19 +55,24 @@
     private sealed record Layer(string Color, double Radius, double Line, double Opacity,
         double LensRadius, double LensLine, double LensOpacity);
 
-    /// <summary>The few named words that are drawn larger over the others, and where each of them then is.</summary>
-    private sealed record Raised(IReadOnlyList<RaisedLayer> Layers, IReadOnlyList<RaisedWord> Words);
+    /// <summary>What is drawn over the words: the marks of those practiced today, or the few named ones larger, and where each of these then is.</summary>
+    private sealed record Over(IReadOnlyList<OverLayer> Layers, IReadOnlyList<RaisedWord> Words);
 
     /// <param name="Color">Null is the page's.</param>
-    private sealed record RaisedLayer(string? Color, double Line, string Path);
+    private sealed record OverLayer(string? Color, double Line, string Path);
 
     private sealed record RaisedWord(int Word, double X, double Y, double Radius);
 
-    private static Raised RaisedIn(Mountain mountain, MountainLayout layout, bool dark, MountainLight light)
+    /// <summary>A mark or a known word that comes in.</summary>
+    private sealed record Step(string Color, double X, double Y, double Radius, double Line);
+
+    private static Over OverIn(Mountain mountain, MountainLayout layout, bool dark, MountainLight light)
     {
-        var layers = MountainDrawing.RaisedOf(mountain, layout, dark, light);
+        static OverLayer Sent(MountainLayer layer) => new(layer.IsPage ? null : layer.Source ?? WordSources.Unsorted, layer.Line, layer.SvgPath());
+        var drawing = MountainDrawing.For(mountain, layout, dark, light);
+        var layers = drawing.Raised;
         if (layers.Count == 0)
-            return new([], []);
+            return new([.. drawing.Marks.Select(Sent)], []);
         // A word's disc is at its place, or the nearest to it where the rim moved it in.
         var discs = layers.Where(layer => layer.IsPage).SelectMany(layer => layer.Circles.Chunk(3)).ToList();
         var words = new List<RaisedWord>();
@@ -79,7 +83,7 @@
             var disc = discs.MinBy(circle => Math.Pow(circle[0] - layout.Points[at].X, 2) + Math.Pow(circle[1] - layout.Points[at].Y, 2))!;
             words.Add(new(at, disc[0], disc[1], disc[2]));
         }
-        return new([.. layers.Select(layer => new RaisedLayer(layer.IsPage ? null : layer.Source ?? WordSources.Unsorted, layer.Line, layer.SvgPath()))], words);
+        return new([.. drawing.Marks.Concat(layers).Select(Sent)], words);
     }
 
     protected override void OnInitialized() => Theme.ThemeChanged += OnThemeChanged;
@@ -130,14 +134,19 @@
             if (shown != (mountain, width, height))
             {
                 var layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
-                var (kinds, after, layers) = Kinds(mountain, Before, layout, dark, light);
+                var coming = Coming is { } today && ReferenceEquals(today.Mountain, mountain) ? today : null;
+                var before = coming?.At(0, 0);
+                var (kinds, after, layers) = Kinds(mountain, before, layout, dark, light);
                 (shown, styled, sorted, marked) = ((mountain, width, height), (light, dark), kinds, -1);
-                await picture.InvokeVoidAsync("show", Places(layout), kinds, layout.Spacing, width, height, layers, RaisedIn(mountain, layout, dark, light));
-                if (Before is not null)
+                await picture.InvokeVoidAsync("show", Places(layout), kinds, layout.Spacing, width, height, layers, OverIn(before ?? mountain, layout, dark, light));
+                if (coming is not null)
                 {
-                    sorted = after;
-                    runs.Add(Filling);
-                    await picture.InvokeVoidAsync("fill", Filling.Select(mountain.IndexOf).ToArray(), after, runs.Count);
+                    // What is sent next is sorted anew, and that ends the run.
+                    sorted = [];
+                    runs.Add(coming);
+                    var steps = coming.Steps(dark);
+                    await picture.InvokeVoidAsync("fill", steps.Select(step => new Step(step.Source ?? WordSources.Unsorted, step.X, step.Y, step.Radius, step.Line)),
+                        new MountainFillPace(steps.Count).Each.TotalMilliseconds, after, OverIn(mountain, layout, dark, light), runs.Count);
                 }
             }
             else if (styled != (light, dark))
@@ -147,9 +156,9 @@
                 styled = (light, dark);
                 // What is lit is most often whole kinds, and then a word keeps the one it has.
                 if (sorted.AsSpan().SequenceEqual(kinds))
-                    await picture.InvokeVoidAsync("style", layers, RaisedIn(mountain, layout, dark, light));
+                    await picture.InvokeVoidAsync("style", layers, OverIn(mountain, layout, dark, light));
                 else
-                    await picture.InvokeVoidAsync("sort", kinds, layers, RaisedIn(mountain, layout, dark, light));
+                    await picture.InvokeVoidAsync("sort", kinds, layers, OverIn(mountain, layout, dark, light));
                 sorted = kinds;
             }
             if (picked != marked)
@@ -233,7 +242,7 @@
     });
 
     [JSInvokable]
-    public Task Filled(int run) => InvokeAsync(() => OnFilled.InvokeAsync(runs[run - 1]));
+    public Task Filled(int run) => InvokeAsync(() => OnShown.InvokeAsync(runs[run - 1]));
 
     [JSInvokable]
     public Task Key(string name) => InvokeAsync(() => OnKey.InvokeAsync(name));

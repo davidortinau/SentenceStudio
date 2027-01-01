@@ -65,6 +65,6 @@ export function circlePath(points, words, radius) {
     const d = short(radius * 2);
     let path = '';
     for (const at of words)
-        path += `M${short(points[at * 2] - radius)} ${short(points[at * 2 + 1])}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0-${d} 0`;
+        path += `M${short(points[at * 2] - radius)} ${short(points[at * 2 + 1])}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0-${d} 0z`;
     return path;
 }
