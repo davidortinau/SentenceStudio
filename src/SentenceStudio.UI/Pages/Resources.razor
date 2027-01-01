@@ -84,21 +84,24 @@ else
         <div class="row g-3">
             <Virtualize Items="resources" Context="resource">
                 <div class="col-12 col-md-6 col-lg-4 mb-3">
-                    <div class="card card-ss p-3 d-flex flex-row align-items-start gap-2">
+                    <div class="card card-ss p-3 d-flex flex-row flex-wrap align-items-start gap-2">
                         <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 flex-grow-1 overflow-hidden d-flex align-items-start gap-3"
-                                id="@($"resources-open-{resource.Id}")" @onclick="() => EditResource(resource.Id)">
+                                id="@($"resources-open-{resource.Id}")" style="flex-basis: 0;"
+                                aria-describedby="@(WordSources.Counts(resource.Id, resource.IsSmartResource) ? $"resources-source-{resource.Id}" : null)"
+                                @onclick="() => EditResource(resource.Id)">
                             <i class="bi @GetMediaTypeIcon(resource.MediaType) fs-4" aria-hidden="true"></i>
                             <span class="flex-grow-1 overflow-hidden">
                                 <span class="d-block ss-title3 mb-1 text-truncate">@resource.Title</span>
                                 <small class="text-secondary-ss">
                                     @resource.MediaType • @resource.Language
                                 </small>
-                                <ResourceSourceLine Resource="resource" />
                             </span>
                             <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                         </button>
                         @StudyButton(resource)
                         @DeleteButton(resource)
+                        @* On a line of its own: the buttons leave a card's title too little room for it. *@
+                        <ResourceSourceLine Resource="resource" Class="w-100 ps-4 ms-3" />
                     </div>
                 </div>
             </Virtualize>

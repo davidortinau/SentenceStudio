@@ -5,12 +5,13 @@
 @if (WordSources.Counts(Resource.Id, Resource.IsSmartResource))
 {
     var source = WordSources.OfResource(Resource);
-    <span class="d-flex align-items-center gap-2 ss-body1 text-secondary-ss" id="@($"resources-source-{Resource.Id}")">
+    <span class="d-flex align-items-center gap-2 ss-body1 text-secondary-ss @Class" id="@($"resources-source-{Resource.Id}")">
         <SourceMark Source="@source" Known="true" />
-        <span class="text-truncate">@Localize[WordSources.TextKey(source)]</span>
+        <span>@Localize[WordSources.TextKey(source)]</span>
     </span>
 }
 
 @code {
     [Parameter, EditorRequired] public LearningResource Resource { get; set; } = default!;
+    [Parameter] public string? Class { get; set; }
 }

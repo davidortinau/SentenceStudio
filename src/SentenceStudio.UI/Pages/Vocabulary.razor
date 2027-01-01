@@ -220,7 +220,7 @@ else
             <option value="unknown">@Localize["Vocabulary_Unknown"]</option>
         </select>
 
-        <select class="form-select form-control-ss" style="max-width: 200px;" id="vocabulary-filter-source"
+        <select class="form-select form-control-ss ss-source-field" style="max-width: 240px;" id="vocabulary-filter-source"
                 aria-label='@Localize["WordSource_Label"]' value="@CurrentSource" @onchange="OnSourceDropdown">
             @SourceOptions
         </select>
@@ -332,7 +332,7 @@ else
 
                 <div>
                     <label class="form-label fw-semibold" for="vocabulary-filter-source-sheet">@Localize["WordSource_Label"]</label>
-                    <select class="form-select form-control-ss" id="vocabulary-filter-source-sheet"
+                    <select class="form-select form-control-ss ss-source-field" id="vocabulary-filter-source-sheet"
                             value="@CurrentSource" @onchange="OnSourceDropdown">
                         @SourceOptions
                     </select>

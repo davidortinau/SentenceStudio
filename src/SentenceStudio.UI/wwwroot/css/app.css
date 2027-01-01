@@ -1061,6 +1061,10 @@ h3:focus,
     background-color: currentColor;
 }
 
+.form-select.ss-source-field {
+    font-size: calc(17px * var(--ss-font-scale, 1));
+}
+
 /* Collapsed: hide labels, center icons */
 .sidebar-nav.collapsed .nav-link-ss {
     justify-content: center;

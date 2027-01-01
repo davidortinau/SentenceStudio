@@ -7,7 +7,7 @@
 {
     <div class="mb-3">
         <label class="form-label ss-body1 text-secondary-ss" for="resource-source">@Localize["WordSource_Question"]</label>
-        <select class="form-select form-control-ss ss-body1" id="resource-source"
+        <select class="form-select form-control-ss ss-source-field" id="resource-source"
                 value="@(WordSources.Known(Resource.SourceKind) ?? string.Empty)" @onchange="Choose">
             <option value="">@WordSources.NotSetText(Resource.MediaType, key => Localize[key])</option>
             @foreach (var source in WordSources.All)
