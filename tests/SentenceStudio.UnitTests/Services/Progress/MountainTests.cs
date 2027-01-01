@@ -282,8 +282,8 @@ public sealed class MountainTests
             var mountain = Mountain.BySource([Word("a", "drama", known: true), Word("b", "drama")]);
             var drawing = MountainDrawing.For(mountain, new(10, [new(10.5, 20), new(20.5, 20)]), dark: true);
 
-            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0");
-            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0");
+            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0z");
+            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0z");
             drawing.CanvasLayers(source => "#" + source, "#page").Should().Be("1|#drama||1|0\n1|#drama||1|1.764");
             MemoryMarshal.Cast<byte, float>(drawing.CanvasCircles()).ToArray().Should().Equal(10.5f, 20f, 4.2f, 20.5f, 20f, 3.318f);
         }

@@ -32,6 +32,9 @@ internal class StudyMountain(IServiceScopeFactory scopes, DeviceUserScopeProvide
     /// <summary>All of today's words, shown or not: a tap lights them in the Library (<see cref="MountainBrowser.LightWords"/>).</summary>
     internal IEnumerable<string> WordIds => _words?.Words.Select(word => word.Id) ?? [];
 
+    /// <summary>Those of them practiced today, for the same tap.</summary>
+    internal IEnumerable<string> PracticedIds => _words?.PracticedToday ?? Enumerable.Empty<string>();
+
     /// <summary>The words of the focus in use: none while the plan loads, when it failed or is missing, and for a new learner.</summary>
     internal static TodaysSet SetOf(NativeDashboardState state)
     {
@@ -105,12 +108,12 @@ internal class StudyMountain(IServiceScopeFactory scopes, DeviceUserScopeProvide
         return made.Mountain;
     }
 
-    /// <summary>These words have filled in: on this device they do not again today.</summary>
+    /// <summary>Its marks and its filling-in have been shown: on this device they are not again today.</summary>
     internal void KeepFilled(TodaysMountain mountain)
     {
-        if (_filled is not { } filled || mountain.Filling.Count == 0 || !Trusted(_of.Owner))
+        if (_filled is not { } filled || mountain.Filling.Count + mountain.Marking.Count == 0 || !Trusted(_of.Owner))
             return;
-        _filled = filled.With(mountain.Filling);
+        _filled = filled.With(mountain);
         preferences.Set(MountainFilled.PreferenceKey(_of.Owner), _filled.ToStored());
         Changed?.Invoke();
     }

@@ -11524,6 +11524,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} words met, {2} practiced today, {1} known..
+        /// </summary>
+        internal static string Mountain_CountsPracticed {
+            get {
+                return ResourceManager.GetString("Mountain_CountsPracticed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} word met, {2} practiced today, {1} known..
+        /// </summary>
+        internal static string Mountain_CountsPracticedOne {
+            get {
+                return ResourceManager.GetString("Mountain_CountsPracticedOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The first from: {0}.
         /// </summary>
         internal static string Mountain_FirstOfSource {
@@ -12037,11 +12055,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {3} practiced today, {1} known. Showing {2} of them. Open your mountain..
+        /// </summary>
+        internal static string Mountain_TodayPartPracticedSpoken {
+            get {
+                return ResourceManager.GetString("Mountain_TodayPartPracticedSpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Today&apos;s words, {0} met, {1} known. Showing {2} of them. Open your mountain..
         /// </summary>
         internal static string Mountain_TodayPartSpoken {
             get {
                 return ResourceManager.GetString("Mountain_TodayPartSpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today&apos;s words, {0} met, {3} practiced today, {1} known. Open your mountain..
+        /// </summary>
+        internal static string Mountain_TodayPracticedSpoken {
+            get {
+                return ResourceManager.GetString("Mountain_TodayPracticedSpoken", resourceCulture);
             }
         }
 

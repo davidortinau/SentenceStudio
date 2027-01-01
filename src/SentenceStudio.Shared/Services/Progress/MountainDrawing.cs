@@ -27,7 +27,7 @@ public sealed record MountainLayer(string? Source, bool IsKnown, bool IsLit, dou
         {
             var (x, y, radius) = (Circles[at], Circles[at + 1], Circles[at + 2]);
             path.Append(CultureInfo.InvariantCulture,
-                $"M{x - radius:0.##} {y:0.##}a{radius:0.##} {radius:0.##} 0 1 0 {radius * 2:0.##} 0a{radius:0.##} {radius:0.##} 0 1 0-{radius * 2:0.##} 0");
+                $"M{x - radius:0.##} {y:0.##}a{radius:0.##} {radius:0.##} 0 1 0 {radius * 2:0.##} 0a{radius:0.##} {radius:0.##} 0 1 0-{radius * 2:0.##} 0z");
         }
         return path.ToString();
     }
@@ -35,7 +35,7 @@ public sealed record MountainLayer(string? Source, bool IsKnown, bool IsLit, dou
 
 /// <summary>
 /// The mountain as a few layers, however many words there are: every client draws these, then
-/// <see cref="Raised"/>, and nothing else.
+/// <see cref="Marks"/> and <see cref="Raised"/>, and nothing else.
 /// </summary>
 public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
 {
@@ -43,8 +43,19 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
     public const double RaisedRadius = 6;
 
     private const double Outline = 1;
+    private const double MarkShare = 0.36;
+    private const double SmallestGap = 0.9;
+    private const double TodaysLineDark = 0.3;
+    private const double TodaysLineLight = 0.36;
     private const double RaisedUnderSpacing = 9;
     private const int MostRaised = 60;
+
+    /// <summary>
+    /// The mark of each met word practiced today, on today's mountain and where today's words are lit: a small
+    /// dot inside its ring. Where the ring leaves no room for one it is the ring at full strength, and those
+    /// not practiced are fainter.
+    /// </summary>
+    public IReadOnlyList<MountainLayer> Marks { get; init; } = [];
 
     /// <summary>The named words again, larger and over all the others, where they would be lost among them (<see cref="RaisedOf"/>).</summary>
     public IReadOnlyList<MountainLayer> Raised { get; init; } = [];
@@ -66,9 +77,40 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
     };
 
     /// <param name="dark">Rings are thicker in light mode, where a thin one fades.</param>
-    public static MountainDrawing For(Mountain mountain, MountainLayout layout, bool dark, MountainLight? light = null) =>
-        new(LayersOf(mountain, Enumerable.Range(0, Math.Min(mountain.Words.Count, layout.Points.Count)).Select(at => (at, layout.Points[at])),
-            layout.Radius, dark, faded: layout.Spacing < SmallestRingSpacing, light)) { Raised = RaisedOf(mountain, layout, dark, light) };
+    public static MountainDrawing For(Mountain mountain, MountainLayout layout, bool dark, MountainLight? light = null)
+    {
+        var dots = Enumerable.Range(0, Math.Min(mountain.Words.Count, layout.Points.Count)).Select(at => (at, layout.Points[at])).ToList();
+        var faded = layout.Spacing < SmallestRingSpacing;
+        // Where all are dots a mark could only look like known; the raised words have theirs with them.
+        var raised = RaisedOf(mountain, layout, dark, light);
+        var marks = !faded && raised.Count == 0 && (mountain.IsToday || light is { MarksPractice: true });
+        return new(LayersOf(mountain, dots, layout.Radius, dark, faded, light, marks: marks))
+        {
+            Marks = marks ? MarksOf(mountain, dots, layout.Radius, TodaysLine(layout.Radius, dark), light) : [],
+            Raised = raised,
+        };
+    }
+
+    /// <summary>A ring that leaves room for the mark in it.</summary>
+    private static double TodaysLine(double radius, bool dark) => dark ? Math.Max(1.1, radius * TodaysLineDark) : Math.Max(1.3, radius * TodaysLineLight);
+
+    /// <summary>The mark in a ring of this size: its radius and line, a dot or, where a dot would close the ring, the ring itself.</summary>
+    internal static (double Radius, double Line) MarkIn(double radius, double line) =>
+        radius - line - radius * MarkShare >= SmallestGap ? (radius * MarkShare, 0) : (radius - line / 2, line);
+
+    /// <summary>The same for today's mountain, whose marks a client can draw one after another.</summary>
+    internal static (double Radius, double Line) MarkIn(MountainLayout layout, bool dark) => MarkIn(layout.Radius, TodaysLine(layout.Radius, dark));
+
+    private static List<MountainLayer> MarksOf(Mountain mountain, IEnumerable<(int Word, MountainPoint Point)> dots, double radius, double line,
+        MountainLight? light)
+    {
+        var lit = light ?? MountainLight.All;
+        var mark = MarkIn(radius, line);
+        return [.. dots.Where(dot => mountain.Words[dot.Word] is { IsKnown: false } word && lit.On(word) && lit.IsPracticedToday(word))
+            .GroupBy(dot => mountain.Words[dot.Word].Source ?? string.Empty, StringComparer.Ordinal)
+            .Select(group => new MountainLayer(group.Key.Length == 0 ? null : group.Key, false, true, 1, mark.Line,
+                [.. group.SelectMany(dot => new[] { (float)dot.Point.X, (float)dot.Point.Y, (float)mark.Radius })]))];
+    }
 
     /// <summary>
     /// The layers that raise the words of <see cref="MountainLight.These"/>, in the order they are drawn: none
@@ -96,7 +138,8 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
                 turns.Add([]);
             turns[under + 1].Add((at, point));
         }
-        return [.. turns.SelectMany(turn => LayersOf(mountain, turn, RaisedRadius, dark, faded: false, null)
+        return [.. turns.SelectMany(turn => LayersOf(mountain, turn, RaisedRadius, dark, faded: false, null, marks: light.MarksPractice)
+            .Concat(MarksOf(mountain, turn, RaisedRadius, TodaysLine(RaisedRadius, dark), light))
             .Prepend(new(null, false, true, 1, 0, [.. turn.SelectMany(word => new[] { (float)word.Point.X, (float)word.Point.Y, (float)Edge })]) { IsPage = true }))];
     }
 
@@ -105,9 +148,11 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
 
     /// <summary>The dimmed ones first, then the sources from the bottom up.</summary>
     internal static List<MountainLayer> LayersOf(Mountain mountain, IEnumerable<(int Word, MountainPoint Point)> dots,
-        double radius, bool dark, bool faded, MountainLight? light, Func<int, bool>? isKnown = null)
+        double radius, bool dark, bool faded, MountainLight? light, Func<int, bool>? isKnown = null, bool marks = false)
     {
-        var line = dark ? Math.Max(1.1, radius * 0.42) : Math.Max(1.3, radius * 0.52);
+        var line = marks ? TodaysLine(radius, dark) : UsualLine(radius, dark);
+        // The mark is the ring itself there, so a ring without it stands back.
+        var ring = marks && MarkIn(radius, line).Line > 0 ? 0.5 : 1;
         var lit = light ?? MountainLight.All;
         var circles = new Dictionary<(bool Lit, string Source, bool Known), List<float>>();
         foreach (var (at, point) in dots)
@@ -124,14 +169,16 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
             foreach (var source in mountain.Sources)
                 foreach (var known in new[] { true, false })
                     if (circles.TryGetValue((isLit, source.Source ?? string.Empty, known), out var own))
-                        layers.Add(new(source.Source, known, isLit, Strength(known, faded, isLit, dark, lit),
+                        layers.Add(new(source.Source, known, isLit, Strength(known, faded, isLit, dark, lit) * (known || !isLit ? 1 : ring),
                             known || faded ? 0 : line, [.. own]));
         return layers;
     }
 
-    private IEnumerable<MountainLayer> Drawn => Layers.Concat(Raised);
+    private IEnumerable<MountainLayer> Drawn => Layers.Concat(Marks).Concat(Raised);
 
-    /// <summary>The circles of all layers one after another, the raised ones last, as the Canvas of the iOS package reads them (32-bit floats).</summary>
+    private static double UsualLine(double radius, bool dark) => dark ? Math.Max(1.1, radius * 0.42) : Math.Max(1.3, radius * 0.52);
+
+    /// <summary>The circles of all layers one after another, then the marks and the raised ones, as the Canvas of the iOS package reads them (32-bit floats).</summary>
     public byte[] CanvasCircles() => MemoryMarshal.AsBytes<float>(Drawn.SelectMany(layer => layer.Circles).ToArray()).ToArray();
 
     /// <summary>A line for each layer, as that Canvas reads them: count, colour, no second colour, opacity, line width.</summary>
