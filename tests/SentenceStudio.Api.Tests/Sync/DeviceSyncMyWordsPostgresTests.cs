@@ -170,6 +170,23 @@ public sealed class DeviceSyncMyWordsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_word_given_another_language_meanwhile_does_not_stay_in_the_list_an_offline_device_makes()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_relanguaged");
+        var (a, resource) = await SeedAsync(harness);
+        var word = Id();
+        await PushAsync(harness, a, Create(word, "Gift", "German", resource));
+
+        var korean = SyncIds.MyWords(a, "Korean");
+        await PushAsync(harness, a,
+            Change(SyncChangeKinds.ResourceDelete, new SyncResourceDelete(resource), DateTime.UtcNow.AddMinutes(1)),
+            Change(SyncChangeKinds.ResourceCreate, new SyncResourceCreate(korean, Fields(new { Title = "My Words (Korean)", Language = "Korean" }),
+                null, [word]), DateTime.UtcNow.AddMinutes(1)));
+
+        (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "German"));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task Another_learners_word_named_in_a_push_is_not_touched()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_owner");

@@ -127,6 +127,11 @@ public static partial class DeviceSyncEndpoints
                         var links = Read<SyncResourceLinks>(change);
                         words.AddRange((links.WordIds ?? []).Select(word => (word, (string?)links.ResourceId, Utc(change.At))));
                         break;
+                    // A word of the list may have been given another language on another device meanwhile.
+                    case SyncChangeKinds.ResourceCreate
+                        when Read<SyncResourceCreate>(change) is { LinkWordIds: { } joining } create && MyWords.Is(create.Id):
+                        words.AddRange(joining.Select(word => (word, (string?)null, Utc(change.At))));
+                        break;
                 }
             }
             catch (JsonException)

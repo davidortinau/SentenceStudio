@@ -1065,7 +1065,10 @@ Transcript:
     private async Task<(VocabularyWord Word, bool Linked)> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)
     {
         var existing = await ResourceRepo.GetWordByTargetTermAsync(targetTerm);
-        if (existing != null)
+        // The same spelling in another language is another word: a My Words list gets one of its own.
+        if (SentenceStudio.Services.MyWords.Is(resource!.Id))
+            language ??= resource.Language;
+        if (existing != null && (StaysHere(existing) || SentenceStudio.Services.MyWords.SameLanguage(language, existing.Language)))
         {
             bool changed = false;
             // Backfill lemma if the existing word doesn't have one

@@ -246,11 +246,13 @@ public sealed class VocabularyWordEditResourceLinkTests
         await fixture.Renderer.InvokeAsync(page, "ImportVocabulary");
 
         var links = (await fixture.RowsAsync<ResourceVocabularyMapping>()).ToLookup(m => m.VocabularyWordId, m => m.ResourceId);
-        var words = (await fixture.RowsAsync<VocabularyWord>()).ToDictionary(w => w.TargetLanguageTerm!, w => w.Id);
-        links[words["Haus"]].Should().Equal(german);
-        links[words["hola"]].Should().Equal(spanish);
-        links[words["agua"]].Should().Equal(spanish);
-        Members.Get<LearningResource>(page, "resource").Vocabulary.Select(w => w.TargetLanguageTerm).Should().BeEquivalentTo("Brot", "Haus");
+        var words = (await fixture.RowsAsync<VocabularyWord>()).ToDictionary(w => (w.TargetLanguageTerm!, w.Language), w => w.Id);
+        links[words[("Haus", "German")]].Should().Equal(german);
+        links[words[("hola", "Spanish")]].Should().Equal(spanish);
+        links[words[("agua", "Spanish")]].Should().Equal(spanish);
+        // What is typed into a language's list is a word of that language, whatever it is spelled like elsewhere.
+        links[words[("agua", "German")]].Should().Equal(german);
+        Members.Get<LearningResource>(page, "resource").Vocabulary.Select(w => w.TargetLanguageTerm).Should().BeEquivalentTo("Brot", "Haus", "agua");
     }
 
     private static async Task SqlAsync(ActivityPageFixture fixture, string sql)
