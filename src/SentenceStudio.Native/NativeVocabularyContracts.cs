@@ -105,6 +105,9 @@ public sealed record NativeVocabularyDetail(
     bool HasConstituentLinks,
     NativeVocabularyDeleteBlock DeleteBlock)
 {
+    /// <summary>The learner's target language, for the list a word without a language goes into.</summary>
+    public string? TargetLanguage { get; init; }
+
     /// <summary>The owner's Learning mode (docs/known-words-plan.md).</summary>
     public LearningMode Mode { get; init; } = LearningMode.LearnerLed;
 
@@ -150,7 +153,10 @@ public enum NativeVocabularyDeleteBlock
 public enum NativeVocabularySaveStatus
 {
     Saved, SavedSyncUnconfirmed, NotFoundOrForbidden,
-    Invalid, Duplicate, Conflict
+    Invalid, Duplicate, Conflict,
+
+    /// <summary>Refused: the edit takes the word out of My Words and leaves it in no resource.</summary>
+    LastResource
 }
 
 /// <summary>A new word's save: its status and, once saved, the word's ID.</summary>

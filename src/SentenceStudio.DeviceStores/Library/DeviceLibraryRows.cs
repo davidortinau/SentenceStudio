@@ -52,6 +52,23 @@ internal static class DeviceLibraryRows
             ("@id", SentenceStudio.Services.SyncIds.ResourceLink(resourceId, wordId)),
             ("@resource", resourceId), ("@word", wordId));
 
+    internal static Task InsertResourceAsync(SqliteConnection connection, SqliteTransaction transaction,
+        LearningResource resource, CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO "LearningResource" ("Id", "SkillID", "IsSmartResource", "CreatedAt", "UpdatedAt",
+                "UserProfileId", "Title", "Description", "MediaType", "MediaUrl", "Transcript", "Translation",
+                "Language", "Tags")
+            VALUES (@id, @skill, 0, @created, @updated, @owner, @title, @description, @mediaType, @mediaUrl,
+                @transcript, @translation, @language, @tags)
+            """, cancellationToken,
+            ("@id", resource.Id), ("@skill", resource.SkillID), ("@created", resource.CreatedAt),
+            ("@updated", resource.UpdatedAt), ("@owner", resource.UserProfileId), ("@title", resource.Title),
+            ("@description", resource.Description), ("@mediaType", resource.MediaType),
+            ("@mediaUrl", resource.MediaUrl), ("@transcript", resource.Transcript),
+            ("@translation", resource.Translation), ("@language", resource.Language),
+            ("@tags", resource.Tags));
+
     internal static IReadOnlyList<(string Column, object? Value)> ResourceFields(LearningResource resource) =>
     [
         ("Title", resource.Title), ("Description", resource.Description), ("Tags", resource.Tags),

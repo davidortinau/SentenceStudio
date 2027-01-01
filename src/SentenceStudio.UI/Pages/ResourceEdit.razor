@@ -74,7 +74,7 @@ else
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label ss-body2 text-secondary-ss">@Localize["ResourceEdit_Language"]</label>
-                <select class="form-select form-control-ss" @bind="resource.Language" disabled="@resource.IsSmartResource">
+                <select class="form-select form-control-ss" data-testid="resource-language" @bind="resource.Language" disabled="@(resource.IsSmartResource || SentenceStudio.Services.MyWords.Is(resource.Id))">
                     @foreach (var lang in languages)
                     {
                         <option value="@lang">@lang</option>
@@ -502,7 +502,9 @@ else
                 await ResourceRepo.DeleteResourceAsync(resource));
             if (!outcome.Succeeded)
             {
-                Toast.ShowError($"{string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"])}");
+                Toast.ShowError(await IsLastResourceAsync(resource.Id)
+                    ? string.Format(Localize["MyWords_DeleteRefused"], resource.Title)
+                    : $"{string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"])}");
                 return;
             }
             Toast.ShowSuccess($"{Localize["ResourceEdit_DeletedSuccess"]}");
@@ -669,8 +671,8 @@ else
         isQuickAddAttaching = true;
         try
         {
-            var word = await GetOrCreateWordAsync(targetTerm, quickAddNativeTerm.Trim(), lemma: null, language: resource.Language);
-            var added = await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
+            var (word, linked) = await GetOrCreateWordAsync(targetTerm, quickAddNativeTerm.Trim(), lemma: null, language: resource.Language);
+            var added = linked || StaysHere(word) && await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
             if (added)
             {
                 AppendVocabularyWord(word);
@@ -692,6 +694,7 @@ else
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isQuickAddAttaching = false;
         }
     }
@@ -714,7 +717,9 @@ else
             }
             else if (!removed)
             {
-                Toast.ShowError($"{string.Format(Localize["FailedToDeleteVocabulary"], Localize["ResourceEdit_NotFound"])}");
+                Toast.ShowError(await IsLastResourceAsync(resource.Id, word.Id)
+                    ? string.Format(Localize["MyWords_WordLastResource"], resource.Title)
+                    : $"{string.Format(Localize["FailedToDeleteVocabulary"], Localize["ResourceEdit_NotFound"])}");
             }
         }
         catch (Exception ex)
@@ -723,6 +728,11 @@ else
             Toast.ShowError($"{string.Format(Localize["FailedToDeleteVocabulary"], ex.Message)}");
         }
     }
+
+    /// <summary>Whether a refusal was My Words keeping a word that is in no other resource.</summary>
+    private async Task<bool> IsLastResourceAsync(string resourceId, string? wordId = null) =>
+        SentenceStudio.Services.MyWords.Is(resourceId)
+        && await ResourceRepo.CountWordsOnlyInResourceAsync(resourceId, wordId) > 0;
 
     private void AppendVocabularyWord(VocabularyWord word)
     {
@@ -779,9 +789,11 @@ else
 
                 if (!isDuplicate)
                 {
-                    var dbWord = await GetOrCreateWordAsync(
+                    var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
+                    if (!StaysHere(dbWord))
+                        continue;
                     resource.Vocabulary.Add(dbWord);
                     added++;
                 }
@@ -802,6 +814,10 @@ else
         {
             Logger.LogError(ex, "ImportVocabulary error");
             Toast.ShowError($"{string.Format(Localize["ResourceEdit_ImportFailed"], ex.Message)}");
+        }
+        finally
+        {
+            await EnsureSavedWordsHaveResourceAsync();
         }
     }
 
@@ -847,9 +863,11 @@ else
 
                 if (!isDuplicate)
                 {
-                    var dbWord = await GetOrCreateWordAsync(
+                    var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
+                    if (!StaysHere(dbWord))
+                        continue;
                     resource.Vocabulary.Add(dbWord);
                     added++;
                 }
@@ -878,6 +896,7 @@ else
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isImportingFile = false;
         }
     }
@@ -973,8 +992,9 @@ Transcript:
 
                 try
                 {
-                    var word = await GetOrCreateWordAsync(targetTerm, nativeTerm, wordData.Lemma?.Trim(), wordData.Language?.Trim() ?? targetLanguage);
-                    resource.Vocabulary.Add(word);
+                    var (word, _) = await GetOrCreateWordAsync(targetTerm, nativeTerm, wordData.Lemma?.Trim(), wordData.Language?.Trim() ?? targetLanguage);
+                    if (StaysHere(word))
+                        resource.Vocabulary.Add(word);
 
                     if ((DateTime.UtcNow - word.CreatedAt).TotalSeconds < 5)
                         newWordsCreated++;
@@ -1007,14 +1027,48 @@ Transcript:
         }
         finally
         {
+            await EnsureSavedWordsHaveResourceAsync();
             isGeneratingVocabulary = false;
         }
     }
 
-    private async Task<VocabularyWord> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)
+    // Words the learner already had that this page changed and has yet to see linked to the resource.
+    private readonly List<string> savedWordIds = [];
+
+    /// <summary>
+    /// The end of every action that saves words and then links them: one whose link failed goes into
+    /// My Words. The words already linked are left as they are.
+    /// </summary>
+    private async Task EnsureSavedWordsHaveResourceAsync()
+    {
+        if (savedWordIds.Count == 0)
+            return;
+        var words = savedWordIds.ToArray();
+        savedWordIds.Clear();
+        try
+        {
+            if (!await ResourceRepo.EnsureWordsHaveResourceAsync(words, resourceLanguage: resource?.Language))
+                Logger.LogError("{Count} saved words could not be checked for a resource", words.Length);
+        }
+        catch (Exception ex)
+        {
+            // The action already said how it ended.
+            Logger.LogError(ex, "{Count} saved words could not be checked for a resource", words.Length);
+        }
+    }
+
+    /// <summary>A My Words list holds its own language alone: a word of another one went to that language's list.</summary>
+    private bool StaysHere(VocabularyWord word) =>
+        SentenceStudio.Services.MyWords.Fits(resource!.Id, resource.Language, word.Language);
+
+    /// <summary>The learner's word with this term, or a new one saved into this resource in the same write (Linked).</summary>
+    private async Task<(VocabularyWord Word, bool Linked)> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)
     {
         var existing = await ResourceRepo.GetWordByTargetTermAsync(targetTerm);
-        if (existing != null)
+        // The same spelling in another language is another word: a My Words list gets one of its own.
+        if (SentenceStudio.Services.MyWords.Is(resource!.Id))
+            language ??= resource.Language;
+        if (existing != null && (StaysHere(existing) || SentenceStudio.Services.MyWords.SameLanguage(language, existing.Language)))
         {
             bool changed = false;
             // Backfill lemma if the existing word doesn't have one
@@ -1033,8 +1087,9 @@ Transcript:
             {
                 existing.UpdatedAt = DateTime.UtcNow;
                 await ResourceRepo.SaveWordAsync(existing);
+                savedWordIds.Add(existing.Id);
             }
-            return existing;
+            return (existing, false);
         }
 
         var word = new VocabularyWord
@@ -1047,11 +1102,11 @@ Transcript:
             UpdatedAt = DateTime.UtcNow
         };
 
-        var result = await ResourceRepo.SaveWordAsync(word);
+        var result = await ResourceRepo.SaveWordAsync(word, resourceIds: [resource!.Id]);
         if (result <= 0)
             throw new Exception($"Failed to save word: {targetTerm}");
 
-        return word;
+        return (word, true);
     }
 
     private static bool IsLikelyLatinScript(string text)

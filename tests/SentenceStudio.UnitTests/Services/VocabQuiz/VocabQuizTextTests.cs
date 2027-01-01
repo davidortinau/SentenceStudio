@@ -98,7 +98,8 @@ public sealed class VocabQuizTextTests
         var facts = new VocabQuizWordFacts(LearningStatus.Learning, 9, 7, 7f / 9, 2, 0, 2, .4f, now.AddDays(5), 5, 2.5f, false,
             "MultipleChoice", false, "NativeVocabQuiz_ModeBuildingRecognition", 0);
         var said = English.Facts(facts, now);
-        Assert.Equal(["7 of 9", "2", "0", "January 4", ""], said.Select(fact => fact.Value));
+        // The day is written as the learner's own settings write it.
+        Assert.Equal(["7 of 9", "2", "0", now.AddDays(5).ToLocalTime().ToString("M", CultureInfo.CurrentCulture), ""], said.Select(fact => fact.Value));
         Assert.Equal("At 3 you start typing this word", said[1].Note);
         Assert.Equal("A Known word needs at least 2", said[2].Note);
         Assert.Equal("Now", English.Facts(facts with { NextReviewDate = now.AddDays(-1) }, now)[3].Value);

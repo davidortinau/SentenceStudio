@@ -803,8 +803,8 @@ internal sealed partial class AndroidSliceShell
                 new CircularProgressIndicator { Modifier = Modifier.Size(24) },
                 Body(Localize("Common_Loading"), palette, secondary: true),
             });
-        if (state.ErrorKey is { } error)
-            Add("error", () => StatusAlert(Localize(error), palette, error: true,
+        if (state.ErrorText(Localize) is { } error)
+            Add("error", () => StatusAlert(error, palette, error: true,
                 automationId: "native.vocabulary.edit.error"));
         // "Save or undo your changes": both actions under the message (as on iOS).
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
@@ -1218,8 +1218,8 @@ internal sealed partial class AndroidSliceShell
         if (detail.AvailableResources.Count == 0)
             items.Add(Body(Localize("VocabWordEdit_NoResources"), palette, secondary: true,
                 modifier: Modifier.TestTag("native.vocabulary.edit.resources.none")));
-        else if (selected.Count == 0)
-            items.Add(Body(Localize("VocabWordEdit_NoResourcesSelected"), palette, secondary: true,
+        if (state.ResourceNote(Localize) is { } note)
+            items.Add(Body(note, palette, secondary: true,
                 modifier: Modifier.TestTag("native.vocabulary.edit.resources.empty")));
         foreach (var resource in selected)
         {

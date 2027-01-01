@@ -11,6 +11,7 @@ using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 using DeviceLibraryRows = SentenceStudio.Native.Device.Library.DeviceLibraryRows;
+using DeviceMyWords = SentenceStudio.Native.Device.Library.DeviceMyWords;
 
 namespace SentenceStudio.Native.Device.Stores;
 
@@ -115,8 +116,9 @@ public sealed partial class DeviceLearningResourceStore
             if (string.IsNullOrWhiteSpace(resource.Id))
                 resource.Id = Guid.NewGuid().ToString();
             var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"UserProfileId\", \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id",
-                r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"), Found: true),
+                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\" FROM \"LearningResource\" WHERE \"Id\" = @id",
+                r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"),
+                    Language: r.StrOrNull("Language"), Found: true),
                 default, ("@id", resource.Id)).ConfigureAwait(false);
             var now = DateTime.UtcNow;
             if (!stored.Found)
@@ -141,6 +143,9 @@ public sealed partial class DeviceLearningResourceStore
             }
             resource.UserProfileId = owner;
             resource.UpdatedAt = now;
+            // A My Words list's language is fixed.
+            if (MyWords.Is(resource.Id))
+                resource.Language = stored.Language;
             await connection.ExecuteAsync(transaction,
                 """
                 UPDATE "LearningResource" SET "Title" = @title, "Description" = @description, "MediaType" = @mediaType,
@@ -199,8 +204,9 @@ public sealed partial class DeviceLearningResourceStore
     }
 
     /// <summary>
-    /// Deletes the owner's resource and its links (its words stay, with their history). 1 when
-    /// deleted; 0, logged, for a missing or unowned resource or a smart list (the server's).
+    /// Deletes the owner's resource and its links (its words stay, with their history; one that was
+    /// in no other resource goes into My Words). 1 when deleted; 0, logged, for a missing or unowned
+    /// resource, a smart list (the server's), or My Words while it is a word's only resource.
     /// </summary>
     public Task<int> DeleteResourceAsync(
         LearningResource resource, string? userProfileId = null, bool allowSmartResource = true, bool triggerSync = true) =>
@@ -235,6 +241,15 @@ public sealed partial class DeviceLearningResourceStore
                 logger.LogWarning("RemoveVocabularyFromResourceAsync refused a missing or unowned resource, or a smart list.");
                 return false;
             }
+            if (MyWords.Is(resourceId) && await DeviceMyWords.CountOnlyInAsync(connection, transaction, owner, resourceId,
+                    vocabularyWordId, default).ConfigureAwait(false) > 0)
+            {
+                logger.LogWarning("RemoveVocabularyFromResourceAsync refused to take a word out of its only resource, My Words.");
+                return false;
+            }
+            var language = await connection.FirstOrDefaultAsync(transaction,
+                "SELECT \"Language\" FROM \"LearningResource\" WHERE \"Id\" = @id", r => r.StrOrNull("Language"), default,
+                ("@id", resourceId)).ConfigureAwait(false);
             // Only a link to the owner's own word.
             var removed = await connection.ExecuteAsync(transaction,
                 """
@@ -248,8 +263,22 @@ public sealed partial class DeviceLearningResourceStore
             }
             await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [vocabularyWordId],
                 false, DateTime.UtcNow, default).ConfigureAwait(false);
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, [vocabularyWordId], language, default)
+                .ConfigureAwait(false);
             return true;
         }, default);
+
+    public Task<bool> EnsureWordsHaveResourceAsync(IReadOnlyCollection<string> wordIds, string? userProfileId = null,
+        string? resourceLanguage = null) =>
+        WriteAsync(userProfileId, nameof(EnsureWordsHaveResourceAsync), false, async (connection, transaction, owner) =>
+        {
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, wordIds ?? [], resourceLanguage, default).ConfigureAwait(false);
+            return true;
+        }, default);
+
+    public Task<int> CountWordsOnlyInResourceAsync(string resourceId, string? wordId = null, string? userProfileId = null) =>
+        ReadAsync(userProfileId, nameof(CountWordsOnlyInResourceAsync), 0, (connection, owner) =>
+            DeviceMyWords.CountOnlyInAsync(connection, null, owner, resourceId ?? string.Empty, wordId, default), default);
 
     /// <summary>Links the owner's words to the owner's resource; false when the resource is a smart list or a word is not the owner's.</summary>
     public Task<bool> BulkAssociateWordsWithResourceAsync(

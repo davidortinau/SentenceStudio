@@ -20,7 +20,10 @@ public enum NativeResourceViewMode { Grid, List }
 public enum NativeResourceVocabularySearchPhase { Idle, Searching, Ready, Error }
 public enum NativeResourceMutationResult
 {
-    Success, NotFoundOrForbidden, SmartReadOnly, Invalid, AlreadyPresent, Failed
+    Success, NotFoundOrForbidden, SmartReadOnly, Invalid, AlreadyPresent, Failed,
+
+    /// <summary>Refused: a word would be left in no resource, and this is already its My Words list.</summary>
+    LastResource
 }
 
 public sealed record NativeResourceVocabularyRow(

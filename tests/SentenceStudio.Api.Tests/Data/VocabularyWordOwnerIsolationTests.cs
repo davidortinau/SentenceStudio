@@ -449,8 +449,11 @@ public abstract class VocabularyWordOwnerIsolationScenarios
             {
                 Assert.True(await db.VocabularyWords.IgnoreQueryFilters()
                     .AnyAsync(word => word.Id == id && word.UserProfileId == UserA), id);
-                Assert.False(await db.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == id), id);
+                // A word kept is in no resource of its own any more: it is in My Words.
+                Assert.All(await db.ResourceVocabularyMappings.Where(m => m.VocabularyWordId == id).ToListAsync(),
+                    link => Assert.True(MyWords.Is(link.ResourceId), id));
             }
+            Assert.True(await db.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == "a-used-by-b"));
             Assert.False(await db.VocabularyWords.AnyAsync(word => word.Id == "a-own"));
         }
         Assert.Equal(before, await SnapshotOfBAsync(database));

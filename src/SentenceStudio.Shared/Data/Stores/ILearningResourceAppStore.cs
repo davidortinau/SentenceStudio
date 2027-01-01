@@ -38,6 +38,22 @@ public interface ILearningResourceAppStore : ILearningResourceStore
     Task<bool> BulkAssociateWordsWithResourceAsync(
         string resourceId, List<string> vocabularyWordIds, string? userProfileId = null);
 
+    /// <summary>
+    /// Puts each of the learner's words that is in none of their resources (smart lists do not
+    /// count) into My Words (<see cref="SentenceStudio.Services.MyWords"/>). A page that saves a word
+    /// and links it itself calls this when it is done. <paramref name="resourceLanguage"/> is the
+    /// language of the resource the words were meant for, for a word without one. False when it
+    /// could not be saved.
+    /// </summary>
+    Task<bool> EnsureWordsHaveResourceAsync(IReadOnlyCollection<string> wordIds, string? userProfileId = null,
+        string? resourceLanguage = null);
+
+    /// <summary>
+    /// How many of the learner's words (or whether <paramref name="wordId"/>) are in this resource
+    /// and no other. While there are any, My Words is not deleted and such a word is not taken out of it.
+    /// </summary>
+    Task<int> CountWordsOnlyInResourceAsync(string resourceId, string? wordId = null, string? userProfileId = null);
+
     Task<ResourceVocabularyWriteStatus> CreateAndAttachOwnedVocabularyAsync(
         string resourceId, VocabularyWord word, string language, string userProfileId,
         CancellationToken cancellationToken = default);
@@ -72,7 +88,17 @@ public interface ILearningResourceAppStore : ILearningResourceStore
 
     Task<List<VocabularyWord>> GetOrphanedVocabularyWordsAsync(string? userProfileId = null);
 
-    Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null);
+    /// <param name="resourceIds">
+    /// For a new word, the learner's resources it goes into, linked in the same write: a sync never
+    /// sees the word without them. Empty: it goes into My Words. Null: the caller links it. Nothing
+    /// is saved (<see cref="ResourceGone"/>) when one is not the learner's or is a smart list. An
+    /// existing word keeps its links.
+    /// </param>
+    Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null,
+        IReadOnlyCollection<string>? resourceIds = null);
+
+    /// <summary><see cref="SaveWordAsync"/>'s answer when a resource for a new word is not there.</summary>
+    const int ResourceGone = -2;
 
     Task<VocabularyWordTermsUpdateResult> UpdateVocabularyWordTermsAsync(
         string wordId, string targetTerm, string nativeTerm, string? userProfileId = null);
@@ -91,7 +117,8 @@ public interface ILearningResourceAppStore : ILearningResourceStore
         string phraseWordId, IReadOnlyCollection<string> constituentIds, string? userProfileId, CancellationToken ct = default);
 
     Task<VocabularyWordSaveResult> SaveLearnersVocabularyWordAsync(
-        VocabularyWord word, string? userProfileId, CancellationToken ct = default);
+        VocabularyWord word, string? userProfileId, CancellationToken ct = default,
+        IReadOnlyCollection<string>? resourceIds = null);
 
     Task<VocabularyWordDeleteResult> DeleteVocabularyWordAsync(
         string wordId, string? userProfileId = null, CancellationToken ct = default);

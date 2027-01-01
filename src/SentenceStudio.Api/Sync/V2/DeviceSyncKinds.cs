@@ -36,6 +36,8 @@ public static partial class DeviceSyncEndpoints
     /// <summary>
     /// A new word, and its links to <paramref name="alsoLinkTo"/> and the resources it names. A
     /// word the server already holds for this learner is left as it is; its links are still made.
+    /// A resource the learner deleted on another device meanwhile is left out: the word is kept, and
+    /// the refusal tells the device which link is gone.
     /// </summary>
     private static async Task<Refusal?> CreateWordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         string owner, SyncVocabularyCreate word, string? alsoLinkTo, DateTime at, CancellationToken cancellationToken)
@@ -52,12 +54,16 @@ public static partial class DeviceSyncEndpoints
                 word.Fields, WordServerColumns, at, cancellationToken, [("LexicalUnitType", 0)]) is { } refused)
             return refused;
 
+        Refusal? resourceGone = null;
         foreach (var resource in (word.ResourceIds ?? []).Append(alsoLinkTo).OfType<string>().Distinct(StringComparer.Ordinal))
         {
-            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], at, cancellationToken) is { } notLinked)
+            if (await LinkAsync(connection, transaction, owner, resource, [word.Id], at, cancellationToken) is not { } notLinked)
+                continue;
+            if (!await DeletedByAsync(connection, transaction, owner, "LearningResource", resource, cancellationToken))
                 return notLinked;
+            resourceGone = new Refusal("A resource of the new word was deleted meanwhile; the word is kept.", KeepWrites: true);
         }
-        return null;
+        return resourceGone;
     }
 
     /// <summary>
@@ -262,6 +268,7 @@ public static partial class DeviceSyncEndpoints
             """, cancellationToken, ("resource", resourceId),
             ("ids", linking.Select(word => SyncIds.ResourceLink(resourceId, word)).ToArray()), ("words", linking));
         await RecordLinkChangesAsync(connection, transaction, resourceId, linking, at, cancellationToken);
+        await TakeBackPlacementsAsync(connection, transaction, owner, resourceId, linking, at, cancellationToken);
         return later.Count == 0 ? null : LaterLinkChangeRefusal(later.Count, linked: false);
     }
 

@@ -16,7 +16,9 @@
 // it stays. Fix 2 (the delete-time sweep) was retired on 2026-11-06 (review of bf701c42,
 // finding 3; B85): under the owner-only rule a word stays in its owner's vocabulary when its
 // last resource goes, so its progress and learning history stay with it. The delete tests
-// below now prove that history is kept AND that the kept word is not due in plans.
+// below now prove that history is kept. A word is no longer left without a resource by the delete:
+// it goes into its own language's My Words list, so it is due only while the learner studies that
+// language (Brot stays out of a Korean plan). MyWordsRepositoryTests hold the rest of that rule.
 //
 // If these tests fail, the Brot bug is back. DO NOT DELETE OR WEAKEN.
 
@@ -265,7 +267,7 @@ public class BrotOrphanProgressRegressionTests : IDisposable
     // ──────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task DeleteResourceAsync_KeepsTheLearnersHistoryOnWordsThatLoseTheirLastMapping_ButNotDue()
+    public async Task DeleteResourceAsync_KeepsTheLearnersHistoryOnWordsThatLoseTheirLastMapping()
     {
         // Setup: resource R1 maps to W1; Captain has long-overdue progress and history on W1.
         SeedReachableWord(Captain, "w1", "r1");
@@ -289,7 +291,7 @@ public class BrotOrphanProgressRegressionTests : IDisposable
         var deleted = await _resourceRepo.DeleteResourceAsync(resource);
 
         // Assert: W1 stays Captain's word, so its progress and history stay (owner-only rule,
-        // 2026-11-06); the reachability filter keeps it out of due review and the plan.
+        // 2026-11-06); it goes into My Words.
         deleted.Should().BeGreaterThan(0);
         using (var scope = _serviceProvider.CreateScope())
         {
@@ -299,8 +301,26 @@ public class BrotOrphanProgressRegressionTests : IDisposable
                 "the word stays the learner's, so its history stays");
             db.VocabularyLearningContexts.Any(c => c.Id == "w1-history").Should().BeTrue();
         }
-        (await _progressRepo.GetDueVocabularyAsync(DateTime.UtcNow, Captain)).Should().BeEmpty(
-            "a word no resource of the learner's links is not picked for due review (Brot)");
+        (await _progressRepo.GetDueVocabularyAsync(DateTime.UtcNow, Captain)).Should().ContainSingle(
+            "the word is in My Words now, so the plan still reaches it");
+        (await _progressRepo.GetDueVocabCountAsync(DateTime.UtcNow, Captain)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeleteResourceAsync_AWordOfAnotherLanguage_IsNotDueInTheTargetLanguagesPlan()
+    {
+        SeedReachableWord(Captain, "brot-word", "german", language: "German");
+        SeedProgress(Captain, "brot-word");
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserProfiles.Add(new UserProfile { Id = Captain, TargetLanguage = "Korean", NativeLanguage = "English" });
+            db.SaveChanges();
+        }
+
+        (await _resourceRepo.DeleteResourceAsync(await GetResource("german"))).Should().BeGreaterThan(0);
+
+        (await _progressRepo.GetDueVocabularyAsync(DateTime.UtcNow, Captain)).Should().BeEmpty();
         (await _progressRepo.GetDueVocabCountAsync(DateTime.UtcNow, Captain)).Should().Be(0);
     }
 

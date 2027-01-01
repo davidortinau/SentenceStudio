@@ -263,28 +263,21 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
         var assigned = fixture.Renderer.RenderedText(id);
 
-        assigned.Should().Contain("고아 단어 1개를 'General Vocabulary'에 할당했습니다");
+        assigned.Should().Contain("고아 단어 1개를 'My Words (Korean)'에 할당했습니다");
         assigned.Should().NotContain("Assigned").And.NotContain("orphaned word");
     }
 
     /// <summary>
-    /// Issue 877: when the repository refuses the association (here the page's list is stale and
-    /// names a "General Vocabulary" list recorded to another owner), the panel says so and
-    /// does not claim the words were assigned.
+    /// Issue 877: when the words could not be put into My Words (here the database refuses the
+    /// list), the panel says so and does not claim they were assigned.
     /// </summary>
     [Theory]
-    [InlineData("en", "Could not assign the orphaned words to 'General Vocabulary'.", "Assigned")]
-    [InlineData("ko", "고아 단어를 'General Vocabulary'에 할당하지 못했습니다.", "할당했습니다")]
+    [InlineData("en", "Could not assign the orphaned words to 'My Words (Korean)'.", "Assigned")]
+    [InlineData("ko", "고아 단어를 'My Words (Korean)'에 할당하지 못했습니다.", "할당했습니다")]
     public async Task AssignOrphanedWords_WhenTheAssociationIsRefused_ShowsTheErrorNotTheAssignedLine(
         string culture, string expected, string notExpected)
     {
         await using var fixture = await SeededFixtureAsync(culture);
-        var foreign = new LearningResource
-        {
-            Id = Guid.NewGuid().ToString(), Title = "General Vocabulary", MediaType = "Vocabulary List",
-            Language = "Korean", UserProfileId = ActivityPageFixture.OwnerB,
-            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
-        };
         var orphan = new VocabularyWord
         {
             Id = Guid.NewGuid().ToString(), TargetLanguageTerm = "넷", NativeLanguageTerm = "four",
@@ -294,12 +287,12 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.LearningResources.Add(foreign);
             db.VocabularyWords.Add(orphan);
             await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER refuse BEFORE INSERT ON \"LearningResource\" BEGIN SELECT RAISE(ABORT, 'refused'); END");
         }
         var (id, page) = await fixture.Renderer.RenderAsync<VocabularyPage>();
-        Members.Set(page, "availableResources", new List<LearningResource> { foreign });
 
         await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
 

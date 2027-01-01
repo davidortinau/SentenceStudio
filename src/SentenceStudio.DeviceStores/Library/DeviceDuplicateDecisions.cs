@@ -65,6 +65,7 @@ internal static class DeviceDuplicateDecisions
         await DeviceOutbox.EnqueueVocabularyKeepApartAsync(connection, transaction, owner, decisionId,
             new SyncVocabularyKeepApart(copies, decidedBy.ToString(), Trimmed(reason), keys[0]), DateTime.UtcNow,
             cancellationToken).ConfigureAwait(false);
+        await DeviceMyWords.EnsureAsync(connection, transaction, owner, changing, null, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
@@ -94,8 +95,12 @@ internal static class DeviceDuplicateDecisions
             return (merged, decisionId);
         if (await DeviceLibraryWrites.OwnedWordAsync(connection, transaction, owner, keeperId, cancellationToken)
                 .ConfigureAwait(false) is { } keeper)
+        {
             await ClarifyAsync(connection, transaction, owner, keeper, meaning, language, cancellationToken)
                 .ConfigureAwait(false);
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, [keeperId], null, cancellationToken)
+                .ConfigureAwait(false);
+        }
         var after = await SnapshotAsync(connection, transaction, owner, [keeperId], cancellationToken).ConfigureAwait(false);
         await RecordAsync(connection, transaction, decisionId, owner, termKey, VocabularyDuplicateDecisionKind.Merged,
             copyIds, keeperId, decidedBy, reason, new VocabularyDuplicateUndoRecord(before, after).ToJson(),
@@ -154,6 +159,8 @@ internal static class DeviceDuplicateDecisions
             cancellationToken, ("@now", now), ("@id", decisionId), ("@owner", owner)).ConfigureAwait(false);
         await DeviceOutbox.EnqueueVocabularyUndoDecisionAsync(connection, transaction, owner,
             new SyncVocabularyUndoDecision(decisionId, words), now, cancellationToken).ConfigureAwait(false);
+        // A copy brought back, or the kept word, can be left without a resource (one deleted since).
+        await DeviceMyWords.EnsureAsync(connection, transaction, owner, words, null, cancellationToken).ConfigureAwait(false);
         return true;
     }
 

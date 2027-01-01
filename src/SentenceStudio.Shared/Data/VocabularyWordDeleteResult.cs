@@ -49,7 +49,10 @@ public enum VocabularyWordSaveResult
     NotLearnersOwn,
 
     /// <summary>The save failed; the error is logged.</summary>
-    Failed
+    Failed,
+
+    /// <summary>A resource chosen for a new word is no longer the learner's; nothing was written.</summary>
+    ResourceGone
 }
 
 /// <summary>

@@ -75,7 +75,6 @@ public class ContentImportServiceTests : IDisposable
         _connection.Close();
         _connection.Dispose();
     }
-
     private async Task MapAllVocabularyWordsToActiveUserResourceAsync(ApplicationDbContext db)
     {
         var resource = await db.LearningResources.FirstOrDefaultAsync(r => r.UserProfileId == _testUserId);
