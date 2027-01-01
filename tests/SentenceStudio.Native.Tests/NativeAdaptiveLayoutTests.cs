@@ -116,7 +116,9 @@ public sealed class NativeAdaptiveLayoutTests
     [InlineData(1280, 1.0, 5)]
     [InlineData(867, 1.0, 4)]
     [InlineData(756, 1.0, 3)]
-    [InlineData(1280, 2.0, 3)]
+    [InlineData(1280, 1.5, 5)]
+    [InlineData(1280, 2.0, 5)]
+    [InlineData(756, 3.1, 1)]
     [InlineData(600, 0.85, 4)]
     public void StudyTilesTakeTheirColumnsFromTheWidthAndTheTextSize(double width, double textScale, int columns) =>
         Assert.Equal(columns, NativeAdaptiveLayout.StudyTileColumns(width, textScale));

@@ -31,7 +31,7 @@ internal static class StudyBoardComponent
         yield return Header(controller, style, state);
         var focus = FocusColumn(controller, style, state);
         var activities = ActivitiesCard(controller, style, state);
-        if (NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth))
+        if (NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale))
         {
             // The focus column and the Activities card start at the same top edge.
             yield return new HStack(Prefix + ".columns")
@@ -461,7 +461,7 @@ internal static class StudyBoardComponent
     }
 
     // Very large text: a row's pieces go under each other, in the column they are in.
-    private static bool Stacks(AppStyle style) => NativeAdaptiveLayout.RowsStack(NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth)
+    private static bool Stacks(AppStyle style) => NativeAdaptiveLayout.RowsStack(NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale)
         ? NativeAdaptiveLayout.StudyFocusColumnWidth : style.ViewportWidth, style.TextScale);
 
     private static Element FocusLabel(AppStyle style, string key, string symbol, string label) =>
@@ -1016,7 +1016,7 @@ internal static class StudyBoardComponent
             children.Add(style.Alert(key + ".launch-error", Text(launchError), NativeMessageKind.Warning, compact: true));
         var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks, state.TargetLanguage);
         var columns = NativeAdaptiveLayout.StudyTileColumns(style.ViewportWidth, style.TextScale);
-        var inset = NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth) ? LayoutMetrics.PageGap : LayoutMetrics.CardInset;
+        var inset = NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale) ? LayoutMetrics.PageGap : LayoutMetrics.CardInset;
         children.Add(new VGrid(key + ".grid")
         {
             Columns = columns,

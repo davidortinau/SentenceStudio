@@ -299,7 +299,7 @@ public sealed class AndroidStudyBoardContractTests
     public void TheFocusColumnSitsBesideTheActivitiesOnAWideWindow()
     {
         var board = SourceSlice.Between(Source(Board), "private void AddStudyBoard(", "// ---- Header");
-        Assert.Contains("if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp))", board);
+        Assert.Contains("if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale))", board);
         Assert.Contains("Modifier.Width((int)NativeAdaptiveLayout.StudyFocusColumnWidth)", board);
         Assert.Contains("StudyActivitiesCard(palette, Modifier.Weight(1f))", board);
         Assert.Contains("StudyActivitiesCard(palette, Modifier.FillMaxWidth())", board);

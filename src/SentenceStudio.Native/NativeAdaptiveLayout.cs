@@ -46,6 +46,10 @@ public static class NativeAdaptiveLayout
     public static bool StudyBoardSideBySide(double width) =>
         width >= SentenceStudio.Services.Progress.StudyBoardRules.SideBySideWidth;
 
+    /// <summary>The same at a text size: very large text stacks them, as the focus column would cut its words.</summary>
+    public static bool StudyBoardSideBySide(double width, double textScale) =>
+        StudyBoardSideBySide(width) && TextScale(textScale) <= ActivitySideBySideMaxTextScale;
+
     /// <summary>
     /// The Study header puts today's pill under the language when the row is narrower than the
     /// side-by-side board at the current text size, so the pill keeps its words on one line.
@@ -64,7 +68,7 @@ public static class NativeAdaptiveLayout
     /// column, fewer on narrow widths and as text grows, down to one where two would cut a word.
     /// </summary>
     public static int StudyTileColumns(double width, double textScale) =>
-        StudyTileColumns(width, textScale, StudyBoardSideBySide(width));
+        StudyTileColumns(width, textScale, StudyBoardSideBySide(width, textScale));
 
     /// <summary>
     /// The tiles per row in a card <paramref name="besideFocus"/> or alone across

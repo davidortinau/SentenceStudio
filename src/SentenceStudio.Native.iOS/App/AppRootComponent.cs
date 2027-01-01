@@ -747,8 +747,9 @@ internal sealed class AppRootComponent : Component, IDisposable
             PreferredCompactColumn = _libraryReportedCompactColumn
                 ?? SplitLayout.CompactColumn(shown, startsInDetail),
             SidebarToggleHidden = shown == 0,
-            SidebarMinWidth = SplitLayout.SidebarMinWidth,
-            SidebarIdealWidth = SplitLayout.SidebarIdealWidth,
+            // Very large text takes the list's greatest width.
+            SidebarMinWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarMinWidth,
+            SidebarIdealWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarIdealWidth,
             SidebarMaxWidth = SplitLayout.SidebarMaxWidth,
             // Source SceneNavigation.ShowColumns:295-297.
             ContentMinWidth = contentWidth.Min,
@@ -907,7 +908,8 @@ internal sealed class AppRootComponent : Component, IDisposable
             ("youtube-import", "play.rectangle", "Import_YouTubeImport", _controller.OpenYouTubeImport),
         ];
         // The list beside an open place is at least the sidebar's least width, inside its margins.
-        var width = (_controller.IsRegularWidth ? SplitLayout.SidebarMinWidth : style.ViewportWidth) - 2 * LayoutMetrics.CardInset;
+        var width = (!_controller.IsRegularWidth ? style.ViewportWidth
+            : _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarMinWidth) - 2 * LayoutMetrics.CardInset;
         var scale = style.TextScale;
         var lines = NativeAdaptiveLayout.QuickAddLabelsWrap(width, scale) ? 2 : 1;
         return new Section(key + ".section")
@@ -1013,11 +1015,10 @@ internal sealed class AppRootComponent : Component, IDisposable
         bool enabled = true, bool selected = false, double symbolSize = 0, ColorPair? symbolColor = null)
     {
         var style = _controller.Style;
-        // A count beside the title would cut its words in very large text: it goes under it.
+        // In very large text the count goes under the title, which has the whole row: no word is cut.
         var stack = count is not null && _controller.LibraryRowsStack;
         var children = new List<Element>
         {
-            AppStyle.Glyph(id + ".icon", symbol, symbolColor, symbolSize),
             new Surface(id + ".titlebox")
             {
                 Alignment = "leading",
@@ -1037,9 +1038,13 @@ internal sealed class AppRootComponent : Component, IDisposable
                 Children = [style.Text(id + ".count", count, TextRole.Body1, AppTextTone.Secondary,
                     lineLimit: 1)],
             });
-        children.Add(selected
-            ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
-            : AppStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13));
+        if (!stack)
+        {
+            children.Insert(0, AppStyle.Glyph(id + ".icon", symbol, symbolColor, symbolSize));
+            children.Add(selected
+                ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
+                : AppStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13));
+        }
         return new ActionButton(id)
         {
             IsEnabled = enabled,

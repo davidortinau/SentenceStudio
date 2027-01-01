@@ -31,7 +31,7 @@ internal sealed partial class AndroidSliceShell
     {
         viewport.Add(StudyHeader(palette));
         var focus = StudyFocusColumn(palette);
-        if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp))
+        if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale))
         {
             // The focus column and the Activities card start at the same top edge.
             var column = new Column(Arrangement.SpacedBy(12))

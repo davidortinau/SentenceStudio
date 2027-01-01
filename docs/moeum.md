@@ -139,7 +139,8 @@ not a smart list.
   (`AppStyle.Readable`), and the pages of `Views/Dashboard` and `Views/Library` use it. Other screens' roles
   keep their sizes. Bold stays bold; both text size settings still apply.
 - A tile's name is now 17 points, so a tile needs 118 instead of 104. This gives four columns on an opened
-  Duo and two on a phone, as in the pictures, and one where two would cut a word.
+  Duo and two on a phone, as in the pictures, and one where two would cut a word. In very large text the
+  cards and the activities are under each other on a wide window too (`StudyBoardSideBySide` with the text size).
 - A plan step's mark is a ring with its number, filled from the bottom as the step goes on and solid when it is done.
 - The counts are read again on coming back to Study, without reloading the plan.
 
@@ -169,7 +170,7 @@ not a smart list.
 | --- | --- |
 | The header's texts and its spoken sentence | `StudySummaryText.From(summary, text)` |
 | How many words were met | `VocabProgressSummary.Met`, `NativeLibraryCounts` |
-| Columns of the tiles on Study | `NativeAdaptiveLayout.StudyTileColumns` (already changed; Android takes it as it is) |
+| Columns of the tiles on Study, and when the board stacks | `NativeAdaptiveLayout.StudyTileColumns`, `StudyBoardSideBySide` (Android already follows both) |
 | Columns and lines of Quick add | `NativeAdaptiveLayout.QuickAddColumns`, `QuickAddLabelsWrap` |
 | When a list row stacks | `NativeAdaptiveLayout.RowsStack` |
 | The new word's form without a list | `VocabularyBrowser.OpenForNewWordAsync(owner)`, with a browser of its own |
