@@ -54,8 +54,18 @@ public sealed class MountainBrowserTests : IDisposable
     {
         public bool Fails { get; set; }
 
-        public Task<IReadOnlyList<MountainWord>> GetMountainWordsAsync(string userProfileId, CancellationToken cancellationToken = default) =>
-            Fails ? throw new IOException("no disk") : inner.GetMountainWordsAsync(userProfileId, cancellationToken);
+        /// <summary>A read waits for it before it starts.</summary>
+        public Task Held { get; set; } = Task.CompletedTask;
+
+        public int Waiting;
+
+        public async Task<IReadOnlyList<MountainWord>> GetMountainWordsAsync(string userProfileId, CancellationToken cancellationToken = default)
+        {
+            var held = Held;
+            Interlocked.Increment(ref Waiting);
+            await held;
+            return Fails ? throw new IOException("no disk") : await inner.GetMountainWordsAsync(userProfileId, cancellationToken);
+        }
     }
 
     private Task ResourceAsync(string id, string type, string language = "Korean") => _db.ExecAsync(A,
@@ -202,6 +212,56 @@ public sealed class MountainBrowserTests : IDisposable
         _mountain.LightWords(["f1"]);
         _mountain.Reset();
         Assert.Equal(MountainChoice.All, _mountain.Choice);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task GivenWordsTheOlderPictureLacks_WaitForTheReadOnItsWay(bool arrive, bool fails)
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        var held = new TaskCompletionSource();
+        _words.Held = held.Task;
+        var reading = _mountain.RefreshAsync(A);
+        _mountain.LightWords(["today"]);
+        Assert.Equal(MountainChoice.Words, _mountain.Choice);
+
+        if (arrive)
+            await WordsAsync("film", "today");
+        _words.Fails = fails;
+        held.SetResult();
+        await reading;
+        Assert.Equal(arrive ? MountainChoice.Words : MountainChoice.All, _mountain.Choice);
+        Assert.Equal(arrive ? 1 : _mountain.Mountain!.Met, _mountain.Mountain!.Count(_mountain.Light).Met);
+    }
+
+    [Fact]
+    public async Task GivenWordsNobodyHas_WithNoReadOnItsWay_LeaveEveryWordLit()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _mountain.LightWords(["gone"]);
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+
+        // An overtaken read decides nothing; the last one does.
+        var held = new TaskCompletionSource();
+        _words.Held = held.Task;
+        var before = _words.Waiting;
+        var first = _mountain.RefreshAsync(A);
+        Assert.True(SpinWait.SpinUntil(() => _words.Waiting > before, TimeSpan.FromSeconds(10)));
+        _mountain.LightWords(["today"]);
+        var next = new TaskCompletionSource();
+        _words.Held = next.Task;
+        var second = _mountain.RefreshAsync(A);
+        held.SetResult();
+        await first;
+        Assert.Equal(MountainChoice.Words, _mountain.Choice);
+        await WordsAsync("film", "today");
+        next.SetResult();
+        await second;
+        Assert.Equal((1, 0), _mountain.Mountain!.Count(_mountain.Light));
     }
 
     [Fact]

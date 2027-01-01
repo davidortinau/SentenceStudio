@@ -27,6 +27,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     private IReadOnlyList<MountainWord>? _words;
     private string? _owner;
     private long _reading;
+    private long _read;
     private bool _disposed;
     private IReadOnlyList<MountainWord>? _pastOf;
     private DateOnly _pastOn;
@@ -95,7 +96,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     /// <summary>Another language or learner: nothing of the last one may show.</summary>
     internal void Reset()
     {
-        Interlocked.Increment(ref _reading);
+        _read = Interlocked.Increment(ref _reading);
         Interlocked.Increment(ref _readingPast);
         (_words, _owner, Mountain, Unsorted, OldOnes, Targets) = (null, null, null, null, [], []);
         (_pastOf, Player, IsOverTimeLater, OverTimeFailed, OverTimeFrom) = (null, null, false, false, null);
@@ -135,6 +136,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
                 OldOnes = MountainPractice.OldOnes(words);
                 Order();
             }
+            EndRead(reading);
             Raise();
             if (IsOverTime)
                 await ReadPastAsync(owner);
@@ -151,8 +153,20 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
                 return;
             // An earlier picture is older, not wrong.
             (IsLoading, HasFailed) = (false, _words is null);
+            EndRead(reading);
             Raise();
         }
+    }
+
+    /// <summary>
+    /// Given words can be new since the last read, so they are only let go once a read that ended after
+    /// <see cref="LightWords"/> has none of them either, or could not be made: a mountain with every word dimmed has nothing to show.
+    /// </summary>
+    private void EndRead(long reading)
+    {
+        _read = reading;
+        if (Choice == MountainChoice.Words && Mountain is { } mountain && mountain.Count(Light).Met == 0)
+            Choose(MountainChoice.All, null);
     }
 
     // The store gives no order, so the words are compared by ID.
@@ -174,8 +188,7 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         Mountain = mountain;
         Picked = picked is null ? -1 : mountain.IndexOf(picked);
         // A source whose last word moved elsewhere has no button to put it out with.
-        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source)
-            || Choice == MountainChoice.Words && mountain.Count(Light).Met == 0)
+        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source))
             Choose(MountainChoice.All, null);
     }
 
@@ -281,6 +294,9 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         View = MountainView.BySource;
         (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds, practicedToday), -1);
         Order();
+        // With a read on its way, its end decides.
+        if (_read == Volatile.Read(ref _reading))
+            EndRead(_read);
         Raise();
     }
 
