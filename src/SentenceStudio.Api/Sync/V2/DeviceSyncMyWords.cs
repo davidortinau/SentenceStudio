@@ -61,6 +61,11 @@ public static partial class DeviceSyncEndpoints
                             && update.Fields.TryGetProperty("Language", out _):
                         words.Add((update.Id, null));
                         break;
+                    // The list may have been given another language on the server meanwhile.
+                    case SyncChangeKinds.ResourceCreate
+                        when Read<SyncResourceCreate>(change) is { LinkWordIds: { } joining } create && MyWords.Is(create.Id):
+                        words.AddRange(joining.Select(word => (word, (string?)null)));
+                        break;
                     case SyncChangeKinds.ResourceUnlink:
                         var links = Read<SyncResourceLinks>(change);
                         words.AddRange((links.WordIds ?? []).Select(word => (word, (string?)links.ResourceId)));

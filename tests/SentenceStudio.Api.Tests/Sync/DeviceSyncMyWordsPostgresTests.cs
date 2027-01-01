@@ -122,6 +122,25 @@ public sealed class DeviceSyncMyWordsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_device_that_links_to_a_list_given_another_language_meanwhile_does_not_leave_the_word_there()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_language");
+        var (a, resource) = await SeedAsync(harness);
+        var (first, word) = (Id(), Id());
+        var list = SyncIds.MyWords(a, "Korean");
+        await PushAsync(harness, a, Create(first, "사과", "Korean"), Create(word, "배", "Korean", resource));
+        await using (var db = harness.NewContext())
+            await db.LearningResources.Where(row => row.Id == list).ExecuteUpdateAsync(set => set.SetProperty(row => row.Language, "German"));
+
+        await PushAsync(harness, a,
+            Change(SyncChangeKinds.ResourceDelete, new SyncResourceDelete(resource), Monday.AddHours(1)),
+            Change(SyncChangeKinds.ResourceCreate, new SyncResourceCreate(list, Fields(new { Title = "My Words", Language = "Korean" }),
+                null, [word]), Monday.AddHours(1)));
+
+        (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "Korean", 1));
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task Another_learners_word_named_in_a_push_is_not_touched()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_owner");

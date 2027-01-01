@@ -207,8 +207,8 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     there as it is, makes one another device deleted again, and links the words either way.
   - *The server* applies it too, for apps from before the rule and for two devices that each took one of
     a word's last links: a deleted resource's words in that change, and the words of a push's
-    `vocabulary.create`, `resource.unlink` and `vocabulary.update` of `Language` once all its changes are
-    applied (a device may save a word and link it in two changes), in a transaction of its own; if that
+    `vocabulary.create`, `resource.unlink`, `vocabulary.update` of `Language` and `resource.create` of a My
+    Words list once all its changes are applied (a device may save a word and link it in two changes), in a transaction of its own; if that
     fails the push fails and is sent again. The device receives the link with its pull.
   - *My Words itself* is not deleted, and a word is not taken out of it, while that would leave a word in
     no resource: a device refuses it, the server refuses the delete and puts an unlinked word back. A
