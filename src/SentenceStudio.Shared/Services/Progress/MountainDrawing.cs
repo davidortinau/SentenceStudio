@@ -52,10 +52,18 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
     /// <summary>Under this spacing a ring closes to a blot, so a met word is a faded dot instead.</summary>
     public const double SmallestRingSpacing = 4.5;
 
-    private const double FadedMet = 0.4;
-
-    // Keeps the four kinds apart where all are dots: 1 and 0.4 lit, 0.2 and 0.08 dimmed.
-    private const double Dimmed = 0.2;
+    /// <summary>
+    /// How strong a word is drawn. Where met is a dot too, only its strength tells it from known: the two stay
+    /// apart lit and dimmed. On a dark page a fainter dot loses its colour. With the words not known lit there is
+    /// nothing to tell them from, so they are at full strength.
+    /// </summary>
+    private static double Strength(bool known, bool faded, bool isLit, bool dark, MountainLight light) => (known || !faded, isLit) switch
+    {
+        (true, true) => 1,
+        (true, false) => 0.2,
+        (false, true) => light == MountainLight.NotKnown ? 1 : dark ? 0.55 : 0.4,
+        (false, false) => dark ? 0.1 : 0.08,
+    };
 
     /// <param name="dark">Rings are thicker in light mode, where a thin one fades.</param>
     public static MountainDrawing For(Mountain mountain, MountainLayout layout, bool dark, MountainLight? light = null) =>
@@ -116,7 +124,7 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
             foreach (var source in mountain.Sources)
                 foreach (var known in new[] { true, false })
                     if (circles.TryGetValue((isLit, source.Source ?? string.Empty, known), out var own))
-                        layers.Add(new(source.Source, known, isLit, (known || !faded ? 1 : FadedMet) * (isLit ? 1 : Dimmed),
+                        layers.Add(new(source.Source, known, isLit, Strength(known, faded, isLit, dark, lit),
                             known || faded ? 0 : line, [.. own]));
         return layers;
     }

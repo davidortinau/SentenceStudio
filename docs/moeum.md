@@ -275,8 +275,9 @@ What the mountain in the Library is made of, without a screen. All of it is in
 
 ### How it looks
 
-A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%. What is not lit is at a fifth of
-that (20% and 8%), so known and met stay at least twice apart. In the lens they are always rings and dots.
+A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%, in dark mode 55%, where a fainter one loses its
+colour. What is not lit is at 20% when known and at 8% (dark 10%) when a met dot, so known and met stay apart both ways. With "Not known" lit
+those words are at full strength, as rings or as dots, and the known ones dimmed. In the lens they are always rings and dots.
 
 **A few named words** (`MountainLight.These`, today's words) cannot be found among thousands. Up to 60 of them, while the spacing is under 9,
 are drawn a second time over the others, with a radius of 6: a ring or a dot by their state, at full strength, in their source's colour,
