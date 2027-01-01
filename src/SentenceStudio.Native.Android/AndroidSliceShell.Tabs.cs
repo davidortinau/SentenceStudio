@@ -56,7 +56,7 @@ internal sealed partial class AndroidSliceShell
     /// HasLibraryEditor). A browse page (a list, History, Profile, the import pages) keeps it, and
     /// so does an editor beside the Library list (iOS departure 74).
     /// </summary>
-    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || IsNewWordShown || MorePage switch
+    private bool HasPageEditor => !IsLibrarySplitShown && (IsResourceFormOpen || IsNewWordShown || IsLevelsShown || MorePage switch
     {
         MoreScreen.Skills => _skills?.IsFormOpen == true,
         MoreScreen.Vocabulary => _vocabulary?.IsFormOpen == true,
@@ -69,7 +69,7 @@ internal sealed partial class AndroidSliceShell
         IsTabDestination && !HasPageEditor && (_preview || HasDashboardOwner(Auth.UserId));
 
     /// <summary>A save is running on the shown page: the tabs wait, as Back does.</summary>
-    private bool IsTabNavigationBlocked => Busy.Value || _resources?.IsNavigationBlocked == true
+    private bool IsTabNavigationBlocked => Busy.Value || _isAddingLevels || _resources?.IsNavigationBlocked == true
         || IsMorePageBlocked(MorePage) || IsSettingsPageBlocked || _newWord?.IsSaving == true || _mountain?.IsSaving == true;
 
     /// <summary>
@@ -251,9 +251,12 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// The quick-add grid under the Library list, in iOS order: a new word, resource, skill profile
-    /// or minimal pair, then Import Content and YouTube import.
+    /// or minimal pair, then Import Content and YouTube import, and the words by level where the language has them.
     /// </summary>
-    private IReadOnlyList<LibraryQuickAddItem> LibraryQuickAddItems => _libraryQuickAddItems ??=
+    private IReadOnlyList<LibraryQuickAddItem> LibraryQuickAddItems => OffersLevels
+        ? [.. AllQuickAddItems, new("levels", Resource.Drawable.ic_bar_chart, "Levels_Tile", OpenLevels)] : AllQuickAddItems;
+
+    private IReadOnlyList<LibraryQuickAddItem> AllQuickAddItems => _libraryQuickAddItems ??=
     [
         new("word", Resource.Drawable.ic_add_word, "Library_AddWord", OpenNewWord),
         new("resource", Resource.Drawable.ic_note_add, "Resources_AddResource",

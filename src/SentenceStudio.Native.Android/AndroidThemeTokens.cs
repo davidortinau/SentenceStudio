@@ -38,6 +38,17 @@ internal sealed record AndroidThemeTokens(
     /// <summary>Text on <see cref="SelectedContainer"/>.</summary>
     internal string OnSelectedContainer { get; init; } = "";
 
+    /// <summary>
+    /// A wrong answer. In Moeum red is too close to its orange: the text's colour, a dashed line and a cross say it. Deleting stays red.
+    /// </summary>
+    internal string Wrong { get; init; } = "";
+
+    /// <summary>What a wrong answer stands on.</summary>
+    internal string WrongSurface { get; init; } = "";
+
+    /// <summary>The darker tone of the first screen's mountain, on the primary: Moeum's brick, another theme's between its two.</summary>
+    internal string Deep { get; init; } = "";
+
     /// <summary>The unfilled part of a slider or a progress bar.</summary>
     internal string Track { get; init; } = "";
 
@@ -66,6 +77,7 @@ internal static class AndroidThemeTokensCatalog
         var darkSurface = colors.IsDarkSurface;
         // Moeum has a colour for each of these, and what is selected is its button colour.
         var moeum = id == "moeum";
+        var dangerSurface = moeum ? colors.DangerAlert.Fill : darkSurface ? "#401C27" : "#FFF0EF";
         var primaryText = moeum ? colors.PrimaryText : colors.Primary;
         return new(
             colors.Primary,
@@ -77,7 +89,7 @@ internal static class AndroidThemeTokensCatalog
             colors.CardSurface,
             colors.ElevatedSurface,
             colors.Border,
-            moeum ? colors.DangerAlert.Fill : darkSurface ? "#401C27" : "#FFF0EF",
+            dangerSurface,
             moeum ? colors.WarningAlert.Text : darkSurface ? "#FFD77A" : "#855900",
             moeum ? colors.Status.Success : darkSurface ? "#63DCAA" : "#136F52",
             darkSurface)
@@ -89,6 +101,9 @@ internal static class AndroidThemeTokensCatalog
             OnPrimaryText = primaryText == colors.Primary ? colors.OnPrimary : colors.Body,
             SelectedContainer = moeum ? colors.Primary : Blend(colors.Primary, colors.Body, SelectedContainerOpacity),
             OnSelectedContainer = moeum ? colors.OnPrimary : colors.Text,
+            Wrong = moeum ? colors.Text : colors.Status.Danger,
+            WrongSurface = moeum ? colors.CardSurface : dangerSurface,
+            Deep = moeum ? "#7A1F0B" : Blend(colors.OnPrimary, colors.Primary, 0.55),
             Track = moeum ? colors.Border : Blend(colors.Primary, colors.Body, SelectedContainerOpacity),
             SelectedLabel = moeum ? colors.Text : colors.Status.Success,
             SelectedIcon = moeum ? colors.OnPrimary : colors.Primary,

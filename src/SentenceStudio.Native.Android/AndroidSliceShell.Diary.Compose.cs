@@ -441,7 +441,7 @@ internal sealed partial class AndroidSliceShell
             var button = new OutlinedButton(onClick: () => DiaryCommand(command), enabled: enabled)
             {
                 Modifier = Modifier.TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             button.Add(new Text(glyph));
             return button;
@@ -453,7 +453,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag(NativeDiaryAccess.Save)
                 .Semantics(semantics => semantics.ContentDescription(saveLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         save.Add(new Text(saveLabel));
         var sizeLabel = $"{Localize("Reading_FontSize")} {editor.FontSize}";
@@ -541,7 +541,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag(NativeDiaryAccess.FeedbackButton)
                 .Semantics(semantics => semantics.ContentDescription(buttonText)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         if (viewer.IsLoadingFeedback)
             button.Add(new CircularProgressIndicator { Modifier = Modifier.Size(16) });

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Study's mountain, drawn for this app. -->
+<!-- The design's Study tab (scripts/draw-icons.py, TabStudy). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,7 +7,8 @@
     android:viewportHeight="24">
     <path
         android:strokeColor="#FF000000"
-        android:strokeWidth="2"
+        android:strokeWidth="1.9"
         android:strokeLineJoin="round"
-        android:pathData="M2 20 9 4.5 13.9 14 16.3 10.2 22 20z" />
+        android:strokeLineCap="round"
+        android:pathData="M1.6 20.2 10 4.2 15 12.4 17.6 8.3 22.4 20.2z" />
 </vector>

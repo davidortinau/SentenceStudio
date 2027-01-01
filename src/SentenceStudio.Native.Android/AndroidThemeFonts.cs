@@ -6,7 +6,7 @@ namespace SentenceStudio.Native.Android;
 /// <summary>
 /// The faces of a theme that has its own: Moeum's Instrument Sans for text and Bricolage Grotesque for
 /// large headings and numbers (Resources/font; provenance in the iOS head's font-provenance.json). They
-/// have no Hangul, which Android takes from the system's font. Every other theme keeps the system's.
+/// have no Hangul: that is Noto Sans KR at the weight of the text. Every other theme keeps the system's.
 /// </summary>
 internal static class AndroidThemeFonts
 {
@@ -17,14 +17,14 @@ internal static class AndroidThemeFonts
     private static AndroidX.Compose.Material3.Typography? s_readable;
     private static AndroidX.Compose.Material3.Typography? s_readablePlain;
 
-    private static FontFamily InstrumentSans => s_text ??= FontFamily.FromFonts(
-        Font.Resource(Resource.Font.instrument_sans_regular),
-        Font.Resource(Resource.Font.instrument_sans_medium, FontWeight.Medium),
-        Font.Resource(Resource.Font.instrument_sans_semibold, FontWeight.SemiBold),
-        Font.Resource(Resource.Font.instrument_sans_bold, FontWeight.Bold));
+    private static FontFamily InstrumentSans => s_text ??= AndroidFaceFamily.Of(
+        new(400, Resource.Font.instrument_sans_regular, Resource.Font.noto_sans_kr_regular),
+        new(500, Resource.Font.instrument_sans_medium, Resource.Font.noto_sans_kr_medium),
+        new(600, Resource.Font.instrument_sans_semibold, Resource.Font.noto_sans_kr_semibold),
+        new(700, Resource.Font.instrument_sans_bold, Resource.Font.noto_sans_kr_bold));
 
-    private static FontFamily BricolageGrotesque => s_heading ??= FontFamily.FromFonts(
-        Font.Resource(Resource.Font.bricolage_grotesque_extrabold, FontWeight.ExtraBold));
+    private static FontFamily BricolageGrotesque => s_heading ??= AndroidFaceFamily.Of(
+        new AndroidFace(800, Resource.Font.bricolage_grotesque_extrabold, Resource.Font.noto_sans_kr_extrabold));
 
     internal static FontFamily? Heading(string? themeId) => themeId == "moeum" ? BricolageGrotesque : null;
 

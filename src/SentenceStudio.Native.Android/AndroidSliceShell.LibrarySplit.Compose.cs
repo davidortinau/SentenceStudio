@@ -40,13 +40,19 @@ internal sealed partial class AndroidSliceShell
         return (NativeAdaptiveLayout.LibraryContentWidth(window), 0);
     }
 
+    /// <summary>The Library's own list: as wide as it needs, or up to the hinge of a foldable held as a book.</summary>
+    private (double Width, double Gap) LibraryListColumn() =>
+        WindowPosture.IsBook && ContentFoldSplit() is { } split ? (split.FirstDp, split.GapDp) : (NativeAdaptiveLayout.LibrarySidebarWidth, 0);
+
     private ComposableNode RenderLibrarySplit(IComposer composer, AndroidVisualPalette palette)
     {
         // Add Word is over the item, or over the mountain.
-        var adding = IsNewWordShown ? VocabularyWordPage(NewWord!, palette) : null;
+        var adding = IsLevelsShown ? LevelsPage(_levels!, palette) : IsNewWordShown ? VocabularyWordPage(NewWord!, palette) : null;
         if (Destination is NativeDestination.Dashboard or NativeDestination.TodaysPlan && MorePage is MoreScreen.None or MoreScreen.Mountain)
-            return WithMoreToast(composer, LibrarySplitRow(NativeAdaptiveLayout.LibrarySidebarWidth, 0, RenderLibrary(palette),
-                adding ?? MountainPane(palette), palette));
+        {
+            var (width, hinge) = LibraryListColumn();
+            return WithMoreToast(composer, LibrarySplitRow(width, hinge, RenderLibrary(palette), adding ?? MountainPane(palette), palette));
+        }
         ComposableNode list;
         ComposableNode? detail;
         switch (MorePage)

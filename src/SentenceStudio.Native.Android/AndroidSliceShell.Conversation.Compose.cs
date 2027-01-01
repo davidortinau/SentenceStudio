@@ -506,7 +506,7 @@ internal sealed partial class AndroidSliceShell
         {
             var original = new Text(correction.Original ?? string.Empty)
             {
-                Color = palette.Danger,
+                Color = palette.Wrong,
                 FontSize = new Sp(13),
                 Decoration = TextDecoration.LineThrough,
             };
@@ -575,7 +575,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag(NativeConversationAccess.AudioStop)
                 .Semantics(semantics => semantics.ContentDescription(stopLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         stop.Add(new Text(stopLabel));
         return new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
@@ -734,7 +734,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag(NativeConversationAccess.VoiceStop)
                 .Semantics(semantics => semantics.ContentDescription(endLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         end.Add(new Icon(Resource.Drawable.ic_stop, null) { Modifier = Modifier.Size(18), Tint = palette.OnSelectedContainer });
         end.Add(new Text(endLabel));

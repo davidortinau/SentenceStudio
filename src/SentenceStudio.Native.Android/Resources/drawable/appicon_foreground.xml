@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's ten dots (scripts/draw-icons.py) inside the 66 dp circle that every launcher mask shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFD23F" android:pathData="M48.46 35.52a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M41.92 47.92a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M54.99 47.92a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M35.38 60.33a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M48.46 60.33a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M61.53 60.33a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M28.84 72.74a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M41.92 72.74a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M54.99 72.74a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+    <path android:fillColor="#FFFF7F4D" android:pathData="M68.07 72.74a5.54 5.54 0 1 0 11.09 0a5.54 5.54 0 1 0 -11.09 0z" />
+</vector>

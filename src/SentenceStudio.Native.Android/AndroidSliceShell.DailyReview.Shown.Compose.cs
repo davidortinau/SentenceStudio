@@ -208,7 +208,7 @@ internal sealed partial class AndroidSliceShell
             // A chosen row keeps its mark after checking: which ones were the learner's is half of what it says.
             if (chosen || state.IsAnswered && option.IsRight)
             {
-                var color = !state.IsAnswered ? palette.PrimaryText : option.IsRight ? palette.Success : palette.Danger;
+                var color = !state.IsAnswered ? palette.PrimaryText : option.IsRight ? palette.Success : palette.Wrong;
                 row.Add(chosen ? MarkIcon(id + ".mark", !state.IsAnswered || option.IsRight, color, 24)
                     : new Box { Modifier.Size(20).Border(2, color, 10).TestTag(id + ".mark") });
             }
@@ -291,7 +291,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.ContentDescription(both);
                     semantics.Selected(playing);
                 }),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         var content = new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically);
         if (playing)

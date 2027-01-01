@@ -225,7 +225,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .TestTag(NativeLanguageSettingsAccess.Reset(id))
                     .Semantics(semantics => semantics.ContentDescription(spoken)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             reset.Add(new Text(title));
             rows.Add(own);

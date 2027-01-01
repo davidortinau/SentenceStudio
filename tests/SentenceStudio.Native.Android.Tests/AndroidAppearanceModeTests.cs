@@ -34,7 +34,7 @@ public sealed class AndroidAppearanceModeTests
         Assert.Contains("AndroidFontScale.Apply(activity, selection.FontScale)", more);
         Assert.Contains("new AndroidPreferences(activity, preview)", shell);
         Assert.Contains("if (HandleMoreBack())", shell);
-        Assert.Contains("IsMoreScreenOpen\n            || IsNewWordShown\n            || IsSortingShown\n            || HandlesTabRootBack\n            || AndroidRoutePolicy.HandlesBack(Destination)", shell);
+        Assert.Contains("IsMoreScreenOpen\n            || IsNewWordShown\n            || IsLevelsShown\n            || IsSortingShown\n            || HandlesTabRootBack\n            || AndroidRoutePolicy.HandlesBack(Destination)", shell);
         Assert.Contains("when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page))", compose);
         Assert.Contains("ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette))", compose);
         Assert.DoesNotContain("Android.Widget", settings);
@@ -163,6 +163,35 @@ public sealed class AndroidAppearanceModeTests
         Assert.Equal(("#6B8CFF", "#081022", "#060913", "#F8FAFF", "#121B33", "#263457"),
             (dark.Primary, dark.OnPrimary, dark.Background, dark.Text, dark.Card, dark.Border));
         Assert.Equal(AndroidThemeTokensCatalog.For("moeum", dark: true), AndroidThemeTokensCatalog.For("not-a-theme", dark: true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWrongAnswerIsNotRedInMoeum_AndIsInTheOtherThemes(bool dark)
+    {
+        var moeum = AndroidThemeTokensCatalog.For("moeum", dark);
+        Assert.Equal((moeum.Text, moeum.Card, "#7A1F0B"), (moeum.Wrong, moeum.WrongSurface, moeum.Deep));
+        var other = AndroidThemeTokensCatalog.For("seoul-pop", dark);
+        Assert.Equal(SentenceStudio.Native.Features.Settings.NativeThemeColorTable.For("seoul-pop", dark).Status.Danger, other.Wrong);
+        Assert.Equal(other.DangerSurface, other.WrongSurface);
+    }
+
+    [Fact]
+    public void EachFaceOfMoeum_TakesItsKoreanFromNotoSansAtItsOwnWeight()
+    {
+        var head = typeof(AndroidAppearanceModeTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .Cast<System.Reflection.AssemblyMetadataAttribute>().Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;
+        var faces = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(head, "AndroidThemeFonts.cs")),
+            @"Font\.(?:instrument_sans|bricolage_grotesque)_(\w+), Resource\.Font\.noto_sans_kr_(\w+)\)");
+        Assert.Equal(["regular", "medium", "semibold", "bold", "extrabold"], faces.Select(face => face.Groups[1].Value));
+        Assert.All(faces, face => Assert.Equal(face.Groups[1].Value, face.Groups[2].Value));
+        var project = File.ReadAllText(Path.Combine(head, "SentenceStudio.Native.Android.csproj"));
+        Assert.All(faces, face => Assert.Contains($"LogicalName=\"font/noto_sans_kr_{face.Groups[2].Value}.ttf\"", project));
+        // R8 sees no one that calls these: the proxy and the family are made by name.
+        var kept = File.ReadAllText(Path.Combine(head, "proguard-compose-jni.cfg"));
+        Assert.Contains("interface androidx.compose.ui.text.platform.AndroidTypeface { *; }", kept);
+        Assert.Contains("class androidx.compose.ui.text.font.LoadedFontFamily {", kept);
     }
 
     [Fact]

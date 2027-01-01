@@ -89,6 +89,8 @@ rest, both under the SIL Open Font License, as the static files of their makers'
 - Neither has Korean. The iOS app and the web and MAUI carry Noto Sans KR in five weights; a browser fetches a weight (650 kB) only when
   a page shows Korean in it. Nothing is asked of Google any more.
 
+- Neither has Korean. That is Noto Sans KR at the weight of the text ("The design itself" below).
+
 ### Icons
 
 Study is a mountain in every theme: `mountain.2` on iOS, `ic_mountain` on Android, `.ss-icon-mountain` on the web
@@ -1078,7 +1080,7 @@ answer while the device went from mobile data to Wi-Fi got it.
 
 ## The opened Duo, after the Captain's first look
 
-What was seen on Duotopia, its cause and what stands there now. iOS only so far.
+What was seen on Duotopia, its cause and what stands there now on iOS. Android is below.
 
 | Seen | Cause | Now |
 | --- | --- | --- |
@@ -1087,7 +1089,7 @@ What was seen on Duotopia, its cause and what stands there now. iOS only so far.
 | The start's words lay across the hinge | The halves were 46 and 54 of 100 of what the side controls leave | An `ArrangementView`, as in the activities. Its first share is measured, so that the halves meet in the middle of the window |
 | Back was in the page | It was drawn by the app | A toolbar button; the system puts it in the rail |
 | The tab bar's icons were filled | SwiftUI fills a symbol in a tab bar | The design's four pictures, `Tab.Image` in the SwiftUI package (0.2.1-local.20270101.1) |
-| The app icon was the old one | It was planned for milestone 9 | The design's ten dots, measured on its sheet (`scripts/draw-icons.py`). Android, the web and MAUI still have the old one |
+| The app icon was the old one | It was planned for milestone 9 | The design's ten dots, measured on its sheet (`scripts/draw-icons.py`). Android has them too; the web and MAUI still have the old one |
 
 Found on the way: on an iPhone that is not a Duo the Library's search field was under the tab bar. It is at the top there now.
 
@@ -1103,7 +1105,7 @@ The plan's pictures are exports of the Captain's design canvas ("Moeum: app and 
 - **Name:** Moeum in every text the learner sees, 모음 moeum as the wordmark. IDs, folders, the token issuer and the repository keep
   the old one.
 - **Default theme:** Moeum, for everybody who never chose one.
-- **A wrong answer is not red in Moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`). iOS only so far.
+- **A wrong answer is not red in Moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`; `palette.Wrong` on Android).
 - **Type of the start:** 92 points for the headline on a Duo and 74 on a phone, tracking -0.04; 52 and 40 for a title.
 
 Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; a second chip width where the ring has its
@@ -1145,3 +1147,21 @@ design's "TOPIK words" under another name, as the list is the National Institute
   was on Study after 2.5 s.
 - **On the web** the small mountain with a level is one path for each source (`StartCrowd`), 50 kB for 2,810 words, sent again at each tap. Two tabs
   that add the same level make one list (`StartRepository`).
+
+- **Measured** on a simulator: signed in with 882 words in 2.6 s, 1,928 more in under 5 s, all on the server.
+
+### On Android
+
+- **Korean.** Compose asks the next font of a family for another weight, never for a missing letter. `AndroidFaceFamily` gives it Android's own
+  typefaces, one for each weight with Noto Sans KR of that weight as its fallback, through Compose's public `AndroidTypeface`. That has a name C#
+  cannot implement, so it is a Java proxy, and R8 is told to keep it. The fonts are not compressed in the package, so they are read as needed.
+- **The start** on an open foldable has its halves at the hinge, flat or half open (`AndroidStartRules.Halves`); turned, with the hinge across, it
+  is 46 and 54 of 100 as on a tablet. Back is in Material's bar over the page. The clock is over both halves, so the orange starts under it. Lines
+  of a Korean heading are further apart than the design's Latin ones, which would touch.
+- **Headline on a phone:** 0.176 of the width, not 0.19. The font file has no narrower cut for large sizes, as the web's variable one has, and "The drama" is
+  to fit one line.
+- **Buttons** are capsules with a bold name of 17 in Moeum (`ButtonShape`, `ButtonName`), and 48 high where the design has 56: what is typed needs the room over the keyboard.
+- **The mountain's views** are Material's segmented buttons and had no gesture over them: each was reached with `adb shell input tap`, open and folded.
+  Its number is 54 beside the list and 40 on a phone, with the month over it. Held as a book the Library's list goes up to the hinge.
+- **Words by level** are a page in the place of the mountain, or over the list on a phone (`AndroidSliceShell.Levels.cs`).
+- **The launcher icon** is the ten dots inside the circle of 66 dp that every mask shows, with a layer for themed icons.

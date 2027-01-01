@@ -6,7 +6,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// The launch look while a remembered session is restored (as iOS 25fef602): the system
-/// splash's color and logo (Resources/drawable/launch_icon.xml, the MAUI head's splash)
+/// splash's color and dots (Resources/drawable/launch_icon.xml)
 /// stay until sign-in is resolved, so a restored session goes straight to Study and Sign In
 /// (or the profile sync) is drawn only when there is no session or the restore failed.
 /// A restore that takes longer than a moment (offline, a slow token refresh) adds a
@@ -17,7 +17,7 @@ internal sealed partial class AndroidSliceShell
     private bool _launching = true;
 
     /// <summary>Same value as values/colors.xml launch_background (a contract test keeps them equal).</summary>
-    private static readonly Color LaunchBackground = Color.FromHex("#0c0b10");
+    private static readonly Color LaunchBackground = Color.FromHex("#1f0b04");
 
     private static readonly TimeSpan LaunchProgressDelay = TimeSpan.FromSeconds(1);
 
@@ -43,8 +43,8 @@ internal sealed partial class AndroidSliceShell
         var screen = new Box
         {
             Modifier.FillMaxSize().Background(LaunchBackground).TestTag("native.launch")
-                .Semantics(semantics => semantics.ContentDescription($"SentenceStudio. {loading}")),
-            new Image(Resource.Mipmap.appicon_foreground, null)
+                .Semantics(semantics => semantics.ContentDescription($"Moeum. {loading}")),
+            new Image(Resource.Drawable.appicon_foreground, null)
             {
                 Modifier = Modifier.Size(LaunchLogoDp).Align(Alignment.Center),
             },

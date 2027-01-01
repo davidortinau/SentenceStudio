@@ -57,7 +57,7 @@ internal sealed partial class AndroidSliceShell
         var themeId = CurrentAppearance.ThemeId;
         var palette = AndroidVisualTheme.For(dark, themeId);
         _shownPalette = palette;
-        var underClock = IsStartColourOnTop;
+        var underClock = IsStartColourOnTop || IsLevelsShown && !IsLibrarySplitShown;
         FollowThemeSystemBars(composer, underClock ? AndroidVisualTheme.IsDarkUnder(palette) : AndroidVisualTheme.UsesDarkScheme(dark, themeId));
         var theme = new MaterialTheme
         {
@@ -78,7 +78,8 @@ internal sealed partial class AndroidSliceShell
         }
         var content = new Column
         {
-            (underClock ? Modifier.FillMaxSize().NavigationBarsPadding() : Modifier.FillMaxSize().SystemBarsPadding()).ImePadding()
+            (underClock ? Modifier.FillMaxSize().NavigationBarsPadding() : IsStartMountainOnEdge ? Modifier.FillMaxSize().StatusBarsPadding()
+                : Modifier.FillMaxSize().SystemBarsPadding()).ImePadding()
                 .Semantics(semantics => semantics.TestTagsAsResourceId(true)),
         };
 #if DEBUG
@@ -94,6 +95,7 @@ internal sealed partial class AndroidSliceShell
         var screen = Destination switch
         {
             _ when IsLibrarySplitShown => RenderLibrarySplit(composer, page),
+            _ when IsLevelsShown => WithMoreToast(composer, LevelsPage(_levels!, page)),
             _ when IsNewWordShown => WithMoreToast(composer, VocabularyWordPage(NewWord!, page)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
                 when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page)),
@@ -153,7 +155,7 @@ internal sealed partial class AndroidSliceShell
         return theme;
     }
 
-    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || IsStartShown || Destination switch
+    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || IsLevelsShown || IsStartShown || Destination switch
     {
         NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab != ShellTab.Settings,
         NativeDestination.Resources => true,

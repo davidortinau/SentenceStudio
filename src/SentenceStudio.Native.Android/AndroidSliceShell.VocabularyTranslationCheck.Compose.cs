@@ -24,7 +24,7 @@ internal sealed partial class AndroidSliceShell
                 .TestTag("native.vocabulary.edit.translation.check")
                 // One accessible name: the spinner and the text would otherwise both be read.
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         var content = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically);
         if (result.Checking)

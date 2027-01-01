@@ -206,7 +206,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier.TestTag(NativeMatchingAccess.MissCount)
                     .Semantics(semantics => semantics.ContentDescription(missesLabel)),
-                new Icon(Icons.Default.Close, null) { Modifier = Modifier.Size(20), Tint = palette.Danger },
+                new Icon(Icons.Default.Close, null) { Modifier = Modifier.Size(20), Tint = palette.Wrong },
                 Body(misses, palette),
             },
         };
@@ -320,7 +320,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Stat(state.MatchedPairs, NativeMatchingText.Matched, palette.Success,
                     NativeMatchingAccess.CompleteMatched),
-                Stat(state.Misses, NativeMatchingText.Misses, palette.Danger,
+                Stat(state.Misses, NativeMatchingText.Misses, palette.Wrong,
                     NativeMatchingAccess.CompleteMisses),
             },
             Action(Localize(NativeMatchingText.PlayAgain), NativeMatchingAccess.PlayAgain,

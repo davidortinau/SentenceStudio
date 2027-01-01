@@ -263,7 +263,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .TestTag(state.IsBusy ? NativeHowDoYouSayAccess.Generating : NativeHowDoYouSayAccess.Speak)
                 .Semantics(semantics => semantics.ContentDescription(speakLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         if (state.IsBusy)
             speak.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
@@ -292,7 +292,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.ContentDescription(playLabel);
                     semantics.Selected(playing);
                 }),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         play.Add(playing
             // Material core icons have no Pause glyph: two bars (as in Shadowing).

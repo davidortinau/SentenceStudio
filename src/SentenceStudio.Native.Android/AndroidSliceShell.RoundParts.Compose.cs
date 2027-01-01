@@ -23,7 +23,7 @@ internal sealed partial class AndroidSliceShell
                 mark switch
                 {
                     VocabQuizMark.Right => bar.Background(palette.Primary, Shape.RoundedCorners(3)),
-                    VocabQuizMark.Wrong => bar.Border(2, palette.Danger, 3),
+                    VocabQuizMark.Wrong => bar.Border(2, palette.Wrong, 3),
                     VocabQuizMark.Current => bar.Background(palette.Text, Shape.RoundedCorners(3)),
                     _ => bar.Background(palette.Border, Shape.RoundedCorners(3)),
                 },
@@ -89,7 +89,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>What a missed typed answer asks for; stronger when what was typed again is not it either.</summary>
     private Text TypeToGoOn(string id, bool wrongAgain, AndroidVisualPalette palette) =>
-        ActivitySized(id, DailyReviewWords["VocabQuiz_TypeToGoOn"], ActivityLabelSize, wrongAgain ? palette.Danger : palette.SecondaryText,
+        ActivitySized(id, DailyReviewWords["VocabQuiz_TypeToGoOn"], ActivityLabelSize, wrongAgain ? palette.Wrong : palette.SecondaryText,
             wrongAgain ? FontWeight.SemiBold : null);
 
     /// <summary>The height of a choice, before and after it is answered. Beside the question the choices share the height there is.</summary>
@@ -132,16 +132,16 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .DrawBehind(scope =>
                     {
-                        var corner = new CornerRadius(AndroidVisualTheme.ControlRadius * density);
+                        var corner = new CornerRadius(palette.HasCapsules ? scope.Size.Height / 2 : AndroidVisualTheme.ControlRadius * density);
                         scope.DrawRoundRect(palette.Primary.WithOpacity(0.8f), corner);
                         scope.ClipRect(new Rect(0, 0, scope.Size.Width * filled, scope.Size.Height), part => part.DrawRoundRect(palette.Primary, corner));
                     })
                     .TestTag(id).Semantics(semantics => semantics.ContentDescription(title)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
                 Colors = composer.ButtonColors(containerColor: Color.Transparent, contentColor: palette.OnPrimary,
                     disabledContainerColor: Color.Transparent, disabledContentColor: palette.OnPrimary),
             };
-            button.Add(new Text(title));
+            button.Add(ButtonName(title));
             return button;
         });
     }

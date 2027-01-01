@@ -45,6 +45,16 @@ internal sealed record AndroidVisualPalette(
     /// </summary>
     internal Color Track { get; init; }
 
+    /// <summary>A wrong answer; <see cref="Danger"/> is for what deletes or failed.</summary>
+    internal Color Wrong { get; init; }
+    internal Color WrongSurface { get; init; }
+
+    /// <inheritdoc cref="AndroidThemeTokens.Deep"/>
+    internal string Deep { get; init; } = "";
+
+    /// <summary>A button is a capsule with a bold name, as Moeum is drawn; in the other themes it is as it was.</summary>
+    internal bool HasCapsules { get; init; }
+
     /// <summary>A tile on a card: the activities on Study.</summary>
     internal Color Tile { get; init; }
 
@@ -133,6 +143,10 @@ internal static class AndroidVisualTheme
             OnSuccess = Color.FromHex(colors.Status.OnSuccess),
             OnDangerBadge = Color.FromHex(colors.Status.OnDanger),
             Track = Color.FromHex(tokens.Track),
+            Wrong = Color.FromHex(tokens.Wrong),
+            WrongSurface = Color.FromHex(tokens.WrongSurface),
+            Deep = tokens.Deep,
+            HasCapsules = themeId == "moeum",
             Tile = Color.FromHex(colors.TileSurface),
             HeadingFont = AndroidThemeFonts.Heading(themeId),
             TertiaryText = Color.FromHex(tokens.TertiaryText),

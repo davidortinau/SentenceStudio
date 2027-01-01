@@ -52,12 +52,12 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
-    private ComposableNode OverTimeCounts(MountainPlayer player, double width, AndroidVisualPalette palette, bool large) => new Composed(composer =>
+    private ComposableNode OverTimeCounts(MountainPlayer player, double width, AndroidVisualPalette palette, int size) => new Composed(composer =>
     {
         _ = _mountainWeeks.Value;
         var week = player.Timeline.Weeks[player.Week];
-        return MountainCounts(week.Met, week.Known, large ? MountainWordsText.Month(player.Timeline, player.Week, isShort: !IsOverTimeWide(width)) : null,
-            palette, large, OverTimeKey);
+        return MountainCounts(week.Met, week.Known, size > CountInRow ? MountainWordsText.Month(player.Timeline, player.Week, isShort: !IsOverTimeWide(width)) : null,
+            palette, size, OverTimeKey);
     });
 
     /// <summary>Under the picture while "Over time" is chosen and there is none: why, or null while it is read.</summary>

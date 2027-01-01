@@ -94,7 +94,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                         .TestTag("native.activity-log.load-more"),
-                    Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                    Shape = ButtonShape,
                 };
                 button.Add(new Text(Localize(loading ? "Common_Loading" : "Common_LoadMore")));
                 row.Add(button);

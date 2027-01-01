@@ -219,7 +219,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>An answer with its points, or that there is no link, and why. One element to TalkBack.</summary>
     private ComposableNode AssociationRow(string id, AssociationLine line, bool two, AndroidVisualPalette palette)
     {
-        var color = line.IsRelated ? palette.Success : palette.Danger;
+        var color = line.IsRelated ? palette.Success : palette.Wrong;
         var row = new Column(Arrangement.SpacedBy(2))
         {
             Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(line.Said),

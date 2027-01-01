@@ -20,6 +20,22 @@ internal sealed partial class AndroidSliceShell
     // The palette on screen, for the filled buttons made where no palette is at hand.
     private static AndroidVisualPalette? _shownPalette;
 
+    /// <summary>The shape of a button that does something; a field, a tile and a choice keep theirs.</summary>
+    private static Shape ButtonShape => _shownPalette is { HasCapsules: true } ? Shape.RoundedPercent(50) : Shape.RoundedCorners(AndroidVisualTheme.ControlRadius);
+
+    /// <summary>What a button is called.</summary>
+    /// <param name="onPage">It has no fill and can be pressed, so its name is as the page's text.</param>
+    private static Text ButtonName(string label, bool onPage = false)
+    {
+        var name = new Text(label);
+        if (_shownPalette is not { HasCapsules: true } palette)
+            return name;
+        (name.FontWeight, name.FontSize) = (FontWeight.Bold, new Sp(AndroidVisualTheme.ReadableText));
+        if (onPage)
+            name.Color = palette.Text;
+        return name;
+    }
+
     /// <summary>A filled button in the theme's button colours: Material's primary is the text's.</summary>
     private static ComposableNode Filled(ComposeButton button) => new Composed(composer =>
     {
@@ -89,17 +105,17 @@ internal sealed partial class AndroidSliceShell
             var secondary = new OutlinedButton(onClick: command, enabled: enabled)
             {
                 Modifier = modifier,
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
-            secondary.Add(new Text(label));
+            secondary.Add(ButtonName(label, onPage: enabled));
             return secondary;
         }
         var button = new ComposeButton(onClick: command, enabled: enabled)
         {
             Modifier = modifier,
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
-        button.Add(new Text(label));
+        button.Add(ButtonName(label));
         return Filled(button);
     }
 

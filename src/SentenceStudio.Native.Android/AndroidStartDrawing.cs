@@ -1,5 +1,7 @@
 using Android.Graphics;
 using AndroidX.Compose;
+using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Services.Starting;
 using Color = AndroidX.Compose.Color;
 using NativeCanvas = Android.Graphics.Canvas;
@@ -28,7 +30,7 @@ internal sealed class AndroidStartPicture
             using var path = new NativePath();
             for (var at = 0; at < layer.Circles.Length; at += 3)
                 path.AddCircle(layer.Circles[at] * density, layer.Circles[at + 1] * density, layer.Circles[at + 2] * density, NativePath.Direction.Cw!);
-            paint.Color = ToneOf(layer.Tone, NativeColor.ParseColor(palette.Theme.Primary), NativeColor.ParseColor(palette.Theme.OnPrimary));
+            paint.Color = ToneOf(layer.Tone, palette);
             paint.SetStyle(layer.IsRing ? Paint.Style.Stroke : Paint.Style.Fill);
             paint.StrokeWidth = (float)layer.Line * density;
             canvas.DrawPath(path, paint);
@@ -43,18 +45,13 @@ internal sealed class AndroidStartPicture
     }
 
     // The web's (app.css, .start-tone-*).
-    private static NativeColor ToneOf(StartPicture.Tone tone, NativeColor under, NativeColor ink)
+    private static NativeColor ToneOf(StartPicture.Tone tone, AndroidVisualPalette palette) => NativeColor.ParseColor(tone switch
     {
-        return tone switch
-        {
-            StartPicture.Tone.Deep => NativeColor.Rgb(Mix(ink.R, under.R), Mix(ink.G, under.G), Mix(ink.B, under.B)),
-            StartPicture.Tone.Warm => NativeColor.ParseColor("#FFD23F"),
-            StartPicture.Tone.Light => NativeColor.ParseColor("#FFF3E8"),
-            _ => ink,
-        };
-
-        static int Mix(byte ink, byte under) => (int)Math.Round(ink * 0.55 + under * 0.45);
-    }
+        StartPicture.Tone.Deep => palette.Deep,
+        StartPicture.Tone.Warm => "#FFD23F",
+        StartPicture.Tone.Light => "#FFF3E8",
+        _ => palette.Theme.OnPrimary,
+    });
 }
 
 /// <summary>
@@ -73,15 +70,63 @@ internal sealed class AndroidStartMountain
 
     internal AndroidStartFall Fall => _fall;
 
-    internal void Show(StartWordList words, IReadOnlyList<string> tapped, bool moves)
+    private (MountainLayout Layout, (string Source, float[] Points)[] Parts)? _level;
+    private (int Level, IReadOnlyList<string> Tapped)? _levelOf;
+
+    internal void Show(StartWordList words, StartState state, bool moves)
     {
+        var tapped = state.Tapped;
+        if (state.Level > 0)
+        {
+            if (_levelOf == (state.Level, tapped))
+                return;
+            _levelOf = (state.Level, tapped);
+            _level = Level(words, state);
+            // Hundreds do not fall, and none does when the level is taken back.
+            _dots = _mountain.Show(words, tapped, Width, Height);
+            _fall.Show(tapped, moves: false);
+            return;
+        }
+        (_level, _levelOf) = (null, null);
         _dots = _mountain.Show(words, tapped, Width, Height);
         _fall.Show(_dots.Where(dot => dot.Falls).Select(dot => dot.Term), moves);
+    }
+
+    /// <summary>With a level there is a dot for each of its words too, under the tapped ones.</summary>
+    private static (MountainLayout, (string, float[])[]) Level(StartWordList words, StartState state)
+    {
+        var layout = MountainLayout.For(state.WordCount, Width, Height, 22);
+        var tapped = state.Tapped.Select(words.Find).OfType<StartWord>().Select(word => word.Source).Order(StringComparer.Ordinal).ToArray();
+        var sources = Enumerable.Repeat(WordSources.List, Math.Max(0, layout.Points.Count - tapped.Length)).Concat(tapped);
+        return (layout, [.. layout.Points.Zip(sources).GroupBy(dot => dot.Second)
+            .Select(group => (group.Key, group.SelectMany(dot => new[] { (float)dot.First.X, (float)dot.First.Y }).ToArray()))]);
+    }
+
+    // One call for each colour: a round point is a dot, and one of the page's colour on it makes a ring.
+    private static void Draw(NativeCanvas canvas, MountainLayout layout, (string Source, float[] Points)[] parts, float scale, AndroidVisualPalette palette)
+    {
+        using var paint = new Paint(PaintFlags.AntiAlias) { StrokeCap = Paint.Cap.Round };
+        var inside = 1 - (palette.Theme.IsDarkSurface ? 0.42 : 0.52);
+        foreach (var (source, points) in parts)
+        {
+            var at = Array.ConvertAll(points, value => value * scale);
+            foreach (var (color, part) in new[] { (palette.Sources.Of(source), 1), (palette.Theme.Body, inside) })
+            {
+                paint.Color = NativeColor.ParseColor(color);
+                paint.StrokeWidth = (float)(2 * layout.Radius * part * scale);
+                canvas.DrawPoints(at, paint);
+            }
+        }
     }
 
     internal void Draw(DrawScope scope, AndroidVisualPalette palette)
     {
         var scale = (float)(scope.Size.Width / Width);
+        if (_level is { } level)
+        {
+            Draw(scope.NativeCanvas, level.Layout, level.Parts, scale, palette);
+            return;
+        }
         var (radius, line) = _mountain.Ring(dark: false);
         foreach (var dot in _dots)
         {

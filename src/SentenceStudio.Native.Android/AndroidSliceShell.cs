@@ -853,6 +853,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         FollowLibrary();
         activity.UpdateBackHandling(IsMoreScreenOpen
             || IsNewWordShown
+            || IsLevelsShown
             || IsSortingShown
             || HandlesTabRootBack
             || AndroidRoutePolicy.HandlesBack(Destination)

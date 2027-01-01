@@ -77,7 +77,7 @@ internal sealed partial class AndroidSliceShell
     /// <param name="term">A search of Vocabulary that found nothing: the new word starts with it.</param>
     private void OpenNewWord(string term) => Publish(() =>
     {
-        if (_scope is null || Busy.Value || _tab != ShellTab.Library || NewWord is not null)
+        if (_scope is null || Busy.Value || _tab != ShellTab.Library || NewWord is not null || !LeaveLevels())
             return;
         if (MoreOwner() is not { } owner)
         {
@@ -132,6 +132,8 @@ internal sealed partial class AndroidSliceShell
     /// <returns>Whether nothing is over the page now.</returns>
     private bool LeaveNewWord()
     {
+        if (!LeaveLevels())
+            return false;
         if (NewWord is not { } browser)
             return true;
         // What the search put there is not the learner's yet.
@@ -155,6 +157,11 @@ internal sealed partial class AndroidSliceShell
 
     private bool HandleNewWordBack()
     {
+        if (IsLevelsShown)
+        {
+            LeaveLevels();
+            return true;
+        }
         if (!IsNewWordShown)
             return false;
         if (_moreMenu is not null)
@@ -172,6 +179,7 @@ internal sealed partial class AndroidSliceShell
         _libraryToast = null;
         _newWord?.Dispose();
         _newWord = null;
+        ResetLevels();
         ResetMountain();
     }
 }

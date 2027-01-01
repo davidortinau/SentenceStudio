@@ -274,7 +274,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .TestTag(tag).Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
                 Colors = composer.ButtonColors(
                     containerColor: palette.DangerContainer,
                     contentColor: palette.OnDanger,

@@ -187,7 +187,7 @@ internal sealed partial class AndroidSliceShell
                     .TestTag(NativeVideoWatchingAccess.OpenInYouTube)
                     .Semantics(semantics => semantics.ContentDescription(
                         NativeVideoWatchingText.Spoken(label))),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             open.Add(new Text(label));
             row.Add(open);

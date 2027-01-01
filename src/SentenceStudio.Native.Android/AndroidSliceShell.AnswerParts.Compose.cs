@@ -38,7 +38,7 @@ internal sealed partial class AndroidSliceShell
         var ems = right.Any(cell => cell.Text.Length > 1) ? Math.Max(LineEms(right), LineEms(compared?.Wrote ?? [])) : 0;
         var stacked = ActivityStacks;
         var bare = stacked && line is not null && room.Height < ShortActivity * scale;
-        var labelWidth = stacked ? 0 : (int)(84 * Math.Max(1, scale));
+        var labelWidth = stacked ? 0 : (int)(100 * Math.Max(1, scale));
         var width = room.Width - labelWidth - (stacked ? 0 : 12);
         // Two rows and the line under them stay in view over the keyboard, down to the smallest square; so do
         // the three rows it becomes.
@@ -47,17 +47,26 @@ internal sealed partial class AndroidSliceShell
         var lines = new List<ComposableNode>();
         if (compared is not null)
             lines.Add(Labelled("wrote", "DailyReview_YouWrote", SquaresOrLine(id + ".wrote", compared.Wrote, squares, wanted, width, SquareTone.Wrong,
-                DailyReviewWords.Format("DailyReview_YouWroteSpoken", input), palette, ems)));
+                DailyReviewWords.Format("DailyReview_YouWroteSpoken", input), palette, ems), isRight: false));
         lines.Add(Labelled("correct", "DailyReview_CorrectAnswer", SquaresOrLine(id + ".correct", right, squares, wanted, width, SquareTone.Right,
-            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette, ems)));
+            DailyReviewWords.Format("DailyReview_CorrectAnswerSpoken", correct), palette, ems), isRight: true));
         lines.Add(Labelled("again", "DailyReview_WriteIt", line is not null ? line(Math.Max(32, wanted * 0.6), width)
             : SquaresOrLine(id, [.. right.Where(cell => cell.Text.Length > 0).Select(cell => cell with { Differs = true })], squares, wanted, width,
                 SquareTone.Right, DailyReviewWords["DailyReview_Correct"], palette, ems)));
         return lines;
 
-        ComposableNode Labelled(string name, string key, ComposableNode row)
+        ComposableNode Labelled(string name, string key, ComposableNode row, bool? isRight = null)
         {
-            var label = ActivitySmall($"{id}.{name}.label", DailyReviewWords[key], palette);
+            ComposableNode label = ActivitySmall($"{id}.{name}.label", DailyReviewWords[key], palette);
+            if (isRight is { } sign)
+                label = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
+                {
+                    label,
+                    new Icon(sign ? Icons.Default.Check : Icons.Default.Close, null)
+                    {
+                        Modifier = Modifier.Size(16).TestTag($"{id}.{name}.mark"), Tint = sign ? palette.Success : palette.Wrong,
+                    },
+                };
             // Large text over the keyboard: the rows and the line need the room of their labels.
             if (bare)
                 return row;
@@ -137,7 +146,7 @@ internal sealed partial class AndroidSliceShell
         var icon = isRight switch
         {
             true => MarkIcon(id + ".mark", true, palette.Success, 22),
-            false => MarkIcon(id + ".mark", false, palette.Danger, 22),
+            false => MarkIcon(id + ".mark", false, palette.Wrong, 22),
             null => new Icon(Icons.Default.Info, null)
             {
                 Modifier = Modifier.Size(22).TestTag(id + ".mark"), Tint = palette.SecondaryText,
@@ -226,7 +235,7 @@ internal sealed partial class AndroidSliceShell
         {
             if (two)
                 row.Add(ActivitySized(id + ".mark.text", mark, ActivityLabelSize, palette.Text, FontWeight.SemiBold));
-            row.Add(MarkIcon(id + ".mark", isRight, isRight ? palette.Success : palette.Danger, 24));
+            row.Add(MarkIcon(id + ".mark", isRight, isRight ? palette.Success : palette.Wrong, 24));
         }
         var spoken = JoinSaid(", ", asksWord ? word : meaning, answered ? asksWord ? meaning : word : null, mark);
         return ActivityChoice(id, row, spoken, choose, palette,
@@ -243,10 +252,10 @@ internal sealed partial class AndroidSliceShell
         string spoken, string? outcome, bool enabled, bool two, double height, Action choose, AndroidVisualPalette palette) => new Composed(composer =>
         {
             var mark = right ? DailyReviewWords["DailyReview_CorrectAnswer"] : wrong ? DailyReviewWords["DailyReview_YourChoice"] : null;
-            var line = right ? palette.Success : wrong ? palette.Danger : palette.PrimaryText;
+            var line = right ? palette.Success : wrong ? palette.Wrong : palette.PrimaryText;
             var place = Modifier.FillMaxWidth().HeightIn(min: (float)height).TestTag(id);
             if (mark is not null)
-                place = place.DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 3, dashed: wrong, corner: 8));
+                place = place.DrawBehind(SquareBox(MarkFill(wrong ? SquareTone.Wrong : SquareTone.Right, line, palette), line, 3, dashed: wrong, corner: 8));
             else if (chosen && !answered && !hidden)
                 place = place.Border(2, line, 8);
             var button = new ComposeButton(choose, enabled: enabled)

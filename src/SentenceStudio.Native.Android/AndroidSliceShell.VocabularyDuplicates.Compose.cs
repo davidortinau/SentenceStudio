@@ -126,7 +126,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .TestTag("native.vocabulary.edit.duplicates")
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         find.Add(new Text(label));
         var heading = Heading(Localize("VocabWordEdit_VocabularyTerms"), palette, 20,

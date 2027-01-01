@@ -33,6 +33,24 @@ internal static class AndroidStartRules
         _ => false,
     };
 
+    /// <summary>
+    /// Where the two halves meet on a foldable that is open, flat too: at its hinge, when that runs down the window. Null where there
+    /// is none, or a half would be too narrow.
+    /// </summary>
+    internal static NativeFoldSplit? Halves(NativeWindowPosture window, double contentStartDp, double contentLengthDp) =>
+        window is { Fold: NativeFoldState.Flat, Hinge: NativeHingeOrientation.Vertical }
+            ? NativeAdaptiveLayout.HalfSplit(window with { Fold = NativeFoldState.HalfOpen }, contentStartDp, contentLengthDp) : null;
+
+    /// <summary>
+    /// A large text's size at a text scale. It grows by a third at most, and its longest word has the width: an ExtraBold letter takes
+    /// about 0.6 of its size, and a Korean one all of it.
+    /// </summary>
+    internal static double LargeSize(string value, double size, double scale, double width)
+    {
+        var widest = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => word.Sum(letter => letter >= '\u1100' ? 1.0 : 0.6)).DefaultIfEmpty(1).Max();
+        return Math.Min(size * Math.Clamp(scale, 0.9, 1.35), width / widest);
+    }
+
     /// <summary>The launch look ends for it; until then it covers what mostly needs nobody.</summary>
     internal static bool NeedsSomebody(StartState state) => state.Problem != StartProblem.None
         || state.Step is not (StartStep.Loading or StartStep.Checking or StartStep.Saving or StartStep.Done);

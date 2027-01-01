@@ -13,6 +13,8 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(SentenceStudioVersion)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- A font that is not compressed is read from the package as needed, not whole into memory. -->
+    <AndroidStoreUncompressedFileExtensions>.ttf</AndroidStoreUncompressedFileExtensions>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <DefaultItemExcludes>$(DefaultItemExcludes);AilohaBinding/**</DefaultItemExcludes>
     <AndroidManifest>Properties/AndroidManifest.$(Configuration).xml</AndroidManifest>
@@ -52,6 +54,11 @@
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/InstrumentSans-Medium.ttf" LogicalName="font/instrument_sans_medium.ttf" />
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/InstrumentSans-SemiBold.ttf" LogicalName="font/instrument_sans_semibold.ttf" />
     <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/InstrumentSans-Bold.ttf" LogicalName="font/instrument_sans_bold.ttf" />
+    <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/NotoSansKR-Regular.ttf" LogicalName="font/noto_sans_kr_regular.ttf" />
+    <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/NotoSansKR-Medium.ttf" LogicalName="font/noto_sans_kr_medium.ttf" />
+    <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/NotoSansKR-SemiBold.ttf" LogicalName="font/noto_sans_kr_semibold.ttf" />
+    <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/NotoSansKR-Bold.ttf" LogicalName="font/noto_sans_kr_bold.ttf" />
+    <AndroidResource Include="../SentenceStudio.Native.iOS/Resources/Fonts/NotoSansKR-ExtraBold.ttf" LogicalName="font/noto_sans_kr_extrabold.ttf" />
     <AndroidResource Remove="Resources/xml/native_network_security_config.xml"
                      Condition="'$(Configuration)' == 'Release'" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
