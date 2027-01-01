@@ -258,6 +258,24 @@ public sealed class MountainOverTimeTests
     }
 
     [Fact]
+    public async Task WhoeverSignsOutWhileThePastIsRead_HasNothingMoreRead()
+    {
+        var past = new Past(300);
+        await using var fixture = await FixtureAsync(past);
+        var board = fixture.Services.GetRequiredService<MountainBoard>();
+        await fixture.Renderer.Dispatcher.InvokeAsync(board.RefreshAsync);
+        past.Waits = new();
+        var reading = board.ReadTimelineAsync(TimeZoneInfo.Utc, DateTime.UtcNow);
+        fixture.Preferences.ActiveId = string.Empty;
+        past.Waits.SetResult();
+
+        await reading.WaitAsync(TimeSpan.FromSeconds(10));
+        past.HistoryReads.Should().Be(1);
+        board.IsTimelineRead.Should().BeFalse();
+        board.TimelineFailed.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AFillThatEndsAfterTheSetWasChanged_KeepsItsOwnWords_AndNotTheNewOnes()
     {
         var (fixture, id, mountain, browser) = await StudyAsync(Words(12, 3, 7), Wide);
@@ -380,6 +398,7 @@ public sealed class MountainOverTimeTests
     private sealed class Past(int days) : IMountainWordStore, IMountainHistoryStore
     {
         public bool Failing { get; set; }
+        public int HistoryReads { get; private set; }
         public TaskCompletionSource? Waits { get; set; }
         public void Add(string id) => _words.Add(new(id, "말", "word", null, false, DateTime.UtcNow, null, 0));
 
@@ -391,6 +410,7 @@ public sealed class MountainOverTimeTests
 
         public async Task<MountainHistory> GetMountainHistoryAsync(string userProfileId, CancellationToken cancellationToken = default)
         {
+            HistoryReads++;
             var words = _words.ToList();
             await Task.Yield();
             if (Waits is not null)

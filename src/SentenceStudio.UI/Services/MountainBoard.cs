@@ -198,11 +198,14 @@ public sealed class MountainBoard(
             {
                 // Once more when other words came meanwhile.
                 (owner, words) = (_of.Owner, _words);
-                if (words is null)
+                // Words of somebody who has signed out stay here until the next read: nothing more is read for them.
+                if (words is null || Owner != owner)
                     return;
                 history = await histories.GetMountainHistoryAsync(owner);
+                if (Owner != owner)
+                    return;
             }
-            while (Owner != owner || !ReferenceEquals(words, _words));
+            while (!ReferenceEquals(words, _words));
             _timeline = MountainTimeline.From(history, zone, nowUtc);
             TimelineFrom = history.Words.Min(past => past.MetAt) is { } first
                 ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
