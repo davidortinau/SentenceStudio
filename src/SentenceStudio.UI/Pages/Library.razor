@@ -18,6 +18,10 @@
 
 <div class="library" data-testid="library">
 <div class="library-columns">
+    @if (Board.BySource is { } counted)
+    {
+        <TabIntro Tab="SentenceStudio.Services.Starting.IntroducedTab.Library" Words="counted" Class="library-intro" />
+    }
     <div class="library-side">
         <a class="library-mountain-card" id="library-mountain" href="@ReturnTo.Mountain" data-testid="library-mountain-card">
             <MountainPicture Mountain="Board.BySource" Class="mountain-small" aria-hidden="true" />
@@ -107,6 +111,8 @@
         if (!firstRender)
             return;
         await ReadAsync();
+        if (!disposed && Board.BySource is not null)
+            Board.SeeIntroduction();
         StateHasChanged();
     }
 

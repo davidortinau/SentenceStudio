@@ -4922,11 +4922,21 @@ body:has(.sam-fab) .shared-ingest-toast {
     .library-columns {
         display: grid;
         grid-template-columns: min(20rem * max(1, var(--ss-font-scale, 1)), 45%) minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
         align-items: start;
-        gap: 1.5rem;
+        column-gap: 1.5rem;
+    }
+
+    .library-side {
+        grid-area: 1 / 1 / span 2;
+    }
+
+    .library-intro {
+        grid-area: 1 / 2;
     }
 
     .library-main {
+        grid-area: 2 / 2;
         display: block !important;
     }
 

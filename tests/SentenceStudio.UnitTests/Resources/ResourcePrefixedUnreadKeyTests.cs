@@ -143,6 +143,7 @@ public class ResourcePrefixedUnreadKeyTests
         foreach (var counted in new[]
                  {
                      "Sentence_WereRight", "Writing_YouWrote", "Translation_StartTitle", "Translation_NewSentences", "Translation_SameAgain", "Translation_ToLearnFrom", "Scene_DescribedIn",
+                     "Study_WordsInReview", "Study_NewWords", "Study_NewAndReviewWords",
                      "WordAssoc_Check", "WordAssoc_Points", "WordAssoc_BestEver", "WordAssoc_BestWeekPoints", "WordAssoc_Sentences", "WordAssoc_MoreWords",
                  })
             yield return counted + "One";

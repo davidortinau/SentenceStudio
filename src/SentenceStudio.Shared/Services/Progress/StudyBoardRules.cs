@@ -292,6 +292,28 @@ public static class StudyBoardRules
     }
 
     /// <summary>
+    /// The Guided card's line on today's words, new and to review as the header's pill counts them; null for none.
+    /// </summary>
+    /// <param name="text">The client's own lookup of a text key.</param>
+    /// <param name="newWords">The plan's insight, which a stored plan keeps.</param>
+    /// <param name="reviewWords">As <paramref name="newWords"/>.</param>
+    /// <param name="due">The review step's own count, for a plan without an insight. A stored plan has lost it.</param>
+    public static string? GuidedWords(Func<string, string> text, int? newWords, int? reviewWords, int? due)
+    {
+        var (fresh, review) = (newWords ?? 0, reviewWords ?? 0);
+        if (fresh <= 0 && review <= 0)
+            review = due ?? 0;
+        var counted = new DailyReviewText(text);
+        return (fresh, review) switch
+        {
+            ( > 0, > 0) => counted.Count("Study_NewAndReviewWords", fresh, review),
+            ( > 0, _) => counted.Count("Study_NewWords", fresh),
+            (_, > 0) => counted.Count("Study_WordsInReview", review),
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// The plan's explanation, or null when it carries no rationale, story, focus area or
     /// resource reason, so a client shows its button only when there is something to say.
     /// </summary>
