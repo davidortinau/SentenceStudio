@@ -47,7 +47,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             return;
         foreach (var rival in KoreanLookAlikes.Rivals)
             if (!owned.Contains(rival) && Read(rival, VocabularyPartOfSpeech.Verb, null) is { } read)
-                AddForms(null, read.Word, read.Kind, [], isLemma: false, isLearners: false);
+                AddForms(null, read, KoreanPredicateKind.Verb, [], isLemma: false, isLearners: false);
     }
 
     protected override bool IsEmpty => _isEmpty;
@@ -68,8 +68,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         var meant = before.Length > 0 || KoreanLookAlikes.HasOneMeaning(last, word.Meaning) ? word : null;
         if (IsPredicate(last, before.Length > 0, word) is { } kind)
         {
-            var (read, _) = Read(last, word.PartOfSpeech, word.Meaning) ?? (null, default);
-            if (read is not null)
+            if (Read(last, word.PartOfSpeech, word.Meaning) is { } read)
                 AddForms(meant, read, kind, before, isLemma, isLearners: true);
             else
                 // The class of the stem is not known, so only the spelling every class keeps is safe.
@@ -98,14 +97,9 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         return isPhrase || !KoreanLookAlikes.NounsInDa.Contains(last) ? KoreanPredicateKind.Unknown : null;
     }
 
-    private static (KoreanPredicate Word, KoreanPredicateKind Kind)? Read(
-        string dictionary, VocabularyPartOfSpeech? partOfSpeech, string? meaning)
-    {
-        var kind = partOfSpeech == VocabularyPartOfSpeech.Adjective ? KoreanPredicateKind.Adjective : KoreanPredicateKind.Verb;
-        return KoreanFormRules.Read(dictionary, null,
-            kind == KoreanPredicateKind.Adjective ? VocabularyPartOfSpeechTokens.Adjective : VocabularyPartOfSpeechTokens.Verb, meaning)
-            is { } read ? (read, kind) : null;
-    }
+    private static KoreanPredicate? Read(string dictionary, VocabularyPartOfSpeech? partOfSpeech, string? meaning) =>
+        KoreanFormRules.Read(dictionary, null, partOfSpeech == VocabularyPartOfSpeech.Adjective
+            ? VocabularyPartOfSpeechTokens.Adjective : VocabularyPartOfSpeechTokens.Verb, meaning);
 
     private void AddForms(WordToFind? word, KoreanPredicate read, KoreanPredicateKind kind, string[] before, bool isLemma,
         bool isLearners)
