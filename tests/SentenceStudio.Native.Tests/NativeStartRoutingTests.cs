@@ -127,6 +127,90 @@ public sealed class NativeStartRoutingTests
         Assert.Equal(1, db.LearningResources.Count());
     }
 
+    private static async Task UsedElsewhereAsync(NativeSliceFixture fixture, string what)
+    {
+        using var scope = fixture.Scope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (what == "a word")
+            db.VocabularyWords.Add(new() { Id = "elsewhere", UserProfileId = A, TargetLanguageTerm = "친구", NativeLanguageTerm = "friend", Language = "Korean" });
+        else if (what == "a skill")
+            db.SkillProfiles.Add(new() { Id = "elsewhere", UserProfileId = A, Title = "Talking", Language = "Korean" });
+        else
+            db.DiaryEntries.Add(new() { Id = "elsewhere", UserProfileId = A, Content = "Day one", Language = "Korean" });
+        await db.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData("a word", false)]
+    [InlineData("a skill", false)]
+    [InlineData("a diary entry", false)]
+    // The start on this device had begun to set the account up.
+    [InlineData("a word", true)]
+    [InlineData("a diary entry", true)]
+    public async Task An_account_used_since_goes_to_Study_though_its_profile_is_still_what_was_answered_here(string what, bool withStart)
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true, knowsTheStart: true);
+        await NewAsync(fixture);
+        var auth = fixture.Auth;
+        await auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        Assert.Equal(NativeOnboardingOutcome.Success, (await auth.SaveOnboardingProfileAsync(Mine)).Outcome);
+        if (withStart)
+            fixture.Preferences.Set(SentenceStudio.Services.Starting.StartDraft.StorageKey, (SentenceStudio.Services.Starting.StartDraft
+                .New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, SettingUp = true }).ToStored());
+        await UsedElsewhereAsync(fixture, what);
+        fixture.Restart();
+        Assert.Equal(NativeDestination.Dashboard, (await fixture.Auth.RestoreAsync()).Destination);
+    }
+
+    [Theory]
+    [InlineData("a word")]
+    [InlineData("a skill")]
+    [InlineData("a diary entry")]
+    public async Task An_account_used_while_the_onboarding_is_open_gets_no_starter_words_and_keeps_its_profile(string what)
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true, knowsTheStart: true);
+        await NewAsync(fixture);
+        var auth = fixture.Auth;
+        await auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        await auth.SaveOnboardingProfileAsync(Mine);
+        await UsedElsewhereAsync(fixture, what);
+        await auth.SaveOnboardingProfileAsync(Mine with { TargetLanguage = "Spanish" });
+        Assert.Equal(NativeOnboardingOutcome.Success, (await auth.FinishOnboardingAsync(createStarter: true)).Outcome);
+        using var check = fixture.Scope();
+        var db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal("Korean", db.UserProfiles.Single(row => row.Id == A).TargetLanguage);
+        Assert.Equal(0, db.LearningResources.Count(row => !row.IsSmartResource));
+        Assert.Equal(what == "a skill" ? 1 : 0, db.SkillProfiles.Count());
+    }
+
+    [Fact]
+    public async Task Closed_after_its_starter_words_the_onboarding_goes_on_and_makes_them_once()
+    {
+        using var fixture = new NativeSliceFixture(resourceAiEnabled: true, knowsTheStart: true);
+        await NewAsync(fixture);
+        var auth = fixture.Auth;
+        await auth.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
+        await auth.SaveOnboardingProfileAsync(Mine);
+        Assert.Equal(3, (await auth.FinishOnboardingAsync(createStarter: true)).ContentStepsDone);
+        // As it was before the skill and the end.
+        using (var scope = fixture.Scope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.SkillProfiles.RemoveRange(db.SkillProfiles);
+            await db.SaveChangesAsync();
+        }
+        fixture.Preferences.Set("onboarding_pending:" + A, true);
+        fixture.Preferences.Set("onboarding_starter:" + A, true);
+        fixture.Preferences.Set("onboarding_sent:" + A, NativeAuthPresenter.OnboardingAnswer("Here", "English", "Korean", 15, "A2"));
+        fixture.Restart();
+        auth = fixture.Auth;
+        Assert.Equal(NativeDestination.Onboarding, (await auth.RestoreAsync()).Destination);
+        Assert.Equal(3, (await auth.FinishOnboardingAsync(createStarter: true)).ContentStepsDone);
+        using var check = fixture.Scope();
+        var after = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal((1, 1), (after.LearningResources.Count(row => !row.IsSmartResource), after.SkillProfiles.Count()));
+    }
+
     [Fact]
     public async Task A_lost_answer_is_the_learners_own_save_and_the_later_answers_and_starter_words_count()
     {

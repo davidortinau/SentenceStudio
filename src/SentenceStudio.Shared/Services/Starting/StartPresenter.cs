@@ -296,11 +296,11 @@ public sealed class StartPresenter(
                     Show(StartStep.Done);
                 return;
             }
-            if (!isNew && account.LacksLanguage && !(anothers && tapped))
+            if (!isNew && account.LacksLanguage && !(tapped && (anothers || IsConflicting(account))))
             {
                 if (anothers)
                     await RemoveDraftAsync(cancellationToken);
-                if (!Draft.LanguagesChosen)
+                if (!Draft.LanguagesChosen || IsConflicting(account))
                 {
                     AskLanguage(account);
                     return;
@@ -313,7 +313,7 @@ public sealed class StartPresenter(
                 _asks = (true, true);
             }
             if (account.DraftSaved)
-                await EndAsync(cancellationToken);
+                await EndAsync(cancellationToken, account);
             else if (tapped && (anothers || !isNew && !Draft.Agreed))
                 Show(StartStep.Question);
             else if (tapped || isNew && !anothers)
@@ -349,6 +349,15 @@ public sealed class StartPresenter(
         Show(StartStep.Open);
     }
 
+    /// <summary>
+    /// The draft's language for the side the account lacks is the account's other one. Nobody chose another yet, so it is
+    /// asked for; words that were tapped are saved first.
+    /// </summary>
+    private bool IsConflicting(StartAccount account) =>
+        account.LacksLanguage && WithMissing(account) is var both
+        && (string.IsNullOrWhiteSpace(account.TargetLanguage) && both.TargetLanguage != Draft.Learning
+            || string.IsNullOrWhiteSpace(account.NativeLanguage) && both.NativeLanguage != Draft.ExplainIn);
+
     /// <summary>The account's own languages, and the draft's where it has none; never one language twice.</summary>
     private StartLanguages WithMissing(StartAccount account)
     {
@@ -361,17 +370,21 @@ public sealed class StartPresenter(
 
     /// <summary>The account only looks set up because this draft has begun to do it.</summary>
     private bool IsSettingUp(StartAccount account) =>
-        Draft.SettingUp && !Draft.IsAnothers(AccountKey) && account is { Words: 0, Finished: false };
+        Draft.SettingUp && !Draft.IsAnothers(AccountKey) && account.CanBeBeingSetUp;
 
     /// <summary>The words to tap in the languages an account has.</summary>
     private StartWordList? ListOf(StartAccount account) =>
         LearnerProfileOptions.NormalizeLanguage(account.TargetLanguage) is { } learning
         && LearnerProfileOptions.NormalizeLanguage(account.NativeLanguage) is { } explainIn ? _words(learning, explainIn) : null;
 
-    private async Task EndAsync(CancellationToken cancellationToken)
+    /// <param name="account">When given, one that still lacks a language is asked for it first.</param>
+    private async Task EndAsync(CancellationToken cancellationToken, StartAccount? account = null)
     {
         await RemoveDraftAsync(cancellationToken);
-        Show(StartStep.Done);
+        if (account is { LacksLanguage: true })
+            AskLanguage(account);
+        else
+            Show(StartStep.Done);
     }
 
     /// <summary>The first screen nobody has answered, or the save.</summary>
@@ -431,7 +444,7 @@ public sealed class StartPresenter(
                 }
                 await store.SaveAsync(Saving(account.IsUntouched, resources, finished: true, account), cancellationToken);
             }
-            await EndAsync(cancellationToken);
+            await EndAsync(cancellationToken, await LookAsync(cancellationToken));
         }, cancellationToken);
     }
 
@@ -442,7 +455,7 @@ public sealed class StartPresenter(
         return new(owner, email, Draft.Learning, !profile ? null : new StartProfile(StartDefaults.NameFor(account?.Name, email),
                 Draft.ExplainIn, Draft.Learning, StartDefaults.DisplayLanguage(Draft.ExplainIn), StartDefaults.SessionMinutes, StartDefaults.Level),
             profile ? StartContent.Skill(owner, Draft, text, DateTime.UtcNow) : null, resources, finished,
-            !profile && account?.LacksLanguage == true ? WithMissing(account) : null);
+            !profile && account?.LacksLanguage == true && !IsConflicting(account) ? WithMissing(account) : null);
     }
 
     private async Task<IReadOnlyList<Shared.Models.VocabularyWord>> WriteStarterAsync(string owner, CancellationToken cancellationToken)

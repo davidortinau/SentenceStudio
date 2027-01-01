@@ -344,6 +344,45 @@ public sealed class StartTests : IDisposable
         Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
     }
 
+    [Theory]
+    // The draft explains in the account's own language to learn, or teaches the one it has things explained in.
+    [InlineData("", "English", "Korean", "English")]
+    [InlineData("English", "", "English", "Korean")]
+    public async Task A_language_nobody_chose_is_never_saved_it_is_asked_for(string explainIn, string learning, string draftLearning, string draftExplainIn)
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2", learning);
+        await _host.ExecAsync(A, $"UPDATE \"UserProfile\" SET \"NativeLanguage\" = '{explainIn}'");
+        await _host.WordAsync(A, "mine", "friend", "English");
+        _host.Preferences.Set(StartDraft.StorageKey, (StartDraft.New(draftLearning, draftExplainIn) with { LanguagesChosen = true, WordsDone = true }).ToStored());
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Open, learning == "", explainIn == ""), (start.State.Step, start.State.AsksLearning, start.State.AsksExplainIn));
+        await (learning == "" ? start.ChooseLearningAsync("French") : start.ChooseExplainInAsync("French"));
+        await start.StartAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal([$"{(explainIn == "" ? "French" : explainIn)}|{(learning == "" ? "French" : learning)}"],
+            await _host.RowsAsync(A, "SELECT \"NativeLanguage\", \"TargetLanguage\" FROM \"UserProfile\""));
+    }
+
+    [Fact]
+    public async Task Words_agreed_to_are_kept_when_a_language_has_to_be_asked_for()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2", "English");
+        await _host.ExecAsync(A, "UPDATE \"UserProfile\" SET \"NativeLanguage\" = ''");
+        _host.Preferences.Set(StartDraft.StorageKey, (StartDraft.New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, Tapped = ["물"] }).ToStored());
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Question, start.State.Step);
+        await start.AnswerAsync(true);
+        Assert.Equal((StartStep.Open, true), (start.State.Step, start.State.AsksExplainIn));
+        Assert.Equal(["물"], await _host.TermsAsync(A));
+        // Closed here, it is asked again.
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Open, start.State.Step);
+        await start.ChooseExplainInAsync("German");
+        await start.StartAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["German|English"], await _host.RowsAsync(A, "SELECT \"NativeLanguage\", \"TargetLanguage\" FROM \"UserProfile\""));
+    }
+
     [Fact]
     public async Task After_a_reload_an_account_set_up_cannot_go_back_to_languages_that_would_not_count()
     {

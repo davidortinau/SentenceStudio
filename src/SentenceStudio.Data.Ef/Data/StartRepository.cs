@@ -34,13 +34,14 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var profile = await db.UserProfiles.AsNoTracking().FirstOrDefaultAsync(row => row.Id == owner, cancellationToken);
         var finished = SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.StartFinished);
-        var used = profile is not null && StartTraces.Edited(profile) || await db.Database
-            .SqlQueryRaw<int>(StartTraces.Sql(no: HiddenRows.Supported(db) ? "FALSE" : "0"), Owner(db, owner)).SingleAsync(cancellationToken) > 0;
+        var traces = (StartTrace)await db.Database
+            .SqlQueryRaw<int>(StartTraces.Sql(no: HiddenRows.Supported(db) ? "FALSE" : "0"), Owner(db, owner)).SingleAsync(cancellationToken);
         return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, profile?.CreatedAt,
-            await db.VocabularyWords.OwnedBy(owner).CountAsync(cancellationToken), used,
+            await db.VocabularyWords.OwnedBy(owner).CountAsync(cancellationToken),
+            traces != StartTrace.None || profile is not null && StartTraces.Edited(profile),
             await db.LearnerSettings.AnyAsync(row => row.UserProfileId == owner && row.Id == finished
                 && row.Value == LearnerSettings.Yes, cancellationToken),
-            await db.LearningResources.AnyAsync(row => row.UserProfileId == owner && draftResourceIds.Contains(row.Id), cancellationToken));
+            await db.LearningResources.AnyAsync(row => row.UserProfileId == owner && draftResourceIds.Contains(row.Id), cancellationToken), traces);
     }
 
     public async Task SaveAsync(StartSave save, CancellationToken cancellationToken = default)
@@ -92,7 +93,8 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
             return;
         var stored = await db.UserProfiles.FirstOrDefaultAsync(row => row.Id == save.Owner, cancellationToken);
         if (stored is null)
-            db.UserProfiles.Add(stored = new UserProfile { Id = save.Owner, Email = save.Email, CreatedAt = DateTime.UtcNow });
+            // The model's own languages are not the learner's.
+            db.UserProfiles.Add(stored = new UserProfile { Id = save.Owner, Email = save.Email, CreatedAt = DateTime.UtcNow, NativeLanguage = "", TargetLanguage = "" });
         if (save.Profile is not { } profile)
         {
             if (string.IsNullOrWhiteSpace(stored.NativeLanguage))
