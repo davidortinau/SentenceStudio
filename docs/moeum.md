@@ -1212,3 +1212,18 @@ An activity without anything to work with lets the learner bring it in on its em
 - New words cannot be in Daily Review on the day they are added, and Minimal Pairs still needs a pair to be made: both say so after the adding.
 
 The name is written **moeum**, in lowercase, also at the start of a sentence. `validate-code-rules.py` finds any other spelling.
+
+## The website
+
+`src/SentenceStudio.Marketing` is the canvas's "Home page", drawn at 1280 and at 390 wide. Between them each size goes in a straight line from one to
+the other (`--grow` in `site.css`). There is no Bootstrap and no script.
+
+- **The mountains** are the design's own dots, as SVG in `wwwroot/images`, one file for a wide and one for a narrow page. They do not come from `MountainLayout`.
+- **The app's picture** is the foldable from 1100 wide and the phone below. It is one image with a text: nothing in it can be used.
+- **Bricolage Grotesque** is not the apps' file. That one has a single width of letters, and "The drama counts." would be 1244 wide in place of 1112. The site's
+  `BricolageGrotesque-ExtraBold-opsz.woff2` has the optical sizes 12 to 96, as the design does. It is made with fonttools of `fonts/variable/BricolageGrotesque[opsz,wdth,wght].ttf`
+  at the commit in `font-provenance.json` (SHA-256 `413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682`): `fonttools varLib.instancer <ttf> wght=800 wdth=100`, then
+  `fonttools ttLib.woff2 compress`.
+- **Noto Sans KR** is there under two names: for Korean letters within other text, and for lines that are Korean, which take their height from it.
+  Japanese and Chinese are drawn by the system's fonts.
+- **Favicon:** `favicon.svg` of `scripts/draw-icons.py`, and `favicon.ico` of the web app's `favicon.png`.
