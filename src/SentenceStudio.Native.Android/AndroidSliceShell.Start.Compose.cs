@@ -73,12 +73,11 @@ internal sealed partial class AndroidSliceShell
                 pane.Add(new Box { Modifier.Weight(1f) });
                 // The keyboard, a low window or long text leaves it no room.
                 var wide = Math.Min(Math.Min(room.MaxWidth.Value - 2 * StartPadding, 420),
-                    (room.MaxHeight.Value - 230 * Math.Max(1, WindowFontScale)) * AndroidStartMountain.Width / AndroidStartMountain.Height);
-                if (mountain is not null && wide >= 140)
-                {
+                    (room.MaxHeight.Value - 280 * Math.Max(1, WindowFontScale)) * AndroidStartMountain.Width / AndroidStartMountain.Height);
+                if (mountain is not null && wide >= 120)
                     pane.Add(new Box { Modifier.FillMaxWidth(), StartMountainAt(mountain, state, wide, palette, Modifier.Align(Alignment.Center)) });
+                if (mountain is not null)
                     pane.Add(StartCount(state, palette));
-                }
                 return pane;
             }) { Modifier = Modifier.FillMaxSize() },
             StartAsksPane(StartBack(state, palette), asks, buttons,
