@@ -132,8 +132,8 @@ public sealed class DeviceStoreParityTests : IDisposable
         foreach (var owner in new[] { A, B })
             Assert.Equal(await _fixture.EfProgress.GetVocabSummaryCountsAsync(owner),
                 await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(owner));
-        // Orphan progress (w5, no link) and other-language progress (w4) do not count.
-        Assert.Equal(7, (await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(A)).Known
+        // A word in no resource (w5) is met too; other-language progress (w4) does not count.
+        Assert.Equal(8, (await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(A)).Known
             + (await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(A)).Learning
             + (await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(A)).Review
             + (await _fixture.DeviceProgress.GetVocabSummaryCountsAsync(A)).New);

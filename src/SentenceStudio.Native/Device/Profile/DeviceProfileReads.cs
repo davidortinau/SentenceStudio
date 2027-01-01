@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Plans;
+using SentenceStudio.Native.Device.Stores;
 using SentenceStudio.Native.Features.ActivityLog;
 using SentenceStudio.Services.Plans;
 
@@ -27,9 +28,11 @@ internal sealed class DeviceProfileReads(DeviceDatabases databases, IUserScopePr
         }
         var database = await databases.ForOwnerAsync(owner, cancellationToken).ConfigureAwait(false);
         await using var connection = await database.OpenAsync(cancellationToken).ConfigureAwait(false);
+        var key = DeviceStoreAccess.LanguageKey(
+            await DeviceStoreAccess.TargetLanguageAsync(connection, owner, cancellationToken).ConfigureAwait(false));
         var words = await connection.CountAsync(
-            "SELECT COUNT(*) FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner",
-            cancellationToken, ("@owner", owner)).ConfigureAwait(false);
+            $"""SELECT COUNT(*) FROM "VocabularyWord" w WHERE {DeviceStoreAccess.MetWord("w")}""",
+            cancellationToken, ("@owner", owner), ("@key", key)).ConfigureAwait(false);
         var skills = await connection.CountAsync(
             "SELECT COUNT(*) FROM \"SkillProfile\" WHERE \"UserProfileId\" = @owner AND \"IsArchived\" = 0",
             cancellationToken, ("@owner", owner)).ConfigureAwait(false);

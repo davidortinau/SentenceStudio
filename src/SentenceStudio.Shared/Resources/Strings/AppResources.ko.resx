@@ -9350,4 +9350,22 @@
     <value>저장하지 못했습니다. 선택한 리소스가 더 이상 없습니다. 선택을 해제하고 다시 저장하세요.</value>
     <comment>Word form: a new word was not saved because a chosen resource was deleted meanwhile</comment>
   </data>
+  <data name="Study_Met" xml:space="preserve">
+    <value>만난 단어 {0}개</value>
+  </data>
+  <data name="Study_Known" xml:space="preserve">
+    <value>아는 단어 {0}개</value>
+  </data>
+  <data name="Study_Accuracy" xml:space="preserve">
+    <value>7일 정확도 {0}%</value>
+  </data>
+  <data name="Study_SummarySpoken" xml:space="preserve">
+    <value>만난 단어 {0}개, 아는 단어 {1}개</value>
+  </data>
+  <data name="Study_SummarySpokenOne" xml:space="preserve">
+    <value>만난 단어 {0}개, 아는 단어 {1}개</value>
+  </data>
+  <data name="Library_AddWord" xml:space="preserve">
+    <value>단어 추가</value>
+  </data>
 </root>

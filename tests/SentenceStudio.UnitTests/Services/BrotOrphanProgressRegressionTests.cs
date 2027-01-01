@@ -122,6 +122,14 @@ public class BrotOrphanProgressRegressionTests : IDisposable
         db.SaveChanges();
     }
 
+    private void StudiesKorean()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.UserProfiles.Add(new UserProfile { Id = Captain, TargetLanguage = "Korean" });
+        db.SaveChanges();
+    }
+
     /// <summary>Seed a word with NO mapping to any of the user's resources (orphan scenario).</summary>
     private void SeedOrphanWord(string wordId, string language = "German")
     {
@@ -365,7 +373,7 @@ public class BrotOrphanProgressRegressionTests : IDisposable
     }
 
     // ──────────────────────────────────────────────────────────────────
-    // GetVocabSummaryCountsAsync reachability filter (Brot dashboard counters)
+    // GetVocabSummaryCountsAsync: only the learner's words in their language (Brot dashboard counters)
     // ──────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -373,6 +381,7 @@ public class BrotOrphanProgressRegressionTests : IDisposable
     {
         // Captain has 1 reachable Korean word with progress, plus 1 orphan German progress
         // row left over from a deleted resource. The orphan must NOT inflate any counter.
+        StudiesKorean();
         SeedReachableWord(Captain, "korean-word-1", "korean-resource-1", language: "Korean");
         SeedOrphanWord("brot-word", language: "German");
         SeedProgress(Captain, "korean-word-1");
@@ -387,9 +396,25 @@ public class BrotOrphanProgressRegressionTests : IDisposable
         learning.Should().Be(0);
         familiar.Should().Be(0);
         known.Should().Be(0);
-        // totalVocabWords counts mapped distinct words for Captain = 1 (Korean only).
-        // wordsWithProgress (after reachability filter) = 1 → wordsNeverSeen = 0.
+        // Met words of Captain = 1 (Korean only), and its one progress row → wordsNeverSeen = 0.
         newCount.Should().Be(0, "wordsNeverSeen math must not be inflated by orphans");
+    }
+
+    [Fact]
+    public async Task AWordOfTheLearnersLanguageInNoResource_IsCountedAsMet_ButIsNeverDue()
+    {
+        StudiesKorean();
+        SeedReachableWord(Captain, "korean-word-1", "korean-resource-1", language: "Korean");
+        SeedOrphanWord("korean-alone", language: "Korean");
+        SeedProgress(Captain, "korean-word-1");
+        SeedProgress(Captain, "korean-alone");
+
+        var (newCount, learning, _, review, known) = await _progressRepo.GetVocabSummaryCountsAsync(Captain);
+
+        (newCount + learning + review + known).Should().Be(2, "met is every word the learner has in the language");
+        (await _progressRepo.GetVocabularyCountsAsync(Captain)).AllOwned.Should().Be(2);
+        (await _progressRepo.GetDueVocabularyAsync(DateTime.UtcNow, Captain))
+            .Select(p => p.VocabularyWordId).Should().Equal("korean-word-1");
     }
 
     [Fact]

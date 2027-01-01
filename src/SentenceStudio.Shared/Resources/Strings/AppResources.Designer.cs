@@ -10795,6 +10795,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add Word.
+        /// </summary>
+        internal static string Library_AddWord {
+            get {
+                return ResourceManager.GetString("Library_AddWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Choose an item to see it here.
         /// </summary>
         internal static string Library_ChooseItem {
@@ -18589,6 +18598,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0}% accuracy over 7 days.
+        /// </summary>
+        internal static string Study_Accuracy {
+            get {
+                return ResourceManager.GetString("Study_Accuracy", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Add a language.
         /// </summary>
         internal static string Study_AddLanguage {
@@ -18751,6 +18769,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to {0} known.
+        /// </summary>
+        internal static string Study_Known {
+            get {
+                return ResourceManager.GetString("Study_Known", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
         /// </summary>
         internal static string Study_KnownSummary {
@@ -18783,6 +18810,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_LaunchUnavailable {
             get {
                 return ResourceManager.GetString("Study_LaunchUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} met.
+        /// </summary>
+        internal static string Study_Met {
+            get {
+                return ResourceManager.GetString("Study_Met", resourceCulture);
             }
         }
 
@@ -18954,6 +18990,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_StudyThisNotOffered {
             get {
                 return ResourceManager.GetString("Study_StudyThisNotOffered", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words met, {1} known.
+        /// </summary>
+        internal static string Study_SummarySpoken {
+            get {
+                return ResourceManager.GetString("Study_SummarySpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} word met, {1} known.
+        /// </summary>
+        internal static string Study_SummarySpokenOne {
+            get {
+                return ResourceManager.GetString("Study_SummarySpokenOne", resourceCulture);
             }
         }
 

@@ -9777,4 +9777,28 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Nothing was saved: a resource you chose no longer exists. Clear it and save again.</value>
     <comment>Word form: a new word was not saved because a chosen resource was deleted meanwhile</comment>
   </data>
+  <data name="Study_Met" xml:space="preserve">
+    <value>{0} met</value>
+    <comment>Study header, beside an open ring: how many words the learner has met. {0} is a number</comment>
+  </data>
+  <data name="Study_Known" xml:space="preserve">
+    <value>{0} known</value>
+    <comment>Study header, beside a filled dot: how many words the learner knows. {0} is a number</comment>
+  </data>
+  <data name="Study_Accuracy" xml:space="preserve">
+    <value>{0}% accuracy over 7 days</value>
+    <comment>Study header, under the word counts</comment>
+  </data>
+  <data name="Study_SummarySpoken" xml:space="preserve">
+    <value>{0} words met, {1} known</value>
+    <comment>Study header, as a screen reader says it</comment>
+  </data>
+  <data name="Study_SummarySpokenOne" xml:space="preserve">
+    <value>{0} word met, {1} known</value>
+    <comment>Study header, as a screen reader says it, for one word</comment>
+  </data>
+  <data name="Library_AddWord" xml:space="preserve">
+    <value>Add Word</value>
+    <comment>Library, Quick add: opens the form for a new word</comment>
+  </data>
 </root>

@@ -83,4 +83,12 @@ internal sealed class DeviceStoreAccess(
                             AND lr."UserProfileId" = {word}."UserProfileId"
                             AND lower(trim(lr."Language")) = @key)))
         """;
+
+    /// <summary>
+    /// SQL for a word the learner has met, aliased <paramref name="word"/> (<c>@owner</c> and
+    /// <c>@key</c> bound): their own word in the language, in a resource or not. The same rule as
+    /// <c>VocabularyWordOwnership.MetBy</c> on the server.
+    /// </summary>
+    public static string MetWord(string word) =>
+        $"{word}.\"UserProfileId\" = @owner AND {WordInLanguage(word)}";
 }

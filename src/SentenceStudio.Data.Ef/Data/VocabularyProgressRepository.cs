@@ -283,32 +283,14 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         }
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        // Only words in the learner's target language count (TargetLanguageScope).
-        var words = db.VocabularyWords.InLanguage(await TargetLanguageQueries.ForOwnerAsync(db, userId));
-
-        // Count the learner's own words (the one ownership rule) that their resources link.
-        var totalVocabWords = await db.Set<ResourceVocabularyMapping>()
-            .Where(rvm => db.Set<LearningResource>()
-                .Where(lr => lr.UserProfileId == userId)
-                .Select(lr => lr.Id)
-                .Contains(rvm.ResourceId)
-                && words.Any(w => w.Id == rvm.VocabularyWordId && w.UserProfileId == userId))
-            .Select(rvm => rvm.VocabularyWordId)
-            .Distinct()
-            .CountAsync();
-
-        // PHASE 2: Load progress records for words that have been practiced
-        // Apply reachability filter: only count progress for words still mapped to one of
-        // this user's resources. Without this, orphan VocabularyProgress rows (e.g. left
-        // over from a deleted resource) inflate Learning/Review/Known counts and skew
-        // wordsNeverSeen math. See the Brot incident.
+        // The words the learner has met: each is in exactly one of the counts, so their sum is how
+        // many there are. Progress of a word that is not theirs, or is in another language (the
+        // Brot incident), counts nowhere; what is due for practice asks for a resource too
+        // (GetDueVocabularyAsync).
+        var words = db.VocabularyWords.MetBy(userId, await TargetLanguageQueries.ForOwnerAsync(db, userId));
+        var met = await words.CountAsync();
         var allProgress = await db.VocabularyProgresses
-            .Where(vp => vp.UserId == userId
-                && words.Any(w => w.Id == vp.VocabularyWordId && w.UserProfileId == userId)
-                && db.Set<ResourceVocabularyMapping>().Any(rvm =>
-                    rvm.VocabularyWordId == vp.VocabularyWordId
-                    && db.Set<LearningResource>().Any(lr =>
-                        lr.Id == rvm.ResourceId && lr.UserProfileId == userId)))
+            .Where(vp => vp.UserId == userId && words.Any(w => w.Id == vp.VocabularyWordId))
             .Select(vp => new
             {
                 vp.TotalAttempts,
@@ -340,7 +322,7 @@ public partial class VocabularyProgressRepository : SentenceStudio.Application.V
         // "New" = never practised and not Known (no progress record, or one with 0 attempts)
         var newFromProgress = rows.Count(p => !p.Known && p.TotalAttempts == 0
             && !(p.NextReviewDate != null && p.NextReviewDate <= now));
-        var wordsNeverSeen = totalVocabWords - rows.Count;
+        var wordsNeverSeen = met - rows.Count;
         var newCount = wordsNeverSeen + newFromProgress;
 
         return (newCount, learning, 0, review, known);

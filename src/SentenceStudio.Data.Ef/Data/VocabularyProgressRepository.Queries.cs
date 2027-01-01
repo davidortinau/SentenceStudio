@@ -116,8 +116,7 @@ public partial class VocabularyProgressRepository
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var allOwned = await db.VocabularyWords
             .AsNoTracking()
-            .OwnedBy(userProfileId)
-            .InLanguage(await TargetLanguageQueries.ForOwnerAsync(db, userProfileId, cancellationToken))
+            .MetBy(userProfileId, await TargetLanguageQueries.ForOwnerAsync(db, userProfileId, cancellationToken))
             .CountAsync(cancellationToken);
 
         return new VocabularyCountFacts(newCount, learning, familiar, review, known, allOwned);

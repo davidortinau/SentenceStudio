@@ -11,7 +11,7 @@ namespace SentenceStudio.Api.Tests.Coach.Tools;
 public class CoachWordCountParityTests
 {
     [Fact]
-    public async Task The_total_matches_the_dashboard_and_the_other_counts_are_labelled()
+    public async Task The_total_matches_the_dashboard_and_the_vocabulary_screen()
     {
         using var fixture = new CoachToolTestFixture();
         var me = CoachToolTestFixture.UserA;
@@ -29,7 +29,7 @@ public class CoachWordCountParityTests
         fixture.Link(resource, practised);
         fixture.SeedProgress(me, practised.Id, totalAttempts: 4, nextReviewDate: fixture.Now.AddDays(-1));
 
-        // Practised but on no resource: the Vocabulary screen counts it, the dashboard does not.
+        // Practised but on no resource: still a word they have met.
         var loose = fixture.SeedWord("바다", "sea", owner: me);
         fixture.SeedProgress(me, loose.Id, totalAttempts: 3, nextReviewDate: fixture.Now.AddDays(5));
 
@@ -37,13 +37,13 @@ public class CoachWordCountParityTests
         var (n, l, f, r, k) = await fixture.VocabularyRepository.GetVocabSummaryCountsAsync(me);
 
         summary.TotalWordCount.Should().Be(n + l + f + r + k, "Sam must say the number the dashboard shows");
-        summary.TotalWordCount.Should().Be(3);
+        summary.TotalWordCount.Should().Be(4);
         summary.NewWordCount.Should().Be(n).And.Be(2);
         summary.LearningWordCount.Should().Be(l);
         summary.FamiliarWordCount.Should().Be(f);
         summary.ReviewWordCount.Should().Be(r).And.Be(1);
         summary.KnownWordCount.Should().Be(k);
-        summary.VocabularyScreenWordCount.Should().Be(4, "the Vocabulary screen lists every owned word");
+        summary.VocabularyScreenWordCount.Should().Be(summary.TotalWordCount, "the three places show one number");
         summary.TrackedWordCount.Should().Be(2, "the progress-row count is kept, and labelled as such");
     }
 

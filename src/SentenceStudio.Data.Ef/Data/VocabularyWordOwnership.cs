@@ -29,6 +29,17 @@ public static class VocabularyWordOwnership
         return words.Where(word => word.UserProfileId == owner);
     }
 
+    /// <summary>
+    /// The words the learner has met: their own words in the language, in a resource or not, practised
+    /// or not (<see cref="TargetLanguageScope"/> says when a word is in a language). Study's header, the
+    /// Library's Vocabulary count and the Vocabulary list as it opens all count these;
+    /// <c>DeviceStoreAccess.MetWord</c> is the same rule on a device.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="owner"/> is null or blank (fail closed).</exception>
+    public static IQueryable<VocabularyWord> MetBy(
+        this IQueryable<VocabularyWord> words, string owner, string? language) =>
+        words.OwnedBy(owner).InLanguage(language);
+
     /// <summary>The learner's example sentences: those recorded to <paramref name="owner"/>.</summary>
     /// <exception cref="ArgumentException"><paramref name="owner"/> is null or blank (fail closed).</exception>
     public static IQueryable<ExampleSentence> OwnedBy(this IQueryable<ExampleSentence> sentences, string owner)

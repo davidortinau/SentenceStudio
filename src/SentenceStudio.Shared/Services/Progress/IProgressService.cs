@@ -31,7 +31,14 @@ public record VocabProgressSummary
     int Review,
     int Known,
     double SuccessRate7d // 0..1
-);
+)
+{
+    /// <summary>
+    /// The words the learner has met: every word they have in the language they study, in a
+    /// resource or not. Each is in one of the counts.
+    /// </summary>
+    public int Met => New + Learning + Familiar + Review + Known;
+}
 
 public record PracticeHeatPoint(DateTime Date, int Count);
 

@@ -4,7 +4,8 @@ using SentenceStudio.Data;
 namespace SentenceStudio.Native;
 
 /// <summary>What the Library list's rows count for one owner.</summary>
-/// <param name="Words">Words recorded to the owner (the Vocabulary page lists these).</param>
+/// <param name="Words">The words the owner has met in the language they study: what the Vocabulary
+/// page lists as it opens, and Study's header counts.</param>
 /// <param name="Skills">The owner's skill profiles that are not archived.</param>
 /// <param name="Pairs">The owner's minimal pairs whose two words are both theirs.</param>
 public sealed record NativeLibraryCountSet(int Words, int Skills, int Pairs);

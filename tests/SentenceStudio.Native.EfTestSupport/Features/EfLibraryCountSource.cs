@@ -8,7 +8,8 @@ internal sealed class EfLibraryCountSource(IServiceProvider services) : ILibrary
     public async Task<NativeLibraryCountSet> CountAsync(string owner, CancellationToken cancellationToken)
     {
         var db = services.GetRequiredService<ApplicationDbContext>();
-        var words = await db.VocabularyWords.AsNoTracking().OwnedBy(owner)
+        var words = await db.VocabularyWords.AsNoTracking()
+            .MetBy(owner, await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken))
             .CountAsync(cancellationToken);
         // The repository's own active-skill rule (the one the dashboard counts by).
         var skills = await services.GetRequiredService<SkillProfileRepository>()

@@ -99,13 +99,14 @@ public sealed record ResourceWordStats(int Words, int Known)
 /// <summary>
 /// The learner's word counts as the app's own screens show them, with no terms attached.
 /// </summary>
-/// <param name="New">Dashboard "New": resource-linked words never practised.</param>
+/// <param name="New">Words never practised.</param>
 /// <param name="Learning">Dashboard "Learning".</param>
 /// <param name="Familiar">Dashboard "Familiar": marked familiar, not yet verified by practice.</param>
-/// <param name="Review">Dashboard "Review": resource-linked words due for review now.</param>
+/// <param name="Review">Dashboard "Review": words due for review now.</param>
 /// <param name="Known">Dashboard "Known".</param>
 /// <param name="AllOwned">
-/// Every word recorded to the learner, on a resource or not: the total on the Vocabulary screen.
+/// Every word of the learner in their target language, on a resource or not: the total on the
+/// Vocabulary screen, and the sum of the counts before it.
 /// </param>
 public sealed record VocabularyCountFacts(
     int New, int Learning, int Familiar, int Review, int Known, int AllOwned)

@@ -25,10 +25,10 @@ public sealed class DeviceVocabularyProgressStore(
     // The learner's own word, in their target language (@owner and @key bound).
     private static string OwnedWordInLanguage(string progress) => $"""
         EXISTS (SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = {progress}."VocabularyWordId"
-                AND w."UserProfileId" = @owner AND {DeviceStoreAccess.WordInLanguage("w")})
+                AND {DeviceStoreAccess.MetWord("w")})
         """;
 
-    // The word is linked by a resource of the learner (reachable), so orphan progress never counts.
+    // The word is linked by a resource of the learner (reachable): what is due for practice asks for it.
     private static string Reachable(string progress) => $"""
         EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" rm
                 JOIN "LearningResource" rr ON rr."Id" = rm."ResourceId"
@@ -46,19 +46,15 @@ public sealed class DeviceVocabularyProgressStore(
         var key = DeviceStoreAccess.LanguageKey(
             await DeviceStoreAccess.TargetLanguageAsync(connection, owner, default).ConfigureAwait(false));
 
-        var totalVocabWords = await connection.CountAsync(
-            $"""
-            SELECT COUNT(DISTINCT m."VocabularyWordId") FROM "ResourceVocabularyMapping" m
-            WHERE m."ResourceId" IN (SELECT "Id" FROM "LearningResource" WHERE "UserProfileId" = @owner)
-              AND EXISTS (SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = m."VocabularyWordId"
-                          AND w."UserProfileId" = @owner AND {DeviceStoreAccess.WordInLanguage("w")})
-            """, default, ("@owner", owner), ("@key", key)).ConfigureAwait(false);
+        var met = await connection.CountAsync(
+            $"""SELECT COUNT(*) FROM "VocabularyWord" w WHERE {DeviceStoreAccess.MetWord("w")}""",
+            default, ("@owner", owner), ("@key", key)).ConfigureAwait(false);
 
         var allProgress = await connection.QueryAsync(
             $"""
             SELECT p."TotalAttempts", p."MasteryScore", p."ProductionInStreak", p."NextReviewDate", p."VerificationState"
             FROM "VocabularyProgress" p
-            WHERE p."UserId" = @owner AND {OwnedWordInLanguage("p")} AND {Reachable("p")}
+            WHERE p."UserId" = @owner AND {OwnedWordInLanguage("p")}
             """,
             reader => (TotalAttempts: reader.Int("TotalAttempts"), MasteryScore: reader.Float("MasteryScore"),
                 ProductionInStreak: reader.Int("ProductionInStreak"), NextReviewDate: reader.TimeOrNull("NextReviewDate"),
@@ -80,7 +76,7 @@ public sealed class DeviceVocabularyProgressStore(
         var known = rows.Count(p => p.Known);
         var newFromProgress = rows.Count(p => !p.Known && p.TotalAttempts == 0
             && !(p.NextReviewDate != null && p.NextReviewDate <= now));
-        var wordsNeverSeen = (int)totalVocabWords - rows.Count;
+        var wordsNeverSeen = (int)met - rows.Count;
         return (wordsNeverSeen + newFromProgress, learning, 0, review, known);
     }
 
