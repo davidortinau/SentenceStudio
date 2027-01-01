@@ -85,19 +85,27 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
 
     // ---- Today's mountain
 
-    /// <summary>"Today's words, 12 met, 1 known. Open your mountain."; with "120 of 640" in it when not every word is shown.</summary>
-    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text(today.IsPart ? "Mountain_TodayPartSpoken" : "Mountain_TodaySpoken"),
-        Number(today.Met), Number(today.Known), Number(today.Mountain.Met));
+    /// <summary>"Today's words, 12 met, 8 practiced today, 1 known. Open your mountain."; without the
+    /// second when none was, with "120 of 640" in it when not every word is shown.</summary>
+    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text((today.IsPart, today.PracticedToday > 0) switch
+        {
+            (false, false) => "Mountain_TodaySpoken",
+            (false, true) => "Mountain_TodayPracticedSpoken",
+            (true, false) => "Mountain_TodayPartSpoken",
+            _ => "Mountain_TodayPartPracticedSpoken",
+        }), Number(today.Met), Number(today.Known), Number(today.Mountain.Met), Number(today.PracticedToday));
 
     /// <summary>"120 of 640", under the mountain; null when every word is shown.</summary>
     public string? Part(TodaysMountain today) => today.IsPart
         ? string.Format(_culture, text("Mountain_TodayPart"), Number(today.Mountain.Met), Number(today.Met)) : null;
 
-    /// <summary>What is lit in the Library after a tap on today's mountain: "Today's words. 12 words met, 3 known."</summary>
+    /// <summary>What is lit in the Library after a tap on today's mountain: "Today's words. 12 words met, 8 practiced today, 3 known."</summary>
     public string TodayLit(Mountain mountain, MountainLight light)
     {
         var (met, known) = mountain.Count(light);
-        return $"{text("Mountain_TodaysWords")}. {Counted("Mountain_Counts", "Mountain_CountsOne", met, known)}";
+        var practiced = mountain.PracticedToday(light);
+        return $"{text("Mountain_TodaysWords")}. " + (practiced == 0 ? Counted("Mountain_Counts", "Mountain_CountsOne", met, known)
+            : string.Format(_culture, text(met == 1 ? "Mountain_CountsPracticedOne" : "Mountain_CountsPracticed"), Number(met), Number(known), Number(practiced)));
     }
 
     public string ShowAll => text("Mountain_ShowAll");

@@ -277,11 +277,12 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     /// Lights these words by source and nothing else, as Study's mountain of today does; also before the words were
     /// read. They stay lit until something else is chosen or <see cref="ShowAll"/>.
     /// </summary>
-    internal void LightWords(IEnumerable<string> wordIds)
+    /// <param name="practicedToday">Those of them with the mark of practice.</param>
+    internal void LightWords(IEnumerable<string> wordIds, IEnumerable<string>? practicedToday = null)
     {
         LeaveOverTime();
         View = MountainView.BySource;
-        (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds), -1);
+        (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds, practicedToday), -1);
         Order();
         Raise();
     }

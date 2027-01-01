@@ -295,8 +295,9 @@ What the mountain in the Library is made of, without a screen. All of it is in
 
 ### How it looks
 
-A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%. What is not lit is at a fifth of
-that (20% and 8%), so known and met stay at least twice apart. In the lens they are always rings and dots.
+A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%, in dark mode 55%, where a fainter one loses its
+colour. What is not lit is at 20% when known and at 8% (dark 10%) when a met dot, so known and met stay apart both ways. With "Not known" lit
+those words are at full strength, as rings or as dots, and the known ones dimmed. In the lens they are always rings and dots.
 
 **A few named words** (`MountainLight.These`, today's words) cannot be found among thousands. Up to 60 of them, while the spacing is under 9,
 are drawn a second time over the others, with a radius of 6: a ring or a dot by their state, at full strength, in their source's colour,
@@ -481,8 +482,7 @@ Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest
 3. Ask for the room: `StudyMountainUnderCards` where the cards stand in a column beside the activities,
    `StudyMountainBesideHeader` where they are stacked. Null is no mountain.
 4. `TodaysMountain.For(words, width, height, filled)`, null with no words or no room. Draw
-   `MountainDrawing.For(mountain.At(n), mountain.Layout, dark)` while it fills in, with n from 0 to `Filling.Count`, then
-   `mountain.Mountain`. Under it `MountainText.Part(mountain)` when it is not null. Its name is `MountainText.SpokenToday`.
+   `MountainDrawing.For(mountain.Mountain, mountain.Layout, dark)`, and what comes in as under "Practiced today". Under it `MountainText.Part(mountain)` when it is not null. Its name is `MountainText.SpokenToday`.
 5. A tap opens the Library with `mountain.Light`.
 
 ### What it shows
@@ -496,6 +496,31 @@ Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest
 - **Order:** by source, then word ID. A word that becomes known fills in where it stands.
 - **Daily Review changes no word's score**, so its words never fill in by being reviewed. They do when a quiz or the learner
   makes them known.
+
+### Practiced today (added after the plan, at the owner's wish)
+
+A perfect plan quiz often makes no word known on that day, so the mountain looked as before it. A word practiced today has a mark.
+
+- **Practiced today** is at least one answer on the learner's own day, right or wrong (`TodaysWords.PracticedToday`): from the quiz, Cloze,
+  Matching, Word Association, Minimal Pairs and a quiz sentence, which all record their answers the same way and are in the read that says what was so as the
+  day began, and from **Daily Review**, which keeps answers of its own (one more short read). A lookup, a recording and a sentence nobody graded are no answer.
+- **The look:** a met word has a small dot in its ring, a third of it wide (0.36 of its radius). The rings of today's mountain are thinner than in the Library for
+  it. Under a spacing of about 7 the dot would close the ring: the mark is then the ring at full strength, and the met words without it are at half.
+  A known word stays as it is, practiced or not.
+- **Coming in:** `Marking` has the marks this device has not shown yet, in the order of practice. They come in like `Filling`, one after another at the same pace, and
+  before it. With Reduce Motion all are there at once.
+- **Said:** "Today's words, 12 met, 8 practiced today, 1 known. Open your mountain." The eight include known ones. Without any it is left out.
+- **In the Library**, while today's words are lit, the raised words have the same mark and the line says "12 words met, 8 practiced today, 3 known.".
+  Where more than 60 are lit and all are dots there is no mark, since it would look like known. By source, by practice, Over time and the lens have none.
+
+What a client does:
+
+1. Draw `drawing.Marks` like the other layers, after `Layers` and before `Raised`. `CanvasCircles()` and `CanvasLayers(...)` have them.
+2. While it moves, draw `At(0, 0)` and over it `Steps(dark)`: for each its place, source, radius and line, grown by `MountainFillPace(steps.Count)`. Then `mountain.Mountain`.
+3. Keep `filled.With(mountain).ToStored()` when it is done, if either list had something. The stored text has a third part for the marks; an older one reads as having none.
+4. Open the Library with `mountain.Light`, or `MountainLight.These(ids, practicedIds)`.
+
+A client that does none of it shows no mark, except that its rings are thinner and, in a very small mountain, fainter.
 
 ### More words than fit
 
@@ -512,7 +537,7 @@ counts as never practiced.
 
 `Filling` has the words that became known today, by their stage changes, that this device has not shown yet. A change has
 the time of the answer or mark, also one synced later, so a word learned offline yesterday does not fill in today. After it has
-filled them in, keep `filled.With(mountain.Filling).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
+shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
 
