@@ -23,7 +23,7 @@ namespace SentenceStudio.UI.Tests.Activities;
 /// EF store on scratch SQLite with two learners; the grader, the recorder and the timer's rows are
 /// stand-ins. The rules themselves are tested with the runner.
 /// </summary>
-public sealed class DailyReviewPageTests
+public sealed partial class DailyReviewPageTests
 {
     private const string Owner = ActivityPageFixture.OwnerA;
     private const string Other = ActivityPageFixture.OwnerB;
@@ -841,6 +841,19 @@ public sealed class DailyReviewPageTests
         }
 
         public Task<string?> WritePhraseAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        /// <summary>What each sentence means, from the question; null when there is no translation.</summary>
+        public Func<string, string?> Translate { get; set; } = _ => null;
+        public TaskCompletionSource? HoldTranslation { get; set; }
+        public int Translations { get; private set; }
+
+        public async Task<BulkTranslationResponse?> TranslateAsync(string owner, string prompt, CancellationToken cancellationToken)
+        {
+            Translations++;
+            if (HoldTranslation is { } hold)
+                await hold.Task;
+            return Translate(prompt) is not { } meaning ? null : new() { Translations = [new() { TargetLanguageTerm = "-", NativeLanguageTerm = meaning }] };
+        }
     }
 
     private sealed class Recorder : IVoiceRecorder

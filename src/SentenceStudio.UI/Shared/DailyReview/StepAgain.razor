@@ -1,0 +1,99 @@
+@* "You again": a word and the sentences it was met in, before the learner writes one with it. On a wide page the word is
+   beside its places, on a narrow one over them. What a sentence means comes only when it is asked for, on the line kept
+   for it, so nothing moves. *@
+@using SentenceStudio.Services.DailyReview
+
+<div class="daily-review-again" data-testid="daily-review-again">
+    <div class="daily-review-again-panes">
+        <div class="daily-review-again-word">
+            @Progress
+            <h2 class="practice-headline practice-focus daily-review-again-title" id="daily-review-instruction" tabindex="-1" data-testid="daily-review-instruction">@Text["DailyReview_Again"]</h2>
+            <div class="daily-review-again-subject">
+                <WordSquares CssClass="word-squares-again" Word="@Step.Word" Language="@LanguageTag" TestId="daily-review-prompt" />
+                <div class="daily-review-again-meaning" data-testid="daily-review-hint">@Step.Meaning</div>
+            </div>
+        </div>
+        <ul class="daily-review-again-places list-unstyled mb-0" data-testid="daily-review-action">
+            @for (var i = 0; i < Step.Places.Length; i++)
+            {
+                var index = i;
+                var place = Step.Places[index];
+                <li @key="index">
+                    @if (place.Meaning is { } meaning)
+                    {
+                        <div class="daily-review-again-place practice-focus" tabindex="-1" data-testid="@($"daily-review-place-{index}")" @ref="read[index]">
+                            @Lines(place, index, @<span data-testid="@($"daily-review-place-{index}-meaning")">@meaning</span>)
+                        </div>
+                    }
+                    else
+                    {
+                        @* Off without the disabled attribute while one is translated: that would drop the focus of someone at a keyboard. *@
+                        var waits = Translating == index;
+                        <button type="button" class="daily-review-again-place" data-testid="@($"daily-review-place-{index}")" aria-disabled="@(Translating is null ? null : "true")"
+                                @onclick="() => TranslateAsync(index)" @onfocus="() => focused = index" @onblur="() => focused = null">
+                            @Lines(place, index, @<span class="@(waits ? "text-secondary-ss" : "daily-review-again-ask")" data-testid="@($"daily-review-place-{index}-meaning")">@Text[waits ? "DailyReview_Translating" : "DailyReview_ShowTranslation"]</span>)
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+    <div class="daily-review-again-foot">
+        <p class="daily-review-again-met" data-testid="daily-review-met">@Text.Format("DailyReview_AgainMet", Step.PlaceCount)</p>
+        <div class="practice-buttons daily-review-again-buttons">
+            <button type="button" class="btn btn-ss-secondary" data-testid="daily-review-later" @onclick="OnLater">@Text["DailyReview_Later"]</button>
+            <button type="button" class="btn btn-ss-primary" data-testid="daily-review-use-it" @onclick="OnUse">@Text["DailyReview_UseIt"]</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DailyReviewText Text { get; set; } = default!;
+    [Parameter, EditorRequired] public DailyReviewStep Step { get; set; } = default!;
+    [Parameter] public RenderFragment? Progress { get; set; }
+    [Parameter] public string? LanguageTag { get; set; }
+
+    /// <summary>The place whose sentence is being translated; one at a time.</summary>
+    [Parameter] public int? Translating { get; set; }
+
+    [Parameter] public EventCallback<int> OnTranslate { get; set; }
+    [Parameter] public EventCallback OnUse { get; set; }
+    [Parameter] public EventCallback OnLater { get; set; }
+
+    private readonly Dictionary<int, ElementReference> read = [];
+    private int? focused;
+    private int? reading;
+
+    private RenderFragment Lines(DailyReviewPlace place, int index, RenderFragment meaning) => @<text>
+        <SourceMark Source="@place.Source" Class="daily-review-again-ring" />
+        <span class="daily-review-again-lines">
+            <span class="practice-label">@(place.Title.Length > 0 ? place.Title : Text["NativeResources_Untitled"])</span>
+            <span class="daily-review-again-sentence" lang="@LanguageTag" data-testid="@($"daily-review-place-{index}-sentence")">@place.Sentence</span>
+            @meaning
+        </span>
+    </text>;
+
+    private Task TranslateAsync(int index) => Translating is null ? OnTranslate.InvokeAsync(index) : Task.CompletedTask;
+
+    // The button that had the focus gives way to text: the focus stays in its place.
+    protected override void OnParametersSet()
+    {
+        if (focused is { } index && index < Step.Places.Length && Step.Places[index].Meaning is not null)
+            (reading, focused) = (index, null);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (reading is not { } index)
+            return;
+        reading = null;
+        try
+        {
+            await read[index].FocusAsync(preventScroll: true);
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page is gone, or it was already on the next step.
+        }
+    }
+}

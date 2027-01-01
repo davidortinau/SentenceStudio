@@ -6149,6 +6149,188 @@ button.practice-option:not([aria-disabled]):hover {
     font-size: 2.625rem;
 }
 
+/* ---- "You again" (StepAgain): a word beside the places it was met in, or over them on a narrow page ---- */
+.daily-review-again {
+    --again-sentence: 26px;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding: 0.25rem 0.375rem 0;
+}
+
+.daily-review-again-panes {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.daily-review-again-word {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+/* The bars say where the learner is to a screen reader; the title is all there is to read here. */
+.daily-review-again .practice-progress .practice-label { display: none; }
+
+.practice-headline.daily-review-again-title {
+    font-size: calc(min(60px, 19cqi) * min(var(--practice-scale), 1.2));
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+}
+
+.daily-review-again-subject {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.word-squares-again { --wanted: 72px; }
+.word-squares-again.word-text { font-size: calc(min(44px, 16cqi) * min(var(--practice-scale), 1.5)); }
+
+.daily-review-again-meaning {
+    font-size: calc(19px * var(--practice-scale));
+    line-height: 1.4;
+    text-wrap: balance;
+}
+
+.daily-review-again-places {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.daily-review-again-places > li { border-bottom: 1px solid var(--bs-border-color); }
+
+.daily-review-again-place {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+}
+
+.ss-source-mark.daily-review-again-ring {
+    width: 22px;
+    height: 22px;
+    margin: 1px;
+    border-width: 4px;
+}
+
+.daily-review-again-lines {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: calc(18px * var(--practice-scale));
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.daily-review-again-sentence {
+    font-size: calc(var(--again-sentence) * min(var(--practice-scale), 1.5));
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.daily-review-again-ask { color: var(--ss-primary-text, var(--bs-primary)); }
+.daily-review-again-place:not([aria-disabled]):hover .daily-review-again-ask { text-decoration: underline; }
+
+/* On a narrow page only the buttons stay in view; what is over them scrolls. */
+.daily-review-again-foot { display: contents; }
+
+.daily-review-again-met {
+    margin: 0;
+    font-size: calc(18px * var(--practice-scale));
+    line-height: 1.4;
+    color: var(--bs-secondary-color);
+}
+
+.practice-buttons.daily-review-again-buttons {
+    position: sticky;
+    bottom: 0;
+    flex-flow: column-reverse;
+    gap: 10px;
+    margin-top: -0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background-color: var(--bs-body-bg);
+}
+
+.daily-review-again-buttons .btn { flex: 0 0 auto; }
+
+.practice-content:has(.daily-review-again) {
+    scroll-padding-bottom: 10rem;
+    /* What em is below: larger text needs a wider page for two panes. */
+    font-size: calc(1rem * var(--practice-scale));
+}
+
+@container practice-room (min-width: 40em) {
+    .daily-review-again { --again-sentence: 32px; }
+
+    .daily-review-again-panes,
+    .daily-review-again-foot {
+        display: grid;
+        grid-template-columns: minmax(0, 33fr) minmax(0, 52fr);
+        column-gap: 1.5rem;
+    }
+
+    .daily-review-again-word { gap: 1.25rem; }
+    /* In the middle of what the title leaves. */
+    .daily-review-again-subject { margin-block: auto; }
+    .word-squares-again { --wanted: 68px; }
+    .daily-review-again-meaning { font-size: calc(20px * var(--practice-scale)); }
+    .daily-review-again-places { justify-content: space-evenly; }
+    .daily-review-again-place { gap: 16px; padding-block: 16px; }
+
+    .ss-source-mark.daily-review-again-ring {
+        width: 24px;
+        height: 24px;
+        border-width: 4.4px;
+    }
+
+    .daily-review-again-foot {
+        position: sticky;
+        bottom: 0;
+        align-items: end;
+        margin-top: -0.5rem;
+        padding-top: 0.5rem;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background-color: var(--bs-body-bg);
+    }
+
+    .practice-buttons.daily-review-again-buttons {
+        position: static;
+        flex-flow: row wrap;
+        gap: 12px;
+        margin-top: 0;
+        padding-block: 0;
+    }
+
+    .daily-review-again-buttons .btn { flex: 1 1 12rem; }
+    .daily-review-again-buttons .btn-ss-secondary { flex: 0 0 calc(150px * var(--practice-scale)); }
+}
+
+/* No room for buttons that stay. */
+@container practice-room (max-height: 440px) {
+    .daily-review-again-foot,
+    .practice-buttons.daily-review-again-buttons { position: static; }
+}
+
 /* ---- The screens between the steps ----
    The colour fills the upper half, edge to edge, and grows with what it says. */
 .practice-chapter {
