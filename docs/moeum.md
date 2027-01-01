@@ -777,7 +777,7 @@ A frame of the emulator is 16.7. No phone was measured.
 ## Milestone 7: shared
 
 The start and the tab introductions. All of it is in `src/SentenceStudio.Shared/Services/Starting/`. The web and MAUI have their page (below);
-the native apps keep the old onboarding until their screens replace it. No schema change. **The server is deployed before an app that has it**,
+Android too (its own section); iOS keeps the old onboarding until its screens replace it. No schema change. **The server is deployed before an app that has it**,
 as for every resource with a source.
 
 ### How a client uses the start
@@ -914,3 +914,35 @@ The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on St
 conversation, in the Library above its list, or above the mountain where that stands beside the list. `/library/mountain`, which Study opens on a phone,
 has it only when the list has not shown it on that visit. On Study the card comes first: today's mountain takes only the room the
 column has left (`study-mountain.js` measures it with the card in it), so it appears once the card is gone, unless both fit.
+
+## Milestone 7: Android
+
+`AndroidSliceShell.Start.cs` (what it does) and `.Start.Compose.cs` (the pages), `AndroidStartRules.cs`, `AndroidStartFall.cs`, `AndroidStartDrawing.cs` and
+`AndroidSliceShell.Introductions.Compose.cs`. It replaces the old onboarding and the old sign-in page. Steps and texts are `StartPresenter`'s and
+`StartText`'s.
+
+- **Everybody passes it.** `HandleAuthAsync` gives each signed-in owner to `EnterAsync` and opens Study at `Done`. The launch look stays meanwhile, and ends
+  sooner only for a step that asks somebody something (`AndroidStartRules.NeedsSomebody`), so a learner who has all goes straight to Study.
+- **The sign-in comes first.** While the account is synced the page is the start's "Reading your account", with its Retry. A kept session that cannot be
+  confirmed shows the sign-in with Retry and no other step.
+- **Account.** Sign-in, registration and recovery are the forms there were, with their test tags. Registration asks for no name, so `native.auth.register.name` is gone.
+- **Layout** is that of an activity's step (`NativeAdaptiveLayout.ActivityLayout`): two panes from 700 dp, on each side of a hinge that is half open, one column
+  else and above 160% text. On a tabletop the forms are whole in the upper half. Under 560 dp the buttons scroll with the page.
+- **The small mountain** is drawn from one fixed size, so a fold or a turn moves no dot. A word falls in once; with animations removed it is there at once.
+- **On a phone** the first screen's colour goes up behind the clock, whose colour then follows the theme's text on it.
+- **The words** show in Debug, and in a Release build with an app ID of its own and `-p:ShowUnreviewedStartWords=true`. MSBuild calls an Android app a
+  Library, so `Directory.Build.targets` asks for `AndroidApplication` too, also where it refuses them in a shipped app.
+- **Given up after 20 seconds** (`NativeStartConfirmation`): after airplane mode a request can wait for its whole time-out on a dead connection.
+- **Introductions** are read before Study is shown, so nothing moves for them. Sam's is the first row of the conversation and scrolls with it; the Library's is over
+  its list on a phone and over the mountain beside it. What the start or "Got it" saves does not show "Sync is pending" unless that sync fails.
+- **The address** of who is signed in (`IAuthService.UserName`) was the display name until the next launch, so a new account was asked about its own words.
+
+| The old onboarding | Now |
+| --- | --- |
+| Welcome, the two languages | The first screen |
+| Name, and eight names by the AI | Not asked: what stands before the @. Profile has it |
+| Minutes and level | 15 and A1. Settings' card says so; Languages has both |
+| Starter words, or none | The tapped words, else the starter words, always. "Go on" only when the AI wrote none |
+| Steps, Back, Sign out, "sync is pending" | Back and system Back, Sign out, the offline problem |
+| Goes on after it was closed | The draft, at each step. One the old onboarding left half done is a new or an empty account to the start |
+| Study without a target language sends the learner to it | The first screen with what is missing |

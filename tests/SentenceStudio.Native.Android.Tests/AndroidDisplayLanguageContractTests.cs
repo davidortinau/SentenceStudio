@@ -46,12 +46,12 @@ public sealed class AndroidDisplayLanguageContractTests
     }
 
     [Fact]
-    public void SignInAndRestoreReadTheProfileAfterTheDashboardLoads()
+    public void SignInAndRestoreReadTheProfileBeforeStudyIsShown()
     {
         var shell = Source("AndroidSliceShell.cs");
         var signIn = SourceSlice.FromTo(shell,
-            "await _dashboard.LoadAfterSignInAsync(cancellationToken);",
-            "private async Task ApplyQuizStateAsync(");
+            "private async Task ShowStudyAsync(",
+            "Destination = NativeDestination.Dashboard;");
         Assert.Contains("await RefreshProfileSummaryAsync();", signIn);
     }
 

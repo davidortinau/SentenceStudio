@@ -18,8 +18,14 @@ public sealed class NativeStartConfirmationTests
         var ended = false;
         var confirmation = new NativeStartConfirmation(new Sync(async token =>
         {
-            using var _ = token.Register(() => ended = true);
-            await Task.Delay(Timeout.Infinite, token);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally
+            {
+                ended = true;
+            }
             return NativeSyncOutcome.Confirmed;
         })) { Limit = TimeSpan.FromMilliseconds(50) };
         Assert.False(await confirmation.ConfirmAsync("a"));

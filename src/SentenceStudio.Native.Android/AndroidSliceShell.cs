@@ -682,6 +682,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     /// <summary>The start is done: Study shows at once, and its plan loads in place.</summary>
     private async Task ShowStudyAsync(NativeAuthState state, CancellationToken cancellationToken)
     {
+        // First, so that Study opens in their language (issue 855), whoever was signed in before.
+        await RefreshProfileSummaryAsync();
         var introductions = await ReadIntroductionsAsync(state.UserId, cancellationToken);
         Publish(() =>
         {
@@ -695,8 +697,6 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(RefreshSamAvailability);
         // So that the Library opens with its counts and its mountain, not on a wait for them.
         Post(RefreshLibrary);
-        // The owner's display language applies at sign-in and restore (issue 855).
-        await RefreshProfileSummaryAsync();
     }
 
     private async Task ApplyQuizStateAsync(
