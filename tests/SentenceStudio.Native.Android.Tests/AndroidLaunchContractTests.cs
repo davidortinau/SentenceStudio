@@ -54,10 +54,13 @@ public sealed class AndroidLaunchContractTests
         var initialize = SourceSlice.From(shell, "private async Task InitializeNormalAsync(");
         initialize = SourceSlice.Until(initialize, "\n    }\n");
         Assert.Matches(new Regex(@"finally\s*\{[^}]*Publish\(EndLaunch\);", RegexOptions.Singleline), initialize);
-        var handle = SourceSlice.From(shell, "private async Task HandleAuthAsync(");
-        handle = SourceSlice.Until(handle, "\n    }\n");
-        Assert.True(handle.IndexOf("Destination = AndroidRoutePolicy.AfterAuth(state);", StringComparison.Ordinal)
-            < handle.IndexOf("EndLaunch();", StringComparison.Ordinal));
+        // It ends with Study, or with a screen of the start that asks for somebody.
+        var study = SourceSlice.From(shell, "private async Task ShowStudyAsync(");
+        study = SourceSlice.Until(study, "\n    }\n");
+        Assert.True(study.IndexOf("Destination = NativeDestination.Dashboard;", StringComparison.Ordinal)
+            < study.IndexOf("EndLaunch();", StringComparison.Ordinal));
+        Assert.DoesNotContain("EndLaunch();", SourceSlice.Until(SourceSlice.From(shell, "private async Task HandleAuthAsync("), "\n    }\n"));
+        Assert.Contains("if (AndroidStartRules.NeedsSomebody(state))\n                EndLaunch();", Text("AndroidSliceShell.Start.cs"));
         var launch = Text("AndroidSliceShell.Launch.cs");
         Assert.Contains("TestTag(\"native.launch\")", launch);
         Assert.Contains("semantics.ContentDescription(", launch);

@@ -195,6 +195,11 @@ emulator_signin() {
   [ -n "$password" ] || stop "the test account is not in docs/local-dev-test-accounts.md."
   until shown="$(emulator_screen)"; case "$shown" in *native.auth.submit*) true ;; *) false ;; esac; do
     emulator_signed_in "$shown" && { say "already signed in"; echo "AILOHA_AGENT_PORT=$EMU_AILOHA"; return 0; }
+    # The sign-in is behind the first screen, and "Create Account" can be the form that is open.
+    case "$shown" in
+      *native.auth.register.back*) AILOHA_AGENT_PORT="$EMU_AILOHA" "$AILOHA" -p android ui tap tid:native.auth.register.back >/dev/null 2>&1 ;;
+      *native.start.begin*) AILOHA_AGENT_PORT="$EMU_AILOHA" "$AILOHA" -p android ui tap tid:native.start.account >/dev/null 2>&1 ;;
+    esac
     waited=$((waited + 1))
     [ "$waited" -lt 30 ] || stop "the app is not on its sign-in screen (emulator start first)."
     sleep 1

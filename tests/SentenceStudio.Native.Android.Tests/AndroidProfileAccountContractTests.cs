@@ -94,8 +94,10 @@ public sealed class AndroidProfileAccountContractTests
         Assert.Contains("\"native.profile.delete.cancel\"", dialog);
         Assert.Contains("\"native.profile.delete.error\"", page);
 
-        Assert.Contains("_accountDeletedNotice", Between(Head("AndroidSliceShell.Compose.cs"),
-            "private ComposableNode RenderSignIn(", "fields.AddRange("));
+        Assert.Contains("_accountDeletedNotice", Between(Head("AndroidSliceShell.Auth.cs"),
+            "private List<ComposableNode> SignInForm(", "fields.AddRange("));
+        // After it the first screen is shown, which says so too.
+        Assert.Contains("if (_accountDeletedNotice && state.Step == StartStep.Open)", Head("AndroidSliceShell.Start.Compose.cs"));
         // Typed passwords never outlive the page.
         Assert.Contains("ClearProfileAccountFields();", Between(Head("AndroidSliceShell.SettingsPages.Compose.cs"),
             "private void ReleaseSettingsProfile()", "\n    }\n"));

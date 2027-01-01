@@ -14,21 +14,12 @@ internal sealed partial class AndroidSliceShell
     public ComposableNode Build(IComposer composer)
     {
         _ = _revision.Value;
-        _signInScroll = composer.Remember(() => new ComposeScrollState());
-        _onboardingScroll = composer.Remember(() => new ComposeScrollState());
         _dashboardScroll = composer.Remember(() => new ComposeScrollState());
         _planExplanationScroll = composer.Remember(() => new ComposeScrollState());
         _quizScroll = composer.Remember(() => new ComposeScrollState());
         _detailsScroll = composer.Remember(() => new ComposeScrollState());
         RememberSam(composer);
         CollectWindowFold(composer);
-        var onboardingKey = Destination == NativeDestination.Onboarding
-            ? _onboardingStep + 1 : 0;
-        composer.Effect(onboardingKey, async cancellationToken =>
-        {
-            if (onboardingKey > 0)
-                await _onboardingScroll.ScrollToAsync(0, cancellationToken);
-        });
         RememberQuizEffects(composer);
         RememberConversationEffects(composer);
         _photoFocus = composer.Remember(() => new FocusRequester());
@@ -66,7 +57,8 @@ internal sealed partial class AndroidSliceShell
         var themeId = CurrentAppearance.ThemeId;
         var palette = AndroidVisualTheme.For(dark, themeId);
         _shownPalette = palette;
-        FollowThemeSystemBars(composer, AndroidVisualTheme.UsesDarkScheme(dark, themeId));
+        var underClock = IsStartColourOnTop;
+        FollowThemeSystemBars(composer, underClock ? AndroidVisualTheme.IsDarkUnder(palette) : AndroidVisualTheme.UsesDarkScheme(dark, themeId));
         var theme = new MaterialTheme
         {
             Dark = AndroidVisualTheme.UsesDarkScheme(dark, themeId),
@@ -86,7 +78,7 @@ internal sealed partial class AndroidSliceShell
         }
         var content = new Column
         {
-            Modifier.FillMaxSize().SystemBarsPadding().ImePadding()
+            (underClock ? Modifier.FillMaxSize().NavigationBarsPadding() : Modifier.FillMaxSize().SystemBarsPadding()).ImePadding()
                 .Semantics(semantics => semantics.TestTagsAsResourceId(true)),
         };
 #if DEBUG
@@ -117,8 +109,7 @@ internal sealed partial class AndroidSliceShell
             NativeDestination.Resources => RenderResources(page),
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary => RenderQuiz(palette),
             NativeDestination.Activity => WithActivityToast(composer, RenderActivity(page)),
-            NativeDestination.Onboarding => RenderOnboarding(palette),
-            _ => RenderAuthentication(palette),
+            _ => RenderStart(composer, page),
         };
         if (IsReadablePage)
         {
@@ -146,11 +137,9 @@ internal sealed partial class AndroidSliceShell
             content.Add(samSlot);
         if (StudyTimeDialog() is { } studyTime)
             content.Add(studyTime);
-        if (!string.IsNullOrWhiteSpace(Error.Value)
-            && _accountEntry == AccountEntry.SignIn
+        if (!string.IsNullOrWhiteSpace(Error.Value) && !IsStartShown
             && Destination is not (NativeDestination.Dashboard
-                or NativeDestination.TodaysPlan or NativeDestination.Onboarding
-                or NativeDestination.Resources))
+                or NativeDestination.TodaysPlan or NativeDestination.Resources))
             content.Add(StatusAlert(Error.Value, palette, error: true,
                 automationId: "native.shell.error"));
         var surface = new Surface
@@ -164,153 +153,13 @@ internal sealed partial class AndroidSliceShell
         return theme;
     }
 
-    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || Destination switch
+    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || IsStartShown || Destination switch
     {
         NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab != ShellTab.Settings,
         NativeDestination.Resources => true,
         NativeDestination.Activity => _tab == ShellTab.Library && _activityRoute == NativeActivityCatalog.MinimalPairs,
         _ => false,
     };
-
-    private ComposableNode RenderSignIn(AndroidVisualPalette palette)
-    {
-        var state = Auth;
-        var keyboard = KeyboardOptionsCompanion.Default;
-        var emailKeyboard = keyboard.Copy(
-            keyboard.Capitalization, keyboard.AutoCorrectEnabled,
-            AndroidX.Compose.KeyboardType.Email,
-            AndroidX.Compose.ImeAction.Next, keyboard.PlatformImeOptions,
-            keyboard.ShowKeyboardOnFocus, keyboard.HintLocales);
-        var passwordKeyboard = keyboard.Copy(
-            keyboard.Capitalization, keyboard.AutoCorrectEnabled,
-            AndroidX.Compose.KeyboardType.Password,
-            AndroidX.Compose.ImeAction.Done, keyboard.PlatformImeOptions,
-            keyboard.ShowKeyboardOnFocus, keyboard.HintLocales);
-
-        var signInHeading = Heading(Localize(NativeText.SignIn), palette, 22,
-            Modifier.FillMaxWidth());
-        signInHeading.Align = TextAlign.Center;
-        var fields = new List<ComposableNode> { signInHeading };
-        if (_accountDeletedNotice)
-            fields.Add(StatusAlert(Localize("Profile_AccountDeleted"), palette, success: true,
-                automationId: "native.auth.account.deleted"));
-        if (state.Phase is NativePhase.PendingSync or NativePhase.Error or NativePhase.Blocked)
-            fields.Add(StatusAlert(Localize(state.ErrorKey ?? NativeText.UnexpectedError),
-                palette, error: true, automationId: NativeAccess.AuthError));
-        if (state.Phase == NativePhase.Loading)
-        {
-            fields.Add(new CircularProgressIndicator
-            {
-                Modifier = Modifier.Size(28).TestTag("native.auth.signin.progress")
-            });
-            fields.Add(Body(Localize("Common_Loading"), palette, secondary: true));
-        }
-        fields.AddRange(
-        [
-            new OutlinedTextField(
-                Email, enabled: !Busy.Value
-                    && state.Phase is not (NativePhase.Loading or NativePhase.Blocked),
-                singleLine: true)
-            {
-                Modifier = Modifier.FillMaxWidth().TestTag(NativeAccess.Email)
-                    .Semantics(semantics => semantics.ContentDescription(Localize(NativeText.Email))),
-                Label = new Text(Localize(NativeText.Email)),
-                Placeholder = new Text(Localize("Common_EmailPlaceholder")),
-                KeyboardOptions = emailKeyboard,
-            },
-            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth(),
-                new OutlinedTextField(
-                    Password,
-                    enabled: !Busy.Value
-                        && state.Phase is not (NativePhase.Loading or NativePhase.Blocked),
-                    singleLine: true)
-                {
-                    Modifier = Modifier.Weight(1f).TestTag(NativeAccess.Password)
-                        .Semantics(semantics => semantics.ContentDescription(
-                            Localize(NativeText.Password))),
-                    Label = new Text(Localize(NativeText.Password)),
-                    Placeholder = new Text(Localize("Common_PasswordPlaceholder")),
-                    VisualTransformation = ShowPassword.Value
-                        ? AndroidX.Compose.UI.Text.Input.VisualTransformation.Companion.None
-                        : new PasswordVisualTransformation('\u2022'),
-                    KeyboardOptions = passwordKeyboard,
-                    KeyboardActions = KeyboardActionsHelper.Create(
-                        onDone: () =>
-                        {
-                            if (_auth is not null && !Busy.Value)
-                                SignIn();
-                        }),
-                },
-                new TextButton(
-                    onClick: () => ShowPassword.Value = !ShowPassword.Value,
-                    enabled: !Busy.Value)
-                {
-                    Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
-                        .WidthIn(min: 72)
-                        .TestTag(NativeAccess.PasswordVisibility)
-                        .Semantics(semantics => semantics.ContentDescription(
-                            Localize(ShowPassword.Value
-                                ? NativeText.HidePassword : NativeText.ShowPassword))),
-                    new Text(Localize(ShowPassword.Value
-                        ? NativeText.HidePasswordShort : NativeText.ShowPasswordShort)),
-                },
-            },
-            new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
-            {
-                Modifier.FillMaxWidth(),
-                new Checkbox(@checked: Remember.Value,
-                    onCheckedChange: value => Remember.Value = value,
-                    enabled: !Busy.Value)
-                {
-                    Modifier = Modifier.TestTag(NativeAccess.RememberMe)
-                        .Semantics(semantics => semantics.ContentDescription(
-                            Localize(NativeText.RememberMe))),
-                },
-                Body(Localize(NativeText.RememberMe), palette),
-            },
-            Action(Localize(NativeText.SignIn), NativeAccess.SignIn,
-                SignIn, !Busy.Value
-                    && state.Phase is not (NativePhase.Loading or NativePhase.Blocked)
-                    && _auth is not null
-                    && !string.IsNullOrWhiteSpace(Email.Value)
-                    && !string.IsNullOrWhiteSpace(Password.Value)),
-        ]);
-        if (state.Phase == NativePhase.PendingSync)
-            fields.Add(Action(Localize(NativeText.Retry), "native.auth.retry",
-                RetryAuth, !Busy.Value, primary: false));
-        fields.Add(Action(Localize("Login_ForgotPassword"),
-            "native.auth.forgot.open", OpenRecovery,
-            !Busy.Value && state.Phase != NativePhase.Blocked,
-            primary: false));
-        fields.Add(Action($"{Localize("Login_NoAccountCreateOne")} " +
-            Localize("Login_CreateOne"), "native.auth.register.open",
-            OpenRegistration, !Busy.Value && state.Phase != NativePhase.Blocked,
-            primary: false));
-        var viewport = new Column(Arrangement.SpacedBy(18))
-        {
-            Modifier = Modifier.FillMaxWidth()
-                .VerticalScroll(_signInScroll)
-                .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 24)
-        };
-        var brand = Heading("SentenceStudio", palette, 28,
-            Modifier.FillMaxWidth().Padding(bottom: 8));
-        brand.Color = palette.PrimaryText;
-        brand.Align = TextAlign.Center;
-        viewport.Add(brand);
-        viewport.Add(Card(palette, null, fields.ToArray()));
-#if DEBUG
-        viewport.Add(Action("Debug preview (isolated sample, no API)",
-            "native.debug.preview", OpenDebugPreview, !Busy.Value,
-            primary: false));
-#endif
-        return new Column(Arrangement.Center)
-        {
-            Modifier.FillMaxWidth().Weight(1f).TestTag("native.auth.screen"),
-            viewport,
-        };
-    }
 
     private ComposableNode RenderDashboard(AndroidVisualPalette palette)
     {
@@ -346,7 +195,7 @@ internal sealed partial class AndroidSliceShell
             };
         }
         // Same honest text as the iOS Dashboard and its PendingSync phase.
-        if (state.HasPendingSync
+        if (state.HasPendingSync && !IsFirstSyncOnItsWay
             && state.Phase is NativePhase.Ready or NativePhase.Empty)
             top.Add(StatusAlert(Localize("Native_SyncPending"), palette,
                 automationId: "native.dashboard.sync.caption"));

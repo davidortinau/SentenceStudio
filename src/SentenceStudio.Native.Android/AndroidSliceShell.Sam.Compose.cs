@@ -49,10 +49,11 @@ internal sealed partial class AndroidSliceShell
         _samSheetState = composer.Remember(() => new SheetStateHolder(skipPartiallyExpanded: true));
 
         var state = SamState;
-        var rows = AndroidSamProjection.Rows(state);
+        var rows = SamRows(state);
         // The status row trails every other row and outlives a transcript load, so
         // follow the newest content row; the scroll target still includes status.
-        var lastKey = IsSamPresented && !state.ConversationsOpen
+        // Before the first message the introduction is at the top, and stays there.
+        var lastKey = IsSamPresented && !state.ConversationsOpen && !(IsIntroduced(Services.Starting.IntroducedTab.Sam) && state.SafeEntries.IsEmpty)
             ? AndroidSamProjection.NewestContentKey(rows) : null;
         var owner = Auth.UserId;
         if (!string.Equals(_samListOwner, owner, StringComparison.Ordinal))
@@ -349,7 +350,7 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The chat log and every card that belongs under it (source CoachChatPane).</summary>
     private ComposableNode SamStream(NativeSamState state, string persona, AndroidVisualPalette palette)
     {
-        var rows = AndroidSamProjection.Rows(state);
+        var rows = SamRows(state);
         return new LazyColumn<AndroidSamRow>(rows, row => SamRow(state, row, persona, palette))
         {
             Key = row => row.Key,
@@ -361,11 +362,19 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
+    /// <summary>The conversation, and over it his introduction, which scrolls with it.</summary>
+    private System.Collections.Immutable.ImmutableArray<AndroidSamRow> SamRows(NativeSamState state)
+    {
+        var rows = AndroidSamProjection.Rows(state);
+        return IsIntroduced(Services.Starting.IntroducedTab.Sam) ? rows.Insert(0, new("introduction", AndroidSamRowKind.Introduction)) : rows;
+    }
+
     private ComposableNode SamRow(NativeSamState state, AndroidSamRow row, string persona,
         AndroidVisualPalette palette)
     {
         var node = row.Kind switch
         {
+            AndroidSamRowKind.Introduction => new Box { Modifier.FillMaxWidth().Padding(top: 12), IntroductionCard(Services.Starting.IntroducedTab.Sam, palette) },
             AndroidSamRowKind.Dispute => SamDispute(state, palette),
             AndroidSamRowKind.MemoryCandidate => SamMemoryCandidate(state, state.MemoryCandidate!, palette),
             AndroidSamRowKind.MemoryNotice => Caption(Localize(state.MemoryCandidateNoticeKey!), palette,

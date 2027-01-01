@@ -111,7 +111,7 @@ public sealed class AndroidAuthCompositionTests
         var register = SourceSlice.Between(source,
             "private void SubmitRegistration()", "private void SendResetLink()");
         var recovery = SourceSlice.Between(source,
-            "private void SendResetLink()", "private ComposableNode RenderAuthentication(");
+            "private void SendResetLink()", "private List<ComposableNode> SignInForm(");
 
         Assert.Contains("await HandleAuthAsync(signedIn, cancellationToken)",
             register);
@@ -154,34 +154,25 @@ public sealed class AndroidAuthCompositionTests
             "NativeAuth_RecoveryUnavailable",
             "NativeAuth_RecoveryFailed", "ForgotPassword_ResetSent",
             "Register_Failed", "Register_NotAvailable",
-            "NativeOnboarding_StepDone", "NativeOnboarding_StepInProgress",
-            "NativeOnboarding_StepWaiting", "NativeSam_VocabularyReviewLeaveScreen"
+            "NativeSam_VocabularyReviewLeaveScreen"
         })
             Assert.Contains(key, keys);
     }
 
     [Fact]
-    public void OnboardingWritesOnlyThroughTheSharedOwnerCheckedPresenter()
+    public void ARegistration_KeepsTheWordsForItsAddress_AndGivesThemBackWhenItIsRefused()
     {
         var root = Path.GetFullPath(typeof(AndroidAuthCompositionTests).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!);
-        var onboarding = File.ReadAllText(Path.Combine(
-            root, "AndroidSliceShell.Onboarding.cs"));
-        var services = File.ReadAllText(Path.Combine(
-            root, "AndroidServiceHost.cs"));
-
-        // The shared presenter saves on the server first, then locally, for its owner only.
-        Assert.Contains("auth.SaveOnboardingProfileAsync(draft, cancellationToken)", onboarding);
-        Assert.Contains("auth.FinishOnboardingAsync(createStarter, cancellationToken)", onboarding);
-        Assert.Contains("auth.SuggestOnboardingNamesAsync(targetLanguage, load.Token)", onboarding);
-        Assert.Contains("auth.BeginOnboardingForMissingTargetLanguageAsync(cancellationToken)",
-            onboarding);
-        Assert.DoesNotContain("SaveOnboardingProfileForOwnerAsync", onboarding);
-        Assert.DoesNotContain("UserProfileRepository>().Save", onboarding);
-        Assert.DoesNotContain("native.auth.onboarding.unavailable", onboarding);
-        Assert.DoesNotContain("AndroidOnboardingGateway", onboarding);
-        Assert.DoesNotContain("AndroidOnboardingGateway", services);
+        var register = SourceSlice.Between(File.ReadAllText(Path.Combine(root, "AndroidSliceShell.Auth.cs")),
+            "private void SubmitRegistration()", "private void SendResetLink()");
+        var kept = register.IndexOf("_start.RegisteringAsync(email, cancellationToken)", StringComparison.Ordinal);
+        var sent = register.IndexOf("_auth.RegisterAsync(", StringComparison.Ordinal);
+        Assert.True(kept > 0 && kept < sent);
+        // No name is asked for.
+        Assert.Contains("email, Password.Value, StartDefaults.NameFor(null, email), cancellationToken)", register);
+        Assert.True(register.IndexOf("_start.NotRegisteredAsync(cancellationToken)", StringComparison.Ordinal) > sent);
     }
 
     [Fact]

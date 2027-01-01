@@ -7,10 +7,8 @@ internal sealed record AndroidPasswordRuleRow(string LabelKey, string Automation
 
 internal static class AndroidRegistrationPolicy
 {
-    public static bool CanSubmit(string? name, string? email,
-        string? password, string? confirmation) =>
-        !string.IsNullOrWhiteSpace(name)
-        && !string.IsNullOrWhiteSpace(email)
+    public static bool CanSubmit(string? email, string? password, string? confirmation) =>
+        !string.IsNullOrWhiteSpace(email)
         && PasswordPolicy.IsSatisfied(password)
         && password == confirmation;
 

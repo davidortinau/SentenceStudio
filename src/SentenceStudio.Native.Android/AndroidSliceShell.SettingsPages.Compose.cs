@@ -123,6 +123,8 @@ internal sealed partial class AndroidSliceShell
                 .Padding(AndroidVisualTheme.PagePadding)
                 .TestTag("native.settings.screen"),
         };
+        if (IntroductionCard(Services.Starting.IntroducedTab.Settings, palette) is { } introduction)
+            viewport.Add(introduction);
         if (!_preview)
             viewport.Add(SettingsProfileRow(palette,
                 selected: twoPane && _settingsPage == NativeSettingsPage.Profile));

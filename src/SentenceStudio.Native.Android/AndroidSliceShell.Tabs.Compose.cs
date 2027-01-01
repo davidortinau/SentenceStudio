@@ -144,7 +144,14 @@ internal sealed partial class AndroidSliceShell
             rows.Add(new HorizontalDivider { Color = palette.Border });
         }
         else
+        {
+            if (IntroductionCard(Services.Starting.IntroducedTab.Library, palette, MountainBySource) is { } introduction)
+            {
+                _isLibraryIntroductionSeen = true;
+                viewport.Add(introduction);
+            }
             viewport.Add(MountainCardRow(palette, width));
+        }
         var sections = new (LibrarySection Section, int Icon, string TitleKey, int? Count, string Id)[]
         {
             (LibrarySection.Resources, Resource.Drawable.ic_book, "Library_Resources", LibraryResourceCount,

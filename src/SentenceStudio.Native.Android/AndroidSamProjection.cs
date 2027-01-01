@@ -8,6 +8,7 @@ namespace SentenceStudio.Native.Android;
 
 internal enum AndroidSamRowKind
 {
+    Introduction,
     Dispute,
     Notice,
     Unreadable,

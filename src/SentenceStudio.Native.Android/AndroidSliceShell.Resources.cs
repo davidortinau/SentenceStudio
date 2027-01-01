@@ -168,8 +168,8 @@ internal sealed partial class AndroidSliceShell
                 errorKey = "Dashboard_StarterCreateFailed";
             else if (string.IsNullOrWhiteSpace(profile.TargetLanguage))
             {
-                // Source Index.razor:804-811: no target language sends the learner to onboarding.
-                if (await RouteToOnboardingForMissingTargetLanguageAsync(cancellationToken))
+                // Source Index.razor:804-811: no target language sends the learner to the start.
+                if (await RouteToStartForMissingTargetLanguageAsync(cancellationToken))
                     return;
                 errorKey = "NativeResources_SetTargetLanguage";
             }
@@ -181,7 +181,7 @@ internal sealed partial class AndroidSliceShell
                 if (!HasDashboardOwner(owner))
                     return;
                 if (created.ErrorKey == "NativeResources_SetTargetLanguage"
-                    && await RouteToOnboardingForMissingTargetLanguageAsync(cancellationToken))
+                    && await RouteToStartForMissingTargetLanguageAsync(cancellationToken))
                     return;
                 if (created.Result is NativeResourceMutationResult.Success
                     or NativeResourceMutationResult.AlreadyPresent)

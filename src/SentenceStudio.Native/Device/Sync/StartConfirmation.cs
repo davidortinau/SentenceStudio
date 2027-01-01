@@ -22,9 +22,25 @@ public sealed class DeviceStartConfirmation(IRemoteSyncCompletion sync, ILogger<
     }
 }
 
-/// <summary>The native heads' form, through the owner-bound readiness.</summary>
+/// <summary>
+/// The native heads' form, through the owner-bound readiness. A connection that was lost without a word (airplane mode on
+/// and off) would keep somebody on the start for as long as a request may take, so it gives up sooner and offers Retry.
+/// </summary>
 public sealed class NativeStartConfirmation(INativeSyncReadiness sync) : IStartConfirmation
 {
-    public async Task<bool> ConfirmAsync(string owner, CancellationToken cancellationToken = default) =>
-        await sync.SynchronizeAsync(owner, cancellationToken) == NativeSyncOutcome.Confirmed;
+    internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(20);
+
+    public async Task<bool> ConfirmAsync(string owner, CancellationToken cancellationToken = default)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(Limit);
+        try
+        {
+            return await sync.SynchronizeAsync(owner, limit.Token) == NativeSyncOutcome.Confirmed;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
 }

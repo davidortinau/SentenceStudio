@@ -13252,33 +13252,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Done.
-        /// </summary>
-        internal static string NativeOnboarding_StepDone {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_StepDone", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to In progress.
-        /// </summary>
-        internal static string NativeOnboarding_StepInProgress {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_StepInProgress", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Waiting.
-        /// </summary>
-        internal static string NativeOnboarding_StepWaiting {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_StepWaiting", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your email address can be changed in the web app..
         /// </summary>
         internal static string NativeProfile_EmailReadOnly {

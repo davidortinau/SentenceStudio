@@ -167,6 +167,10 @@ internal static class AndroidVisualTheme
         }
     }
 
+    /// <summary>Whether what stands on the theme's fill is light, as the clock over it then is too.</summary>
+    internal static bool IsDarkUnder(AndroidVisualPalette palette) =>
+        SrgbColor.Parse(palette.Theme.OnPrimary).RelativeLuminance > SrgbColor.Parse(palette.Theme.Primary).RelativeLuminance;
+
     /// <summary>Bootswatch themes keep one page surface in both modes; Material follows the surface.</summary>
     internal static bool UsesDarkScheme(bool dark, string? themeId) =>
         AndroidThemeTokensCatalog.For(themeId, dark).DarkSurface;

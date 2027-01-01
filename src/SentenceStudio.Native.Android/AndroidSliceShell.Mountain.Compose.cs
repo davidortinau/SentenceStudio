@@ -132,6 +132,9 @@ internal sealed partial class AndroidSliceShell
         var column = new Column(Arrangement.SpacedBy(12))
         {
             Modifier.FillMaxSize().VerticalScroll(scroll).Padding(AndroidVisualTheme.PagePadding),
+            // On a phone the list has it, unless Study opened this page past the list.
+            IsLibrarySplitShown || !_isLibraryIntroductionSeen
+                ? IntroductionCard(Services.Starting.IntroducedTab.Library, palette, MountainBySource) : null,
             MoreSegments(MountainKey + ".view",
                 [
                     ("source", MountainWordsText.BySource),

@@ -72,7 +72,7 @@ public sealed class AndroidPackagingTests
     {
         var shell = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.cs"));
         var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
+            HeadRoot, "AndroidSliceShell.Auth.cs"));
         Assert.Contains("rememberMe: Remember.Value", shell);
         Assert.Contains("new Checkbox(@checked: Remember.Value", composition);
         Assert.Contains("NativeAccess.PasswordVisibility", composition);
@@ -104,13 +104,13 @@ public sealed class AndroidPackagingTests
             HeadRoot, "AndroidSliceShell.Compose.cs"));
         var auth = File.ReadAllText(Path.Combine(
             HeadRoot, "AndroidSliceShell.Auth.cs"));
-        var onboarding = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Onboarding.cs"));
+        var start = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Start.cs"));
+        var page = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Start.Compose.cs"));
 
         Assert.Contains("OpenRegistration", shell);
         Assert.Contains("OpenRecovery", shell);
-        Assert.Contains("native.auth.register.open", composition);
-        Assert.Contains("native.auth.forgot.open", composition);
+        Assert.Contains("native.auth.register.open", auth);
+        Assert.Contains("native.auth.forgot.open", auth);
         Assert.Contains("native.auth.register.submit", auth);
         Assert.Contains("native.auth.recovery.send", auth);
         // Source RegisterPage confirmation, as iOS (AF-N01).
@@ -118,28 +118,13 @@ public sealed class AndroidPackagingTests
         Assert.Contains("Register_VerificationSent", auth);
         Assert.Contains("NativePasswordRecoveryOutcome.Accepted", auth);
         Assert.DoesNotContain("PostAsJsonAsync", auth);
-        Assert.Contains("RenderOnboarding(palette)", composition);
-        Assert.Contains("native.auth.onboarding.pending", onboarding);
-        // Step 5 finishes through the shared presenter's owner-checked API write (AF-N04).
-        Assert.DoesNotContain("native.auth.onboarding.unavailable", onboarding);
-        Assert.Contains("auth.SaveOnboardingProfileAsync(draft, cancellationToken)", onboarding);
-        Assert.Contains("auth.FinishOnboardingAsync(createStarter, cancellationToken)", onboarding);
-        Assert.Contains("native.auth.onboarding.finish.starter", onboarding);
-        Assert.Contains("native.auth.onboarding.finish.skip", onboarding);
-        Assert.Contains("NativeOnboardingOptions.NativeLanguages", onboarding);
-        Assert.Contains("NativeOnboardingOptions.TargetLanguages", onboarding);
-        Assert.Contains("NativeOnboardingOptions.SessionMinutes", onboarding);
-        Assert.Contains("NativeOnboardingOptions.CefrLevels", onboarding);
-        Assert.Contains("Common_MinutesShort", onboarding);
-        Assert.Contains("inline: true", onboarding);
-        Assert.Contains("RenderOnboardingSteps(palette)", onboarding);
-        Assert.Contains("new Row(Arrangement.Center", onboarding);
-        Assert.Contains(".VerticalScroll(_onboardingScroll)", onboarding);
-        Assert.Contains("composer.Effect(onboardingKey", composition);
-        Assert.Contains("_onboardingScroll.ScrollToAsync(0, cancellationToken)",
-            composition);
-        Assert.Contains("_onboardingMinutes = 15", onboarding);
-        Assert.Contains("_onboardingCefr = \"A2\"", onboarding);
+        // The steps and their texts are the shared start's, and it says when Study is shown.
+        Assert.Contains("_ => RenderStart(composer, page),", composition);
+        Assert.Contains("StartText.Screen(state, Localize)", page);
+        Assert.Contains("start.EnterAsync(owner, email, auth.AccountConfirmed, cancellationToken)", start);
+        Assert.Contains("await auth.CompleteStartAsync(cancellationToken)", start);
+        Assert.Contains("auth.BeginOnboardingForMissingTargetLanguageAsync(cancellationToken)", start);
+        Assert.False(File.Exists(Path.Combine(HeadRoot, "AndroidSliceShell.Onboarding.cs")));
         Assert.DoesNotContain("Complete your account setup in the WebApp",
             composition);
     }
@@ -152,10 +137,10 @@ public sealed class AndroidPackagingTests
         var composition = File.ReadAllText(Path.Combine(
             HeadRoot, "AndroidSliceShell.Compose.cs"));
 
-        Assert.Contains("MainLayout_SyncingProfile", auth);
-        Assert.Contains("native.auth.sync.progress", auth);
-        Assert.Contains("native.auth.sync.retry", auth);
-        Assert.Contains("native.auth.signin.progress", composition);
+        var start = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.Start.Compose.cs"));
+        Assert.Contains("StartKey + \".progress\"", start);
+        Assert.Contains("main = (\"retry\", RetryStart);", start);
+        Assert.Contains("native.auth.signin.progress", auth);
         // Study's plan loads, waits for sync and retries in the Guided card (Study redesign).
         var board = File.ReadAllText(Path.Combine(HeadRoot, "AndroidSliceShell.StudyBoard.Compose.cs"));
         Assert.Contains("children.Add(StudyLoading(key + \".loading\", palette));", board);
@@ -172,7 +157,7 @@ public sealed class AndroidPackagingTests
     public void PasswordReveal_UsesExplicitNoOpTransformationOnRecomposition()
     {
         var composition = File.ReadAllText(Path.Combine(
-            HeadRoot, "AndroidSliceShell.Compose.cs"));
+            HeadRoot, "AndroidSliceShell.Auth.cs"));
         Assert.Matches(
             @"VisualTransformation = ShowPassword\.Value\s*\?\s*AndroidX\.Compose\.UI\.Text\.Input\.VisualTransformation\.Companion\.None\s*:\s*new PasswordVisualTransformation",
             composition);

@@ -257,6 +257,8 @@ internal sealed partial class AndroidSliceShell
         if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
             parts.Add(QuickPassCard(state.DailyReview.Material.TodaysMisses.Length, palette));
         parts.Add(guided ? SelfStudyCollapsed(state, palette) : SelfStudyExpanded(state, palette));
+        if (IntroductionCard(Services.Starting.IntroducedTab.Study, palette) is { } introduction)
+            parts.Add(introduction);
         if (StudyRecent(state, palette) is { } recent)
             parts.Add(recent);
         return parts;

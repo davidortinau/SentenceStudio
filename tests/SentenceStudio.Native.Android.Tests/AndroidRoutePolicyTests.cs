@@ -23,9 +23,12 @@ public sealed class AndroidRoutePolicyTests
     [Fact]
     public void OnlyReadyAuthenticatedDashboardOpensPlan()
     {
-        Assert.Equal(NativeDestination.Dashboard,
+        // The start comes first for everybody, and opens Study when nothing is missing.
+        Assert.Equal(NativeDestination.Onboarding,
             AndroidRoutePolicy.AfterAuth(new(
                 NativePhase.Ready, NativeDestination.Dashboard, "isolated-user")));
+        Assert.Equal(NativeDestination.SignIn,
+            AndroidRoutePolicy.AfterAuth(new(NativePhase.Ready, NativeDestination.SignIn)));
         Assert.Equal(NativeDestination.SignIn,
             AndroidRoutePolicy.AfterAuth(new(
                 NativePhase.PendingSync, NativeDestination.Dashboard,

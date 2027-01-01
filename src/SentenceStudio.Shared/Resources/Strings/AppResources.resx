@@ -3427,18 +3427,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="NativeOnboarding_StarterFailed" xml:space="preserve">
     <value>Starter content could not be created. You can retry or skip this step.</value>
   </data>
-  <data name="NativeOnboarding_StepDone" xml:space="preserve">
-    <value>Done</value>
-    <comment>Spoken state of a finished onboarding setup step</comment>
-  </data>
-  <data name="NativeOnboarding_StepInProgress" xml:space="preserve">
-    <value>In progress</value>
-    <comment>Spoken state of the onboarding setup step that is running</comment>
-  </data>
-  <data name="NativeOnboarding_StepWaiting" xml:space="preserve">
-    <value>Waiting</value>
-    <comment>Spoken state of an onboarding setup step that has not started</comment>
-  </data>
   <data name="NativeVocabQuiz_FullForm" xml:space="preserve">
     <value>Full form: {0}</value>
   </data>
