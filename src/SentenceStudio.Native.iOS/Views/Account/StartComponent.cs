@@ -74,7 +74,7 @@ internal sealed class StartComponent : Component, IDisposable
             ?
             [
                 Welcome(style, side).Padding(new EdgeInsets(inset, inset, 16, inset)),
-                _pictures.WelcomePicture(12).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity),
+                WelcomePicture(12, side, 40),
             ]
             : HasMountain(state)
             ?
@@ -129,7 +129,7 @@ internal sealed class StartComponent : Component, IDisposable
             Children =
             [
                 Welcome(style, style.ViewportWidth).Padding(new EdgeInsets(12, inset, 8, inset)),
-                _pictures.WelcomePicture(8.5).Frame(maxWidth: double.PositiveInfinity, minHeight: 96, maxHeight: double.PositiveInfinity),
+                WelcomePicture(8.5, style.ViewportWidth, 96),
             ],
         }.Background(AppColors.Primary.ToColor());
         var asked = new VStack(Prefix + ".answers") { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = [.. Step(style, state, screen, isWhole: false)] }
@@ -140,7 +140,7 @@ internal sealed class StartComponent : Component, IDisposable
             Children =
             [
                 // The colour behind the clock.
-                new VStack(Prefix + ".top").Frame(maxWidth: double.PositiveInfinity, maxHeight: 0).Background(AppColors.Primary.ToColor()),
+                new VStack(Prefix + ".top").Frame(maxWidth: double.PositiveInfinity, minHeight: 1, maxHeight: 1).Background(AppColors.Primary.ToColor()).ZIndex(1),
                 new Scroll(Prefix + ".page")
                 {
                     Padding = 0,
@@ -170,6 +170,11 @@ internal sealed class StartComponent : Component, IDisposable
             ],
         };
     }
+
+    // No steeper than this, and at the bottom of its room.
+    private Element WelcomePicture(double spacing, double width, double least) => _pictures.WelcomePicture(spacing)
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: least, maxHeight: Math.Round(width * 0.68))
+        .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Bottom);
 
     // Large text grows less than the rest, so that no word is broken.
     private static Element Large(AppStyle style, string id, string value, double size, ColorPair color) =>
