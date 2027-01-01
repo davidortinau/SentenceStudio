@@ -47,9 +47,22 @@ public sealed class AccountDeletionLateFailureTests
         loginSurvives.Should().BeTrue();
     }
 
-    private static async Task<(string? Detail, bool ProfileSurvives, bool LoginSurvives)> DeleteWithTriggerAsync(string table)
+    [Fact]
+    public async Task ALoginDeleteThatReturnsAFailedResult_AfterTheProfileWasDeleted_SaysPartOfItIsGone()
+    {
+        // Nothing throws here: the login's concurrency stamp changes after the API read it, so
+        // Identity's DeleteAsync returns a failed IdentityResult (ConcurrencyFailure).
+        var (problem, profileSurvives, loginSurvives) = await DeleteWithTriggerAsync(table: null);
+
+        problem.Should().Be(AccountDeletionProblem.PartlyRemoved, "the profile row was committed before the login delete failed");
+        profileSurvives.Should().BeFalse();
+        loginSurvives.Should().BeTrue("the login is what the retry signs in with");
+    }
+
+    private static async Task<(string? Detail, bool ProfileSurvives, bool LoginSurvives)> DeleteWithTriggerAsync(string? table)
     {
         using var baseFactory = new JwtBearerApiFactory();
+        IServiceProvider? apiServices = null;
         // The coach erasure is PostgreSQL's; here it succeeds with nothing to erase, so the
         // answer under test comes from the profile and login steps that follow them (feedback's too).
         using var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -57,8 +70,17 @@ public sealed class AccountDeletionLateFailureTests
             services.RemoveAll<ICoachDataDeletionService>();
             services.AddSingleton<ICoachDataDeletionService>(new NothingToErase());
             services.RemoveAll<IFeedbackDataDeletionService>();
-            services.AddSingleton<IFeedbackDataDeletionService>(new NothingToErase());
+            services.AddSingleton<IFeedbackDataDeletionService>(table is null
+                ? new NothingToErase(async () =>
+                {
+                    // Runs between the API's read of the login and its delete.
+                    using var other = apiServices!.CreateScope();
+                    var otherDb = other.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                    await otherDb.Database.ExecuteSqlRawAsync("UPDATE \"AspNetUsers\" SET \"ConcurrencyStamp\" = 'changed-by-another-request'");
+                })
+                : new NothingToErase());
         }));
+        apiServices = factory.Services;
         using var client = factory.CreateClient();
         var email = $"late-failure-{Guid.NewGuid():N}@test.local";
         (await client.PostAsJsonAsync("/api/auth/register", new { Email = email, Password })).EnsureSuccessStatusCode();
@@ -75,9 +97,10 @@ public sealed class AccountDeletionLateFailureTests
             user.UserProfileId = profileId;
             (await users.UpdateAsync(user)).Succeeded.Should().BeTrue();
             userId = user.Id;
-            await db.Database.ExecuteSqlRawAsync(table == "AspNetUsers"
-                ? "CREATE TRIGGER refuse_delete BEFORE DELETE ON \"AspNetUsers\" BEGIN SELECT RAISE(ABORT, 'delete refused'); END;"
-                : "CREATE TRIGGER refuse_delete BEFORE DELETE ON \"UserProfile\" BEGIN SELECT RAISE(ABORT, 'delete refused'); END;");
+            if (table is not null)
+                await db.Database.ExecuteSqlRawAsync(table == "AspNetUsers"
+                    ? "CREATE TRIGGER refuse_delete BEFORE DELETE ON \"AspNetUsers\" BEGIN SELECT RAISE(ABORT, 'delete refused'); END;"
+                    : "CREATE TRIGGER refuse_delete BEFORE DELETE ON \"UserProfile\" BEGIN SELECT RAISE(ABORT, 'delete refused'); END;");
         }
 
         var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password });
@@ -98,10 +121,13 @@ public sealed class AccountDeletionLateFailureTests
 
     private sealed record Problem(string? Detail);
 
-    private sealed class NothingToErase : ICoachDataDeletionService, IFeedbackDataDeletionService
+    private sealed class NothingToErase(Func<Task>? whileErasingFeedback = null) : ICoachDataDeletionService, IFeedbackDataDeletionService
     {
-        Task<FeedbackDeletionReport> IFeedbackDataDeletionService.DeleteAllForOwnerAsync(string userProfileId, CancellationToken cancellationToken) =>
-            Task.FromResult(new FeedbackDeletionReport(true, 0, null));
+        async Task<FeedbackDeletionReport> IFeedbackDataDeletionService.DeleteAllForOwnerAsync(string userProfileId, CancellationToken cancellationToken)
+        {
+            if (whileErasingFeedback is not null) await whileErasingFeedback();
+            return new FeedbackDeletionReport(true, 0, null);
+        }
 
         public Task<CoachDeletionReport> DeleteAllForOwnerAsync(CoachOwner owner, CancellationToken cancellationToken = default) =>
             Task.FromResult(new CoachDeletionReport(true, 0, new Dictionary<string, int>(), null, false));
