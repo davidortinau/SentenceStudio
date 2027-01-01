@@ -166,7 +166,7 @@ public sealed record CurrentProfileSummary(
     [property: Description("Dashboard New: words never practised.")] int NewWordCount,
     [property: Description("Dashboard Learning: words being learned.")] int LearningWordCount,
     [property: Description("Dashboard Familiar: words the learner marked familiar, not yet confirmed by practice.")] int FamiliarWordCount,
-    [property: Description("Dashboard Review: how many words are due for review now.")] int ReviewWordCount,
+    [property: Description("How many words are due for review now and can be practised.")] int ReviewWordCount,
     [property: Description("Dashboard Known: words the learner knows.")] int KnownWordCount,
     [property: Description("The total on the Vocabulary screen as it opens: the same words as TotalWordCount.")] int VocabularyScreenWordCount,
     [property: Description("Total skill profiles.")] int SkillCount,

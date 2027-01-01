@@ -21,6 +21,9 @@ public sealed class Mountain
     /// <summary>The sources that gave a word, from the bottom of the mountain up: the largest first, not sorted last.</summary>
     public IReadOnlyList<MountainSource> Sources { get; }
 
+    /// <summary>Today's mountain: its rings leave room for the mark of a word practiced today.</summary>
+    internal bool IsToday { get; private init; }
+
     public int Met => Words.Count;
     public int Known { get; }
 
@@ -50,6 +53,13 @@ public sealed class Mountain
         var sources = SourcesOf(words);
         var place = sources.Select((source, at) => (source.Source, at)).ToDictionary(item => item.Source ?? string.Empty, item => item.at);
         return new(words.OrderBy(word => place[word.Source ?? string.Empty]).ThenBy(word => word.Id, StringComparer.Ordinal).ToList(), sources);
+    }
+
+    /// <summary><see cref="InPlace"/>, where the words practiced today have their mark.</summary>
+    internal static Mountain OfToday(IReadOnlyCollection<MountainWord> words)
+    {
+        var mountain = InPlace(words);
+        return new([.. mountain.Words], mountain.Sources) { IsToday = true };
     }
 
     /// <summary>The words as they are given, for the timeline, which has an order of its own.</summary>
@@ -92,6 +102,9 @@ public sealed class Mountain
                 (met, known) = (met + 1, known + (word.IsKnown ? 1 : 0));
         return (met, known);
     }
+
+    /// <summary>The lit words practiced today, known or not.</summary>
+    public int PracticedToday(MountainLight light) => Words.Count(word => light.On(word) && light.IsPracticedToday(word));
 }
 
 /// <summary>Which words are lit; the others are dimmed and stay where they are.</summary>
@@ -113,11 +126,19 @@ public sealed class MountainLight
     public static MountainLight Of(string? source) => new(word => word.Source == source);
 
     /// <summary>The words with these IDs: today's, when Study opens the Library.</summary>
-    public static MountainLight These(IEnumerable<string> wordIds)
+    /// <param name="practicedToday">Those of them that were practiced today, which have a mark of their own.</param>
+    public static MountainLight These(IEnumerable<string> wordIds, IEnumerable<string>? practicedToday = null)
     {
         var ids = wordIds.ToHashSet(StringComparer.Ordinal);
-        return new(word => ids.Contains(word.Id)) { IsWords = true };
+        return new(word => ids.Contains(word.Id)) { IsWords = true, _practiced = (practicedToday ?? []).Where(ids.Contains).ToHashSet(StringComparer.Ordinal) };
     }
+
+    private HashSet<string>? _practiced;
+
+    /// <summary>Some of its words were practiced today.</summary>
+    internal bool MarksPractice => _practiced is { Count: > 0 };
+
+    public bool IsPracticedToday(MountainWord word) => word.IsPracticedToday || _practiced?.Contains(word.Id) == true;
 
     public bool On(MountainWord word) => _on(word);
 }

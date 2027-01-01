@@ -87,7 +87,9 @@ public sealed class AndroidMoreScreensContractTests
         Assert.Contains("new SettingsCoordinator(", more);
         Assert.Contains("new ProfileCoordinator(", Source("AndroidSliceShell.SettingsPages.Compose.cs"));
         Assert.Contains("new SkillsCoordinator(", more);
-        Assert.Contains("new VocabularyBrowser(", more);
+        // One way to make it, also for Add Word and what the mountain opens.
+        Assert.Contains("var vocabulary = CreateVocabularyBrowser();", more);
+        Assert.Contains("new VocabularyBrowser(", Source("AndroidSliceShell.Library.cs"));
         Assert.Contains("new ActivityLogCoordinator(", more);
         Assert.Contains("new ActivityLogReader(", more);
         foreach (var file in MoreFiles)
@@ -234,7 +236,7 @@ public sealed class AndroidMoreScreensContractTests
         var actions = Source("AndroidSliceShell.VocabularyDuplicates.Compose.cs");
         var word = Between(actions, "private ComposableNode VocabularyWordActions(",
             "private DropdownMenuItem VocabularyMenuItem(");
-        Assert.Contains("new TextButton(() => RunMoreOnUi(vocabulary.SaveAsync), enabled: state.CanSave)", word);
+        Assert.Contains("new TextButton(state.Creating ? SaveNewWord : () => RunMoreOnUi(vocabulary.SaveAsync), enabled: state.CanSave)", word);
         Assert.DoesNotContain("WindowWidthDp", word);
         Assert.DoesNotContain("save.menu", word);
         Assert.DoesNotContain("save.toolbar", word);

@@ -122,8 +122,9 @@ internal sealed partial class AndroidSliceShell
         new Composed(composer => LibraryPage(palette, composer.Remember(() => new ComposeScrollState())));
 
     /// <summary>
-    /// The Library root (iOS 0a8e1b16, the Apple Music Library pattern): Resources (with
-    /// its count once read), Vocabulary, Skills and Minimal Pairs, then Quick add.
+    /// The Library root (iOS 0a8e1b16, the Apple Music Library pattern): Your mountain, then Resources,
+    /// Vocabulary, Skills and Minimal Pairs with their counts, then Quick add. Beside the mountain its row
+    /// is the chosen one; on a phone it is a card with a small picture that opens its page.
     /// </summary>
     private ComposableNode LibraryPage(AndroidVisualPalette palette, ComposeScrollState scroll)
     {
@@ -133,19 +134,26 @@ internal sealed partial class AndroidSliceShell
                 .Padding(AndroidVisualTheme.PagePadding)
                 .TestTag("native.library.list"),
         };
-        var rows = new Column
+        var width = (IsLibrarySplit ? NativeAdaptiveLayout.LibrarySidebarWidth : WindowWidthDp) - 2 * AndroidVisualTheme.PagePadding;
+        var stack = NativeAdaptiveLayout.RowsStack(width, WindowFontScale);
+        var rows = new Column { Modifier.FillMaxWidth() };
+        if (IsLibrarySplit)
         {
-            Modifier.FillMaxWidth(),
-        };
+            rows.Add(LibraryRow(Resource.Drawable.ic_mountain, Localize("Mountain_Title"), LibraryCounts?.Words,
+                "native.library.row.mountain", ShowMountainBeside, palette, stack, selected: NewWord is null));
+            rows.Add(new HorizontalDivider { Color = palette.Border });
+        }
+        else
+            viewport.Add(MountainCardRow(palette, width));
         var sections = new (LibrarySection Section, int Icon, string TitleKey, int? Count, string Id)[]
         {
             (LibrarySection.Resources, Resource.Drawable.ic_book, "Library_Resources", LibraryResourceCount,
                 "native.library.row.resources"),
-            (LibrarySection.Vocabulary, Resource.Drawable.ic_translate, "Nav_Vocabulary", null,
+            (LibrarySection.Vocabulary, Resource.Drawable.ic_translate, "Nav_Vocabulary", LibraryCounts?.Words,
                 "native.library.row.vocabulary"),
-            (LibrarySection.Skills, Resource.Drawable.ic_track_changes, "Nav_Skills", null,
+            (LibrarySection.Skills, Resource.Drawable.ic_track_changes, "Nav_Skills", LibraryCounts?.Skills,
                 "native.library.row.skills"),
-            (LibrarySection.Pairs, Resource.Drawable.ic_graphic_eq, "Nav_MinimalPairs", null,
+            (LibrarySection.Pairs, Resource.Drawable.ic_graphic_eq, "Nav_MinimalPairs", LibraryCounts?.Pairs,
                 "native.library.row.minimal-pairs"),
         };
         for (var index = 0; index < sections.Length; index++)
@@ -153,7 +161,7 @@ internal sealed partial class AndroidSliceShell
             if (index > 0)
                 rows.Add(new HorizontalDivider { Color = palette.Border });
             var (section, icon, titleKey, count, id) = sections[index];
-            rows.Add(LibraryRow(section, icon, Localize(titleKey), count, id, palette));
+            rows.Add(LibraryRow(icon, Localize(titleKey), count, id, () => OpenLibraryPage(section), palette, stack));
         }
         var card = new Surface
         {
@@ -167,7 +175,7 @@ internal sealed partial class AndroidSliceShell
             viewport.Add(StatusAlert(Error.Value, palette, error: true, automationId: "native.shell.error"));
         if (_libraryErrorKey is { } error)
             viewport.Add(StatusAlert(Localize(error), palette, error: true, automationId: "native.library.error"));
-        viewport.Add(QuickAddGrid(palette));
+        viewport.Add(QuickAddGrid(palette, width));
         return new Column
         {
             Modifier.FillMaxSize().TestTag("native.library.screen"),
@@ -176,41 +184,51 @@ internal sealed partial class AndroidSliceShell
         };
     }
 
-    /// <summary>A list row: icon, title, the count when it is already read, and a chevron.</summary>
-    private ComposableNode LibraryRow(LibrarySection section, int icon, string title, int? count, string id,
-        AndroidVisualPalette palette)
+    /// <summary>
+    /// A list row: icon, title, the count when it is already read, and a chevron; a check mark on the chosen
+    /// one. In very large text (<paramref name="stack"/>) the count goes under the title, which has the row.
+    /// </summary>
+    private ComposableNode LibraryRow(int icon, string title, int? count, string id, Action open,
+        AndroidVisualPalette palette, bool stack, bool selected = false)
     {
-        var label = count is { } shown
-            ? string.Create(CultureInfo.CurrentCulture, $"{title}, {shown}") : title;
-        var row = new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
+        var number = count?.ToString("N0", CultureInfo.CurrentCulture);
+        var label = number is null ? title : $"{title}, {number}";
+        var name = Body(title, palette);
+        if (selected)
+            (name.Color, name.FontWeight) = (palette.PrimaryText, FontWeight.Bold);
+        var total = number is null ? null : Body(number, palette, secondary: true, modifier: Modifier.TestTag(id + ".count"));
+        var modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
+            .TestTag(id)
+            .Clickable(open)
+            .Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12)
+            .Semantics(semantics =>
+            {
+                semantics.ContentDescription(label);
+                semantics.Role(SemanticsRole.Button);
+                if (selected)
+                    semantics.Selected(true);
+            });
+        if (stack)
+            return new Column(Arrangement.SpacedBy(2)) { modifier, name, total };
+        name.Modifier = Modifier.Weight(1f);
+        return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
-            Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
-                .TestTag(id)
-                .Clickable(() => OpenLibraryPage(section))
-                .Padding(horizontal: AndroidVisualTheme.CardPadding, vertical: 12)
-                .Semantics(semantics =>
-                {
-                    semantics.ContentDescription(label);
-                    semantics.Role(SemanticsRole.Button);
-                }),
-            new Icon(icon, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText },
-            Body(title, palette, modifier: Modifier.Weight(1f)),
+            modifier,
+            new Icon(icon, null) { Modifier = Modifier.Size(22), Tint = selected ? palette.PrimaryText : palette.Text },
+            name,
+            total,
+            selected
+                ? new Icon(Icons.Default.Check, null) { Modifier = Modifier.Size(20), Tint = palette.PrimaryText }
+                : new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null) { Modifier = Modifier.Size(20), Tint = palette.SecondaryText },
         };
-        if (count is { } total)
-            row.Add(Body(total.ToString(CultureInfo.CurrentCulture), palette, secondary: true));
-        row.Add(new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
-        {
-            Modifier = Modifier.Size(20),
-            Tint = palette.SecondaryText,
-        });
-        return row;
     }
 
-    /// <summary>Two columns on a phone; on a wider window one per button, up to four (as on iOS).</summary>
-    private ComposableNode QuickAddGrid(AndroidVisualPalette palette)
+    /// <summary>A new word first. Outlined tiles on the page itself; one column where two would cut a word.</summary>
+    private ComposableNode QuickAddGrid(AndroidVisualPalette palette, double width)
     {
         var items = LibraryQuickAddItems;
-        var columns = WindowWidthDp >= 600 ? Math.Clamp(items.Count, 2, 4) : 2;
+        var columns = NativeAdaptiveLayout.QuickAddColumns(width, WindowFontScale);
+        var lines = NativeAdaptiveLayout.QuickAddLabelsWrap(width, WindowFontScale) ? 2 : 1;
         var grid = new Column(Arrangement.SpacedBy(8))
         {
             Modifier.FillMaxWidth().TestTag("native.library.quickadd"),
@@ -224,7 +242,7 @@ internal sealed partial class AndroidSliceShell
             {
                 var index = start + column;
                 row.Add(index < items.Count
-                    ? QuickAddTile(items[index], palette)
+                    ? QuickAddTile(items[index], palette, lines)
                     : new Box { Modifier.Weight(1f) });
             }
             grid.Add(row);
@@ -232,15 +250,17 @@ internal sealed partial class AndroidSliceShell
         return grid;
     }
 
-    private ComposableNode QuickAddTile(LibraryQuickAddItem item, AndroidVisualPalette palette)
+    private ComposableNode QuickAddTile(LibraryQuickAddItem item, AndroidVisualPalette palette, int lines)
     {
         var title = Localize(item.TitleKey);
-        var caption = Body(title, palette, modifier: Modifier.FillMaxWidth());
-        caption.FontSize = new Sp(AndroidVisualTheme.CaptionSize);
+        var caption = Body(WholeWords(title), palette, modifier: Modifier.FillMaxWidth());
         caption.Align = TextAlign.Center;
-        var tile = new Surface
+        // The icon, and the lines a label may take, so that the tiles of a row are as tall.
+        var height = (int)Math.Ceiling(58 + 23 * lines * Math.Max(1, WindowFontScale));
+        caption.Modifier = Modifier.FillMaxWidth().Padding(top: 6);
+        return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
         {
-            Modifier = Modifier.Weight(1f).HeightIn(min: 84)
+            Modifier.Weight(1f).HeightIn(min: height)
                 .Border(1, palette.Border, AndroidVisualTheme.CardRadius)
                 .Clip(AndroidVisualTheme.CardRadius)
                 .TestTag($"native.library.quickadd.{item.Id}")
@@ -249,17 +269,11 @@ internal sealed partial class AndroidSliceShell
                 {
                     semantics.ContentDescription(title);
                     semantics.Role(SemanticsRole.Button);
-                }),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
-            Color = palette.Card,
-        };
-        tile.Add(new Column(Arrangement.SpacedBy(6), Alignment.Horizontal.CenterHorizontally)
-        {
-            Modifier.FillMaxWidth().Padding(10),
-            new Icon(item.Icon, null) { Modifier = Modifier.Size(22), Tint = palette.PrimaryText },
+                })
+                .Padding(horizontal: 6, vertical: 12),
+            new Icon(item.Icon, null) { Modifier = Modifier.Size(24), Tint = palette.Text },
             caption,
-        });
-        return tile;
+        };
     }
 
     // ---- Settings tab rows ----
@@ -289,7 +303,7 @@ internal sealed partial class AndroidSliceShell
             new Text(name)
             {
                 Color = selected ? palette.PrimaryText : palette.Text,
-                FontSize = new Sp(20),
+                FontSize = palette.Sp(20),
                 FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold,
             },
         };

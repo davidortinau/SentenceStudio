@@ -669,6 +669,7 @@ internal sealed partial class AppController
             {
                 // The page is gone; close the quiz so the failure shows on the dashboard.
                 CloseQuiz();
+                ReturnFromQuizToMountain();
                 throw;
             }
             if (result is {
@@ -703,6 +704,7 @@ internal sealed partial class AppController
     private async Task ReturnToDashboardAsync()
     {
         CloseQuiz();
+        ReturnFromQuizToMountain();
         Publish();
         if (_dashboard is not null)
             Dashboard = await _dashboard.RefreshAsync(_lifetime.Token);

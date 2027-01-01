@@ -50,7 +50,7 @@ internal sealed partial class AppController
     // Source NavigationBlocked (App/ApplicationController.cs:190).
     private bool IsLibraryNavigationBlocked => IsBusy
         || _resources?.IsNavigationBlocked == true || _skills?.IsPending == true
-        || _vocabulary?.IsNavigationBlocked == true || _newWord?.IsNavigationBlocked == true || _import?.IsNavigationBlocked == true
+        || _vocabulary?.IsNavigationBlocked == true || _newWord?.IsSaving == true || _import?.IsNavigationBlocked == true
         || _youTube?.IsNavigationBlocked == true || _youTubeChannel?.IsNavigationBlocked == true
         || _samSlotPhase == SamSlotPhase.CheckingShown;
 
@@ -190,13 +190,14 @@ internal sealed partial class AppController
     /// Approved deviation D8 (user decision): the released app keeps Study on the new-user
     /// page until relaunch after the first resource save; Next reloads Study so it shows the plan.
     /// </summary>
-    private void OnResourceCreated()
+    private void OnResourceCreated() => ReloadStudyOfNewLearner();
+
+    private void ReloadStudyOfNewLearner()
     {
-        if (_dashboard is not { } dashboard || _disposed || !Dashboard.IsNewUser
-            || _dashboardOwner != _resourceOwner)
+        if (_dashboard is not { } dashboard || _disposed || !Dashboard.IsNewUser || _dashboardOwner != LibraryOwner())
             return;
         ReloadDashboardAfterFirstResourceAsync(dashboard).Observe(ex =>
-            _logger?.LogWarning(ex, "Study reload after the first resource save failed."));
+            _logger?.LogWarning(ex, "Study reload after the first resource or word failed."));
     }
 
     private async Task ReloadDashboardAfterFirstResourceAsync(NativeDashboardPresenter dashboard)
@@ -252,12 +253,16 @@ internal sealed partial class AppController
     {
         if (Resources is not { } resources || LibraryOwner() is null)
             return;
+        if (!LeaveNewWord())
+            return;
         RunResources(() => resources.OpenAsync(id));
     }
 
     internal void AddResource()
     {
         if (Resources is not { IsFormOpen: false } resources)
+            return;
+        if (!LeaveNewWord())
             return;
         resources.OpenCreate();
     }

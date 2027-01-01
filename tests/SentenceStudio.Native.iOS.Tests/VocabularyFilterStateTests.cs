@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using SentenceStudio.Native;
 using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Shared.Models;
@@ -62,6 +63,15 @@ public sealed class VocabularyFilterStateTests
         Assert.Empty(filters.ChipFilters);
         Assert.Equal(string.Empty, filters.FieldText);
         Assert.Equal(string.Empty, persisted);
+    }
+
+    [Fact]
+    public void NotKnown_IsEveryWordMetAndNotKnownYet_AsTheMountainCountsThem()
+    {
+        var filters = new VocabularyFilterState(null, _ => { });
+        NativeVocabularyEntry[] words = [.. Words, Words[0] with { Id = "known", IsKnown = true }];
+        filters.ChangeFilter("status", SearchQueryParser.StatusNotKnown, live: true);
+        Assert.Equal(["word-one", "word-two"], filters.Filter(words, "added", true).Select(word => word.Id).Order());
     }
 
     [Fact]

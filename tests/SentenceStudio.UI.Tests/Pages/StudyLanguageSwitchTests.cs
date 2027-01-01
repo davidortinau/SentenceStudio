@@ -320,7 +320,6 @@ public sealed class StudyLanguageSwitchTests
     private static async Task<ActivityPageFixture> CreateAsync(
         bool seedKorean = true, Action<IServiceCollection>? configure = null)
     {
-        DashboardStarterCreationTests.RecordingProgress.Calls.Clear();
         var fixture = await ActivityPageFixture.CreateAsync(services =>
         {
             ActivityPageFixture.WithLearnerScope(services);

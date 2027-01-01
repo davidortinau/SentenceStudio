@@ -1,20 +1,20 @@
 using Microsoft.Extensions.Logging;
+using SentenceStudio.Native.Features.Vocabulary;
 using SentenceStudio.Services;
 
 namespace SentenceStudio.Native.iOS.App;
 
 /// <summary>
-/// The Library's Quick add "Add Word": the form Vocabulary's plus opens, over whatever page is open in
-/// the Library or over none. It has its own browser, so the page under it keeps its place, its
-/// search and an unsaved draft, and is there again when the form closes.
+/// The Library's Quick add "Add Word" (<see cref="NewWordForm{TBrowser}"/>): the form Vocabulary's plus opens, over
+/// whatever page is open in the Library or over none.
 /// </summary>
 internal sealed partial class AppController
 {
-    private AppVocabularyBrowser? _newWord;
+    private NewWordForm<AppVocabularyBrowser>? _newWord;
     private NativeMessage? _newWordToast;
 
     /// <summary>The browser whose new-word form is open over the Library; null when it is not.</summary>
-    internal AppVocabularyBrowser? NewWord => _newWord is { IsFormOpen: true } word ? word : null;
+    internal AppVocabularyBrowser? NewWord => _newWord?.Open;
 
     /// <summary>What Add Word saved, until its timer or a tap closes it.</summary>
     internal NativeMessage? NewWordToast => _newWordToast;
@@ -37,56 +37,57 @@ internal sealed partial class AppController
             _logger?.LogWarning("Add Word refused an absent or untrusted owner.");
             return;
         }
-        ReleaseNewWord();
-        var word = CreateVocabularyBrowser();
-        _newWord = word;
-        RunVocabulary(async () =>
-        {
-            if (!await word.OpenForNewWordAsync(owner) && ReferenceEquals(_newWord, word) && !word.IsFormOpen)
-                ReleaseNewWord();
-        });
+        var form = _newWord ??= new(CreateVocabularyBrowser);
+        RunVocabulary(() => form.OpenAsync(owner));
     }
 
     /// <summary>Saves the new word; when it is saved the form closes and the pages under it read again.</summary>
     internal void SaveNewWord()
     {
-        if (NewWord is not { } word)
+        if (_newWord is not { } form)
             return;
         RunVocabulary(async () =>
         {
-            await word.SaveAsync();
-            if (word.IsFormOpen || !ReferenceEquals(_newWord, word))
+            if (await form.SaveAsync() is not { } saved || _disposed || !ReferenceEquals(_newWord, form))
                 return;
-            var feedback = word.ListState;
-            _newWordToast = new NativeMessage(feedback.FeedbackWarning ? NativeMessageKind.Info : NativeMessageKind.Success,
-                null, feedback.Feedback);
-            ReleaseNewWord();
+            _newWordToast = new NativeMessage(saved.Unconfirmed ? NativeMessageKind.Info : NativeMessageKind.Success, null, saved.Message);
+            ReloadStudyOfNewLearner();
             if (Vocabulary is { } vocabulary)
                 await vocabulary.ReloadAsync();
             // A word saved without a resource can have made My Words.
             if (Resources is { } resources)
-                RunResources(resources.LoadListAsync);
+                RunResources(async () =>
+                {
+                    await resources.LoadListAsync();
+                    await resources.RefreshWordsAsync();
+                });
             else
                 RefreshResourceCount();
         });
     }
 
-    /// <summary>Back or Cancel leaves without saving; not while it saves.</summary>
+    /// <summary>Back, Cancel or Discard leaves without saving; not while it saves.</summary>
     internal void CloseNewWord()
     {
-        if (_newWord is { IsNavigationBlocked: false })
-            ReleaseNewWord();
+        _newWord?.Close();
         Publish();
+    }
+
+    /// <summary>
+    /// Another page in the Library is wanted: an empty form closes, one with something in it asks first.
+    /// </summary>
+    /// <returns>Whether nothing is over the page now.</returns>
+    internal bool LeaveNewWord()
+    {
+        var left = _newWord?.TryLeave() ?? true;
+        Publish();
+        return left;
     }
 
     private void ReleaseNewWord()
     {
-        if (_newWord is not { } word)
-            return;
+        _newWordToast = null;
+        _newWord?.Dispose();
         _newWord = null;
-        word.Changed -= Publish;
-        word.CloseWord();
-        word.Close();
-        word.Dispose();
     }
 }

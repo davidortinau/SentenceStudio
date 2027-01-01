@@ -397,7 +397,7 @@ internal sealed partial class AndroidSliceShell
     {
         var caption = Body(text, palette, secondary: !danger,
             modifier: tag is null ? null : Modifier.TestTag(tag));
-        caption.FontSize = new Sp(AndroidVisualTheme.CaptionSize + 1);
+        caption.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize + 1);
         if (danger)
             caption.Color = palette.Danger;
         return caption;
@@ -539,7 +539,7 @@ internal sealed partial class AndroidSliceShell
             var notice = Body(repair, palette, secondary: true,
                 modifier: Modifier.TestTag($"native.sam.repair.{index}")
                     .Semantics(semantics => semantics.ContentDescription(region)));
-            notice.FontSize = new Sp(AndroidVisualTheme.CaptionSize + 1);
+            notice.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize + 1);
             parts.Add(notice);
         }
         if (AndroidSamCards.ShowsMessageActions(entry))

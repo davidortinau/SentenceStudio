@@ -1,5 +1,7 @@
+using CoreFoundation;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Services.Progress;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -28,6 +30,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private readonly VocabularyWordComponent _wordEdit;
     private readonly VocabularyWordComponent _wordQuickAdd;
     private readonly VocabularyDuplicatesComponent _duplicates;
+    private readonly MountainComponent _mountain;
     private readonly MinimalPairsListComponent _pairsList;
     private readonly MinimalPairsCreateComponent _pairCreate;
     private readonly MinimalPairsSessionComponent _pairSession;
@@ -78,6 +81,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         _wordAdd = new VocabularyWordComponent(controller, creating: true);
         _wordEdit = new VocabularyWordComponent(controller, creating: false);
         _wordQuickAdd = new VocabularyWordComponent(controller, creating: true, quickAdd: true);
+        _mountain = new MountainComponent(controller);
         _duplicates = new VocabularyDuplicatesComponent(controller);
         _pairsList = new MinimalPairsListComponent(controller);
         _pairCreate = new MinimalPairsCreateComponent(controller);
@@ -94,6 +98,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         _activityLog = new ActivityLogComponent(controller);
         _recentLookups = new RecentLookupsComponent(controller);
         controller.Changed += OnChanged;
+        controller.MountainChanged += OnMountainChanged;
     }
 
     // Source ApplicationScene: the theme's tint, text, page colours and mode around the whole app.
@@ -102,6 +107,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     protected override Element Body()
     {
         _controller.ChangeDynamicType(DynamicTypeName(EnvironmentValue(EnvironmentValues.DynamicTypeSize)));
+        _controller.ChangeScheme(EnvironmentValue(EnvironmentValues.ColorScheme));
         return _controller.Style.Root(Content(), _controller.ChangeViewportSize)
             .OnHingeChange(_controller.ChangeHinge);
     }
@@ -181,6 +187,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         _ => _signIn,
     };
 
+    private bool _splitsAside, _splitsReturning;
+
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
     // own navigation path, and Sam's slot (search role, trailing on iOS 26). A tap on Sam's slot
     // opens his panel over the current tab, which stays selected. The slot's alert gives the
@@ -191,6 +199,24 @@ internal sealed class AppRootComponent : Component, IDisposable
         var text = AppController.Text;
         _controller.ReconcileNotices();
         var state = _controller.SamState;
+        // A split view made before an activity hid the tab bar does not get the room under the bar back, on a wide window.
+        // So both are made again when an activity returns to their tab, after the bar. (After a return to Study the first
+        // tab opened still lacks it: see docs/moeum.md.)
+        if (_controller.IsRegularWidth && (_controller.IsQuizOpen || _controller.IsActivityOpen))
+            (_splitsAside, _splitsReturning) = (true, false);
+        else if (_splitsAside && !_splitsReturning && _controller.SelectedTab != AppController.StudyTab)
+        {
+            _splitsReturning = true;
+            DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, TimeSpan.FromMilliseconds(50)), () =>
+            {
+                if (!_splitsReturning)
+                    return;
+                (_splitsAside, _splitsReturning) = (false, false);
+                Render("splits");
+            });
+        }
+        var aside = _splitsAside;
+        static Element Aside(string tab) => new VStack($"native.tab.{tab}.aside");
         var tabs = new Tabs("native.shell")
         {
             Selection = _controller.SelectedTab,
@@ -206,11 +232,11 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
                 new Tab(AppController.LibraryTab)
                 {
-                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [LibrarySplit()]
+                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [aside ? Aside("library") : LibrarySplit()]
                 },
                 new Tab(AppController.SettingsTab)
                 {
-                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsSplit()]
+                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [aside ? Aside("settings") : SettingsSplit()]
                 },
                 // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(AppController.SamTab)
@@ -492,7 +518,9 @@ internal sealed class AppRootComponent : Component, IDisposable
     // at a place (Import Content, YouTube Import) starts in the detail column. In a compact width
     // (a phone) SwiftUI collapses the columns to one stack with the deepest open page on top.
     // The keys stay the same on every render.
-    private SplitView LibrarySplit()
+    private double _sidebarWidth;
+
+    private CustomLayout LibrarySplit()
     {
         var text = AppController.Text;
         var skills = _controller.Skills;
@@ -509,6 +537,14 @@ internal sealed class AppRootComponent : Component, IDisposable
         var youTubeOpen = _controller.YouTubeImport is not null;
         var channelOpen = false;
         LibraryPlace? place = null;
+        // The mountain is a page on a phone, under what it opens. On a wide window it is what the Library shows
+        // when nothing is open, in place of the two empty columns.
+        var wide = _controller.IsRegularWidth;
+        var mountainPage = !wide && _controller.IsMountainOpen;
+        var mountainWord = _controller.IsWordFromMountain;
+        if (mountainPage)
+            path.Add(new ComponentHost("native.mountain.host", _mountain));
+        var mountainLevels = path.Count;
         if (importOpen)
         {
             path.Add(new ComponentHost("native.import.content.host", _importContent));
@@ -555,6 +591,16 @@ internal sealed class AppRootComponent : Component, IDisposable
                         ? new ComponentHost("native.minimalpairs.create.host", _pairCreate)
                         : new ComponentHost("native.minimalpairs.session.host", _pairSession)));
         }
+        else if (mountainWord && vocabulary is not null)
+        {
+            // The word alone: the list it is read from does not show.
+            vocabularyFormOpen = vocabulary.IsFormOpen;
+            duplicatesShown = vocabulary.DuplicatePanel is not null && (!vocabularyFormOpen || vocabulary.WordFromDuplicates);
+            if (duplicatesShown)
+                path.Add(new ComponentHost("native.vocabulary.duplicates.host", _duplicates));
+            if (vocabularyFormOpen)
+                path.Add(WithSamEntry("native.mountain.word.sam", new ComponentHost("native.vocabulary.edit.host", _wordEdit)));
+        }
         else if (vocabulary is not null)
         {
             place = LibraryPlace.Vocabulary;
@@ -596,7 +642,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             path.Add(WithSamEntry("native.library.word.sam",
                 new ComponentHost("native.library.word.host", _wordQuickAdd)));
         var shown = path.Count;
-        var startsInDetail = importOpen || youTubeOpen || studyResourceOpen && placeLevels == 0
+        var startsInDetail = importOpen || youTubeOpen || mountainPage || mountainWord || studyResourceOpen && placeLevels == 0
             || newWordOpen && levelsUnderNewWord == 0;
         var detailRoot = SplitLayout.DetailRootIndex(startsInDetail);
         if (shown > 0)
@@ -617,12 +663,16 @@ internal sealed class AppRootComponent : Component, IDisposable
                 if (count >= placeLevels)
                     return;
             }
-            CloseOpenPageTo(count);
+            if (placeLevels > mountainLevels && count < placeLevels)
+                CloseOpenPageTo(Math.Max(0, count - mountainLevels));
+            // Back from the mountain's own page, unless what was over it would not close.
+            if (mountainPage && count == 0 && !HasLibraryPage)
+                _controller.CloseMountain();
         }
 
         void CloseOpenPageTo(int count)
         {
-            var shown = placeLevels;
+            var shown = placeLevels - mountainLevels;
             if (importOpen)
             {
                 if (count < shown && vocabularyFormOpen)
@@ -659,6 +709,16 @@ internal sealed class AppRootComponent : Component, IDisposable
                     _controller.CloseMinimalPairs();
                 else if (count < shown && pairsChild)
                     _controller.ClosePairsChild();
+                return;
+            }
+            if (mountainWord && vocabulary is not null)
+            {
+                if (vocabularyFormOpen)
+                    _controller.CloseVocabularyWord();
+                if (duplicatesShown && count == 0)
+                    _controller.CloseVocabularyDuplicates();
+                if (count == 0)
+                    _controller.CloseVocabulary();
                 return;
             }
             if (vocabulary is not null)
@@ -710,7 +770,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         // leaves the open one (nothing happens while its Back is refused).
         void Select(LibraryPlace target, Action open)
         {
-            if (place == target)
+            // The list's row of the page under Add Word takes the form away; what is in it is asked about first.
+            if (!_controller.LeaveNewWord() || place == target)
                 return;
             if (shown > 0)
             {
@@ -726,20 +787,23 @@ internal sealed class AppRootComponent : Component, IDisposable
             open();
         }
 
+        var mountainBeside = wide && shown == 0;
         Element content = !startsInDetail && shown > 0
             ? path[0]
-            : ColumnPlaceholder("native.library.content.placeholder", text("Library_ChooseSection"));
+            : ColumnPlaceholder("native.library.content.placeholder", mountainBeside ? string.Empty : text("Library_ChooseSection"));
         // Source SceneNavigation.RemoveLast: closing the detail column's root ends full screen.
         var detailOpen = !startsInDetail && shown > detailRoot;
         if (!detailOpen)
             _libraryFullScreen = false;
         if (_libraryShownColumns is { } kept && (kept.Levels != shown || _libraryFullScreen))
             _libraryShownColumns = null;
+        if (mountainWord && !mountainPage && shown > 0)
+            path[0] = WithWayBackToMountain(path[0]);
         Element detail = shown > detailRoot
             ? detailOpen ? WithFullScreenButton(path[detailRoot]) : path[detailRoot]
-            : ColumnPlaceholder("native.library.detail.placeholder", text("Library_ChooseItem"));
+            : ColumnPlaceholder("native.library.detail.placeholder", mountainBeside ? string.Empty : text("Library_ChooseItem"));
         var contentWidth = SplitLayout.ContentColumnWidth(shown);
-        return new SplitView("native.library.split")
+        Element split = new SplitView("native.library.split")
         {
             ColumnVisibility = _libraryReportedVisibility
                 ?? _libraryShownColumns?.Visibility
@@ -801,10 +865,16 @@ internal sealed class AppRootComponent : Component, IDisposable
                     RowBackgroundDark = AppColors.Card.Dark,
                     Title = text("Nav_Library"),
                     SectionSpacing = LayoutMetrics.PageGap,
-                    Children = [new Section("native.library.rows")
+                    Children = [.. MountainCard(wide), new Section("native.library.rows")
                     {
                         Children =
                         [
+                            .. wide ? [NavRow("native.library.row.mountain", "mountain.2", text("Mountain_Title"),
+                                // The count would cut the name in the narrowest list (Vocabulary's row has the same one); a stacked row has room.
+                                () => Select(LibraryPlace.Mountain, _controller.OpenMountain),
+                                _controller.LibraryRowsStack ? _controller.LibraryVocabularyCount?.ToString("N0", CultureInfo.CurrentCulture) : null,
+                                selected: mountainBeside,
+                                symbolSize: 15, symbolColor: mountainBeside ? AppColors.PrimaryText : AppColors.Text)] : Array.Empty<Element>(),
                             LibraryRow("native.library.row.resources", "book.closed", "Library_Resources",
                                 _controller.LibraryResourceCount, place == LibraryPlace.Resources,
                                 () => Select(LibraryPlace.Resources, _controller.OpenResources)),
@@ -819,6 +889,12 @@ internal sealed class AppRootComponent : Component, IDisposable
                                 () => Select(LibraryPlace.Pairs, OpenMinimalPairs)),
                         ],
                     }, QuickAdd()],
+                }).OnGeometryChange(size =>
+                {
+                    if (!wide || Math.Abs(size.Width - _sidebarWidth) < 0.5)
+                        return;
+                    _sidebarWidth = size.Width;
+                    Render("library-split");
                 }),
                 content,
                 new NavigationStack("native.library.detail.stack")
@@ -830,6 +906,14 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
             ],
         };
+        // Over the two empty columns, beside the list: SwiftUI gives three columns no way to join two of them.
+        return new CustomLayout("native.library.layers")
+        {
+            Layout = AppOverlayLayout.Instance,
+            Children = mountainBeside && _sidebarWidth > 0
+                ? [split, new ComponentHost("native.mountain.host", _mountain).Padding(new EdgeInsets(0, _sidebarWidth, 0, 0))]
+                : [split],
+        };
     }
 
     // The page's colour behind the columns: on iPad a strip over them, behind the tab bar, shows the
@@ -837,7 +921,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private static Element OnSplitPage(Element column) =>
         column.ContainerBackground(AppColors.Page.ToColor(), ContainerBackgroundPlacement.NavigationSplitView);
 
-    private enum LibraryPlace { Resources, Vocabulary, Skills, Pairs }
+    private enum LibraryPlace { Mountain, Resources, Vocabulary, Skills, Pairs }
 
     // Source SceneNavigation.WithFullScreenButton:140-170: the detail column's root page gets a
     // Full Screen button, left out in a compact width, that hides the sidebar and the content
@@ -874,6 +958,69 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
             ],
         };
+    }
+
+    // Beside the list a word has no Back of its own; this one leads to the mountain it was opened from.
+    private Toolbar WithWayBackToMountain(Element page) => new("native.mountain.word.toolbar")
+    {
+        Children =
+        [
+            page,
+            new ToolbarItem("native.mountain.word.back.item")
+            {
+                Placement = "cancellationAction",
+                Children = [new ActionButton("native.mountain.word.back")
+                {
+                    Title = AppController.Text("Mountain_Title"),
+                    Symbol = "chevron.backward",
+                    Action = () =>
+                    {
+                        _controller.CloseVocabularyWord();
+                        _controller.CloseVocabulary();
+                    },
+                }],
+            },
+        ],
+    };
+
+    // On a phone the mountain is a card over the list, with a small picture of it.
+    private Section[] MountainCard(bool wide)
+    {
+        if (wide || _controller.Mountain is not { } browser)
+            return [];
+        const string key = "native.library.row.mountain";
+        var style = _controller.PageStyle;
+        var say = new MountainText(AppController.Text);
+        var counts = browser.Mountain is { } mountain ? $"{say.MetCount(mountain.Met)}, {say.Known(mountain.Known)}" : string.Empty;
+        var stack = _controller.LibraryRowsStack;
+        return [new Section("native.library.mountain")
+        {
+            Children = [new ActionButton(key)
+            {
+                AccessibilityText = browser.Mountain is { } words ? say.Summary(words) : say.Title,
+                Action = _controller.OpenMountain,
+                Children = [new HStack(key + ".label")
+                {
+                    Spacing = LayoutMetrics.CardInset,
+                    Children =
+                    [
+                        .. stack ? Array.Empty<Element>() : [_mountain.Miniature(key + ".picture", 92, 80)],
+                        new Surface(key + ".lines")
+                        {
+                            Spacing = 2,
+                            FlexibleWidth = true,
+                            FrameAlignment = "leading",
+                            Children =
+                            [
+                                style.Text(key + ".title", say.Title, TextRole.Body1Bold),
+                                style.Text(key + ".counts", counts, TextRole.Body1, AppTextTone.Secondary),
+                            ],
+                        },
+                        AppStyle.Glyph(key + ".chevron", "chevron.right", AppColors.Secondary, 13),
+                    ],
+                }],
+            }],
+        }];
     }
 
     // Source sidebar selection: true while any Library page is open.
@@ -1380,6 +1527,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                 if (vocabulary.IsFormOpen)
                     (vocabulary.IsCreatingWord ? _wordAdd : _wordEdit).Render("vocabulary-word");
             }
+            _mountain.Update();
             if (_controller.NewWord is not null)
                 _wordQuickAdd.Render("new-word");
             if (_controller.Resources is { } resources)
@@ -1406,5 +1554,21 @@ internal sealed class AppRootComponent : Component, IDisposable
         Render("application");
     }
 
-    public void Dispose() => _controller.Changed -= OnChanged;
+    // A pick or a drag draws the mountain's page alone; only other words, for the card in the list, draw the rest.
+    private void OnMountainChanged()
+    {
+        _mountain.Update();
+        if (ReferenceEquals(_mountainInList, _controller.Mountain?.Mountain))
+            return;
+        _mountainInList = _controller.Mountain?.Mountain;
+        Render("library-split");
+    }
+
+    private Mountain? _mountainInList;
+
+    public void Dispose()
+    {
+        _controller.Changed -= OnChanged;
+        _controller.MountainChanged -= OnMountainChanged;
+    }
 }

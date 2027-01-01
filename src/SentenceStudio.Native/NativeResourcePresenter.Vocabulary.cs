@@ -174,6 +174,11 @@ public sealed partial class NativeResourcePresenter
         return NativeResourceMutationResult.Success;
     }
 
+    /// <summary>Reads the open resource's words again after they changed elsewhere; what is typed in the form stays.</summary>
+    public Task<NativeResourceMutationResult> RefreshVocabularyAsync(CancellationToken cancellationToken = default) =>
+        MutateVocabularyAsync((_, _, _) => Task.FromResult(NativeResourceMutationResult.Success), cancellationToken,
+            requireLanguage: false, wroteRows: () => false);
+
     public Task<NativeResourceMutationResult> RemoveVocabularyAsync(
         string wordId, CancellationToken cancellationToken = default)
     {

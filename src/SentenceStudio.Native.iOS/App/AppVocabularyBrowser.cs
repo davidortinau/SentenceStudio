@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using CoreFoundation;
 using Foundation;
 using Microsoft.Extensions.Logging;
@@ -232,33 +230,7 @@ internal sealed class AppVocabularyBrowser : VocabularyBrowser
     }
 
     /// <summary>Store work on a pool thread, then back on the main thread before the state changes.</summary>
-    protected override async Task<T> OffUiAsync<T>(Func<Task<T>> work)
-    {
-        T result = default!;
-        ExceptionDispatchInfo? failure = null;
-        try
-        {
-            result = await Task.Run(work).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            failure = ExceptionDispatchInfo.Capture(ex);
-        }
-        await new MainQueue();
-        failure?.Throw();
-        return result;
-    }
-
-    private readonly struct MainQueue : INotifyCompletion
-    {
-        public MainQueue GetAwaiter() => this;
-        public bool IsCompleted => NSThread.IsMain;
-        public void OnCompleted(Action continuation) =>
-            DispatchQueue.MainQueue.DispatchAsync(continuation);
-        public void GetResult()
-        {
-        }
-    }
+    protected override Task<T> OffUiAsync<T>(Func<Task<T>> work) => MainThread.ReturnToAsync(work);
 }
 
 /// <summary>

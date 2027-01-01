@@ -220,7 +220,7 @@ public sealed class MountainPageTests
         await fixture.Renderer.ChangeElementAsync(id, "not-sorted-target", other.Id);
         await fixture.Renderer.ClickElementAsync(id, "id", "not-sorted-put");
         board.BySource!.Words.Single(word => word.Id == loose).Source.Should().Be(WordSources.Class);
-        fixture.Toasts.Should().ContainSingle().Which.Text.Should().Be("1 word put in Fixture resource");
+        fixture.Toasts.Should().ContainSingle().Which.Text.Should().Be("1 word is in Fixture resource now.");
         (await fixture.RowsAsync<LearningResource>()).Single(row => row.Id == theirs.Id).SourceKind.Should().BeNull();
     }
 

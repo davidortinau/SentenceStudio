@@ -58,7 +58,7 @@
         @if (loose.Count > 0)
         {
             <section aria-labelledby="not-sorted-loose-title" data-testid="not-sorted-loose">
-                <h2 class="ss-title3" id="not-sorted-loose-title">@Localize["Mountain_NoResource"]</h2>
+                <h2 class="ss-title3" id="not-sorted-loose-title">@Localize["Mountain_LooseWords"]</h2>
                 @if (targets.Count == 0)
                 {
                     <p class="text-secondary-ss">@Localize["Mountain_NoResourceToUse"]</p>
@@ -207,7 +207,7 @@
         var words = chosen.ToList();
         if (!await Resources.BulkAssociateWordsWithResourceAsync(target, words, owner))
             return false;
-        Toast.ShowSuccess(string.Format(Localize.Culture, Localize["Mountain_PutDone"], Words(words.Count), targets.Find(item => item.Id == target).Title));
+        Toast.ShowSuccess(new MountainText(key => Localize[key], Localize.Culture).PutDone(words.Count, targets.Find(item => item.Id == target).Title));
         chosen.Clear();
         return true;
     });

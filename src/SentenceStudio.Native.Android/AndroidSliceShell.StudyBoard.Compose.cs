@@ -27,24 +27,19 @@ internal sealed partial class AndroidSliceShell
     private bool CanChooseSelfStudy =>
         !_preview && HasDashboardOwner(Auth.UserId) && Dashboard.ChooseOwn is not null;
 
-    private void AddStudyBoard(Column viewport, AndroidVisualPalette palette)
+    /// <param name="top">What stands over the board on the page; the header joins it.</param>
+    private void AddStudyBoard(Column viewport, Column top, AndroidVisualPalette palette)
     {
-        viewport.Add(StudyHeader(palette));
-        var focus = StudyFocusColumn(palette);
+        top.Add(StudyHeader(palette));
+        viewport.Add(top);
         if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale))
         {
             // The focus column and the Activities card start at the same top edge.
-            var column = new Column(Arrangement.SpacedBy(12))
-            {
-                Modifier.Width((int)NativeAdaptiveLayout.StudyFocusColumnWidth).TestTag(StudyPrefix + ".focus"),
-            };
-            foreach (var part in focus)
-                column.Add(part);
             viewport.Add(new Row(Arrangement.SpacedBy(16), Alignment.Vertical.Top)
             {
                 Modifier.FillMaxWidth().TestTag(StudyPrefix + ".columns"),
-                column,
-                StudyActivitiesCard(palette, Modifier.Weight(1f)),
+                StudyFocusWithMountain(NativeAdaptiveLayout.StudyFocusColumnWidth, besideActivities: true, palette),
+                StudyActivitiesCard(palette, StudyMeasured(Modifier.Weight(1f), "activities")),
             });
             return;
         }
@@ -52,7 +47,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
         };
-        foreach (var part in focus)
+        foreach (var part in StudyFocusColumn(palette))
             stacked.Add(part);
         viewport.Add(stacked);
         viewport.Add(StudyActivitiesCard(palette, Modifier.FillMaxWidth()));
@@ -64,9 +59,9 @@ internal sealed partial class AndroidSliceShell
     /// other, each scrolling on its own; beside each other held as a book, one above the other
     /// on a tabletop. The app bar heads the first half (iOS: the title is in the first half), so
     /// the halves start at the content's top. <paramref name="first"/> is the page's scrolled
-    /// column (its notices are already in it); null when the board stays whole.
+    /// column and <paramref name="top"/> its notices; null when the board stays whole.
     /// </summary>
-    private ComposableNode? StudyHalves(ComposableNode appBar, Column first, AndroidVisualPalette palette)
+    private ComposableNode? StudyHalves(ComposableNode appBar, Column first, Column top, AndroidVisualPalette palette)
     {
         if (!NativeAdaptiveLayout.StudyInHalves(WindowPosture, Dashboard.IsNewUser && !_preview)
             || ContentFoldSplit() is not { } split)
@@ -75,14 +70,20 @@ internal sealed partial class AndroidSliceShell
         var box = ContentBoxDp;
         var firstWidth = book ? split.FirstDp : box.Width;
         var secondWidth = book ? box.Width - split.FirstDp - split.GapDp : box.Width;
-        first.Add(StudyHeader(palette, firstWidth));
-        var focus = new Column(Arrangement.SpacedBy(12))
+        top.Add(StudyHeader(palette, firstWidth, cardsBelow: !book));
+        first.Add(top);
+        if (book)
+            first.Add(StudyFocusWithMountain(Math.Floor(firstWidth - 2 * AndroidVisualTheme.PagePadding), besideActivities: false, palette));
+        else
         {
-            Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
-        };
-        foreach (var part in StudyFocusColumn(palette))
-            focus.Add(part);
-        first.Add(focus);
+            var focus = new Column(Arrangement.SpacedBy(12))
+            {
+                Modifier.FillMaxWidth().TestTag(StudyPrefix + ".focus"),
+            };
+            foreach (var part in StudyFocusColumn(palette))
+                focus.Add(part);
+            first.Add(focus);
+        }
         var firstHalf = new Column
         {
             (book ? Modifier.Width((int)Math.Round(split.FirstDp)).FillMaxHeight()
@@ -126,34 +127,28 @@ internal sealed partial class AndroidSliceShell
     // ---- Header -------------------------------------------------------------------------------
 
     /// <summary>
-    /// The language (the switch), a one-line progress summary, and today's summary in a pill:
+    /// The language (the switch), how many words are met and known, and today's summary in a pill:
     /// beside the language where the row is wide enough at the current text size, under it
     /// where narrower, so its words keep a line.
     /// </summary>
-    private ComposableNode StudyHeader(AndroidVisualPalette palette, double? width = null)
+    /// <param name="cardsBelow">The cards are stacked under it, so today's mountain is beside its text and not under them.</param>
+    private ComposableNode StudyHeader(AndroidVisualPalette palette, double? width = null, bool? cardsBelow = null)
     {
         var state = Dashboard;
         var left = new Column(Arrangement.SpacedBy(2))
         {
-            StudyLanguageHeading(palette, 28),
+            new Box { StudyMeasured(Modifier.Companion, "language"), StudyLanguageHeading(palette, 28) },
         };
         if (state.VocabSummary is { } vocab)
-        {
-            var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
-            left.Add(StudyCaption(StudyFormat("Study_KnownSummary",
-                    vocab.Known.ToString("N0", CultureInfo.CurrentCulture),
-                    total.ToString("N0", CultureInfo.CurrentCulture),
-                    Math.Round(vocab.SuccessRate7d * 100).ToString("F0", CultureInfo.CurrentCulture)),
-                palette, StudyPrefix + ".summary"));
-        }
+            left.Add(StudyWordCounts(StudySummaryText.From(vocab, Localize), palette));
         var pill = StudyTodayPill(state, palette);
         if (NativeAdaptiveLayout.StudyHeaderStacked(width ?? WindowWidthDp, WindowFontScale))
         {
-            left.Modifier = Modifier.FillMaxWidth();
             var column = new Column(Arrangement.SpacedBy(8))
             {
                 Modifier.FillMaxWidth().TestTag(StudyPrefix + ".header"),
-                left,
+                cardsBelow ?? !NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale)
+                    ? StudyHeaderWithMountain(left, (width ?? WindowWidthDp) - 2 * AndroidVisualTheme.PagePadding, palette) : left,
             };
             if (pill is not null)
                 column.Add(pill);
@@ -168,6 +163,32 @@ internal sealed partial class AndroidSliceShell
         if (pill is not null)
             row.Add(pill);
         return row;
+    }
+
+    // The words met beside an open ring and the words known beside a filled dot, as everywhere the app
+    // draws a word, with the accuracy on the next line. TalkBack hears one sentence.
+    private ComposableNode StudyWordCounts(StudySummaryText summary, AndroidVisualPalette palette)
+    {
+        const string key = StudyPrefix + ".summary";
+        ComposableNode Count(string id, string value, bool known) => new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
+        {
+            Modifier.Padding(end: 16).TestTag(key + id).ClearAndSetSemantics(_ => { }),
+            WordMark(palette.Text, known),
+            StudyStrong(value, palette, key + id + ".text"),
+        };
+        var lines = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.TestTag(key).Semantics(semantics => semantics.ContentDescription(summary.Spoken)),
+            new FlowRow { StudyMeasured(Modifier.Companion, "counts"), Count(".met", summary.Met, known: false), Count(".known", summary.Known, known: true) },
+        };
+        _studyAccuracyShown = summary.Accuracy is not null;
+        if (summary.Accuracy is { } accuracy)
+            lines.Add(new Box
+            {
+                StudyMeasured(Modifier.TestTag(key + ".accuracy").ClearAndSetSemantics(_ => { }), "accuracy"),
+                StudyCaption(accuracy, palette, key + ".accuracy.text"),
+            });
+        return lines;
     }
 
     // After any study today: what it changed. Before: what the plan holds. Then the streak.
@@ -198,7 +219,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.Padding(horizontal: 8, vertical: 4),
                 Color = Color.FromHex(warning.Text),
-                FontSize = new Sp(12),
+                FontSize = palette.Sp(12),
                 FontWeight = FontWeight.SemiBold,
             });
             parts.Add(badge);
@@ -327,7 +348,7 @@ internal sealed partial class AndroidSliceShell
         var text = new Text(label.ToUpper(CultureInfo.CurrentCulture))
         {
             Color = palette.Text,
-            FontSize = new Sp(13),
+            FontSize = palette.Sp(13),
             FontWeight = FontWeight.SemiBold,
         };
         return new Row(Arrangement.SpacedBy(6), Alignment.Vertical.CenterVertically)
@@ -556,7 +577,7 @@ internal sealed partial class AndroidSliceShell
             ? NativeStudyBoard.GuidedContent(state.Cards) : NativeGuidedContent.None;
         var (done, total) = state.Phase == NativePhase.Ready ? NativeStudyBoard.StepCount(state.Cards) : (0, 0);
         ComposableNode? ring = total == 0 ? null
-            : StepRing(StudyPrefix + ".guided.collapsed.ring", (float)done / total, $"{done}/{total}", 36, palette,
+            : StepRing(StudyPrefix + ".guided.collapsed.ring", (float)done / total, $"{done}/{total}", 48, palette,
                 StudyFormat("Study_PlanSteps", done, total));
         return CollapsedFocus(StudyPrefix + ".guided.collapsed", GuidedIcon(), Localize("Study_Guided"),
             StudyResourceLine(content.ResourceTitles, StudySkillTitle(state, content.SkillId)), ring,
@@ -794,7 +815,8 @@ internal sealed partial class AndroidSliceShell
         header.Add(StudyFilterMenu(focus, palette));
         var content = new Column(Arrangement.SpacedBy(12))
         {
-            Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
+            // Narrower than other cards: a tile keeps its longest word ("Conversation") whole.
+            Modifier.FillMaxWidth().Padding(horizontal: 12, vertical: AndroidVisualTheme.CardPadding),
             header,
         };
         if (_studyLaunchErrorKey is { } launchError)
@@ -806,7 +828,7 @@ internal sealed partial class AndroidSliceShell
         var columns = aloneWidth is { } alone
             ? NativeAdaptiveLayout.StudyTileColumns(alone, WindowFontScale, besideFocus: false)
             : NativeAdaptiveLayout.StudyTileColumns(WindowWidthDp, WindowFontScale);
-        var grid = new Column(Arrangement.SpacedBy(8))
+        var grid = new Column(Arrangement.SpacedBy(6))
         {
             Modifier.FillMaxWidth().TestTag(key + ".grid"),
         };
@@ -815,7 +837,7 @@ internal sealed partial class AndroidSliceShell
         for (var start = 0; start < tiles.Length; start += columns)
         {
             var tall = hasLine && tiles.Skip(start).Take(columns).Any(tile => tile.Route == NativeActivityCatalog.DailyReview);
-            var row = new Row(Arrangement.SpacedBy(8))
+            var row = new Row(Arrangement.SpacedBy(6))
             {
                 Modifier.FillMaxWidth(),
             };
@@ -868,7 +890,7 @@ internal sealed partial class AndroidSliceShell
             new Icon(Resource.Drawable.ic_filter_list, null) { Modifier = Modifier.Size(22), Tint = palette.Text },
         };
         if (on)
-            label.Add(new Text(FilterTitle(current)) { Color = palette.Text, FontSize = new Sp(14) });
+            label.Add(new Text(FilterTitle(current)) { Color = palette.Text, FontSize = palette.Sp(14) });
         anchor.Add(label);
         var menu = new DropdownMenu(expanded: _moreMenu == StudyFilterMenuKey, onDismissRequest: CloseMoreMenu)
         {
@@ -940,20 +962,19 @@ internal sealed partial class AndroidSliceShell
         icon.Tint = palette.Text;
         var top = new Row(Arrangement.SpaceBetween, Alignment.Vertical.CenterVertically)
         {
-            Modifier.FillMaxWidth().HeightIn(min: 26),
+            Modifier.FillMaxWidth().HeightIn(min: StepMarkSize),
             icon,
         };
         if (mark is not null)
-            top.Add(StepRing(id + ".ring", (float)mark.Fraction,
-                mark.Step.ToString(CultureInfo.CurrentCulture), 26, palette, spoken: null, muted: mark.IsExtra));
-        var title = Body(name, palette, modifier: Modifier.TestTag(id + ".title"));
-        title.FontSize = new Sp(14);
+            top.Add(StepMark(id + ".ring", mark, palette));
+        var title = Body(WholeWords(name), palette, modifier: Modifier.TestTag(id + ".title"));
+        title.FontSize = palette.Sp(14);
         title.FontWeight = mark is null ? FontWeight.Normal : FontWeight.SemiBold;
         title.MaxLines = 2;
         title.Overflow = TextOverflow.Ellipsis;
         var body = new Column(Arrangement.SpacedBy(6))
         {
-            Modifier.FillMaxWidth().Padding(10),
+            Modifier.FillMaxWidth().Padding(horizontal: 6, vertical: 10),
             top,
             title,
         };
@@ -1029,37 +1050,66 @@ internal sealed partial class AndroidSliceShell
         return track;
     }
 
-    // A determinate ring with its label in the middle: a plan step's number, or done of total.
-    private static ComposableNode StepRing(string tag, float fraction, string label, int size,
-        AndroidVisualPalette palette, string? spoken, bool muted = false)
+    private const int StepMarkSize = 30;
+
+    // A plan step: a ring with its number, filled from the bottom as the step goes on and solid when it
+    // is done. One past the study time is muted until then.
+    private ComposableNode StepMark(string tag, NativePlanMark mark, AndroidVisualPalette palette)
     {
-        var modifier = Modifier.Size(size).TestTag(tag);
-        // A step past the study time: muted until it is done.
-        if (muted && fraction < 1f)
+        var tint = mark.IsExtra ? palette.TertiaryText : palette.Success;
+        var fraction = (float)Math.Clamp(mark.Fraction, 0, 1);
+        var done = mark.IsDone;
+        var line = 3 * WindowDensity;
+        var modifier = Modifier.Size(new Dp(StepMarkSize * Math.Max(1, WindowFontScale))).TestTag(tag);
+        if (mark.IsExtra && !done)
             modifier = modifier.Alpha(0.45f);
-        modifier = spoken is null
-            ? modifier.ClearAndSetSemantics(_ => { })
-            : modifier.ClearAndSetSemantics(semantics => semantics.ContentDescription(spoken));
         return new Box
         {
-            modifier,
-            new CircularProgressIndicator
+            modifier.ClearAndSetSemantics(_ => { }).DrawBehind(scope =>
             {
-                Modifier = Modifier.FillMaxSize(),
-                Progress = Math.Clamp(fraction, 0f, 1f),
-                Color = muted ? palette.TertiaryText : palette.Success,
-                TrackColor = palette.Border,
-                StrokeWidthDp = 3,
-            },
-            new Text(label)
+                var radius = scope.Size.Width / 2;
+                if (done)
+                {
+                    scope.DrawCircle(tint, radius);
+                    return;
+                }
+                if (fraction > 0)
+                    scope.ClipRect(new Rect(0, scope.Size.Height * (1 - fraction), scope.Size.Width, scope.Size.Height),
+                        filled => filled.DrawCircle(tint.WithOpacity(0.35f), radius));
+                scope.DrawCircle(tint, radius - line / 2, style: DrawingStyle.Stroke(line));
+            }),
+            new Text(mark.Step.ToString(CultureInfo.CurrentCulture))
             {
                 Modifier = Modifier.Align(Alignment.Center),
-                Color = palette.Text,
-                FontSize = new Sp(size >= 34 ? 11 : 12),
-                FontWeight = FontWeight.SemiBold,
+                Color = !done ? palette.Text : mark.IsExtra ? palette.Background : palette.OnSuccess,
+                FontSize = palette.Sp(14),
+                FontWeight = FontWeight.Bold,
             },
         };
     }
+
+    // How much of the plan is done: a determinate ring with done of total in the middle.
+    private ComposableNode StepRing(string tag, float fraction, string label, int size,
+        AndroidVisualPalette palette, string spoken) => new Box
+    {
+        Modifier.Size(new Dp(size * Math.Max(1, WindowFontScale))).TestTag(tag)
+            .ClearAndSetSemantics(semantics => semantics.ContentDescription(spoken)),
+        new CircularProgressIndicator
+        {
+            Modifier = Modifier.FillMaxSize(),
+            Progress = Math.Clamp(fraction, 0f, 1f),
+            Color = palette.Success,
+            TrackColor = palette.Border,
+            StrokeWidthDp = 3,
+        },
+        new Text(label)
+        {
+            Modifier = Modifier.Align(Alignment.Center),
+            Color = palette.Text,
+            FontSize = palette.Sp(12),
+            FontWeight = FontWeight.SemiBold,
+        },
+    };
 
     // ---- Video Watching picker ----------------------------------------------------------------
 
@@ -1133,14 +1183,14 @@ internal sealed partial class AndroidSliceShell
     private static Text StudyCaption(string value, AndroidVisualPalette palette, string tag)
     {
         var text = Body(value, palette, secondary: true, modifier: Modifier.TestTag(tag));
-        text.FontSize = new Sp(13);
+        text.FontSize = palette.Sp(13);
         return text;
     }
 
     private static Text StudyStrong(string value, AndroidVisualPalette palette, string tag, Color? color = null)
     {
         var text = Body(value, palette, modifier: Modifier.TestTag(tag));
-        text.FontSize = new Sp(14);
+        text.FontSize = palette.Sp(14);
         text.FontWeight = FontWeight.SemiBold;
         if (color is { } tone)
             text.Color = tone;

@@ -15,6 +15,9 @@ namespace SentenceStudio.Services;
 /// </summary>
 public class SearchQueryParser : ISearchQueryParser
 {
+    /// <summary>A status that is two: every word that is not Known (<c>status:notknown</c>).</summary>
+    public const string StatusNotKnown = "notknown";
+
     // Regex pattern to match filter tokens: (tag|resource|lemma|status|association):value
     // Supports quoted values for multi-word filters: tag:"multi word"
     // Also supports unquoted values that end at whitespace
@@ -126,7 +129,7 @@ public class SearchQueryParser : ISearchQueryParser
         // Validate status values
         if (normalizedType == "status")
         {
-            var validStatuses = new[] { "known", "learning", "unknown" };
+            var validStatuses = new[] { "known", "learning", "unknown", StatusNotKnown };
             return validStatuses.Contains(filterValue.ToLowerInvariant());
         }
 

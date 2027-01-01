@@ -213,7 +213,7 @@ internal sealed partial class AndroidSliceShell
             new Text(Localize(NativeMinimalPairsText.Mode))
             {
                 Modifier = Modifier.TestTag(NativeMinimalPairsAccess.ModeLabel),
-                Color = palette.Text, FontSize = new Sp(16), FontWeight = FontWeight.Bold,
+                Color = palette.Text, FontSize = palette.Sp(16), FontWeight = FontWeight.Bold,
             },
             MinimalPairsModeButton(NativeMinimalPairsText.Focus, NativeMinimalPairsMode.Focus,
                 NativeMinimalPairsAccess.ModeFocus, list),
@@ -306,13 +306,13 @@ internal sealed partial class AndroidSliceShell
                 }),
             new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
-                new Text(pair.WordA) { Color = palette.Text, FontSize = new Sp(20), FontWeight = FontWeight.SemiBold },
-                new Text(vs) { Color = palette.SecondaryText, FontSize = new Sp(13) },
-                new Text(pair.WordB) { Color = palette.Text, FontSize = new Sp(20), FontWeight = FontWeight.SemiBold },
+                new Text(pair.WordA) { Color = palette.Text, FontSize = palette.Sp(20), FontWeight = FontWeight.SemiBold },
+                new Text(vs) { Color = palette.SecondaryText, FontSize = palette.Sp(13) },
+                new Text(pair.WordB) { Color = palette.Text, FontSize = palette.Sp(20), FontWeight = FontWeight.SemiBold },
             },
         };
         if (!string.IsNullOrEmpty(pair.ContrastLabel))
-            details.Add(new Text(pair.ContrastLabel) { Color = palette.SecondaryText, FontSize = new Sp(13) });
+            details.Add(new Text(pair.ContrastLabel) { Color = palette.SecondaryText, FontSize = palette.Sp(13) });
         var deleteLabel = $"{Localize(NativeMinimalPairsText.Delete)} {label}";
         var delete = new IconButton(
             () => MinimalPairsCommand((presenter, token) => presenter.RequestDeleteAsync(pair.Id, token)),
@@ -451,7 +451,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.Padding(10),
                 Color = selected ? palette.OnPrimary : palette.Text,
-                FontSize = new Sp(15),
+                FontSize = palette.Sp(15),
                 MaxLines = 1,
             });
             rows.Add(row);
@@ -472,7 +472,7 @@ internal sealed partial class AndroidSliceShell
             badge.Add(new Text(chosen.Target)
             {
                 Modifier = Modifier.Padding(horizontal: 8, vertical: 2),
-                Color = palette.OnPrimary, FontSize = new Sp(13), FontWeight = FontWeight.Bold,
+                Color = palette.OnPrimary, FontSize = palette.Sp(13), FontWeight = FontWeight.Bold,
             });
             children.Add(badge);
         }
@@ -525,7 +525,7 @@ internal sealed partial class AndroidSliceShell
             header.Add(new Text(Localize(notice))
             {
                 Modifier = Modifier.TestTag(NativeMinimalPairsAccess.AudioNotice),
-                Color = palette.WarningText, FontSize = new Sp(13),
+                Color = palette.WarningText, FontSize = palette.Sp(13),
             });
         items.Add(header);
         items.Add(new Row(Arrangement.SpacedBy(16), Alignment.Vertical.CenterVertically)
@@ -630,7 +630,7 @@ internal sealed partial class AndroidSliceShell
             new Text(tile.Term)
             {
                 Modifier = Modifier.Align(Alignment.Center).FillMaxWidth().Padding(8),
-                Color = palette.Text, FontSize = new Sp(26), FontWeight = FontWeight.SemiBold,
+                Color = palette.Text, FontSize = palette.Sp(26), FontWeight = FontWeight.SemiBold,
                 Align = TextAlign.Center,
             },
         };
@@ -654,7 +654,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier.TestTag(id).Semantics(semantics => semantics.ContentDescription(label)),
                 Body(Localize(key), palette),
-                new Text(value) { Color = color, FontSize = new Sp(22), FontWeight = FontWeight.SemiBold },
+                new Text(value) { Color = color, FontSize = palette.Sp(22), FontWeight = FontWeight.SemiBold },
             };
         }
         return new Column(Arrangement.SpacedBy(16), Alignment.Horizontal.CenterHorizontally)

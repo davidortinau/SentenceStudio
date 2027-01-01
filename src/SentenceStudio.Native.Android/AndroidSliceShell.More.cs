@@ -24,7 +24,7 @@ namespace SentenceStudio.Native.Android;
 /// </summary>
 internal sealed partial class AndroidSliceShell
 {
-    private enum MoreScreen { None, Skills, Vocabulary, ActivityLog, ImportContent, YouTubeImport }
+    private enum MoreScreen { None, Skills, Vocabulary, ActivityLog, ImportContent, YouTubeImport, Mountain }
 
     private string? _moreMenu;
     private SettingsCoordinator? _settings;
@@ -47,6 +47,7 @@ internal sealed partial class AndroidSliceShell
         MoreScreen.ActivityLog => RenderActivityLog(palette),
         MoreScreen.ImportContent => RenderImportContent(palette),
         MoreScreen.YouTubeImport => RenderYouTubeImport(palette),
+        MoreScreen.Mountain => MountainPage(palette),
         _ => RenderDashboard(palette),
     };
 
@@ -89,6 +90,8 @@ internal sealed partial class AndroidSliceShell
             return;
         _moreMenu = null;
         Error.Value = string.Empty;
+        // Not opened by the mountain: closing it does not count as its word's end.
+        _mountainWay.ForgetWord();
         var owner = MoreOwner();
         if (owner is null)
             global::Android.Util.Log.Warn("SentenceStudio.Native",
@@ -113,13 +116,7 @@ internal sealed partial class AndroidSliceShell
                 });
                 break;
             case MoreScreen.Vocabulary when owner is not null:
-                var vocabulary = new VocabularyBrowser(
-                    provider.GetRequiredService<INativeResourceStore>(), scope,
-                    provider.GetRequiredService<IPreferencesService>(),
-                    provider.GetRequiredService<INativeQuizMedia>(),
-                    provider.GetRequiredService<ILogger<VocabularyBrowser>>(),
-                    Localize);
-                vocabulary.Changed += OnMoreChanged;
+                var vocabulary = CreateVocabularyBrowser();
                 _vocabulary = vocabulary;
                 RunMoreOnUi(async () =>
                 {
@@ -155,6 +152,8 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Back from a More screen, innermost layer first (menu, dialog, form, sheet).</summary>
     private bool HandleMoreBack()
     {
+        if (HandleSortingBack())
+            return true;
         if (!IsMoreScreenOpen)
             return false;
         if (_moreMenu is not null)
@@ -241,9 +240,16 @@ internal sealed partial class AndroidSliceShell
         var page = MorePage;
         if (page == MoreScreen.None || IsMorePageBlocked(page))
             return;
+        // Under what the mountain opened is the mountain (MorePage).
+        if (page == MoreScreen.Mountain)
+            LeaveMountain();
         MorePage = MoreScreen.None;
+        if (page == MoreScreen.Vocabulary)
+            _mountainWay.ForgetWord();
         _moreMenu = null;
         ReleaseMorePage(page);
+        if (_tab == ShellTab.Library)
+            RefreshLibrary();
     }
 
     /// <summary>A page that is saving cannot close (Back waits, the tab bar is disabled).</summary>
