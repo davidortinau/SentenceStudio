@@ -326,8 +326,10 @@ class NextTests(unittest.TestCase):
 
     def test_a_merge_made_before_the_list_was_shown_starts_nothing_until_he_asks(self):
         self.listed([item(1), item(2)])
-        self.posted_at("2026-11-25T12:00:00Z")
-        self.merged(at="2026-11-25T11:59:00Z")
+        # An hour ago: a merge older than the days a list is kept drops the list, which is another case.
+        hour = time.time() - 3600
+        self.posted_at(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(hour)))
+        self.merged(at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(hour - 60)))
         self.assertEqual(nxt.file_all("wide"), ([], False))
         self.assertEqual(self.github.issues(), [])
         self.assertEqual(len(self.github.said()), 1)

@@ -310,7 +310,7 @@ Enter via overflow: checkboxes on cards/rows, Select all / none, action select: 
 - Find duplicates / duplicate manager (also from word editor): groups with recommended keeper, memory-aid summary, per-group Merge (`MergeVocabularyWordsAsync`), Auto-merge all, show more, per-word Open editor; groups that cannot be merged automatically show a blocked reason.
 - Populate lemmas: AI-assisted batches (`AiService`), results listed in the cleanup panel; `BulkUpdateLemmasAsync`.
 - Fix swapped languages: detects English/Korean swapped terms, merges with an existing duplicate or rewrites terms (`:1805-1892`).
-- Assign orphaned words: creates/reuses a "General Vocabulary" Vocabulary List resource and associates all orphans (`:1894-1975`).
+- Assign orphaned words: puts each orphan into the My Words list of its language (`EnsureWordsHaveResourceAsync`).
 All five are destructive-ish bulk writes with progress/result list; no confirmation except bulk delete.
 
 ### 6.4 Add / edit word (`/vocabulary/edit/{Id}`, `Id = 0` adds)

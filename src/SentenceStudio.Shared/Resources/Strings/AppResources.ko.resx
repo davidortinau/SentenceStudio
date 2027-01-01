@@ -7290,10 +7290,6 @@
     <value>{0}에서 제거</value>
     <comment>Vocabulary word editor: accessible name of the button that removes the word from resource {0}</comment>
   </data>
-  <data name="VocabWordEdit_NoResourcesSelected" xml:space="preserve">
-    <value>이 단어는 아직 어떤 리소스에도 없습니다.</value>
-    <comment>Vocabulary word editor: shown when the word belongs to no resource</comment>
-  </data>
   <data name="VocabWordEdit_LinksNotUpdated" xml:space="preserve">
     <value>단어는 저장되었지만 리소스 또는 구성 요소를 업데이트하지 못했습니다. 다시 저장하여 재시도하세요.</value>
     <comment>Vocabulary word editor: error when a resource or part link failed to save; the word itself is saved</comment>
@@ -9333,5 +9329,25 @@
   </data>
   <data name="Sentence_MakingSlow" xml:space="preserve">
     <value>조금 걸릴 수 있어요.</value>
+  </data>
+  <data name="MyWords_NoResourceNote" xml:space="preserve">
+    <value>선택한 리소스가 없어 이 단어는 {0}에 들어갑니다.</value>
+    <comment>Word form: under the resources when none is chosen. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
+  </data>
+  <data name="MyWords_WordLastResource" xml:space="preserve">
+    <value>이 단어는 다른 리소스에 없어 {0}에 남습니다. 먼저 다른 리소스에 추가하거나 단어를 삭제하세요.</value>
+    <comment>Taking a word out of its My Words list when it is in no other resource. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
+  </data>
+  <data name="MyWords_DeleteRefused" xml:space="preserve">
+    <value>{0}에는 다른 리소스에 없는 단어가 있어 삭제할 수 없습니다. 먼저 해당 단어를 다른 리소스에 추가하거나 삭제하세요.</value>
+    <comment>Deleting a My Words list while it is the only resource of some of its words. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
+  </data>
+  <data name="Coach_VocabularyUndo_StaysInMyWords" xml:space="preserve">
+    <value>변경된 것이 없습니다. “{0}”은(는) 다른 리소스에 없어 {1}에 남습니다.</value>
+    <comment>Sam's receipt when the learner undoes an add or a link to a My Words list and the word is in no other resource. {0} is the word, {1} the list's title.</comment>
+  </data>
+  <data name="VocabWordEdit_ResourceGone" xml:space="preserve">
+    <value>저장하지 못했습니다. 선택한 리소스가 더 이상 없습니다. 선택을 해제하고 다시 저장하세요.</value>
+    <comment>Word form: a new word was not saved because a chosen resource was deleted meanwhile</comment>
   </data>
 </root>

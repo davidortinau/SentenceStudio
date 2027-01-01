@@ -109,8 +109,8 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         var notices = new List<Element>();
         if (state.Loading)
             notices.Add(new Progress(Prefix + ".status") { Title = string.Empty, AccessibilityText = text("Common_Loading") });
-        if (state.ErrorKey is { } error)
-            notices.Add(style.Text(Prefix + ".error", text(error), TextRole.Body1, AppTextTone.Danger));
+        if (state.ErrorText(text) is { } error)
+            notices.Add(style.Text(Prefix + ".error", error, TextRole.Body1, AppTextTone.Danger));
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
             && state is { Detail: not null, Draft: not null, Creating: false })
         {
@@ -869,9 +869,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         if (detail.AvailableResources.Count == 0)
             fields.Add(style.Text(Prefix + ".resources.none", text("VocabWordEdit_NoResources"),
                 TextRole.Body2, AppTextTone.Secondary));
-        else if (selected.Count == 0)
-            fields.Add(style.Text(Prefix + ".resources.empty", text("VocabWordEdit_NoResourcesSelected"),
-                TextRole.Body2, AppTextTone.Secondary));
+        AddResourceNote(fields, state, text);
         foreach (var resource in selected)
         {
             var id = $"{Prefix}.resource.{resource.Id}";
@@ -931,6 +929,13 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         };
     }
 
+    private void AddResourceNote(List<Element> fields, VocabularyBrowserEdit state, Func<string, string> text)
+    {
+        if (state.ResourceNote(text) is { } note)
+            fields.Add(controller.Style.Text(Prefix + ".resources.empty", note, TextRole.Body2,
+                AppTextTone.Secondary));
+    }
+
     private Section NewWordResources(NativeVocabularyDetail detail, VocabularyBrowserEdit state,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
@@ -955,6 +960,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                 IsEnabled = !state.Saving && !resource.IsSmartResource,
                 Changed = isOn => browser.ToggleResource(resource.Id, isOn),
             }));
+        AddResourceNote(fields, state, text);
         return new Section(Prefix + ".resources")
         {
             HeaderColorLight = AppColors.Text.Light,

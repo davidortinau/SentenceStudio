@@ -166,6 +166,24 @@ public sealed class AndroidResourcesCoordinatorTests
     }
 
     [Fact]
+    public async Task AMyWordsListsLanguage_IsFixedInTheForm()
+    {
+        var (store, coordinator, _) = Create();
+        store.Add("mw:1", "My Words (Korean)");
+        store.Add("r1", "Mine");
+        coordinator.OnBrowserAppeared();
+        await Until(() => coordinator.ListState.Phase == NativeResourceListPhase.Populated);
+
+        coordinator.Open("mw:1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "My Words (Korean)" });
+        Assert.True(coordinator.FormState.LanguageFixed);
+        coordinator.CloseForm();
+        coordinator.Open("r1");
+        await Until(() => coordinator.FormState is { Phase: NativeResourceDetailPhase.Ready, Title: "Mine" });
+        Assert.False(coordinator.FormState.LanguageFixed);
+    }
+
+    [Fact]
     public async Task ListRowDelete_BesideAFormWithUnsavedEdits_IsRefusedAndTheFormSaysSo()
     {
         var (store, coordinator, _) = Create();

@@ -235,16 +235,13 @@ public partial class LearningResourceRepository
         if (resource is null)
             return refusal;
 
-        // Only a link to the learner's own word; a hidden word's link stays.
-        var mapping = await db.ResourceVocabularyMappings.SingleOrDefaultAsync(
-            row => row.ResourceId == resourceId && row.VocabularyWordId == wordId
-                && db.VocabularyWords.Any(word => word.Id == wordId && word.UserProfileId == userProfileId),
-            cancellationToken);
-        if (mapping is null)
-            return ResourceVocabularyWriteStatus.NotFoundOrForbidden;
-        db.ResourceVocabularyMappings.Remove(mapping);
-        await db.SaveChangesAsync(cancellationToken);
-        return ResourceVocabularyWriteStatus.Success;
+        var (status, removed) = await InTransactionAsync(db, async () =>
+        {
+            var result = await RemoveLinksAsync(db, userProfileId, resourceId, [wordId], cancellationToken);
+            return (result.Status == ResourceVocabularyWriteStatus.Success, result);
+        }, cancellationToken);
+        return status == ResourceVocabularyWriteStatus.Success && removed == 0
+            ? ResourceVocabularyWriteStatus.NotFoundOrForbidden : status;
     }
 
     private static async Task<(LearningResource?, ResourceVocabularyWriteStatus)> EditableResourceAsync(

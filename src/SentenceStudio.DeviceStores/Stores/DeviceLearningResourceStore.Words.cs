@@ -1,12 +1,14 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 using static SentenceStudio.Native.Device.Library.DeviceLibraryWrites;
 using DeviceLibraryRows = SentenceStudio.Native.Device.Library.DeviceLibraryRows;
+using DeviceMyWords = SentenceStudio.Native.Device.Library.DeviceMyWords;
 
 namespace SentenceStudio.Native.Device.Stores;
 
@@ -104,17 +106,20 @@ public sealed partial class DeviceLearningResourceStore
 
     /// <summary>
     /// Saves a word for the owner: a new one is theirs (<c>vocabulary.create</c>), an existing one
-    /// is updated only when it is theirs (<c>vocabulary.update</c> of the fields that changed).
+    /// is updated only when it is theirs (<c>vocabulary.update</c> of the fields that changed). A new
+    /// word's <paramref name="resourceIds"/> go in the same change; without them its links are the
+    /// caller's, who ends with <see cref="EnsureWordsHaveResourceAsync"/>.
     /// 1 when saved; -1, logged, for another learner's word or no owner.
     /// </summary>
-    public Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null) =>
+    public Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null,
+        IReadOnlyCollection<string>? resourceIds = null) =>
         word is null
             ? Task.FromResult(-1)
             : WriteAsync(userProfileId, nameof(SaveWordAsync), -1, (connection, transaction, owner) =>
-                SaveWordCoreAsync(connection, transaction, owner, word), default);
+                SaveWordCoreAsync(connection, transaction, owner, word, resourceIds), default);
 
     private async Task<int> SaveWordCoreAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
-        VocabularyWord word)
+        VocabularyWord word, IReadOnlyCollection<string>? resourceIds = null)
     {
         if (string.IsNullOrWhiteSpace(word.Id))
             word.Id = Guid.NewGuid().ToString();
@@ -123,14 +128,25 @@ public sealed partial class DeviceLearningResourceStore
             r => (Owner: r.StrOrNull("UserProfileId"), Found: true), default, ("@id", word.Id)).ConfigureAwait(false);
         if (!storedOwner.Found)
         {
+            var resources = (resourceIds ?? []).Distinct(StringComparer.Ordinal).ToList();
+            foreach (var resourceId in resources)
+                if (!await EditableResourceAsync(connection, transaction, owner, resourceId).ConfigureAwait(false))
+                {
+                    logger.LogWarning("Refused saving a new word into a resource that is not the learner's, or a smart list.");
+                    return ILearningResourceAppStore.ResourceGone;
+                }
             var now = DateTime.UtcNow;
             word.UserProfileId = owner;
             if (word.CreatedAt == default)
                 word.CreatedAt = now;
             word.UpdatedAt = now;
             await DeviceLibraryRows.InsertWordAsync(connection, transaction, word, default).ConfigureAwait(false);
+            foreach (var resourceId in resources)
+                await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, word.Id, default).ConfigureAwait(false);
             await DeviceOutbox.EnqueueVocabularyCreateAsync(connection, transaction, owner, word.Id,
-                DeviceLibraryRows.WordFields(word), [], now, default).ConfigureAwait(false);
+                DeviceLibraryRows.WordFields(word), resources, now, default).ConfigureAwait(false);
+            if (resourceIds is not null)
+                await DeviceMyWords.EnsureAsync(connection, transaction, owner, [word.Id], null, default).ConfigureAwait(false);
             return 1;
         }
         if (storedOwner.Owner != owner)
@@ -253,15 +269,17 @@ public sealed partial class DeviceLearningResourceStore
             }, ct);
 
     public async Task<VocabularyWordSaveResult> SaveLearnersVocabularyWordAsync(
-        VocabularyWord word, string? userProfileId, CancellationToken ct = default)
+        VocabularyWord word, string? userProfileId, CancellationToken ct = default,
+        IReadOnlyCollection<string>? resourceIds = null)
     {
         if (word is null)
             return VocabularyWordSaveResult.NotLearnersOwn;
         var saved = await WriteAsync<int?>(userProfileId, nameof(SaveLearnersVocabularyWordAsync), null,
-            async (connection, transaction, owner) => await SaveWordCoreAsync(connection, transaction, owner, word)
-                .ConfigureAwait(false), ct).ConfigureAwait(false);
+            async (connection, transaction, owner) => await SaveWordCoreAsync(connection, transaction, owner, word,
+                resourceIds).ConfigureAwait(false), ct).ConfigureAwait(false);
         return saved switch
         {
+            ILearningResourceAppStore.ResourceGone => VocabularyWordSaveResult.ResourceGone,
             null or < 0 => VocabularyWordSaveResult.NotLearnersOwn,
             _ => VocabularyWordSaveResult.Saved,
         };

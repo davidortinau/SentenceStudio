@@ -448,6 +448,10 @@ else
                 }
             </div>
         }
+        @if (ResourceNote is { } note)
+        {
+            <p class="ss-body2 text-secondary-ss mt-3 mb-0" data-testid="word-resource-note">@string.Format(Localize[note.Stays ? "MyWords_WordLastResource" : "MyWords_NoResourceNote"], note.ListTitle)</p>
+        }
     </div>
 }
 
@@ -553,6 +557,7 @@ else
     private string mnemonicText = "";
     private string mnemonicImageUri = "";
     private string wordLanguage = "";
+    private string? learnerLanguage;
     private readonly string[] languages = SentenceStudio.Common.Constants.Languages;
 
     // Lexical unit type and constituents
@@ -569,6 +574,8 @@ else
     private List<LearningResource> availableResources = new();
     private HashSet<string> selectedResourceIds = new();
     private HashSet<string> originalResourceIds = new();
+    // The added word is stored: saving again after a failed step updates it.
+    private bool newWordSaved;
 
     // Progress
     private SentenceStudio.Shared.Models.VocabularyProgress? progress;
@@ -755,6 +762,8 @@ else
                 var resourcesTask = SafeLoadAsync(() => ResourceRepo.GetAllResourcesLightweightAsync());
                 var constituentsTask = SafeLoadAsync(() => LoadConstituentsAsync(Id));
 
+                learnerLanguage = await SafeLoadAsync(async () =>
+                    await ResourceRepo.GetTargetLanguageAsync(ActiveUserId) ?? string.Empty);
                 await Task.WhenAll(progressTask, associatedTask, resourcesTask, constituentsTask);
 
                 progress = await progressTask;
@@ -781,6 +790,7 @@ else
                     targetLanguageTerm = InitialTargetTerm;
 
                 var profile = await ProfileRepo.GetAsync();
+                learnerLanguage = profile?.TargetLanguage;
                 wordLanguage = profile?.TargetLanguage ?? "Korean";
                 selectedLexicalUnitType = LexicalUnitType.Word; // Default for new words
                 previousLexicalUnitType = LexicalUnitType.Word;
@@ -962,6 +972,15 @@ else
         StateHasChanged();
     }
 
+    /// <summary>
+    /// The line under the resources when none is chosen: the My Words list the word goes into, by
+    /// the language the form shows now, or the one that keeps it.
+    /// </summary>
+    private (bool Stays, string ListTitle)? ResourceNote => SentenceStudio.Services.MyWords.Note(
+        availableResources.Select(resource => new SentenceStudio.Services.MyWords.Choice(resource.Id, resource.Title,
+            resource.Language, resource.IsSmartResource)).ToArray(),
+        selectedResourceIds, originalResourceIds, wordLanguage, learnerLanguage);
+
     private void ToggleResource(string resourceId)
     {
         if (!selectedResourceIds.Remove(resourceId))
@@ -1059,6 +1078,12 @@ else
                 return;
             }
 
+            if (ResourceNote is { Stays: true } kept)
+            {
+                errorMessage = string.Format(Localize["MyWords_WordLastResource"], kept.ListTitle);
+                return;
+            }
+
             // Duplicate check
             var existing = await ResourceRepo.FindDuplicateVocabularyWordAsync(target, native);
             if (existing != null && existing.Id != word.Id)
@@ -1078,17 +1103,34 @@ else
             word.UpdatedAt = DateTime.UtcNow;
 
             // Owner-scoped: an existing word is written only when it is the learner's.
-            var saveResult = await ResourceRepo.SaveLearnersVocabularyWordAsync(word, ActiveUserId);
+            // A new word goes into its resources in the same write, so a sync meanwhile never sees it
+            // without them. A smart list is not among them.
+            var creating = (string.IsNullOrEmpty(Id) || Id == "0") && !newWordSaved;
+            var chosen = selectedResourceIds.Where(id =>
+                availableResources.FirstOrDefault(resource => resource.Id == id)?.IsSmartResource != true).ToList();
+            var saveResult = await ResourceRepo.SaveLearnersVocabularyWordAsync(word, ActiveUserId,
+                resourceIds: creating ? chosen : null);
             if (saveResult == VocabularyWordSaveResult.NotLearnersOwn)
             {
                 // No longer the learner's (or no learner): it is not in their vocabulary.
                 errorMessage = $"{Localize["VocabWordEdit_NotFound"]}";
                 return;
             }
+            if (saveResult == VocabularyWordSaveResult.ResourceGone)
+            {
+                errorMessage = $"{Localize["VocabWordEdit_ResourceGone"]}";
+                return;
+            }
             if (saveResult != VocabularyWordSaveResult.Saved)
             {
                 errorMessage = $"{Localize["VocabWordEdit_SaveFailed"]}";
                 return;
+            }
+
+            if (creating)
+            {
+                newWordSaved = true;
+                originalResourceIds.UnionWith(chosen);
             }
 
             // The word is saved by now. Each link call answers false when it did not save, and the
@@ -1117,15 +1159,8 @@ else
                     return savedResourceIds.Contains(resourceId) == linked;
                 }
 
-                foreach (var resourceId in originalResourceIds.Except(selectedResourceIds).ToList())
-                {
-                    if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id)
-                        || await IsSavedAsync(resourceId, linked: false))
-                        originalResourceIds.Remove(resourceId);
-                    else
-                        linksSaved = false;
-                }
-
+                // Added before any is removed: a word moved from its only resource to another is
+                // never without one, so it does not also go into My Words.
                 foreach (var resourceId in selectedResourceIds.Except(originalResourceIds).ToList())
                 {
                     if (await ResourceRepo.AddVocabularyToResourceAsync(resourceId, word.Id)
@@ -1134,6 +1169,20 @@ else
                     else
                         linksSaved = false;
                 }
+
+                foreach (var resourceId in SentenceStudio.Services.MyWords.LeavingOrder(
+                    originalResourceIds.Except(selectedResourceIds).ToList(), id => id,
+                    id => availableResources.FirstOrDefault(resource => resource.Id == id)?.Language))
+                {
+                    if (await ResourceRepo.RemoveVocabularyFromResourceAsync(resourceId, word.Id)
+                        || await IsSavedAsync(resourceId, linked: false))
+                        originalResourceIds.Remove(resourceId);
+                    else
+                        linksSaved = false;
+                }
+
+                if (!await ResourceRepo.EnsureWordsHaveResourceAsync([word.Id], ActiveUserId))
+                    linksSaved = false;
             }
 
             // Handle constituents (Phrase/Sentence keep the selected parts; a Word has none).

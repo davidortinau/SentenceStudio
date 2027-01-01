@@ -14,6 +14,10 @@ internal sealed record AndroidResourceWord(
 /// <summary>Projection of the shared detail state the Compose form renders.</summary>
 internal sealed record AndroidResourceFormState
 {
+    /// <summary>A My Words list: its language cannot be changed.</summary>
+    public bool LanguageFixed { get; init; }
+    /// <summary>The title as it is stored, for a message that names the list.</summary>
+    public string? StoredTitle { get; init; }
     internal NativeResourceDetailPhase Phase { get; init; } = NativeResourceDetailPhase.Loading;
     internal string Title { get; init; } = string.Empty;
     internal string? Description { get; init; }
@@ -534,6 +538,8 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
             CanSave = state.LastSaveResult != ResourceMetadataUpdateResult.ValidationFailed,
             Vocabulary = words.Select(AsWord).ToArray(),
             QuickAddResults = suggestions.Select(AsWord).ToArray(),
+            LanguageFixed = SentenceStudio.Services.MyWords.Is(resource?.Id),
+            StoredTitle = resource?.Title,
             ErrorKey = _formErrorKey ?? state.ErrorKey ?? state.VocabularySearch?.ErrorKey,
             Status = _formStatus,
             FileStatus = _fileStatus,

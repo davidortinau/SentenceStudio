@@ -141,7 +141,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 
 | Kind | `data` | What the server does |
 |---|---|---|
-| `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink` |
+| `vocabulary.create` | `{ "id", "fields", "resourceIds" }` | makes the word when absent (the device's columns; `CreatedAt`/`UpdatedAt` default to `at`), then links it to each resource under `SyncIds.ResourceLink`. A named resource the learner deleted meanwhile is left out: the word is kept, and the change is answered `refused` with the word and, for that link, a null row |
 | `vocabulary.update` | `{ "id", "fields", "base" }` | merges field by field (below) |
 | `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
 | `vocabulary.merge` | `{ "keeperId", "mergedIds", "decision" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). With `decision` (`{ "termKey", "decidedBy", "reason", "meaning", "language" }`, the AI's call) it runs `MergeAndRecordInCallerTransactionAsync` instead: every copy must be of `termKey`, the keeper takes `meaning` and `language` (null keeps its own), and the merge is recorded as a duplicate decision (ID `SyncIds.VocabularyDuplicateDecision`, kind `Merged`, with its undo record). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers, and the decision it would have made |
@@ -149,7 +149,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.undoDecision` | `{ "decisionId", "wordIds" }` | the web's Undo (`UndoDuplicateDecisionInCallerTransactionAsync`), serializable: the fields the decision changed go back unless edited since; an undone merge brings each removed copy back under `SyncIds.RestoredDuplicateCopy` (decision, copy), the ID the device gave it, with the learner's resources it was in; its answers stay with the kept word. Refused for another learner's decision or one undone already; a refused one sends back the decision and the words in `wordIds` (what the device's undo changed or brought back) with their links |
 | `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`), timed by `at` (never later than the server's clock): a word whose mark was made after `at` (on another device, on the web, or a word grown back to Known) keeps it, so between two marks the later one stands whichever arrives last; a mark with any word left alone for that reason is refused and brings back the progress of every word it named; the words it did change stay changed. Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
-| `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay |
+| `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay; a word it leaves in no resource goes into My Words (below), and My Words itself is refused while it is some word's only resource |
 | `resource.link`, `resource.unlink` | `{ "resourceId", "wordIds" }` | adds each pair once (under `SyncIds.ResourceLink`), or removes the pairs; a pair linked or unlinked later than `at` keeps that later state (below) |
 | `phrase.setParts` | `{ "phraseWordId", "partWordIds" }` | replaces the phrase's parts that are the learner's words, as the web's phrase editor does (under `SyncIds.PhrasePart`) |
 | `history.add` | `{ "table", "id", "fields" }` | keeps a `DailyReviewAnswer`, `NumberAttempt`, `WordAssociationScore`, `MinimalPairAttempt` or `UserActivity` row once by its ID; a word it names that was merged away (`SyncWordMerge`, followed to the last keeper) counts for the keeper; a Number Drill answer refolds the mastery of its bucket from every answer in it (`NumberMasteryFold`), calculated here |
@@ -189,6 +189,42 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 - **Smart resources are the server's.** A device never makes one (`IsSmartResource` and
   `SmartResourceType` are the server's), and an edit, delete, link or unlink of one is refused: the
   server chooses their words (Captain, 2026-12-19).
+- **My Words.** Every word is in at least one resource that is not a smart list, since the daily plan
+  reaches a word only through one. A word that would be in none goes into the learner's My Words list
+  of its language: its own `Language`, else that of the resource it is leaving, else the learner's
+  target language (blank, `Unknown` and `Other` are no language). The rule is
+  `src/SentenceStudio.Shared/Services/MyWords.cs`, carried out on devices by `DeviceMyWords` and on the
+  server by `MyWordsLinks`.
+  - *The list* is an ordinary resource (`Title` "My Words (Korean)", the language by its English name
+    whatever the display language, `Tags` "my-words", `MediaType` "Vocabulary List") under
+    `SyncIds.MyWords`: `mw:` and the first 16 bytes, as lower-case hex, of the SHA-256 of `owner U+001F
+    language`, language trimmed and lower-case; so devices that make it offline make one. The ID is
+    what marks it: a learner may change its title and tags.
+  - *Its language is fixed.* Every client keeps the stored one when it saves the list. A `row.upsert`
+    that names another (an app from before the rule) is applied without it and answered `refused` with
+    the row as it stands.
+  - *A device* applies it at the end of the learner's action, in the same transaction (a word added
+    with no resource, taken out of its last one, left by a deleted resource, given another language,
+    kept or brought back by a merge or its undo), and queues one `resource.create` of the list with the
+    words in `linkWordIds`, also when it holds the list already: `resource.create` leaves a list that is
+    there as it is, makes one another device deleted again, and links the words either way.
+  - *The server* applies it too, for apps from before the rule and for two devices that each took one of
+    a word's last links: a deleted resource's words in that change, and the words of a push's
+    `vocabulary.create`, `resource.unlink` and `vocabulary.update` of `Language` once all its changes are applied (a device may save a word and link it in two changes), in a transaction of its own; if that
+    fails the push fails and is sent again, and the repairs run either way (a change answered
+    `duplicate` counts for both). The device receives the link with its pull.
+  - *A word and its resource belong in one change:* a device names the resources of a new word in its
+    `vocabulary.create`, and queues a word's new links before the ones it removes. An app from before
+    the rule queues them apart, and a push (200 changes) or a sync can end between them. So the server
+    marks a link it made for a push (`SyncFieldTime`, row `ResourceId/VocabularyWordId`, column
+    `PlacedByPush`, the time of the change that left the word in no resource): when a link of that word
+    to another resource arrives, made within 10 minutes of that time, the word leaves My Words again.
+    Linking the word to My Words itself (`resource.create` of the list) removes the mark.
+  - *My Words itself* is not deleted, and a word is not taken out of it, while that would leave a word in
+    no resource: a device refuses it, the server refuses the delete and puts an unlinked word back. A
+    word given another resource stays in both; one given another language leaves the old language's list.
+  - Deleting a word, and undoing an add, never make the list. Words that had no resource before the rule
+    are left as they are until something of the above happens to them.
 - **References.** A row a device writes may only point at the learner's own rows: an example
   sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.
 

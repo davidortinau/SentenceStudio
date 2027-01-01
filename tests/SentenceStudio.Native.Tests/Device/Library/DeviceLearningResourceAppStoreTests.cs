@@ -122,7 +122,8 @@ public sealed class DeviceLearningResourceAppStoreTests
         var store = Store(db);
 
         Assert.True(await store.RemoveVocabularyFromResourceAsync(Resource, "교회"));
-        Assert.Equal(["교회"], (await store.GetOrphanedVocabularyWordsAsync()).Select(word => word.Id));
+        // Taken out of its only resource, it is in My Words (DeviceMyWordsTests).
+        Assert.Empty(await store.GetOrphanedVocabularyWordsAsync());
         Assert.True(await store.AddVocabularyToResourceAsync(Resource, "교회"));
         Assert.False(await store.AddVocabularyToResourceAsync(Resource, "교회"));
         Assert.Empty(await store.GetOrphanedVocabularyWordsAsync());
@@ -130,7 +131,8 @@ public sealed class DeviceLearningResourceAppStoreTests
         Assert.Equal(1, await store.DeleteResourceAsync(new LearningResource { Id = Resource }));
         Assert.Null(await store.GetResourceAsync(Resource));
         Assert.Equal(2, (await store.GetAllVocabularyWordsAsync()).Count);
-        Assert.Equal([SyncChangeKinds.ResourceUnlink, SyncChangeKinds.ResourceLink, SyncChangeKinds.ResourceDelete],
+        Assert.Equal([SyncChangeKinds.ResourceUnlink, SyncChangeKinds.ResourceCreate, SyncChangeKinds.ResourceLink,
+                SyncChangeKinds.ResourceDelete, SyncChangeKinds.ResourceCreate],
             await KindsAsync(db));
     }
 

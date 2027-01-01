@@ -79,6 +79,60 @@ public sealed class DeviceSyncRepairsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
+    public async Task A_push_whose_My_Words_step_fails_still_runs_its_repairs_and_the_resend_finishes()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_mywordsfail");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        await using var app = App(harness.ConnectionString);
+        await SqlAsync(harness, """
+            CREATE FUNCTION refuse_list() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'no list now'; END $$ LANGUAGE plpgsql;
+            CREATE TRIGGER refuse_list BEFORE INSERT ON "LearningResource" FOR EACH ROW WHEN (NEW."Id" LIKE 'mw:%') EXECUTE FUNCTION refuse_list();
+            """);
+        var phrase = Guid.NewGuid().ToString();
+        var create = Change("1", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(phrase,
+            Fields(new { TargetLanguageTerm = "사과 먹다", NativeLanguageTerm = "eat an apple", Language = "Korean" })));
+
+        await ((Func<Task>)(() => PushAsync(harness, app, a, create))).Should().ThrowAsync<Exception>("the device must send it again");
+        await using (var check = harness.NewContext())
+            (await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == phrase)).LexicalUnitType
+                .Should().Be(LexicalUnitType.Phrase);
+
+        await SqlAsync(harness, "DROP TRIGGER refuse_list ON \"LearningResource\"");
+        (await PushAsync(harness, app, a, create)).Results.Single().Status.Should().Be(SyncPushStatus.Duplicate);
+        await using (var check = harness.NewContext())
+            (await check.ResourceVocabularyMappings.AnyAsync(m => m.VocabularyWordId == phrase
+                && m.ResourceId == SyncIds.MyWords(a, "Korean"))).Should().BeTrue();
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_resent_push_runs_the_repairs_its_first_arrival_never_reached()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_resendrepair");
+        var (a, b) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await SeedProfilesAsync(harness, a, b);
+        await using var app = App(harness.ConnectionString);
+        var phrase = Guid.NewGuid().ToString();
+        var create = Change("1", SyncChangeKinds.VocabularyCreate, new SyncVocabularyCreate(phrase,
+            Fields(new { TargetLanguageTerm = "사과 먹다", NativeLanguageTerm = "eat an apple", Language = "Korean" })));
+        await using (var db = harness.NewContext())
+            await DeviceSyncEndpoints.PushAsync(db, a, new SyncPushRequest(TestDeviceIds.A, [create]), NullLogger.Instance,
+                CancellationToken.None);
+
+        (await PushAsync(harness, app, a, create)).Results.Single().Status.Should().Be(SyncPushStatus.Duplicate);
+
+        await using var check = harness.NewContext();
+        (await check.VocabularyWords.AsNoTracking().SingleAsync(w => w.Id == phrase)).LexicalUnitType
+            .Should().Be(LexicalUnitType.Phrase);
+    }
+
+    private static async Task SqlAsync(ApplicationOperationPostgresHarness harness, string sql)
+    {
+        await using var db = harness.NewContext();
+        await db.Database.ExecuteSqlRawAsync(sql);
+    }
+
+    [ApplicationOperationPostgresFact]
     public async Task A_push_of_plan_time_alone_runs_no_repair()
     {
         await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("devicesync_norepair");

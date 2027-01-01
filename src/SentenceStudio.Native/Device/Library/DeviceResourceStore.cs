@@ -180,6 +180,9 @@ public sealed partial class DeviceResourceStore(
                 """;
             if (content is not null)
             {
+                // A My Words list's language is fixed.
+                if (MyWords.Is(resourceId))
+                    language = content.Language;
                 sql += ", \"MediaType\" = @mediaType, \"Language\" = @language, \"MediaUrl\" = @mediaUrl, "
                     + "\"Transcript\" = @transcript, \"Translation\" = @translation";
                 where += " AND \"MediaType\" IS @oMediaType AND \"Language\" IS @oLanguage AND \"MediaUrl\" IS @oMediaUrl"
@@ -266,6 +269,7 @@ public sealed partial class DeviceResourceStore(
             {
                 ResourceVocabularyWriteStatus.Success => NativeResourceMutationResult.Success,
                 ResourceVocabularyWriteStatus.SmartReadOnly => NativeResourceMutationResult.SmartReadOnly,
+                ResourceVocabularyWriteStatus.LastResource => NativeResourceMutationResult.LastResource,
                 _ => NativeResourceMutationResult.NotFoundOrForbidden,
             }, cancellationToken);
 
@@ -411,6 +415,12 @@ public sealed partial class DeviceResourceStore(
                 if (linked.Count > 0)
                     await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, linked, true,
                         DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+                // A word of another language belongs in that language's list.
+                if (MyWords.Is(resourceId))
+                    await DeviceMyWords.EnsureAsync(connection, transaction, owner, await connection.QueryAsync(transaction,
+                        "SELECT \"VocabularyWordId\" FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @r",
+                        r => r.Str("VocabularyWordId"), cancellationToken, ("@r", resourceId)).ConfigureAwait(false), null,
+                        cancellationToken).ConfigureAwait(false);
                 return new NativeResourceImportResult(added, skipped, NativeResourceMutationResult.Success)
                 {
                     CreatedCount = created, ExistingLinkedCount = existing,
@@ -422,10 +432,14 @@ public sealed partial class DeviceResourceStore(
         string owner, string resourceId, string wordId, CancellationToken cancellationToken) =>
         WriteAsync(owner, NativeResourceMutationResult.NotFoundOrForbidden, async (connection, transaction) =>
         {
-            var (_, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
+            var (language, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
                 cancellationToken).ConfigureAwait(false);
             if (refusal != NativeResourceMutationResult.Success)
                 return refusal;
+            if (MyWords.Is(resourceId)
+                && await DeviceMyWords.CountOnlyInAsync(connection, transaction, owner, resourceId, wordId, cancellationToken)
+                    .ConfigureAwait(false) > 0)
+                return NativeResourceMutationResult.LastResource;
             // Only a link to the learner's own word.
             var removed = await connection.ExecuteAsync(transaction,
                 """
@@ -436,6 +450,8 @@ public sealed partial class DeviceResourceStore(
                 return NativeResourceMutationResult.NotFoundOrForbidden;
             await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [wordId], false,
                 DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+            await DeviceMyWords.EnsureAsync(connection, transaction, owner, [wordId], language, cancellationToken)
+                .ConfigureAwait(false);
             return NativeResourceMutationResult.Success;
         }, cancellationToken);
 
