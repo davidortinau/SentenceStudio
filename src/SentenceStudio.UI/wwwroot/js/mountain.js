@@ -13,6 +13,9 @@ const element = (name, attributes) => {
     return made;
 };
 
+/** A ring has a line, a dot is filled. */
+const inked = line => ({ fill: line > 0 ? 'none' : 'currentColor', stroke: line > 0 ? 'currentColor' : 'none', 'stroke-width': line });
+
 /** One path for each kind of word, in its colour. */
 function paint(layer, words, points, radius, line, opacity, old) {
     const path = old ?? element('path', {});
@@ -21,9 +24,7 @@ function paint(layer, words, points, radius, line, opacity, old) {
         path.radius = radius;
     }
     path.style.color = `var(--ss-source-${layer.color})`;
-    path.setAttribute('fill', line > 0 ? 'none' : 'currentColor');
-    path.setAttribute('stroke', line > 0 ? 'currentColor' : 'none');
-    path.setAttribute('stroke-width', line);
+    for (const [key, value] of Object.entries(inked(line))) path.setAttribute(key, value);
     path.style.opacity = opacity;
     return path;
 }
@@ -60,7 +61,7 @@ class Picture {
         this.settles = setTimeout(() => this.tell('Resized', width, height), first ? 0 : RESIZED_AFTER);
     }
 
-    show(points, kinds, spacing, width, height, layers, raised) {
+    show(points, kinds, spacing, width, height, layers, over) {
         this.filling = null;
         // A view of the bytes needs them aligned to four, so they are copied.
         this.points = new Float32Array(points.slice().buffer);
@@ -72,31 +73,31 @@ class Picture {
         this.kinds.forEach((kind, at) => this.words[kind].push(at));
         this.paths = null;
         for (const svg of [this.dots, this.over]) svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-        this.style(layers, raised);
+        this.style(layers, over);
     }
 
     /** Other words are lit: the same places, sorted anew. */
-    sort(kinds, layers, raised) {
+    sort(kinds, layers, over) {
+        if (this.filling) this.filling.ended = true;
         this.kinds = kinds.slice();
         this.words = layers.map(() => []);
         this.kinds.forEach((kind, at) => this.words[kind].push(at));
         this.paths = null;
-        this.style(layers, raised);
+        this.style(layers, over);
     }
 
-    /** Words that became known fill in one after another where they stand; with Reduce Motion at once. */
-    async fill(order, kinds, run) {
+    /** Marks and known words come in one after another where they stand, and then all is drawn as it is; with Reduce Motion at once. */
+    async fill(steps, each, kinds, over, run) {
         const filling = this.filling = {};
         const last = kinds.slice();
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            const each = Math.max(60, Math.min(350, 4000 / order.length));
             await new Promise(done => setTimeout(done, 500));
-            for (const at of order) {
+            for (const { color, x, y, radius, line } of steps) {
                 if (this.gone || this.filling !== filling) return;
-                const layer = this.layers[last[at]];
-                const dot = element('circle', { cx: this.points[at * 2], cy: this.points[at * 2 + 1], r: layer.radius, fill: 'currentColor' });
-                dot.style.color = `var(--ss-source-${layer.color})`;
-                dot.style.transformOrigin = `${this.points[at * 2]}px ${this.points[at * 2 + 1]}px`;
+                if (filling.ended) break;
+                const dot = element('circle', { cx: x, cy: y, r: radius, ...inked(line) });
+                dot.style.color = `var(--ss-source-${color})`;
+                dot.style.transformOrigin = `${x}px ${y}px`;
                 this.dots.append(dot);
                 dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: each * 1.5, easing: 'ease-out' });
                 await new Promise(done => setTimeout(done, each));
@@ -104,7 +105,8 @@ class Picture {
             await new Promise(done => setTimeout(done, each));
             if (this.gone || this.filling !== filling) return;
         }
-        this.sort(last, this.layers);
+        // The theme or the light changed meanwhile: all is drawn already.
+        if (!filling.ended) this.sort(last, this.layers, over);
         this.tell('Filled', run);
     }
 
@@ -118,22 +120,22 @@ class Picture {
         this.over.replaceChildren();
     }
 
-    style(layers, raised) {
-        this.raise(raised);
+    style(layers, over) {
+        this.cover(over);
         this.layers = layers;
         const old = this.paths;
         this.paths = layers.map((layer, kind) =>
             paint(layer, this.words[kind], this.points, layer.radius, layer.line, layer.opacity, old?.[kind]));
-        if (!old) this.dots.replaceChildren(...this.paths, this.raised);
+        if (!old) this.dots.replaceChildren(...this.paths, this.covers);
         this.drawLens();
     }
 
-    /** A few named words, larger and over all the others. */
-    raise(raised) {
-        this.raised ??= element('g', {});
-        this.raisedAt = new Map(raised?.words.map(word => [word.word, word]));
-        this.raised.replaceChildren(...(raised?.layers ?? []).map(({ color, line, path }) => {
-            const drawn = element('path', { d: path, 'stroke-width': line, fill: line > 0 ? 'none' : 'currentColor', stroke: line > 0 ? 'currentColor' : 'none' });
+    /** The marks of the words practiced today, or a few named words, larger and over all the others. */
+    cover(over) {
+        this.covers ??= element('g', {});
+        this.raisedAt = new Map(over?.words.map(word => [word.word, word]));
+        this.covers.replaceChildren(...(over?.layers ?? []).map(({ color, line, path }) => {
+            const drawn = element('path', { d: path, ...inked(line) });
             drawn.style.color = color ? `var(--ss-source-${color})` : 'var(--bs-body-bg)';
             return drawn;
         }));

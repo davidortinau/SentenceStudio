@@ -139,8 +139,7 @@
                 <div class="mountain-line">
                     @if (Board.Lit == MountainBoard.Today)
                     {
-                        var (met, known) = mountain.Count(Board.Light);
-                        <span class="me-auto" data-testid="mountain-lit">@Localize["Mountain_TodaysWords"]. @string.Format(Localize.Culture, Localize[met == 1 ? "Mountain_CountsOne" : "Mountain_Counts"], met.ToString("N0", Localize.Culture), known.ToString("N0", Localize.Culture))</span>
+                        <span class="me-auto" data-testid="mountain-lit">@text.TodayLit(mountain, Board.Light)</span>
                         @Legend
                     }
                     else if (mountain.Sources.FirstOrDefault(source => (source.Source ?? WordSources.Unsorted) == Board.Lit) is { } lit && Board.Lit is not null)

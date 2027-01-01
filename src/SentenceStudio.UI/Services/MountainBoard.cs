@@ -30,7 +30,7 @@ public sealed class MountainBoard(
     private MountainTimeline? _timeline;
     private Task? _readingTimeline;
     private bool _isReadingTimeline;
-    private IReadOnlyCollection<string> _today = [];
+    private (IReadOnlyCollection<string> Words, IReadOnlyCollection<string> Practiced) _today = ([], []);
     private bool _isTodayAsked;
 
     public event Action? Changed;
@@ -63,7 +63,7 @@ public sealed class MountainBoard(
             {
                 null => MountainLight.All,
                 NotKnown => MountainLight.NotKnown,
-                Today => MountainLight.These(_today),
+                Today => MountainLight.These(_today.Words, _today.Practiced),
                 WordSources.Unsorted => MountainLight.Of(null),
                 _ => MountainLight.Of(value),
             };
@@ -239,11 +239,11 @@ public sealed class MountainBoard(
     /// <summary>Lights these words, or all again when they are lit already.</summary>
     public void Toggle(string light) => Set(() => (Lit, PickedId) = (Lit == light ? null : light, null));
 
-    /// <summary>Lights today's words, from Study, in the view by source.</summary>
-    public void LightToday(IEnumerable<string> wordIds) => Set(() =>
+    /// <summary>Lights today's words, from Study, in the view by source. Those practiced today have their mark.</summary>
+    public void LightToday(IEnumerable<string> wordIds, IEnumerable<string> practicedToday) => Set(() =>
     {
         (View, Now, Lit, PickedId) = (MountainView.Source, MountainView.Source, null, null);
-        _today = wordIds.ToList();
+        _today = (wordIds.ToList(), practicedToday.ToList());
         (Lit, _isTodayAsked) = (Today, true);
     });
 

@@ -13,7 +13,7 @@
         var text = new MountainText(key => Localize[key], Localize.Culture);
         <a class="study-mountain-link" id="study-mountain" data-testid="study-mountain" href="@Opens" aria-label="@text.SpokenToday(today.Today)"
            @onclick="Open" @onclick:preventDefault>
-            <MountainPicture Mountain="today.Mountain" Before="before" Filling="filling" OnFilled="KeepFilledAsync"
+            <MountainPicture Mountain="today.Mountain" Coming="coming" OnShown="KeepShownAsync"
                              LargestSpacing="TodaysMountain.LargestSpacing" Room="(today.Width, today.Height)" aria-hidden="true" style="@FormattableString.Invariant($"--height: {today.Height:0.##}px;")" />
             @if (isPartSaid && text.Part(today.Today) is { } part)
             {
@@ -52,8 +52,7 @@
     private (string Owner, DateOnly Day) filledOf;
     private TodaysWords? words;
     private Shown? mountain;
-    private Mountain? before;
-    private IReadOnlyList<string> filling = [];
+    private TodaysMountain? coming;
     private bool disposed, isPartBeside, isPartSaid;
 
     private bool InPreferences => BlazorHostKind.IsWebViewHost(Nav.BaseUri);
@@ -98,7 +97,7 @@
         StateHasChanged();
     });
 
-    /// <summary>Which words this device has filled in today: in the browser's own storage, as the web's preferences are the server's.</summary>
+    /// <summary>Which marks and filled-in words this device has shown today: in the browser's own storage, as the web's preferences are the server's.</summary>
     private async Task ReadFilledAsync()
     {
         if (filledOf == (Owner, Day) || string.IsNullOrWhiteSpace(Owner))
@@ -111,19 +110,19 @@
         }
         catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
         {
-            Logger.LogWarning(ex, "The words filled in today could not be read: they fill in again.");
+            Logger.LogWarning(ex, "What the mountain has shown today could not be read: it comes in again.");
         }
         (filled, filledOf) = (MountainFilled.Read(stored, Day), (Owner, Day));
     }
 
-    /// <param name="ids">The words that have filled in, which another set can have followed by now.</param>
-    private async Task KeepFilledAsync(IReadOnlyList<string> ids)
+    /// <param name="shown">What has come in, which another set can have followed by now.</param>
+    private async Task KeepShownAsync(TodaysMountain shown)
     {
         if (filled is null)
             return;
-        filled = filled.With(ids);
-        if (filling.SequenceEqual(ids))
-            (before, filling) = (null, []);
+        filled = filled.With(shown);
+        if (coming is { } now && now.Marking.SequenceEqual(shown.Marking) && now.Filling.SequenceEqual(shown.Filling))
+            coming = null;
         try
         {
             if (InPreferences)
@@ -133,7 +132,7 @@
         }
         catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
         {
-            Logger.LogWarning(ex, "The words filled in today could not be kept: they fill in again on the next visit.");
+            Logger.LogWarning(ex, "What the mountain has shown today could not be kept: it comes in again on the next visit.");
         }
     }
 
@@ -170,8 +169,7 @@
             return;
         }
         mountain = new(today, place.Width, height);
-        filling = today.Filling;
-        before = filling.Count == 0 ? null : today.At(0);
+        coming = today.Marking.Count + today.Filling.Count == 0 ? null : today;
         var (left, top) = at.Beside ? (at.ColumnLeft, at.ColumnHeight - place.Height) : (at.RowRight - place.Width, at.RowTop + place.Top);
         Place = FormattableString.Invariant($"left: {left:0}px; top: {top:0}px; width: {place.Width:0}px; height: {place.Height:0}px;");
     }
@@ -180,7 +178,7 @@
     {
         if (mountain is null || words is null)
             return;
-        Board.LightToday(words.Words.Select(word => word.Id));
+        Board.LightToday(words.Words.Select(word => word.Id), words.PracticedToday);
         Nav.NavigateTo(Opens);
     }
 

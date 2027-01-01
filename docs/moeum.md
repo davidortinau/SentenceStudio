@@ -218,7 +218,7 @@ Resources and Vocabulary, and the source line of a list row has the date under i
 - Sam's "due now" number is the words that can be offered (`GetDueVocabCountAsync`, `VocabularyCountFacts.Due`), not the
   Review count, which has words in no resource too.
 - Texts: `Study_Met`, `Study_Known`, `Study_Accuracy`, `Study_SummarySpoken`, `Study_SummarySpokenOne`,
-  `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
+  `Library_AddWord`.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
   `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
@@ -631,11 +631,14 @@ For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `ww
   stands over that line, beside the language (`StudyMountainRoom.BesideHeader` with the text's lines). "65 of 808" is then beside it.
 - Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
   due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
-- A word that became known fills in once in each browser, one after another; with Reduce Motion they are all filled in at once. Which ones were is
-  kept in the browser's own storage, and in the preferences in the MAUI apps.
-- When another set is asked for while words fill in, the fill ends there, and only words that did fill in are kept.
+- The marks of the words practiced today come in once in each browser, one after another, and then the words that became known fill in; with Reduce
+  Motion all are there at once. Which ones were is kept in the browser's own storage, and in the preferences in the MAUI apps.
+  `MountainPicture` sends the marks beside the raised words, and takes the mountain that comes in as `Coming`.
+- When another set is asked for while they come in, the run ends there, and only what did come in is kept. A change of theme or of light and dark
+  ends it too: all is then drawn as it is, and kept.
 - The quiz of the day's plan was played to its end twice on the test account. After the first, six rounds, its ten words were at 75% and none was known.
   The second made them known, and all ten filled in on the way back to Study.
+- With another plan of twenty words, eight were answered in its quiz. None became known, and the eight had their mark on the way back.
 - A tap opens the Library, or the mountain's page on a phone, with these words lit and drawn larger (`MountainDrawing.RaisedOf`), and "Show all" lights the rest again. "See the
   list" there is the whole list, because the list has no filter for today's words.
 
