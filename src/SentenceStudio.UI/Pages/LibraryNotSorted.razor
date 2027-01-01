@@ -1,0 +1,256 @@
+@page "/library/not-sorted"
+@attribute [Authorize]
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject MountainBoard Board
+@inject SentenceStudio.Data.Stores.ILearningResourceAppStore Resources
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject ToastService Toast
+@inject ILogger<LibraryNotSorted> Logger
+
+@* What is behind the words that are not sorted: the resources without a source, each with the six choices, and
+   the words in no resource that could say one, which are put in one here. *@
+<PageHeader Title="@Localize["WordSource_Unsorted"]" ShowBack="true" OnBack="() => Nav.NavigateTo(ReturnTo.Or(ReturnToUrl, ReturnTo.Mountain))" />
+
+<div class="library-sorting" data-testid="not-sorted">
+    @if (failed)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
+            <span class="me-auto">@Localize["Mountain_LoadFailed"]</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="not-sorted-retry" @onclick="ReadAsync">@Localize["Common_Retry"]</button>
+        </div>
+    }
+    else if (!isRead)
+    {
+        <div class="d-flex justify-content-center p-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div></div>
+    }
+    else if (rows.Count == 0 && loose.Count == 0)
+    {
+        <p data-testid="not-sorted-none">@Localize["Mountain_AllSorted"]</p>
+    }
+    else
+    {
+        @if (rows.Count > 0)
+        {
+            <section aria-labelledby="not-sorted-resources-title">
+                <h2 class="ss-title3" id="not-sorted-resources-title">@Localize["Library_Resources"]</h2>
+                <p class="text-secondary-ss">@Localize["Mountain_SortResourcesHelp"]</p>
+                <ul class="library-list library-card list-unstyled">
+                    @foreach (var row in rows)
+                    {
+                        <li class="sorting-row" @key="row.Id">
+                            <SourceMark Source="@(row.Kind ?? WordSources.FromMediaType(row.MediaType))" Known="true" />
+                            <span class="library-row-name"><span class="d-block fw-semibold">@row.Title</span><span class="text-secondary-ss">@Words(row.Words)</span></span>
+                            <select class="form-select form-control-ss" id="@($"not-sorted-source-{row.Id}")" disabled="@isSaving"
+                                    aria-label="@($"{Localize["WordSource_Question"]} {row.Title}")" value="@(row.Kind ?? string.Empty)" @onchange="e => SortAsync(row, e.Value?.ToString())">
+                                <option value="">@WordSources.NotSetText(row.MediaType, key => Localize[key])</option>
+                                @foreach (var source in WordSources.All)
+                                {
+                                    <option value="@source">@Localize[WordSources.TextKey(source)]</option>
+                                }
+                            </select>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (loose.Count > 0)
+        {
+            <section aria-labelledby="not-sorted-loose-title" data-testid="not-sorted-loose">
+                <h2 class="ss-title3" id="not-sorted-loose-title">@Localize["Mountain_NoResource"]</h2>
+                @if (targets.Count == 0)
+                {
+                    <p class="text-secondary-ss">@Localize["Mountain_NoResourceToUse"]</p>
+                    <a class="btn btn-ss-primary" href="@ReturnTo.Via("/resources/add", Here)">@Localize["Resources_AddResource"]</a>
+                }
+                else
+                {
+                    <p class="text-secondary-ss">@Localize["Mountain_NoResourceHelp"]</p>
+                    <div class="sorting-put">
+                        <select class="form-select form-control-ss" id="not-sorted-target" aria-label="@Localize["Mountain_ChooseResource"]" @bind="target" disabled="@isSaving">
+                            <option value="">@Localize["Mountain_ChooseResource"]</option>
+                            @foreach (var (id, title) in targets)
+                            {
+                                <option value="@id">@title</option>
+                            }
+                        </select>
+                        <button type="button" class="btn btn-ss-primary" id="not-sorted-put" disabled="@(isSaving || target.Length == 0 || chosen.Count == 0)" @onclick="PutAsync">@string.Format(Localize.Culture, Localize["Mountain_PutIn"], chosen.Count.ToString("N0", Localize.Culture))</button>
+                    </div>
+                }
+                <div class="library-list library-card">
+                    <label class="sorting-row">
+                        <input type="checkbox" class="form-check-input" id="not-sorted-all" checked="@(chosen.Count == loose.Count)" @onchange="ChooseAll" disabled="@isSaving" />
+                        <span class="library-row-name fw-semibold">@Localize["Vocabulary_SelectAll"]</span>
+                        <span class="library-row-count">@loose.Count.ToString("N0", Localize.Culture)</span>
+                    </label>
+                    <Virtualize Items="loose" Context="word" ItemSize="68">
+                        <label class="sorting-row" @key="word.Id">
+                            <input type="checkbox" class="form-check-input" id="@($"not-sorted-word-{word.Id}")" checked="@chosen.Contains(word.Id)" @onchange="() => Choose(word.Id)" disabled="@isSaving" />
+                            <span class="library-row-name"><span class="d-block fw-semibold">@word.Term</span><span class="text-secondary-ss">@word.Meaning</span></span>
+                        </label>
+                    </Virtualize>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private const string Here = "/library/not-sorted";
+
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
+    private sealed class Row(string id, string title, string? mediaType)
+    {
+        public string Id => id;
+        public string Title => title;
+        public string? MediaType => mediaType;
+        public string? Kind { get; set; }
+        public int Words { get; set; }
+    }
+
+    // A resource that was given a source here stays in its place until the page is left.
+    private readonly List<Row> rows = [];
+    private List<MountainWord> loose = [];
+    private List<(string Id, string Title)> targets = [];
+    private readonly HashSet<string> chosen = new(StringComparer.Ordinal);
+    private string target = string.Empty;
+    private bool isRead, isSaving, failed;
+
+    private string Owner => Preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await ReadAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReadAsync()
+    {
+        var owner = Owner;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("The words that are not sorted were not read: no signed-in learner.");
+            failed = true;
+            return;
+        }
+        try
+        {
+            await Board.RefreshAsync();
+            if (Board.Failed || Board.BySource is not { } mountain)
+            {
+                failed = true;
+                return;
+            }
+            var unsorted = mountain.Words.Where(word => word.Source is null).ToDictionary(word => word.Id, StringComparer.Ordinal);
+            var own = (await Resources.GetAllResourcesLightweightAsync())
+                .Where(resource => WordSources.Counts(resource.Id, resource.IsSmartResource)).ToDictionary(resource => resource.Id, StringComparer.Ordinal);
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var inOne = new HashSet<string>(StringComparer.Ordinal);
+            if (unsorted.Count > 0)
+            {
+                foreach (var word in await Resources.GetAllVocabularyWordsWithResourcesAsync(owner))
+                {
+                    if (!unsorted.ContainsKey(word.Id))
+                        continue;
+                    foreach (var id in (word.LearningResources ?? []).Select(resource => resource.Id).Where(own.ContainsKey).Distinct())
+                    {
+                        inOne.Add(word.Id);
+                        counts[id] = counts.GetValueOrDefault(id) + 1;
+                    }
+                }
+            }
+            foreach (var (id, count) in counts.OrderByDescending(item => item.Value).ThenBy(item => item.Key, StringComparer.Ordinal))
+            {
+                if (rows.Find(row => row.Id == id) is { } known)
+                    known.Words = count;
+                else
+                    rows.Add(new(id, TitleOf(own[id]), own[id].MediaType) { Words = count });
+            }
+            loose = unsorted.Values.Where(word => !inOne.Contains(word.Id)).OrderBy(word => word.Term, StringComparer.CurrentCulture).ToList();
+            chosen.IntersectWith(loose.Select(word => word.Id));
+            targets = own.Values.Where(resource => string.Equals(SentenceStudio.Data.TargetLanguageScope.Normalize(resource.Language), Board.Language, StringComparison.OrdinalIgnoreCase))
+                .Select(resource => (resource.Id, TitleOf(resource))).OrderBy(item => item.Item2, StringComparer.CurrentCulture).ToList();
+            (isRead, failed) = (true, false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The words that are not sorted could not be read.");
+            failed = true;
+        }
+    }
+
+    private string TitleOf(LearningResource resource) =>
+        string.IsNullOrWhiteSpace(resource.Title) ? Localize["NativeResources_Untitled"] : resource.Title;
+
+    private string Words(int count) =>
+        string.Format(Localize.Culture, Localize[count == 1 ? "Mountain_WordCountOne" : "Mountain_WordCount"], count.ToString("N0", Localize.Culture));
+
+    private Task SortAsync(Row row, string? kind) => SaveAsync(async owner =>
+    {
+        // The whole resource is saved, so the whole of it is read first.
+        if (await Resources.GetResourceAsync(row.Id, owner) is not { } resource)
+            return false;
+        (resource.SourceKind, resource.SourceKindChosen, resource.UpdatedAt) = (WordSources.Known(kind), true, DateTime.UtcNow);
+        if (!RepositoryMutationOutcome.From(await Resources.SaveResourceAsync(resource, owner)).Succeeded)
+            return false;
+        row.Kind = WordSources.Known(kind);
+        return true;
+    });
+
+    private Task PutAsync() => SaveAsync(async owner =>
+    {
+        var words = chosen.ToList();
+        if (!await Resources.BulkAssociateWordsWithResourceAsync(target, words, owner))
+            return false;
+        Toast.ShowSuccess(string.Format(Localize.Culture, Localize["Mountain_PutDone"], Words(words.Count), targets.Find(item => item.Id == target).Title));
+        chosen.Clear();
+        return true;
+    });
+
+    private async Task SaveAsync(Func<string, Task<bool>> save)
+    {
+        if (isSaving)
+            return;
+        var owner = Owner;
+        isSaving = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(owner) || !await save(owner))
+            {
+                Logger.LogWarning("The source of a resource or the resource of words was not saved.");
+                Toast.ShowError(Localize["Mountain_NotSaved"]);
+            }
+            else
+            {
+                await ReadAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The source of a resource or the resource of words could not be saved.");
+            Toast.ShowError(Localize["Mountain_NotSaved"]);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Choose(string id)
+    {
+        if (!chosen.Remove(id))
+            chosen.Add(id);
+    }
+
+    private void ChooseAll()
+    {
+        if (chosen.Count == loose.Count)
+            chosen.Clear();
+        else
+            chosen.UnionWith(loose.Select(word => word.Id));
+    }
+}
