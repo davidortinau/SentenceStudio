@@ -29,7 +29,7 @@ public sealed class NativeFontContractTests
             .Select(element => element.Value).Order().ToArray();
         Assert.Equal(faces.Select(face => face.GetProperty("file").GetString()!)
             .Order().ToArray(), listed);
-        Assert.Equal(11, listed.Length);
+        Assert.Equal(16, listed.Length);
 
         foreach (var face in faces)
         {
@@ -44,7 +44,7 @@ public sealed class NativeFontContractTests
                 face.GetProperty("postScriptName").GetString()));
         }
 
-        Assert.Equal(5, licenses.Length);
+        Assert.Equal(6, licenses.Length);
         foreach (var license in licenses)
         {
             var relative = license.GetProperty("file").GetString()!;
@@ -80,7 +80,7 @@ public sealed class NativeFontContractTests
         var source = File.ReadAllText(Path.Combine(HeadPath, "Controls", "AppCompositions.cs"));
         Assert.Contains("? Font.CTFont(faceName, points, [fallback])", source);
         Assert.Contains("FontWeight.Bold => \"AppleSDGothicNeo-Bold\"", source);
-        Assert.Contains("faceName != \"Neucha\" && !faceName.StartsWith(\"InstrumentSans-\"", source);
+        Assert.Contains("faceName != \"Neucha\" ? null", source);
         foreach (var (face, korean) in new[] { ("BricolageGrotesque-ExtraBold", "ExtraBold"), ("InstrumentSans-Regular", "Regular"), ("InstrumentSans-Medium", "Medium"), ("InstrumentSans-SemiBold", "SemiBold"), ("InstrumentSans-Bold", "Bold") })
             Assert.Contains($"\"{face}\" => \"NotoSansKR-{korean}\"", source);
         Assert.Contains("e = e.Font(AppFont.Face(FontName, Size, Weight));", source);

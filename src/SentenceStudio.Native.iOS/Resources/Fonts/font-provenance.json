@@ -211,6 +211,31 @@
       "file": "SentenceStudio.UI/wwwroot/fonts/InstrumentSans-Bold.woff2",
       "sha256": "3e67cdb08813ada42a8a58190c2082f60862ec84bf3d2a5033002d8475efc8da",
       "source": "https://raw.githubusercontent.com/Instrument/instrument-sans/7fa22308a3d0c94ee2b3cd537a1196b65db34a3e/fonts/webfonts/InstrumentSans-Bold.woff2"
+    },
+    {
+      "file": "SentenceStudio.UI/wwwroot/fonts/NotoSansKR-Regular.woff2",
+      "sha256": "b41e1528b069c160c686d1bd331fa2eb20b1036f9c6571b846680130bd99a8c5",
+      "source": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "SentenceStudio.UI/wwwroot/fonts/NotoSansKR-Medium.woff2",
+      "sha256": "385b1b23025e3d2b01e9cc55faf018e52c081b90197c118184037c34349928b8",
+      "source": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "SentenceStudio.UI/wwwroot/fonts/NotoSansKR-SemiBold.woff2",
+      "sha256": "a6f39d848b0f0f35606ab296326a0b426b8233a709ef0f2b8d52811327b6cac1",
+      "source": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "SentenceStudio.UI/wwwroot/fonts/NotoSansKR-Bold.woff2",
+      "sha256": "6af4f2de229eeb41ee77d079783f2ef78020309e6e73bf71def41c159085aaf5",
+      "source": "scripts/subset-noto.sh"
+    },
+    {
+      "file": "SentenceStudio.UI/wwwroot/fonts/NotoSansKR-ExtraBold.woff2",
+      "sha256": "2a7a027e7c3f7249fd389f413147e8f39128ea3babcd6263b7d1892ba20cca1e",
+      "source": "scripts/subset-noto.sh"
     }
   ]
 }
