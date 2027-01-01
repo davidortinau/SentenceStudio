@@ -154,18 +154,8 @@ public sealed record NativePasswordRecoveryResult(
 public sealed record NativeAccountDeletionResult(
     bool Deleted, NativeAuthState AuthState, string? FailureDetailKey = null);
 
-public sealed record NativeOnboardingDraft(
-    string Name, string NativeLanguage, string TargetLanguage,
-    int PreferredSessionMinutes = 15, string TargetCefrLevel = "A2");
-
-public enum NativeOnboardingOutcome { Success, Invalid, Blocked, Failed }
-
-public sealed record NativeOnboardingResult(
-    NativeOnboardingOutcome Outcome, string? ErrorKey = null,
-    int ContentStepsDone = 0);
-
 /// <summary>
-/// Native onboarding and profile pickers, read from the one shared definition
+/// The native profile pickers, read from the one shared definition
 /// (<see cref="LearnerProfileOptions"/>) that the web pages and the profile API use.
 /// </summary>
 public static class NativeOnboardingOptions
@@ -180,20 +170,6 @@ public static class NativeOnboardingOptions
         [.. LearnerProfileOptions.SessionMinutes];
     public static ImmutableArray<string> CefrLevels { get; } =
         [.. LearnerProfileOptions.CefrLevels];
-
-    /// <summary>
-    /// Whether onboarding may move on from <paramref name="step"/>: never while busy; the
-    /// language steps need a choice and the name step a name (source Onboarding.razor
-    /// CanProceed). The Next button's state and the step guard both read this.
-    /// </summary>
-    public static bool CanGoNext(int step, NativeOnboardingDraft draft, bool busy) =>
-        !busy && step switch
-        {
-            1 => !string.IsNullOrWhiteSpace(draft.NativeLanguage),
-            2 => !string.IsNullOrWhiteSpace(draft.TargetLanguage),
-            3 => !string.IsNullOrWhiteSpace(draft.Name),
-            _ => true,
-        };
 }
 
 public sealed record NativePlanCard(

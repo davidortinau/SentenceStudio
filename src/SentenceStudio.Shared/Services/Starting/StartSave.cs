@@ -43,11 +43,8 @@ public enum StartTrace
     Level = 1,
     Skill = 2,
 
-    /// <summary>A starter resource, and words that are all in one.</summary>
-    Starter = 4,
-
     /// <summary>Anything else a learner leaves behind, a deleted word included.</summary>
-    More = 8,
+    More = 4,
 }
 
 /// <summary>What shows that an account has been used, asked the same way of a device's database and of the server's.</summary>
@@ -55,7 +52,7 @@ public static class StartTraces
 {
     private static readonly (string Table, string Owner)[] Tables =
     [
-        ("VocabularyProgress", "UserId"),
+        ("VocabularyWord", "UserProfileId"), ("VocabularyProgress", "UserId"),
         ("VocabularyStageChange", "UserProfileId"), ("DailyPlan", "UserProfileId"), ("DailyPlanCompletion", "UserProfileId"),
         ("ActivitySession", "UserId"), ("ExampleSentence", "UserProfileId"), ("NumberMasteryProgress", "UserProfileId"),
         ("SelfStudyRecent", "UserProfileId"), ("StreamHistory", "UserProfileId"), ("UserActivity", "UserProfileId"),
@@ -72,22 +69,15 @@ public static class StartTraces
     /// </summary>
     public static string Sql(string no)
     {
-        const string starter = "r.\"UserProfileId\" = @owner AND r.\"Tags\" LIKE '%starter%'";
-        string Resource(string tags) => "EXISTS (SELECT 1 FROM \"LearningResource\" r WHERE r.\"UserProfileId\" = @owner "
-            + $"AND r.\"IsSmartResource\" = {no} AND COALESCE(r.\"Tags\", '') {tags} '%starter%')";
         string Setting(params string[] names) => "EXISTS (SELECT 1 FROM \"LearnerSetting\" WHERE \"UserProfileId\" = @owner AND \"Name\" IN ("
             + string.Join(", ", names.Select(name => $"'{name}'")) + "))";
         string When(StartTrace trace, string holds) => $"CASE WHEN {holds} THEN {(int)trace} ELSE 0 END";
         return "SELECT " + string.Join(" + ",
             When(StartTrace.Level, Setting(LearnerSettings.CurrentLevel)),
             When(StartTrace.Skill, "EXISTS (SELECT 1 FROM \"SkillProfile\" WHERE \"UserProfileId\" = @owner)"),
-            When(StartTrace.Starter, Resource("LIKE")),
             When(StartTrace.More, string.Join(" OR ", Tables.Select(table => $"EXISTS (SELECT 1 FROM \"{table.Table}\" WHERE \"{table.Owner}\" = @owner)")
-                .Append(Resource("NOT LIKE"))
-                .Append(Setting(LearnerSettings.GoalLevel, LearnerSettings.SessionMinutes, LearnerSettings.DisplayLanguage))
-                .Append("EXISTS (SELECT 1 FROM \"VocabularyWord\" w WHERE w.\"UserProfileId\" = @owner AND NOT EXISTS (SELECT 1 FROM "
-                    + "\"ResourceVocabularyMapping\" m JOIN \"LearningResource\" r ON r.\"Id\" = m.\"ResourceId\" "
-                    + $"WHERE m.\"VocabularyWordId\" = w.\"Id\" AND {starter}))")))) + " AS \"Value\"";
+                .Append($"EXISTS (SELECT 1 FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"IsSmartResource\" = {no})")
+                .Append(Setting(LearnerSettings.GoalLevel, LearnerSettings.SessionMinutes, LearnerSettings.DisplayLanguage))))) + " AS \"Value\"";
     }
 
     /// <summary>Whether the profile is no longer as registering made it. Its name and time zone are not chosen in the app alone.</summary>

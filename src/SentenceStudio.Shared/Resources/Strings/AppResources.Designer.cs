@@ -13216,33 +13216,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Complete your name, languages, and learning preferences first..
-        /// </summary>
-        internal static string NativeOnboarding_Incomplete {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_Incomplete", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Your profile could not be saved. Please try again..
-        /// </summary>
-        internal static string NativeOnboarding_SaveFailed {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_SaveFailed", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Starter content could not be created. You can retry or skip this step..
-        /// </summary>
-        internal static string NativeOnboarding_StarterFailed {
-            get {
-                return ResourceManager.GetString("NativeOnboarding_StarterFailed", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your email address can be changed in the web app..
         /// </summary>
         internal static string NativeProfile_EmailReadOnly {

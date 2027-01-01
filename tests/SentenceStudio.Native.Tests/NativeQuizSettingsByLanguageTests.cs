@@ -752,10 +752,6 @@ public sealed class NativeQuizSettingsByLanguageTests
 
     private sealed class AcceptingRemote : INativeProfileRemoteStore
     {
-        public Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
-            string owner, NativeOnboardingDraft draft, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
         public Task<NativeProfileSaveResult> SaveProfileAsync(
             string owner, NativeProfileFields fields, CancellationToken cancellationToken) =>
             Task.FromResult(new NativeProfileSaveResult(NativeProfileRemoteOutcome.Saved, fields));

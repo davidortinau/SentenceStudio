@@ -41,7 +41,6 @@ public static class CoreServiceExtensions
         services.AddSingleton<IYouTubeImportService, YouTubeImportService>();
         services.AddSingleton<ElevenLabsSpeechService>();
         
-        services.AddSingleton<NameGenerationService>();
         services.AddSingleton<VocabularyQuizPreferences>();
         services.AddSingleton<SpeechVoicePreferences>();
         services.AddSingleton<DeviceStudySettings>();

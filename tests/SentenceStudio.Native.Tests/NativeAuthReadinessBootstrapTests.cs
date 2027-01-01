@@ -570,8 +570,6 @@ public sealed class NativeAuthReadinessBootstrapTests
             services.GetRequiredService<IPostLoginRouter>(),
             services.GetRequiredService<INativeSyncReadiness>(),
             services.GetRequiredService<NativePendingWrites>(),
-            services.GetRequiredService<NativeResourcePresenter>(),
-            services.GetRequiredService<SkillProfileRepository>(),
             services.GetRequiredService<ILogger<NativeAuthPresenter>>());
 
         var result = await presenter.SignInAsync(
@@ -624,8 +622,6 @@ public sealed class NativeAuthReadinessBootstrapTests
             services.GetRequiredService<IPostLoginRouter>(),
             services.GetRequiredService<INativeSyncReadiness>(),
             services.GetRequiredService<NativePendingWrites>(),
-            services.GetRequiredService<NativeResourcePresenter>(),
-            services.GetRequiredService<SkillProfileRepository>(),
             services.GetRequiredService<ILogger<NativeAuthPresenter>>());
 
         Assert.Equal(NativePhase.Ready,
@@ -655,8 +651,7 @@ public sealed class NativeAuthReadinessBootstrapTests
         var presenter = new NativeAuthPresenter(
             auth, fixture.Preferences, services.GetRequiredService<UserProfileRepository>(), fixture.UserScope,
             services.GetRequiredService<IPostLoginRouter>(), services.GetRequiredService<INativeSyncReadiness>(),
-            services.GetRequiredService<NativePendingWrites>(), services.GetRequiredService<NativeResourcePresenter>(),
-            services.GetRequiredService<SkillProfileRepository>(), services.GetRequiredService<ILogger<NativeAuthPresenter>>());
+            services.GetRequiredService<NativePendingWrites>(), services.GetRequiredService<ILogger<NativeAuthPresenter>>());
         await presenter.SignInAsync(NativeSliceFixture.EmailA, "fixture-password");
 
         auth.HasNoToken = true;
@@ -774,8 +769,6 @@ public sealed class NativeAuthReadinessBootstrapTests
             services.GetRequiredService<IPostLoginRouter>(),
             services.GetRequiredService<INativeSyncReadiness>(),
             services.GetRequiredService<NativePendingWrites>(),
-            services.GetRequiredService<NativeResourcePresenter>(),
-            services.GetRequiredService<SkillProfileRepository>(),
             services.GetRequiredService<ILogger<NativeAuthPresenter>>()), auth);
     }
 

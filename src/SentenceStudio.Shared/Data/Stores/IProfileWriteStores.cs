@@ -13,15 +13,6 @@ public interface IUserProfileWriteStore : IUserProfileStore
     public const int EditableProfileSaveMissing = -2;
 
     /// <summary>
-    /// Updates the onboarding fields of the owner's row, or makes the row. Zero for an unchanged
-    /// row, -1 for an absent owner or invalid input.
-    /// </summary>
-    Task<int> SaveOnboardingProfileForOwnerAsync(
-        string owner, string name, string nativeLanguage, string targetLanguage,
-        int preferredSessionMinutes, string targetCefrLevel, string? email,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Updates only the learner-editable profile fields of the owner's existing row. Zero when
     /// nothing changed, <see cref="EditableProfileSaveMissing"/> without a row, -1 for an absent
     /// owner or invalid input.

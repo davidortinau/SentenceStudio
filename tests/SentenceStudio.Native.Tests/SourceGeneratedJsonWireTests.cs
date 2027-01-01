@@ -64,17 +64,6 @@ public sealed class SourceGeneratedJsonWireTests
     [Fact]
     public void Profile_write_records_match_the_anonymous_bodies_they_replaced()
     {
-        var onboarding = new NativeApiProfileRemoteStore.OnboardingProfileWrite(
-            "Name", null, "English", "Korean", "English", "A2", 15, "k1", null);
-        var anonymous = new
-        {
-            DisplayName = "Name", Email = (string?)null, NativeLanguage = "English", TargetLanguage = "Korean",
-            DisplayLanguage = "English", TargetCefrLevel = "A2", PreferredSessionMinutes = 15,
-            OpenAiApiKey = (string?)"k1", ElevenLabsApiKey = (string?)null
-        };
-        Assert.Equal(JsonWireSample.Reflection(anonymous, anonymous.GetType(), JsonSerializerOptions.Web),
-            JsonSerializer.Serialize(onboarding, NativeJson.Info<NativeApiProfileRemoteStore.OnboardingProfileWrite>(NativeJson.Web)));
-
         var mode = new { LearningMode = "Guided" };
         Assert.Equal(JsonWireSample.Reflection(mode, mode.GetType(), JsonSerializerOptions.Web),
             JsonSerializer.Serialize(new NativeApiProfileRemoteStore.LearningModeWrite("Guided"),

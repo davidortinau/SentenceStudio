@@ -70,11 +70,7 @@ public sealed class NativeAccountRequestTests
         Assert.Equal(token,
             await fixture.Provider.GetRequiredService<IAuthService>()
                 .GetAccessTokenAsync([]));
-        Assert.Equal(NativeOnboardingOutcome.Success,
-            (await presenter.SaveOnboardingProfileAsync(
-                new NativeOnboardingDraft("Learner", "English", "Korean"))).Outcome);
-        Assert.Equal(NativeOnboardingOutcome.Success,
-            (await presenter.FinishOnboardingAsync(createStarter: false)).Outcome);
+        Assert.True(await presenter.CompleteStartAsync());
         Assert.Equal(NativeDestination.Dashboard, presenter.State.Destination);
         Assert.False(fixture.Preferences.Get(
             $"onboarding_pending:{NativeSliceFixture.UserA}", true));

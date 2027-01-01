@@ -638,7 +638,8 @@ reads as empty on another.
   is the last thing in their column, whose height it fills to the end of the page or of the activities; the cards are measured without
   it. Beside the header it lies over the text's own row. With the Duo half folded on its side it is under the cards of that half.
 - **Coming in.** The rings stand on one canvas; the marks and dots that grow are on another, the only thing drawn with a frame. It
-  waits while Study is not looked at: in another tab or app, under a page, a sheet or Sam, or scrolled away. Then it goes on where it was.
+  waits while Study is not looked at: in another tab or app, under a page, a sheet or Sam, or scrolled away. Then it goes on where it was,
+  also when the words are the same ones (Control Center in the middle of it).
 - **A tap** closes the lists left open in the Library. A form or an import there stays, with the lit mountain behind it.
 - "See the list" under today's words is every word, as the list has no filter for them.
 - IDs: `native.study.mountain`, `.part`; in the Library `native.mountain.show-all`.
@@ -653,6 +654,7 @@ For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `ww
   activities, whichever comes first.
 - Beside the header it has what the text leaves. Where one line is too long, as four-figure counts are in Korean, it is smaller and
   stands over that line, beside the language (`StudyMountainRoom.BesideHeader` with the text's lines). "65 of 808" is then beside it.
+  A header lower than the least room, which a first day's two short lines are, has a low mountain beside all of it.
 - Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
   due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
 - The marks of the words practiced today come in once in each browser, one after another, and then the words that became known fill in; with Reduce
@@ -882,10 +884,12 @@ later; before, it went straight to Study.
 | Not confirmed (offline) | Study unless it looks new or lacks a language, and the draft waits. Otherwise Checking |
 
 The router and the start agree on who belongs there, so nobody is sent from Study back to it (`No_account_is_sent_from_Study_back_to_the_start`
-goes through every kind of account). Once a sync shows that an account was set up elsewhere, its onboarding here is over, and the old steps save
-nothing over it. What this device has begun goes on until it is finished, also after the app was closed or an answer was lost.
-That holds only while the account has nothing but what this device made (`StartTrace` tells a level, a skill and starter words from anything else): one used
-elsewhere since goes to Study, and gets no starter words.
+goes through every kind of account). Once a sync shows that an account was set up elsewhere, its onboarding here is over.
+What the start of this device has begun goes on until it is finished, also after the app was closed or an answer was lost, while the account has nothing but the
+level and the skill it made (`StartTrace`): one used elsewhere since goes to Study, and gets no starter words.
+
+The version before kept one thing of an onboarding left open, its marker (`onboarding_pending:<owner>`). Nothing answered is a new account to the start; what was
+answered is the learner's own, and the account goes on as any other without a word (`An_onboarding_the_version_before_left_open_comes_through`).
 
 A language is never saved unless somebody chose it: when the draft's is the account's other one, it is asked for, after the tapped words are saved.
 `StartExistingAccountTests` runs the start for every kind of account with every kind of draft, on the web and on a device that then syncs, and compares every
@@ -981,6 +985,10 @@ column has left (`study-mountain.js` measures it with the card in it), so it app
   Without a known account "Sign in or create an account" is there as well.
 - **Without a connection** the page somebody is on stays: the form with the reason while it signs in, the wait while it is tried again. When the start is done but the
   session cannot be confirmed (the last minute of its token), the tabs stay closed and "Try again" and "Sign out" are there; nothing repeats by itself.
+  A session stays held through a wrong password on the form opened over the wait, so Back leads to "Try again" (`StartRules`). A reason stands on the form
+  whenever a sign-in ends with nobody signed in, and goes when the form is left.
+- **After a change of network** the kept connections lead nowhere, and a request on one waits for its whole time-out. `NativeConnections.Renew` has the next request
+  open its own and cuts off none under way, so a large first sync keeps its time. iOS calls it when the app is active again and when the connectivity changes.
 - **A tap is never dropped.** The start's actions do not wait for the app's other ones (`UseStart`); the presenter takes them one after the other.
 - **Layout.** Side by side from the width and up to the text size at which Study has its two columns; the picture side is 46 of 100, and a half when a foldable
   is partly folded. Narrower it is one page that scrolls. The words' buttons stay in sight from 560 points of height, else they end the page.

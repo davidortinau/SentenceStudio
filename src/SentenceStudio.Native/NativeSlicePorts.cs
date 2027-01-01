@@ -353,15 +353,11 @@ public sealed record NativeProfileSaveResult(
     NativeProfileRemoteOutcome Outcome, NativeProfileFields? Saved = null, string? Email = null);
 
 /// <summary>
-/// Native UserProfile sync is download-only. Onboarding choices and profile edits
-/// must reach the server through the owner-checked profile API before they are
+/// Native UserProfile sync is download-only. Profile edits must reach the server through the owner-checked profile API before they are
 /// kept locally.
 /// </summary>
 public interface INativeProfileRemoteStore
 {
-    Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
-        string owner, NativeOnboardingDraft draft, CancellationToken cancellationToken);
-
     /// <summary>Saves the signed-in learner's own profile fields (PUT /api/v1/profile/me).</summary>
     Task<NativeProfileSaveResult> SaveProfileAsync(
         string owner, NativeProfileFields fields, CancellationToken cancellationToken);
@@ -387,10 +383,6 @@ public interface INativeProfileRemoteStore
 
 internal sealed class UnavailableNativeProfileRemoteStore : INativeProfileRemoteStore
 {
-    public Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
-        string owner, NativeOnboardingDraft draft, CancellationToken cancellationToken) =>
-        Task.FromResult(NativeProfileRemoteOutcome.Unavailable);
-
     public Task<NativeProfileSaveResult> SaveProfileAsync(
         string owner, NativeProfileFields fields, CancellationToken cancellationToken) =>
         Task.FromResult(new NativeProfileSaveResult(NativeProfileRemoteOutcome.Unavailable));

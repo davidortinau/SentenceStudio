@@ -3360,15 +3360,6 @@
     <value>재설정 링크 보내기</value>
     <comment>Send reset link button</comment>
   </data>
-  <data name="NativeOnboarding_Incomplete" xml:space="preserve">
-    <value>이름, 언어 및 학습 설정을 먼저 완료해 주세요.</value>
-  </data>
-  <data name="NativeOnboarding_SaveFailed" xml:space="preserve">
-    <value>프로필을 저장하지 못했습니다. 다시 시도해 주세요.</value>
-  </data>
-  <data name="NativeOnboarding_StarterFailed" xml:space="preserve">
-    <value>시작 학습 자료를 만들지 못했습니다. 다시 시도하거나 이 단계를 건너뛰세요.</value>
-  </data>
   <data name="NativeVocabQuiz_FullForm" xml:space="preserve">
     <value>완전한 표현: {0}</value>
   </data>

@@ -3383,15 +3383,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Send Reset Link</value>
     <comment>Send reset link button</comment>
   </data>
-  <data name="NativeOnboarding_Incomplete" xml:space="preserve">
-    <value>Complete your name, languages, and learning preferences first.</value>
-  </data>
-  <data name="NativeOnboarding_SaveFailed" xml:space="preserve">
-    <value>Your profile could not be saved. Please try again.</value>
-  </data>
-  <data name="NativeOnboarding_StarterFailed" xml:space="preserve">
-    <value>Starter content could not be created. You can retry or skip this step.</value>
-  </data>
   <data name="NativeVocabQuiz_FullForm" xml:space="preserve">
     <value>Full form: {0}</value>
   </data>

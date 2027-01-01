@@ -563,9 +563,8 @@ public sealed class NativeResourceSourceWorkflowTests
         await fixture.SeedProfileAsync(NativeSliceFixture.UserB);
         fixture.Activate(NativeSliceFixture.UserA);
         var profiles = fixture.Provider.GetRequiredService<UserProfileRepository>();
-        Assert.True(await profiles.SaveOnboardingProfileForOwnerAsync(
-            NativeSliceFixture.UserA, "Owned name", "English", "Korean",
-            20, "A2", NativeSliceFixture.EmailA) > 0);
+        Assert.True(await profiles.SaveEditableProfileForOwnerAsync(
+            NativeSliceFixture.UserA, "Owned name", "English", "Korean", "English", 20, "A2") > 0);
         Assert.Equal(0, fixture.AmbientSync.Calls);
 
         var presenter = fixture.Resources;

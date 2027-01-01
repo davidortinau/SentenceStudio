@@ -569,10 +569,6 @@ public sealed class NativeLanguageSettingsTests
         internal Task Started => _started.Task;
         internal void Release() => _release.TrySetResult();
 
-        public Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
-            string owner, NativeOnboardingDraft draft, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
         public async Task<NativeProfileSaveResult> SaveProfileAsync(
             string owner, NativeProfileFields fields, CancellationToken cancellationToken)
         {

@@ -18,14 +18,9 @@ public sealed partial class NativeAuthPresenter(
     IPostLoginRouter postLogin,
     INativeSyncReadiness sync,
     NativePendingWrites pendingWrites,
-    NativeResourcePresenter resources,
-    SentenceStudio.Data.Stores.ISkillProfileEditStore skills,
     ILogger<NativeAuthPresenter> logger,
-    INativeProfileRemoteStore? profileRemote = null,
-    INativeOnboardingNames? onboardingNames = null,
     Adapters.NativeServerReachability? reachability = null,
     DeviceStudySettings? studySettings = null,
-    SentenceStudio.Data.Stores.IUserProfileWriteStore? profileWrites = null,
     SentenceStudio.Services.Starting.IStartStore? start = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -371,7 +366,6 @@ public sealed partial class NativeAuthPresenter(
                     if (outcome == NativeSyncOutcome.Confirmed && start is not null
                         && await start.LookAsync(owner, [], cancellationToken) is { } account)
                         SetOnboardingPending(owner, account.IsUntouched
-                            || IsOnboardingPending(owner) && await IsOwnOnboardingAsync(owner, account, cancellationToken)
                             || account.CanBeBeingSetUp && SentenceStudio.Services.Starting.StartDraft.IsSettingUp(preferences.Get(
                                 SentenceStudio.Services.Starting.StartDraft.StorageKey, string.Empty), auth.UserName));
                     destination = route.Path == "/onboarding"

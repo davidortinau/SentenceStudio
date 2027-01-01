@@ -89,7 +89,6 @@ public sealed class LearnerLevelBackfillTests : IDisposable
         // Registration made the row; onboarding fills it in through each client's save.
         Profile("web", "Korean", null);
         Profile("api", "Korean", null);
-        Profile("native", "Korean", null);
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
@@ -97,18 +96,16 @@ public sealed class LearnerLevelBackfillTests : IDisposable
         web.TargetCEFRLevel = "B2";
         Assert.True(await repository.SaveAsync(web) >= 0);
         Assert.True(await repository.SaveEditableProfileForOwnerAsync("api", "Api", "English", "Korean", "English", 20, "A2") >= 0);
-        Assert.True(await repository.SaveOnboardingProfileForOwnerAsync("native", "Native", "English", "Japanese", 20, "C1", null) >= 0);
 
         Assert.Equal("cefr:B2", await CurrentAsync("web", "Korean"));
         Assert.Equal("cefr:A2", await CurrentAsync("api", "Korean"));
-        Assert.Equal("cefr:C1", await CurrentAsync("native", "Japanese"));
 
         // The learner chooses TOPIK 5; a later profile save with the old column leaves it.
         Assert.True(await repository.SetLanguageSettingAsync("web", "Korean", LearnerSettings.CurrentLevel, "topik:5"));
         web.Name = "Renamed";
         Assert.True(await repository.SaveAsync(web) >= 0);
         Assert.Equal("topik:5", await CurrentAsync("web", "Korean"));
-        Assert.Equal(3, await _db.LearnerSettings.CountAsync());
+        Assert.Equal(2, await _db.LearnerSettings.CountAsync());
     }
 
     [Fact]

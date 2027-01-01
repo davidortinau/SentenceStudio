@@ -562,10 +562,6 @@ public sealed class KnownWordsNativeTests
         public NativeProfileRemoteOutcome Outcome { get; set; } = NativeProfileRemoteOutcome.Saved;
         public List<(string Owner, LearningMode Mode)> Writes { get; } = [];
 
-        public Task<NativeProfileRemoteOutcome> SaveOnboardingAsync(
-            string owner, NativeOnboardingDraft draft, CancellationToken cancellationToken) =>
-            Task.FromResult(NativeProfileRemoteOutcome.Unavailable);
-
         public Task<NativeProfileSaveResult> SaveProfileAsync(
             string owner, NativeProfileFields fields, CancellationToken cancellationToken) =>
             Task.FromResult(new NativeProfileSaveResult(NativeProfileRemoteOutcome.Unavailable));

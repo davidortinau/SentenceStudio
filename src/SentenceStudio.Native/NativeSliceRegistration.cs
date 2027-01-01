@@ -119,7 +119,6 @@ public static class NativeSliceRegistration
                 ? new NativeApiProfileRemoteStore(clients, profileAuth,
                     sp.GetRequiredService<ILogger<NativeApiProfileRemoteStore>>())
                 : new UnavailableNativeProfileRemoteStore());
-        services.TryAddSingleton<INativeOnboardingNames, NativeOnboardingNames>();
         services.TryAddSingleton<SentenceStudio.Services.Starting.IStartConfirmation, SentenceStudio.Native.Device.Sync.NativeStartConfirmation>();
         services.TryAddSingleton<SentenceStudio.Services.Starting.IStarterWordWriter>(
             sp => sp.GetRequiredService<SentenceStudio.Native.Device.Library.DeviceResourceStore>());

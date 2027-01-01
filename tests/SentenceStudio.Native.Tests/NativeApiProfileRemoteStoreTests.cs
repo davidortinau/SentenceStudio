@@ -12,26 +12,6 @@ namespace SentenceStudio.Native.Tests;
 
 public sealed class NativeApiProfileRemoteStoreTests
 {
-    [Theory]
-    [InlineData("not json", "application/json")]
-    [InlineData("{\"id\": 5}", "application/json")]
-    [InlineData("<html>gateway</html>", "text/html")]
-    public async Task MalformedProfileReadIsAnHonestRejectionWithoutAWrite(
-        string body, string mediaType)
-    {
-        var handler = new Handler(body, mediaType);
-        var store = new NativeApiProfileRemoteStore(
-            new Factory(handler), new Auth(TokenFor("owner-a")),
-            NullLogger<NativeApiProfileRemoteStore>.Instance);
-
-        var outcome = await store.SaveOnboardingAsync(
-            "owner-a", new NativeOnboardingDraft("Name", "English", "Korean"),
-            CancellationToken.None);
-
-        Assert.Equal(NativeProfileRemoteOutcome.Rejected, outcome);
-        Assert.Equal(1, handler.Calls);
-    }
-
     private static readonly NativeProfileFields Fields = new("Saved Name", "Japanese", "French");
 
     [Fact]
