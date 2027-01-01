@@ -106,14 +106,11 @@ internal sealed partial class AndroidSliceShell
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
                 // On the panel that then says what they are.
-                var wait = new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(32).TestTag(NativeTranslationAccess.Loading).Semantics(semantics => semantics.ContentDescription(Localize(NativeTranslationText.Loading))),
-                    Color = palette.OnPrimary,
-                };
-                return new(_ => new(ActivityChapterLabel(NativeTranslationAccess.Title, Localize(NativeTranslationText.Title), palette),
-                        [wait, ActivityMessage(NativeTranslationAccess.Loading + ".text", TranslationWords.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), two, palette)], []),
-                    _ => new([], [], []), [], Chapter: true);
+                const string wait = NativeTranslationAccess.Loading;
+                return ActivityWaitingChapter(wait, ActivityChapterLabel(NativeTranslationAccess.Title, Localize(NativeTranslationText.Title), palette), Localize(NativeTranslationText.Loading),
+                    TranslationWords.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), new(
+                        [WaitBar(wait + ".words", 1, ActivityDp(ActivityLabelSize) * 1.25 + 12, palette),
+                            .. Enumerable.Range(0, 3).Select(row => WaitRow($"{wait}.word.{row}", ActivityStacks ? 1 : 2, (int)ActivityDp(40), palette, 6))], [], []), two, palette);
             case { Phase: NativePhase.Ready, ShowIntro: true }:
                 return TranslationStartPage(state, notices, two, palette);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:

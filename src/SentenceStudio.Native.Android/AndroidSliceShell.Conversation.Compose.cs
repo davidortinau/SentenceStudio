@@ -192,14 +192,19 @@ internal sealed partial class AndroidSliceShell
             page.Add(ConversationDeleteDialog(pending));
         if (state.Phase is NativePhase.Loading or NativePhase.Idle)
         {
-            page.Add(new Column(Arrangement.SpacedBy(12), Alignment.Horizontal.CenterHorizontally)
+            const string wait = NativeConversationAccess.Loading;
+            ComposableNode Message(int at, float share, int height, bool mine) => new Row(mine ? Arrangement.End : Arrangement.Start)
             {
-                Modifier.FillMaxWidth().Weight(1f).Padding(vertical: 48),
-                new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeConversationAccess.Loading)
-                },
-                Body(Localize(NativeConversationText.Starting), palette, secondary: true),
+                Modifier.FillMaxWidth(),
+                WaitBlock($"{wait}.message.{at}", Modifier.FillMaxWidth(share).Height(height), palette),
+            };
+            page.Add(new Column(Arrangement.SpacedBy(8))
+            {
+                Modifier.FillMaxWidth().Weight(1f).Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: 8),
+                WaitSaid(wait, Localize(NativeConversationText.Starting), palette),
+                Message(0, 0.72f, 76, mine: false),
+                Message(1, 0.5f, 48, mine: true),
+                Message(2, 0.62f, 62, mine: false),
             });
             return page;
         }

@@ -159,7 +159,7 @@ internal sealed partial class AndroidSliceShell
         }
         if (state.Phase != NativePhase.Ready)
         {
-            page.Add(DiaryScroll(palette, DiarySpinner()));
+            page.Add(DiaryScroll(palette, [.. DiaryListWait(palette)]));
             return page;
         }
         switch (state.Page)
@@ -171,7 +171,7 @@ internal sealed partial class AndroidSliceShell
                     page.Add(DiaryInputBar(editor, palette));
                 }
                 else
-                    page.Add(DiaryScroll(palette, DiarySpinner()));
+                    page.Add(DiaryScroll(palette, [.. DiaryEntryWait(palette)]));
                 break;
             case NativeDiaryPage.Viewer:
                 page.Add(DiaryViewer(state, palette));
@@ -196,10 +196,17 @@ internal sealed partial class AndroidSliceShell
         return viewport;
     }
 
-    private static ComposableNode DiarySpinner() => new CircularProgressIndicator
+    /// <summary>Where today's card and the entries will stand.</summary>
+    private List<ComposableNode> DiaryListWait(AndroidVisualPalette palette)
     {
-        Modifier = Modifier.Size(28).TestTag(NativeDiaryAccess.Loading)
-    };
+        const string id = NativeDiaryAccess.Loading;
+        return [WaitSaid(id, Localize("Common_Loading"), palette), WaitBlock(id + ".today", 106, palette), WaitBar(id + ".past", 0.4f, 24, palette),
+            .. Enumerable.Range(0, 3).Select(entry => WaitBlock($"{id}.entry.{entry}", 72, palette))];
+    }
+
+    /// <summary>Where the text of one entry will stand.</summary>
+    private List<ComposableNode> DiaryEntryWait(AndroidVisualPalette palette) =>
+        [WaitSaid(NativeDiaryAccess.Loading, Localize("Common_Loading"), palette), .. WaitLines(NativeDiaryAccess.Loading + ".line", 6, ActivityDp(22), palette)];
 
     private ComposableNode DiaryList(NativeDiaryState state, AndroidVisualPalette palette)
     {
@@ -209,7 +216,7 @@ internal sealed partial class AndroidSliceShell
                 items.Add(notices);
         var list = state.List;
         if (list is null || list.IsLoading)
-            items.Add(DiarySpinner());
+            items.AddRange(DiaryListWait(palette));
         else
         {
             var title = Localize(list.Today is null ? NativeDiaryText.StartToday : NativeDiaryText.ContinueToday);
@@ -491,7 +498,7 @@ internal sealed partial class AndroidSliceShell
                 items.Add(notices);
         var viewer = state.Viewer;
         if (viewer is null || viewer.IsLoading)
-            items.Add(DiarySpinner());
+            items.AddRange(DiaryEntryWait(palette));
         else if (viewer.NotFound)
         {
             items.Add(Body(Localize(NativeDiaryText.NotFound), palette, secondary: true,

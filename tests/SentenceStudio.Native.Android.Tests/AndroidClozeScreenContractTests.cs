@@ -53,11 +53,9 @@ public sealed class AndroidClozeScreenContractTests
     [Fact]
     public void TheWaitHasTheShapeOfThePage()
     {
-        var wait = SourceSlice.Between(Cloze, "private ActivityPage ClozeWaitPage(", "// ---- A sentence");
-        Assert.Contains("\"Sentence_Making\", NativeClozePresenter.SentenceCount", wait);
-        Assert.Contains("slow.Value ? ClozeWords[\"Sentence_MakingSlow\"] : \" \"", wait);
-        Assert.Contains("ValueAnimator.AreAnimatorsEnabled()", wait);
-        Assert.Contains("ClozeWaitPage(two, palette)", Cloze);
+        var wait = SourceSlice.Between(Cloze, "case NativePhase.Idle or NativePhase.Loading:", "case NativePhase.Ready");
+        Assert.Contains("return ActivityWaiting(NativeClozeAccess.Loading, ClozeWords.Answers.Format(\"Sentence_Making\", NativeClozePresenter.SentenceCount)", wait);
+        Assert.Contains("marks: NativeClozePresenter.SentenceCount", wait);
     }
 
     // The wait after a right answer must not disable Back or Next, and Next is the only way on.

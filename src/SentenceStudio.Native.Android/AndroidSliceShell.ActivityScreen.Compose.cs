@@ -271,22 +271,6 @@ internal sealed partial class AndroidSliceShell
         return button;
     }
 
-    /// <summary>Something is being fetched, and there is nothing else to look at: in the middle of the screen.</summary>
-    private ActivityPage ActivityLoading(string id, string said, AndroidVisualPalette palette)
-    {
-        var text = ActivitySmall(id + ".text", said, palette);
-        text.Align = TextAlign.Center;
-        return new(_ => new([],
-        [
-            new Column(Arrangement.SpacedBy(12), Alignment.Horizontal.CenterHorizontally)
-            {
-                Modifier.FillMaxWidth().TestTag(id).ClearAndSetSemantics(said),
-                new CircularProgressIndicator { Modifier = Modifier.Size(32) },
-                text,
-            },
-        ], []), null, []);
-    }
-
     /// <summary>Over a list: a band with its name, so it is not read as one of the words or meanings under it.</summary>
     private ComposableNode ActivityGroupTitle(string id, string title, AndroidVisualPalette palette)
     {

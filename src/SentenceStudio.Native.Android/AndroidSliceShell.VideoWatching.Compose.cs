@@ -130,11 +130,10 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeVideoWatchingAccess.Loading)
-                });
-                viewport.Add(Body(Localize(NativeVideoWatchingText.LoadingVideo), palette, secondary: true));
+                const string wait = NativeVideoWatchingAccess.Loading;
+                viewport.Add(WaitSaid(wait, Localize(NativeVideoWatchingText.LoadingVideo), palette));
+                viewport.Add(WaitBlock(wait + ".video", Modifier.FillMaxWidth().AspectRatio(16f / 9f), palette, corner: 8));
+                viewport.Add(WaitBar(wait + ".transcript", 0.5f, 24, palette));
                 break;
             case NativePhase.Ready when state.VideoId is { } videoId
                 && AndroidYouTubeEmbedPolicy.IsVideoId(videoId):

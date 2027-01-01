@@ -142,10 +142,10 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeFlashcardAccess.Loading)
-                });
+                const string wait = NativeFlashcardAccess.Loading;
+                viewport.Add(WaitSaid(wait, Localize(NativeFlashcardText.Loading), palette));
+                viewport.Add(WaitBlock(wait + ".card", 280, palette));
+                viewport.Add(WaitRow(wait + ".answers", 2, AndroidVisualTheme.ControlHeight, palette, WaitButtonCorner(palette), gap: 8));
                 break;
             case NativePhase.Summary:
                 viewport.Add(FlashcardSummary(state, palette));

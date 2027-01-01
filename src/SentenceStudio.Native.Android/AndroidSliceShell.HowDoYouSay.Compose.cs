@@ -126,10 +126,12 @@ internal sealed partial class AndroidSliceShell
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                viewport.Add(new CircularProgressIndicator
-                {
-                    Modifier = Modifier.Size(28).TestTag(NativeHowDoYouSayAccess.Loading)
-                });
+                const string wait = NativeHowDoYouSayAccess.Loading;
+                viewport.Add(WaitSaid(wait, Localize(NativeHowDoYouSayText.Loading), palette));
+                viewport.Add(WaitBlock(wait + ".card", 272, palette));
+                viewport.Add(WaitBar(wait + ".history", 0.35f, 22, palette));
+                viewport.Add(WaitBlock(wait + ".row.0", 72, palette));
+                viewport.Add(WaitBlock(wait + ".row.1", 72, palette));
                 break;
             case NativePhase.Ready:
                 if (state.ErrorKey is { } error)
@@ -139,10 +141,10 @@ internal sealed partial class AndroidSliceShell
                 if (MessageBanners(state.Notice, palette, NativeHowDoYouSayAccess.Notice) is { } banner)
                     viewport.Add(banner);
                 if (state.HistoryLoading)
-                    viewport.Add(new CircularProgressIndicator
-                    {
-                        Modifier = Modifier.Size(20).TestTag(NativeHowDoYouSayAccess.HistoryLoading)
-                    });
+                {
+                    viewport.Add(WaitSaid(NativeHowDoYouSayAccess.HistoryLoading, Localize(NativeHowDoYouSayText.Loading), palette));
+                    viewport.Add(WaitBlock(NativeHowDoYouSayAccess.HistoryLoading + ".row", 72, palette));
+                }
                 else if (state.ShowsHistory)
                 {
                     viewport.Add(Heading(Localize(NativeHowDoYouSayText.History), palette, 20,

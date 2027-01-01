@@ -96,7 +96,7 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityLoading(NativeWordAssociationAccess.Loading, Localize(NativeWordAssociationText.Loading), palette);
+                return ActivityWaiting(NativeWordAssociationAccess.Loading, Localize(NativeWordAssociationText.Loading), two, palette, ActivityAsks.Word);
             case { Phase: NativePhase.Ready, IsChecked: true }:
                 return AssociationCheckedPage(state, notices, two, palette);
             case { Phase: NativePhase.Ready }:

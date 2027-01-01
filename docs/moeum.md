@@ -1175,6 +1175,9 @@ is being done, and after eight seconds "This can take a little while." The desig
 
 - **iOS:** `ActivityWait` (the bars and the line) and `ActivityScreen.Waiting`, `WaitingChapter` and `WaitingPicture`. It runs while it is drawn: nothing starts or
   stops it. The spinner and its line come after a third of a second, so content that is there at once does not flash them. Without motion the bars stand still.
+- **Android:** `WaitSaid`, `WaitBar`, `WaitBlock`, `WaitRow` and `WaitLines`, and the pages `ActivityWaiting` and `ActivityWaitingChapter`
+  (`AndroidSliceShell.ActivityWait.Compose.cs`). The bars are Compose's own infinite transition, read only where they are drawn. `AndroidWaits` keeps when a wait
+  began, as an unfolded phone composes the page anew. The line that it takes longer has its own room from the start, at every text size.
 - A page that waits has to keep the widths of the page that follows. Before a pane is measured its share of the window is used, not the window.
 
 ### Choosing a resource
@@ -1186,3 +1189,4 @@ Reading and Video Watching need a resource. Outside a plan step they open with t
   From nine on there is a search field. Smart lists and other languages are left out.
 - **Their tiles are always on.** Before, they were off in Self study with nothing chosen, and Reading under a plan with only word lists opened on "No transcript".
 - **Sam** asks the same way when it opens one of them without a resource that works.
+- **On Android** the picker is a sheet on Study, so Sam opens Study first when he was asked from another tab. With the search field the sheet keeps its height.

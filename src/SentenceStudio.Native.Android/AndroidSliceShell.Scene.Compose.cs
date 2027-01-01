@@ -104,7 +104,7 @@ internal sealed partial class AndroidSliceShell
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return ActivityLoading(NativeSceneAccess.Loading, Localize(NativeSceneText.Loading), palette);
+                return SceneWaitingPage(two, palette);
             case { Phase: NativePhase.Ready, Image: { } image, Step: NativeSceneStep.Look }:
                 return SceneLookPage(state, image, notices, two, palette);
             case { Phase: NativePhase.Ready, Image: { } image, Feedback: { } feedback }:
@@ -126,6 +126,21 @@ internal sealed partial class AndroidSliceShell
         }
         return ActivityStopped(NativeSceneAccess.Error, empty: false, Localize(state.ErrorKey ?? NativeSceneText.Unavailable), [],
             [Action(Localize(NativeSceneText.GoBack), NativeSceneAccess.EmptyBack, ExitActivity, !Busy.Value)], palette);
+    }
+
+    /// <summary>The wait for the picture, with the room it will have and its buttons' places.</summary>
+    private ActivityPage SceneWaitingPage(bool two, AndroidVisualPalette palette)
+    {
+        const string id = NativeSceneAccess.Loading;
+        var said = WaitSaid(id, Localize(NativeSceneText.Loading), palette, large: two);
+        ComposableNode Picture(ActivityRoom room, double over) =>
+            WaitBlock(id + ".picture", (int)Math.Max(80, room.Height - 32 - over), palette, AndroidVisualTheme.ControlRadius);
+        var (first, second, main) = (KeptButton(id + ".0"), KeptButton(id + ".1"), KeptButton(id + ".2"));
+        if (WindowPosture.IsHalfOpen)
+            return new(room => new([], [Picture(room, 0)], []), _ => new([said], [], []), [.. ActivityPair(SceneScreen, first, second, ".pictures"), main]);
+        var over = ActivityDp(two ? 22 : 19) * 1.25 + ActivityDp(ActivityLabelSize) * 1.25 + 16;
+        return new(room => new([said], [Picture(room, over)], []), null,
+            two ? ActivityPair(SceneScreen, first, main) : [.. ActivityPair(SceneScreen, first, second, ".pictures"), main], Whole: true);
     }
 
     /// <summary>The whole picture, as large as it fits: over the buttons, or on the other side of a fold from them.</summary>

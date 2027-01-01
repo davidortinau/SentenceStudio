@@ -1,5 +1,7 @@
 using SentenceStudio.Services;
 using System.Collections.Immutable;
+using AndroidX.Compose;
+using AndroidX.Compose.UI.Text.Input;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
 
@@ -7,7 +9,7 @@ namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// The Study page's focus column and Activities card (iOS AppController.StudyBoard): which focus
-/// is in use, the filter, what a tile starts, and the Video Watching picker. The rules are the
+/// is in use, the filter, what a tile starts, and the picker of what to read or watch. The rules are the
 /// shared ones (<see cref="NativeStudyBoard"/>); this head only draws and launches.
 /// </summary>
 internal sealed partial class AndroidSliceShell
@@ -18,11 +20,14 @@ internal sealed partial class AndroidSliceShell
     /// <summary>A launch from the board was refused; shown on the Activities card until the next tap.</summary>
     private string? _studyLaunchErrorKey;
 
-    /// <summary>
-    /// The recently added videos offered when the focus's content holds no video; null while the
-    /// picker is closed, empty when the learner has no videos.
-    /// </summary>
-    private (string Route, ImmutableArray<ActivityResourceOption> Offered)? _resourcePicker;
+    /// <summary>What an activity that needs a resource offers to pick from, when none that was chosen works for it.</summary>
+    private sealed record ResourcePick(string Route, ImmutableArray<ActivityResourceOption> Offered)
+    {
+        internal MutableState<TextFieldValue> Search { get; } = new(ComposeExtensions.NewTextFieldValue(string.Empty));
+    }
+
+    /// <summary>Null while the picker is closed.</summary>
+    private ResourcePick? _resourcePicker;
 
     /// <summary>Another account, or the Debug preview, starts the board afresh.</summary>
     private void ResetStudyBoard()
@@ -180,7 +185,7 @@ internal sealed partial class AndroidSliceShell
         else if (choice.Launch is { } launch)
             await StartActivityAsync(launch with { SkillId = skillId }, cancellationToken);
         else
-            Publish(() => _resourcePicker = (route, choice.Offered));
+            Publish(() => _resourcePicker = new(route, choice.Offered));
         return choice?.Launch is not null;
     }
 
