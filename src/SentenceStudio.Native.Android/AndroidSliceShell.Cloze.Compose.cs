@@ -473,7 +473,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier.FillMaxWidth().TestTag(row).ClearAndSetSemantics(JoinSaid(" ", missed.Sentence, missed.Translation, missed.Answered)),
                 ActivityWords(row + ".sentence", missed.Sentence, 20, palette.Text, FontWeight.SemiBold),
                 ActivitySmall(row + ".translation", missed.Translation, palette),
-                ActivitySized(row + ".answered", missed.Answered, ActivityLabelSize, palette.Danger),
+                ActivitySized(row + ".answered", missed.Answered, ActivityLabelSize, palette.Wrong),
             });
         }
         if (!said.Right.IsEmpty)

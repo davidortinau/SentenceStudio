@@ -67,7 +67,7 @@ internal sealed partial class AndroidSliceShell
         var named = QuizNamed(id, NativeShownTerm.Of(word.Word), NativeShownTerm.Of(word.Meaning), two ? 26 : 22, palette);
         if (word.Answered is not { } answered)
             return new Box { place, named };
-        var wrong = ActivitySized(id + ".answered", answered, ActivityLabelSize, palette.Danger);
+        var wrong = ActivitySized(id + ".answered", answered, ActivityLabelSize, palette.Wrong);
         if (ActivityStacks)
             return ActivityBeside(place, 12, named, wrong);
         wrong.Align = TextAlign.End;

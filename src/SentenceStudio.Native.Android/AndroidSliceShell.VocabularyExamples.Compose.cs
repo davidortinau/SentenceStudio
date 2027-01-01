@@ -34,7 +34,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .TestTag("native.vocabulary.edit.examples.generate")
                 .Semantics(semantics => semantics.ContentDescription(generateLabel)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         var generateContent = new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically);
         if (examples.Generating)
@@ -332,7 +332,7 @@ internal sealed partial class AndroidSliceShell
             var outlined = new OutlinedButton(onClick: command, enabled: enabled)
             {
                 Modifier = modifier,
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             outlined.Add(new Text(label));
             return outlined;
@@ -340,7 +340,7 @@ internal sealed partial class AndroidSliceShell
         var button = new ComposeButton(onClick: command, enabled: enabled)
         {
             Modifier = modifier,
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Text(label));
         return Filled(button);

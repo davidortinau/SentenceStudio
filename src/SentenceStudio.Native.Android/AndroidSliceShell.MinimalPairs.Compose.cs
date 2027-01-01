@@ -517,7 +517,7 @@ internal sealed partial class AndroidSliceShell
             {
                 MinimalPairsCount(Icons.Default.Check, session.CorrectCount, palette.Success,
                     NativeMinimalPairsText.Correct, NativeMinimalPairsAccess.CorrectCount),
-                MinimalPairsCount(Icons.Default.Close, session.IncorrectCount, palette.Danger,
+                MinimalPairsCount(Icons.Default.Close, session.IncorrectCount, palette.Wrong,
                     NativeMinimalPairsText.Incorrect, NativeMinimalPairsAccess.IncorrectCount),
             },
         };
@@ -584,12 +584,12 @@ internal sealed partial class AndroidSliceShell
         {
             NativeMinimalPairTileMark.Selected => palette.Success,
             NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer => palette.Accent,
-            NativeMinimalPairTileMark.SelectedWrong => palette.Danger,
+            NativeMinimalPairTileMark.SelectedWrong => palette.Wrong,
             _ => palette.Border,
         };
         var fill = mark switch
         {
-            NativeMinimalPairTileMark.SelectedWrong => palette.DangerSurface,
+            NativeMinimalPairTileMark.SelectedWrong => palette.WrongSurface,
             NativeMinimalPairTileMark.SelectedCorrect or NativeMinimalPairTileMark.Answer => palette.Elevated,
             _ => palette.Card,
         };
@@ -601,9 +601,10 @@ internal sealed partial class AndroidSliceShell
             _ => tile.Term,
         };
         var selected = session.SelectedWordId == tile.WordId;
-        var modifier = Modifier.Weight(1f).HeightIn(min: 150)
-            .Border(3, border, AndroidVisualTheme.CardRadius)
-            .TestTag(id);
+        var isWrong = mark == NativeMinimalPairTileMark.SelectedWrong;
+        var modifier = Modifier.Weight(1f).HeightIn(min: 150);
+        modifier = (isWrong ? modifier.DrawBehind(SquareBox(fill, border, 3, dashed: true, AndroidVisualTheme.CardRadius))
+            : modifier.Border(3, border, AndroidVisualTheme.CardRadius)).TestTag(id);
         modifier = session.CanSelect
             ? modifier.Clickable(() => MinimalPairsCommand(
                     (presenter, token) => presenter.SelectAnswerAsync(tile.WordId, token)))
@@ -622,7 +623,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = modifier,
             Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
-            Color = fill,
+            Color = isWrong ? Color.Transparent : fill,
         };
         var box = new Box
         {
@@ -641,6 +642,8 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.Align(Alignment.TopEnd).Padding(8).Size(22),
                 Tint = palette.Accent,
             });
+        else if (isWrong)
+            box.Add(new Icon(Icons.Default.Close, null) { Modifier = Modifier.Align(Alignment.TopEnd).Padding(8).Size(22), Tint = border });
         surface.Add(box);
         return surface;
     }
@@ -666,7 +669,7 @@ internal sealed partial class AndroidSliceShell
                 Line(NativeMinimalPairsText.Correct, session.CorrectCount.ToString(CultureInfo.CurrentCulture),
                     palette.Success, NativeMinimalPairsAccess.SummaryCorrect),
                 Line(NativeMinimalPairsText.Incorrect, session.IncorrectCount.ToString(CultureInfo.CurrentCulture),
-                    palette.Danger, NativeMinimalPairsAccess.SummaryIncorrect),
+                    palette.Wrong, NativeMinimalPairsAccess.SummaryIncorrect),
                 Line(NativeMinimalPairsText.Accuracy,
                     $"{session.Accuracy.ToString("F1", CultureInfo.CurrentCulture)}%", palette.Text,
                     NativeMinimalPairsAccess.SummaryAccuracy),

@@ -18,6 +18,9 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The room a picked word's card needs at least, in the place of the sources.</summary>
     private const int MountainCardRoom = 204;
 
+    /// <summary>The number of words in one row with what it counts, where large text leaves it no corner.</summary>
+    private const int CountInRow = 28;
+
     private static int MountainSourceColumns(double width, float scale) => Math.Clamp((int)(width / (150 * scale)), 1, 3);
 
     // ---- The card in the list, on a phone -----------------------------------------------------
@@ -121,6 +124,7 @@ internal sealed partial class AndroidSliceShell
         var width = Math.Floor(paneWidth - 2 * AndroidVisualTheme.PagePadding);
         // The counts stand in the mountain's empty corner where the slope leaves them room.
         var corner = width / 2 > 158 * scale;
+        var inCorner = width / 2 > 210 * scale ? 54 : 40;
         // The same for both views and with a word picked, so that the picture keeps its size.
         var sourceRows = Math.Ceiling((double)mountain.Sources.Count / MountainSourceColumns(width, scale));
         var foot = Math.Max(MountainCardRoom * scale, sourceRows * 56 * scale + 52 * scale);
@@ -146,17 +150,17 @@ internal sealed partial class AndroidSliceShell
         };
         // Over time its own counts stand over today's, which keep their room: the picture stays where it is.
         if (!corner)
-            column.Add(player is null ? MountainCounts(mountain, palette, large: false) : new Box
+            column.Add(player is null ? MountainCounts(mountain, palette, CountInRow) : new Box
             {
                 Modifier.FillMaxWidth(),
-                new Box { Modifier.Alpha(0), MountainCounts(mountain.Met, mountain.Known, null, palette, large: false, tag: MountainKey + ".room") },
-                OverTimeCounts(player, width, palette, large: false),
+                new Box { Modifier.Alpha(0), MountainCounts(mountain.Met, mountain.Known, null, palette, CountInRow, tag: MountainKey + ".room") },
+                OverTimeCounts(player, width, palette, CountInRow),
             });
         column.Add(new Box
         {
             Modifier.Size(new Dp((float)width), new Dp((float)height)),
             picture,
-            !corner ? null : player is null ? MountainCounts(mountain, palette, large: true) : OverTimeCounts(player, width, palette, large: true),
+            !corner ? null : player is null ? MountainCounts(mountain, palette, inCorner) : OverTimeCounts(player, width, palette, inCorner),
         });
         if (browser.NoticeKey is { } error)
             column.Add(StatusAlert(Localize(error), palette, error: true, automationId: MountainKey + ".error"));
@@ -181,22 +185,23 @@ internal sealed partial class AndroidSliceShell
     }
 
     // "1,284", "words met" and "376 known": one sentence to TalkBack, which the picture already says.
-    private ComposableNode MountainCounts(Mountain mountain, AndroidVisualPalette palette, bool large) =>
-        MountainCounts(mountain.Met, mountain.Known, null, palette, large, MountainKey);
+    private ComposableNode MountainCounts(Mountain mountain, AndroidVisualPalette palette, int size) =>
+        MountainCounts(mountain.Met, mountain.Known, null, palette, size, MountainKey);
 
-    private ComposableNode MountainCounts(int words, int knownWords, string? month, AndroidVisualPalette palette, bool large, string tag)
+    private ComposableNode MountainCounts(int words, int knownWords, string? month, AndroidVisualPalette palette, int size, string tag)
     {
         var (count, label) = MountainWordsText.Met(words);
-        var number = Heading(count, palette, large ? 36 : 28, Modifier.TestTag(tag + ".met"));
-        number.LineHeight = new Sp(large ? 42 : 34);
+        var number = Heading(count, palette, size, Modifier.TestTag(tag + ".met"));
+        number.LineHeight = new Sp(size * (size > 28 ? 1.05f : 1.2f));
         var met = StudyStrong(label, palette, tag + ".met.label");
         var known = StudyCaption(MountainWordsText.Known(knownWords), palette, tag + ".known");
         var hidden = Modifier.TestTag(tag + ".counts").ClearAndSetSemantics(_ => { });
-        if (large)
+        if (size > 28)
             return new Column
             {
-                hidden, number, met, known,
+                hidden,
                 month is null ? null : StudyStrong(month, palette, tag + ".month", palette.PrimaryText),
+                number, met, known,
             };
         var flow = new FlowRow { hidden };
         foreach (var part in new[] { number, met, known })

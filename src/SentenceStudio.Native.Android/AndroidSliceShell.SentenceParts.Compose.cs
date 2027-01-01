@@ -94,7 +94,7 @@ internal sealed partial class AndroidSliceShell
                 if (line.Meaning is { } meaning)
                     parts.Add(ActivitySmall(row + ".meaning", meaning, palette));
                 if (line.Wrote is { } wrote)
-                    parts.Add(ActivitySized(row + ".wrote", wrote, ActivityLabelSize, group.Verdict == SentenceVerdict.Compare ? palette.SecondaryText : palette.Danger));
+                    parts.Add(ActivitySized(row + ".wrote", wrote, ActivityLabelSize, group.Verdict == SentenceVerdict.Compare ? palette.SecondaryText : palette.Wrong));
                 rows.Add(parts);
             }
         }

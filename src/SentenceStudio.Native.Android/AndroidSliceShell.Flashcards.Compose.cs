@@ -197,7 +197,7 @@ internal sealed partial class AndroidSliceShell
                 new Text(incorrect)
                 {
                     Modifier = Modifier.TestTag(NativeFlashcardAccess.IncorrectTally),
-                    Color = palette.Danger, FontSize = new Sp(15),
+                    Color = palette.Wrong, FontSize = new Sp(15),
                 },
             },
         };
@@ -265,9 +265,9 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.Weight(1f).HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .TestTag(correct ? NativeFlashcardAccess.Correct : NativeFlashcardAccess.Incorrect)
                     .Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
-            var color = correct ? palette.Success : palette.Danger;
+            var color = correct ? palette.Success : palette.Wrong;
             var icon = new Icon(correct ? Icons.AutoMirrored.Default.KeyboardArrowRight
                     : Icons.AutoMirrored.Default.KeyboardArrowLeft, null)
             {
@@ -320,7 +320,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier.FillMaxWidth(),
                 Stat(state.CorrectCount, NativeFlashcardText.Correct, palette.Success,
                     NativeFlashcardAccess.SummaryCorrect),
-                Stat(state.IncorrectCount, NativeFlashcardText.Incorrect, palette.Danger,
+                Stat(state.IncorrectCount, NativeFlashcardText.Incorrect, palette.Wrong,
                     NativeFlashcardAccess.SummaryIncorrect),
                 Stat(results.Length, NativeFlashcardText.Total, palette.Text,
                     NativeFlashcardAccess.SummaryTotal),
@@ -339,7 +339,7 @@ internal sealed partial class AndroidSliceShell
                 new Icon(result.WasCorrect ? Icons.Default.CheckCircle : Icons.Default.Close, null)
                 {
                     Modifier = Modifier.Size(20),
-                    Tint = result.WasCorrect ? palette.Success : palette.Danger,
+                    Tint = result.WasCorrect ? palette.Success : palette.Wrong,
                 },
                 new Text(result.Card.TargetTerm)
                 {

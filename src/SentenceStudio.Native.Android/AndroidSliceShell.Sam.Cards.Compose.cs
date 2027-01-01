@@ -37,9 +37,9 @@ internal sealed partial class AndroidSliceShell
                 var outlined = new OutlinedButton(onClick: command, enabled: enabled)
                 {
                     Modifier = modifier,
-                    Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                    Shape = ButtonShape,
                 };
-                outlined.Add(new Text(label));
+                outlined.Add(ButtonName(label, onPage: enabled));
                 return outlined;
             }
             case AndroidSamButtonStyle.Danger:
@@ -48,14 +48,14 @@ internal sealed partial class AndroidSliceShell
                     var danger = new ComposeButton(onClick: command, enabled: enabled)
                     {
                         Modifier = modifier,
-                        Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                        Shape = ButtonShape,
                         Colors = composer.ButtonColors(
                             containerColor: palette.DangerContainer,
                             contentColor: palette.OnDanger,
                             disabledContainerColor: palette.Border,
                             disabledContentColor: palette.SecondaryText),
                     };
-                    danger.Add(new Text(label));
+                    danger.Add(ButtonName(label));
                     return danger;
                 });
             default:
@@ -63,9 +63,9 @@ internal sealed partial class AndroidSliceShell
                 var primary = new ComposeButton(onClick: command, enabled: enabled)
                 {
                     Modifier = modifier,
-                    Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                    Shape = ButtonShape,
                 };
-                primary.Add(new Text(label));
+                primary.Add(ButtonName(label));
                 return Filled(primary);
             }
         }

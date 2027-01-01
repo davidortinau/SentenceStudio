@@ -49,14 +49,17 @@ internal sealed partial class AndroidSliceShell
     {
         var marked = cell.Differs && tone != SquareTone.Plain;
         var filled = marked && tone == SquareTone.Filled;
-        var line = filled ? palette.Primary : !marked ? palette.Border : tone == SquareTone.Wrong ? palette.Danger : palette.Success;
+        var line = filled ? palette.Primary : !marked ? palette.Border : tone == SquareTone.Wrong ? palette.Wrong : palette.Success;
         return new Column(Arrangement.Center, Alignment.Horizontal.CenterHorizontally)
         {
-            Modifier.Size((float)side).DrawBehind(SquareBox(filled ? line : marked ? line.WithOpacity(0.14f) : palette.Background,
+            Modifier.Size((float)side).DrawBehind(SquareBox(filled ? line : marked ? MarkFill(tone, line, palette) : palette.Background,
                 line, marked ? side >= 80 ? 3 : 2 : 1, dashed: marked && !filled && (tone == SquareTone.Wrong || cell.Text.Length == 0))),
             ActivityFixed(key + ".text", cell.Text, side * 0.6, filled ? palette.OnPrimary : palette.Text, FontWeight.SemiBold),
         };
     }
+
+    private static Color MarkFill(SquareTone tone, Color line, AndroidVisualPalette palette) =>
+        tone == SquareTone.Wrong && palette.Wrong != palette.Danger ? palette.WrongSurface : line.WithOpacity(0.14f);
 
     private Action<DrawScope> SquareBox(Color fill, Color line, float width, bool dashed, int corner = 4)
     {
@@ -113,8 +116,8 @@ internal sealed partial class AndroidSliceShell
         var text = ActivityFixed(key, value, dp, palette.Text, FontWeight.SemiBold);
         if (!differs || tone == SquareTone.Plain)
             return text;
-        var line = tone == SquareTone.Wrong ? palette.Danger : palette.Success;
-        text.Modifier = Modifier.TestTag(key).DrawBehind(SquareBox(line.WithOpacity(0.14f), line, 2, dashed || tone == SquareTone.Wrong))
+        var line = tone == SquareTone.Wrong ? palette.Wrong : palette.Success;
+        text.Modifier = Modifier.TestTag(key).DrawBehind(SquareBox(MarkFill(tone, line, palette), line, 2, dashed || tone == SquareTone.Wrong))
             // A few letters inside a word stay close to the rest of it.
             .Padding(horizontal: whole ? MarkInset : 3, vertical: whole ? 4 : 0);
         return text;

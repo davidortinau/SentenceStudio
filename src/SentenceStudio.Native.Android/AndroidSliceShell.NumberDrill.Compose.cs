@@ -393,7 +393,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight + 8)
                 .TestTag(NativeNumberDrillAccess.Play)
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
         {
@@ -455,13 +455,14 @@ internal sealed partial class AndroidSliceShell
         if (feedback is not null && !string.IsNullOrEmpty(hint))
             content.Add(StatusAlert(hint, palette,
                 automationId: a ? NativeNumberDrillAccess.HintA : NativeNumberDrillAccess.HintB));
-        var border = correct is null ? palette.Border : correct.Value ? palette.Success : palette.Danger;
+        var border = correct is null ? palette.Border : correct.Value ? palette.Success : palette.Wrong;
         var surface = new Surface
         {
-            Modifier = Modifier.FillMaxWidth()
-                .Border(correct is null ? 1 : 2, border, AndroidVisualTheme.CardRadius),
+            Modifier = correct == false
+                ? Modifier.FillMaxWidth().DrawBehind(SquareBox(palette.Card, border, 2, dashed: true, AndroidVisualTheme.CardRadius))
+                : Modifier.FillMaxWidth().Border(correct is null ? 1 : 2, border, AndroidVisualTheme.CardRadius),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.CardRadius),
-            Color = palette.Card,
+            Color = correct == false ? Color.Transparent : palette.Card,
         };
         surface.Add(content);
         return surface;
@@ -481,7 +482,7 @@ internal sealed partial class AndroidSliceShell
                 new Icon(feedback.IsCorrect ? Icons.Default.CheckCircle : Icons.Default.Close, null)
                 {
                     Modifier = Modifier.Size(24),
-                    Tint = feedback.IsCorrect ? palette.Success : palette.Danger,
+                    Tint = feedback.IsCorrect ? palette.Success : palette.Wrong,
                 },
                 Heading(verdict, palette, 20),
             },
@@ -509,11 +510,12 @@ internal sealed partial class AndroidSliceShell
             });
         var surface = new Surface
         {
-            Modifier = Modifier.FillMaxWidth().TestTag(NativeNumberDrillAccess.Feedback)
-                .Border(1, feedback.IsCorrect ? palette.Success : palette.Danger,
-                    AndroidVisualTheme.ControlRadius),
+            Modifier = feedback.IsCorrect
+                ? Modifier.FillMaxWidth().TestTag(NativeNumberDrillAccess.Feedback).Border(1, palette.Success, AndroidVisualTheme.ControlRadius)
+                : Modifier.FillMaxWidth().TestTag(NativeNumberDrillAccess.Feedback)
+                    .DrawBehind(SquareBox(palette.WrongSurface, palette.Wrong, 2, dashed: true, AndroidVisualTheme.ControlRadius)),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
-            Color = feedback.IsCorrect ? palette.Elevated : palette.DangerSurface,
+            Color = feedback.IsCorrect ? palette.Elevated : Color.Transparent,
         };
         surface.Add(panel);
         yield return surface;
@@ -526,7 +528,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.TestTag(NativeNumberDrillAccess.Override)
                     .Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             overrideButton.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
             {
@@ -685,7 +687,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag)
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Text(glyph) { FontSize = new Sp(20) });
         return button;

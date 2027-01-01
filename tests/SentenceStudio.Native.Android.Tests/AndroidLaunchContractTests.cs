@@ -4,20 +4,20 @@ using System.Text.RegularExpressions;
 namespace SentenceStudio.Native.Android.Tests;
 
 /// <summary>
-/// The app icon and launch screen match the MAUI head (MauiIcon and MauiSplashScreen in
-/// SentenceStudio.MauiCompatibility.csproj: studio_icon.png on #0c0b10), and the launch look
+/// The app icon and launch screen are the design's (scripts/draw-icons.py), and the launch look
 /// stays until sign-in is resolved, as on iOS (25fef602).
 /// </summary>
 public sealed class AndroidLaunchContractTests
 {
     [Fact]
-    public void IconAndSplashUseTheMauiArtworkAndColor()
+    public void IconAndSplashAreTheDesignsTenDots()
     {
         var colors = Text("Resources/values/colors.xml");
-        Assert.Contains("<color name=\"launch_background\">#0c0b10</color>", colors);
-        Assert.Contains("<color name=\"app_icon_background\">#0c0b10</color>", colors);
-        // The Compose launch look draws the same color as the system splash (no flash at handoff).
-        Assert.Contains("Color.FromHex(\"#0c0b10\")", Text("AndroidSliceShell.Launch.cs"));
+        Assert.Contains("<color name=\"launch_background\">#1f0b04</color>", colors);
+        Assert.Contains("<color name=\"app_icon_background\">#2a0f05</color>", colors);
+        // The Compose launch look draws the same color and dots as the system splash (no flash at handoff).
+        Assert.Contains("Color.FromHex(\"#1f0b04\")", Text("AndroidSliceShell.Launch.cs"));
+        Assert.Contains("Resource.Drawable.appicon_foreground", Text("AndroidSliceShell.Launch.cs"));
         foreach (var styles in new[] { "Resources/values/styles.xml", "Resources/values-night/styles.xml" })
         {
             var style = Text(styles);
@@ -26,14 +26,22 @@ public sealed class AndroidLaunchContractTests
         }
         var launchIcon = Text("Resources/drawable/launch_icon.xml");
         Assert.Contains("android:width=\"108dp\" android:height=\"108dp\" android:gravity=\"center\"", launchIcon);
-        Assert.Contains("@mipmap/appicon_foreground", launchIcon);
+        Assert.Contains("@drawable/appicon_foreground", launchIcon);
         var adaptive = Text("Resources/mipmap-anydpi-v26/appicon.xml");
-        Assert.Contains("@color/app_icon_background", adaptive);
-        Assert.Contains("@mipmap/appicon_foreground", adaptive);
-        // The artwork is opaque edge to edge: a monochrome layer would make a blank themed icon.
-        Assert.DoesNotContain("<monochrome", adaptive);
-        foreach (var density in new[] { "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi" })
-            Assert.True(File.Exists(Path.Combine(Root, "Resources", $"mipmap-{density}", "appicon_foreground.png")), density);
+        Assert.Contains("<background android:drawable=\"@color/app_icon_background\" />", adaptive);
+        Assert.Contains("<foreground android:drawable=\"@drawable/appicon_foreground\" />", adaptive);
+        Assert.Contains("<monochrome android:drawable=\"@drawable/appicon_monochrome\" />", adaptive);
+        foreach (var layer in new[] { "appicon_foreground", "appicon_monochrome" })
+        {
+            var dots = Regex.Matches(Text($"Resources/drawable/{layer}.xml"), @"pathData=""M([\d.]+) ([\d.]+)a([\d.]+) ");
+            Assert.Equal(10, dots.Count);
+            // A launcher's mask may leave no more than a circle of 66 of the 108.
+            Assert.All(dots, dot =>
+            {
+                double Part(int at) => double.Parse(dot.Groups[at].Value, System.Globalization.CultureInfo.InvariantCulture);
+                Assert.InRange(Math.Sqrt(Math.Pow(Part(1) + Part(3) - 54, 2) + Math.Pow(Part(2) - 54, 2)) + Part(3), 0, 33);
+            });
+        }
         foreach (var manifest in new[] { "Properties/AndroidManifest.Debug.xml", "Properties/AndroidManifest.Release.xml" })
         {
             var text = Text(manifest);

@@ -249,12 +249,12 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id)
                 .Semantics(semantics => semantics.ContentDescription(title)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
         {
             new CircularProgressIndicator { Modifier = Modifier.Size(18) },
-            new Text(title),
+            ButtonName(title),
         });
         return Filled(button);
     }
@@ -378,7 +378,7 @@ internal sealed partial class AndroidSliceShell
             var button = new ComposeButton(action, enabled: true)
             {
                 Modifier = Modifier.FillMaxWidth().HeightIn(min: 54).TestTag(key).Semantics(semantics => semantics.ContentDescription(title)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
                 Colors = composer.ButtonColors(containerColor: palette.Background, contentColor: palette.Text,
                     disabledContainerColor: palette.Background, disabledContentColor: palette.Text),
             };

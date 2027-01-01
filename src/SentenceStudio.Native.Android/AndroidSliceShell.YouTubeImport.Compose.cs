@@ -355,7 +355,7 @@ internal sealed partial class AndroidSliceShell
             var button = new AndroidX.Compose.Button(command, enabled)
             {
                 Modifier = modifier,
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             button.Add(content);
             return Filled(button);
@@ -363,7 +363,7 @@ internal sealed partial class AndroidSliceShell
         var outlined = new OutlinedButton(command, enabled)
         {
             Modifier = modifier,
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         outlined.Add(content);
         return outlined;
@@ -477,7 +477,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag)
                 .Border(1, palette.Warning, AndroidVisualTheme.ControlRadius)
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         if (busy)
             button.Add(new CircularProgressIndicator { Modifier = Modifier.Size(16).Padding(end: 6) });

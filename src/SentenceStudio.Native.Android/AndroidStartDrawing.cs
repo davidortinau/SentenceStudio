@@ -28,7 +28,7 @@ internal sealed class AndroidStartPicture
             using var path = new NativePath();
             for (var at = 0; at < layer.Circles.Length; at += 3)
                 path.AddCircle(layer.Circles[at] * density, layer.Circles[at + 1] * density, layer.Circles[at + 2] * density, NativePath.Direction.Cw!);
-            paint.Color = ToneOf(layer.Tone, NativeColor.ParseColor(palette.Theme.Primary), NativeColor.ParseColor(palette.Theme.OnPrimary));
+            paint.Color = ToneOf(layer.Tone, palette);
             paint.SetStyle(layer.IsRing ? Paint.Style.Stroke : Paint.Style.Fill);
             paint.StrokeWidth = (float)layer.Line * density;
             canvas.DrawPath(path, paint);
@@ -43,18 +43,13 @@ internal sealed class AndroidStartPicture
     }
 
     // The web's (app.css, .start-tone-*).
-    private static NativeColor ToneOf(StartPicture.Tone tone, NativeColor under, NativeColor ink)
+    private static NativeColor ToneOf(StartPicture.Tone tone, AndroidVisualPalette palette) => NativeColor.ParseColor(tone switch
     {
-        return tone switch
-        {
-            StartPicture.Tone.Deep => NativeColor.Rgb(Mix(ink.R, under.R), Mix(ink.G, under.G), Mix(ink.B, under.B)),
-            StartPicture.Tone.Warm => NativeColor.ParseColor("#FFD23F"),
-            StartPicture.Tone.Light => NativeColor.ParseColor("#FFF3E8"),
-            _ => ink,
-        };
-
-        static int Mix(byte ink, byte under) => (int)Math.Round(ink * 0.55 + under * 0.45);
-    }
+        StartPicture.Tone.Deep => palette.Deep,
+        StartPicture.Tone.Warm => "#FFD23F",
+        StartPicture.Tone.Light => "#FFF3E8",
+        _ => palette.Theme.OnPrimary,
+    });
 }
 
 /// <summary>

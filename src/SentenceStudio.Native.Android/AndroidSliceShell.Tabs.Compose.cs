@@ -23,23 +23,18 @@ internal sealed partial class AndroidSliceShell
         bar.Add(TabItem(ShellTab.Study, NativeAccess.DashboardTab, Localize("Nav_Study"),
             Resource.Drawable.ic_mountain, enabled, palette));
         bar.Add(TabItem(ShellTab.Library, "native.tab.library", Localize("Nav_Library"),
-            Resource.Drawable.ic_library_books, enabled, palette));
+            Resource.Drawable.ic_tab_library, enabled, palette));
         bar.Add(TabItem(ShellTab.Settings, "native.tab.settings", Localize("Settings_Title"),
-            null, enabled, palette));
+            Resource.Drawable.ic_tab_settings, enabled, palette));
         if (IsSamSlotShown)
             bar.Add(SamTabSlot(enabled, palette));
         return bar;
     }
 
-    /// <summary>A tab: the drawable, or the core Settings icon when <paramref name="drawable"/> is null.</summary>
-    private ComposableNode TabItem(ShellTab tab, string tag, string label, int? drawable,
+    private ComposableNode TabItem(ShellTab tab, string tag, string label, int drawable,
         bool enabled, AndroidVisualPalette palette)
     {
         var selected = _tab == tab;
-        var tint = selected ? palette.SelectedIcon : palette.SecondaryText;
-        var icon = drawable is { } id
-            ? new Icon(id, null) { Modifier = Modifier.Size(24), Tint = tint }
-            : new Icon(Icons.Default.Settings, null) { Modifier = Modifier.Size(24), Tint = tint };
         return new NavigationBarItem(selected: selected, onClick: () => SelectTab(tab),
             enabled: enabled, alwaysShowLabel: true)
         {
@@ -48,7 +43,7 @@ internal sealed partial class AndroidSliceShell
                 semantics.ContentDescription(label);
                 semantics.Selected(selected);
             }),
-            Icon = icon,
+            Icon = new Icon(drawable, null) { Modifier = Modifier.Size(24), Tint = selected ? palette.SelectedIcon : palette.SecondaryText },
             Label = new Text(label),
         };
     }
@@ -71,7 +66,7 @@ internal sealed partial class AndroidSliceShell
                 if (unreadState is { } count)
                     semantics.StateDescription(count);
             }),
-            Icon = WithNoticeBadge(new Icon(Icons.Default.Face, null)
+            Icon = WithNoticeBadge(new Icon(Resource.Drawable.ic_tab_sam, null)
             {
                 Modifier = Modifier.Size(24), Tint = palette.SecondaryText
             }, unread),
@@ -134,7 +129,7 @@ internal sealed partial class AndroidSliceShell
                 .Padding(AndroidVisualTheme.PagePadding)
                 .TestTag("native.library.list"),
         };
-        var width = (IsLibrarySplit ? NativeAdaptiveLayout.LibrarySidebarWidth : WindowWidthDp) - 2 * AndroidVisualTheme.PagePadding;
+        var width = (IsLibrarySplit ? LibraryListColumn().Width : WindowWidthDp) - 2 * AndroidVisualTheme.PagePadding;
         var stack = NativeAdaptiveLayout.RowsStack(width, WindowFontScale);
         var rows = new Column { Modifier.FillMaxWidth() };
         if (IsLibrarySplit)
@@ -354,7 +349,7 @@ internal sealed partial class AndroidSliceShell
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
                 .TestTag("native.settings.sign-out")
                 .Semantics(semantics => semantics.ContentDescription(title)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Text(title) { Color = palette.Danger });
         return button;

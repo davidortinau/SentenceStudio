@@ -59,7 +59,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.Padding(end: 8).TestTag("native.import.content.commit")
                     .Semantics(semantics => semantics.ContentDescription(label)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             commit.Add(new Text(label));
             header.Actions = Filled(commit);
@@ -152,7 +152,7 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight)
                     .TestTag("native.import.content.preview")
                     .Semantics(semantics => semantics.ContentDescription(previewLabel)),
-                Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+                Shape = ButtonShape,
             };
             preview.Add(new Text(previewLabel));
             var previewRow = new Row(Arrangement.End, Alignment.Vertical.CenterVertically)
@@ -775,7 +775,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag)
                 .Semantics(semantics => semantics.ContentDescription(label)),
-            Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            Shape = ButtonShape,
         };
         button.Add(new Icon(Icons.Default.Edit, null) { Modifier = Modifier.Size(18).Padding(end: 4) });
         button.Add(new Text(label));

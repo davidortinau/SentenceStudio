@@ -122,6 +122,24 @@ public sealed class AndroidStartTests
     }
 
     [Fact]
+    public void TheHalvesMeetAtTheHinge_AlsoWhenTheFoldableIsFlat()
+    {
+        var flat = new NativeWindowPosture(852, 883, 852, NativeFoldState.Flat, NativeHingeOrientation.Vertical, new(426, 0, 426, 883));
+        Assert.Equal(new NativeFoldSplit(NativeHingeOrientation.Vertical, 426, 0), AndroidStartRules.Halves(flat, 0, 852));
+        // On its side the hinge runs across, and the panes stand beside each other as on a tablet.
+        Assert.Null(AndroidStartRules.Halves(flat with { Hinge = NativeHingeOrientation.Horizontal }, 0, 852));
+        Assert.Null(AndroidStartRules.Halves(new(1200, 800, 800), 0, 1200));
+    }
+
+    [Theory]
+    [InlineData("The drama counts.", 92, 1, 370, 88)]
+    [InlineData("The drama counts.", 40, 1, 370, 40)]
+    [InlineData("The drama counts.", 40, 2, 370, 54)]
+    [InlineData("괜찮아요", 92, 1, 300, 75)]
+    public void ALargeTextKeepsItsLongestWordWhole(string value, double size, double scale, double width, double expected) =>
+        Assert.Equal(expected, AndroidStartRules.LargeSize(value, size, scale, width), 1.0);
+
+    [Fact]
     public void EachTabHasItsCardInItsPagesFlow()
     {
         Assert.Contains("IntroducedTab.Study, palette)", Source("AndroidSliceShell.StudyBoard.Compose.cs"));

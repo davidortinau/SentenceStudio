@@ -78,7 +78,8 @@ internal sealed partial class AndroidSliceShell
         }
         var content = new Column
         {
-            (underClock ? Modifier.FillMaxSize().NavigationBarsPadding() : Modifier.FillMaxSize().SystemBarsPadding()).ImePadding()
+            (underClock ? Modifier.FillMaxSize().NavigationBarsPadding() : IsStartMountainOnEdge ? Modifier.FillMaxSize().StatusBarsPadding()
+                : Modifier.FillMaxSize().SystemBarsPadding()).ImePadding()
                 .Semantics(semantics => semantics.TestTagsAsResourceId(true)),
         };
 #if DEBUG
