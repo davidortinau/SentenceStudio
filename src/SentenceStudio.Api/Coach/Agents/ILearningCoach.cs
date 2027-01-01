@@ -122,6 +122,9 @@ public sealed record CoachAgentTurnRequest
     /// <summary>How many clarifying questions the coach may still ask in this session.</summary>
     public required int ClarificationsRemaining { get; init; }
 
+    /// <summary>The activity the learner asks to start by the name on its tile, recognised by the application.</summary>
+    public CoachActivityKind? NamedActivity { get; init; }
+
     /// <summary>The learner's local date, so evidence windows can be described without a clock read.</summary>
     public required DateOnly UserLocalDate { get; init; }
 

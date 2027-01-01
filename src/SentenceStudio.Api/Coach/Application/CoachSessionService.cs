@@ -2182,6 +2182,7 @@ public sealed class CoachSessionService : ICoachSessionService
                     session.Status == CoachSessionStatus.AwaitingClarification
                     && request.ClientScreen is { AnswerHidden: true },
                 RetriesAnEmptyAnnouncement = retriesAnEmptyAnnouncement,
+                NamedActivity = request.InputKind == CoachTurnInputKind.Text ? _writeAuthority.NamedActivity(request.Text) : null,
                 ClarificationsRemaining =
                     Math.Max(0, options.MaxClarificationsPerSession - session.ClarificationCount),
                 UserLocalDate = _dateContext.UserLocalDate,

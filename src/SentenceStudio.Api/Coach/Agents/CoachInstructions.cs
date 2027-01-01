@@ -557,6 +557,13 @@ public static class CoachInstructions
             builder.AppendLine(HintOrAnswerReplyContext);
         }
 
+        if (request.NamedActivity is { } named)
+        {
+            // Application text only: one of the app's own names, never the learner's words.
+            builder.Append("Activity the learner asks to start: ").Append(named)
+                .AppendLine(" (a name in the app; open it with ActivityLaunch and do not ask which one)");
+        }
+
         if (request.RetriesAnEmptyAnnouncement)
         {
             // Application text only; nothing here comes from the learner or the first reply.

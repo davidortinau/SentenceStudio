@@ -105,6 +105,8 @@ internal sealed partial class AppController
                 ResourceIds = NativeActivityCatalog.TakesResourceList(launch.Route) ? made : [made[0]], TimerResourceId = made[0],
             });
         }
+        else if (_quizLaunch is { PlanItemId.Length: > 0 } step && ReferenceEquals(shown, step))
+            await StartQuizAsync(step);
         else if (_quizLaunch is { } quiz && ReferenceEquals(shown, quiz)
             && await _services.Provider.GetRequiredService<NativeQuizLaunchService>()
                 .CreateChooseOwnAsync(quiz.UserId, made, quiz.SkillId, cancellationToken: _lifetime.Token) is { } again

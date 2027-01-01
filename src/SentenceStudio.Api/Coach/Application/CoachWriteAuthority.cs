@@ -515,6 +515,42 @@ public sealed class CoachWriteAuthority
             && ActivityStartMarkers.Any(marker => IsBoundedActivityImperative(clause.Text, marker)));
     }
 
+    /// <summary>The activities by the names on their tiles, and what else they are called.</summary>
+    private static readonly (CoachActivityKind Activity, string[] Names)[] ActivityNames =
+    [
+        (CoachActivityKind.Conversation, ["conversation", "회화", "대화"]),
+        (CoachActivityKind.VocabularyQuiz, ["vocabulary quiz", "vocab quiz", "어휘 퀴즈"]),
+        (CoachActivityKind.VocabularyMatching, ["vocabulary matching", "matching", "어휘 매칭"]),
+        (CoachActivityKind.Cloze, ["cloze", "빈칸 채우기"]),
+        (CoachActivityKind.Translation, ["translate", "translation", "번역"]),
+        (CoachActivityKind.NumberDrill, ["number drill", "숫자 연습"]),
+        (CoachActivityKind.Writing, ["writing", "쓰기"]),
+        (CoachActivityKind.Reading, ["reading", "읽기"]),
+        (CoachActivityKind.Shadowing, ["shadowing", "섀도잉"]),
+        (CoachActivityKind.HowDoYouSay, ["how do you say", "어떻게 말하나요"]),
+        (CoachActivityKind.WordAssociation, ["word association", "단어 연상"]),
+        (CoachActivityKind.Diary, ["diary", "일기"]),
+        (CoachActivityKind.Flashcards, ["flashcards", "flashcard", "플래시카드"]),
+        (CoachActivityKind.Scene, ["describe a scene", "장면 묘사"]),
+        (CoachActivityKind.MinimalPairs, ["minimal pairs", "최소 대립쌍"]),
+        (CoachActivityKind.DailyReview, ["daily review", "데일리 리뷰"]),
+        (CoachActivityKind.Conjugation, ["conjugation", "conjugations", "활용형"]),
+        (CoachActivityKind.VideoWatching, ["video watching", "영상 시청"]),
+    ];
+
+    /// <summary>
+    /// The one activity the learner asks to start by its name; null when they name none or several, or do
+    /// not ask to start it. Some names are ordinary words too ("활용형"), which the model alone can misread.
+    /// </summary>
+    internal CoachActivityKind? NamedActivity(string? text)
+    {
+        if (!IsExplicitActivityStart(text))
+            return null;
+        var said = Normalize(text!);
+        var named = ActivityNames.Where(each => each.Names.Any(name => ContainsPhrase(said, name))).Take(2).ToArray();
+        return named.Length == 1 ? named[0].Activity : null;
+    }
+
     /// <summary>
     /// True when the learner explicitly asks to launch an activity rather than change a plan.
     /// </summary>

@@ -172,7 +172,28 @@ public class CoachActivityLaunchTests
         {
             var said = string.Format(asks, texts[tile.LabelKey]);
             new CoachWriteAuthority().IsExplicitActivityStart(said).Should().BeTrue(said);
+            CoachActivityRoutes.Route(new CoachWriteAuthority().NamedActivity(said) ?? CoachActivityKind.Unknown).Should().Be(tile.Route, said);
         }
+    }
+
+    [Theory]
+    [InlineData("활용형이 뭐야")]
+    [InlineData("이 동사 활용형 알려줘")]
+    [InlineData("What is a cloze?")]
+    [InlineData("start a conversation about reading")]
+    [InlineData("start a vocabulary review activity with words about food")]
+    public void A_name_that_is_not_asked_for_or_not_the_only_one_is_left_to_the_model(string said) =>
+        new CoachWriteAuthority().NamedActivity(said).Should().BeNull();
+
+    [Fact]
+    public async Task The_model_is_told_which_activity_was_named()
+    {
+        using var harness = new CoachApplicationHarness();
+        var sessionId = await harness.StartSessionAsync();
+        harness.Coach.NextResult = Launch(new CoachActivityLaunchIntent { Activity = "Conjugation" });
+        await SubmitAsync(harness, sessionId, "활용형 시작해줘");
+
+        CoachInstructions.BuildTurnMessage(harness.Coach.Requests[^1]).Should().Contain("Activity the learner asks to start: Conjugation");
     }
 
     [Theory]

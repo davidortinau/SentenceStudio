@@ -158,17 +158,21 @@ public sealed class MaterialAddingTests
         Assert.Null(await none.AddStarterAsync());
         Assert.Equal("Material_NoStarter", none.ErrorKey);
 
+        var offline = (await OpenAsync("cloze", new Writer(null)))!;
+        Assert.Null(await offline.AddStarterAsync());
+        Assert.Equal("Material_NoStarter", offline.ErrorKey);
+
         var some = (await OpenAsync("cloze", new Writer([new() { TargetLanguageTerm = "물", NativeLanguageTerm = "Wasser" }])))!;
         Assert.NotNull(await some.AddStarterAsync());
         Assert.Equal("물", Assert.Single(Assert.Single(_source.Saved).Words).TargetLanguageTerm);
     }
 
-    private sealed class Writer(VocabularyWord[] words) : IStarterWordWriter
+    private sealed class Writer(VocabularyWord[]? words) : IStarterWordWriter
     {
         public Task<IReadOnlyList<VocabularyWord>> WriteAsync(string owner, string nativeLanguage, string targetLanguage, CancellationToken cancellationToken)
         {
             Assert.Equal((Owner, "German", "Korean"), (owner, nativeLanguage, targetLanguage));
-            return Task.FromResult<IReadOnlyList<VocabularyWord>>(words);
+            return words is null ? throw new HttpRequestException("offline") : Task.FromResult<IReadOnlyList<VocabularyWord>>(words);
         }
     }
 

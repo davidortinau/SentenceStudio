@@ -150,7 +150,16 @@ public sealed class MaterialAdding
     /// <summary>Everyday words, written for the learner as at the start.</summary>
     public Task<IReadOnlyList<string>?> AddStarterAsync(CancellationToken cancellationToken = default) => AddAsync(async () =>
     {
-        var words = OffersStarter ? await _starter!.WriteAsync(_owner, _explainedIn!, _language, cancellationToken) : [];
+        IReadOnlyList<VocabularyWord> words = [];
+        try
+        {
+            if (OffersStarter)
+                words = await _starter!.WriteAsync(_owner, _explainedIn!, _language, cancellationToken);
+        }
+        catch (Exception error) when (error is not UnauthorizedAccessException && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(error, "Everyday words could not be written.");
+        }
         return words.Count == 0 ? throw new Refused("Material_NoStarter")
             : await SaveAsync(new() { Title = _text("Start_StarterTitle"), Description = _text("Start_StarterDescription"), MediaType = "Vocabulary List", Language = _language, Tags = "starter,vocabulary" }, words, cancellationToken);
     }, cancellationToken);
