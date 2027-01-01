@@ -272,7 +272,9 @@ What the mountain in the Library is made of, without a screen. All of it is in
 4. Draw `MountainDrawing.For(mountain, layout, dark, light)`: at most 28 layers, each of one colour
    (`layer.Source`: `NativeThemeColorTable.Sources(...).Of(source)`, `--ss-source-*`), ring or dot, opacity and line width.
    Android reads `layer.Circles` (x, y, radius); the iOS Canvas takes `CanvasCircles()` and `CanvasLayers(color)`; the
-   web one `layer.SvgPath()` for each layer. `light` is `MountainLight.Of(source)`, `.NotKnown` or `.These(ids)` (today's words).
+   web one `layer.SvgPath()` for each layer. Then draw `drawing.Raised` in the same way, in its order, over the rest and under the
+   ring of the picked word; a layer with `IsPage` takes the page's colour. `CanvasCircles()` and `CanvasLayers(color, page)` have both.
+   A client that keeps its own paths calls `MountainDrawing.RaisedOf(mountain, layout, dark, light)` for those layers alone. `light` is `MountainLight.Of(source)`, `.NotKnown` or `.These(ids)` (today's words).
 5. Pick with `MountainLens.Pick(layout, lens, x, y)`, and open the lens with `MountainLens.For(layout, picked, width, height)`,
    which is null where the words can be touched as they are. Pass the open lens for a tap and null for a drag. Draw it with
    `lens.Draw(...)` at `lens.X`, `lens.Y`. `mountain.Step(picked, 1 or -1, light)` is next and previous.
@@ -289,6 +291,12 @@ What the mountain in the Library is made of, without a screen. All of it is in
 
 A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%. What is not lit is at a fifth of
 that (20% and 8%), so known and met stay at least twice apart. In the lens they are always rings and dots.
+
+**A few named words** (`MountainLight.These`, today's words) cannot be found among thousands. Up to 60 of them, while the spacing is under 9,
+are drawn a second time over the others, with a radius of 6: a ring or a dot by their state, at full strength, in their source's colour,
+on a disc of the page's colour one point larger. Where two overlap the later one of the mountain lies over the earlier, and each leaves a part of the one
+before it free. Those that do not touch share their layers, so a dozen words add a handful. One at the rim is moved in so far that it
+is whole. The mountain under them, the other lights, the lens, picking and what is said are as before.
 
 ### The quizzes it starts
 
