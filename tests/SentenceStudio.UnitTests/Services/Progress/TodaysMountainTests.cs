@@ -154,6 +154,8 @@ public sealed class TodaysMountainTests
         Text("en-US").SpokenToday(twelve).Should().Be("Today's words, 12 met, 1 known. Open your mountain.");
         Text("en-US").Part(twelve).Should().BeNull();
         twelve.Mountain.Count(twelve.Light).Should().Be((12, 1));
+        Text("en-US").TodayLit(twelve.Mountain, twelve.Light).Should().Be("Today's words. 12 words met, 1 known.");
+        Text("ko-KR").TodayLit(twelve.Mountain, twelve.Light).Should().StartWith("오늘의 단어. ");
 
         var many = TodaysMountain.For(Day(Enumerable.Range(0, 1640).Select(at => Word($"w{at}")).ToList()), 120, 60, null)!;
         var shown = many.Mountain.Met;

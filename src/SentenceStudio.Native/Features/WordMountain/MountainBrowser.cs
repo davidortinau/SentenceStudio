@@ -10,8 +10,8 @@ namespace SentenceStudio.Native.Features.WordMountain;
 
 internal enum MountainView { BySource, ByPractice }
 
-/// <summary>What is lit: nothing chosen, one source's words, or the ones not known yet.</summary>
-internal enum MountainChoice { All, Source, NotKnown }
+/// <summary>What is lit: nothing chosen, one source's words, the ones not known yet, or given words (today's).</summary>
+internal enum MountainChoice { All, Source, NotKnown, Words }
 
 /// <summary>
 /// The Library's "Your mountain" without a screen, the same on the native heads: the words, the view, what is
@@ -87,7 +87,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         if (_disposed || !Trusted(owner))
             return;
-        if (_owner != owner)
+        // What was lit before the first read stays (LightWords).
+        if (_owner is not null && _owner != owner)
             Reset();
         _owner = owner;
         var reading = Interlocked.Increment(ref _reading);
@@ -149,7 +150,8 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         Mountain = mountain;
         Picked = picked is null ? -1 : mountain.IndexOf(picked);
         // A source whose last word moved elsewhere has no button to put it out with.
-        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source))
+        if (Choice == MountainChoice.Source && mountain.Sources.All(source => source.Source != Source)
+            || Choice == MountainChoice.Words && mountain.Count(Light).Met == 0)
             Choose(MountainChoice.All, null);
     }
 
@@ -180,6 +182,25 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         Choose(Choice == MountainChoice.NotKnown ? MountainChoice.All : MountainChoice.NotKnown, null);
         LeaveUnlit();
+        Raise();
+    }
+
+    /// <summary>
+    /// Lights these words by source and nothing else, as Study's mountain of today does; also before the words were
+    /// read. They stay lit until something else is chosen or <see cref="ShowAll"/>.
+    /// </summary>
+    internal void LightWords(IEnumerable<string> wordIds)
+    {
+        View = MountainView.BySource;
+        (Choice, Source, Light, Picked) = (MountainChoice.Words, null, MountainLight.These(wordIds), -1);
+        Order();
+        Raise();
+    }
+
+    /// <summary>Nothing is chosen any more: every word is lit.</summary>
+    internal void ShowAll()
+    {
+        Choose(MountainChoice.All, null);
         Raise();
     }
 

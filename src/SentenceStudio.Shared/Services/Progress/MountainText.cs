@@ -92,6 +92,15 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string? Part(TodaysMountain today) => today.IsPart
         ? string.Format(_culture, text("Mountain_TodayPart"), Number(today.Mountain.Met), Number(today.Met)) : null;
 
+    /// <summary>What is lit in the Library after a tap on today's mountain: "Today's words. 12 words met, 3 known."</summary>
+    public string TodayLit(Mountain mountain, MountainLight light)
+    {
+        var (met, known) = mountain.Count(light);
+        return $"{text("Mountain_TodaysWords")}. {Counted("Mountain_Counts", "Mountain_CountsOne", met, known)}";
+    }
+
+    public string ShowAll => text("Mountain_ShowAll");
+
     // ---- Over time
 
     public string OverTime => text("Mountain_OverTime");

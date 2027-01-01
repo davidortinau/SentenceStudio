@@ -167,6 +167,40 @@ public sealed class MountainBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task GivenWords_AreLitBySource_AlsoBeforeTheFirstRead_UntilAllAreShownOrNoneIsLeft()
+    {
+        await SeedAsync();
+        _mountain.Show(MountainView.ByPractice);
+        _mountain.LightWords(["f2", "o1", "gone"]);
+        await _mountain.OpenAsync(A);
+        Assert.Equal((MountainView.BySource, MountainChoice.Words), (_mountain.View, _mountain.Choice));
+        Assert.Equal((2, 0), _mountain.Mountain!.Count(_mountain.Light));
+        _mountain.Step(1);
+        _mountain.Step(1);
+        Assert.Contains(_mountain.PickedWord!.Id, new[] { "f2", "o1" });
+
+        // The same words stay lit when a sync brings others.
+        await WordsAsync("film", "f9");
+        await _mountain.RefreshAsync(A);
+        Assert.Equal((2, 0), _mountain.Mountain!.Count(_mountain.Light));
+        _mountain.ShowAll();
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+
+        // Again from Study, over another view and a picked word.
+        _mountain.Show(MountainView.ByPractice);
+        _mountain.Pick(0);
+        _mountain.LightWords(["p1"]);
+        Assert.Equal((MountainView.BySource, (string?)null), (_mountain.View, _mountain.PickedWord?.Id));
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'p1'");
+        await _mountain.RefreshAsync(A);
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+
+        _mountain.LightWords(["f1"]);
+        _mountain.Reset();
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+    }
+
+    [Fact]
     public async Task Sorting_ListsWhatIsBehindTheWordsNotSorted_AndEachChoiceTakesEffect()
     {
         await SeedAsync();
