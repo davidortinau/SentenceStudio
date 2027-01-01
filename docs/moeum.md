@@ -218,7 +218,7 @@ Resources and Vocabulary, and the source line of a list row has the date under i
 - Sam's "due now" number is the words that can be offered (`GetDueVocabCountAsync`, `VocabularyCountFacts.Due`), not the
   Review count, which has words in no resource too.
 - Texts: `Study_Met`, `Study_Known`, `Study_Accuracy`, `Study_SummarySpoken`, `Study_SummarySpokenOne`,
-  `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
+  `Library_AddWord`.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
   `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call

@@ -8189,9 +8189,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_GroupExpress" xml:space="preserve">
     <value>Express</value>
   </data>
-  <data name="Study_KnownSummary" xml:space="preserve">
-    <value>{0} known of {1} words · {2}% accuracy over 7 days</value>
-  </data>
   <data name="Study_PreviewCounts" xml:space="preserve">
     <value>Today: {0} new, {1} to review</value>
   </data>

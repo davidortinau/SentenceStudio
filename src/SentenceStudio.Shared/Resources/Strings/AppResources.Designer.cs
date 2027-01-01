@@ -19633,15 +19633,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
-        /// </summary>
-        internal static string Study_KnownSummary {
-            get {
-                return ResourceManager.GetString("Study_KnownSummary", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to +{0} known.
         /// </summary>
         internal static string Study_KnownToday {

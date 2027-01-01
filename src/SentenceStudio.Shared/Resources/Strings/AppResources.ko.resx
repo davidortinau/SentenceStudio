@@ -7762,9 +7762,6 @@
   <data name="Study_GroupExpress" xml:space="preserve">
     <value>표현하기</value>
   </data>
-  <data name="Study_KnownSummary" xml:space="preserve">
-    <value>단어 {1}개 중 {0}개 앎 · 7일 정확도 {2}%</value>
-  </data>
   <data name="Study_PreviewCounts" xml:space="preserve">
     <value>오늘: 새 단어 {0}개, 복습 {1}개</value>
   </data>
