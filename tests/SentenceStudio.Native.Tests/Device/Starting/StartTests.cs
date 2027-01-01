@@ -314,6 +314,106 @@ public sealed class StartTests : IDisposable
         Assert.Equal(before, await _host.RowsAsync(A, "SELECT * FROM \"UserProfile\""));
     }
 
+    [Theory]
+    [InlineData("", "Korean", "B2")]
+    [InlineData("German", "", "B2")]
+    [InlineData("", "", null)]
+    public async Task A_blank_language_is_asked_for_and_nothing_else_of_the_profile_changes(string explainIn, string learning, string? level)
+    {
+        await _host.RegisteredAsync(A, "Jamie", level, learning);
+        await _host.ExecAsync(A, $"UPDATE \"UserProfile\" SET \"NativeLanguage\" = '{explainIn}'");
+        await _host.WordAsync(A, "mine", "친구");
+        _host.Online = false;
+        Assert.Equal(StartProblem.Offline, (await _host.OpenSignedInAsync(A, EmailA)).State.Problem);
+        _host.Online = true;
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Open, learning == "", explainIn == ""), (start.State.Step, start.State.AsksLearning, start.State.AsksExplainIn));
+        Assert.NotEqual(start.State.Learning, start.State.ExplainIn);
+        // The language that is there is not asked for, so choosing it again for the other does nothing.
+        if (explainIn != "")
+            await start.ChooseLearningAsync(explainIn);
+        if (learning != "")
+            await start.ChooseExplainInAsync(learning);
+        await start.ChooseLearningAsync("Spanish");
+        await start.ChooseExplainInAsync("French");
+        await start.StartAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal([$"Jamie|{(explainIn == "" ? "French" : explainIn)}|{(learning == "" ? "Spanish" : learning)}|20|{level ?? "-"}|-"], await _host.RowsAsync(A,
+            """SELECT "Name", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "TargetCEFRLevel", "DisplayLanguage" FROM "UserProfile" """));
+        Assert.Equal(["친구"], await _host.TermsAsync(A));
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+    }
+
+    [Fact]
+    public async Task After_a_reload_an_account_set_up_cannot_go_back_to_languages_that_would_not_count()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        await start.ToggleAsync("물");
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Words, false), (start.State.Step, start.State.CanGoBack));
+        await start.BackAsync();
+        Assert.Equal(StartStep.Words, start.State.Step);
+    }
+
+    /// <summary>
+    /// Whatever an account holds and whatever was chosen before: once the start says Study, the router does not send
+    /// anybody back to it.
+    /// </summary>
+    [Fact]
+    public async Task No_account_is_sent_from_Study_back_to_the_start()
+    {
+        var states = from native in new[] { "English", "", " ", "Italian" }
+            from target in new[] { "Korean", "", "German", "Italian" }
+            from level in new[] { null, "B2" }
+            from words in new[] { 0, 1 }
+            from age in new[] { -1, 1 }
+            from draft in new[] { "", "chosen", "tapped", "tapped by another", "setting up" }
+            select (native, target, level, words, age, draft);
+        var profiles = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<SentenceStudio.Data.Stores.IUserProfileAppStore>(_host.Services);
+        foreach (var online in new[] { true, false })
+            foreach (var state in states)
+            {
+                var owner = Guid.NewGuid().ToString();
+                _host.Scope.Owner = owner;
+                _host.Preferences.Remove(StartDraft.StorageKey);
+                _host.Online = online;
+                await _host.RegisteredAsync(owner, "Jamie", state.level, state.target, StartDefaults.NewAccountsFrom.AddDays(state.age));
+                await _host.ExecAsync(owner, $"UPDATE \"UserProfile\" SET \"NativeLanguage\" = '{state.native}'");
+                if (state.words > 0)
+                    await _host.WordAsync(owner, "w" + owner, "친구");
+                if (state.draft.Length > 0)
+                {
+                    var draft = StartDraft.New("Korean", "English") with { LanguagesChosen = true, SettingUp = state.draft == "setting up",
+                        WordsDone = true, Tapped = state.draft.StartsWith("tapped", StringComparison.Ordinal) ? ["물"] : [] };
+                    _host.Preferences.Set(StartDraft.StorageKey, (state.draft == "tapped by another" ? draft with { For = "other" } : draft).ToStored());
+                }
+                var router = new PostLoginRouter(new NoOpSyncService(), profiles,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger<PostLoginRouter>.Instance, _host.Store, _host);
+                for (var visit = 0; (await router.DecideRouteAsync(owner)).Path != "/"; visit++)
+                {
+                    Assert.True(visit == 0, $"bounced: {state}, online {online}");
+                    var start = await _host.OpenSignedInAsync(owner, EmailA);
+                    for (var turn = 0; start.State.Step != StartStep.Done; turn++)
+                    {
+                        Assert.True(turn < 12, $"never ends at {start.State}: {state}");
+                        if (start.State.Problem != StartProblem.None)
+                        {
+                            _host.Online = true;
+                            await start.RetryAsync();
+                        }
+                        else if (start.State.Step == StartStep.Open)
+                            await start.StartAsync();
+                        else if (start.State.Step == StartStep.Words)
+                            await start.SkipWordsAsync();
+                        else
+                            await start.AnswerAsync(turn % 2 == 0);
+                    }
+                }
+            }
+    }
+
     [Fact]
     public async Task Smart_lists_the_server_made_are_no_trace_of_a_learner()
     {

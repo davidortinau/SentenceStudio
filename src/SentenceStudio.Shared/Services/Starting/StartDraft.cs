@@ -56,6 +56,10 @@ public sealed record StartDraft(
     /// <summary>Whether it was used with another account than this one.</summary>
     internal bool IsAnothers(string account) => For is not null && For != Key(account);
 
+    /// <summary>Whether the stored draft is setting this account up, which then only looks as if somebody had.</summary>
+    public static bool IsSettingUp(string? stored, string? account) =>
+        FromStored(stored) is { SettingUp: true } draft && (string.IsNullOrWhiteSpace(account) || !draft.IsAnothers(account));
+
     private string Key(string account) => Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(Id + "\u001f" + account.Trim().ToLowerInvariant())), 0, 16).ToLowerInvariant();
 }

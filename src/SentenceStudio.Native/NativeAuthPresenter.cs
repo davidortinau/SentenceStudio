@@ -366,10 +366,13 @@ public sealed partial class NativeAuthPresenter(
                 else
                 {
                     // Registering gives every profile languages, so an account confirmed later only looks set up.
-                    // One set up meanwhile, here or elsewhere, does not get it again.
+                    // What this device has begun goes on until it is finished; one set up elsewhere does not get it.
                     if (outcome == NativeSyncOutcome.Confirmed && start is not null
                         && await start.LookAsync(owner, [], cancellationToken) is { } account)
-                        SetOnboardingPending(owner, account.IsUntouched);
+                        SetOnboardingPending(owner, account.IsUntouched
+                            || !account.Finished && (IsOnboardingPending(owner) && await IsOwnOnboardingAsync(owner, cancellationToken)
+                                || account.Words == 0 && SentenceStudio.Services.Starting.StartDraft.IsSettingUp(preferences.Get(
+                                    SentenceStudio.Services.Starting.StartDraft.StorageKey, string.Empty), auth.UserName)));
                     destination = route.Path == "/onboarding"
                         || IsOnboardingPending(owner)
                         ? NativeDestination.Onboarding

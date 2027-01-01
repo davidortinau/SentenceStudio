@@ -53,6 +53,8 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
             var at = TimeProvider.System.GetUtcNow().UtcDateTime;
             if (save.Profile is { } profile)
                 await SaveProfileAsync(connection, transaction, save, profile, at, cancellationToken).ConfigureAwait(false);
+            else if (save.Languages is { } languages)
+                await SaveLanguagesAsync(connection, transaction, save, languages, at, cancellationToken).ConfigureAwait(false);
             if (save.Skill is { } skill)
                 await SaveSkillAsync(connection, transaction, save, skill, at, cancellationToken).ConfigureAwait(false);
             foreach (var resource in save.Resources)
@@ -66,6 +68,31 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
     private static async Task SaveProfileAsync(SqliteConnection connection, SqliteTransaction transaction, StartSave save,
         StartProfile profile, DateTime at, CancellationToken cancellationToken)
     {
+        var stored = await ProfileAsync(connection, transaction, save, at, cancellationToken).ConfigureAwait(false);
+        await DeviceUserProfileStore.UpdateProfileFieldsAsync(connection, transaction, stored, at,
+            [("Name", profile.Name), ("NativeLanguage", profile.NativeLanguage), ("TargetLanguage", profile.TargetLanguage),
+             ("DisplayLanguage", profile.DisplayLanguage), ("PreferredSessionMinutes", profile.SessionMinutes),
+             ("TargetCEFRLevel", profile.Level)], cancellationToken).ConfigureAwait(false);
+        // At the start of time, so a level chosen anywhere wins a sync.
+        await AddSettingAsync(connection, transaction, save.Owner, save.Language, LearnerSettings.CurrentLevel,
+            new LanguageLevel(LanguageLevelScales.Cefr, profile.Level).Stored, LearnerLevelRules.ChangedAt, at, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task SaveLanguagesAsync(SqliteConnection connection, SqliteTransaction transaction, StartSave save,
+        StartLanguages languages, DateTime at, CancellationToken cancellationToken)
+    {
+        var stored = await ProfileAsync(connection, transaction, save, at, cancellationToken).ConfigureAwait(false);
+        var edits = new List<(string Column, object? Value)>();
+        if (string.IsNullOrWhiteSpace(stored.NativeLanguage))
+            edits.Add(("NativeLanguage", languages.NativeLanguage));
+        if (string.IsNullOrWhiteSpace(stored.TargetLanguage))
+            edits.Add(("TargetLanguage", languages.TargetLanguage));
+        await DeviceUserProfileStore.UpdateProfileFieldsAsync(connection, transaction, stored, at, edits, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<UserProfile> ProfileAsync(SqliteConnection connection, SqliteTransaction transaction, StartSave save,
+        DateTime at, CancellationToken cancellationToken)
+    {
         var stored = await DeviceUserProfileStore.ReadProfileAsync(connection, transaction, save.Owner, cancellationToken).ConfigureAwait(false);
         if (stored is null)
         {
@@ -76,13 +103,7 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
                 VALUES (@id, @email, '', '', 0, @at)
                 """, cancellationToken, ("@id", save.Owner), ("@email", save.Email), ("@at", at)).ConfigureAwait(false);
         }
-        await DeviceUserProfileStore.UpdateProfileFieldsAsync(connection, transaction, stored, at,
-            [("Name", profile.Name), ("NativeLanguage", profile.NativeLanguage), ("TargetLanguage", profile.TargetLanguage),
-             ("DisplayLanguage", profile.DisplayLanguage), ("PreferredSessionMinutes", profile.SessionMinutes),
-             ("TargetCEFRLevel", profile.Level)], cancellationToken).ConfigureAwait(false);
-        // At the start of time, so a level chosen anywhere wins a sync.
-        await AddSettingAsync(connection, transaction, save.Owner, save.Language, LearnerSettings.CurrentLevel,
-            new LanguageLevel(LanguageLevelScales.Cefr, profile.Level).Stored, LearnerLevelRules.ChangedAt, at, cancellationToken).ConfigureAwait(false);
+        return stored;
     }
 
     /// <summary>A setting's row where the learner has none; one that is there stands.</summary>

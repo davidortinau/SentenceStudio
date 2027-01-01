@@ -49,11 +49,13 @@ public enum StartProblem
 /// <param name="Words">The words to tap, or null when this language has no such screen.</param>
 /// <param name="Owner">Who is signed in.</param>
 /// <param name="FollowsChoice">The app is shown in the language chosen here: there is no account yet, or a new one. Any other keeps its own.</param>
+/// <param name="AsksLearning">False when the account has this language and lacks the other, the only thing to ask.</param>
+/// <param name="AsksExplainIn">As <paramref name="AsksLearning"/>.</param>
 /// <param name="Tapped">How many of them are tapped, in the order of tapping.</param>
 public sealed record StartState(
     StartStep Step, string Learning, string ExplainIn, StartWordList? Words, IReadOnlyList<string> Tapped,
     bool SignedIn = false, bool CanGoBack = false, StartProblem Problem = StartProblem.None,
-    string? Owner = null, bool FollowsChoice = false)
+    string? Owner = null, bool FollowsChoice = false, bool AsksLearning = true, bool AsksExplainIn = true)
 {
     public bool IsTapped(string term) => Tapped.Contains(term);
 }
@@ -74,6 +76,7 @@ public sealed class StartPresenter(
     private (string Id, string? Email)? _owner;
     private bool _languagesFromAccount;
     private bool _registering;
+    private (bool Learning, bool ExplainIn) _asks = (true, true);
     private bool _followsChoice = true;
 
     public StartState State { get; private set; } = new(StartStep.Loading, "Korean", "English", null, []);
@@ -86,6 +89,7 @@ public sealed class StartPresenter(
         _owner = null;
         _languagesFromAccount = false;
         _followsChoice = true;
+        _asks = (true, true);
         _draft = await ReadDraftAsync(cancellationToken);
         Show(!Draft.LanguagesChosen ? StartStep.Open
             : !Draft.WordsDone && List is not null ? StartStep.Words : StartStep.Account);
@@ -101,13 +105,15 @@ public sealed class StartPresenter(
             _owner = (owner, email);
             _languagesFromAccount = false;
             _followsChoice = false;
+            _asks = (true, true);
             _draft = await ReadDraftAsync(cancellationToken);
             await DecideAsync(confirmed, cancellationToken);
         }, cancellationToken);
     }
 
     public Task ChooseLearningAsync(string language, CancellationToken cancellationToken = default) =>
-        ChooseAsync(language, LearnerProfileOptions.TargetLanguages, draft => draft with
+        !CanChoose(language, _asks.Learning, _asks.ExplainIn, Draft.ExplainIn) ? Task.CompletedTask
+        : ChooseAsync(language, LearnerProfileOptions.TargetLanguages, draft => draft with
         {
             Learning = language,
             // The language they had before takes the other place: a language is not explained in itself.
@@ -115,17 +121,24 @@ public sealed class StartPresenter(
         }, cancellationToken);
 
     public Task ChooseExplainInAsync(string language, CancellationToken cancellationToken = default) =>
-        ChooseAsync(language, LearnerProfileOptions.Languages, draft => draft with
+        !CanChoose(language, _asks.ExplainIn, _asks.Learning, Draft.Learning) ? Task.CompletedTask
+        : ChooseAsync(language, LearnerProfileOptions.Languages, draft => draft with
         {
             ExplainIn = language,
             Learning = draft.Learning == language ? draft.ExplainIn : draft.Learning,
         }, cancellationToken);
 
+    // A language the account has is not asked for, and the other cannot be the same.
+    private static bool CanChoose(string language, bool asked, bool otherAsked, string other) => asked && (otherAsked || language != other);
+
     /// <summary>"Start my mountain".</summary>
     public Task StartAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Open, async () =>
     {
         await WriteDraftAsync(Draft with { LanguagesChosen = true, WordsDone = List is null }, cancellationToken);
-        await NextAsync(cancellationToken);
+        if (_owner is not null && !_followsChoice)
+            await DecideAsync(false, cancellationToken);
+        else
+            await NextAsync(cancellationToken);
     }, cancellationToken);
 
     /// <summary>"Sign in or create an account" on the first screen.</summary>
@@ -262,7 +275,7 @@ public sealed class StartPresenter(
             var anothers = Draft.IsAnothers(AccountKey);
             var tapped = StartContent.Tapped(Draft, List).Count > 0;
             // Most launches: a learner with nothing to decide, so nothing waits for the network.
-            if (!tapped && !IsSettingUp(account) && (account.Words > 0 || account.Finished || account.IsTouched && ListOf(account) is null))
+            if (!tapped && !account.LacksLanguage && !IsSettingUp(account) && (account.Words > 0 || account.Finished || account.IsTouched && ListOf(account) is null))
                 confirmed = true;
             if (!confirmed && await confirmation.ConfirmAsync(_owner!.Value.Id, cancellationToken))
             {
@@ -271,15 +284,33 @@ public sealed class StartPresenter(
             }
             var isNew = account.IsUntouched || IsSettingUp(account);
             _followsChoice = isNew;
+            // An account's own languages are not chosen here, so there is no way back to them.
+            _languagesFromAccount = !isNew;
             if (!confirmed)
             {
                 // What is missing here may only not have arrived. What is here is enough to study with, and the
                 // draft is settled when there is a connection.
-                if (isNew)
+                if (isNew || account.LacksLanguage)
                     Show(StartStep.Checking, StartProblem.Offline);
                 else
                     Show(StartStep.Done);
                 return;
+            }
+            if (!isNew && account.LacksLanguage && !(anothers && tapped))
+            {
+                if (anothers)
+                    await RemoveDraftAsync(cancellationToken);
+                if (!Draft.LanguagesChosen)
+                {
+                    AskLanguage(account);
+                    return;
+                }
+                await store.SaveAsync(new(_owner!.Value.Id, _owner.Value.Email, Draft.Learning, null, null, [], Finished: false,
+                    WithMissing(account)), cancellationToken);
+                account = await LookAsync(cancellationToken);
+                if (account.LacksLanguage)
+                    throw new InvalidOperationException("The account still has no language after it was saved.");
+                _asks = (true, true);
             }
             if (account.DraftSaved)
                 await EndAsync(cancellationToken);
@@ -298,7 +329,6 @@ public sealed class StartPresenter(
                 await SaveAsync(cancellationToken, confirmed: true);
             else
             {
-                _languagesFromAccount = true;
                 await WriteDraftAsync(NewDraft() with
                 {
                     Learning = LearnerProfileOptions.NormalizeLanguage(account.TargetLanguage)!,
@@ -307,6 +337,26 @@ public sealed class StartPresenter(
                 Show(StartStep.Words);
             }
         }, cancellationToken);
+    }
+
+    /// <summary>The first screen with only the language an account lacks.</summary>
+    private void AskLanguage(StartAccount account)
+    {
+        _asks = (string.IsNullOrWhiteSpace(account.TargetLanguage), string.IsNullOrWhiteSpace(account.NativeLanguage));
+        // Only held here: a language the app does not list would make the stored draft unreadable.
+        var both = WithMissing(account);
+        _draft = Draft with { Learning = both.TargetLanguage, ExplainIn = both.NativeLanguage };
+        Show(StartStep.Open);
+    }
+
+    /// <summary>The account's own languages, and the draft's where it has none; never one language twice.</summary>
+    private StartLanguages WithMissing(StartAccount account)
+    {
+        string? Own(string? language) => string.IsNullOrWhiteSpace(language) ? null : LearnerProfileOptions.NormalizeLanguage(language);
+        var learning = Own(account.TargetLanguage);
+        var explainIn = Own(account.NativeLanguage) ?? (Draft.ExplainIn != learning ? Draft.ExplainIn
+            : LearnerProfileOptions.Languages.First(language => language != learning));
+        return new(explainIn, learning ?? (Draft.Learning != explainIn ? Draft.Learning : StartDefaults.Learning(explainIn)));
     }
 
     /// <summary>The account only looks set up because this draft has begun to do it.</summary>
@@ -391,7 +441,8 @@ public sealed class StartPresenter(
         var (owner, email) = _owner!.Value;
         return new(owner, email, Draft.Learning, !profile ? null : new StartProfile(StartDefaults.NameFor(account?.Name, email),
                 Draft.ExplainIn, Draft.Learning, StartDefaults.DisplayLanguage(Draft.ExplainIn), StartDefaults.SessionMinutes, StartDefaults.Level),
-            profile ? StartContent.Skill(owner, Draft, text, DateTime.UtcNow) : null, resources, finished);
+            profile ? StartContent.Skill(owner, Draft, text, DateTime.UtcNow) : null, resources, finished,
+            !profile && account?.LacksLanguage == true ? WithMissing(account) : null);
     }
 
     private async Task<IReadOnlyList<Shared.Models.VocabularyWord>> WriteStarterAsync(string owner, CancellationToken cancellationToken)
@@ -430,7 +481,7 @@ public sealed class StartPresenter(
         var list = List;
         State = new StartState(step, Draft.Learning, Draft.ExplainIn, list,
             StartContent.Tapped(Draft, list).Select(word => word.Term).ToArray(), _owner is not null,
-            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem, _owner?.Id, _followsChoice);
+            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem, _owner?.Id, _followsChoice, _asks.Learning, _asks.ExplainIn);
         Changed?.Invoke();
     }
 

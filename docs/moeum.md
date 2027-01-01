@@ -468,9 +468,12 @@ later; before, it went straight to Study.
 | Any other with words, or whose start was finished | Study |
 | Any other without a word | The word screen, when there is a list for its languages. It gets only what is tapped there, and nothing by itself |
 | Not the address the draft was first used with | The question first, whatever it holds |
-| Not confirmed (offline) | Study unless it looks new, and the draft waits. Otherwise Checking |
+| Without one of its two languages | The first screen asks for the one it lacks (`AsksLearning`, `AsksExplainIn`) and saves nothing else of it |
+| Not confirmed (offline) | Study unless it looks new or lacks a language, and the draft waits. Otherwise Checking |
 
-Once a sync shows that an account was set up elsewhere, its onboarding here is over: the old steps save nothing over it.
+The router and the start agree on who belongs there, so nobody is sent from Study back to it (`No_account_is_sent_from_Study_back_to_the_start`
+goes through every kind of account). Once a sync shows that an account was set up elsewhere, its onboarding here is over, and the old steps save
+nothing over it. What this device has begun goes on until it is finished, also after the app was closed or an answer was lost.
 
 ### The draft
 

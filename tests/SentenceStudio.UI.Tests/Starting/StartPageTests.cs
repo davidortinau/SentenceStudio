@@ -61,6 +61,37 @@ public sealed class StartPageTests
     }
 
     [Fact]
+    public async Task What_cannot_be_read_after_the_save_does_not_keep_anybody_from_Study()
+    {
+        var world = new World { Owner = OwnerA, ProfilesFail = true };
+        world.Draft = StartDraft.New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, Tapped = ["물"] };
+        await using var fixture = await world.OpenAsync();
+        await NewAsync(fixture);
+        await PageAsync(fixture);
+        (await fixture.RowsAsync<VocabularyWord>()).Should().HaveCount(1);
+        fixture.Navigation.Visited.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Only_the_language_an_account_lacks_is_asked_for()
+    {
+        var world = new World { Owner = OwnerA };
+        await using var fixture = await world.OpenAsync();
+        await fixture.SeedResourceAsync(OwnerA, ("물", "water"));
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.UserProfiles.SingleAsync(row => row.Id == OwnerA)).TargetLanguage = "";
+            await db.SaveChangesAsync();
+        }
+        var page = await PageAsync(fixture);
+        fixture.Renderer.Everything(page).Should().Contain("start-learning").And.NotContain("start-explain");
+        await ClickAsync(fixture, page, "start-begin");
+        (await fixture.RowsAsync<UserProfile>()).Single(row => row.Id == OwnerA).TargetLanguage.Should().Be("Korean");
+        fixture.Navigation.Visited.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task The_screens_and_the_titles_are_in_the_language_things_are_explained_in()
     {
         var world = new World();
@@ -136,6 +167,7 @@ public sealed class StartPageTests
         public string? Owner { get; init; }
         public StartDraft? Draft { get; set; }
         public bool Fails { get; set; }
+        public bool ProfilesFail { get; init; }
 
         public Task<ActivityPageFixture> OpenAsync() => CreateAsync(services =>
         {
@@ -147,6 +179,8 @@ public sealed class StartPageTests
                 _store = ActivatorUtilities.CreateInstance<StartRepository>(sp);
                 return this;
             });
+            if (ProfilesFail)
+                services.AddSingleton(ThrowingStub<SentenceStudio.Data.Stores.IUserProfileAppStore>.Create());
             services.AddSingleton<IAuthService>(ThrowingStub<IAuthService>.Create());
             services.AddSingleton<IAppState, AppState>();
             services.AddSingleton<IStartConfirmation, ServerStartConfirmation>();

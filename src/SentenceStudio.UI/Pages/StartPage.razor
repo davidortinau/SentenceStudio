@@ -62,24 +62,30 @@
             case StartStep.Open:
                 var names = StartText.Languages(Text);
                 <h1 class="ss-title1 start-question" data-testid="start-title">@Screen.Title</h1>
+                @if (State.AsksLearning)
+                {
                 <div class="start-choice">
                     <label for="start-learning">@names.Learning</label>
                     <select id="start-learning" data-testid="start-learning" value="@State.Learning" @onchange="e => Start.ChooseLearningAsync(e.Value as string ?? State.Learning)">
-                        @foreach (var language in LearnerProfileOptions.TargetLanguages)
+                        @foreach (var language in LearnerProfileOptions.TargetLanguages.Where(language => State.AsksExplainIn || language != State.ExplainIn))
                         {
                             <option value="@language" selected="@(language == State.Learning)">@Localize.LanguageName(language)</option>
                         }
                     </select>
                 </div>
+                }
+                @if (State.AsksExplainIn)
+                {
                 <div class="start-choice">
                     <label for="start-explain">@names.ExplainIn</label>
                     <select id="start-explain" data-testid="start-explain" value="@State.ExplainIn" @onchange="e => Start.ChooseExplainInAsync(e.Value as string ?? State.ExplainIn)">
-                        @foreach (var language in LearnerProfileOptions.Languages)
+                        @foreach (var language in LearnerProfileOptions.Languages.Where(language => State.AsksLearning || language != State.Learning))
                         {
                             <option value="@language" selected="@(language == State.ExplainIn)">@Localize.LanguageName(language)</option>
                         }
                     </select>
                 </div>
+                }
                 <div class="start-actions">
                     <button type="button" class="btn btn-ss-primary start-button" @onclick="() => Start.StartAsync()" data-testid="start-begin">@Screen.Main</button>
                     @if (Screen.Second is { } signIn)
@@ -247,8 +253,7 @@
         if (State.FollowsChoice && State.Step is not (StartStep.Loading or StartStep.Done))
         {
             var culture = StartDefaults.InterfaceCulture(State.ExplainIn, Localize.Culture.Name);
-            if (Localize.Culture.TwoLetterISOLanguageName != culture)
-                Localize.SetCulture(new System.Globalization.CultureInfo(culture));
+            Culture.Show(culture);
         }
         InvokeAsync(async () =>
         {
@@ -272,10 +277,19 @@
         // To someone new everything is: What's New is for those who knew the version before.
         if (State.FollowsChoice)
             Preferences.Set("last_seen_version", typeof(MainLayout).Assembly.GetName().Version?.ToString(2) ?? "1.0");
-        AppState.CurrentUserProfile = await Profiles.GetByIdAsync(owner);
-        var settings = await Profiles.GetLanguageSettingsAsync(owner);
+        // Everything is saved. What cannot be read now, Study reads for itself.
+        var culture = Localize.Culture.TwoLetterISOLanguageName;
+        try
+        {
+            AppState.CurrentUserProfile = await Profiles.GetByIdAsync(owner);
+            culture = (await Profiles.GetLanguageSettingsAsync(owner))?.InterfaceCulture ?? LearnerProfileOptions.DefaultInterfaceCulture;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The profile could not be read after the start; Study opens without it.");
+        }
         // On the web this is a page load that keeps the language in a cookie.
-        if (!Culture.Apply(settings?.InterfaceCulture ?? LearnerProfileOptions.DefaultInterfaceCulture, "/"))
+        if (!Culture.Apply(culture, "/"))
             Navigation.NavigateTo("/", forceLoad: BlazorHostKind.ShouldForceLoadForCompletionRoute(Navigation.BaseUri));
     }
 

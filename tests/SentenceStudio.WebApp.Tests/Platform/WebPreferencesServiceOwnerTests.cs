@@ -36,6 +36,7 @@ public sealed class WebPreferencesServiceOwnerTests : IDisposable
     [InlineData("speech_voice_Korean", "voice-a", "voice-b")]
     [InlineData("diary_editor_font_size", 24, 16)]
     [InlineData("diary_prompt_collapsed", true, false)]
+    [InlineData("last_seen_version", "1.2", "")]
     [InlineData("ReadingActivity_FontSize", 28.0, 20.0)]
     [InlineData("ReadingActivity_PlaybackSpeed", 1.5f, 1.0f)]
     [InlineData("ReadingActivity_HasShownJumpHint", true, false)]
@@ -112,8 +113,8 @@ public sealed class WebPreferencesServiceOwnerTests : IDisposable
     {
         var service = CreateService();
         SignInAs(null);
-        service.Set("last_seen_version", "1.2");
+        service.Set("SidebarCollapsed", "1.2");
 
-        CreateService().Get("last_seen_version", "").Should().Be("1.2");
+        CreateService().Get("SidebarCollapsed", "").Should().Be("1.2");
     }
 }

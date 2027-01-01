@@ -20,6 +20,9 @@ public sealed record StartAccount(
     /// Korean, so the languages alone say nothing. In doubt it is not new: an older account never is.
     /// </summary>
     public bool IsUntouched => !IsTouched && (CreatedAt is not { } createdAt || StartDefaults.IsNew(createdAt));
+
+    /// <summary>Without both languages nothing can be studied, and every client sends the account to the start.</summary>
+    public bool LacksLanguage => string.IsNullOrWhiteSpace(NativeLanguage) || string.IsNullOrWhiteSpace(TargetLanguage);
 }
 
 /// <summary>What shows that an account has been used, asked the same way of a device's database and of the server's.</summary>
@@ -66,15 +69,19 @@ public static class StartTraces
 public sealed record StartProfile(
     string Name, string NativeLanguage, string TargetLanguage, string DisplayLanguage, int SessionMinutes, string Level);
 
+/// <summary>What is saved where an account has no language of its own; one that is there stays.</summary>
+public sealed record StartLanguages(string NativeLanguage, string TargetLanguage);
+
 public sealed record StartResource(LearningResource Resource, IReadOnlyList<VocabularyWord> Words);
 
 /// <summary>Everything one draft saves, in one transaction; saving it again changes nothing.</summary>
 /// <param name="Profile">Null leaves the profile alone (an account somebody has set up).</param>
 /// <param name="Skill">Made only when the learner has no skill in the language; null with the profile.</param>
 /// <param name="Finished">The start is over on every client.</param>
+/// <param name="Languages">The languages for an account somebody has set up that lacks one; with no <paramref name="Profile"/>.</param>
 public sealed record StartSave(
     string Owner, string? Email, string Language, StartProfile? Profile, SkillProfile? Skill,
-    IReadOnlyList<StartResource> Resources, bool Finished);
+    IReadOnlyList<StartResource> Resources, bool Finished, StartLanguages? Languages = null);
 
 /// <summary>Reads what is known about the account and saves the draft for it: a device's database, or the server's.</summary>
 public interface IStartStore

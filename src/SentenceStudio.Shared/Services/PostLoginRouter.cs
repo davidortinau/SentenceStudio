@@ -126,8 +126,8 @@ public class PostLoginRouter : IPostLoginRouter
     public static PostLoginRoute RouteFor(UserProfile? profile, ILogger logger)
     {
         var hasPopulatedProfile = profile is not null
-            && !string.IsNullOrEmpty(profile.TargetLanguage)
-            && !string.IsNullOrEmpty(profile.NativeLanguage);
+            && !string.IsNullOrWhiteSpace(profile.TargetLanguage)
+            && !string.IsNullOrWhiteSpace(profile.NativeLanguage);
 
         if (hasPopulatedProfile)
         {

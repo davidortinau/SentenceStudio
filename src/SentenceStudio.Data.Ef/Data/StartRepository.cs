@@ -88,11 +88,19 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
 
     private async Task SaveProfileAsync(ApplicationDbContext db, StartSave save, CancellationToken cancellationToken)
     {
-        if (save.Profile is not { } profile)
+        if (save.Profile is null && save.Languages is null)
             return;
         var stored = await db.UserProfiles.FirstOrDefaultAsync(row => row.Id == save.Owner, cancellationToken);
         if (stored is null)
             db.UserProfiles.Add(stored = new UserProfile { Id = save.Owner, Email = save.Email, CreatedAt = DateTime.UtcNow });
+        if (save.Profile is not { } profile)
+        {
+            if (string.IsNullOrWhiteSpace(stored.NativeLanguage))
+                stored.NativeLanguage = save.Languages!.NativeLanguage;
+            if (string.IsNullOrWhiteSpace(stored.TargetLanguage))
+                stored.TargetLanguage = save.Languages!.TargetLanguage;
+            return;
+        }
         (stored.Name, stored.NativeLanguage, stored.TargetLanguage) = (profile.Name, profile.NativeLanguage, profile.TargetLanguage);
         (stored.DisplayLanguage, stored.PreferredSessionMinutes, stored.TargetCEFRLevel) = (profile.DisplayLanguage, profile.SessionMinutes, profile.Level);
         await db.SaveChangesAsync(cancellationToken);
