@@ -88,7 +88,7 @@ public sealed partial class NativeResourceStore
 
         return await CreateAsync(owner,
             new NativeResourceDraft(
-                "Sentence Studio Starter Vocabulary",
+                "Moeum Starter Vocabulary",
                 $"Starter vocabulary for learning {targetLanguage}",
                 "starter,vocabulary",
                 MediaType: "Vocabulary List", Language: targetLanguage,

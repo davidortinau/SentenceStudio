@@ -63,7 +63,7 @@ public sealed partial class DeviceResourceStore
                 .ToImmutableArray();
             if (rows.IsDefaultOrEmpty)
                 return new(NativeResourceMutationResult.Failed, ErrorKey: "NativeResources_StarterFailed");
-            return await CreateAsync(owner, new NativeResourceDraft("Sentence Studio Starter Vocabulary",
+            return await CreateAsync(owner, new NativeResourceDraft("Moeum Starter Vocabulary",
                 $"Starter vocabulary for learning {targetLanguage}", "starter,vocabulary",
                 MediaType: "Vocabulary List", Language: targetLanguage, StagedVocabulary: rows), cancellationToken)
                 .ConfigureAwait(false);

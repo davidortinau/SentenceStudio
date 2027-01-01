@@ -665,8 +665,8 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
                             new AppSymbol(NativeMinimalPairsAccess.IncorrectCount + ".icon")
                             {
                                 Name = "xmark",
-                                ColorLight = AppColors.Danger.Light,
-                                ColorDark = AppColors.Danger.Dark,
+                                ColorLight = AppColors.Wrong.Light,
+                                ColorDark = AppColors.Wrong.Dark,
                                 ImageScale = AppStyle.SourceImageScale,
                             },
                             style.Text(NativeMinimalPairsAccess.IncorrectCount + ".value",

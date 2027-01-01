@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationId Condition="'$(Configuration)' == 'Debug'">com.simplyprofound.sentencestudio.compose.debug</ApplicationId>
     <ApplicationId Condition="'$(Configuration)' == 'Release'">com.simplyprofound.sentencestudio</ApplicationId>
-    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">SentenceStudio Native Debug</ApplicationTitle>
-    <ApplicationTitle Condition="'$(Configuration)' == 'Release'">SentenceStudio</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Debug'">Moeum Debug</ApplicationTitle>
+    <ApplicationTitle Condition="'$(Configuration)' == 'Release'">Moeum</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(SentenceStudioVersion)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

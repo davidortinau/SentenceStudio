@@ -225,7 +225,7 @@ internal sealed class VocabularyMatchingComponent : Component, IActivityPage
                 Children =
                 [
                     AppStyle.Glyph(NativeMatchingAccess.MissCount + ".icon", "xmark.circle.fill",
-                        AppColors.Danger, imageScale: AppStyle.SourceImageScale),
+                        AppColors.Wrong, imageScale: AppStyle.SourceImageScale),
                     style.Text(NativeMatchingAccess.MissCount + ".text",
                         state.Misses.ToString(CultureInfo.CurrentCulture), TextRole.Small),
                 ],

@@ -208,11 +208,11 @@ internal sealed class MountainComponent : Component, IDisposable
             Alignment = HorizontalAlignment.Leading,
             Children =
             [
+                .. month is null ? Array.Empty<Element>() : [style.Text(prefix + ".month", month, TextRole.Body1Bold, color: AppColors.PrimaryText)],
                 new Text(prefix + ".number") { Value = number }
                     .Font(style.SizedFont(40 * Math.Min(1.5, style.TextScale), 800, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
                 style.Text(prefix + ".number.label", label, TextRole.Body1Bold),
                 style.Text(prefix + ".number.known", say.Known(known), TextRole.Body1, AppTextTone.Secondary),
-                .. month is null ? Array.Empty<Element>() : [style.Text(prefix + ".month", month, TextRole.Body1Bold, color: AppColors.PrimaryText)],
             ],
         }
         // The mountain itself says both numbers.

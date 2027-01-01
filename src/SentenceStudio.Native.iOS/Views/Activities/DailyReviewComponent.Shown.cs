@@ -203,7 +203,7 @@ internal sealed partial class DailyReviewComponent
             // A chosen row keeps its mark after checking: which ones were the learner's is half of what it says.
             if (chosen || state.IsAnswered && option.IsRight)
                 row.Add(AppStyle.Glyph(id + ".mark", state.IsAnswered && !option.IsRight ? "xmark.circle.fill" : chosen ? "checkmark.circle.fill" : "circle",
-                    !state.IsAnswered ? AppColors.PrimaryText : option.IsRight ? AppColors.Success : AppColors.Danger, size: 20));
+                    !state.IsAnswered ? AppColors.PrimaryText : option.IsRight ? AppColors.Success : AppColors.Wrong, size: 20));
             if (state.IsAnswered && said is not null)
                 row.Add(style.Sized(id + ".note", !two && meant is not null ? $"→ {meant}" : said, LabelSize * style.TextScale, option.IsRight ? 400 : 600));
             var spoken = string.Join(", ", new[] { option.Text, state.IsAnswered && chosen ? _text["DailyReview_YourChoice"] : null, said }.Where(part => !string.IsNullOrEmpty(part)));

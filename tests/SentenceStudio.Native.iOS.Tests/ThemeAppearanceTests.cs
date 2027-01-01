@@ -9,7 +9,7 @@ public sealed class ThemeAppearanceTests
     [Fact]
     public void DestructiveButtonTokens_MeetWcagAaInBothThemes()
     {
-        var appearance = ThemeAppearance.Load(new MemoryPreferences());
+        var appearance = ThemeAppearance.FromSelection(AppearanceSelection.Default.WithTheme("seoul-pop"));
         var fill = appearance.DangerButtonFill;
         var text = appearance.DangerButtonText;
         Assert.True(Contrast(fill.Light, text.Light) >= 4.5);
@@ -49,27 +49,27 @@ public sealed class ThemeAppearanceTests
     }
 
     [Fact]
-    public void NoAppearancePreference_UsesOriginalSeoulPopDarkWithoutWriting()
+    public void NoAppearancePreference_UsesMoeumDarkWithoutWriting()
     {
         var preferences = new MemoryPreferences();
 
         var appearance = ThemeAppearance.Load(preferences);
 
-        Assert.Equal(ThemeCatalog.DefaultThemeId, appearance.Selection.ThemeId);
+        Assert.Equal("moeum", appearance.Selection.ThemeId);
         Assert.Equal(ThemeMode.Dark, appearance.Selection.Mode);
         Assert.Equal(1, appearance.Selection.FontScale);
-        Assert.Equal("#F7F8FF", appearance.BodyBackground.Light);
-        Assert.Equal("#060913", appearance.BodyBackground.Dark);
-        Assert.Equal("#0B0D12", appearance.Text.Light);
-        Assert.Equal("#F8FAFF", appearance.Text.Dark);
-        Assert.Equal("#1E4DFF", appearance.Primary.Light);
-        Assert.Equal("#6B8CFF", appearance.Primary.Dark);
-        Assert.Equal("#EEF1FF", appearance.CardSurface.Light);
-        Assert.Equal("#121B33", appearance.CardSurface.Dark);
-        Assert.Equal("#D6DAF0", appearance.Border.Light);
-        Assert.Equal("#263457", appearance.Border.Dark);
+        Assert.Equal("#FFF9F3", appearance.BodyBackground.Light);
+        Assert.Equal("#1F0B04", appearance.BodyBackground.Dark);
+        Assert.Equal("#2A0F05", appearance.Text.Light);
+        Assert.Equal("#FFF3E8", appearance.Text.Dark);
+        Assert.Equal("#FF7F4D", appearance.Primary.Light);
+        Assert.Equal("#FF7F4D", appearance.Primary.Dark);
+        Assert.Equal("#FFEADB", appearance.CardSurface.Light);
+        Assert.Equal("#34170B", appearance.CardSurface.Dark);
+        Assert.Equal("#D9B39D", appearance.Border.Light);
+        Assert.Equal("#6B4130", appearance.Border.Dark);
         Assert.Equal(6, appearance.BootstrapRadius);
-        Assert.Null(appearance.FontPostScriptName(400));
+        Assert.Equal("InstrumentSans-Regular", appearance.FontPostScriptName(400));
         Assert.Equal(0, preferences.Writes);
     }
 
@@ -141,7 +141,7 @@ public sealed class ThemeAppearanceTests
         var initial = ThemeAppearance.Load(preferences);
 
         var light = ThemeAppearance.Save(preferences,
-            initial.Selection.WithMode(ThemeMode.Light));
+            initial.Selection.WithTheme("seoul-pop").WithMode(ThemeMode.Light));
         Assert.Equal(ThemeMode.Light, light.Selection.Mode);
         Assert.Equal(light.Selection, ThemeAppearance.Load(preferences).Selection);
         Assert.Equal("#F7F8FF", light.BodyBackground.Light);
@@ -294,6 +294,8 @@ public sealed class ThemeAppearanceTests
         Assert.Equal(new ColorPair("#B23A0A", "#FF7F4D"), moeum.PrimaryText);
         Assert.Equal(new ColorPair("#0B6B43", "#6FDDA6"), moeum.Success);
         Assert.Equal(moeum.Success, moeum.BootstrapSuccessOutlineBorder);
+        // Red is too close to this orange for a wrong answer.
+        Assert.Equal(moeum.Text, moeum.Wrong);
         Assert.Equal(new ColorPair("#FFF9F3", "#43200F"), moeum.TileSurface);
         Assert.Equal(new ColorPair("#FFFFFF", "#2A0F05"), moeum.ProminentDangerText);
         Assert.Equal(new ColorPair("#B23A0A", "#B23A0A"), moeum.SwipeFill);
@@ -309,7 +311,7 @@ public sealed class ThemeAppearanceTests
         Assert.False(moeum.TakesHeadingFace(TextRole.Title3, heading: true));
         Assert.False(moeum.TakesHeadingFace(TextRole.LargeTitle, heading: false));
 
-        var seoul = ThemeAppearance.FromSelection(AppearanceSelection.Default);
+        var seoul = ThemeAppearance.FromSelection(AppearanceSelection.Default.WithTheme("seoul-pop"));
         Assert.Equal(new ColorPair("#12B886", "#12B886"), seoul.Success);
         Assert.Equal(new ColorPair("#E13B30", "#E13B30"), seoul.Danger);
         Assert.Equal(new ColorPair("#FFC233", "#FFC233"), seoul.Warning);
@@ -322,7 +324,7 @@ public sealed class ThemeAppearanceTests
     [Fact]
     public void PlainCards_ListRows_AndAlertsFollowTheirOwnSourceCssRules()
     {
-        var seoul = ThemeAppearance.FromSelection(AppearanceSelection.Default);
+        var seoul = ThemeAppearance.FromSelection(AppearanceSelection.Default.WithTheme("seoul-pop"));
         Assert.Equal(seoul.BodyBackground, seoul.PlainCardSurface);
         Assert.Equal(seoul.BodyBackground, seoul.ListRowSurface);
         Assert.NotEqual(seoul.CardSurface, seoul.PlainCardSurface);
@@ -446,9 +448,9 @@ public sealed class ThemeAppearanceTests
     }
 
     [Fact]
-    public void DefaultSignInAndQuizOutline_AreNotGenericSourceButtonColors()
+    public void SeoulPopSignInAndQuizOutline_AreNotGenericSourceButtonColors()
     {
-        var appearance = ThemeAppearance.FromSelection(AppearanceSelection.Default);
+        var appearance = ThemeAppearance.FromSelection(AppearanceSelection.Default.WithTheme("seoul-pop"));
         Assert.Equal("#6B8CFF", appearance.Primary.Dark);
         Assert.Equal("#081022", appearance.OnPrimary.Dark);
         Assert.Equal("#0D6EFD", appearance.BootstrapPrimaryFill.Dark);

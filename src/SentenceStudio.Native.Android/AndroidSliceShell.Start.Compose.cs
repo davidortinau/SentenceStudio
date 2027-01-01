@@ -196,7 +196,7 @@ internal sealed partial class AndroidSliceShell
         var texts = new Column(Arrangement.SpacedBy(12))
         {
             (isColumn ? StudyMeasured(Modifier.FillMaxWidth(), StartKey + ".texts").StatusBarsPadding() : StudyMeasured(Modifier.FillMaxWidth(), StartKey + ".texts")).Padding(start: StartPadding, top: isColumn ? 12 : StartPadding, end: StartPadding, bottom: 12),
-            StartWords("SentenceStudio", 22, palette.OnPrimary, null, FontWeight.Bold),
+            StartWords("모음 moeum", 22, palette.OnPrimary, null, FontWeight.Bold),
             StartWords(welcome.Headline, isColumn ? Math.Clamp(width * 0.11, 34, 52) : Math.Clamp(WindowWidthDp * 0.052, 34, 72), palette.OnPrimary,
                 palette.HeadingFont, FontWeight.ExtraBold, StartKey + ".headline", heading: true),
             StartWords(welcome.Tagline, 19, palette.OnPrimary, null, FontWeight.Normal),

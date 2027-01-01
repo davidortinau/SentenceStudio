@@ -7,7 +7,7 @@
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>SentenceStudio</ApplicationTitle>
+    <ApplicationTitle>Moeum</ApplicationTitle>
     <AppBundleManifest>Info.plist</AppBundleManifest>
     <!-- Resources/Assets.xcassets: the mountain of dots, drawn by scripts/draw-icons.py. -->
     <AppIcon>AppIcon</AppIcon>

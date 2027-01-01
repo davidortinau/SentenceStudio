@@ -526,7 +526,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Welcome to SentenceStudio.
+        ///   Looks up a localized string similar to Welcome to Moeum.
         /// </summary>
         internal static string Auth_WelcomeToApp {
             get {
@@ -6556,7 +6556,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to SentenceStudio can&apos;t use the microphone. Allow it in the system settings, or go on without recording..
+        ///   Looks up a localized string similar to Moeum can&apos;t use the microphone. Allow it in the system settings, or go on without recording..
         /// </summary>
         internal static string DailyReview_MicDenied {
             get {
@@ -8635,7 +8635,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Your feedback will be posted as a public GitHub issue on the SentenceStudio repository..
+        ///   Looks up a localized string similar to Your feedback will be posted as a public GitHub issue..
         /// </summary>
         internal static string Feedback_GitHubNotice {
             get {
@@ -8644,7 +8644,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Help us improve SentenceStudio.
+        ///   Looks up a localized string similar to Help us improve Moeum.
         /// </summary>
         internal static string Feedback_HelpImprove {
             get {
@@ -18652,7 +18652,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to SentenceStudio v{0}.
+        ///   Looks up a localized string similar to Moeum v{0}.
         /// </summary>
         internal static string Settings_VersionLabel {
             get {

@@ -92,18 +92,20 @@ internal sealed class StartPictures : IDisposable
             foreach (var layer in StartPicture.For(width, height, _spacing))
             {
                 circles.AddRange(layer.Circles);
-                layers.Add(Layer(layer.Circles.Length / 3, Color(layer.Tone, scheme), 1, layer.Line));
+                layers.Add(Layer(layer.Circles.Length / 3, Color(layer.Tone, scheme, theme), 1, layer.Line));
             }
             _drawn = made = (width, height, _spacing, scheme, theme, Bytes(circles), string.Join('\n', layers));
         }
         return new Canvas(Prefix + ".picture") { Circles = made.Circles, Layers = made.Layers };
     }
 
-    private static string Color(StartPicture.Tone tone, ColorScheme scheme)
+    private static string Color(StartPicture.Tone tone, ColorScheme scheme, string theme)
     {
         string Of(ColorPair color) => scheme == ColorScheme.Dark ? color.Dark : color.Light;
         return tone switch
         {
+            // Moeum's own brick; another theme's is between its two.
+            StartPicture.Tone.Deep when theme == "moeum" => "#7A1F0B",
             StartPicture.Tone.Deep => Mixed(Of(AppColors.OnPrimary), Of(AppColors.Primary), 0.55),
             StartPicture.Tone.Warm => "#FFD23F",
             StartPicture.Tone.Light => "#FFF3E8",

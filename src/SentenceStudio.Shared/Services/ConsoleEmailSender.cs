@@ -49,7 +49,7 @@ public class ConsoleEmailSender : IAppEmailSender
 
             // allow:auth-log — development-only verbatim message dump, see type remarks
             _logger.LogInformation(
-                "--- EMAIL: Confirmation ---\nTo: {Email}\nSubject: Confirm your SentenceStudio account\n\nLink: {Link}\n\n{Html}\n--- END EMAIL ---",
+                "--- EMAIL: Confirmation ---\nTo: {Email}\nSubject: Confirm your Moeum account\n\nLink: {Link}\n\n{Html}\n--- END EMAIL ---",
                 email, confirmationLink, html);
         }
         else
@@ -71,7 +71,7 @@ public class ConsoleEmailSender : IAppEmailSender
 
             // allow:auth-log — development-only verbatim message dump, see type remarks
             _logger.LogInformation(
-                "--- EMAIL: Password Reset ---\nTo: {Email}\nSubject: Reset your SentenceStudio password\n\nLink: {Link}\n\n{Html}\n--- END EMAIL ---",
+                "--- EMAIL: Password Reset ---\nTo: {Email}\nSubject: Reset your Moeum password\n\nLink: {Link}\n\n{Html}\n--- END EMAIL ---",
                 email, resetLink, html);
         }
         else

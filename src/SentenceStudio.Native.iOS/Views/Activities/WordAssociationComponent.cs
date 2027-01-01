@@ -178,7 +178,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         for (var i = 0; i < lines.Length; i++)
         {
             var (id, line) = (answers[i].AccessibilityId, lines[i]);
-            var color = line.IsRelated ? AppColors.Success : AppColors.Danger;
+            var color = line.IsRelated ? AppColors.Success : AppColors.Wrong;
             var size = (two ? 24 : 21) * style.TextScale;
             // The points keep their place beside an answer that goes on to the next line.
             var room = ActivityScreen.Stacks(style) ? width : width - 110;

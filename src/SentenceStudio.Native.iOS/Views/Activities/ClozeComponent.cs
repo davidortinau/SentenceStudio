@@ -346,7 +346,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             lines.Add(style.Sized(NativeClozeAccess.Feedback, difference, size, 600));
         if (state.MustRetype && (!tight || state.IsWrongAgain))
             lines.Add(style.Sized(NativeClozeAccess.Feedback + ".go-on", _text["VocabQuiz_TypeToGoOn"], LabelSize * style.TextScale, state.IsWrongAgain ? 600 : 400,
-                state.IsWrongAgain ? AppColors.Danger : AppColors.Secondary));
+                state.IsWrongAgain ? AppColors.Wrong : AppColors.Secondary));
         return lines;
     }
 
@@ -400,7 +400,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
                 [
                     style.Sized(row + ".sentence", missed.Sentence, 20 * style.TextScale, 600, speechLanguage: Speech).FixedSize(false, true),
                     style.Sized(row + ".translation", missed.Translation, LabelSize * style.TextScale, color: AppColors.Secondary).FixedSize(false, true),
-                    style.Sized(row + ".answered", missed.Answered, LabelSize * style.TextScale, color: AppColors.Danger).FixedSize(false, true),
+                    style.Sized(row + ".answered", missed.Answered, LabelSize * style.TextScale, color: AppColors.Wrong).FixedSize(false, true),
                 ],
             }.AccessibilityElement(AccessibilityChildBehavior.Combine));
             if (i < said.Missed.Length - 1)

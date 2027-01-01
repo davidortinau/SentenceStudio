@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>SentenceStudio</string>
+	<string>Moeum</string>
 	<key>CFBundleDisplayName</key>
-	<string>SentenceStudio</string>
+	<string>Moeum</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.simplyprofound.sentencestudio</string>
 	<key>CFBundleVersion</key>
@@ -34,21 +34,21 @@
 	     touches a privacy-protected API. Without them macOS terminates the
 	     process with a TCC violation (bug_type 309). -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>SentenceStudio does not use Bluetooth directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
+	<string>Moeum does not use Bluetooth directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>SentenceStudio does not use Bluetooth peripherals directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
+	<string>Moeum does not use Bluetooth peripherals directly. This is required because audio frameworks may enumerate Bluetooth audio devices.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SentenceStudio uses the microphone for speech recognition during language practice activities.</string>
+	<string>Moeum uses the microphone for speech recognition during language practice activities.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>SentenceStudio uses speech recognition to evaluate your spoken language practice.</string>
+	<string>Moeum uses speech recognition to evaluate your spoken language practice.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>SentenceStudio uses the camera to capture images for vocabulary learning activities.</string>
+	<string>Moeum uses the camera to capture images for vocabulary learning activities.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SentenceStudio accesses the photo library to import images for vocabulary learning activities.</string>
+	<string>Moeum accesses the photo library to import images for vocabulary learning activities.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>SentenceStudio uses the Documents folder to import and export learning content.</string>
+	<string>Moeum uses the Documents folder to import and export learning content.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>SentenceStudio uses the Downloads folder to import learning content.</string>
+	<string>Moeum uses the Downloads folder to import learning content.</string>
 
 	<!-- Custom URL scheme for MSAL authentication callback -->
 	<key>CFBundleURLTypes</key>

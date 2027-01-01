@@ -14,7 +14,7 @@ public sealed class NativeAppearanceModeTests
         Assert.Equal(1, (int)ThemeMode.Dark);
         Assert.Equal(2, (int)ThemeMode.System);
         Assert.Equal(ThemeMode.Dark, AppearanceSelection.Default.Mode);
-        Assert.Equal("v1.seoul-pop.dark.100", AppearanceSelection.Default.ToToken());
+        Assert.Equal("v1.moeum.dark.100", AppearanceSelection.Default.ToToken());
         Assert.Equal("v1.ocean.light.125",
             new AppearanceSelection("ocean", ThemeMode.Light, 1.25).ToToken());
         Assert.True(ThemeModeExtensions.TryParse("SYSTEM", out var parsed));
@@ -65,7 +65,7 @@ public sealed class NativeAppearanceModeTests
 
         var saved = legacy.WithMode(ThemeMode.System);
         await store.SaveAsync(saved);
-        Assert.Equal("v1.seoul-pop.system.100",
+        Assert.Equal("v1.moeum.system.100",
             preferences.Get(DevicePreferencesThemeStore.AppearanceKey, ""));
 
         var restarted = new DevicePreferencesThemeStore(preferences);

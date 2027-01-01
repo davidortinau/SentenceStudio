@@ -154,7 +154,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     };
 
     /// <summary>The LaunchBackground color asset that Info.plist's UILaunchScreen names.</summary>
-    internal const string LaunchBackgroundHex = "#0C0B10";
+    internal const string LaunchBackgroundHex = "#1F0B04";
 
     // LaunchLogo.png is 400 x 400 at 1x, so the launch screen draws it 400 points square.
     private const double LaunchLogoSize = 400;
@@ -803,7 +803,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             // Very large text takes the list's greatest width.
             SidebarMinWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarMinWidth,
             SidebarIdealWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarIdealWidth,
-            SidebarMaxWidth = SplitLayout.SidebarMaxWidth,
+            SidebarMaxWidth = ListMaxWidth,
             // Source SceneNavigation.ShowColumns:295-297.
             ContentMinWidth = contentWidth.Min,
             ContentIdealWidth = contentWidth.Ideal,
@@ -870,7 +870,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     {
                         Children =
                         [
-                            .. wide ? [NavRow("native.library.row.mountain", "mountain.2", text("Mountain_Title"),
+                            .. wide ? [NavRow("native.library.row.mountain", MountainSign, text("Mountain_Title"),
                                 // The count would cut the name in the narrowest list (Vocabulary's row has the same one); a stacked row has room.
                                 () => Select(LibraryPlace.Mountain, _controller.OpenMountain),
                                 _controller.LibraryRowsStack ? _controller.LibraryVocabularyCount?.ToString("N0", CultureInfo.CurrentCulture) : null,
@@ -918,6 +918,9 @@ internal sealed class AppRootComponent : Component, IDisposable
                 : [split],
         };
     }
+
+    // A half folded Duo widens the list to its hinge, which a greatest width would keep the system from.
+    private static double ListMaxWidth => NativeDeviceIdiom.IsPhone ? 0 : SplitLayout.SidebarMaxWidth;
 
     private VStack Measured(string name, Action<CoreGraphics.CGRect> measured) =>
         new VStack("native.library." + name).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
@@ -1195,6 +1198,19 @@ internal sealed class AppRootComponent : Component, IDisposable
     // a bold primary title and a checkmark in place of the chevron, and is selected. Source
     // ApplicationScene.Library.cs:238-240 and SettingsView.cs:150-161: 12-point gaps and a
     // flexible title, so a narrow sidebar truncates the title ("Vocabu…").
+    private const string MountainSign = "mountain";
+
+    // The Study tab's mountain (TabStudy.svg), as a line: a symbol of the system's has another shape.
+    private static Element Mountain(string id, ColorPair color)
+    {
+        float[] points = [1.6f, 20.2f, 0, 10, 4.2f, 0, 15, 12.4f, 0, 17.6f, 8.3f, 0, 22.4f, 20.2f, 0, 1.6f, 20.2f, 0, 10, 4.2f, 0];
+        return new Canvas(id)
+        {
+            Circles = System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(points).ToArray(),
+            Layers = $"{points.Length / 3}|{color.Light}|{color.Dark}|1|1.9|line",
+        }.Frame(width: 24, height: 24).WithAccessibilityHidden(true);
+    }
+
     private ActionButton NavRow(string id, string symbol, string title, Action open, string? count = null,
         bool enabled = true, bool selected = false, double symbolSize = 0, ColorPair? symbolColor = null)
     {
@@ -1224,7 +1240,8 @@ internal sealed class AppRootComponent : Component, IDisposable
             });
         if (!stack)
         {
-            children.Insert(0, AppStyle.Glyph(id + ".icon", symbol, symbolColor, symbolSize));
+            children.Insert(0, symbol == MountainSign ? Mountain(id + ".icon", symbolColor ?? AppColors.PrimaryText)
+                : AppStyle.Glyph(id + ".icon", symbol, symbolColor, symbolSize));
             children.Add(selected
                 ? AppStyle.Glyph(id + ".chevron", "checkmark", AppColors.PrimaryText, 15)
                 : AppStyle.Glyph(id + ".chevron", "chevron.right", AppColors.Secondary, 13));
@@ -1288,7 +1305,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             PreferredCompactColumn = _controller.SettingsPage is null ? SplitLayout.Sidebar : SplitLayout.Detail,
             SidebarMinWidth = SplitLayout.SidebarMinWidth,
             SidebarIdealWidth = SplitLayout.SidebarIdealWidth,
-            SidebarMaxWidth = SplitLayout.SidebarMaxWidth,
+            SidebarMaxWidth = ListMaxWidth,
             HorizontalSizeClassChanged = _controller.ChangeHorizontalSizeClass,
             // Source SplitView.swift SplitColumnView: every split column keeps the tab bar in a
             // regular width.

@@ -162,7 +162,7 @@ public sealed class AndroidAppearanceModeTests
             (light.Primary, light.OnPrimary, light.Background, light.Text, light.Card, light.Border));
         Assert.Equal(("#6B8CFF", "#081022", "#060913", "#F8FAFF", "#121B33", "#263457"),
             (dark.Primary, dark.OnPrimary, dark.Background, dark.Text, dark.Card, dark.Border));
-        Assert.Equal(dark, AndroidThemeTokensCatalog.For("not-a-theme", dark: true));
+        Assert.Equal(AndroidThemeTokensCatalog.For("moeum", dark: true), AndroidThemeTokensCatalog.For("not-a-theme", dark: true));
     }
 
     [Fact]

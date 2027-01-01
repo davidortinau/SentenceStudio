@@ -31,7 +31,7 @@
     --ss-source-class: #A87000;
     --ss-source-audio: #0B8573;
     --ss-source-app: #3A69CF;
-    --ss-source-list: #5A2BA8;
+    --ss-source-list: #3A69CF;
     --ss-source-unsorted: var(--bs-secondary-color);
 
     /* Proficiency colors */
@@ -87,7 +87,7 @@
     --ss-source-class: #FFD23F;
     --ss-source-audio: #46C9AE;
     --ss-source-app: #86AEFF;
-    --ss-source-list: #9A7BFF;
+    --ss-source-list: #86AEFF;
 }
 
 /* ============================================

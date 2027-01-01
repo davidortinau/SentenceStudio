@@ -86,7 +86,7 @@ internal sealed class SentenceParts(ActivityScreen screen, string speech, AppSty
                 if (line.Meaning is { } meaning)
                     parts.Add(Small(row + ".meaning", meaning));
                 if (line.Wrote is { } wrote)
-                    parts.Add(Small(row + ".wrote", wrote, group.Verdict == SentenceVerdict.Compare ? null : AppColors.Danger));
+                    parts.Add(Small(row + ".wrote", wrote, group.Verdict == SentenceVerdict.Compare ? null : AppColors.Wrong));
                 rows.Add(new VStack(row) { Spacing = 2, Alignment = HorizontalAlignment.Leading, Children = [.. parts] }.AccessibilityElement(AccessibilityChildBehavior.Combine));
             }
         }

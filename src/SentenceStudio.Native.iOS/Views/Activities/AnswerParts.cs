@@ -116,7 +116,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         var (symbol, color) = isRight switch
         {
             true => ("checkmark.circle.fill", AppColors.Success),
-            false => ("xmark.circle.fill", AppColors.Danger),
+            false => ("xmark.circle.fill", AppColors.Wrong),
             null => ("info.circle.fill", AppColors.Secondary),
         };
         List<Element> lines =
@@ -169,7 +169,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
         var mark = !answered ? null : choice.IsRight ? text["DailyReview_Correct"] : choice.IsChosen ? text["DailyReview_YourChoice"] : null;
         if (mark is not null)
         {
-            var color = choice.IsRight ? AppColors.Success : AppColors.Danger;
+            var color = choice.IsRight ? AppColors.Success : AppColors.Wrong;
             if (two)
                 row.Add(style.Sized(id + ".mark.text", mark, LabelSize * style.TextScale, 600));
             row.Add(AppStyle.Glyph(id + ".mark", choice.IsRight ? "checkmark.circle.fill" : "xmark.circle.fill", color, size: 20));
@@ -188,7 +188,7 @@ internal sealed class AnswerParts(DailyReviewText text, string speech, AppStyle 
     internal Element Listed(string id, string said, bool right, bool wrong, bool hidden, string spoken, bool enabled, bool two, Action choose, bool low = false)
     {
         var mark = right ? text["DailyReview_CorrectAnswer"] : wrong ? text["DailyReview_YourChoice"] : null;
-        var color = right ? AppColors.Success : AppColors.Danger;
+        var color = right ? AppColors.Success : AppColors.Wrong;
         var line = color.ToColor();
         var shape = Shape.RoundedRectangle(8);
         const double markWidth = 24;

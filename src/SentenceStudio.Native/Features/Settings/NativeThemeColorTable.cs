@@ -113,10 +113,10 @@ internal static class NativeThemeColorTable
             + $"{Channel(fg.B, bg.B, opacity):X2}";
     }
 
-    /// <summary>The source colours: one light and one dark set for every theme.</summary>
+    /// <summary>The source colours: one light and one dark set for every theme. Other apps and word lists share the design's fifth.</summary>
     internal static NativeSourceColors Sources(string themeId, bool dark) => dark
-        ? new("#FF7F4D", "#FF9FC6", "#FFD23F", "#46C9AE", "#86AEFF", "#9A7BFF", For(themeId, dark).SecondaryText)
-        : new("#E0531D", "#CF3F79", "#A87000", "#0B8573", "#3A69CF", "#5A2BA8", For(themeId, dark).SecondaryText);
+        ? new("#FF7F4D", "#FF9FC6", "#FFD23F", "#46C9AE", "#86AEFF", "#86AEFF", For(themeId, dark).SecondaryText)
+        : new("#E0531D", "#CF3F79", "#A87000", "#0B8573", "#3A69CF", "#3A69CF", For(themeId, dark).SecondaryText);
 
     private static NativeThemeStatusColors Status(string theme, bool dark) => (theme, dark) switch
     {

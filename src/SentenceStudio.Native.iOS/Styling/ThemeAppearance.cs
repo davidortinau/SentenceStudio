@@ -215,6 +215,8 @@ internal sealed class ThemeAppearance
     internal ColorPair Success => new(LightColors.Status.Success, DarkColors.Status.Success);
     internal ColorPair OnSuccess => new(LightColors.Status.OnSuccess, DarkColors.Status.OnSuccess);
     internal ColorPair Danger => new(LightColors.Status.Danger, DarkColors.Status.Danger);
+    /// <summary>A wrong answer. In Moeum red is too close to persimmon: a dashed line, a cross and its words say it in the text's colour.</summary>
+    internal ColorPair Wrong => Selection.ThemeId == "moeum" ? Text : Danger;
     internal ColorPair OnDanger => new(LightColors.Status.OnDanger, DarkColors.Status.OnDanger);
     /// <summary>
     /// The label of a prominent button in <see cref="Danger"/>. The released themes draw it in OnPrimary;

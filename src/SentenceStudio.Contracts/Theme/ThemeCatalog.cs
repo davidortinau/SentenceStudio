@@ -23,7 +23,7 @@ namespace SentenceStudio.Contracts.Theme;
 public static class ThemeCatalog
 {
     /// <summary>The theme a browser or device gets before it has ever chosen one.</summary>
-    public const string DefaultThemeId = "seoul-pop";
+    public const string DefaultThemeId = "moeum";
 
     /// <summary>The mode a browser or device gets before it has ever chosen one.</summary>
     public const ThemeMode DefaultMode = ThemeMode.Dark;

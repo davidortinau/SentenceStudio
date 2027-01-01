@@ -58,7 +58,7 @@ internal static class WordSquares
             var part = style.Sized($"{key}.{from}", text.Length == 0 ? " " : text, points, 600, speechLanguage: speech);
             if (cells[from].Differs && tone != SquareTone.Plain)
             {
-                var line = (tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success).ToColor();
+                var line = (tone == SquareTone.Wrong ? AppColors.Wrong : AppColors.Success).ToColor();
                 var shape = Shape.RoundedRectangle(4);
                 // A whole answer in one box has room around it; a few letters inside a word stay close to the rest.
                 var (side, over) = from == 0 && to == cells.Count ? (MarkInset, 4d) : (3d, 0d);
@@ -95,7 +95,7 @@ internal static class WordSquares
             var drawn = style.Sized(id, part.Text, points, 600, speechLanguage: speech);
             if (!part.Differs)
                 return drawn;
-            var line = (tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success).ToColor();
+            var line = (tone == SquareTone.Wrong ? AppColors.Wrong : AppColors.Success).ToColor();
             var shape = Shape.RoundedRectangle(4);
             return drawn.Padding(new EdgeInsets(0, 3, 0, 3)).Background(shape.Fill(line.Opacity(0.14)))
                 .Overlay(tone == SquareTone.Wrong ? shape.StrokeBorder(line, 2, 6, 4) : shape.StrokeBorder(line, 2));
@@ -158,7 +158,7 @@ internal static class WordSquares
     private static Element Square(string key, AnswerCell cell, double side, SquareTone tone, AppStyle style)
     {
         var marked = cell.Differs && tone != SquareTone.Plain;
-        var line = (marked ? tone == SquareTone.Wrong ? AppColors.Danger : AppColors.Success : AppColors.Border).ToColor();
+        var line = (marked ? tone == SquareTone.Wrong ? AppColors.Wrong : AppColors.Success : AppColors.Border).ToColor();
         var shape = Shape.RoundedRectangle(4);
         if (marked && tone == SquareTone.Filled)
             return new VStack(key) { Spacing = 0, Children = [style.Sized(key + ".text", cell.Text, side * 0.6, 600, AppColors.OnPrimary)] }

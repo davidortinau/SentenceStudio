@@ -3008,7 +3008,7 @@
     <comment>Section heading</comment>
   </data>
   <data name="Settings_VersionLabel" xml:space="preserve">
-    <value>SentenceStudio v{0}</value>
+    <value>Moeum v{0}</value>
     <comment>Version display</comment>
   </data>
   <data name="Settings_ModalityRequired" xml:space="preserve">
@@ -3156,7 +3156,7 @@
     <comment>Auth page title</comment>
   </data>
   <data name="Auth_WelcomeToApp" xml:space="preserve">
-    <value>SentenceStudio에 오신 것을 환영합니다</value>
+    <value>Moeum에 오신 것을 환영합니다</value>
     <comment>Auth page hero title</comment>
   </data>
   <data name="Auth_SignInOrSelectUser" xml:space="preserve">
@@ -3677,7 +3677,7 @@
     <comment>Feedback page title</comment>
   </data>
   <data name="Feedback_HelpImprove" xml:space="preserve">
-    <value>SentenceStudio를 개선할 수 있도록 도와주세요</value>
+    <value>Moeum을 개선할 수 있도록 도와주세요</value>
     <comment>Help improve message</comment>
   </data>
   <data name="Feedback_WhatKind" xml:space="preserve">
@@ -3705,7 +3705,7 @@
     <comment>Description placeholder</comment>
   </data>
   <data name="Feedback_GitHubNotice" xml:space="preserve">
-    <value>피드백은 SentenceStudio 저장소에 공개 GitHub 이슈로 게시됩니다.</value>
+    <value>피드백은 공개 GitHub 이슈로 게시됩니다.</value>
     <comment>GitHub notice</comment>
   </data>
   <data name="Feedback_GeneratingPreview" xml:space="preserve">

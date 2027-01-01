@@ -75,7 +75,7 @@ theme's colour:
 `NativeThemeColorTable.Sources` and `--ss-source-*` hold one light and one dark set for every theme: drama,
 reading, class, audio, app, list, and unsorted, which is the theme's quiet text. Milestone 3 draws with them.
 Lists
-are violet, which stays apart from the other six also for an eye that does not see red or green.
+have the blue of other apps, as the design has five colours ("Other apps and lists"); their names and counts stay apart.
 
 ### Fonts
 
@@ -1087,10 +1087,25 @@ What was seen on Duotopia, its cause and what stands there now. iOS only so far.
 | The start's words lay across the hinge | The halves were 46 and 54 of 100 of what the side controls leave | An `ArrangementView`, as in the activities. Its first share is measured, so that the halves meet in the middle of the window |
 | Back was in the page | It was drawn by the app | A toolbar button; the system puts it in the rail |
 | The tab bar's icons were filled | SwiftUI fills a symbol in a tab bar | The design's four pictures, `Tab.Image` in the SwiftUI package (0.2.1-local.20270101.1) |
-| The app icon was the old one | It was planned for milestone 9 | A mountain of dots, light, dark and tinted (`scripts/draw-icons.py`). Android, the web and MAUI still have the old one |
+| The app icon was the old one | It was planned for milestone 9 | The design's ten dots, measured on its sheet (`scripts/draw-icons.py`). Android, the web and MAUI still have the old one |
 
 Found on the way: on an iPhone that is not a Duo the Library's search field was under the tab bar. It is at the top there now.
 
 **To check the open size without a Duo:** `xcrun devicectl device appResize start --device <iPhone simulator> --preferred-size 951x669` gives a running
 app a display of that size, and `appResize set` folds and turns it. `simctl io <simulator> screenshot --display=4` takes its picture. It has
 no side controls and no hinge. Use real touches (`ailoha ui tap --touch`), not activation.
+
+### The design itself
+
+The plan's pictures are exports of the Captain's design canvas ("Moeum: app and website concept"), which holds more: the look
+(colours, wordmark, icon, type), exact sizes, and rules the plan leaves out. Read there before drawing anything.
+
+- **Name:** Moeum in every text the learner sees, 모음 moeum as the wordmark. IDs, folders, the token issuer and the repository keep
+  the old one.
+- **Default theme:** Moeum, for everybody who never chose one.
+- **A wrong answer is not red in Moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`). iOS only so far.
+- **Type of the start:** 92 points for the headline on a Duo and 74 on a phone, tracking -0.04; 52 and 40 for a title.
+
+Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; Korean in the
+system's face in the native apps (the plan's choice, Noto Sans KR is several megabytes); a second chip width where the ring has its
+room, so that a tap moves nothing; an email form in place of Apple, Google and a code (milestone 8).

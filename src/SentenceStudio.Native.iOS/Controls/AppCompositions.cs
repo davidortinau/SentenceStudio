@@ -26,6 +26,8 @@ internal static class AppColors
     internal static ColorPair OnPrimary { get; private set; }
     internal static ColorPair Success { get; private set; }
     internal static ColorPair Danger { get; private set; }
+    /// <summary>A wrong answer.</summary>
+    internal static ColorPair Wrong { get; private set; }
     internal static ColorPair ProminentDangerText { get; private set; }
     internal static ColorPair Warning { get; private set; }
     internal static ColorPair OnWarning { get; private set; }
@@ -50,6 +52,7 @@ internal static class AppColors
         OnPrimary = appearance.OnPrimary;
         Success = appearance.Success;
         Danger = appearance.Danger;
+        Wrong = appearance.Wrong;
         ProminentDangerText = appearance.ProminentDangerText;
         Warning = appearance.Warning;
         OnWarning = appearance.OnWarning;

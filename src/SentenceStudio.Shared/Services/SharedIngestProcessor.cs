@@ -301,7 +301,7 @@ public sealed class SharedIngestProcessor : ISharedIngestProcessor
                     {
                         Mode = ImportTargetMode.New,
                         NewResourceTitle = SharedInboxResourceTitle,
-                        NewResourceDescription = "Items shared to SentenceStudio",
+                        NewResourceDescription = "Items shared to Moeum",
                         TargetLanguage = targetLanguage,
                         NativeLanguage = nativeLanguage
                     };

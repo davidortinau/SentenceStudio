@@ -217,9 +217,10 @@ internal sealed class StartComponent : Component, IDisposable
             Alignment = HorizontalAlignment.Leading,
             Children =
             [
-                style.Sized(Prefix + ".brand", "SentenceStudio", 20 * Math.Min(style.TextScale, 1.6), 600, AppColors.OnPrimary),
-                Large(style, Prefix + ".headline", headline, Math.Clamp(width * 0.115, 38, 66), AppColors.OnPrimary),
-                ((Element)style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400)).FixedSize(horizontal: false, vertical: true),
+                new Text(Prefix + ".brand") { Value = "모음 moeum" }.Font(style.SizedFont(28 * Math.Min(style.TextScale, 1.6), 800, heading: true))
+                    .Tracking(-0.56).ForegroundStyle(AppColors.OnPrimary.ToColor()).Padding(new EdgeInsets(0, 0, 12, 0)),
+                Large(style, Prefix + ".headline", headline, Math.Clamp(width * 0.193, 52, 92), AppColors.OnPrimary, -0.04, 0.9),
+                ((Element)style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400)).FixedSize(horizontal: false, vertical: true).Padding(new EdgeInsets(8, 0, 0, 0)),
             ],
         };
     }
@@ -232,9 +233,9 @@ internal sealed class StartComponent : Component, IDisposable
         .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Horizontal);
 
     // Large text grows less than the rest, so that no word is broken.
-    private static Element Large(AppStyle style, string id, string value, double size, ColorPair color) =>
+    private static Element Large(AppStyle style, string id, string value, double size, ColorPair color, double tracking = -0.02, double line = 1.02) =>
         new Text(id) { Value = value }.Font(style.SizedFont(size * Math.Clamp(style.TextScale, 0.9, 1.35), 800, heading: true))
-            .LineHeight(LineHeight.Multiple(1.02)).ForegroundStyle(color.ToColor())
+            .Tracking(tracking * size).LineHeight(LineHeight.Multiple(line)).ForegroundStyle(color.ToColor())
             .FixedSize(horizontal: false, vertical: true);
 
     private static VStack Says(AppStyle style, StartScreenText screen, double width) => new(Prefix + ".says")
@@ -243,14 +244,31 @@ internal sealed class StartComponent : Component, IDisposable
         Alignment = HorizontalAlignment.Leading,
         Children =
         [
-            Large(style, Prefix + ".title", screen.Title, Math.Clamp(width * 0.082, 32, 46), AppColors.Text),
+            Large(style, Prefix + ".title", screen.Title, Math.Clamp(width * 0.11, 36, 52), AppColors.Text),
             .. screen.Body is { } body
                 ? [((Element)style.Text(Prefix + ".body", body, TextRole.Body1, AppTextTone.Secondary)).FixedSize(horizontal: false, vertical: true)] : Array.Empty<Element>(),
         ],
     };
 
-    private static Element Count(AppStyle style, StartState state) =>
-        style.Text(Prefix + ".count", StartText.Count(state.Tapped.Count, Text), TextRole.Title3, weight: 700);
+    // The number is the large part, wherever the language puts it.
+    private static Element Count(AppStyle style, StartState state)
+    {
+        var said = StartText.Count(state.Tapped.Count, Text);
+        var number = System.Text.RegularExpressions.Regex.Match(said, @"[\d.,]*\d");
+        Element Part(string id, string value, double size) => new Text(Prefix + ".count." + id) { Value = value }
+            .Font(style.SizedFont(size * Math.Min(style.TextScale, 1.6), 800, heading: true)).ForegroundStyle(AppColors.Text.ToColor());
+        return new HStack(Prefix + ".count")
+        {
+            Spacing = 7,
+            Alignment = VerticalAlignment.FirstTextBaseline,
+            Children =
+            [
+                .. number.Index > 0 ? [Part("before", said[..number.Index].Trim(), 22)] : Array.Empty<Element>(),
+                .. number.Success ? [Part("number", number.Value, 40)] : Array.Empty<Element>(),
+                .. said[(number.Index + number.Length)..].Trim() is { Length: > 0 } rest ? [Part("after", rest, 22)] : Array.Empty<Element>(),
+            ],
+        }.AccessibilityElement(AccessibilityChildBehavior.Combine);
+    }
 
     private Element Mountain(AppStyle style, StartState state, double width)
     {
@@ -422,7 +440,7 @@ internal sealed class StartComponent : Component, IDisposable
                             Children =
                             [
                                 new Text(Prefix + id + ".value.text") { Value = shown }
-                                    .Font(style.SizedFont(Math.Max(26 * Math.Min(style.TextScale, 1.6), AppStyle.ReadableText * style.TextScale), 700, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
+                                    .Font(style.SizedFont(Math.Max(34 * Math.Min(style.TextScale, 1.6), AppStyle.ReadableText * style.TextScale), 700, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
                                 new Spacer(Prefix + id + ".value.rest"),
                                 AppStyle.Glyph(Prefix + id + ".chevron", "chevron.down", AppColors.Secondary, size: 18 * Math.Clamp(style.TextScale, 1, 1.8)),
                             ],

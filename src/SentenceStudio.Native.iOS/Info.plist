@@ -44,6 +44,6 @@
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Sentence Studio uses the microphone so you can practise speaking.</string>
+    <string>Moeum uses the microphone so you can practise speaking.</string>
   </dict>
 </plist>

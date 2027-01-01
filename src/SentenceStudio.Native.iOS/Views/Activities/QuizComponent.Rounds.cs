@@ -60,7 +60,7 @@ internal sealed partial class QuizComponent
     {
         List<Element> parts = [Named(id, word.Word, word.Meaning, two ? 26 : 22, style).Frame(maxWidth: ActivityScreen.Stacks(style) ? null : double.PositiveInfinity, alignment: Alignment.Leading)];
         if (word.Answered is { } answered)
-            parts.Add(style.Sized(id + ".answered", answered, LabelSize * style.TextScale, color: AppColors.Danger).MultilineTextAlignment(ActivityScreen.Stacks(style) ? TextAlignment.Leading : TextAlignment.Trailing).FixedSize(false, true));
+            parts.Add(style.Sized(id + ".answered", answered, LabelSize * style.TextScale, color: AppColors.Wrong).MultilineTextAlignment(ActivityScreen.Stacks(style) ? TextAlignment.Leading : TextAlignment.Trailing).FixedSize(false, true));
         return AnswerParts.Beside(id, LayoutMetrics.ItemGap, style, [.. parts]).AccessibilityElement(AccessibilityChildBehavior.Combine);
     }
 

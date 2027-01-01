@@ -27,7 +27,7 @@ internal static class RoundParts
         return mark switch
         {
             VocabQuizMark.Right => bar.Background(shape.Fill(AppColors.Primary.ToColor())),
-            VocabQuizMark.Wrong => bar.Overlay(shape.StrokeBorder(AppColors.Danger.ToColor(), 2)),
+            VocabQuizMark.Wrong => bar.Overlay(shape.StrokeBorder(AppColors.Wrong.ToColor(), 2)),
             VocabQuizMark.Current => bar.Background(shape.Fill(AppColors.Text.ToColor())),
             _ => bar.Background(shape.Fill(AppColors.Border.ToColor())),
         };

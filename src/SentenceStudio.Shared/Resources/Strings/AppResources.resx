@@ -3031,7 +3031,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Section heading</comment>
   </data>
   <data name="Settings_VersionLabel" xml:space="preserve">
-    <value>SentenceStudio v{0}</value>
+    <value>Moeum v{0}</value>
     <comment>Version display</comment>
   </data>
   <data name="Settings_ModalityRequired" xml:space="preserve">
@@ -3179,7 +3179,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Auth page title</comment>
   </data>
   <data name="Auth_WelcomeToApp" xml:space="preserve">
-    <value>Welcome to SentenceStudio</value>
+    <value>Welcome to Moeum</value>
     <comment>Auth page hero title</comment>
   </data>
   <data name="Auth_SignInOrSelectUser" xml:space="preserve">
@@ -3700,7 +3700,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Feedback page title</comment>
   </data>
   <data name="Feedback_HelpImprove" xml:space="preserve">
-    <value>Help us improve SentenceStudio</value>
+    <value>Help us improve Moeum</value>
     <comment>Help improve message</comment>
   </data>
   <data name="Feedback_WhatKind" xml:space="preserve">
@@ -3728,7 +3728,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <comment>Description placeholder</comment>
   </data>
   <data name="Feedback_GitHubNotice" xml:space="preserve">
-    <value>Your feedback will be posted as a public GitHub issue on the SentenceStudio repository.</value>
+    <value>Your feedback will be posted as a public GitHub issue.</value>
     <comment>GitHub notice</comment>
   </data>
   <data name="Feedback_GeneratingPreview" xml:space="preserve">
@@ -8654,7 +8654,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Compare the two yourself. Speaking isn't graded.</value>
   </data>
   <data name="DailyReview_MicDenied" xml:space="preserve">
-    <value>SentenceStudio can't use the microphone. Allow it in the system settings, or go on without recording.</value>
+    <value>Moeum can't use the microphone. Allow it in the system settings, or go on without recording.</value>
   </data>
   <data name="DailyReview_RecordFailed" xml:space="preserve">
     <value>Recording didn't work. Try again, or go on without it.</value>
