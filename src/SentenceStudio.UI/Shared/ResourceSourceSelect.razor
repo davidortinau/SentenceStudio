@@ -1,0 +1,29 @@
+@using SentenceStudio.Services
+@using SentenceStudio.Shared.Models
+@inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@* "Where is this from?": six kinds, or not set, which names what the type says. Nothing for a smart
+   list or My Words. *@
+@if (WordSources.Counts(Resource.Id, Resource.IsSmartResource))
+{
+    <div class="mb-3">
+        <label class="form-label ss-body1 text-secondary-ss" for="resource-source">@Localize["WordSource_Question"]</label>
+        <select class="form-select form-control-ss ss-body1" id="resource-source"
+                value="@(WordSources.Known(Resource.SourceKind) ?? string.Empty)" @onchange="Choose">
+            <option value="">@WordSources.NotSetText(Resource.MediaType, key => Localize[key])</option>
+            @foreach (var source in WordSources.All)
+            {
+                <option value="@source">@Localize[WordSources.TextKey(source)]</option>
+            }
+        </select>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public LearningResource Resource { get; set; } = default!;
+
+    private void Choose(ChangeEventArgs e)
+    {
+        Resource.SourceKind = WordSources.Known(e.Value?.ToString());
+        Resource.SourceKindChosen = true;
+    }
+}

@@ -57,6 +57,8 @@ else
             </div>
         </div>
 
+        <ResourceSourceSelect Resource="resource" />
+
         <div class="mb-3">
             <label class="form-label ss-body2 text-secondary-ss">@Localize["ResourceAdd_TagsLabel"]</label>
             <input type="text" class="form-control form-control-ss" @bind="resource.Tags" placeholder='@Localize["ResourceAdd_TagsPlaceholder"]' />

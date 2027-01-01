@@ -93,6 +93,7 @@ else
                                 <small class="text-secondary-ss">
                                     @resource.MediaType • @resource.Language
                                 </small>
+                                <ResourceSourceLine Resource="resource" />
                             </span>
                             <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                         </button>
@@ -111,7 +112,10 @@ else
                     <button type="button" class="btn btn-link text-start text-decoration-none text-body p-0 flex-grow-1 overflow-hidden d-flex align-items-center gap-3"
                             id="@($"resources-open-{resource.Id}")" @onclick="() => EditResource(resource.Id)">
                         <i class="bi @GetMediaTypeIcon(resource.MediaType) fs-5" aria-hidden="true"></i>
-                        <span class="fw-semibold flex-grow-1 text-truncate">@resource.Title</span>
+                        <span class="flex-grow-1 overflow-hidden">
+                            <span class="d-block fw-semibold text-truncate">@resource.Title</span>
+                            <ResourceSourceLine Resource="resource" />
+                        </span>
                         <span class="text-secondary-ss d-none d-md-inline text-nowrap">@resource.MediaType • @resource.Language</span>
                         <small class="text-secondary-ss text-nowrap">@resource.CreatedAt.ToString("d")</small>
                     </button>

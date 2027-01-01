@@ -1,0 +1,10 @@
+@using SentenceStudio.Services
+@* A word in the colour of where it came from: an open ring when it is met, a filled dot when it is
+   Known. A resource has the dot. Decorative: what is around it says the source and the state. *@
+<span class="ss-source-mark @(Known ? "ss-source-mark-known" : null) @Class" style="color: var(--ss-source-@(WordSources.Known(Source) ?? WordSources.Unsorted));" aria-hidden="true"></span>
+
+@code {
+    [Parameter] public string? Source { get; set; }
+    [Parameter] public bool Known { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

@@ -83,6 +83,19 @@ else
                    placeholder='@Localize["VocabWordEdit_NativePlaceholder"]' />
         </div>
 
+        @if (IsExistingWord && hasWordSource)
+        {
+            @* The mark's shape says met or known, as the progress card does in words. *@
+            <dl class="d-flex flex-wrap align-items-center gap-2 mb-3 ss-body1" id="vocab-word-source">
+                <dt class="fw-normal text-secondary-ss">@Localize["WordSource_Label"]</dt>
+                <dd class="d-flex align-items-center gap-2 mb-0">
+                    <SourceMark Source="@wordSource" Known="@(currentLearningStatus == LearningStatus.Known)" />
+                    @Localize[WordSources.TextKey(wordSource)]
+                    <span class="visually-hidden">@Localize[$"VocabWordEdit_{currentLearningStatus}"]</span>
+                </dd>
+            </dl>
+        }
+
         @if (IsExistingWord)
         {
             @* Check Translation (issue 495), as the native word editor has it: the terms as shown,
@@ -574,6 +587,9 @@ else
     private List<LearningResource> availableResources = new();
     private HashSet<string> selectedResourceIds = new();
     private HashSet<string> originalResourceIds = new();
+    // Where the word came from, by its stored resources; not shown when they could not be read.
+    private string? wordSource;
+    private bool hasWordSource;
     // The added word is stored: saving again after a failed step updates it.
     private bool newWordSaved;
 
@@ -768,7 +784,10 @@ else
 
                 progress = await progressTask;
                 learningMode = await ProgressService.GetLearningModeAsync(Preferences.Get(SentenceStudio.Services.ActiveProfile.PreferenceKey, string.Empty));
-                var associatedResources = await associatedTask ?? new();
+                var readResources = await associatedTask;
+                var associatedResources = readResources ?? new();
+                hasWordSource = readResources is not null;
+                wordSource = WordSources.OfWord(associatedResources);
                 availableResources = await resourcesTask ?? new();
                 var constituentWords = await constituentsTask ?? new();
 
