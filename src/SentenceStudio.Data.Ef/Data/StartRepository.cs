@@ -15,6 +15,10 @@ namespace SentenceStudio.Data;
 /// </summary>
 public sealed class StartRepository(IServiceProvider services, ILogger<StartRepository> logger) : IStartStore
 {
+    // The server's own retries go on for minutes when the database is away. Someone waits at this screen, and can try
+    // again themselves: a save that did arrive is found, and not made twice.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
     public async Task<StartAccount?> LookAsync(
         string owner, IReadOnlyCollection<string> draftResourceIds, CancellationToken cancellationToken = default)
     {
@@ -23,6 +27,9 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
             logger.LogWarning("The start was asked for without a learner: nothing was read.");
             return null;
         }
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(Patience);
+        cancellationToken = patience.Token;
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var profile = await db.UserProfiles.AsNoTracking().FirstOrDefaultAsync(row => row.Id == owner, cancellationToken);
@@ -40,6 +47,9 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
     {
         if (string.IsNullOrWhiteSpace(save.Owner))
             throw new UnauthorizedAccessException("The start is saved only for the signed-in learner.");
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(Patience);
+        cancellationToken = patience.Token;
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>

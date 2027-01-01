@@ -132,6 +132,7 @@ else
                                     SelectedSkillTitle="@SkillTitle(selectedSkillId)" Stats="resourceStats"
                                     StatsError="@statsError" LoadError="@choicesError"
                                     OnSelect="() => SelectFocus(StudyFocus.SelfStudy)" OnRetry="RetryChoicesAsync" />
+                <TabIntro Tab="SentenceStudio.Services.Starting.IntroducedTab.Study" />
                 <StudyRecentList Rows="RecentRows" ResourceTitles="ResourceTitles" SkillTitles="SkillTitles"
                                  Today="Today()" LocalDay="DateContext.ToUserLocal" Busy="Busy"
                                  OnChoose="SelectRecentAsync" />

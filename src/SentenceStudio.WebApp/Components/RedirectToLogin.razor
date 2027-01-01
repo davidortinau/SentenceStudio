@@ -3,6 +3,7 @@
 @code {
     protected override void OnInitialized()
     {
-        Navigation.NavigateTo("/auth/login", forceLoad: true);
+        Navigation.NavigateTo(SentenceStudio.WebUI.Services.PostLoginRouteApplication.ForSignedOut(
+            Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath), forceLoad: true);
     }
 }

@@ -41,7 +41,7 @@ public static class FeedbackRouteCategoryMap
         {
             "feedback" => FeedbackRouteCategory.Feedback,
 
-            "auth" or "onboarding" => FeedbackRouteCategory.Account,
+            "auth" or "onboarding" or "start" => FeedbackRouteCategory.Account,
 
             "profile" or "settings" => FeedbackRouteCategory.Profile,
 

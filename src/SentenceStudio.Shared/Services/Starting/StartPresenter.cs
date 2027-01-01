@@ -47,10 +47,13 @@ public enum StartProblem
 }
 
 /// <param name="Words">The words to tap, or null when this language has no such screen.</param>
+/// <param name="Owner">Who is signed in.</param>
+/// <param name="FollowsChoice">The app is shown in the language chosen here: there is no account yet, or a new one. Any other keeps its own.</param>
 /// <param name="Tapped">How many of them are tapped, in the order of tapping.</param>
 public sealed record StartState(
     StartStep Step, string Learning, string ExplainIn, StartWordList? Words, IReadOnlyList<string> Tapped,
-    bool SignedIn = false, bool CanGoBack = false, StartProblem Problem = StartProblem.None)
+    bool SignedIn = false, bool CanGoBack = false, StartProblem Problem = StartProblem.None,
+    string? Owner = null, bool FollowsChoice = false)
 {
     public bool IsTapped(string term) => Tapped.Contains(term);
 }
@@ -70,6 +73,8 @@ public sealed class StartPresenter(
     private StartDraft? _draft;
     private (string Id, string? Email)? _owner;
     private bool _languagesFromAccount;
+    private bool _registering;
+    private bool _followsChoice = true;
 
     public StartState State { get; private set; } = new(StartStep.Loading, "Korean", "English", null, []);
 
@@ -80,6 +85,7 @@ public sealed class StartPresenter(
     {
         _owner = null;
         _languagesFromAccount = false;
+        _followsChoice = true;
         _draft = await ReadDraftAsync(cancellationToken);
         Show(!Draft.LanguagesChosen ? StartStep.Open
             : !Draft.WordsDone && List is not null ? StartStep.Words : StartStep.Account);
@@ -94,6 +100,7 @@ public sealed class StartPresenter(
         {
             _owner = (owner, email);
             _languagesFromAccount = false;
+            _followsChoice = false;
             _draft = await ReadDraftAsync(cancellationToken);
             await DecideAsync(confirmed, cancellationToken);
         }, cancellationToken);
@@ -177,8 +184,20 @@ public sealed class StartPresenter(
     /// </summary>
     public Task RegisteringAsync(string email, CancellationToken cancellationToken = default) => RunAsync(async () =>
     {
-        if (_draft is not null && !string.IsNullOrWhiteSpace(email))
+        // One used with an address already stays that one's.
+        if (_draft is { For: null } && !string.IsNullOrWhiteSpace(email))
+        {
             await WriteDraftAsync(_draft.UsedWith(email), cancellationToken);
+            _registering = true;
+        }
+    }, cancellationToken);
+
+    /// <summary>The server refused that address, so the draft is still nobody's: the next address is the same person's.</summary>
+    public Task NotRegisteredAsync(CancellationToken cancellationToken = default) => RunAsync(async () =>
+    {
+        if (_registering && _draft is not null && _owner is null)
+            await WriteDraftAsync(_draft with { For = null }, cancellationToken);
+        _registering = false;
     }, cancellationToken);
 
     /// <summary>The answer to "Add these 12 words to your mountain?". It is asked once.</summary>
@@ -251,6 +270,7 @@ public sealed class StartPresenter(
                 account = await LookAsync(cancellationToken);
             }
             var isNew = account.IsUntouched || IsSettingUp(account);
+            _followsChoice = isNew;
             if (!confirmed)
             {
                 // What is missing here may only not have arrived. What is here is enough to study with, and the
@@ -410,7 +430,7 @@ public sealed class StartPresenter(
         var list = List;
         State = new StartState(step, Draft.Learning, Draft.ExplainIn, list,
             StartContent.Tapped(Draft, list).Select(word => word.Term).ToArray(), _owner is not null,
-            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem);
+            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem, _owner?.Id, _followsChoice);
         Changed?.Invoke();
     }
 

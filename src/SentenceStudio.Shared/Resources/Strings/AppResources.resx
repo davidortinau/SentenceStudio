@@ -8428,9 +8428,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Import_RetrySignIn" xml:space="preserve">
     <value>Please sign in before retrying an import.</value>
   </data>
-  <data name="Onboarding_StarterContentFailed" xml:space="preserve">
-    <value>Your starter content couldn't be made. You can set it up later.</value>
-  </data>
   <data name="NativeNotice_View" xml:space="preserve">
     <value>View</value>
   </data>
@@ -10170,5 +10167,8 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Intro_GotIt" xml:space="preserve">
     <value>Got it</value>
+  </data>
+  <data name="Register_HaveAccount" xml:space="preserve">
+    <value>Already have an account?</value>
   </data>
 </root>

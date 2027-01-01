@@ -175,7 +175,7 @@
         }
 
         var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
-        var isOnboardingPath = uri.AbsolutePath.StartsWith("/onboarding", StringComparison.OrdinalIgnoreCase);
+        var isOnboardingPath = PostLoginRouteApplication.IsStart(uri.AbsolutePath);
         isOnboarding = isOnboardingPath;
         sidebarCollapsed = Preferences.Get("SidebarCollapsed", false);
 
@@ -436,7 +436,7 @@
         var newUri = NavigationManager.ToAbsoluteUri(e.Location);
         var path = newUri.AbsolutePath;
 
-        isOnboarding = path.StartsWith("/onboarding", StringComparison.OrdinalIgnoreCase);
+        isOnboarding = PostLoginRouteApplication.IsStart(path);
 
         try
         {

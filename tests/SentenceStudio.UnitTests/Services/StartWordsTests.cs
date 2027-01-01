@@ -90,3 +90,45 @@ public sealed class StartWordsTests
             StartDraft.FromStored(stored).Should().BeNull();
     }
 }
+
+public sealed class StartMountainTests
+{
+    private static readonly StartWordList List = StartWords.For("Korean", "English", showUnreviewed: true)!;
+
+    [Fact]
+    public void A_tapped_word_falls_into_the_next_place_and_nothing_else_moves()
+    {
+        var mountain = new StartMountain();
+        mountain.Show(List, ["물", "왜"], 300, 200).Should().OnlyContain(dot => !dot.Falls, "they were tapped before this visit");
+        var tapped = new List<string> { "물", "왜" };
+        var before = mountain.Show(List, tapped, 300, 200);
+        foreach (var word in List.Words.Select(word => word.Term).Except(tapped).ToArray())
+        {
+            tapped.Add(word);
+            var after = mountain.Show(List, tapped, 300, 200);
+            after[^1].Should().Match<StartDot>(dot => dot.Term == word && dot.Falls);
+            after.Take(2).Should().OnlyContain(dot => !dot.Falls);
+            after.SkipLast(1).Select(dot => dot.Point).Should().Equal(before.Select(dot => dot.Point));
+            mountain.Show(List, tapped, 300, 200).Should().Equal(after, "drawing it again changes nothing");
+            before = after;
+        }
+        before.Select(dot => dot.Point).Should().OnlyHaveUniqueItems().And.HaveCount(41);
+
+        // One taken back leaves a gap, which the next word fills.
+        var gap = before[5].Point;
+        tapped.RemoveAt(5);
+        mountain.Show(List, tapped, 300, 200).Select(dot => dot.Point).Should().Equal(before.Where(dot => dot.Point != gap).Select(dot => dot.Point));
+        tapped.Add(before[5].Term);
+        mountain.Show(List, tapped, 300, 200)[^1].Point.Should().Be(gap);
+    }
+
+    [Fact]
+    public void The_first_screens_mountain_is_the_same_every_time_and_stays_in_its_room()
+    {
+        var picture = StartPicture.For(600, 300, 14);
+        picture.Select(layer => layer.Tone).Distinct().Should().HaveCount(4);
+        picture.SelectMany(layer => layer.Circles.Chunk(3)).Should().OnlyContain(dot => dot[0] >= dot[2] && dot[0] <= 600 - dot[2] && dot[1] >= dot[2] && dot[1] <= 300 - dot[2]);
+        picture.Should().BeEquivalentTo(StartPicture.For(600, 300, 14));
+        StartPicture.For(3, 300, 14).Should().BeEmpty();
+    }
+}

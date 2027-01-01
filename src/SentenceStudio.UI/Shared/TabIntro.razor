@@ -1,0 +1,65 @@
+@using SentenceStudio.Services.Starting
+@inject IServiceProvider Services
+@inject BlazorLocalizationService Localize
+@inject ILogger<TabIntro> Logger
+
+@* A tab's introduction (docs/moeum.md, "Milestone 7"): one card in the page's flow, for new accounts, until "Got it". *@
+@if (_isOpen)
+{
+    var card = TabIntroductions.Card(Tab, key => Localize[key], Words);
+    <section class="tab-intro @Class" aria-labelledby="intro-@Name" data-testid="intro-@Name">
+        <h2 id="intro-@Name" class="ss-title2">@card.Title</h2>
+        <p>@card.Body</p>
+        <button type="button" class="btn tab-intro-button" @onclick="GotItAsync" data-testid="intro-@Name-got-it">@card.Button</button>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IntroducedTab Tab { get; set; }
+
+    /// <summary>The Library's mountain by source; the card waits for it there. Other tabs leave it out.</summary>
+    [Parameter] public Mountain? Words { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+
+    // Without them the page goes without its card.
+    private SentenceStudio.Data.Stores.IUserProfileAppStore? Profiles => Services.GetService<SentenceStudio.Data.Stores.IUserProfileAppStore>();
+
+    private bool _isOpen;
+    private string? _owner;
+
+    private string Name => Tab.ToString().ToLowerInvariant();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var user = Authentication is null ? null : (await Authentication).User;
+            if (user?.Identity?.IsAuthenticated == false || Profiles is not { } profiles)
+                return;
+            _owner = user?.FindFirst(SentenceStudio.Contracts.AuthClaimTypes.UserProfileId)?.Value 
+                ?? Services.GetService<SentenceStudio.Abstractions.IPreferencesService>()?.Get("active_profile_id", string.Empty);
+            _isOpen = (await TabIntroductions.OpenAsync(profiles, _owner)).Contains(Tab);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The introduction of {Tab} could not be read; the page goes without it.", Tab);
+        }
+    }
+
+    private async Task GotItAsync()
+    {
+        _isOpen = false;
+        try
+        {
+            if (!await TabIntroductions.GotItAsync(Profiles!, _owner, Tab))
+                Logger.LogWarning("The introduction of {Tab} could not be put away; it comes back.", Tab);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The introduction of {Tab} could not be put away; it comes back.", Tab);
+        }
+    }
+}

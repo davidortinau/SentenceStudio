@@ -242,7 +242,7 @@ public class NativeForceLoadAuditTests
     /// may force a document load on a host that might be native.
     /// </summary>
     [Theory]
-    [InlineData("src/SentenceStudio.UI/Pages/Onboarding.razor")]
+    [InlineData("src/SentenceStudio.UI/Pages/StartPage.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Index.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Auth.razor")]
     public void Completion_flows_do_not_force_a_document_load(string relativePath)
@@ -312,7 +312,7 @@ public class NativeForceLoadAuditTests
     [Theory]
     [InlineData("src/SentenceStudio.UI/Pages/LoginPage.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/RegisterPage.razor")]
-    [InlineData("src/SentenceStudio.UI/Pages/Onboarding.razor")]
+    [InlineData("src/SentenceStudio.UI/Pages/StartPage.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Index.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Auth.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]

@@ -406,6 +406,20 @@ public sealed class StartTests : IDisposable
     }
 
     [Fact]
+    public async Task An_address_that_was_refused_leaves_the_words_to_the_next_one_tried_and_an_accepted_one_does_not()
+    {
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물");
+        await start.RegisteringAsync("taken@example.test");
+        await start.NotRegisteredAsync();
+        Assert.Null(_host.Draft!.For);
+        await start.RegisteringAsync(EmailA);
+        var mine = _host.Draft!.For;
+        await start.RegisteringAsync(EmailB);
+        Assert.Equal(mine, _host.Draft!.For);
+    }
+
+    [Fact]
     public async Task The_address_confirmed_later_gets_its_words_without_a_question()
     {
         var start = await _host.OpenSignedOutAsync();

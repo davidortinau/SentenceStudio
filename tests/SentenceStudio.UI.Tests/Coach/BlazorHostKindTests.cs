@@ -131,7 +131,7 @@ public class LoginNavigationSourceContractTests
     [Theory]
     [InlineData("src/SentenceStudio.UI/Pages/LoginPage.razor")]
     [InlineData("src/SentenceStudio.UI/Layout/NavMenu.razor")]
-    [InlineData("src/SentenceStudio.UI/Pages/Onboarding.razor")]
+    [InlineData("src/SentenceStudio.UI/Pages/StartPage.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]
     [InlineData("src/SentenceStudio.UI/Pages/Feedback.razor")]
     public void HostDetection_IsNotReimplementedInline(string relativePath)

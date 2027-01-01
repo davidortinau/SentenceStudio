@@ -118,4 +118,16 @@ public class PostLoginRouteApplicationTests
         // PostLoginRouter returns this literal; if it ever changes, both sides must move together.
         PostLoginRouteApplication.OnboardingPath.Should().Be("/onboarding");
     }
+
+    [Theory]
+    [InlineData("/start")]
+    [InlineData("/onboarding")]
+    public void Somebody_at_the_start_is_not_sent_to_it_again(string at) =>
+        PostLoginRouteApplication.ShouldNavigate(PostLoginRouteApplication.OnboardingPath, at).Should().BeFalse();
+
+    [Theory]
+    [InlineData("/", "/start")]
+    [InlineData("/vocabulary", "/auth/login")]
+    public void The_front_door_is_the_start_and_any_other_page_asks_for_the_sign_in(string asked, string shown) =>
+        PostLoginRouteApplication.ForSignedOut(asked).Should().Be(shown);
 }

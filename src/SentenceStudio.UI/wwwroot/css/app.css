@@ -6092,6 +6092,204 @@ button.practice-option:not([aria-disabled]):hover {
 }
 
 /* ============================================
+   THE START and the tabs' introductions (StartPage.razor, TabIntro.razor)
+   ============================================ */
+.start {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    min-height: calc(100% + 2rem);
+    margin: -1rem;
+    --start-size: calc(17px * var(--ss-font-scale, 1));
+    font-size: var(--start-size);
+    line-height: 1.4;
+}
+
+.start-side, .start-main { padding: clamp(1.25rem, 4vw, 3rem); display: flex; flex-direction: column; min-width: 0; }
+
+/* Beside the words it stays while they scroll. */
+.start-side { position: sticky; top: -1rem; align-self: start; height: 100%; max-height: calc(100dvh - 2rem); }
+
+.start-side-welcome {
+    align-self: stretch;
+    position: static;
+    max-height: none;
+    background: var(--bs-primary);
+    color: var(--ss-on-primary, #fff);
+    padding-bottom: 0;
+    overflow: hidden;
+}
+
+.start-brand { font-weight: 700; font-size: calc(22px * var(--ss-font-scale, 1)); margin-bottom: 1.5rem; }
+
+.start .start-headline, .start .start-title {
+    color: inherit;
+    font-size: calc(clamp(34px, 5.2vw, 72px) * var(--ss-font-scale, 1));
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+    overflow-wrap: break-word;
+}
+
+.start .start-title { color: var(--bs-body-color); font-size: calc(clamp(30px, 3.6vw, 48px) * var(--ss-font-scale, 1)); line-height: 1.08; }
+.start .start-title:focus { outline: none; }
+.start, .tab-intro { word-break: keep-all; overflow-wrap: break-word; }
+
+.start-tagline, .start-body { font-size: calc(19px * var(--ss-font-scale, 1)); margin-bottom: 1.5rem; }
+.start-body, .start-note, .start-group, .start-choice label { color: var(--bs-secondary-color); }
+
+.start-picture { display: block; width: calc(100% + 2 * clamp(1.25rem, 4vw, 3rem)); margin: auto calc(-1 * clamp(1.25rem, 4vw, 3rem)) 0; max-height: 46vh; flex: 0 1 auto; }
+.start-picture path { --start-tone: var(--ss-on-primary, #fff); }
+.start-picture .start-dot { fill: var(--start-tone); }
+.start-picture .start-ring { fill: none; stroke: var(--start-tone); }
+.start-picture .start-tone-deep { --start-tone: color-mix(in srgb, var(--ss-on-primary, #fff) 55%, var(--bs-primary)); }
+.start-picture .start-tone-warm { --start-tone: #FFD23F; }
+.start-picture .start-tone-light { --start-tone: #FFF3E8; }
+
+.start-main { position: relative; max-width: 720px; }
+.start-question { font-weight: 800; margin: 0 0 1.5rem; }
+.start-question:focus { outline: none; }
+
+.start-back {
+    align-self: flex-start;
+    width: 44px;
+    height: 44px;
+    margin: 0 0 0.75rem -0.5rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+    font-size: 20px;
+}
+
+.start-choice { border-bottom: 1px solid var(--bs-border-color); padding: 0.75rem 0; margin-bottom: 0.5rem; }
+.start-choice label { display: block; }
+.start-choice select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 2.25rem 0 0;
+    border: 0;
+    appearance: none;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m2 5 6 6 6-6'/%3E%3C/svg%3E") right 0.25rem center / 20px no-repeat;
+    color: var(--bs-body-color);
+    font-family: inherit;
+    font-size: calc(28px * var(--ss-font-scale, 1));
+    font-weight: 700;
+}
+.start-choice option { background: var(--bs-body-bg); color: var(--bs-body-color); font-size: 17px; font-weight: 400; }
+
+.start-actions { display: grid; gap: 0.5rem; margin-top: auto; padding-top: 1.5rem; }
+.start-actions-stay { position: sticky; bottom: -1rem; background: var(--bs-body-bg); padding: 1rem 0; }
+.btn.start-button { min-height: 56px; border-radius: 28px; font-size: var(--start-size); font-weight: 700; white-space: normal; }
+.btn.start-quiet { min-height: 44px; font-size: var(--start-size); font-weight: 600; color: var(--bs-body-color); white-space: normal; }
+.btn.start-sign-out { align-self: center; min-height: 44px; margin-top: 1rem; font-size: var(--start-size); color: var(--bs-secondary-color); }
+
+.start-group { font-size: var(--start-size); font-weight: 400; margin: 0 0 0.6rem; }
+.start-word-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
+.start-word {
+    position: relative;
+    min-height: 48px;
+    padding: 0.4rem 1.9rem;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 26px;
+    background: transparent;
+    color: var(--bs-body-color);
+    font-size: calc(19px * var(--ss-font-scale, 1));
+    font-weight: 700;
+}
+.start-word[aria-pressed="true"] { border-color: var(--start-source); background: var(--bs-tertiary-bg); }
+/* The ring is there when the word is tapped. Its room is kept, so no word moves another. */
+.start-word-ring { position: absolute; left: 0.7rem; top: calc(50% - 7px); width: 14px; height: 14px; border: 3.5px solid transparent; border-radius: 50%; }
+.start-word[aria-pressed="true"] .start-word-ring { border-color: var(--start-source); }
+
+.start-mountain { margin-top: auto; }
+.start-mountain-below { display: none; }
+.start-mountain svg { display: block; width: 100%; max-width: 420px; margin: 0 auto; overflow: visible; }
+.start-count { font-size: calc(22px * var(--ss-font-scale, 1)); font-weight: 700; margin: 1rem 0 0; }
+@keyframes start-fall { from { transform: translateY(-160px); opacity: 0; } 70% { opacity: 1; } to { transform: none; } }
+.start-falls { animation: start-fall 420ms cubic-bezier(0.4, 0, 0.7, 1) 1; }
+
+.start-wait { margin: auto; }
+.start-note { margin: 1rem 0 0; }
+.auth-page { min-height: 100dvh; overflow-y: auto; }
+.auth-embedded > div { max-width: none !important; padding: 0 !important; }
+.auth-embedded :is(.btn, .form-label, .form-control, p, small) { font-size: var(--start-size); }
+.auth-embedded .btn { min-height: 44px; }
+.auth-embedded .btn-link { margin-inline-start: 0.35rem; color: var(--ss-primary-ink); font-weight: 600; }
+.auth-embedded .btn-primary {
+    --bs-btn-bg: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-color: var(--ss-on-primary, #fff);
+    --bs-btn-hover-bg: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-hover-color: var(--ss-on-primary, #fff);
+    --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-color: var(--ss-on-primary, #fff);
+    --bs-btn-disabled-bg: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-disabled-color: var(--ss-on-primary, #fff);
+}
+.auth-embedded .card { background: transparent; box-shadow: none !important; }
+.auth-embedded .card-body { padding: 0 !important; }
+.auth-embedded .card-title { text-align: start !important; font-size: calc(24px * var(--ss-font-scale, 1)); }
+
+.start :is(button, select):focus-visible { outline: 3px solid var(--ss-primary-ink); outline-offset: 2px; }
+
+@media (max-width: 767.98px) {
+    .start { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .start-side { position: static; height: auto; max-height: none; padding-bottom: 0.5rem; }
+    .start-side-welcome { padding-bottom: 0; }
+    .start-brand { margin-bottom: 1rem; }
+    .start .start-headline { font-size: calc(clamp(34px, 11vw, 52px) * var(--ss-font-scale, 1)); }
+    .start-picture { max-height: 24vh; }
+    .start-main { padding-top: 1rem; max-width: none; }
+    .start-mountain svg { max-width: 200px; margin: 0; }
+    .start-mountain { display: flex; align-items: end; gap: 1rem; }
+    .start-words .start-mountain-beside { display: none; }
+    .start-mountain-below svg { width: 130px; margin: 0; }
+    .start-mountain-below { margin: 0; }
+    .start-count { margin: 0; white-space: nowrap; }
+    .start-side:not(.start-side-welcome) { padding-top: 4.25rem; }
+    .start-back { position: absolute; top: 0.9rem; left: 0.9rem; margin: 0; z-index: 1; }
+    .start { position: relative; }
+    .start-main { position: static; }
+}
+
+/* A window this low (a phone on its side, a page at twice its size) has no room for buttons that stay. */
+@media (max-height: 560px) {
+    .start-actions-stay { position: static; }
+    .start-side:not(.start-side-welcome) { position: static; max-height: none; height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .start-falls { animation: none; }
+}
+
+.tab-intro {
+    background: var(--bs-primary);
+    color: var(--ss-on-primary, #fff);
+    border-radius: 1.25rem;
+    padding: 1.25rem 1.4rem;
+    margin-bottom: 1rem;
+    font-size: calc(17px * var(--ss-font-scale, 1));
+    line-height: 1.4;
+}
+.tab-intro h2 { color: inherit; font-weight: 800; margin: 0 0 0.4rem; }
+.tab-intro p { margin: 0 0 0.9rem; }
+.btn.tab-intro-button {
+    min-height: 44px;
+    padding: 0.4rem 1.4rem;
+    border: 2px solid currentColor;
+    border-radius: 24px;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+}
+.btn.tab-intro-button:hover { background: var(--ss-on-primary, #fff); color: var(--bs-primary); }
+.btn.tab-intro-button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.tab-intro-sam { margin: 1rem 1rem 0; }
+
+/* ============================================
    THEME: Moeum, its fonts and what Bootstrap colours itself
    ============================================ */
 @font-face {

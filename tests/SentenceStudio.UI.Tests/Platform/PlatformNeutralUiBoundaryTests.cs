@@ -52,7 +52,7 @@ public class PlatformNeutralUiBoundaryTests
 
     [Theory]
     [InlineData("Layout/NavMenu.razor", "nativeAuth.LogOutAsync()")]
-    [InlineData("Pages/Onboarding.razor", "nativeAuth.LogOutAsync()")]
+    [InlineData("Pages/StartPage.razor", "nativeAuth.LogOutAsync()")]
     [InlineData("Pages/LoginPage.razor", "nativeAuth.NotifySignedIn()")]
     public void OptionalNativeAuthUsesNeutralNotificationContract(string uiPath, string call)
     {

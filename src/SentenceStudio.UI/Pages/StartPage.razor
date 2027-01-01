@@ -1,0 +1,307 @@
+@page "/start"
+@page "/onboarding"
+@attribute [AllowAnonymous]
+@using System.Security.Claims
+@using SentenceStudio.Contracts.Profiles
+@using SentenceStudio.Services.Starting
+@inject StartPresenter Start
+@inject BlazorLocalizationService Localize
+@inject AuthenticationStateProvider AuthStateProvider
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore Profiles
+@inject IAppState AppState
+@inject IAuthService Auth
+@inject ProgressCacheService Cache
+@inject DisplayCultureApplier Culture
+@inject NavigationManager Navigation
+@inject ILogger<StartPage> Logger
+@implements IDisposable
+
+@* The start (docs/moeum.md, "Milestone 7"): the two languages, the words already met, an account, then Study. Open to
+   everybody, and no way from here into the app without an account. *@
+
+<div class="start start-@State.Step.ToString().ToLowerInvariant()" data-testid="start" data-step="@State.Step.ToString().ToLowerInvariant()">
+    <section class="start-side @(IsWelcome ? "start-side-welcome" : null)">
+        @if (IsWelcome)
+        {
+            var welcome = StartText.Welcome(Text);
+            <p class="start-brand">SentenceStudio</p>
+            <p class="ss-display start-headline">@welcome.Headline</p>
+            <p class="start-tagline">@welcome.Tagline</p>
+            <svg class="start-picture" viewBox="0 0 @PictureWidth @PictureHeight" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                @foreach (var layer in Picture)
+                {
+                    <path class="start-tone-@layer.Tone.ToString().ToLowerInvariant() @(layer.IsRing ? "start-ring" : "start-dot")"
+                          stroke-width="@Number(layer.Line)" d="@layer.SvgPath()" />
+                }
+            </svg>
+        }
+        else
+        {
+            <h1 class="ss-display start-title" data-testid="start-title">@Screen.Title</h1>
+            @if (Screen.Body is { } body)
+            {
+                <p class="start-body">@body</p>
+            }
+            @if (State.Words is { } words && (State.Step is StartStep.Words or StartStep.Account or StartStep.Question) && (State.Tapped.Count > 0 || State.Step == StartStep.Words))
+            {
+                @MountainOf(words, "start-mountain-beside")
+            }
+        }
+    </section>
+
+    <section class="start-main">
+        @if (State.CanGoBack)
+        {
+            <button type="button" class="start-back" @onclick="() => Start.BackAsync()" aria-label="@Localize["Onboarding_Back"]" data-testid="start-back">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+        }
+        @switch (State.Step)
+        {
+            case StartStep.Open:
+                var names = StartText.Languages(Text);
+                <h1 class="ss-title1 start-question" data-testid="start-title">@Screen.Title</h1>
+                <div class="start-choice">
+                    <label for="start-learning">@names.Learning</label>
+                    <select id="start-learning" data-testid="start-learning" value="@State.Learning" @onchange="e => Start.ChooseLearningAsync(e.Value as string ?? State.Learning)">
+                        @foreach (var language in LearnerProfileOptions.TargetLanguages)
+                        {
+                            <option value="@language" selected="@(language == State.Learning)">@Localize.LanguageName(language)</option>
+                        }
+                    </select>
+                </div>
+                <div class="start-choice">
+                    <label for="start-explain">@names.ExplainIn</label>
+                    <select id="start-explain" data-testid="start-explain" value="@State.ExplainIn" @onchange="e => Start.ChooseExplainInAsync(e.Value as string ?? State.ExplainIn)">
+                        @foreach (var language in LearnerProfileOptions.Languages)
+                        {
+                            <option value="@language" selected="@(language == State.ExplainIn)">@Localize.LanguageName(language)</option>
+                        }
+                    </select>
+                </div>
+                <div class="start-actions">
+                    <button type="button" class="btn btn-ss-primary start-button" @onclick="() => Start.StartAsync()" data-testid="start-begin">@Screen.Main</button>
+                    @if (Screen.Second is { } signIn)
+                    {
+                        <button type="button" class="btn start-quiet" @onclick="ShowAccountAsync" data-testid="start-account">@signIn</button>
+                    }
+                </div>
+                break;
+
+            case StartStep.Words when State.Words is { } list:
+                <div class="start-words">
+                    @foreach (var group in list.Groups)
+                    {
+                        <div role="group" aria-labelledby="start-group-@group.Source">
+                            <h2 class="start-group" id="start-group-@group.Source">@Localize[group.TitleKey]</h2>
+                            <div class="start-word-row">
+                                @foreach (var word in group.Words)
+                                {
+                                    <button type="button" @key="word.Term" class="start-word" style="--start-source: var(--ss-source-@word.Source);"
+                                            aria-pressed="@(State.IsTapped(word.Term) ? "true" : "false")" aria-label="@StartText.Spoken(word, Text)" title="@word.Meaning"
+                                            data-testid="start-word" @onclick="() => Start.ToggleAsync(word.Term)">
+                                        <span class="start-word-ring" aria-hidden="true"></span><span lang="ko">@word.Term</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="start-actions start-actions-stay">
+                    @* On a phone it stays in sight here, above the button. *@
+                    @MountainOf(list, "start-mountain-below")
+                    <button type="button" class="btn btn-ss-primary start-button" @onclick="() => Start.FinishWordsAsync()" data-testid="start-enough">@Screen.Main</button>
+                    <button type="button" class="btn start-quiet" @onclick="() => Start.SkipWordsAsync()" data-testid="start-skip">@Screen.Second</button>
+                </div>
+                break;
+
+            case StartStep.Account:
+                <div class="start-account" data-testid="start-account-form">
+                    @if (_signsIn)
+                    {
+                        <LoginPage Embedded="true" ReturnUrl="@Path" OtherForm="() => _signsIn = false" />
+                    }
+                    else
+                    {
+                        <RegisterPage Embedded="true" ReturnUrl="@Path" Registering="email => Start.RegisteringAsync(email)" NotRegistered="() => Start.NotRegisteredAsync()" OtherForm="() => _signsIn = true" />
+                    }
+                    @if (Screen.Note is { } note)
+                    {
+                        <p class="start-note">@note</p>
+                    }
+                </div>
+                break;
+
+            case StartStep.Question:
+                <div class="start-actions">
+                    <button type="button" class="btn btn-ss-primary start-button" @onclick="() => Start.AnswerAsync(true)" data-testid="start-add">@Screen.Main</button>
+                    <button type="button" class="btn start-quiet" @onclick="() => Start.AnswerAsync(false)" data-testid="start-do-not-add">@Screen.Second</button>
+                </div>
+                break;
+
+            case StartStep.Checking or StartStep.Saving or StartStep.Done or StartStep.Loading:
+                @if (State.Problem == StartProblem.None)
+                {
+                    <div class="start-wait"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div></div>
+                }
+                else
+                {
+                    <div class="start-actions" role="alert" data-testid="start-problem">
+                        <button type="button" class="btn btn-ss-primary start-button" @onclick="() => Start.RetryAsync()" data-testid="start-retry">@Screen.Main</button>
+                        @if (Screen.Second is { } goOn)
+                        {
+                            <button type="button" class="btn start-quiet" @onclick="() => Start.ContinueWithoutWordsAsync()" data-testid="start-continue">@goOn</button>
+                        }
+                    </div>
+                }
+                break;
+        }
+        @if (State.SignedIn && State.Step is not (StartStep.Saving or StartStep.Done or StartStep.Loading) || State.Problem != StartProblem.None)
+        {
+            <button type="button" class="btn start-sign-out" @onclick="SignOutAsync" data-testid="start-sign-out">
+                <i class="bi bi-box-arrow-left me-1" aria-hidden="true"></i>@Localize["Nav_Logout"]
+            </button>
+        }
+    </section>
+</div>
+
+@code {
+    private RenderFragment MountainOf(StartWordList words, string place) => __builder =>
+    {
+        var dots = _mountain.Show(words, State.Tapped, MountainWidth, MountainHeight);
+        var ring = _mountain.Ring(dark: false);
+        <div class="start-mountain @place">
+            <svg viewBox="0 0 @MountainWidth @MountainHeight" aria-hidden="true" data-testid="@place">
+                @foreach (var dot in dots)
+                {
+                    <circle @key="dot.Term" class="@(dot.Falls ? "start-falls" : null)" cx="@Number(dot.Point.X)" cy="@Number(dot.Point.Y)" r="@Number(ring.Radius)"
+                            stroke="var(--ss-source-@dot.Source)" stroke-width="@Number(ring.Line)" fill="none" />
+                }
+            </svg>
+            <p class="start-count" role="status" data-testid="@(place)-count">@StartText.Count(State.Tapped.Count, Text)</p>
+        </div>
+    };
+
+    private const string Path = "/start";
+    private const int PictureWidth = 620, PictureHeight = 320, MountainWidth = 320, MountainHeight = 190;
+
+    private static readonly IReadOnlyList<StartPicture.Layer> Picture = StartPicture.For(PictureWidth, PictureHeight, 13);
+
+    private readonly StartMountain _mountain = new();
+    private bool _signsIn;
+    private bool _left;
+
+    private StartState State => Start.State;
+
+    private StartScreenText Screen => StartText.Screen(State, Text);
+
+    private bool IsWelcome => State.Step is StartStep.Loading or StartStep.Open;
+
+    private string Text(string key) => Localize[key];
+
+    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        Start.Changed += OnChanged;
+        Localize.CultureChanged += OnCultureChanged;
+        AuthStateProvider.AuthenticationStateChanged += OnSignedInOrOut;
+    }
+
+    // Not before: while prerendering there is no browser to read the draft from.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await BeginAsync(await AuthStateProvider.GetAuthenticationStateAsync());
+    }
+
+    private async Task BeginAsync(AuthenticationState authentication)
+    {
+        var user = authentication.User;
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            await Start.LoadAsync();
+            return;
+        }
+        var owner = user.FindFirst(SentenceStudio.Contracts.AuthClaimTypes.UserProfileId)?.Value;
+        if (string.IsNullOrWhiteSpace(owner))
+            owner = Preferences.Get("active_profile_id", string.Empty);
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            Logger.LogWarning("The start has a signed-in person without a profile; they sign in again.");
+            await SignOutAsync();
+            return;
+        }
+        await Start.EnterAsync(owner, user.FindFirst(ClaimTypes.Email)?.Value ?? user.Identity.Name ?? Auth.UserName);
+    }
+
+    private void OnSignedInOrOut(Task<AuthenticationState> change) =>
+        InvokeAsync(async () => await BeginAsync(await change)).Observe(ex => Logger.LogError(ex, "The start could not go on after a sign-in."));
+
+    private void OnChanged()
+    {
+        if (State.Step is StartStep.Open or StartStep.Words)
+            _signsIn = false;
+        // The draft's words are saved with titles in the language shown, so it follows the choice before they are.
+        if (State.FollowsChoice && State.Step is not (StartStep.Loading or StartStep.Done))
+        {
+            var culture = StartDefaults.InterfaceCulture(State.ExplainIn, Localize.Culture.Name);
+            if (Localize.Culture.TwoLetterISOLanguageName != culture)
+                Localize.SetCulture(new System.Globalization.CultureInfo(culture));
+        }
+        InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            if (State.Step == StartStep.Done)
+                await ShowStudyAsync();
+        }).Observe(ex => Logger.LogError(ex, "The start could not show its next step."));
+    }
+
+    private void OnCultureChanged() => InvokeAsync(StateHasChanged).Observe(ex => Logger.LogError(ex, "The start was not drawn again."));
+
+    private async Task ShowStudyAsync()
+    {
+        if (_left || State.Owner is not { } owner)
+            return;
+        _left = true;
+        Cache.InvalidateAll();
+        Preferences.Set("is_onboarded", true);
+        Preferences.Set("app_is_authenticated", true);
+        Preferences.Set("active_profile_id", owner);
+        // To someone new everything is: What's New is for those who knew the version before.
+        if (State.FollowsChoice)
+            Preferences.Set("last_seen_version", typeof(MainLayout).Assembly.GetName().Version?.ToString(2) ?? "1.0");
+        AppState.CurrentUserProfile = await Profiles.GetByIdAsync(owner);
+        var settings = await Profiles.GetLanguageSettingsAsync(owner);
+        // On the web this is a page load that keeps the language in a cookie.
+        if (!Culture.Apply(settings?.InterfaceCulture ?? LearnerProfileOptions.DefaultInterfaceCulture, "/"))
+            Navigation.NavigateTo("/", forceLoad: BlazorHostKind.ShouldForceLoadForCompletionRoute(Navigation.BaseUri));
+    }
+
+    // Who asks for it on the first screen mostly has an account. Who came by the words is new.
+    private Task ShowAccountAsync()
+    {
+        _signsIn = true;
+        return Start.ShowAccountAsync();
+    }
+
+    private async Task SignOutAsync()
+    {
+        Cache.InvalidateAll();
+        AppState.CurrentUserProfile = null;
+        if (AuthStateProvider is IClientAuthStateNotifier nativeAuth)
+            await nativeAuth.LogOutAsync();
+        Preferences.Set("app_is_authenticated", false);
+        Preferences.Remove("active_profile_id");
+        var isWeb = BlazorHostKind.IsWebHost(Navigation.BaseUri);
+        Navigation.NavigateTo(isWeb ? "/account-action/SignOut" : "/auth/login", forceLoad: isWeb);
+    }
+
+    public void Dispose()
+    {
+        Start.Changed -= OnChanged;
+        Localize.CultureChanged -= OnCultureChanged;
+        AuthStateProvider.AuthenticationStateChanged -= OnSignedInOrOut;
+    }
+}

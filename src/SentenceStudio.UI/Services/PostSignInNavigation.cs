@@ -148,6 +148,17 @@ public static class PostLoginRouteApplication
     public const string OnboardingPath = "/onboarding";
 
     /// <summary>
+    /// Where a page sends somebody who is not signed in. The front door is for people who may have no account yet; any other
+    /// address was asked for by someone who has one.
+    /// </summary>
+    public static string ForSignedOut(string path) => path is "" or "/" ? "/start" : PostSignInNavigation.LoginPath;
+
+    /// <summary>Whether a path is the start's, which has no navigation around it and is never routed away from.</summary>
+    public static bool IsStart(string path) =>
+        path.StartsWith(OnboardingPath, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path.TrimEnd('/'), "/start", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// True when <paramref name="routePath"/> should be navigated to from
     /// <paramref name="currentAbsolutePath"/>.
     /// </summary>
@@ -171,7 +182,8 @@ public static class PostLoginRouteApplication
 
         if (string.Equals(routePath, OnboardingPath, StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            // Already at the start, whichever of its two addresses it has.
+            return currentAbsolutePath is null || !IsStart(currentAbsolutePath);
         }
 
         return PostSignInNavigation.ShouldRouteToReturnUrl(currentAbsolutePath);

@@ -420,8 +420,8 @@ Three years, two resources for each word, half of them practiced (device and sha
 
 ## Milestone 7: shared
 
-The start and the tab introductions, without a screen. All of it is in `src/SentenceStudio.Shared/Services/Starting/`; the old
-onboarding works as before until the screens replace it. No schema change. **The server is deployed before an app that has it**,
+The start and the tab introductions. All of it is in `src/SentenceStudio.Shared/Services/Starting/`. The web and MAUI have their page (below);
+the native apps keep the old onboarding until their screens replace it. No schema change. **The server is deployed before an app that has it**,
 as for every resource with a source.
 
 ### How a client uses the start
@@ -433,11 +433,15 @@ as for every resource with a source.
    every sign-in, before Study is shown. Native heads pass `NativeAuthPresenter.AccountConfirmed`; the web passes the owner of the cookie.
 3. Call what was tapped: `ChooseLearningAsync`, `ChooseExplainInAsync`, `StartAsync`, `ShowAccountAsync`, `ToggleAsync`, `FinishWordsAsync`,
    `SkipWordsAsync`, `BackAsync`, `AnswerAsync`, `RetryAsync`, `ContinueWithoutWordsAsync`. One that does not belong to the step does nothing.
-4. At `Account` use the register and sign-in there are. Call `RegisteringAsync(email)` before registering; the name to register with is
+4. At `Account` use the register and sign-in there are. Call `RegisteringAsync(email)` before registering and `NotRegisteredAsync()` when the
+   server refuses; the name to register with is
    `StartDefaults.NameFor(null, email)`. "Check your email" leaves the step as it is.
 5. At `Done` show Study. Native heads call `NativeAuthPresenter.CompleteStartAsync()` first.
-6. The small mountain beside the words is `StartWords.Mountain(state.Words, state.Tapped)`, drawn as every other.
-   Until there is an account the app's texts are in `StartDefaults.InterfaceCulture(state.ExplainIn, deviceLanguage)`.
+6. The small mountain beside the words is a `StartMountain`, one for each visit of the screen: `Show(list, tapped, width, height)` gives each dot's
+   place and source, and whether it falls in when it first appears. A word takes the next place, and no other dot moves. `StartPicture.For`
+   is the mountain of the first screen.
+   While `state.FollowsChoice` the app's texts are in `StartDefaults.InterfaceCulture(state.ExplainIn, deviceLanguage)`: set it in `Changed`, which
+   comes before the titles are saved.
 
 | Step | What ends it | Closed here, it opens |
 | --- | --- | --- |
@@ -522,6 +526,25 @@ so one word gives the same plan, and so do the 20 starter words. The pictures ha
 
 ### Not as in the plan
 
-- No page for the web and MAUI yet. Their stores, draft and registration are there.
 - The phone's extra screen "Where have you met Korean?" is not a step: the words are grouped by place anyway.
 - Emailed codes, Apple and Google belong to milestone 8.
+
+## Milestone 7: the web and MAUI
+
+`src/SentenceStudio.UI/Pages/StartPage.razor`, at `/start` and at `/onboarding`, where the router sends a new account. It replaces the old web
+onboarding. Name, minutes and level are not asked any more; Profile and Settings have them.
+
+- **Open to everybody.** Somebody who is not signed in gets `/start` from the front door (`/`) and the sign-in from any other address
+  (`PostLoginRouteApplication.ForSignedOut`). The page has no navigation and no Sam around it.
+- **Account.** `LoginPage` and `RegisterPage` themselves, with `Embedded` and the start as their return address, so there is one sign-in and one
+  registration. The start's asks for no name. "Create one" on `/auth/login` leads to the start; `/auth/register` stays.
+- **The page load of a sign-in** comes back to `/start`, which reads the draft from the browser and goes on. While prerendering it shows its first
+  half without the questions.
+- **After it** the learner's language is set (a cookie on the web) and What's New is not shown to somebody new.
+- **The database away:** the start gives up after 20 seconds and offers Retry, where the server's own retries go on for minutes.
+- **A phone** has the small mountain above "That's enough", in sight while the words scroll.
+- With Reduce Motion no dot falls.
+
+The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on Study under Self study, on Settings at the top, in Sam's panel above the
+conversation. **The Library** has its page on another branch: put `<TabIntro Tab="IntroducedTab.Library" Words="mountain" />` above the three views
+of "Your mountain", with the mountain by source, once it is read.

@@ -14782,15 +14782,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Your starter content couldn&apos;t be made. You can set it up later..
-        /// </summary>
-        internal static string Onboarding_StarterContentFailed {
-            get {
-                return ResourceManager.GetString("Onboarding_StarterContentFailed", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to How long do you want to study each day?.
         /// </summary>
         internal static string Onboarding_StudyDuration {
@@ -16344,6 +16335,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Register_GoToSignIn {
             get {
                 return ResourceManager.GetString("Register_GoToSignIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Already have an account?.
+        /// </summary>
+        internal static string Register_HaveAccount {
+            get {
+                return ResourceManager.GetString("Register_HaveAccount", resourceCulture);
             }
         }
 
