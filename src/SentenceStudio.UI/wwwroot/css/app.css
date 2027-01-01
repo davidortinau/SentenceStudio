@@ -6248,8 +6248,6 @@ button.practice-option:not([aria-disabled]):hover {
 }
 
 .daily-review-again-ask { color: var(--ss-primary-text, var(--bs-primary)); }
-/* Vapor's light page is dark, and its primary text is made for a light one. */
-[data-ss-theme="vapor"][data-bs-theme="light"] .daily-review-again-ask { color: var(--bs-link-color); }
 .daily-review-again-place:not([aria-disabled]):hover .daily-review-again-ask { text-decoration: underline; }
 
 /* On a narrow page only the buttons stay in view; what is over them scrolls. */
