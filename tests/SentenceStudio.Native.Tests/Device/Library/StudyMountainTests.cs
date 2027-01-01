@@ -120,6 +120,9 @@ public sealed class StudyMountainTests : IDisposable
         await _study.FollowAsync(A, plan with { });
         var after = _study.In(300, 120)!;
         Assert.Equal(["w1"], after.Filling);
+        // The sync after the session reads them again while they fill in.
+        await _study.FollowAsync(A, plan with { });
+        Assert.Same(after, _study.In(300, 120));
         Assert.Equal(0, after.At(0).Known);
         _study.KeepFilled(after);
         Assert.Empty(_study.In(300, 120)!.Filling);

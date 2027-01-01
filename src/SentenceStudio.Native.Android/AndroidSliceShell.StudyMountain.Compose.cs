@@ -25,6 +25,12 @@ internal sealed partial class AndroidSliceShell
     private readonly Dictionary<string, (double Width, double Height)> _studySizes = [];
     private StudyMountain? _studyMountain;
 
+    /// <summary>
+    /// How far which words have filled in. Kept here and not in the composition, which starts again when a notice over the
+    /// header goes or a sync brings a new mountain of the same words.
+    /// </summary>
+    private (string Words, TimeSpan Elapsed) _studyFill = (string.Empty, TimeSpan.Zero);
+
     /// <summary>Moves when a measured part of Study has another size; only the mountain's place reads it.</summary>
     private readonly MutableState<int> _studyMeasured = new(0);
 
@@ -46,6 +52,7 @@ internal sealed partial class AndroidSliceShell
 
     private void ResetStudyMountain()
     {
+        _studyFill = (string.Empty, TimeSpan.Zero);
         _studyMountain?.Dispose();
         _studyMountain = null;
     }
@@ -200,30 +207,33 @@ internal sealed partial class AndroidSliceShell
             new Composed(composer =>
             {
                 var pace = new MountainFillPace(filling.Count);
-                var key = AndroidEffectKey.Of(today);
+                var words = string.Join(',', filling);
+                var key = AndroidEffectKey.Of(words);
+                if (_studyFill.Words != words)
+                    _studyFill = (words, TimeSpan.Zero);
                 var frames = composer.Remember(() => new MutableState<int>(0), key);
-                var elapsed = composer.Remember(() => new TimeSpan[1], key);
                 composer.Effect(key, async cancellationToken =>
                 {
                     TimeSpan? last = null;
-                    while (moves && elapsed[0] < pace.Duration)
+                    while (moves && _studyFill.Elapsed < pace.Duration)
                     {
                         var now = await AndroidFrames.NextAsync(cancellationToken);
                         // It waits for the learner to look: in another app, under Sam, or further down on the page.
                         var isSeen = _inForeground && !IsSamPresented && _dashboardScroll.Value <= (seenTo + 24) * WindowDensity;
                         if (isSeen && last is { } before && now > before)
-                            elapsed[0] += now - before;
+                            _studyFill.Elapsed += now - before;
                         last = isSeen ? now : null;
                         frames.Value++;
                     }
                     study.KeepFilled(today);
+                    _studyFill = (string.Empty, TimeSpan.Zero);
                 });
                 return new Box
                 {
                     Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope =>
                     {
                         _ = frames.Value;
-                        var at = elapsed[0];
+                        var at = _studyFill.Elapsed;
                         _studyPicture.DrawFilling(scope, filling, word => pace.Size(word, at), pace.Begun(at), palette);
                     }),
                 };
