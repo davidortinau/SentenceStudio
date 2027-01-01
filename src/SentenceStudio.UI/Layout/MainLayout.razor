@@ -334,10 +334,10 @@
             var currentVersion = typeof(MainLayout).Assembly.GetName().Version?.ToString(2) ?? "1.0";
             var lastSeenVersion = Preferences.Get("last_seen_version", "");
 
-            if (lastSeenVersion != currentVersion)
+            if (lastSeenVersion != currentVersion && !isOnboarding)
             {
                 var releaseNote = await ReleaseNotesService.GetNotesForVersionAsync(currentVersion);
-                if (releaseNote != null)
+                if (releaseNote != null && !isOnboarding)
                 {
                     whatsNewVersion = releaseNote.Version;
                     whatsNewContent = ConvertMarkdownToHtml(releaseNote.MarkdownContent);
@@ -444,6 +444,8 @@
         var path = newUri.AbsolutePath;
 
         isOnboarding = PostLoginRouteApplication.IsStart(path);
+        // Nobody reads news over the start; whoever is new by then has none to read.
+        showWhatsNew &= !isOnboarding;
 
         try
         {
