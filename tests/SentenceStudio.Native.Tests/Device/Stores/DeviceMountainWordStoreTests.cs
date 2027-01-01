@@ -125,6 +125,24 @@ public sealed class DeviceMountainWordStoreTests : IDisposable
             """, default, ("@id", id), ("@progress", progress), ("@mode", mode), ("@context", context), ("@at", at)), default);
     }
 
+    private async Task ReviewAsync(string id, string owner, string word, DateOnly day, bool? right)
+    {
+        var key = SentenceStudio.Services.DailyReview.DailyReviewRules.DayKey(day);
+        await _fixture.EfQueryAsync(async db =>
+        {
+            db.DailyReviewAnswers.Add(new DailyReviewAnswer { Id = id, UserProfileId = owner, VocabularyWordId = word, SessionDay = key, Kind = "visit",
+                Step = "Recall", WasCorrect = right, AnsweredAt = _fixture.Now });
+            await db.SaveChangesAsync();
+            return new List<int>();
+        });
+        await (await _fixture.Databases.ForOwnerAsync(A, default)).WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO "DailyReviewAnswer" ("Id", "UserProfileId", "VocabularyWordId", "SessionDay", "Kind", "Step", "Prompt", "ExpectedAnswer",
+                "WasCorrect", "ResponseTimeMs", "AnsweredAt")
+            VALUES (@id, @owner, @word, @day, 'visit', 'Recall', '', '', @right, 0, @at)
+            """, default, ("@id", id), ("@owner", owner), ("@word", word), ("@day", key), ("@right", right), ("@at", _fixture.Now)), default);
+    }
+
     [Fact]
     public async Task Todays_words_are_the_sets_with_what_was_so_as_the_day_began()
     {
@@ -138,6 +156,12 @@ public sealed class DeviceMountainWordStoreTests : IDisposable
         await AnswerAsync("earlier", "p1", start.AddDays(-20));
         await AnswerAsync("before", "p1", start.AddMinutes(-1));
         await AnswerAsync("lookup", "p1", start.AddSeconds(-1), "Passive", "Exposure");
+        await AnswerAsync("now", "p1", practiced);
+        // Daily Review keeps its own answers: w2's is one, a recording is none, and the other rows are another day's or learner's.
+        await ReviewAsync("review", A, "w2", date.UserLocalDate, right: false);
+        await ReviewAsync("said", A, "w10", date.UserLocalDate, right: null);
+        await ReviewAsync("old", A, "w11", date.UserLocalDate.AddDays(-1), right: true);
+        await ReviewAsync("theirs", B, "w10", date.UserLocalDate, right: true);
         await AddAsync(A, "today", "w2", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(1));
         await AddAsync(A, "yesterday", "w1", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(-1));
         await AddAsync(B, "theirs", "bw1", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(1));
@@ -151,9 +175,12 @@ public sealed class DeviceMountainWordStoreTests : IDisposable
             Assert.Equal(start, named.StartUtc);
             Assert.Equal(start.AddMinutes(-1), named.PracticedBefore["w1"]);
             Assert.Equal([("w2", start.AddSeconds(1))], named.BecameKnown);
+            Assert.Equal(["w1", "w2"], named.PracticedToday.Order());
 
             // r2 is a podcast of this learner's, b1 a list of the other's, rs a smart list.
-            Assert.Equal(["w1", "w10", "w11"], (await store.GetTodaysWordsAsync(A, new([], ["r2", "b1"]), date)).Words.Select(word => word.Id).Order());
+            var listed = await store.GetTodaysWordsAsync(A, new([], ["r2", "b1"]), date);
+            Assert.Equal(["w1", "w10", "w11"], listed.Words.Select(word => word.Id).Order());
+            Assert.Equal(["w1"], listed.PracticedToday);
             Assert.Equal(["w1", "w6", "w7"], (await store.GetTodaysWordsAsync(A, new([], ["rs"]), date)).Words.Select(word => word.Id).Order());
             Assert.Same(TodaysWords.None, await store.GetTodaysWordsAsync(A, TodaysSet.None, date));
             Assert.Empty((await store.GetTodaysWordsAsync(string.Empty, new(["w1"], []), date)).Words);

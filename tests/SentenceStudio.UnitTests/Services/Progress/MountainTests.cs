@@ -157,7 +157,27 @@ public sealed class MountainTests
 
         layers[0].Should().Match<MountainLayer>(layer => layer.IsKnown && !layer.IsRing && layer.Opacity == 1);
         layers[1].IsRing.Should().Be(rings);
-        layers[1].Opacity.Should().Be(rings ? 1 : 0.4);
+        layers[1].Opacity.Should().Be(rings ? 1 : 0.55);
+    }
+
+    [Theory]
+    [InlineData(3, true), InlineData(3, false), InlineData(6, true), InlineData(6, false)]
+    public void KnownAndMet_AreToldApart_LitAndDimmed_AndNotKnownLit_IsAtFullStrength(double spacing, bool dark)
+    {
+        var mountain = Mountain.BySource([Word("a", "drama", known: true), Word("b", "drama"), Word("c", "app", known: true), Word("d", "app")]);
+        var layout = new MountainLayout(spacing, [new(10, 10), new(20, 10), new(30, 10), new(40, 10)]);
+        MountainLayer Of(MountainLight light, string source, bool known) => MountainDrawing.For(mountain, layout, dark, light).Layers
+            .Single(layer => layer.Source == source && layer.IsKnown == known);
+
+        foreach (var source in new[] { "drama", "app" })
+        {
+            var (known, met) = (Of(MountainLight.Of("drama"), source, true), Of(MountainLight.Of("drama"), source, false));
+            (met.IsRing || known.Opacity >= met.Opacity * 1.8).Should().BeTrue();
+        }
+        Of(MountainLight.Of("drama"), "drama", false).Opacity.Should().BeGreaterThanOrEqualTo(2 * Of(MountainLight.Of("drama"), "app", true).Opacity);
+
+        Of(MountainLight.NotKnown, "app", false).Should().Match<MountainLayer>(layer => layer.Opacity == 1 && layer.IsLit && layer.IsRing == spacing > 4);
+        Of(MountainLight.NotKnown, "app", true).Should().Match<MountainLayer>(layer => layer.Opacity == 0.2 && !layer.IsLit && !layer.IsRing);
     }
 
     // ---- A few named words
@@ -262,8 +282,8 @@ public sealed class MountainTests
             var mountain = Mountain.BySource([Word("a", "drama", known: true), Word("b", "drama")]);
             var drawing = MountainDrawing.For(mountain, new(10, [new(10.5, 20), new(20.5, 20)]), dark: true);
 
-            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0");
-            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0");
+            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0z");
+            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0z");
             drawing.CanvasLayers(source => "#" + source, "#page").Should().Be("1|#drama||1|0\n1|#drama||1|1.764");
             MemoryMarshal.Cast<byte, float>(drawing.CanvasCircles()).ToArray().Should().Equal(10.5f, 20f, 4.2f, 20.5f, 20f, 3.318f);
         }

@@ -98,8 +98,6 @@ and in MAUI, where Bootstrap Icons has none. Settings was a toothed gear on all 
 
 - The plan's contrast test is not there. The numbers are above.
 - The titles in the navigation bar of iOS are the system's size and take Instrument Sans.
-- On iPad the strip behind the tab bar in Library and Settings is the system's black or white, in every theme.
-  It shows more on Moeum's brown. It needs a modifier the SwiftUI package does not have.
 - On Android a member the Compose package calls by name needs a keep rule, or only Release fails: the fonts
   needed one for `FontStyle` (`proguard-compose-jni.cfg`).
 - Android's Guided card keeps its two icons in the text's colour, as in every theme.
@@ -142,13 +140,17 @@ not a smart list.
   Duo and two on a phone, as in the pictures, and one where two would cut a word. In very large text the
   cards and the activities are under each other on a wide window too (`StudyBoardSideBySide` with the text size).
 - A plan step's mark is a ring with its number, filled from the bottom as the step goes on and solid when it is done.
-- The counts are read again on coming back to Study, without reloading the plan.
+- The counts are read again on coming back to Study, without reloading the plan. A read that fails keeps the last ones.
 
 ### The Library
 
 - **Add Word** is first in Quick add. It opens the form Vocabulary's plus opens, over the page that is open or
   over none, and Add, Cancel and Back return there. It has its own browser, so a search, a place in a list or an
-  unsaved draft under it is kept. A short message says the word was added.
+  unsaved draft under it is kept. A short message says the word was added. Opening another page beside it closes an
+  empty form; with something typed the form asks to add or discard first (`NewWordForm.TryLeave`).
+- A word added while a resource is open under the form shows in that resource's words, and an unsaved edit of the
+  resource stays (`NativeResourcePresenter.RefreshVocabularyAsync`). A new learner's first word loads Study again, which
+  then has a plan.
 - Quick add's tiles stand on the page, without a card around them.
 - The counts are read again after every action on a resource, a word, a skill, a pair or an import, after a word
   is added, and when the language studied changes.
@@ -173,9 +175,13 @@ not a smart list.
 | Columns of the tiles on Study, and when the board stacks | `NativeAdaptiveLayout.StudyTileColumns`, `StudyBoardSideBySide` (Android already follows both) |
 | Columns and lines of Quick add | `NativeAdaptiveLayout.QuickAddColumns`, `QuickAddLabelsWrap` |
 | When a list row stacks | `NativeAdaptiveLayout.RowsStack` |
-| The new word's form without a list | `VocabularyBrowser.OpenForNewWordAsync(owner)`, with a browser of its own |
+| Add Word: open, save, leave, and what each save added | `NewWordForm<TBrowser>` (Android), around a browser of its own |
 | The counts on coming back to Study | `NativeDashboardPresenter.RefreshVocabularyAsync` |
 
+- Two words added quickly after each other each get their message and refresh: `NewWordForm.SaveAsync` returns what that
+  save added, whatever the form shows by then.
+- Sam's "due now" number is the words that can be offered (`GetDueVocabCountAsync`, `VocabularyCountFacts.Due`), not the
+  Review count, which has words in no resource too.
 - Texts: `Study_Met`, `Study_Known`, `Study_Accuracy`, `Study_SummarySpoken`, `Study_SummarySpokenOne`,
   `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
@@ -289,8 +295,9 @@ What the mountain in the Library is made of, without a screen. All of it is in
 
 ### How it looks
 
-A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%. What is not lit is at a fifth of
-that (20% and 8%), so known and met stay at least twice apart. In the lens they are always rings and dots.
+A met word is a ring while the spacing is 4.5 or more, and under that a dot at 40%, in dark mode 55%, where a fainter one loses its
+colour. What is not lit is at 20% when known and at 8% (dark 10%) when a met dot, so known and met stay apart both ways. With "Not known" lit
+those words are at full strength, as rings or as dots, and the known ones dimmed. In the lens they are always rings and dots.
 
 **A few named words** (`MountainLight.These`, today's words) cannot be found among thousands. Up to 60 of them, while the spacing is under 9,
 are drawn a second time over the others, with a radius of 6: a ring or a dot by their state, at full strength, in their source's colour,
@@ -331,6 +338,75 @@ word and half of them practiced:
 
 The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
 mountain from one set of paths for each source (change the opacity, not the path) when that is felt.
+
+## Milestone 4: iOS
+
+The mountain in the Library, by source and by practice, for iPhone, iPad and Duo. Over time is not there yet, and the
+switch has two parts until it is.
+
+### The place
+
+- **A wide window** shows the mountain beside the Library's list when nothing else is open, so "Choose a place" and "Choose
+  an item" are gone. "Your mountain" is the first row and is marked while the mountain shows. Any other place takes its room.
+- **A phone** has a card over the list, with a small mountain and both counts. It opens a page; Back returns to the list.
+- **Folding and turning:** what the learner was using stays. With the mountain in use (a pick, a light, the switch) the
+  narrow window shows its page; otherwise the list. Opened again, it is beside the list. The picked word and the light stay.
+- **Open word** is over the mountain and Back returns to it. **See the list** opens Vocabulary with the filter
+  (`source:reading`, `source:unsorted`, `status:notknown`, new) and the language studied.
+- **A quiz from the mountain** runs on the Study tab and comes back to the mountain, by Finish and by Back.
+- Another language studied drops the picked word and the light and reads again. Another learning mode counts again.
+
+### The page
+
+- The mountain's height comes from the window alone: 0.8 of its width on a phone, 0.88 on a wide window but never so tall
+  that what is under it starts below the window. What opens under it therefore never moves a dot.
+- The number, "words met" and the known count stand in the corner beside the peak; over 1.2 times text they go above.
+- Under it is one of: the source buttons with the hint and legend, By practice's text and buttons, or the picked word's
+  card. A lit source says its counts and "See the list"; not sorted also has "Sort them". The lit button is filled with the
+  text's colour, so the source's dot keeps its own.
+- **The gesture:** a tap picks. A finger that moves at once scrolls the page. One that rests 0.18 seconds on the mountain picks,
+  the lens follows it, and the page stands still until it lifts. In SwiftUI a drag on a view inside a scroll view stops every
+  scroll that starts there, so the gesture is the page's (`Gesture(holdSeconds, ...)` and `ScrollDisabled`, new in the package).
+- **A screen reader** finds one adjustable element that says the summary, and the picked word as its value; up and down are the next
+  and the previous word. The source buttons say the whole name, both counts and whether they are lit.
+- The dots and what follows a finger are two canvases; the dots are drawn again only for other words, size, light, theme or
+  light and dark.
+- Words are read off the main thread: on opening, after a sync, after a session and after a change in the Library. The last
+  picture stays meanwhile.
+
+### Sorting
+
+"Sort them" opens a sheet: each resource behind the words not sorted, the largest first, with the six sources to choose from.
+A choice takes effect at once and the row leaves. Under them is how many words are in no resource (or only in My Words or a
+smart list), with "Put them in a resource" and "See the list". It puts all of them in one resource; for single words there is
+the list.
+
+### What Android and the web need
+
+| Need | Use |
+| --- | --- |
+| Everything the page keeps and does | `MountainBrowser` (`SentenceStudio.Native/Features/WordMountain`), for Android as it is; the web has the same steps to follow |
+| Behind the words not sorted | `MountainUnsorted.From(words)` |
+| The link of many words at once on a device | `INativeResourceStore.AttachVocabularyAsync` |
+| Every text | `MountainText`; new are `Met`, `Known`, `Legend`, `Hint`, `PracticeExplained`, `NotKnownCount`, `Sort...`, `WithoutResource`, `PutDone` |
+| The list of the words not known | `status:notknown` (`SearchQueryParser.StatusNotKnown`). The web's Vocabulary page does not read it yet |
+
+- IDs: `native.library.row.mountain`; `native.mountain.page`, `.view`, `.picture`, `.source.<kind>`, `.list`, `.sort`, `.bring-back`,
+  `.not-known`, `.word` with `.previous`, `.next`, `.close`, `.practice`, `.open`; `native.mountain.sort.sheet`,
+  `.sort.resource.<id>.source.<kind>`, `.sort.without.put.<resource>`, `.sort.without.list`, `.sort.done`.
+- Keep the gesture rule: scrolling has to start on the mountain too.
+
+### Measured
+
+A Debug build on an iPhone simulator with 4,512 words, a three-second drag across the mountain, six times: 60 frames a second
+(middle 16.7 ms, 95 of 100 within 16.7 to 28.7 ms), 4 to 11 of about 210 frames over 20 ms, the slowest 38 ms. The app's own work
+for a move is 0.6 ms in the middle. Not measured on a phone.
+
+### Known
+
+- On iPad, after an activity was started from Study and left, the first of Library and Settings to be opened has no room for the
+  tab bar: its top is under it, until the app starts again. It is the split view of a tab whose bar was hidden meanwhile, so
+  the list and Settings have it as much as the mountain. A return to the mountain from its own quiz is not affected.
 
 ## Milestone 4: Android
 
@@ -406,8 +482,7 @@ Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest
 3. Ask for the room: `StudyMountainUnderCards` where the cards stand in a column beside the activities,
    `StudyMountainBesideHeader` where they are stacked. Null is no mountain.
 4. `TodaysMountain.For(words, width, height, filled)`, null with no words or no room. Draw
-   `MountainDrawing.For(mountain.At(n), mountain.Layout, dark)` while it fills in, with n from 0 to `Filling.Count`, then
-   `mountain.Mountain`. Under it `MountainText.Part(mountain)` when it is not null. Its name is `MountainText.SpokenToday`.
+   `MountainDrawing.For(mountain.Mountain, mountain.Layout, dark)`, and what comes in as under "Practiced today". Under it `MountainText.Part(mountain)` when it is not null. Its name is `MountainText.SpokenToday`.
 5. A tap opens the Library with `mountain.Light`.
 
 ### What it shows
@@ -421,6 +496,31 @@ Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest
 - **Order:** by source, then word ID. A word that becomes known fills in where it stands.
 - **Daily Review changes no word's score**, so its words never fill in by being reviewed. They do when a quiz or the learner
   makes them known.
+
+### Practiced today (added after the plan, at the owner's wish)
+
+A perfect plan quiz often makes no word known on that day, so the mountain looked as before it. A word practiced today has a mark.
+
+- **Practiced today** is at least one answer on the learner's own day, right or wrong (`TodaysWords.PracticedToday`): from the quiz, Cloze,
+  Matching, Word Association, Minimal Pairs and a quiz sentence, which all record their answers the same way and are in the read that says what was so as the
+  day began, and from **Daily Review**, which keeps answers of its own (one more short read). A lookup, a recording and a sentence nobody graded are no answer.
+- **The look:** a met word has a small dot in its ring, a third of it wide (0.36 of its radius). The rings of today's mountain are thinner than in the Library for
+  it. Under a spacing of about 7 the dot would close the ring: the mark is then the ring at full strength, and the met words without it are at half.
+  A known word stays as it is, practiced or not.
+- **Coming in:** `Marking` has the marks this device has not shown yet, in the order of practice. They come in like `Filling`, one after another at the same pace, and
+  before it. With Reduce Motion all are there at once.
+- **Said:** "Today's words, 12 met, 8 practiced today, 1 known. Open your mountain." The eight include known ones. Without any it is left out.
+- **In the Library**, while today's words are lit, the raised words have the same mark and the line says "12 words met, 8 practiced today, 3 known.".
+  Where more than 60 are lit and all are dots there is no mark, since it would look like known. By source, by practice, Over time and the lens have none.
+
+What a client does:
+
+1. Draw `drawing.Marks` like the other layers, after `Layers` and before `Raised`. `CanvasCircles()` and `CanvasLayers(...)` have them.
+2. While it moves, draw `At(0, 0)` and over it `Steps(dark)`: for each its place, source, radius and line, grown by `MountainFillPace(steps.Count)`. Then `mountain.Mountain`.
+3. Keep `filled.With(mountain).ToStored()` when it is done, if either list had something. The stored text has a third part for the marks; an older one reads as having none.
+4. Open the Library with `mountain.Light`, or `MountainLight.These(ids, practicedIds)`.
+
+A client that does none of it shows no mark, except that its rings are thinner and, in a very small mountain, fainter.
 
 ### More words than fit
 
@@ -437,7 +537,7 @@ counts as never practiced.
 
 `Filling` has the words that became known today, by their stage changes, that this device has not shown yet. A change has
 the time of the answer or mark, also one synced later, so a word learned offline yesterday does not fill in today. After it has
-filled them in, keep `filled.With(mountain.Filling).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
+shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
 

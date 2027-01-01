@@ -10002,14 +10002,23 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>The quiz could not start. Try again.</value>
     <comment>The quiz from the mountain could not start</comment>
   </data>
-  <data name="VocabWordEdit_NotAddedYet" xml:space="preserve">
-    <value>This word is not added yet. Add it or discard it.</value>
-  </data>
   <data name="Mountain_TodaySpoken" xml:space="preserve">
     <value>Today's words, {0} met, {1} known. Open your mountain.</value>
   </data>
   <data name="Mountain_TodayPartSpoken" xml:space="preserve">
     <value>Today's words, {0} met, {1} known. Showing {2} of them. Open your mountain.</value>
+  </data>
+  <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {3} practiced today, {1} known. Open your mountain.</value>
+  </data>
+  <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {3} practiced today, {1} known. Showing {2} of them. Open your mountain.</value>
+  </data>
+  <data name="Mountain_CountsPracticed" xml:space="preserve">
+    <value>{0} words met, {2} practiced today, {1} known.</value>
+  </data>
+  <data name="Mountain_CountsPracticedOne" xml:space="preserve">
+    <value>{0} word met, {2} practiced today, {1} known.</value>
   </data>
   <data name="Mountain_TodayPart" xml:space="preserve">
     <value>{0} of {1}</value>
@@ -10079,6 +10088,9 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Mountain_QuietNothingNew" xml:space="preserve">
     <value>No new words.</value>
+  </data>
+  <data name="VocabWordEdit_NotAddedYet" xml:space="preserve">
+    <value>This word is not added yet. Add it or discard it.</value>
   </data>
   <data name="Mountain_TodaysWords" xml:space="preserve">
     <value>Today's words</value>

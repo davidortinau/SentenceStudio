@@ -78,6 +78,7 @@ public sealed class MountainWordsPostgresTests
             today.Words.Should().Equal(film.Word);
             today.StartUtc.Should().Be(Day.AddHours(-6));
             today.PracticedBefore.Should().Equal(new Dictionary<string, DateTime> { ["film-" + owners[0]] = Day.AddHours(-7) });
+            today.PracticedToday.Should().Equal("film-" + owners[0]);
             today.BecameKnown.Should().Contain(("film-" + owners[0], Day.AddHours(-5)));
         }
     }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Services;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
@@ -58,7 +59,13 @@ public sealed class DeviceMountainWordStore(
               AND lower(c."InputMode") <> 'passive' AND lower(coalesce(c."ContextType", '')) <> 'exposure'
             """,
             reader => (reader.GetString(0), reader.Time("LearnedAt")), cancellationToken,
-            ("@owner", userProfileId), ("@early", start.AddDays(-1)), ("@late", start.AddDays(1))).ConfigureAwait(false);
+            ("@owner", userProfileId), ("@early", start.AddDays(-1)), ("@late", start.AddDays(2))).ConfigureAwait(false);
+        var reviewed = await connection.QueryAsync(
+            """
+            SELECT DISTINCT "VocabularyWordId" FROM "DailyReviewAnswer"
+            WHERE "UserProfileId" = @owner AND "SessionDay" = @day AND "WasCorrect" IS NOT NULL
+            """, reader => reader.GetString(0), cancellationToken,
+            ("@owner", userProfileId), ("@day", DailyReviewRules.DayKey(date.UserLocalDate))).ConfigureAwait(false);
         var known = await connection.QueryAsync(
             """
             SELECT "VocabularyWordId", "ChangedAt" FROM "VocabularyStageChange"
@@ -66,7 +73,7 @@ public sealed class DeviceMountainWordStore(
             """,
             reader => (reader.GetString(0), reader.Time("ChangedAt")), cancellationToken,
             ("@owner", userProfileId), ("@early", start.AddDays(-1))).ConfigureAwait(false);
-        return TodaysWords.From(words, answers, known, start);
+        return TodaysWords.From(words, answers, known, start, reviewed);
     }
 
     public async Task<MountainHistory> GetMountainHistoryAsync(string userProfileId, CancellationToken cancellationToken = default)

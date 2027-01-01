@@ -1,3 +1,4 @@
+using CoreFoundation;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Services.Progress;
@@ -186,6 +187,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         _ => _signIn,
     };
 
+    private bool _splitsAside, _splitsReturning;
+
     // Source ApplicationScene.InstallTabs: Study, Library and Settings in a tab bar, each with its
     // own navigation path, and Sam's slot (search role, trailing on iOS 26). A tap on Sam's slot
     // opens his panel over the current tab, which stays selected. The slot's alert gives the
@@ -196,6 +199,24 @@ internal sealed class AppRootComponent : Component, IDisposable
         var text = AppController.Text;
         _controller.ReconcileNotices();
         var state = _controller.SamState;
+        // A split view made before an activity hid the tab bar does not get the room under the bar back, on a wide window.
+        // So both are made again when an activity returns to their tab, after the bar. (After a return to Study the first
+        // tab opened still lacks it: see docs/moeum.md.)
+        if (_controller.IsRegularWidth && (_controller.IsQuizOpen || _controller.IsActivityOpen))
+            (_splitsAside, _splitsReturning) = (true, false);
+        else if (_splitsAside && !_splitsReturning && _controller.SelectedTab != AppController.StudyTab)
+        {
+            _splitsReturning = true;
+            DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, TimeSpan.FromMilliseconds(50)), () =>
+            {
+                if (!_splitsReturning)
+                    return;
+                (_splitsAside, _splitsReturning) = (false, false);
+                Render("splits");
+            });
+        }
+        var aside = _splitsAside;
+        static Element Aside(string tab) => new VStack($"native.tab.{tab}.aside");
         var tabs = new Tabs("native.shell")
         {
             Selection = _controller.SelectedTab,
@@ -211,11 +232,11 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
                 new Tab(AppController.LibraryTab)
                 {
-                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [LibrarySplit()]
+                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [aside ? Aside("library") : LibrarySplit()]
                 },
                 new Tab(AppController.SettingsTab)
                 {
-                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [SettingsSplit()]
+                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [aside ? Aside("settings") : SettingsSplit()]
                 },
                 // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(AppController.SamTab)
@@ -849,8 +870,10 @@ internal sealed class AppRootComponent : Component, IDisposable
                         Children =
                         [
                             .. wide ? [NavRow("native.library.row.mountain", "mountain.2", text("Mountain_Title"),
-                                // Without its count, which cuts the name in the narrowest list: Vocabulary's row has the same one.
-                                () => Select(LibraryPlace.Mountain, _controller.OpenMountain), selected: mountainBeside,
+                                // The count would cut the name in the narrowest list (Vocabulary's row has the same one); a stacked row has room.
+                                () => Select(LibraryPlace.Mountain, _controller.OpenMountain),
+                                _controller.LibraryRowsStack ? _controller.LibraryVocabularyCount?.ToString("N0", CultureInfo.CurrentCulture) : null,
+                                selected: mountainBeside,
                                 symbolSize: 15, symbolColor: mountainBeside ? AppColors.PrimaryText : AppColors.Text)] : Array.Empty<Element>(),
                             LibraryRow("native.library.row.resources", "book.closed", "Library_Resources",
                                 _controller.LibraryResourceCount, place == LibraryPlace.Resources,
