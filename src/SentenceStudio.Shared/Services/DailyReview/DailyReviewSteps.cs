@@ -122,6 +122,9 @@ internal static class DailyReviewSteps
     private static DailyReviewStep Sentence(DailyReviewWordInfo word, DailyReviewStage stage) =>
         Base(word, DailyReviewStepKind.Sentence, stage) with { Prompt = word.Target, PromptIsTarget = true };
 
+    public static DailyReviewStep Again(DailyReviewAgain word) =>
+        Sentence(new(word.WordId, word.Target, word.Meaning), DailyReviewStage.Mix) with { Places = word.Places, PlaceCount = word.Count };
+
     private static DailyReviewStep Say(DailyReviewMaterial material, DailyReviewWordInfo word)
     {
         var step = Base(word, DailyReviewStepKind.Say, DailyReviewStage.New) with { PromptIsTarget = true };

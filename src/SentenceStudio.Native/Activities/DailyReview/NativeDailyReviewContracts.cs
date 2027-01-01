@@ -47,6 +47,11 @@ public static class NativeDailyReviewAccess
     public const string KeepWord = "native.daily-review.pick.keep";
     public const string PlayBoth = "native.daily-review.play-both";
     public const string More = "native.daily-review.more";
+    public const string Again = "native.daily-review.again";
+    /// <summary>The places of "You again" are "native.daily-review.again.place.{index}".</summary>
+    public const string Place = "native.daily-review.again.place";
+    public const string Later = "native.daily-review.again.later";
+    public const string UseIt = "native.daily-review.again.use";
     public const string QuickCard = "native.study.quick-pass";
     public const string QuickStart = "native.study.quick-pass.start";
     public const string QuickNotToday = "native.study.quick-pass.not-today";
@@ -85,7 +90,9 @@ public sealed record NativeDailyReviewState(
     bool IsResuming = false,
     bool CanSwap = false,
     DailyReviewFinish? Finish = null,
-    string? Note = null)
+    string? Note = null,
+    bool ShowsPlaces = false,
+    int? TranslatingPlace = null)
 {
     /// <summary>The finish screen's lines about today are still being written; empty once there are none.</summary>
     public bool IsWritingNote => Finish is not null && Note is null;
@@ -98,5 +105,5 @@ public sealed record NativeDailyReviewState(
 
     /// <summary>A field is on screen and takes text: the first answer, or the right one typed once.</summary>
     public bool Types => Step?.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence
-        && (!IsAnswered || Answer.MustRetype);
+        && !ShowsPlaces && (!IsAnswered || Answer.MustRetype);
 }

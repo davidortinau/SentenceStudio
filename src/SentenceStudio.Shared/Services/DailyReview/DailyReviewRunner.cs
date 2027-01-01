@@ -1,6 +1,7 @@
 using SentenceStudio.Data.Stores;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Shared.Models;
+using SentenceStudio.Shared.Reading;
 
 namespace SentenceStudio.Services.DailyReview;
 
@@ -70,6 +71,10 @@ public interface IDailyReviewLanguageHelp
 
     /// <summary>The model's plain answer to <see cref="DailyReviewNotes.Prompt"/>; null when there is none.</summary>
     Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken);
+
+    /// <summary>The model's answer to <c>ReadingText.TranslationPrompt</c>, which Reading asks too; null when there is none.</summary>
+    Task<BulkTranslationResponse?> TranslateAsync(string owner, string prompt, CancellationToken cancellationToken) =>
+        Task.FromResult<BulkTranslationResponse?>(null);
 }
 
 /// <summary>
@@ -109,6 +114,7 @@ public sealed class DailyReviewRunner(
             _ => Day.Open(),
         };
         _kept = Session?.State;
+        FindAgain(cancellationToken);
         // A plan made after the session was finished gets its step marked done too.
         if (mode == DailyReviewMode.Session && Session is { State.Finished: true } finished)
             await SaveAsync(finished.Save(), cancellationToken).ConfigureAwait(false);
@@ -154,13 +160,76 @@ public sealed class DailyReviewRunner(
     {
         if (Session is not { } session)
             return false;
+        return await GoOnAsync(session, () => session.Next(UtcNow), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>"Later" on "You again": the word rests, and the session goes on.</summary>
+    public async Task<bool> LaterAsync(CancellationToken cancellationToken = default) => Session is { } session
+        && await GoOnAsync(session, () => session.Later(UtcNow), cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> GoOnAsync(DailyReviewSession session, Func<DailyReviewSave?> go, CancellationToken cancellationToken)
+    {
         DailyReviewSave? save;
         lock (session.Sync)
-            save = session.Next(UtcNow);
+            save = go();
         if (save is null)
             return false;
         await SaveAsync(save, cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>
+    /// Looks for the word of "You again" beside the session, which does not wait for it: the texts are read
+    /// through, and the word is needed only at the end. Without one the session is as it was.
+    /// </summary>
+    private void FindAgain(CancellationToken cancellationToken)
+    {
+        AgainSearch = Task.CompletedTask;
+        if (mode != DailyReviewMode.Session || Day is not { Material: { HasWork: true } material } || Session is not { State.Finished: false } session
+            || session.State.Steps.Any(step => step.Stage == DailyReviewStage.Mix))
+            return;
+        AgainSearch = Task.Run(async () =>
+        {
+            try
+            {
+                var again = await store.ReadAgainAsync(owner, material.Language, material.Day, cancellationToken).ConfigureAwait(false);
+                lock (session.Sync)
+                    session.Again = again;
+            }
+            catch (Exception ex)
+            {
+                AgainFailure = ex is OperationCanceledException ? null : ex;
+            }
+        }, CancellationToken.None);
+    }
+
+    /// <summary>The search for the word of "You again", for tests to wait for.</summary>
+    internal Task AgainSearch { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Why no word was looked through for "You again", for the client's log.</summary>
+    public Exception? AgainFailure { get; private set; }
+
+    /// <summary>
+    /// A place's sentence in the learner's own language, asked for as Reading asks for it. Changes nothing;
+    /// null when none can be had.
+    /// </summary>
+    public async Task<string?> TranslatePlaceAsync(DailyReviewStep step, int place, CancellationToken cancellationToken)
+    {
+        if (!step.IsAgain || place < 0 || place >= step.Places.Length)
+            return null;
+        var material = Day!.Material;
+        string[] sentences = [step.Places[place].Sentence];
+        try
+        {
+            var reply = await help.TranslateAsync(owner, ReadingText.TranslationPrompt(sentences, material.Language, material.NativeLanguage),
+                cancellationToken).ConfigureAwait(false);
+            return ReadingText.MatchTranslations([0], sentences, reply).GetValueOrDefault(0);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            GradeFailure = ex;
+            return null;
+        }
     }
 
     /// <summary>

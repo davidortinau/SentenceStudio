@@ -97,6 +97,8 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
                 return StartLayout(state, start, style);
             if (review.Finished)
                 return FinishLayout(state, style);
+            if (state.ShowsPlaces)
+                return AgainLayout(state, state.Step!, style);
             return _swapping ? ShownLayout(state, state.Step!, style) : state.Step!.Kind switch
             {
                 DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm or DailyReviewStepKind.Sentence => TypedLayout(state, state.Step, style),

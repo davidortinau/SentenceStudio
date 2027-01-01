@@ -88,7 +88,8 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
             .Where(row => ids.Contains(row.VocabularyWordId) && row.Status != ExampleSentenceStatus.Suggested && row.TargetSentence != "")
             .Select(row => new { row.VocabularyWordId, row.TargetSentence, row.NativeSentence, row.IsCore, row.Id }).ToListAsync(cancellationToken);
         var answers = await db.DailyReviewAnswers.AsNoTracking()
-            .Where(row => row.UserProfileId == owner && ids.Contains(row.VocabularyWordId) && row.SessionDay != key && row.Kind != "quick")
+            .Where(row => row.UserProfileId == owner && ids.Contains(row.VocabularyWordId) && row.SessionDay != key && row.Kind != "quick"
+                && row.Step != DailyReviewAgainRules.LaterStep)
             .Select(row => new { row.VocabularyWordId, row.SessionDay, row.Step, row.WasCorrect, row.ResponseTimeMs }).ToListAsync(cancellationToken);
         var loggedSteps = await db.DailyPlanCompletions.AsNoTracking()
             .Where(row => row.UserProfileId == owner && row.Language == language && row.ActivityType == ActivitySessionTypes.DailyReview && row.IsCompleted
@@ -142,6 +143,44 @@ public sealed class EfDailyReviewStore(IServiceScopeFactory scopes, ILogger<EfDa
         return [.. rows.Where(row => VocabularyKnownRule.StageOf(mode, row.Progress) == VocabularyStage.Known).Select(row => new DailyReviewWordFacts(
             row.Word.Id, row.Word.TargetLanguageTerm!, row.Word.NativeLanguageTerm ?? string.Empty,
             row.Word.PartOfSpeech is { } part ? VocabularyPartOfSpeechTokens.ToToken(part) : null, row.Word.Lemma, row.Word.LexicalUnitType, true))];
+    }
+
+    public async Task<DailyReviewAgain?> ReadAgainAsync(string owner, string language, DateOnly day, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            logger.LogWarning("\"You again\" was read without a learner: nothing was read.");
+            return null;
+        }
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var key = language.Trim().ToLowerInvariant();
+        var texts = db.LearningResources.AsNoTracking().Where(row => row.UserProfileId == owner && !row.IsSmartResource
+            && row.Transcript != null && row.Transcript != "" && row.Language != null && row.Language.Trim().ToLower() == key);
+        var links = (await db.ResourceVocabularyMappings.AsNoTracking()
+                .Join(texts, link => link.ResourceId, text => text.Id, (link, text) => new { link.VocabularyWordId, text.Id, text.Title, text.SourceKind, text.MediaType, text.CreatedAt })
+                .OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id).ToListAsync(cancellationToken))
+            .Where(row => WordSources.Counts(row.Id, isSmart: false))
+            .Select(row => new DailyReviewLink(row.VocabularyWordId, row.Id, row.Title, WordSources.OfResource(row.SourceKind, row.MediaType))).ToList();
+        if (links.GroupBy(link => link.WordId, StringComparer.Ordinal).All(word => word.Count() < 2))
+            return null;
+        var words = await db.VocabularyWords.AsNoTracking().OwnedBy(owner).InLanguage(language)
+            .Where(word => word.TargetLanguageTerm != null && word.TargetLanguageTerm != "").ToListAsync(cancellationToken);
+        var mode = await db.GetLearningModeAsync(owner, cancellationToken);
+        var leftOut = (await db.VocabularyProgresses.AsNoTracking().Where(row => row.UserId == owner).ToListAsync(cancellationToken))
+            .Where(row => VocabularyKnownRule.StageOf(mode, row) == VocabularyStage.Known).Select(row => row.VocabularyWordId).ToHashSet(StringComparer.Ordinal);
+        leftOut.UnionWith(await db.DailyReviewWords.AsNoTracking().Where(row => row.UserProfileId == owner && row.CompletedAt == null)
+            .Select(row => row.VocabularyWordId).ToListAsync(cancellationToken));
+        leftOut.UnionWith(await db.VocabularyLearningContexts.AsNoTracking()
+            .Where(row => row.VocabularyProgress.UserId == owner && row.WasCorrect
+                && (row.ContextType == "Application" || row.ContextType == "Sentence" && row.Activity == "VocabularyQuiz"))
+            .Select(row => row.VocabularyProgress.VocabularyWordId).Distinct().ToListAsync(cancellationToken));
+        leftOut.UnionWith((await db.DailyReviewAnswers.AsNoTracking()
+                .Where(row => row.UserProfileId == owner && (row.Step == nameof(DailyReviewStepKind.Sentence) || row.Step == DailyReviewAgainRules.LaterStep))
+                .Select(row => new { row.VocabularyWordId, row.SessionDay, row.Step, row.WasCorrect }).ToListAsync(cancellationToken))
+            .Where(row => DailyReviewAgainRules.LeavesOut(row.Step, row.WasCorrect, row.SessionDay, day)).Select(row => row.VocabularyWordId));
+        return await DailyReviewAgainRules.ChooseAsync(new() { Language = language, Day = day, Words = words, Links = links, LeftOut = leftOut },
+            async ids => await texts.Where(row => ids.Contains(row.Id)).ToDictionaryAsync(row => row.Id, row => row.Transcript!, cancellationToken));
     }
 
     public async Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)

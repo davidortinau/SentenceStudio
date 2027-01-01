@@ -55,6 +55,8 @@ public sealed class NativeDailyReviewPresenter(
     private MemoryStream? _capture;
     private byte[]? _recording;
     private string? _phraseWriting;
+    private int? _translating;
+    private Exception? _againFailure;
     private string? _shownStep;
     private NativeMessage? _notice;
     private NativeDailyReviewSound _sound;
@@ -222,6 +224,72 @@ public sealed class NativeDailyReviewPresenter(
 
     public Task<NativeDailyReviewState> NextAsync(CancellationToken cancellationToken = default) =>
         RunAsync(async runner => { if (!_grading && await runner.NextAsync(cancellationToken)) Saved(); }, cancellationToken);
+
+    /// <summary>"Later" on "You again".</summary>
+    public Task<NativeDailyReviewState> LaterAsync(CancellationToken cancellationToken = default) =>
+        RunAsync(async runner => { if (await runner.LaterAsync(cancellationToken)) Saved(); }, cancellationToken);
+
+    /// <summary>"Use it in a sentence": the places give way to the field, and the writing is timed from here.</summary>
+    public Task<NativeDailyReviewState> UseInSentenceAsync(CancellationToken cancellationToken = default) => ApplyAsync(session =>
+    {
+        if (!session.UseInSentence())
+            return false;
+        StopSound();
+        _onStep.Restart();
+        return true;
+    }, cancellationToken);
+
+    /// <summary>What a place's sentence means, when it is asked for. One at a time; the rest of the screen stays usable.</summary>
+    public async Task<NativeDailyReviewState> TranslatePlaceAsync(int place, CancellationToken cancellationToken = default)
+    {
+        DailyReviewStep step;
+        DailyReviewRunner runner;
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!CanAct || _translating is not null || _runner is not { Session: { ShowsPlaces: true, Current: { } current } } active
+                || place < 0 || place >= current.Places.Length || current.Places[place].Meaning is not null)
+                return State;
+            (step, runner, _translating, _notice) = (current, active, place, null);
+            PublishReview();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        string? meaning = null;
+        using (var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
+        {
+            limit.CancelAfter(HelpLimit);
+            try
+            {
+                meaning = await runner.TranslatePlaceAsync(step, place, limit.Token).WaitAsync(limit.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Left, or it took too long.
+            }
+        }
+        var proceed = await _exit.EnterAsync(_gate);
+        try
+        {
+            _translating = null;
+            if (!proceed || !CanAct)
+                return State;
+            if (meaning is null && runner.Session?.Current?.Id == step.Id)
+            {
+                logger.LogWarning(runner.GradeFailure, "A sentence of \"You again\" could not be translated.");
+                _notice = NativeMessage.Error("DailyReview_TranslateFailed");
+            }
+            else if (await runner.ApplyAsync(session => session.SetPlaceMeaning(step.Id, place, meaning), _lifetime.Token))
+                Saved();
+            return PublishReview();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     /// <summary>Another Conjugation round after one is finished.</summary>
     public Task<NativeDailyReviewState> MoreAsync(CancellationToken cancellationToken = default) =>
@@ -533,6 +601,8 @@ public sealed class NativeDailyReviewPresenter(
         }
         WritePhraseAhead(session);
         MakeFinish(session);
+        if (_runner!.AgainFailure is { } failure && !ReferenceEquals(failure, _againFailure))
+            logger.LogWarning(_againFailure = failure, "\"You again\" could not look through the learner's texts.");
         var phraseLoading = step is not null && step.Id == _phraseWriting;
         return Publish(new(NativePhase.Ready, Mode: _mode, Review: session.State, Step: step, Progress: session.Progress,
             Language: day.Material.Language, Minutes: day.EstimatedMinutes,
@@ -542,7 +612,8 @@ public sealed class NativeDailyReviewPresenter(
             Audible: phraseLoading ? null : AudibleText(step, session.Answer), Sound: _sound, IsRecording: _recordingOn,
             HasRecording: _recording is not null, SaveFailed: _runner!.HasUnsaved, Notice: _notice,
             Start: Text is { } words && (_resuming || !session.State.Started) ? words.Start(session, day.EstimatedMinutes, LanguageName(day.Material.Language), _resuming) : null,
-            IsResuming: _resuming, CanSwap: session.CanSwap && !_resuming, Finish: _finish, Note: _note));
+            IsResuming: _resuming, CanSwap: session.CanSwap && !_resuming, Finish: _finish, Note: _note,
+            ShowsPlaces: session.ShowsPlaces, TranslatingPlace: _translating));
     }
 
     /// <summary>What may be heard: the prompt in the language being learned, or the word once it is answered.</summary>

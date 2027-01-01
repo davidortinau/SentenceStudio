@@ -8572,6 +8572,27 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="DailyReview_AskSay" xml:space="preserve">
     <value>Listen, then say it aloud</value>
   </data>
+  <data name="DailyReview_Again" xml:space="preserve">
+    <value>You again</value>
+  </data>
+  <data name="DailyReview_AgainMet" xml:space="preserve">
+    <value>You’ve met it in {0} places. You haven’t used it yet.</value>
+  </data>
+  <data name="DailyReview_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="DailyReview_UseIt" xml:space="preserve">
+    <value>Use it in a sentence</value>
+  </data>
+  <data name="DailyReview_ShowTranslation" xml:space="preserve">
+    <value>Show translation</value>
+  </data>
+  <data name="DailyReview_Translating" xml:space="preserve">
+    <value>Translating…</value>
+  </data>
+  <data name="DailyReview_TranslateFailed" xml:space="preserve">
+    <value>That sentence could not be translated. Try again.</value>
+  </data>
   <data name="DailyReview_AskSentence" xml:space="preserve">
     <value>Write your own sentence with this word</value>
   </data>

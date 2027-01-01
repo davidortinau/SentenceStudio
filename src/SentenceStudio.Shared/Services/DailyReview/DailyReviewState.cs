@@ -84,6 +84,17 @@ public sealed record DailyReviewStep
 
     /// <summary>A step added because an earlier one was missed.</summary>
     public bool IsRepair { get; init; }
+
+    /// <summary>
+    /// "You again": where the word was met, shown before its sentence is asked for. An app that does not
+    /// know them reads a plain <see cref="DailyReviewStepKind.Sentence"/> step.
+    /// </summary>
+    public ImmutableArray<DailyReviewPlace> Places { get; init; } = [];
+    public int PlaceCount { get; init; }
+
+    /// <summary>Whether this is "You again". A session saved before there were places has none at all.</summary>
+    [JsonIgnore]
+    public bool IsAgain => !Places.IsDefaultOrEmpty;
 }
 
 public enum DailyReviewVerdict { None, Right, Wrong, NotJudged }
@@ -110,6 +121,9 @@ public sealed record DailyReviewAnswerState
     public bool Unrecognized { get; init; }
     public int ResponseTimeMs { get; init; }
     public DateTime? AnsweredAt { get; init; }
+
+    /// <summary>"Use it in a sentence" was chosen, so the places give way to the field.</summary>
+    public bool PlacesSeen { get; init; }
 }
 
 /// <summary>A word that can be the pick or be added, as the start and offer screens show it.</summary>

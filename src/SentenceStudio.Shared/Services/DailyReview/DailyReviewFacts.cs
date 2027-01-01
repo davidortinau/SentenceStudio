@@ -43,7 +43,7 @@ public sealed record DailyReviewFacts
     /// <summary>The words' answers of earlier days, as a store reads them, brought down to what a session needs.</summary>
     public static IReadOnlyDictionary<string, DailyReviewEarlier> EarlierOf(
         IEnumerable<(string WordId, string Day, string Step, bool? Right, int Ms)> answers) =>
-        answers.Select(row => (Row: row, Day: DailyReviewRules.ParseDay(row.Day))).Where(row => row.Day is not null)
+        answers.Where(row => row.Step != DailyReviewAgainRules.LaterStep).Select(row => (Row: row, Day: DailyReviewRules.ParseDay(row.Day))).Where(row => row.Day is not null)
             .GroupBy(row => row.Row.WordId, StringComparer.Ordinal).ToDictionary(word => word.Key, word =>
             {
                 var recalled = word.Where(row => row.Row is { Right: true, Step: nameof(DailyReviewStepKind.Recall), Ms: > 0 })

@@ -153,6 +153,66 @@ public sealed class DailyReviewStoreTests : IDisposable
         Assert.DoesNotContain(day.Material.Pool, word => word.WordId is "1german" or "1sentence");
     }
 
+    [Fact]
+    public async Task AWordMetInTwoTextsComesUpAgain_TheSameOnBoth_UntilItIsUsedOrPutOff()
+    {
+        foreach (var owner in new[] { A, B })
+        {
+            await SeedAsync(owner);
+            await _h.SeedAsync(owner, db =>
+            {
+                var mark = owner[..1];
+                void Text(string id, string text, string language, bool smart, params string[] words)
+                {
+                    db.LearningResources.Add(new LearningResource
+                    {
+                        Id = id, UserProfileId = owner, Title = id, Transcript = text, Language = language, IsSmartResource = smart, MediaType = "Video", CreatedAt = At(1, 0), UpdatedAt = At(1, 0),
+                    });
+                    foreach (var word in words)
+                        db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { Id = id + word, ResourceId = id, VocabularyWordId = mark + word });
+                }
+                Text(mark + "one", $"{mark}. 날씨가 좋아요.", "Korean", false, "weather", "known");
+                Text(mark + "two", "오늘 날씨는 추워요. 물을 마셔요.", "Korean", false, "weather", "known", "cup");
+                Text(mark + "three", "물이 좋아요. 컵이 커요.", "Korean", false, "known");
+                Text(mark + "smart", "컵을 주세요.", "Korean", true, "cup");
+                Text("mw:" + owner, "컵이 없어요.", "Korean", false, "cup");
+                return Task.CompletedTask;
+            });
+        }
+        var day = new DateOnly(2030, 3, 10);
+        async Task<DailyReviewAgain?> BothAsync(string owner, DateOnly on)
+        {
+            _scope.Owner = owner;
+            var device = await Device.ReadAgainAsync(owner, "Korean", on);
+            Assert.Equal(JsonSerializer.Serialize(await _h.EfDailyReviews(owner).ReadAgainAsync(owner, "Korean", on)), JsonSerializer.Serialize(device));
+            return device;
+        }
+
+        var again = await BothAsync(A, day);
+        Assert.Equal((A[..1] + "weather", 2), (again!.WordId, again.Count));
+        Assert.Equal(["오늘 날씨는 추워요.", "날씨가 좋아요."], again.Places.Select(place => place.Sentence).OrderByDescending(text => text.Length));
+        Assert.All(again.Places, place => Assert.Equal(WordSources.Drama, place.Source));
+        Assert.Equal(B[..1] + "weather", (await BothAsync(B, day))!.WordId);
+        _scope.Owner = A;
+        Assert.Null(await Device.ReadAgainAsync(B, "Korean", day));
+        Assert.Null(await Device.ReadAgainAsync(A, "German", day));
+
+        async Task AnswerAsync(string step, bool? right) => await _h.SeedAsync(A, db =>
+        {
+            db.DailyReviewAnswers.Add(new DailyReviewAnswer
+            {
+                Id = step + right, UserProfileId = A, VocabularyWordId = A[..1] + "weather", SessionDay = "2030-03-10", Kind = "mix", Step = step, WasCorrect = right, AnsweredAt = At(10, 18),
+            });
+            return Task.CompletedTask;
+        });
+        await AnswerAsync(DailyReviewAgainRules.LaterStep, null);
+        Assert.Null(await BothAsync(A, day.AddDays(1)));
+        Assert.NotNull(await BothAsync(A, day.AddDays(DailyReviewAgainRules.RestDays)));
+        await AnswerAsync(nameof(DailyReviewStepKind.Sentence), true);
+        Assert.Null(await BothAsync(A, day.AddDays(100)));
+        Assert.NotNull(await BothAsync(B, day.AddDays(100)));
+    }
+
     private Task KnownAsync(string word, DateTime at, bool known = true) => _h.SeedAsync(A, async db =>
     {
         await db.VocabularyProgresses.Where(row => row.VocabularyWordId == word).ExecuteUpdateAsync(set => set.SetProperty(

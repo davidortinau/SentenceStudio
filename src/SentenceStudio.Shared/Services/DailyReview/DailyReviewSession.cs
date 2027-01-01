@@ -39,6 +39,49 @@ public sealed class DailyReviewSession
     /// </summary>
     internal object Sync { get; } = new();
 
+    /// <summary>The word for "You again", once the client found one: it ends the mix.</summary>
+    public DailyReviewAgain? Again { get; set; }
+
+    /// <summary>The places of "You again" are on screen, and its sentence is not asked for yet.</summary>
+    public bool ShowsPlaces => Current is { IsAgain: true } && Answer is { Verdict: DailyReviewVerdict.None, PlacesSeen: false };
+
+    /// <summary>"Use it in a sentence".</summary>
+    public bool UseInSentence()
+    {
+        if (!ShowsPlaces)
+            return false;
+        State = State with { Answer = Answer with { PlacesSeen = true } };
+        return true;
+    }
+
+    /// <summary>
+    /// "Later": goes on without asking, and keeps an answer that says so, which rests the word
+    /// (<see cref="DailyReviewAgainRules.LeavesOut"/>).
+    /// </summary>
+    public DailyReviewSave? Later(DateTime nowUtc)
+    {
+        if (!ShowsPlaces || Current is not { } step)
+            return null;
+        var answer = AnswerRow(step, nowUtc);
+        if (answer is not null)
+            answer.Step = DailyReviewAgainRules.LaterStep;
+        State = State with { Index = State.Index + 1, Answer = new() };
+        State = State with { Finished = State.Index >= State.Steps.Length };
+        return new(State, answer);
+    }
+
+    /// <summary>Keeps a place's sentence in the learner's own language, once it was asked for.</summary>
+    public bool SetPlaceMeaning(string stepId, int place, string? meaning)
+    {
+        if (Current is not { IsAgain: true } step || step.Id != stepId || place < 0 || place >= step.Places.Length || string.IsNullOrWhiteSpace(meaning))
+            return false;
+        State = State with
+        {
+            Steps = State.Steps.SetItem(State.Index, step with { Places = step.Places.SetItem(place, step.Places[place] with { Meaning = meaning.Trim() }) }),
+        };
+        return true;
+    }
+
     /// <summary>The step on screen; null before the start and after the finish.</summary>
     public DailyReviewStep? Current =>
         State is { Started: true, Finished: false } && State.Index < State.Steps.Length ? State.Steps[State.Index] : null;
@@ -124,8 +167,11 @@ public sealed class DailyReviewSession
     /// <summary>Every returning word was missed last time, so only the missed parts are repeated.</summary>
     public bool OnlyRepeats => !_material.Returning.IsEmpty && _material.Returning.All(word => word.Row?.MissedStep is { Length: > 0 });
 
-    /// <summary>The words of the session with what the store knows of them, in the order they came up.</summary>
-    public ImmutableArray<DailyReviewWordInfo> Words => [.. State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
+    /// <summary>
+    /// The words of the session with what the store knows of them, in the order they came up. Not that of
+    /// "You again", which has no visits for the finish screen to tell of.
+    /// </summary>
+    public ImmutableArray<DailyReviewWordInfo> Words => [.. State.Steps.Where(step => !step.IsAgain).Select(step => step.WordId).Where(id => id.Length > 0)
         .Distinct(StringComparer.Ordinal).Select(id => _material.Returning.Concat(_material.Candidates).Concat(_material.TodaysMisses)
             .Concat(_material.Pool).FirstOrDefault(word => word.WordId == id)).OfType<DailyReviewWordInfo>()];
 
@@ -216,7 +262,7 @@ public sealed class DailyReviewSession
     public bool DontKnow(int responseTimeMs, DateTime nowUtc)
     {
         if (Current is not { } step || Answer.Verdict != DailyReviewVerdict.None
-            || step.Kind is DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Offer or DailyReviewStepKind.Say)
+            || step.Kind is DailyReviewStepKind.WhatChanged or DailyReviewStepKind.Offer or DailyReviewStepKind.Say || ShowsPlaces)
             return false;
         Judge(false, string.Empty, [], responseTimeMs, nowUtc);
         State = State with { Answer = Answer with { MustRetype = step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm } };
@@ -246,7 +292,7 @@ public sealed class DailyReviewSession
     public bool Sentence(string sentence, bool? usedRight, string? feedback, string? model, int responseTimeMs, DateTime nowUtc,
         bool unrecognized = false)
     {
-        if (Current is not { Kind: DailyReviewStepKind.Sentence } || Answer.Verdict != DailyReviewVerdict.None
+        if (Current is not { Kind: DailyReviewStepKind.Sentence } || Answer.Verdict != DailyReviewVerdict.None || ShowsPlaces
             || string.IsNullOrWhiteSpace(sentence))
             return false;
         if (usedRight is { } right)
@@ -388,7 +434,8 @@ public sealed class DailyReviewSession
     private IEnumerable<DailyReviewStep> MixSteps() =>
         State.Steps.Any(step => step.Stage == DailyReviewStage.Mix) || State.IsQuickPass ? []
             : DailyReviewSteps.Mix(_material, State.Steps.Select(step => step.WordId).Where(id => id.Length > 0)
-                .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix, MissedForms());
+                .Distinct(StringComparer.Ordinal).Select(Word).OfType<DailyReviewWordInfo>(), DailyReviewStage.Mix, MissedForms())
+                .Concat(Again is { } again && State.Steps.All(step => step.WordId != again.WordId) ? [DailyReviewSteps.Again(again)] : []);
 
     /// <summary>A form of each word typed wrong in this session, or not known: the first whose stem changes, else the first.</summary>
     private Dictionary<string, DailyReviewStep> MissedForms() =>
@@ -450,6 +497,7 @@ public sealed class DailyReviewSession
             VocabularyWordId = step.WordId,
             DailyReviewWordId = step.Stage switch
             {
+                _ when step.IsAgain => null,
                 DailyReviewStage.QuickPass => null,
                 DailyReviewStage.New => SyncIds.DailyReviewWord(State.UserId, step.WordId, State.Day),
                 _ => Word(step.WordId)?.Row?.Id ?? SyncIds.DailyReviewWord(State.UserId, step.WordId, State.Day),

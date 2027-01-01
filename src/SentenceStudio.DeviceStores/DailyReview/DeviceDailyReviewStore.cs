@@ -99,7 +99,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             r => (Id: r.Str("Id"), WordId: r.Str("VocabularyWordId"), Text: r.Str("TargetSentence"), Meaning: r.StrOrNull("NativeSentence"), Core: r.Bool("IsCore")),
             ids.Args).ConfigureAwait(false);
         var answers = await Query(
-            $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\", \"ResponseTimeMs\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"SessionDay\" <> @day AND \"Kind\" <> 'quick' AND \"VocabularyWordId\" IN ({ids.Placeholders})",
+            $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\", \"ResponseTimeMs\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"SessionDay\" <> @day AND \"Kind\" <> 'quick' AND \"Step\" <> '{DailyReviewAgainRules.LaterStep}' AND \"VocabularyWordId\" IN ({ids.Placeholders})",
             r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect"), Ms: r.Int("ResponseTimeMs")),
             [("@day", key), .. ids.Args]).ConfigureAwait(false);
         var loggedSteps = (await Query(
@@ -157,6 +157,62 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
                     r.Int("ProductionInStreak"), r.Int("TotalAttempts"))),
             cancellationToken, ("@owner", owner), ("@key", DeviceStoreAccess.LanguageKey(language))).ConfigureAwait(false);
         return [.. rows.Where(row => row.Stage == VocabularyStage.Known).Select(row => row.Word)];
+    }
+
+    public async Task<DailyReviewAgain?> ReadAgainAsync(string owner, string language, DateOnly day, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _access.OpenAsync(owner, "You again", cancellationToken).ConfigureAwait(false);
+        if (connection is null)
+            return null;
+        (string, object?)[] args = [("@owner", owner), ("@key", DeviceStoreAccess.LanguageKey(language))];
+        var links = await connection.QueryAsync(
+            """
+            SELECT m."VocabularyWordId", r."Id", r."Title", r."SourceKind", r."MediaType"
+            FROM "ResourceVocabularyMapping" m JOIN "LearningResource" r ON r."Id" = m."ResourceId"
+            WHERE r."UserProfileId" = @owner AND r."IsSmartResource" = 0 AND r."Transcript" <> '' AND lower(trim(r."Language")) = @key
+            ORDER BY r."CreatedAt" DESC, r."Id"
+            """, r => new DailyReviewLink(r.Str("VocabularyWordId"), r.Str("Id"), r.StrOrNull("Title"),
+                WordSources.OfResource(r.StrOrNull("SourceKind"), r.StrOrNull("MediaType"))), cancellationToken, args).ConfigureAwait(false);
+        links.RemoveAll(link => !WordSources.Counts(link.ResourceId, isSmart: false));
+        if (links.GroupBy(link => link.WordId, StringComparer.Ordinal).All(word => word.Count() < 2))
+            return null;
+        var words = await connection.QueryAsync(
+            $"""
+            SELECT w."Id", w."TargetLanguageTerm", w."NativeLanguageTerm", w."PartOfSpeech", w."Lemma", w."LexicalUnitType"
+            FROM "VocabularyWord" w WHERE w."UserProfileId" = @owner AND {DeviceStoreAccess.WordInLanguage("w")} AND w."TargetLanguageTerm" <> ''
+            """, r => new VocabularyWord
+            {
+                Id = r.Str("Id"), TargetLanguageTerm = r.Str("TargetLanguageTerm"), NativeLanguageTerm = r.StrOrNull("NativeLanguageTerm"), Lemma = r.StrOrNull("Lemma"),
+                PartOfSpeech = VocabularyPartOfSpeechTokens.FromToken(r.StrOrNull("PartOfSpeech")), LexicalUnitType = (LexicalUnitType)r.Int("LexicalUnitType"),
+            }, cancellationToken, args).ConfigureAwait(false);
+        var mode = await DeviceQuizRows.LearningModeAsync(connection, null, owner, cancellationToken).ConfigureAwait(false);
+        var progress = await connection.QueryAsync(
+            "SELECT \"VocabularyWordId\", \"VerificationState\", \"MasteryScore\", \"ProductionInStreak\", \"TotalAttempts\" FROM \"VocabularyProgress\" WHERE \"UserId\" = @owner",
+            r => (WordId: r.Str("VocabularyWordId"), Stage: VocabularyKnownRule.StageOf(mode, (VerificationStatus)r.Int("VerificationState"),
+                r.Float("MasteryScore"), r.Int("ProductionInStreak"), r.Int("TotalAttempts"))), cancellationToken, args).ConfigureAwait(false);
+        var answers = await connection.QueryAsync(
+            $"SELECT \"VocabularyWordId\", \"SessionDay\", \"Step\", \"WasCorrect\" FROM \"DailyReviewAnswer\" WHERE \"UserProfileId\" = @owner AND \"Step\" IN ('{nameof(DailyReviewStepKind.Sentence)}', '{DailyReviewAgainRules.LaterStep}')",
+            r => (WordId: r.Str("VocabularyWordId"), Day: r.Str("SessionDay"), Step: r.Str("Step"), Right: r.BoolOrNull("WasCorrect")), cancellationToken, args).ConfigureAwait(false);
+        var others = await connection.QueryAsync(
+            """
+            SELECT "VocabularyWordId" FROM "DailyReviewWord" WHERE "UserProfileId" = @owner AND "CompletedAt" IS NULL
+            UNION SELECT p."VocabularyWordId" FROM "VocabularyLearningContext" a JOIN "VocabularyProgress" p ON p."Id" = a."VocabularyProgressId"
+            WHERE p."UserId" = @owner AND a."WasCorrect" = 1
+              AND (a."ContextType" = 'Application' OR a."ContextType" = 'Sentence' AND a."Activity" = 'VocabularyQuiz')
+            """, r => r.Str("VocabularyWordId"), cancellationToken, args).ConfigureAwait(false);
+        return await DailyReviewAgainRules.ChooseAsync(new()
+        {
+            Language = language, Day = day, Words = words, Links = links,
+            LeftOut = progress.Where(row => row.Stage == VocabularyStage.Known).Select(row => row.WordId).Concat(others)
+                .Concat(answers.Where(row => DailyReviewAgainRules.LeavesOut(row.Step, row.Right, row.Day, day)).Select(row => row.WordId))
+                .ToHashSet(StringComparer.Ordinal),
+        }, async ids =>
+        {
+            var list = Sql.InList("r", ids);
+            return (await connection.QueryAsync($"SELECT \"Id\", \"Transcript\" FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({list.Placeholders})",
+                    r => (Id: r.Str("Id"), Text: r.StrOrNull("Transcript") ?? string.Empty), cancellationToken, [("@owner", owner), .. list.Args]).ConfigureAwait(false))
+                .ToDictionary(row => row.Id, row => row.Text, StringComparer.Ordinal);
+        }).ConfigureAwait(false);
     }
 
     public async Task<bool> SaveAsync(string owner, DailyReviewSave save, DateTime nowUtc, CancellationToken cancellationToken = default)

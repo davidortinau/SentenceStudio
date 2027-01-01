@@ -5701,6 +5701,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to You again.
+        /// </summary>
+        internal static string DailyReview_Again {
+            get {
+                return ResourceManager.GetString("DailyReview_Again", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You’ve met it in {0} places. You haven’t used it yet..
+        /// </summary>
+        internal static string DailyReview_AgainMet {
+            get {
+                return ResourceManager.GetString("DailyReview_AgainMet", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to You got all {0} this time.
         /// </summary>
         internal static string DailyReview_AllThisTime {
@@ -6493,6 +6511,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Later.
+        /// </summary>
+        internal static string DailyReview_Later {
+            get {
+                return ResourceManager.GetString("DailyReview_Later", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The new word.
         /// </summary>
         internal static string DailyReview_LeftNew {
@@ -7078,6 +7105,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Show translation.
+        /// </summary>
+        internal static string DailyReview_ShowTranslation {
+            get {
+                return ResourceManager.GetString("DailyReview_ShowTranslation", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Skip.
         /// </summary>
         internal static string DailyReview_Skip {
@@ -7411,6 +7447,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to That sentence could not be translated. Try again..
+        /// </summary>
+        internal static string DailyReview_TranslateFailed {
+            get {
+                return ResourceManager.GetString("DailyReview_TranslateFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Translating….
+        /// </summary>
+        internal static string DailyReview_Translating {
+            get {
+                return ResourceManager.GetString("DailyReview_Translating", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Before it comes back, use {0} in one more sentence of your own..
         /// </summary>
         internal static string DailyReview_TryUsing {
@@ -7461,6 +7515,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string DailyReview_UsedWord {
             get {
                 return ResourceManager.GetString("DailyReview_UsedWord", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use it in a sentence.
+        /// </summary>
+        internal static string DailyReview_UseIt {
+            get {
+                return ResourceManager.GetString("DailyReview_UseIt", resourceCulture);
             }
         }
 

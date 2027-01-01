@@ -1,7 +1,7 @@
 # Word places
 
 Which texts hold a word, so that moeum can say "You've met it in 3 places" ("You again?"). This is the data behind
-that screen; the screen is not built yet.
+that step of Daily Review (`docs/daily-review-plan.md`, "You again").
 
 A place is a link between a word and a resource (`ResourceVocabularyMapping`). The sentence is not stored: the
 finder reads it from the text when it is shown.

@@ -240,6 +240,25 @@ A word picked on day D returns on D+1, then 3 days after that visit, then 7 days
 - Never name returning words before they are recalled: not on the start screen, the tile, in accessible text or in a file name.
 - Leaving keeps the place until the end of the day. Tomorrow starts fresh, and visits not done stay waiting.
 
+### You again
+
+The last step of the mix, at most one a day: a word the learner met in two texts or more and has not used in a
+sentence of their own. First its places, then, with "Use it in a sentence", the sentence step every word has.
+
+- **Learning objective.** From the sentences a word was met in, the learner works out how it is used and writes a new one
+  with it. Every state has the word and its sentences in the language being learned; the word's meaning is shown, and a
+  sentence's meaning only when it is asked for. The answer is always typed in the language being learned.
+- **Which word** (`DailyReviewAgainRules`). Linked to two texts that hold it (`docs/word-places.md`), not Known, not in Daily Review.
+  It was not used yet: no right sentence in Daily Review, the quiz or an activity that grades what was written. The same word on
+  every device for one day; of ten, the one met in the most places. One text kept twice is one place, and a "sentence" over 120
+  characters is none.
+- **Later**, or a sentence that was not right, rests the word four days. It is kept as an answer with the step `Later`, without a
+  verdict, so it syncs and needs no table. No reader counts it as work on the word.
+- **The saved session** holds a plain `Sentence` step with `places`. An app from before reads the step without them.
+- The search runs beside the session, which never waits for it, and a session it finds nothing for is as it was.
+- No score, no visit, and not on the finish screen.
+- The translation is Reading's (`ReadingText.TranslationPrompt`), asked for by a tap, one sentence at a time, and kept in the session.
+
 ### Quick pass
 
 Offered when every step of today's plan is finished and today has at least one eligible miss. It asks one question for each of up to three words. It never changes visits or tomorrow's pick.

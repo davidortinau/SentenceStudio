@@ -349,6 +349,49 @@ public sealed class NativeDailyReviewPresenterTests
         Assert.Equal([1, 2, 3, 4], wav[44..]);
     }
 
+    [Fact]
+    public async Task YouAgainShowsItsPlacesFirst_ItsTranslationOnlyWhenAsked_ThenAsksForASentence()
+    {
+        _store.Again = new("familiar", "익숙하다", "to be familiar", [new("book", "Textbook", "class", "이 노래가 익숙해요."), new("ghost", "Ghost", null, "익숙한 목소리인데?")], 2);
+        var (fixture, presenter) = await OpenAsync();
+        using (fixture)
+        using (presenter)
+        {
+            await presenter.BeginAsync();
+            while (presenter.State.Step is { IsAgain: false } step)
+            {
+                await ToAsync(presenter, step.Kind);
+                if (!step.Options.IsEmpty)
+                    await presenter.ChooseAsync(step.Options.ToList().FindIndex(option => option.IsRight));
+                else if (step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.Sentence)
+                {
+                    presenter.SetDraft(step.Kind == DailyReviewStepKind.Recall ? step.Answers[0] : "음악을 들었어요.");
+                    await presenter.CheckAsync();
+                }
+                await presenter.NextAsync();
+            }
+            Assert.True(presenter.State.ShowsPlaces);
+            Assert.False(presenter.State.Types);
+            Assert.Equal("익숙하다", presenter.State.Audible);
+
+            await presenter.TranslatePlaceAsync(0);
+            Assert.Equal("DailyReview_TranslateFailed", presenter.State.Notice?.Key);
+            Assert.Null(presenter.State.TranslatingPlace);
+            _help.Translation = "This song is familiar.";
+            await presenter.TranslatePlaceAsync(0);
+            Assert.Null(presenter.State.Notice);
+            Assert.Equal(["This song is familiar.", null], presenter.State.Step!.Places.Select(place => place.Meaning));
+
+            await presenter.UseInSentenceAsync();
+            Assert.True(presenter.State.Types);
+            presenter.SetDraft("저는 이 일이 익숙해요.");
+            await presenter.CheckAsync();
+            Assert.Equal("저는 이 일이 익숙해요.", _help.Graded[^1]);
+            await presenter.NextAsync();
+            Assert.True(presenter.State.Review!.Finished);
+        }
+    }
+
     private static async Task WaitAsync(NativeDailyReviewPresenter presenter, Func<NativeDailyReviewState, bool> until)
     {
         for (var i = 0; i < 200 && !until(presenter.State); i++)
@@ -363,6 +406,9 @@ public sealed class NativeDailyReviewPresenterTests
         public List<DailyReviewSave> Saved { get; } = [];
         public DailyReviewState? Session { get; set; }
         public List<DateOnly> Days { get; } = [];
+        public DailyReviewAgain? Again { get; set; }
+
+        public Task<DailyReviewAgain?> ReadAgainAsync(string owner, string language, DateOnly day, CancellationToken cancellationToken = default) => Task.FromResult(Again);
 
         public Task<DailyReviewDay?> ReadDayAsync(string owner, IPlanDateContext date, CancellationToken cancellationToken = default)
         {
@@ -391,6 +437,10 @@ public sealed class NativeDailyReviewPresenterTests
         public List<string> Graded { get; } = [];
         public string? Note { get; set; }
         public bool HangNote { get; set; }
+        public string? Translation { get; set; }
+
+        public Task<BulkTranslationResponse?> TranslateAsync(string owner, string prompt, CancellationToken cancellationToken) => Task.FromResult(Translation is null ? null
+            : new BulkTranslationResponse { Translations = [new() { TargetLanguageTerm = "이 노래가 익숙해요.", NativeLanguageTerm = Translation }] });
 
         public async Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken)
         {

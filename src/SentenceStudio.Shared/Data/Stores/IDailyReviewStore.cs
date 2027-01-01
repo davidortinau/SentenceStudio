@@ -22,6 +22,13 @@ public interface IDailyReviewStore
         Task.FromResult<IReadOnlyList<DailyReviewWordFacts>>([]);
 
     /// <summary>
+    /// A word met in several of the learner's texts and not yet used in a sentence, with those sentences
+    /// (<see cref="DailyReviewAgainRules"/>). Reads through texts, so a session looks for it beside its start.
+    /// </summary>
+    Task<DailyReviewAgain?> ReadAgainAsync(string owner, string language, DateOnly day, CancellationToken cancellationToken = default) =>
+        Task.FromResult<DailyReviewAgain?>(null);
+
+    /// <summary>
     /// Saves everything in <paramref name="save"/> in one transaction. False when
     /// <paramref name="owner"/> is not the session's learner or is absent.
     /// </summary>

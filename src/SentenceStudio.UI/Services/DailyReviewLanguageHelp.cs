@@ -39,4 +39,7 @@ public sealed class DailyReviewLanguageHelp(
     // The fast models said things of the learner's answers that had not happened.
     public async Task<string?> WriteNoteAsync(string owner, string prompt, CancellationToken cancellationToken) =>
         await ai.SendPrompt<string>(prompt, cancellationToken, AiTier.Reasoning, "low");
+
+    public async Task<BulkTranslationResponse?> TranslateAsync(string owner, string prompt, CancellationToken cancellationToken) =>
+        await ai.SendPrompt<BulkTranslationResponse>(prompt, cancellationToken);
 }

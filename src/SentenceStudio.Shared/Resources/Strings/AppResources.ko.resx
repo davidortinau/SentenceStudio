@@ -8146,6 +8146,27 @@
   <data name="DailyReview_AskSay" xml:space="preserve">
     <value>듣고 소리 내어 말해 보세요</value>
   </data>
+  <data name="DailyReview_Again" xml:space="preserve">
+    <value>또 만났네요</value>
+  </data>
+  <data name="DailyReview_AgainMet" xml:space="preserve">
+    <value>{0}곳에서 만났어요. 아직 문장에 써 보지는 않았어요.</value>
+  </data>
+  <data name="DailyReview_Later" xml:space="preserve">
+    <value>나중에</value>
+  </data>
+  <data name="DailyReview_UseIt" xml:space="preserve">
+    <value>문장에 써 보기</value>
+  </data>
+  <data name="DailyReview_ShowTranslation" xml:space="preserve">
+    <value>번역 보기</value>
+  </data>
+  <data name="DailyReview_Translating" xml:space="preserve">
+    <value>번역하는 중…</value>
+  </data>
+  <data name="DailyReview_TranslateFailed" xml:space="preserve">
+    <value>문장을 번역하지 못했어요. 다시 시도해 주세요.</value>
+  </data>
   <data name="DailyReview_AskSentence" xml:space="preserve">
     <value>이 단어로 문장을 써 보세요</value>
   </data>
