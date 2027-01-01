@@ -263,7 +263,7 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         await fixture.Renderer.InvokeAsync(page, "AssignOrphanedWords");
         var assigned = fixture.Renderer.RenderedText(id);
 
-        assigned.Should().Contain("고아 단어 1개를 'My Words'에 할당했습니다");
+        assigned.Should().Contain("고아 단어 1개를 'My Words (Korean)'에 할당했습니다");
         assigned.Should().NotContain("Assigned").And.NotContain("orphaned word");
     }
 
@@ -272,8 +272,8 @@ public sealed class VocabularyStatusBadgeLocalizationTests
     /// list), the panel says so and does not claim they were assigned.
     /// </summary>
     [Theory]
-    [InlineData("en", "Could not assign the orphaned words to 'My Words'.", "Assigned")]
-    [InlineData("ko", "고아 단어를 'My Words'에 할당하지 못했습니다.", "할당했습니다")]
+    [InlineData("en", "Could not assign the orphaned words to 'My Words (Korean)'.", "Assigned")]
+    [InlineData("ko", "고아 단어를 'My Words (Korean)'에 할당하지 못했습니다.", "할당했습니다")]
     public async Task AssignOrphanedWords_WhenTheAssociationIsRefused_ShowsTheErrorNotTheAssignedLine(
         string culture, string expected, string notExpected)
     {

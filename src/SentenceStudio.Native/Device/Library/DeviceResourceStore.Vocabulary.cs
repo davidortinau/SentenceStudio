@@ -120,6 +120,8 @@ public sealed partial class DeviceResourceStore
             {
                 Mode = mode, KnownSource = VocabularyKnownRule.Source(ownProgress, mode),
                 StoredTargetTerm = word.TargetLanguageTerm,
+                TargetLanguage = await DeviceStoreAccess.TargetLanguageAsync(connection, owner, cancellationToken)
+                    .ConfigureAwait(false),
             };
         }, cancellationToken);
 
@@ -277,7 +279,8 @@ public sealed partial class DeviceResourceStore
                     now, cancellationToken).ConfigureAwait(false);
             }
             await DeviceMyWords.EnsureAsync(connection, transaction, owner, [draft.Id],
-                current.FirstOrDefault(row => removed.Contains(row.Id)).Language, cancellationToken).ConfigureAwait(false);
+                MyWords.LeavingOrder(current.Where(row => removed.Contains(row.Id)), row => row.Id, row => row.Language)
+                    .LastOrDefault().Language, cancellationToken).ConfigureAwait(false);
             return NativeVocabularySaveStatus.Saved;
         }, cancellationToken);
 

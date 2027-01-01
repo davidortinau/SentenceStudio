@@ -120,26 +120,6 @@ public sealed class DeviceSyncMyWordsPostgresTests
             .And.Contain(row => row.Id == SyncIds.ResourceLink(resource, word) && row.Row == null);
         (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "Korean"));
     }
-
-    [ApplicationOperationPostgresFact]
-    public async Task A_device_that_links_to_a_list_given_another_language_meanwhile_does_not_leave_the_word_there()
-    {
-        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_language");
-        var (a, resource) = await SeedAsync(harness);
-        var (first, word) = (Id(), Id());
-        var list = SyncIds.MyWords(a, "Korean");
-        await PushAsync(harness, a, Create(first, "사과", "Korean"), Create(word, "배", "Korean", resource));
-        await using (var db = harness.NewContext())
-            await db.LearningResources.Where(row => row.Id == list).ExecuteUpdateAsync(set => set.SetProperty(row => row.Language, "German"));
-
-        await PushAsync(harness, a,
-            Change(SyncChangeKinds.ResourceDelete, new SyncResourceDelete(resource), Monday.AddHours(1)),
-            Change(SyncChangeKinds.ResourceCreate, new SyncResourceCreate(list, Fields(new { Title = "My Words", Language = "Korean" }),
-                null, [word]), Monday.AddHours(1)));
-
-        (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "Korean", 1));
-    }
-
     [ApplicationOperationPostgresFact]
     public async Task A_link_that_comes_with_the_next_push_takes_the_word_out_of_the_list_the_server_put_it_in()
     {
@@ -165,20 +145,28 @@ public sealed class DeviceSyncMyWordsPostgresTests
     }
 
     [ApplicationOperationPostgresFact]
-    public async Task A_list_a_device_gives_another_language_keeps_only_that_languages_words()
+    public async Task A_lists_language_is_fixed_and_the_rest_of_an_older_apps_edit_is_kept()
     {
-        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_relabel");
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("mywords_fixed");
         var (a, _) = await SeedAsync(harness);
-        var list = SyncIds.MyWords(a, "Korean");
-        var (korean, plain) = (Id(), Id());
-        await PushAsync(harness, a, Create(korean, "사과", "Korean"), Create(plain, "배", null));
+        var (list, word) = (SyncIds.MyWords(a, "Korean"), Id());
+        await PushAsync(harness, a, Create(word, "사과", "korean"));
         var at = DateTime.UtcNow.AddMinutes(1);
 
-        (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, new SyncRowUpsert("LearningResource", list,
-            Fields(new { Language = "German", UpdatedAt = at })), at))).Results.Single().Status.Should().Be(SyncPushStatus.Applied);
+        var changed = (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, new SyncRowUpsert("LearningResource", list,
+            Fields(new { Title = "Mine", Language = "German", UpdatedAt = at })), at))).Results.Single();
+        // The device takes the list as it stands.
+        changed.Status.Should().Be(SyncPushStatus.Refused);
+        changed.Current!.Row!.Value.GetProperty("Language").GetString().Should().Be("Korean");
+        changed.Current.Row.Value.GetProperty("Title").GetString().Should().Be("Mine");
+        var same = (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, new SyncRowUpsert("LearningResource", list,
+            Fields(new { Title = "My own", Language = "Korean", UpdatedAt = at.AddMinutes(1) })), at.AddMinutes(1)))).Results.Single();
+        same.Status.Should().Be(SyncPushStatus.Applied);
 
-        foreach (var word in new[] { korean, plain })
-            (await ResourcesOfAsync(harness, word)).Should().Equal(SyncIds.MyWords(a, "Korean", 1));
+        await using var check = harness.NewContext();
+        var stored = await check.LearningResources.AsNoTracking().SingleAsync(row => row.Id == list);
+        (stored.Title, stored.Language).Should().Be(("My own", "Korean"));
+        (await ResourcesOfAsync(harness, word)).Should().Equal(list);
     }
 
     [ApplicationOperationPostgresFact]

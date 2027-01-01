@@ -91,10 +91,14 @@ public interface ILearningResourceAppStore : ILearningResourceStore
     /// <param name="resourceIds">
     /// For a new word, the learner's resources it goes into, linked in the same write: a sync never
     /// sees the word without them. Empty: it goes into My Words. Null: the caller links it. Nothing
-    /// is saved when one is not the learner's or is a smart list. An existing word keeps its links.
+    /// is saved (<see cref="ResourceGone"/>) when one is not the learner's or is a smart list. An
+    /// existing word keeps its links.
     /// </param>
     Task<int> SaveWordAsync(VocabularyWord word, string? userProfileId = null,
         IReadOnlyCollection<string>? resourceIds = null);
+
+    /// <summary><see cref="SaveWordAsync"/>'s answer when a resource for a new word is not there.</summary>
+    const int ResourceGone = -2;
 
     Task<VocabularyWordTermsUpdateResult> UpdateVocabularyWordTermsAsync(
         string wordId, string targetTerm, string nativeTerm, string? userProfileId = null);

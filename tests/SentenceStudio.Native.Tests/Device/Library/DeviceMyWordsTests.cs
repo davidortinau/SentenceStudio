@@ -70,7 +70,7 @@ public sealed class DeviceMyWordsTests : IDisposable
         Assert.Equal(["German", "Korean"], lists.Select(list => list.Language!).Order());
         Assert.All(lists, list =>
         {
-            Assert.Equal(("My Words", "my-words", "Vocabulary List", false),
+            Assert.Equal(($"My Words ({list.Language})", "my-words", "Vocabulary List", false),
                 (list.Title, list.Tags, list.MediaType, list.IsSmartResource));
         });
 
@@ -207,18 +207,6 @@ public sealed class DeviceMyWordsTests : IDisposable
         Assert.Equal([German], await ResourcesOfAsync(word));
         Assert.Equal([German], await ResourcesOfAsync(bulk));
     }
-
-    [Fact]
-    public async Task A_list_the_learner_gave_another_language_is_not_used_for_its_first_one()
-    {
-        await _db.SeedLearnerAsync(A);
-        await AddWordAsync("사과", "Korean");
-        await _db.ExecAsync(A, "UPDATE \"LearningResource\" SET \"Language\" = 'German', \"Title\" = 'Mine', \"Tags\" = NULL WHERE \"Id\" = @id",
-            ("@id", Korean));
-
-        Assert.Equal([SyncIds.MyWords(A, "Korean", 1)], await ResourcesOfAsync(await AddWordAsync("배", "Korean")));
-    }
-
     [Fact]
     public async Task A_page_that_links_its_new_word_itself_ends_with_the_check()
     {
@@ -239,29 +227,27 @@ public sealed class DeviceMyWordsTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_list_given_another_language_keeps_only_that_languages_words(bool nativeSave)
+    public async Task A_lists_language_is_fixed_and_the_rest_of_an_edit_is_saved(bool nativeSave)
     {
-        await _db.SeedLearnerAsync(A, "LearnerLed", "학교");
-        var (korean, plain) = (await AddWordAsync("사과", "Korean"), await AddWordAsync("배", null));
-        await _library.AttachVocabularyAsync(A, Korean, "학교", "Korean", default);
+        await _db.SeedLearnerAsync(A);
+        await AddWordAsync("사과", "Korean");
 
         if (nativeSave)
         {
             var original = (await _library.GetAsync(A, Korean, default))!.OriginalContent!;
             Assert.Equal(ResourceMetadataUpdateResult.Success, await _library.SaveContentAsync(A, Korean, original,
-                new ResourceContentUpdate("My Words", null, "my-words", "Vocabulary List", "German", null, null, null), default));
+                new ResourceContentUpdate("Mine", null, "my-words", "Vocabulary List", "German", null, null, null), default));
         }
         else
         {
             var list = (await _pages.GetResourceAsync(Korean))!;
-            list.Language = "German";
+            (list.Title, list.Language) = ("Mine", "German");
             Assert.Equal(Korean, await _pages.SaveResourceAsync(list));
         }
 
-        var second = SyncIds.MyWords(A, "Korean", 1);
-        Assert.Equal([second], await ResourcesOfAsync(korean));
-        Assert.Equal([second], await ResourcesOfAsync(plain));
-        Assert.Equal([Resource], await ResourcesOfAsync("학교"));
+        var stored = (await _pages.GetResourceAsync(Korean))!;
+        Assert.Equal(("Mine", "Korean"), (stored.Title, stored.Language));
+        Assert.DoesNotContain("German", (await _db.OutboxAsync(A))[^1].Data);
     }
 
     [Fact]
@@ -271,7 +257,10 @@ public sealed class DeviceMyWordsTests : IDisposable
         var word = new VocabularyWord { TargetLanguageTerm = "사과", Language = "Korean" };
 
         Assert.Equal(1, await _pages.SaveWordAsync(word, resourceIds: [Resource]));
-        Assert.Equal(-1, await _pages.SaveWordAsync(new VocabularyWord { TargetLanguageTerm = "감" }, resourceIds: ["nobodys"]));
+        Assert.Equal(SentenceStudio.Data.Stores.ILearningResourceAppStore.ResourceGone,
+            await _pages.SaveWordAsync(new VocabularyWord { TargetLanguageTerm = "감" }, resourceIds: ["nobodys"]));
+        Assert.Equal(VocabularyWordSaveResult.ResourceGone, await _pages.SaveLearnersVocabularyWordAsync(
+            new VocabularyWord { TargetLanguageTerm = "감" }, A, resourceIds: ["nobodys"]));
 
         var queued = Assert.Single(await _db.OutboxAsync(A));
         Assert.Equal(SyncChangeKinds.VocabularyCreate, queued.Kind);
@@ -307,23 +296,19 @@ public sealed class DeviceMyWordsTests : IDisposable
     }
 
     [Fact]
-    public async Task An_import_that_rewrites_a_word_takes_it_out_of_another_languages_list()
+    public async Task A_word_of_another_language_imported_into_a_list_goes_into_its_own()
     {
-        await _db.SeedLearnerAsync(A, "LearnerLed", "학교");
-        var word = await AddWordAsync("사과", "korean");
-        await _db.ExecAsync(A, "UPDATE \"LearningResource\" SET \"Language\" = 'German' WHERE \"Id\" = @id", ("@id", Korean));
-        var import = new DeviceContentImport(null!, _db.Databases, _db.Scope, NullLoggerFactory.Instance);
+        await _db.SeedLearnerAsync(A);
+        await AddWordAsync("사과", "Korean");
 
-        var done = await import.CommitAsync(A, new ContentImportCommit
-        {
-            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = Resource },
-            DedupMode = DedupMode.Update, HarvestWords = true,
-            Preview = new ContentImportPreview { Rows = [new ImportRow { RowNumber = 1, TargetLanguageTerm = "사과",
-                NativeLanguageTerm = "an apple", LexicalUnitType = LexicalUnitType.Word }] },
-        }, default);
+        var done = await _library.ImportVocabularyAsync(A, Korean, "Korean",
+            [new NativeResourceVocabularyRow(string.Empty, "Brot", "bread", Language: "German"),
+             new NativeResourceVocabularyRow(string.Empty, "배", "pear")], default);
 
-        Assert.Equal(1, done.Result!.UpdatedCount);
-        Assert.Equal([Resource], await ResourcesOfAsync(word));
+        Assert.Equal(NativeResourceMutationResult.Success, done.Result);
+        var words = (await _pages.GetAllVocabularyWordsAsync()).ToDictionary(word => word.TargetLanguageTerm!, word => word.Id);
+        Assert.Equal([German], await ResourcesOfAsync(words["Brot"]));
+        Assert.Equal([Korean], await ResourcesOfAsync(words["배"]));
     }
 
     [Fact]

@@ -105,6 +105,9 @@ public sealed record NativeVocabularyDetail(
     bool HasConstituentLinks,
     NativeVocabularyDeleteBlock DeleteBlock)
 {
+    /// <summary>The learner's target language, for the list a word without a language goes into.</summary>
+    public string? TargetLanguage { get; init; }
+
     /// <summary>The owner's Learning mode (docs/known-words-plan.md).</summary>
     public LearningMode Mode { get; init; } = LearningMode.LearnerLed;
 

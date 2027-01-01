@@ -2613,12 +2613,16 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
             StateHasChanged();
 
             var orphanIds = orphanedWords.Select(w => w.Id).ToList();
+            var target = await ResourceRepo.GetTargetLanguageAsync(ActiveUserId);
+            var lists = string.Join(", ", orphanedWords
+                .Select(w => SentenceStudio.Services.MyWords.TitleFor(SentenceStudio.Services.MyWords.LanguageFor(w.Language, null, target)))
+                .Distinct().Order());
             var assigned = await ResourceRepo.EnsureWordsHaveResourceAsync(orphanIds);
 
             // false: the repository refused or failed the write, so the words are still orphaned.
             cleanupResults.Add(assigned
-                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, SentenceStudio.Services.MyWords.Title)
-                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], SentenceStudio.Services.MyWords.Title));
+                ? string.Format(Localize["Vocabulary_OrphansAssigned"], orphanIds.Count, lists)
+                : string.Format(Localize["Vocabulary_OrphansAssignFailed"], lists));
 
             await LoadData();
         }

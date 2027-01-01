@@ -38,18 +38,27 @@ public static partial class DeviceSyncEndpoints
         return null;
     }
 
-    /// <summary>A device's edit of a My Words list: given another language, its words follow the rule again.</summary>
+    /// <summary>
+    /// A device's edit of a My Words list, whose language is fixed: one that names another language
+    /// is applied without it, and its refusal brings the device the list as it stands.
+    /// </summary>
     private static async Task<Refusal?> UpsertMyWordsAsync(ApplicationDbContext db, NpgsqlConnection connection,
         NpgsqlTransaction transaction, string owner, SyncRowUpsert upsert, DateTime at, CancellationToken cancellationToken)
     {
-        Task<string?> LanguageAsync() => db.LearningResources.AsNoTracking()
-            .Where(row => row.Id == upsert.Id && row.UserProfileId == owner).Select(row => row.Language)
+        var stored = await db.LearningResources.AsNoTracking()
+            .Where(row => row.Id == upsert.Id && row.UserProfileId == owner).Select(row => new { row.Language })
             .FirstOrDefaultAsync(cancellationToken);
-        var before = await LanguageAsync();
-        if (await UpsertRowAsync(connection, transaction, owner, upsert, at, cancellationToken) is { } refused)
-            return refused;
-        await MyWordsLinks.RelabelledAsync(db, owner, upsert.Id, before, await LanguageAsync(), cancellationToken);
-        return null;
+        var other = stored is not null && upsert.Fields.ValueKind == JsonValueKind.Object
+            && upsert.Fields.TryGetProperty("Language", out var sent)
+            && !(sent.ValueKind == JsonValueKind.String && sent.GetString() == stored.Language);
+        if (other)
+        {
+            var fields = System.Text.Json.Nodes.JsonNode.Parse(upsert.Fields.GetRawText())!.AsObject();
+            fields.Remove("Language");
+            upsert = upsert with { Fields = JsonSerializer.SerializeToElement(fields) };
+        }
+        return await UpsertRowAsync(connection, transaction, owner, upsert, at, cancellationToken)
+            ?? (other ? new Refusal("A My Words list keeps its language; the rest of the edit is kept.", KeepWrites: true) : null);
     }
 
     /// <summary>
@@ -113,11 +122,6 @@ public static partial class DeviceSyncEndpoints
                         when Read<SyncFieldsUpdate>(change) is { Fields.ValueKind: JsonValueKind.Object } update
                             && update.Fields.TryGetProperty("Language", out _):
                         words.Add((update.Id, null, Utc(change.At)));
-                        break;
-                    // The list may have been given another language on the server meanwhile.
-                    case SyncChangeKinds.ResourceCreate
-                        when Read<SyncResourceCreate>(change) is { LinkWordIds: { } joining } create && MyWords.Is(create.Id):
-                        words.AddRange(joining.Select(word => (word, (string?)null, Utc(change.At))));
                         break;
                     case SyncChangeKinds.ResourceUnlink:
                         var links = Read<SyncResourceLinks>(change);

@@ -330,7 +330,8 @@ internal sealed class AppResourcesBrowser : IDisposable
                 await LoadListAsync();
         }
         else
-            ListFeedback = _text(NativeResourcePresenter.ListDeleteErrorKey(result));
+            ListFeedback = NativeMyWordsText.Of(_text, NativeResourcePresenter.ListDeleteErrorKey(result),
+                _presenter.List.Items.IsDefault ? null : _presenter.List.Items.FirstOrDefault(item => item.Id == id)?.Title);
         Publish();
     }
 
@@ -475,6 +476,8 @@ internal sealed class AppResourcesBrowser : IDisposable
             CanSave = state.LastSaveResult != ResourceMetadataUpdateResult.ValidationFailed,
             Vocabulary = words.Select(AsFormWord).ToArray(),
             QuickAddResults = suggestions.Select(AsFormWord).ToArray(),
+            LanguageFixed = SentenceStudio.Services.MyWords.Is(resource?.Id),
+            StoredTitle = resource?.Title,
             ErrorKey = _formErrorKey ?? state.ErrorKey ?? state.VocabularySearch?.ErrorKey,
             Status = _formStatus,
             FileStatus = _fileStatus,

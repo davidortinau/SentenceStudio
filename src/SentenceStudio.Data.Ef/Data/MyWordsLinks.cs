@@ -16,8 +16,7 @@ public static class MyWordsLinks
     /// language of the resource the words are leaving, for a word without one. Returns the links made.
     /// </summary>
     public static async Task<IReadOnlyList<(string ListId, string WordId)>> EnsureAsync(ApplicationDbContext db,
-        string owner, IEnumerable<string> wordIds, string? leavingLanguage, CancellationToken cancellationToken,
-        string? relabelledList = null)
+        string owner, IEnumerable<string> wordIds, string? leavingLanguage, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         var ids = wordIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
@@ -35,7 +34,7 @@ public static class MyWordsLinks
                 .Distinct().ToListAsync(cancellationToken))
             .Select(link => new MyWords.Link(link.VocabularyWordId, link.Id, link.Language)).ToList();
         var changes = MyWords.Plan(words, links, leavingLanguage,
-            await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken), relabelledList);
+            await TargetLanguageQueries.ForOwnerAsync(db, owner, cancellationToken));
         var placed = new List<(string ListId, string WordId)>();
         foreach (var (language, joining) in changes.Join)
         {
@@ -55,20 +54,6 @@ public static class MyWordsLinks
                 .Where(row => row.ResourceId == link.ResourceId && row.VocabularyWordId == link.WordId)
                 .ExecuteDeleteAsync(cancellationToken);
         return placed;
-    }
-
-    /// <summary>
-    /// After the owner's resource was saved with <paramref name="language"/>: a My Words list given
-    /// another language keeps only the words that belong in it now.
-    /// </summary>
-    public static async Task RelabelledAsync(ApplicationDbContext db, string owner, string resourceId, string? oldLanguage,
-        string? language, CancellationToken cancellationToken)
-    {
-        if (!MyWords.Is(resourceId) || MyWords.SameLanguage(oldLanguage, language))
-            return;
-        var words = await db.ResourceVocabularyMappings.AsNoTracking().Where(link => link.ResourceId == resourceId)
-            .Select(link => link.VocabularyWordId).ToListAsync(cancellationToken);
-        await EnsureAsync(db, owner, words, oldLanguage, cancellationToken, resourceId);
     }
 
     /// <summary>The owner's words in this resource and in no other (smart lists do not count).</summary>
@@ -102,27 +87,15 @@ public static class MyWordsLinks
     private static async Task<string> ListAsync(ApplicationDbContext db, string owner, string language,
         CancellationToken cancellationToken)
     {
-        for (var number = 0; ; number++)
-        {
-            var id = SyncIds.MyWords(owner, language, number);
-            var stored = await db.LearningResources.AsNoTracking().Where(resource => resource.Id == id)
-                .Select(resource => new { resource.Language }).FirstOrDefaultAsync(cancellationToken);
-            if (stored is null)
-            {
-                // Another writer may make the same list at this moment: whichever row stands is the list.
-                var list = MyWords.NewList(id, owner, language, DateTime.UtcNow);
-                await db.Database.ExecuteSqlAsync($"""
-                    INSERT INTO "LearningResource" ("Id", "UserProfileId", "Title", "Tags", "MediaType", "Language",
-                        "IsSmartResource", "CreatedAt", "UpdatedAt")
-                    VALUES ({list.Id}, {owner}, {list.Title}, {list.Tags}, {list.MediaType}, {list.Language},
-                        {false}, {list.CreatedAt}, {list.UpdatedAt})
-                    ON CONFLICT ("Id") DO NOTHING
-                    """, cancellationToken);
-                return id;
-            }
-            // The learner gave that list another language: the next one is this language's.
-            if (MyWords.SameLanguage(stored.Language, language))
-                return id;
-        }
+        var list = MyWords.NewList(SyncIds.MyWords(owner, language), owner, language, DateTime.UtcNow);
+        // Another writer may make the same list at this moment: whichever row stands is the list.
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "LearningResource" ("Id", "UserProfileId", "Title", "Tags", "MediaType", "Language",
+                "IsSmartResource", "CreatedAt", "UpdatedAt")
+            VALUES ({list.Id}, {owner}, {list.Title}, {list.Tags}, {list.MediaType}, {list.Language},
+                {false}, {list.CreatedAt}, {list.UpdatedAt})
+            ON CONFLICT ("Id") DO NOTHING
+            """, cancellationToken);
+        return list.Id;
     }
 }

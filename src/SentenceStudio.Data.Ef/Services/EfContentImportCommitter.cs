@@ -321,7 +321,7 @@ public sealed class EfContentImportCommitter(
                 // accidentally creating duplicates within a single import. Honors DedupMode:
                 // ImportAll bypasses this cache so it can intentionally create duplicates.
                 var batchWordsByImportKey = new Dictionary<string, VocabularyWord>(StringComparer.Ordinal);
-                var rewrittenWordIds = new List<string>();
+                var copiedWordIds = new List<string>();
                 var pendingExampleRows = new List<(VocabularyWord Word, ImportRow Row)>();
 
                 // Step 3: Process selected rows with dedup logic
@@ -461,11 +461,10 @@ public sealed class EfContentImportCommitter(
                                     break;
                                 }
 
-                                // Written over, or left by its links for a copy: neither may end up
-                                // in no resource or in another language's My Words.
-                                rewrittenWordIds.Add(existingWord.Id);
                                 if (sharedUserWordIds.Contains(existingWord.Id))
                                 {
+                                    // Its links go to the copy.
+                                    copiedWordIds.Add(existingWord.Id);
                                     // Memory aids belong to the word's owner; copy them only
                                     // when the importer owns the shared original.
                                     var ownsMemoryAids = !string.IsNullOrEmpty(userId)
@@ -660,7 +659,7 @@ public sealed class EfContentImportCommitter(
                 // Step 6: Single SaveChanges for the entire transaction
                 await db.SaveChangesAsync(token);
                 if (!string.IsNullOrEmpty(userId))
-                    await MyWordsLinks.EnsureAsync(db, userId, rewrittenWordIds, effectiveTargetLanguage, token);
+                    await MyWordsLinks.EnsureAsync(db, userId, copiedWordIds, effectiveTargetLanguage, token);
 
                 if (pendingExampleRows.Count > 0)
                 {

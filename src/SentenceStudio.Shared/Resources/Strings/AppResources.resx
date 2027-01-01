@@ -9754,19 +9754,23 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>This can take a little while.</value>
   </data>
   <data name="MyWords_NoResourceNote" xml:space="preserve">
-    <value>No resource chosen: this word goes into My Words.</value>
-    <comment>Word form, web and native: under the resources when none is chosen. My Words is the list's title, the same in every language.</comment>
+    <value>No resource chosen: this word goes into {0}.</value>
+    <comment>Word form: under the resources when none is chosen. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="MyWords_WordLastResource" xml:space="preserve">
-    <value>This word is in no other resource, so it stays in My Words. Add it to another resource first, or delete the word.</value>
-    <comment>Taking a word out of the My Words list when it is in no other resource</comment>
+    <value>This word is in no other resource, so it stays in {0}. Add it to another resource first, or delete the word.</value>
+    <comment>Taking a word out of its My Words list when it is in no other resource. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="MyWords_DeleteRefused" xml:space="preserve">
-    <value>My Words holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first.</value>
-    <comment>Deleting the My Words list while it is the only resource of some of its words</comment>
+    <value>{0} holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first.</value>
+    <comment>Deleting a My Words list while it is the only resource of some of its words. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="Coach_VocabularyUndo_StaysInMyWords" xml:space="preserve">
-    <value>Nothing was changed: “{0}” is in no other resource, so it stays in My Words.</value>
-    <comment>Sam's receipt when the learner undoes an add or a link to My Words and the word is in no other resource. {0} is the word.</comment>
+    <value>Nothing was changed: “{0}” is in no other resource, so it stays in {1}.</value>
+    <comment>Sam's receipt when the learner undoes an add or a link to a My Words list and the word is in no other resource. {0} is the word, {1} the list's title.</comment>
+  </data>
+  <data name="VocabWordEdit_ResourceGone" xml:space="preserve">
+    <value>Nothing was saved: a resource you chose no longer exists. Clear it and save again.</value>
+    <comment>Word form: a new word was not saved because a chosen resource was deleted meanwhile</comment>
   </data>
 </root>

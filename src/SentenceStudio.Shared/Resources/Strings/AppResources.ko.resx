@@ -9327,19 +9327,23 @@
     <value>조금 걸릴 수 있어요.</value>
   </data>
   <data name="MyWords_NoResourceNote" xml:space="preserve">
-    <value>선택한 리소스가 없으면 이 단어는 My Words에 들어갑니다.</value>
-    <comment>Word form, web and native: under the resources when none is chosen. My Words is the list's title, the same in every language.</comment>
+    <value>선택한 리소스가 없어 이 단어는 {0}에 들어갑니다.</value>
+    <comment>Word form: under the resources when none is chosen. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="MyWords_WordLastResource" xml:space="preserve">
-    <value>이 단어는 다른 리소스에 없어 My Words에 남습니다. 먼저 다른 리소스에 추가하거나 단어를 삭제하세요.</value>
-    <comment>Taking a word out of the My Words list when it is in no other resource</comment>
+    <value>이 단어는 다른 리소스에 없어 {0}에 남습니다. 먼저 다른 리소스에 추가하거나 단어를 삭제하세요.</value>
+    <comment>Taking a word out of its My Words list when it is in no other resource. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="MyWords_DeleteRefused" xml:space="preserve">
-    <value>My Words에는 다른 리소스에 없는 단어가 있어 삭제할 수 없습니다. 먼저 해당 단어를 다른 리소스에 추가하거나 삭제하세요.</value>
-    <comment>Deleting the My Words list while it is the only resource of some of its words</comment>
+    <value>{0}에는 다른 리소스에 없는 단어가 있어 삭제할 수 없습니다. 먼저 해당 단어를 다른 리소스에 추가하거나 삭제하세요.</value>
+    <comment>Deleting a My Words list while it is the only resource of some of its words. {0} is the list's title, such as "My Words (Korean)", the same in every language</comment>
   </data>
   <data name="Coach_VocabularyUndo_StaysInMyWords" xml:space="preserve">
-    <value>변경된 것이 없습니다. “{0}”은(는) 다른 리소스에 없어 My Words에 남습니다.</value>
-    <comment>Sam's receipt when the learner undoes an add or a link to My Words and the word is in no other resource. {0} is the word.</comment>
+    <value>변경된 것이 없습니다. “{0}”은(는) 다른 리소스에 없어 {1}에 남습니다.</value>
+    <comment>Sam's receipt when the learner undoes an add or a link to a My Words list and the word is in no other resource. {0} is the word, {1} the list's title.</comment>
+  </data>
+  <data name="VocabWordEdit_ResourceGone" xml:space="preserve">
+    <value>저장하지 못했습니다. 선택한 리소스가 더 이상 없습니다. 선택을 해제하고 다시 저장하세요.</value>
+    <comment>Word form: a new word was not saved because a chosen resource was deleted meanwhile</comment>
   </data>
 </root>

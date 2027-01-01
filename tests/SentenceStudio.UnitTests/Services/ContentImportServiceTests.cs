@@ -75,40 +75,6 @@ public class ContentImportServiceTests : IDisposable
         _connection.Close();
         _connection.Dispose();
     }
-
-    [Fact]
-    public async Task AnUpdatedWord_LeavesAnotherLanguagesMyWordsList()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var list = SyncIds.MyWords(_testUserId, "Korean");
-        db.LearningResources.AddRange(
-            new LearningResource { Id = list, UserProfileId = _testUserId, Title = "My Words", Language = "German" },
-            new LearningResource { Id = "target", UserProfileId = _testUserId, Title = "Target", Language = "Korean" });
-        db.VocabularyWords.Add(new VocabularyWord
-        {
-            Id = "apple", UserProfileId = _testUserId, TargetLanguageTerm = "사과", NativeLanguageTerm = "apple",
-            Language = "korean", LexicalUnitType = LexicalUnitType.Word,
-        });
-        db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { Id = "m", ResourceId = list, VocabularyWordId = "apple" });
-        await db.SaveChangesAsync();
-
-        var result = await scope.ServiceProvider.GetRequiredService<IContentImportCommitter>().CommitImportAsync(new ContentImportCommit
-        {
-            Preview = new ContentImportPreview
-            {
-                Rows = [new ImportRow { RowNumber = 1, TargetLanguageTerm = "사과", NativeLanguageTerm = "an apple",
-                    LexicalUnitType = LexicalUnitType.Word, Status = RowStatus.Ok, IsSelected = true }]
-            },
-            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = "target" },
-            DedupMode = DedupMode.Update, HarvestWords = true,
-        });
-
-        result.UpdatedCount.Should().Be(1);
-        db.ResourceVocabularyMappings.AsNoTracking().Where(m => m.VocabularyWordId == "apple").Select(m => m.ResourceId)
-            .Should().Equal("target");
-    }
-
     private async Task MapAllVocabularyWordsToActiveUserResourceAsync(ApplicationDbContext db)
     {
         var resource = await db.LearningResources.FirstOrDefaultAsync(r => r.UserProfileId == _testUserId);

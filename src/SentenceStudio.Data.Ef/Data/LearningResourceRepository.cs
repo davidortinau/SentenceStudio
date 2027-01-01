@@ -220,7 +220,7 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                             && resource.UserProfileId == learner && !resource.IsSmartResource) != resources.Length)
                     {
                         _logger.LogWarning("Refused saving a new word into a resource that is not the learner's, or a smart list.");
-                        return (false, -1);
+                        return (false, SentenceStudio.Data.Stores.ILearningResourceAppStore.ResourceGone);
                     }
                     // An attempt that failed left its links on the object, and adding it would store them too.
                     word.ResourceMappings?.Clear();
@@ -471,30 +471,25 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
         if (updatedAt <= original.Metadata.UpdatedAt)
             updatedAt = original.Metadata.UpdatedAt.AddTicks(10);
 
-        var updated = await InTransactionAsync(db, async () =>
-        {
-            var changed = await MatchOriginalMetadata(
-                    db, resourceId, userProfileId, original.Metadata)
-                .Where(resource => resource.MediaType == original.MediaType
-                    && resource.Language == original.Language
-                    && resource.MediaUrl == original.MediaUrl
-                    && resource.Transcript == original.Transcript
-                    && resource.Translation == original.Translation)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(resource => resource.Title, content.Title)
-                    .SetProperty(resource => resource.Description, content.Description)
-                    .SetProperty(resource => resource.Tags, content.Tags)
-                    .SetProperty(resource => resource.MediaType, content.MediaType)
-                    .SetProperty(resource => resource.Language, content.Language)
-                    .SetProperty(resource => resource.MediaUrl, content.MediaUrl)
-                    .SetProperty(resource => resource.Transcript, content.Transcript)
-                    .SetProperty(resource => resource.Translation, content.Translation)
-                    .SetProperty(resource => resource.UpdatedAt, updatedAt), cancellationToken);
-            if (changed == 1)
-                await MyWordsLinks.RelabelledAsync(db, userProfileId, resourceId, original.Language, content.Language,
-                    cancellationToken);
-            return (changed == 1, changed);
-        }, cancellationToken);
+        // A My Words list's language is fixed.
+        var language = SentenceStudio.Services.MyWords.Is(resourceId) ? original.Language : content.Language;
+        var updated = await MatchOriginalMetadata(
+                db, resourceId, userProfileId, original.Metadata)
+            .Where(resource => resource.MediaType == original.MediaType
+                && resource.Language == original.Language
+                && resource.MediaUrl == original.MediaUrl
+                && resource.Transcript == original.Transcript
+                && resource.Translation == original.Translation)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(resource => resource.Title, content.Title)
+                .SetProperty(resource => resource.Description, content.Description)
+                .SetProperty(resource => resource.Tags, content.Tags)
+                .SetProperty(resource => resource.MediaType, content.MediaType)
+                .SetProperty(resource => resource.Language, language)
+                .SetProperty(resource => resource.MediaUrl, content.MediaUrl)
+                .SetProperty(resource => resource.Transcript, content.Transcript)
+                .SetProperty(resource => resource.Translation, content.Translation)
+                .SetProperty(resource => resource.UpdatedAt, updatedAt), cancellationToken);
 
         if (updated == 1)
             return ResourceMetadataUpdateResult.Success;
@@ -577,91 +572,80 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
             var vocabularyWords = resource.Vocabulary?.ToList() ?? new List<VocabularyWord>();
             var vocabularyWordIds = vocabularyWords.Select(v => v.Id).ToList();
 
-            var attempts = 0;
-            var saved = await InTransactionAsync(db, async () =>
+            var existingResource = await db.LearningResources
+                .Include(r => r.Vocabulary)
+                .FirstOrDefaultAsync(r => r.Id == resource.Id && r.UserProfileId == userId);
+
+            if (existingResource is null
+                && await db.LearningResources.AnyAsync(r => r.Id == resource.Id))
             {
-                var existingResource = await db.LearningResources
-                    .Include(r => r.Vocabulary)
-                    .FirstOrDefaultAsync(r => r.Id == resource.Id && r.UserProfileId == userId);
+                _logger.LogWarning("SaveResourceAsync refused an unowned resource.");
+                return string.Empty;
+            }
 
-                if (existingResource is null
-                    && await db.LearningResources.AnyAsync(r => r.Id == resource.Id))
+            if (vocabularyWordIds.Count > 0
+                && !await AreVocabularyWordsAvailableToUserAsync(db, vocabularyWordIds, userId))
+            {
+                _logger.LogWarning("SaveResourceAsync refused a resource containing missing or unowned vocabulary.");
+                return string.Empty;
+            }
+
+            resource.UserProfileId = userId;
+
+            if (existingResource != null)
+            {
+                // A My Words list's language is fixed.
+                if (SentenceStudio.Services.MyWords.Is(resource.Id))
+                    resource.Language = existingResource.Language;
+                // Update resource properties without allowing ownership to change.
+                db.Entry(existingResource).CurrentValues.SetValues(resource);
+                existingResource.UserProfileId = userId;
+
+                // Vocabulary links are only ever added here, never removed. A caller that loaded
+                // the resource without its words (the Coach's rename and its undo) sends an empty
+                // list, and replacing the links with it unlinked every word of the resource, a
+                // delete that synced to every device. Unlinking has its own owner-scoped paths
+                // (RemoveVocabularyFromResourceAsync, BulkRemoveWordsFromResourceAsync), which
+                // every page uses. Only the learner's own words are linked; a link to a word they
+                // cannot see stays exactly as it is.
+                var dbVocabularyWords = await db.VocabularyWords.OwnedBy(userId)
+                    .Where(v => vocabularyWordIds.Contains(v.Id))
+                    .ToListAsync();
+                foreach (var word in dbVocabularyWords
+                    .Where(word => !existingResource.Vocabulary.Any(linked => linked.Id == word.Id)))
                 {
-                    _logger.LogWarning("SaveResourceAsync refused an unowned resource.");
-                    return (false, string.Empty);
+                    existingResource.Vocabulary.Add(word);
                 }
+            }
+            else
+            {
+                // Clear navigation collection before Add to prevent EF Core
+                // from cascade-inserting already-saved VocabularyWord entities
+                resource.Vocabulary?.Clear();
 
-                if (vocabularyWordIds.Count > 0
-                    && !await AreVocabularyWordsAvailableToUserAsync(db, vocabularyWordIds, userId))
+                db.LearningResources.Add(resource);
+                await db.SaveChangesAsync();
+
+                // Now associate vocabulary words that already exist in the DB
+                if (vocabularyWordIds.Any())
                 {
-                    _logger.LogWarning("SaveResourceAsync refused a resource containing missing or unowned vocabulary.");
-                    return (false, string.Empty);
-                }
-
-                resource.UserProfileId = userId;
-
-                var oldLanguage = existingResource?.Language;
-                if (existingResource != null)
-                {
-                    // Update resource properties without allowing ownership to change.
-                    db.Entry(existingResource).CurrentValues.SetValues(resource);
-                    existingResource.UserProfileId = userId;
-
-                    // Vocabulary links are only ever added here, never removed. A caller that loaded
-                    // the resource without its words (the Coach's rename and its undo) sends an empty
-                    // list, and replacing the links with it unlinked every word of the resource, a
-                    // delete that synced to every device. Unlinking has its own owner-scoped paths
-                    // (RemoveVocabularyFromResourceAsync, BulkRemoveWordsFromResourceAsync), which
-                    // every page uses. Only the learner's own words are linked; a link to a word they
-                    // cannot see stays exactly as it is.
                     var dbVocabularyWords = await db.VocabularyWords.OwnedBy(userId)
                         .Where(v => vocabularyWordIds.Contains(v.Id))
                         .ToListAsync();
-                    foreach (var word in dbVocabularyWords
-                        .Where(word => !existingResource.Vocabulary.Any(linked => linked.Id == word.Id)))
+
+                    resource.Vocabulary ??= new List<VocabularyWord>();
+                    foreach (var word in dbVocabularyWords)
                     {
-                        existingResource.Vocabulary.Add(word);
+                        resource.Vocabulary.Add(word);
                     }
                 }
-                else
-                {
-                    // Clear navigation collection before Add to prevent EF Core
-                    // from cascade-inserting already-saved VocabularyWord entities
-                    resource.Vocabulary?.Clear();
-                    // Likewise the links an attempt that failed made.
-                    if (attempts++ > 0)
-                        resource.VocabularyMappings?.Clear();
+            }
 
-                    db.LearningResources.Add(resource);
-                    await db.SaveChangesAsync();
-
-                    // Now associate vocabulary words that already exist in the DB
-                    if (vocabularyWordIds.Any())
-                    {
-                        var dbVocabularyWords = await db.VocabularyWords.OwnedBy(userId)
-                            .Where(v => vocabularyWordIds.Contains(v.Id))
-                            .ToListAsync();
-
-                        resource.Vocabulary ??= new List<VocabularyWord>();
-                        foreach (var word in dbVocabularyWords)
-                        {
-                            resource.Vocabulary.Add(word);
-                        }
-                    }
-                }
-
-                await db.SaveChangesAsync();
-                if (existingResource is not null)
-                    await MyWordsLinks.RelabelledAsync(db, userId, resource.Id, oldLanguage, resource.Language,
-                        CancellationToken.None);
-                return (true, resource.Id);
-            });
-            if (saved.Length == 0)
-                return string.Empty;
+            await db.SaveChangesAsync();
 
             _syncService?.TriggerSyncAsync().ConfigureAwait(false);
 
-            return saved;
+            return resource.Id;
         }
         catch (Exception ex)
         {
@@ -1899,9 +1883,12 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 return VocabularyWordSaveResult.NotLearnersOwn;
             }
         }
-        return await SaveWordAsync(word, owner, resourceIds) < 0
-            ? VocabularyWordSaveResult.Failed
-            : VocabularyWordSaveResult.Saved;
+        return await SaveWordAsync(word, owner, resourceIds) switch
+        {
+            SentenceStudio.Data.Stores.ILearningResourceAppStore.ResourceGone => VocabularyWordSaveResult.ResourceGone,
+            < 0 => VocabularyWordSaveResult.Failed,
+            _ => VocabularyWordSaveResult.Saved,
+        };
     }
 
     /// <summary>

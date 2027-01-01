@@ -67,22 +67,28 @@ public sealed class VocabularyNewWordTests
         Assert.True(await browser.OpenAsync(A));
 
         await browser.OpenNewWordAsync();
-        Assert.Equal("MyWords_NoResourceNote", browser.EditState.ResourceNoteKey);
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en");
+        string Text(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, english);
+        Assert.Equal("No resource chosen: this word goes into My Words (Korean).", browser.EditState.ResourceNote(Text));
+        browser.ChangeDraft(nameof(NativeVocabularyEditDraft.Language), "German");
+        Assert.Equal("No resource chosen: this word goes into My Words (German).", browser.EditState.ResourceNote(Text));
         browser.ToggleResource(fixture.ResourceId(A), true);
-        Assert.Null(browser.EditState.ResourceNoteKey);
+        Assert.Null(browser.EditState.ResourceNote(Text));
 
         // A smart list is not a resource the learner chose; a word taken out of My Words needs another first.
         var edit = browser.EditState;
         var list = SentenceStudio.Services.SyncIds.MyWords(A, "Korean");
-        NativeVocabularyResource[] resources = [new(list, "My Words", "Korean", false), new("smart", "New Words", "Korean", true)];
+        NativeVocabularyResource[] resources = [new(list, "My Words (Korean)", "Korean", false), new("smart", "New Words", "Korean", true)];
         var inMyWords = edit with
         {
             Detail = edit.Detail! with { AvailableResources = resources, Draft = edit.Draft! with { ResourceIds = [list, "smart"] } },
             Draft = edit.Draft! with { ResourceIds = [list, "smart"] },
         };
-        Assert.Null(inMyWords.ResourceNoteKey);
-        Assert.Equal("MyWords_WordLastResource",
-            (inMyWords with { Draft = edit.Draft! with { ResourceIds = ["smart"] } }).ResourceNoteKey);
+        Assert.Null(inMyWords.ResourceNote(Text));
+        var takenOut = inMyWords with { Draft = edit.Draft! with { ResourceIds = ["smart"] }, ErrorKey = "MyWords_WordLastResource" };
+        const string stays = "This word is in no other resource, so it stays in My Words (Korean). Add it to another resource first, or delete the word.";
+        Assert.Equal(stays, takenOut.ResourceNote(Text));
+        Assert.Equal(stays, takenOut.ErrorText(Text));
         Assert.Equal("MyWords_WordLastResource",
             VocabularyBrowser.SaveErrorKey(NativeVocabularySaveStatus.LastResource, edit.Detail!, edit.Draft!));
         Assert.Equal("MyWords_DeleteRefused",

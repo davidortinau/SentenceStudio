@@ -109,8 +109,8 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         var notices = new List<Element>();
         if (state.Loading)
             notices.Add(new Progress(Prefix + ".status") { Title = string.Empty, AccessibilityText = text("Common_Loading") });
-        if (state.ErrorKey is { } error)
-            notices.Add(style.Text(Prefix + ".error", text(error), TextRole.Body1, AppTextTone.Danger));
+        if (state.ErrorText(text) is { } error)
+            notices.Add(style.Text(Prefix + ".error", error, TextRole.Body1, AppTextTone.Danger));
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
             && state is { Detail: not null, Draft: not null, Creating: false })
         {
@@ -931,8 +931,8 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
 
     private void AddResourceNote(List<Element> fields, VocabularyBrowserEdit state, Func<string, string> text)
     {
-        if (state.ResourceNoteKey is { } note)
-            fields.Add(controller.Style.Text(Prefix + ".resources.empty", text(note), TextRole.Body2,
+        if (state.ResourceNote(text) is { } note)
+            fields.Add(controller.Style.Text(Prefix + ".resources.empty", note, TextRole.Body2,
                 AppTextTone.Secondary));
     }
 

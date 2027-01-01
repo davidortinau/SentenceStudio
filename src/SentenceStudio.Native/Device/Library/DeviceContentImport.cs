@@ -382,8 +382,6 @@ public sealed class DeviceContentImport(
             await DeviceOutbox.EnqueueVocabularyUpdateAsync(connection, transaction, owner, word.Id,
                 [("NativeLanguageTerm", word.NativeLanguageTerm, nativeBefore), ("Language", word.Language, languageBefore)],
                 now, cancellationToken).ConfigureAwait(false);
-        await DeviceMyWords.EnsureAsync(connection, transaction, owner, updates.Select(update => update.Word.Id),
-            resourceLanguage, cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation("Import kept {Kept} of {Offered} source sentences as examples", kept, pendingExamples.Count);
         if (created == 0 && skipped == 0 && updated == 0 && commit.HarvestTranscript)

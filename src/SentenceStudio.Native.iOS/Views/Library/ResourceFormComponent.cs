@@ -201,7 +201,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
                 && error == "ResourceEdit_AutoUpdated"))
             notices.Add(style.Alert(state.Phase == NativeResourceDetailPhase.Conflict
                     ? NativeAccess.ResourceConflict : Id + "error",
-                FormatError(error, text), NativeMessageKind.Error, compact: true));
+                FormatError(error, text, state.StoredTitle), NativeMessageKind.Error, compact: true));
         if (unavailable)
         {
             if (state.Status is null && state.ErrorKey is null)
@@ -258,7 +258,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
                 value => resources.ChangeDraft(NativeResourceField.MediaType, value), readOnly, enabled),
             Select(text(creating ? "ResourceAdd_LanguageLabel" : "ResourceEdit_Language"), state.Language,
                 Constants.Languages, Id + "language",
-                value => resources.ChangeDraft(NativeResourceField.Language, value), readOnly, enabled),
+                value => resources.ChangeDraft(NativeResourceField.Language, value), readOnly, enabled && !state.LanguageFixed),
         };
         if (!creating && !readOnly)
             basic.Add(Field(text("ResourceEdit_MediaUrl"), state.MediaUrl, Id + "media.url",
@@ -326,10 +326,10 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
         return sections;
     }
 
-    internal static string FormatError(string key, Func<string, string> text) =>
+    internal static string FormatError(string key, Func<string, string> text, string? storedTitle = null) =>
         key is "ResourceEdit_DeleteFailed" or "FailedToLoadVocabularyData"
             ? string.Format(CultureInfo.CurrentCulture, text(key), text("Common_Error"))
-            : text(key);
+            : NativeMyWordsText.Of(text, key, storedTitle);
 
     // ------------------------------------------------------------------ fields
 

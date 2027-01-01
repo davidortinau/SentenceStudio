@@ -178,7 +178,7 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.VocabularyWords.Select(word => word.Id).Should().Equal(WordId);
         db.ResourceVocabularyMappings.Should().BeEmpty();
-        db.LearningResources.Should().NotContain(resource => resource.Title == SentenceStudio.Services.MyWords.Title);
+        db.LearningResources.Should().NotContain(resource => SentenceStudio.Services.MyWords.Is(resource.Id));
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
         var undone = await handler.UndoAsync(Owner, args, execution.PriorStateJson!, CancellationToken.None);
 
         undone.NothingChanged.Should().BeTrue();
-        undone.Summary.Should().Be("Nothing was changed: “사과” is in no other resource, so it stays in My Words.");
+        undone.Summary.Should().Be("Nothing was changed: “사과” is in no other resource, so it stays in My Words (Korean).");
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public sealed class CoachVocabularyEntryLinkTests : IDisposable
 
         var refusal = (await act.Should().ThrowAsync<CoachToolException>()).Which;
         refusal.Kind.Should().Be(CoachToolFailureKind.InvalidArgument);
-        refusal.Reason.Should().Contain("in no other resource");
+        refusal.Reason.Should().StartWith("My Words (Korean) holds words that are in no other resource");
     }
 
     [Fact]

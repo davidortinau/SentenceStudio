@@ -8,6 +8,10 @@ internal sealed record LearningResourceWord(
 
 internal sealed record LearningResourceViewState
 {
+    /// <summary>A My Words list: its language cannot be changed.</summary>
+    public bool LanguageFixed { get; init; }
+    /// <summary>The title as it is stored, for a message that names the list.</summary>
+    public string? StoredTitle { get; init; }
     internal NativeResourceDetailPhase Phase { get; init; } = NativeResourceDetailPhase.Loading;
     internal string Title { get; init; } = string.Empty;
     internal string? Description { get; init; }

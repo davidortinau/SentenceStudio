@@ -143,6 +143,9 @@ public sealed partial class DeviceLearningResourceStore
             }
             resource.UserProfileId = owner;
             resource.UpdatedAt = now;
+            // A My Words list's language is fixed.
+            if (MyWords.Is(resource.Id))
+                resource.Language = stored.Language;
             await connection.ExecuteAsync(transaction,
                 """
                 UPDATE "LearningResource" SET "Title" = @title, "Description" = @description, "MediaType" = @mediaType,
@@ -157,8 +160,6 @@ public sealed partial class DeviceLearningResourceStore
             await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resource.Id,
                 DeviceLibraryRows.ResourceFields(resource), now, default).ConfigureAwait(false);
             await LinkWordsAsync(connection, transaction, owner, resource.Id, wordIds, now).ConfigureAwait(false);
-            await DeviceMyWords.RelabelledAsync(connection, transaction, owner, resource.Id, stored.Language,
-                resource.Language, default).ConfigureAwait(false);
             return resource.Id;
         }, default);
 

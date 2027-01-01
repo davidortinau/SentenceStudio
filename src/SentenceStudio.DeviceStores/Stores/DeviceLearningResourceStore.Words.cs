@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.DeviceData.Sync;
 using SentenceStudio.Services;
@@ -132,7 +133,7 @@ public sealed partial class DeviceLearningResourceStore
                 if (!await EditableResourceAsync(connection, transaction, owner, resourceId).ConfigureAwait(false))
                 {
                     logger.LogWarning("Refused saving a new word into a resource that is not the learner's, or a smart list.");
-                    return -1;
+                    return ILearningResourceAppStore.ResourceGone;
                 }
             var now = DateTime.UtcNow;
             word.UserProfileId = owner;
@@ -278,6 +279,7 @@ public sealed partial class DeviceLearningResourceStore
                 resourceIds).ConfigureAwait(false), ct).ConfigureAwait(false);
         return saved switch
         {
+            ILearningResourceAppStore.ResourceGone => VocabularyWordSaveResult.ResourceGone,
             null or < 0 => VocabularyWordSaveResult.NotLearnersOwn,
             _ => VocabularyWordSaveResult.Saved,
         };

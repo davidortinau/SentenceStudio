@@ -86,7 +86,7 @@ internal sealed partial class AndroidSliceShell
             && !(state.IsSmartResource
                 && state.Phase == NativeResourceDetailPhase.ReadOnly
                 && error == "ResourceEdit_AutoUpdated"))
-            Add("error", () => StatusAlert(FormatResourceError(error), palette, error: true,
+            Add("error", () => StatusAlert(FormatResourceError(error, state.StoredTitle), palette, error: true,
                 automationId: state.Phase == NativeResourceDetailPhase.Conflict
                     ? NativeAccess.ResourceConflict : "native.resources.form.error"));
 
@@ -187,7 +187,7 @@ internal sealed partial class AndroidSliceShell
             ResourceSelect(resources, ResourceMenu.FormLanguage, NativeResourceField.Language,
                 Localize(creating ? "ResourceAdd_LanguageLabel" : "ResourceEdit_Language"),
                 state.Language, Constants.Languages, "native.resources.form.language",
-                readOnly, state.IsSmartResource, palette),
+                readOnly || state.LanguageFixed, state.IsSmartResource, palette),
         };
         if (!creating && !state.IsSmartResource)
             basic.Add(ResourceField(resources, NativeResourceField.MediaUrl,
@@ -887,8 +887,8 @@ internal sealed partial class AndroidSliceShell
                 modifier: Modifier.TestTag("native.resources.form.vocabulary.file.status")));
     }
 
-    private static string FormatResourceError(string key) =>
+    private static string FormatResourceError(string key, string? storedTitle) =>
         key is "ResourceEdit_DeleteFailed" or "FailedToLoadVocabularyData"
             ? string.Format(CultureInfo.CurrentCulture, Localize(key), Localize("Common_Error"))
-            : Localize(key);
+            : NativeMyWordsText.Of(Localize, key, storedTitle);
 }

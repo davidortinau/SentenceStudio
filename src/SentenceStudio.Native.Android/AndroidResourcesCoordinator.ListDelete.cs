@@ -93,7 +93,8 @@ internal sealed partial class AndroidResourcesCoordinator
                 await LoadListAsync();
         }
         else
-            ListFeedback = _text(NativeResourcePresenter.ListDeleteErrorKey(result));
+            ListFeedback = NativeMyWordsText.Of(_text, NativeResourcePresenter.ListDeleteErrorKey(result),
+                _presenter.List.Items.IsDefault ? null : _presenter.List.Items.FirstOrDefault(item => item.Id == id)?.Title);
         Publish();
     }
 }

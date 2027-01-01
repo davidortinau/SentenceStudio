@@ -4378,7 +4378,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Nothing was changed: “{0}” is in no other resource, so it stays in My Words..
+        ///   Looks up a localized string similar to Nothing was changed: “{0}” is in no other resource, so it stays in {1}..
         /// </summary>
         internal static string Coach_VocabularyUndo_StaysInMyWords {
             get {
@@ -11443,7 +11443,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to My Words holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first..
+        ///   Looks up a localized string similar to {0} holds words that are in no other resource, so it cannot be deleted. Add those words to another resource, or delete them, first..
         /// </summary>
         internal static string MyWords_DeleteRefused {
             get {
@@ -11452,7 +11452,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to No resource chosen: this word goes into My Words..
+        ///   Looks up a localized string similar to No resource chosen: this word goes into {0}..
         /// </summary>
         internal static string MyWords_NoResourceNote {
             get {
@@ -11461,7 +11461,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to This word is in no other resource, so it stays in My Words. Add it to another resource first, or delete the word..
+        ///   Looks up a localized string similar to This word is in no other resource, so it stays in {0}. Add it to another resource first, or delete the word..
         /// </summary>
         internal static string MyWords_WordLastResource {
             get {
@@ -22914,6 +22914,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string VocabWordEdit_ResourceAssociations {
             get {
                 return ResourceManager.GetString("VocabWordEdit_ResourceAssociations", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing was saved: a resource you chose no longer exists. Clear it and save again..
+        /// </summary>
+        internal static string VocabWordEdit_ResourceGone {
+            get {
+                return ResourceManager.GetString("VocabWordEdit_ResourceGone", resourceCulture);
             }
         }
 

@@ -90,14 +90,22 @@ internal sealed record VocabularyBrowserEdit(
             : detail.AvailableResources.Where(resource =>
                 draft.ResourceIds.Contains(resource.Id, StringComparer.Ordinal)).ToArray();
 
+    private (bool Stays, string ListTitle)? MyWordsNote => Detail is null || Draft is null ? null
+        : MyWords.Note(Detail.AvailableResources.Select(resource => new MyWords.Choice(resource.Id, resource.Title,
+                resource.Language, resource.IsSmartResource)).ToArray(),
+            Draft.ResourceIds, Detail.Draft.ResourceIds, Draft.Language, Detail.TargetLanguage);
+
     /// <summary>
-    /// The line under the word's resources when none is chosen (a smart list does not count): the
-    /// word goes into My Words when saved, or, taken out of My Words, it needs another resource
-    /// first. Null when it has one.
+    /// The line under the word's resources when none is chosen: the My Words list the word goes into,
+    /// by the language the form shows now, or the one that keeps it. Null when it has a resource.
     /// </summary>
-    internal string? ResourceNoteKey =>
-        Draft is null || SelectedResources.Any(resource => !resource.IsSmartResource) ? null
-            : Detail!.Draft.ResourceIds.Any(MyWords.Is) ? "MyWords_WordLastResource" : "MyWords_NoResourceNote";
+    internal string? ResourceNote(Func<string, string> text) => MyWordsNote is { } note
+        ? NativeMyWordsText.Of(text, note.Stays ? NativeMyWordsText.WordLastResource : "MyWords_NoResourceNote", note.ListTitle)
+        : null;
+
+    /// <summary>The editor's error in words; it names the My Words list that keeps the word.</summary>
+    internal string? ErrorText(Func<string, string> text) =>
+        ErrorKey is null ? null : NativeMyWordsText.Of(text, ErrorKey, MyWordsNote?.ListTitle);
 
     /// <summary>
     /// The resources Add to Resource offers: the learner's others, not smart ones (a smart
@@ -670,6 +678,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             Block();
             return;
         }
+        var target = language;
         language = string.IsNullOrWhiteSpace(language) ? "Korean" : language.Trim();
         var now = DateTime.UtcNow;
         _draft = new NativeVocabularyEditDraft(string.Empty, now, initialTarget, string.Empty,
@@ -678,7 +687,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
             new NativeVocabularyEntry(string.Empty, string.Empty, string.Empty,
                 LexicalUnitType.Word, null, null, language, now, now, "Basic",
                 LearningStatus.Unknown, false, []),
-            _draft, _catalog.Resources, null, [], [], [], false, NativeVocabularyDeleteBlock.None);
+            _draft, _catalog.Resources, null, [], [], [], false, NativeVocabularyDeleteBlock.None)
+        { TargetLanguage = target };
         _formLoading = false;
         Notify(VocabularyChanges.Form);
     }
@@ -704,7 +714,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         };
         _editErrorKey = null;
         // The type changes which sections the editor shows; typed text is already on screen.
-        Notify(field == nameof(draft.LexicalUnitType)
+        // The language names the My Words list under the resources.
+        Notify(field is nameof(draft.LexicalUnitType) or nameof(draft.Language)
             ? VocabularyChanges.Form : VocabularyChanges.DraftText);
     }
 
@@ -812,7 +823,7 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
                 ? "NativeVocabulary_ConstituentsLocked"
                 : "VocabWordEdit_SaveFailed",
         NativeVocabularySaveStatus.Conflict => "NativeVocabulary_Conflict",
-        NativeVocabularySaveStatus.LastResource => "MyWords_WordLastResource",
+        NativeVocabularySaveStatus.LastResource => NativeMyWordsText.WordLastResource,
         _ => "VocabWordEdit_NotFound"
     };
 

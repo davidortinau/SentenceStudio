@@ -74,7 +74,7 @@ else
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label ss-body2 text-secondary-ss">@Localize["ResourceEdit_Language"]</label>
-                <select class="form-select form-control-ss" @bind="resource.Language" disabled="@resource.IsSmartResource">
+                <select class="form-select form-control-ss" data-testid="resource-language" @bind="resource.Language" disabled="@(resource.IsSmartResource || SentenceStudio.Services.MyWords.Is(resource.Id))">
                     @foreach (var lang in languages)
                     {
                         <option value="@lang">@lang</option>
@@ -503,7 +503,7 @@ else
             if (!outcome.Succeeded)
             {
                 Toast.ShowError(await IsLastResourceAsync(resource.Id)
-                    ? $"{Localize["MyWords_DeleteRefused"]}"
+                    ? string.Format(Localize["MyWords_DeleteRefused"], resource.Title)
                     : $"{string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"])}");
                 return;
             }
@@ -672,7 +672,7 @@ else
         try
         {
             var (word, linked) = await GetOrCreateWordAsync(targetTerm, quickAddNativeTerm.Trim(), lemma: null, language: resource.Language);
-            var added = linked || await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
+            var added = linked || StaysHere(word) && await ResourceRepo.AddVocabularyToResourceAsync(resource.Id, word.Id);
             if (added)
             {
                 AppendVocabularyWord(word);
@@ -718,7 +718,7 @@ else
             else if (!removed)
             {
                 Toast.ShowError(await IsLastResourceAsync(resource.Id, word.Id)
-                    ? $"{Localize["MyWords_WordLastResource"]}"
+                    ? string.Format(Localize["MyWords_WordLastResource"], resource.Title)
                     : $"{string.Format(Localize["FailedToDeleteVocabulary"], Localize["ResourceEdit_NotFound"])}");
             }
         }
@@ -792,6 +792,8 @@ else
                     var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
+                    if (!StaysHere(dbWord))
+                        continue;
                     resource.Vocabulary.Add(dbWord);
                     added++;
                 }
@@ -864,6 +866,8 @@ else
                     var (dbWord, _) = await GetOrCreateWordAsync(
                         word.TargetLanguageTerm?.Trim() ?? "",
                         word.NativeLanguageTerm?.Trim() ?? "");
+                    if (!StaysHere(dbWord))
+                        continue;
                     resource.Vocabulary.Add(dbWord);
                     added++;
                 }
@@ -989,7 +993,8 @@ Transcript:
                 try
                 {
                     var (word, _) = await GetOrCreateWordAsync(targetTerm, nativeTerm, wordData.Lemma?.Trim(), wordData.Language?.Trim() ?? targetLanguage);
-                    resource.Vocabulary.Add(word);
+                    if (StaysHere(word))
+                        resource.Vocabulary.Add(word);
 
                     if ((DateTime.UtcNow - word.CreatedAt).TotalSeconds < 5)
                         newWordsCreated++;
@@ -1051,6 +1056,10 @@ Transcript:
             Logger.LogError(ex, "{Count} saved words could not be checked for a resource", words.Length);
         }
     }
+
+    /// <summary>A My Words list holds its own language alone: a word of another one went to that language's list.</summary>
+    private bool StaysHere(VocabularyWord word) =>
+        SentenceStudio.Services.MyWords.Fits(resource!.Id, resource.Language, word.Language);
 
     /// <summary>The learner's word with this term, or a new one saved into this resource in the same write (Linked).</summary>
     private async Task<(VocabularyWord Word, bool Linked)> GetOrCreateWordAsync(string targetTerm, string nativeTerm, string? lemma = null, string? language = null)

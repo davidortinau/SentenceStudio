@@ -195,13 +195,14 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   target language (blank, `Unknown` and `Other` are no language). The rule is
   `src/SentenceStudio.Shared/Services/MyWords.cs`, carried out on devices by `DeviceMyWords` and on the
   server by `MyWordsLinks`.
-  - *The list* is an ordinary resource (`Title` "My Words", `Tags` "my-words", `MediaType` "Vocabulary
-    List") under `SyncIds.MyWords`: `mw:` and the first 16 bytes, as lower-case hex, of the SHA-256 of
-    `owner U+001F language`, language trimmed and lower-case; so devices that make it offline make one.
-    The ID is what marks it: a learner may change its title and tags. When the list under an ID was
-    given another language, the next ID is used (`owner U+001F language U+001F 1`, then 2), and the save
-    that changed it puts its words where they belong: those of the old language, and those without one,
-    leave it, for the old language's next list when they are in no other resource.
+  - *The list* is an ordinary resource (`Title` "My Words (Korean)", the language by its English name
+    whatever the display language, `Tags` "my-words", `MediaType` "Vocabulary List") under
+    `SyncIds.MyWords`: `mw:` and the first 16 bytes, as lower-case hex, of the SHA-256 of `owner U+001F
+    language`, language trimmed and lower-case; so devices that make it offline make one. The ID is
+    what marks it: a learner may change its title and tags.
+  - *Its language is fixed.* Every client keeps the stored one when it saves the list. A `row.upsert`
+    that names another (an app from before the rule) is applied without it and answered `refused` with
+    the row as it stands.
   - *A device* applies it at the end of the learner's action, in the same transaction (a word added
     with no resource, taken out of its last one, left by a deleted resource, given another language,
     kept or brought back by a merge or its undo), and queues one `resource.create` of the list with the
@@ -209,8 +210,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     there as it is, makes one another device deleted again, and links the words either way.
   - *The server* applies it too, for apps from before the rule and for two devices that each took one of
     a word's last links: a deleted resource's words in that change, and the words of a push's
-    `vocabulary.create`, `resource.unlink`, `vocabulary.update` of `Language` and `resource.create` of a My
-    Words list once all its changes are applied (a device may save a word and link it in two changes), in a transaction of its own; if that
+    `vocabulary.create`, `resource.unlink` and `vocabulary.update` of `Language` once all its changes are applied (a device may save a word and link it in two changes), in a transaction of its own; if that
     fails the push fails and is sent again, and the repairs run either way (a change answered
     `duplicate` counts for both). The device receives the link with its pull.
   - *A word and its resource belong in one change:* a device names the resources of a new word in its

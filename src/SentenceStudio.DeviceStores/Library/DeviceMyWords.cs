@@ -20,8 +20,7 @@ internal static class DeviceMyWords
     /// language of the resource the words are leaving, for a word without one.
     /// </summary>
     internal static async Task EnsureAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
-        IEnumerable<string> wordIds, string? leavingLanguage, CancellationToken cancellationToken,
-        string? relabelledList = null)
+        IEnumerable<string> wordIds, string? leavingLanguage, CancellationToken cancellationToken)
     {
         string? target = null;
         var haveTarget = false;
@@ -47,7 +46,7 @@ internal static class DeviceMyWords
                     r => r.StrOrNull("TargetLanguage"), cancellationToken, ("@owner", owner)).ConfigureAwait(false);
                 haveTarget = true;
             }
-            var changes = MyWords.Plan(words, links, leavingLanguage, target, relabelledList);
+            var changes = MyWords.Plan(words, links, leavingLanguage, target);
             foreach (var (language, ids) in changes.Join)
                 await JoinAsync(connection, transaction, owner, language, ids, cancellationToken).ConfigureAwait(false);
             foreach (var link in changes.Leave)
@@ -59,21 +58,6 @@ internal static class DeviceMyWords
                     false, DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
             }
         }
-    }
-
-    /// <summary>
-    /// After the owner's resource was saved with <paramref name="language"/>: a My Words list given
-    /// another language keeps only the words that belong in it now.
-    /// </summary>
-    internal static async Task RelabelledAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
-        string resourceId, string? oldLanguage, string? language, CancellationToken cancellationToken)
-    {
-        if (!MyWords.Is(resourceId) || MyWords.SameLanguage(oldLanguage, language))
-            return;
-        var words = await connection.QueryAsync(transaction,
-            "SELECT \"VocabularyWordId\" FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @id",
-            r => r.Str("VocabularyWordId"), cancellationToken, ("@id", resourceId)).ConfigureAwait(false);
-        await EnsureAsync(connection, transaction, owner, words, oldLanguage, cancellationToken, resourceId).ConfigureAwait(false);
     }
 
     /// <summary>The owner's words in this resource and in no other (smart lists do not count).</summary>
@@ -100,21 +84,14 @@ internal static class DeviceMyWords
         string language, IReadOnlyList<string> wordIds, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        LearningResource? list = null;
-        for (var number = 0; list is null; number++)
+        var id = SyncIds.MyWords(owner, language);
+        var list = await connection.FirstOrDefaultAsync(transaction,
+            "SELECT * FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+            DeviceRows.ReadLearningResource, cancellationToken, ("@id", id), ("@owner", owner)).ConfigureAwait(false);
+        if (list is null)
         {
-            var id = SyncIds.MyWords(owner, language, number);
-            var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT * FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
-                DeviceRows.ReadLearningResource, cancellationToken, ("@id", id), ("@owner", owner)).ConfigureAwait(false);
-            if (stored is null)
-            {
-                list = MyWords.NewList(id, owner, language, now);
-                await DeviceLibraryRows.InsertResourceAsync(connection, transaction, list, cancellationToken).ConfigureAwait(false);
-            }
-            // The learner gave that list another language: the next one is this language's.
-            else if (MyWords.SameLanguage(stored.Language, language))
-                list = stored;
+            list = MyWords.NewList(id, owner, language, now);
+            await DeviceLibraryRows.InsertResourceAsync(connection, transaction, list, cancellationToken).ConfigureAwait(false);
         }
         foreach (var wordId in wordIds)
             await DeviceLibraryRows.LinkAsync(connection, transaction, list.Id, wordId, cancellationToken).ConfigureAwait(false);

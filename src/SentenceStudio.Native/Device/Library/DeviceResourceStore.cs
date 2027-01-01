@@ -180,6 +180,9 @@ public sealed partial class DeviceResourceStore(
                 """;
             if (content is not null)
             {
+                // A My Words list's language is fixed.
+                if (MyWords.Is(resourceId))
+                    language = content.Language;
                 sql += ", \"MediaType\" = @mediaType, \"Language\" = @language, \"MediaUrl\" = @mediaUrl, "
                     + "\"Transcript\" = @transcript, \"Translation\" = @translation";
                 where += " AND \"MediaType\" IS @oMediaType AND \"Language\" IS @oLanguage AND \"MediaUrl\" IS @oMediaUrl"
@@ -200,9 +203,6 @@ public sealed partial class DeviceResourceStore(
                 fields.Add(("UpdatedAt", updatedAt));
                 await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
                     fields, updatedAt, cancellationToken).ConfigureAwait(false);
-                if (content is not null)
-                    await DeviceMyWords.RelabelledAsync(connection, transaction, owner, resourceId, content.Language,
-                        language, cancellationToken).ConfigureAwait(false);
                 return ResourceMetadataUpdateResult.Success;
             }
             var smart = await connection.FirstOrDefaultAsync(transaction,
@@ -415,6 +415,12 @@ public sealed partial class DeviceResourceStore(
                 if (linked.Count > 0)
                     await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, linked, true,
                         DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+                // A word of another language belongs in that language's list.
+                if (MyWords.Is(resourceId))
+                    await DeviceMyWords.EnsureAsync(connection, transaction, owner, await connection.QueryAsync(transaction,
+                        "SELECT \"VocabularyWordId\" FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = @r",
+                        r => r.Str("VocabularyWordId"), cancellationToken, ("@r", resourceId)).ConfigureAwait(false), null,
+                        cancellationToken).ConfigureAwait(false);
                 return new NativeResourceImportResult(added, skipped, NativeResourceMutationResult.Success)
                 {
                     CreatedCount = created, ExistingLinkedCount = existing,

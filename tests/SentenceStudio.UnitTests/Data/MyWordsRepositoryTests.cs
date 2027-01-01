@@ -204,35 +204,31 @@ public sealed class MyWordsRepositoryTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AListGivenAnotherLanguage_KeepsOnlyThatLanguagesWords(bool nativeSave)
+    public async Task AListsLanguage_IsFixed_AndTheRestOfAnEditIsSaved(bool nativeSave)
     {
-        Resource("one");
-        Word("사과", "Korean", A);
-        Word("배", null, A);
-        Word("감", "Korean", A, "one");
-        await _resources.EnsureWordsHaveResourceAsync(["사과", "배"]);
-        await _resources.AddVocabularyToResourceAsync(Korean, "감");
+        Word("사과", "korean", A);
+        await _resources.EnsureWordsHaveResourceAsync(["사과"]);
         var list = (await _resources.GetResourceAsync(Korean))!;
+        list.Title.Should().Be("My Words (Korean)");
 
         if (nativeSave)
         {
             var text = Read(db => db.LearningResources.Where(row => row.Id == Korean).Select(row => row.UpdatedAt.ToString()).Single());
             var original = new ResourceContentSnapshot(new ResourceMetadataSnapshot(list.UpdatedAt, list.Title, list.Description,
                 list.Tags, text), list.MediaType, list.Language, list.MediaUrl, list.Transcript, list.Translation);
-            (await _resources.UpdateResourceContentAsync(Korean, A, original, new ResourceContentUpdate(list.Title!, list.Description,
+            (await _resources.UpdateResourceContentAsync(Korean, A, original, new ResourceContentUpdate("Mine", list.Description,
                 list.Tags, list.MediaType, "German", list.MediaUrl, list.Transcript, list.Translation)))
                 .Should().Be(ResourceMetadataUpdateResult.Success);
         }
         else
         {
+            list.Title = "Mine";
             list.Language = "German";
             (await _resources.SaveResourceAsync(list)).Should().Be(Korean);
         }
 
-        var second = SyncIds.MyWords(A, "Korean", 1);
-        ResourcesOf("사과").Should().Equal(second);
-        ResourcesOf("배").Should().Equal([second], "it had the list's old language");
-        ResourcesOf("감").Should().Equal("one");
+        var stored = (await _resources.GetResourceAsync(Korean))!;
+        (stored.Title, stored.Language).Should().Be(("Mine", "Korean"));
     }
 
     [Fact]
@@ -246,7 +242,9 @@ public sealed class MyWordsRepositoryTests : IDisposable
         (await _resources.SaveWordAsync(new VocabularyWord { Id = "배", TargetLanguageTerm = "배", Language = "Korean" }, A, []))
             .Should().Be(1);
         (await _resources.SaveWordAsync(new VocabularyWord { Id = "감", TargetLanguageTerm = "감", Language = "Korean" }, A, ["theirs"]))
-            .Should().Be(-1);
+            .Should().Be(SentenceStudio.Data.Stores.ILearningResourceAppStore.ResourceGone);
+        (await _resources.SaveLearnersVocabularyWordAsync(new VocabularyWord { Id = "감", TargetLanguageTerm = "감" }, A,
+            resourceIds: ["deleted"])).Should().Be(VocabularyWordSaveResult.ResourceGone);
 
         ResourcesOf("사과").Should().Equal("one");
         ResourcesOf("배").Should().Equal(Korean);
@@ -293,13 +291,27 @@ public sealed class MyWordsRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void AWordFormsNote_NamesTheListTheWordGoesInto()
+    {
+        MyWords.Choice[] available = [new(Korean, "Mine", "Korean", false), new("deutsch", "Deutsch", "German", false),
+            new("new", "New Words", "Korean", true)];
+
+        MyWords.Note(available, ["deutsch"], [], "Korean", "Korean").Should().BeNull();
+        MyWords.Note(available, ["new"], [], "korean", "German").Should().Be((false, "Mine"), "a smart list is no choice");
+        MyWords.Note(available, [], [], "german", "Korean").Should().Be((false, "My Words (German)"));
+        MyWords.Note(available, [], [], "", "Korean").Should().Be((false, "Mine"));
+        MyWords.Note(available, [], ["deutsch"], "", "Korean").Should().Be((false, "My Words (German)"), "it leaves a German resource");
+        MyWords.Note(available, [], [Korean], "German", "Korean").Should().Be((true, "Mine"));
+    }
+
+    [Fact]
     public void TheListsId_IsTheSameOnEveryClient()
     {
         // Written down for the other clients (docs/sync-contract.md): owner U+001F "korean".
         SyncIds.MyWords("learner-a", " Korean ").Should().Be(SyncIds.MyWords("learner-a", "korean"))
             .And.Be("mw:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Encoding.UTF8.GetBytes("learner-a\u001fkorean")), 0, 16).ToLowerInvariant());
-        MyWords.Is(SyncIds.MyWords("learner-a", "Korean", 1)).Should().BeTrue();
+        MyWords.Is(SyncIds.MyWords("learner-a", "Korean")).Should().BeTrue();
         MyWords.Is("sr:abc").Should().BeFalse();
         MyWords.Is(null).Should().BeFalse();
     }

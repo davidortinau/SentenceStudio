@@ -278,7 +278,7 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
             kept = result;
         }
 
-        if (await StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource.Id, prior.WordId, args.TargetTerm,
+        if (await StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource, prior.WordId, args.TargetTerm,
                 kept, cancellationToken).ConfigureAwait(false) is { } stays)
         {
             return stays;
@@ -309,11 +309,11 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
     /// <paramref name="kept"/> is why the word itself could not be deleted, when that was tried.
     /// </summary>
     internal static async Task<CoachWriteExecution?> StaysInMyWordsAsync(LearningResourceRepository resources,
-        CoachWriteOwnership ownership, string userProfileId, string resourceId, string wordId, string? term,
+        CoachWriteOwnership ownership, string userProfileId, LearningResource resource, string wordId, string? term,
         VocabularyWordDeleteResult? kept, CancellationToken cancellationToken)
     {
-        if (!MyWords.Is(resourceId)
-            || await resources.CountWordsOnlyInResourceAsync(resourceId, wordId, userProfileId).ConfigureAwait(false) == 0)
+        if (!MyWords.Is(resource.Id)
+            || await resources.CountWordsOnlyInResourceAsync(resource.Id, wordId, userProfileId).ConfigureAwait(false) == 0)
         {
             return null;
         }
@@ -321,7 +321,8 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         var culture = await ownership.InterfaceCultureAsync(userProfileId, cancellationToken).ConfigureAwait(false);
         string Text(string key) => SentenceStudio.LocalizationManager.Instance.GetString(key, culture);
         return new CoachWriteExecution(
-            string.Format(culture, Text("Coach_VocabularyUndo_StaysInMyWords"), Clean(term, TermMaxLength)),
+            string.Format(culture, Text("Coach_VocabularyUndo_StaysInMyWords"), Clean(term, TermMaxLength),
+                Clean(resource.Title, 60)),
             kept switch
             {
                 VocabularyWordDeleteResult.RefusedAnswers => [Text("NativeVocabulary_DeleteUsedByAnswers")],
@@ -587,7 +588,7 @@ public sealed class CoachVocabularyLinkHandler : CoachWriteHandlerBase<CoachVoca
                 userProfileId, new CoachVocabularyLinkArgs(prior.WordId, prior.ResourceId), cancellationToken)
             .ConfigureAwait(false);
 
-        if (await CoachVocabularyEntryHandler.StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource.Id, word.Id,
+        if (await CoachVocabularyEntryHandler.StaysInMyWordsAsync(_resources, _ownership, userProfileId, resource, word.Id,
                 word.TargetLanguageTerm, null, cancellationToken).ConfigureAwait(false) is { } stays)
         {
             return stays;

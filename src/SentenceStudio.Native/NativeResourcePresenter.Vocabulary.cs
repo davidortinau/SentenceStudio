@@ -347,7 +347,7 @@ public sealed partial class NativeResourcePresenter
         NativeResourceMutationResult.SmartReadOnly => "ResourceEdit_AutoUpdated",
         NativeResourceMutationResult.AlreadyPresent => "ResourceAdd_NoDuplicates",
         NativeResourceMutationResult.Invalid => "NativeResources_SaveInvalid",
-        NativeResourceMutationResult.LastResource => "MyWords_WordLastResource",
+        NativeResourceMutationResult.LastResource => NativeMyWordsText.WordLastResource,
         _ => "NativeResources_SaveError"
     };
 

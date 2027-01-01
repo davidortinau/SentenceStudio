@@ -324,7 +324,7 @@ else
             {
                 Toast.ShowError(SentenceStudio.Services.MyWords.Is(resource.Id)
                         && await ResourceRepo.CountWordsOnlyInResourceAsync(resource.Id, userProfileId: owner) > 0
-                    ? Localize["MyWords_DeleteRefused"]
+                    ? string.Format(Localize["MyWords_DeleteRefused"], resource.Title)
                     : string.Format(Localize["ResourceEdit_DeleteFailed"], Localize["ResourceEdit_NotFound"]));
                 return;
             }

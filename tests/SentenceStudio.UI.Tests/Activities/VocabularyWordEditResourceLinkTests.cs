@@ -122,7 +122,10 @@ public sealed class VocabularyWordEditResourceLinkTests
         await using var fixture = await CreateAsync();
         var (id, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
             ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = "0" }));
-        fixture.Renderer.RenderedText(id).Should().Contain("No resource chosen: this word goes into My Words.");
+        fixture.Renderer.RenderedText(id).Should().Contain("No resource chosen: this word goes into My Words (Korean).");
+        Members.Set(page, "wordLanguage", "German");
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => ((IHandleEvent)page).HandleEventAsync(new EventCallbackWorkItem(() => { }), null));
+        fixture.Renderer.RenderedText(id).Should().Contain("No resource chosen: this word goes into My Words (German).");
         Members.Set(page, "targetLanguageTerm", "하늘");
         Members.Set(page, "nativeLanguageTerm", "sky");
         Members.Set(page, "wordLanguage", "Korean");
@@ -189,6 +192,67 @@ public sealed class VocabularyWordEditResourceLinkTests
             .Should().HaveCount(2).And.OnlyContain(m => m.ResourceId == resource.Id);
     }
 
+    [Fact]
+    public async Task Save_WhenAChosenResourceIsGone_SaysSoAndKeepsTheForm()
+    {
+        await using var fixture = await CreateAsync();
+        var (resource, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var (_, page) = await fixture.Renderer.RenderAsync<WordEditPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = "0" }));
+        Members.Set(page, "targetLanguageTerm", "하늘");
+        Members.Set(page, "nativeLanguageTerm", "sky");
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+            Members.Get<HashSet<string>>(page, "selectedResourceIds").Add(resource.Id));
+        await fixture.Services.GetRequiredService<LearningResourceRepository>()
+            .DeleteResourceAsync(new LearningResource { Id = resource.Id }, ActivityPageFixture.OwnerA);
+
+        await fixture.Renderer.InvokeAsync(page, "SaveWord");
+
+        Members.Get<string>(page, "errorMessage").Should().Be(
+            "Nothing was saved: a resource you chose no longer exists. Clear it and save again.");
+        fixture.Navigation.Visited.Should().BeEmpty();
+        Members.Get<string>(page, "targetLanguageTerm").Should().Be("하늘");
+        Members.Get<HashSet<string>>(page, "selectedResourceIds").Should().Equal(resource.Id);
+        (await fixture.RowsAsync<VocabularyWord>()).Should().NotContain(w => w.TargetLanguageTerm == "하늘");
+    }
+
+    [Fact]
+    public async Task ResourceEdit_OnMyWords_HasAFixedLanguage_AndDoesNotTakeBackAWordOfAnotherOne()
+    {
+        await using var fixture = await CreateAsync();
+        var repository = fixture.Services.GetRequiredService<LearningResourceRepository>();
+        foreach (var (term, language) in new[] { ("Brot", "German"), ("agua", "Spanish") })
+            await repository.SaveWordAsync(new VocabularyWord { TargetLanguageTerm = term, NativeLanguageTerm = "x", Language = language },
+                ActivityPageFixture.OwnerA, []);
+        var (german, spanish) = (SyncIds.MyWords(ActivityPageFixture.OwnerA, "German"), SyncIds.MyWords(ActivityPageFixture.OwnerA, "Spanish"));
+        await SqlAsync(fixture, $"UPDATE \"LearningResource\" SET \"Transcript\" = 'Hola Haus' WHERE \"Id\" = '{german}'");
+        var (id, page) = await fixture.Renderer.RenderAsync<SentenceStudio.WebUI.Pages.ResourceEdit>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = german }));
+        fixture.Renderer.TryGetAttribute(id, "data-testid", "resource-language", "disabled", out var disabled).Should().BeTrue();
+        disabled.Should().Be("True");
+        var (plain, _) = await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
+        var (plainId, _) = await fixture.Renderer.RenderAsync<SentenceStudio.WebUI.Pages.ResourceEdit>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Id"] = plain.Id }));
+        fixture.Renderer.TryGetAttribute(plainId, "data-testid", "resource-language", "disabled", out var open).Should().BeTrue();
+        open.Should().NotBe("True");
+        fixture.Ai.Respond = _ => new List<VocabularyWord>
+        {
+            new() { TargetLanguageTerm = "hola", NativeLanguageTerm = "hello", Language = "Spanish" },
+            new() { TargetLanguageTerm = "Haus", NativeLanguageTerm = "house", Language = "German" },
+        };
+
+        await fixture.Renderer.InvokeAsync(page, "GenerateVocabulary");
+        Members.Set(page, "vocabList", "agua,water");
+        await fixture.Renderer.InvokeAsync(page, "ImportVocabulary");
+
+        var links = (await fixture.RowsAsync<ResourceVocabularyMapping>()).ToLookup(m => m.VocabularyWordId, m => m.ResourceId);
+        var words = (await fixture.RowsAsync<VocabularyWord>()).ToDictionary(w => w.TargetLanguageTerm!, w => w.Id);
+        links[words["Haus"]].Should().Equal(german);
+        links[words["hola"]].Should().Equal(spanish);
+        links[words["agua"]].Should().Equal(spanish);
+        Members.Get<LearningResource>(page, "resource").Vocabulary.Select(w => w.TargetLanguageTerm).Should().BeEquivalentTo("Brot", "Haus");
+    }
+
     private static async Task SqlAsync(ActivityPageFixture fixture, string sql)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
@@ -230,7 +294,7 @@ public sealed class VocabularyWordEditResourceLinkTests
 
         await fixture.Renderer.InvokeAsync(page, "SaveWord");
 
-        Members.Get<string>(page, "errorMessage").Should().Be("This word is in no other resource, so it stays in My Words. "
+        Members.Get<string>(page, "errorMessage").Should().Be("This word is in no other resource, so it stays in My Words (Korean). "
             + "Add it to another resource first, or delete the word.");
         fixture.Navigation.Visited.Should().BeEmpty();
         (await fixture.RowsAsync<ResourceVocabularyMapping>()).Should().ContainSingle(m => m.VocabularyWordId == words[0].Id)

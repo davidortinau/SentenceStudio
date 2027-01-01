@@ -120,7 +120,7 @@ public sealed partial class NativeResourcePresenter
     /// <summary>What a list says when one of its resources was not deleted.</summary>
     internal static string ListDeleteErrorKey(NativeResourceMutationResult result) =>
         result == NativeResourceMutationResult.LastResource
-            ? "MyWords_DeleteRefused" : "NativeResources_DeleteFailed";
+            ? NativeMyWordsText.DeleteRefused : "NativeResources_DeleteFailed";
 
     /// <summary>
     /// Deletes a listed resource (a list row's Delete, after the person confirmed): the same
