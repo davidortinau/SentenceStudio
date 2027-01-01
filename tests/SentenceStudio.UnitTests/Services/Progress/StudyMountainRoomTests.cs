@@ -33,6 +33,22 @@ public sealed class StudyMountainRoomTests
         (room.Top, room.IsLow).Should().Be((0, false));
     }
 
+    /// <summary>The first day: the language and the counts, and no accuracy yet.</summary>
+    [Theory]
+    [InlineData(366, 58)]
+    [InlineData(319, 58)]
+    [InlineData(366, 40)]
+    public void TwoLines_HaveALowMountainBesideThemAll(double row, double height)
+    {
+        StudyMountainRoom.Line[] lines = [new(120, 0, 34), new(171, 36, height)];
+        var room = StudyMountainRoom.BesideHeader(row, height, 1, lines)!;
+        (room.Top, room.Height, room.IsLow).Should().Be((0, height, true));
+        room.Width.Should().BeApproximately(height / 0.866 * 1.5, 0.01);
+        (171 + StudyMountainRoom.Gap + room.Width).Should().BeLessThanOrEqualTo(row);
+        StudyMountainRoom.BesideHeader(row, height, 1.31, lines).Should().BeNull("large text has the whole row");
+        StudyMountainRoom.BesideHeader(row, 39, 1, [new(120, 0, 39)]).Should().BeNull("39 are too few");
+    }
+
     [Fact]
     public void NoRoom_OrLargeText_IsNone()
     {

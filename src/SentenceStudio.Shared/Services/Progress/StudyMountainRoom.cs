@@ -53,8 +53,8 @@ public static class StudyMountainRoom
 
     /// <summary>
     /// The room beside the header's text by its lines: beside all of them as <see cref="BesideHeader(double, double, double, double)"/>
-    /// has it, or, where one is too long, as the counts are in Korean, over or under that one. The one that gives the
-    /// largest mountain; null without room. Nothing moves for it.
+    /// has it, also where the text is lower than that, or, where one is too long, as the counts are in Korean, over or under
+    /// that one. The one that gives the largest mountain; null without room. Nothing moves for it.
     /// </summary>
     public static Beside? BesideHeader(double rowWidth, double textHeight, double textScale, IReadOnlyList<Line> lines)
     {
@@ -68,8 +68,8 @@ public static class StudyMountainRoom
             return best;
         foreach (var line in lines)
         {
-            // A little air to the line that bounds it.
-            foreach (var (top, bottom) in new[] { (0, line.Top - Gap / 4), (line.Bottom + Gap / 4, textHeight) })
+            // Beside them all, as on a first day whose header has two lines, or with a little air to the line that bounds it.
+            foreach (var (top, bottom) in new[] { (0, textHeight), (0, line.Top - Gap / 4), (line.Bottom + Gap / 4, textHeight) })
             {
                 var free = rowWidth - lines.Where(other => other.Top < bottom && other.Bottom > top).Select(other => other.Right).DefaultIfEmpty(0).Max() - Gap;
                 var height = bottom - top;
