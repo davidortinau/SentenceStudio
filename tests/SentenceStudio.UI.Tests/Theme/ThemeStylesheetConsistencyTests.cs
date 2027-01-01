@@ -60,17 +60,17 @@ public class ThemeStylesheetConsistencyTests
     }
 
     [Fact]
-    public void The_javascript_web_fonts_match_the_catalogue()
+    public void The_apps_own_pages_ask_Google_for_no_font()
     {
-        var appJs = ReadSource("src", "SentenceStudio.UI", "wwwroot", "js", "app.js");
-        var fonts = Regex.Match(appJs, @"THEME_WEB_FONTS\s*=\s*\{(?<items>[^}]*)\}");
-        fonts.Success.Should().BeTrue();
-
-        Regex.Matches(fonts.Groups["items"].Value, @"(?<id>[\w-]+): '(?<url>[^']+)'")
-            .Select(m => (m.Groups["id"].Value, m.Groups["url"].Value))
-            .Should().Equal(ThemeCatalog.All.Where(t => t.WebFonts is not null).Select(t => (t.Id, t.WebFonts!)));
-        ReadSource("src", "SentenceStudio.WebApp", "Components", "App.razor")
-            .Should().Contain("CurrentDescriptor.WebFonts", "the first paint takes the same fonts");
+        string[][] sources =
+        [
+            ["src", "SentenceStudio.UI", "wwwroot", "js", "app.js"],
+            ["src", "SentenceStudio.UI", "wwwroot", "css", "app.css"],
+            ["src", "SentenceStudio.WebApp", "Components", "App.razor"],
+            ["src", "SentenceStudio.AppLib", "wwwroot", "index.html"],
+        ];
+        foreach (var source in sources)
+            ReadSource(source).Should().NotContain("fonts.googleapis.com");
     }
 
     [Fact]
@@ -80,13 +80,31 @@ public class ThemeStylesheetConsistencyTests
         var css = ReadSource("src", "SentenceStudio.UI", "wwwroot", "css", "app.css");
         var faces = Regex.Matches(css, @"@font-face\s*\{[^}]*url\('(?<url>[^']+)'\)");
 
-        faces.Should().HaveCount(10);
+        faces.Should().HaveCount(10, "Bricolage Grotesque, four weights of Instrument Sans and five of Noto Sans KR");
         foreach (Match face in faces)
         {
             face.Groups["url"].Value.Should().StartWith("../fonts/");
             File.Exists(Path.Combine(RepoRoot(), "src", "SentenceStudio.UI", "wwwroot", "css", face.Groups["url"].Value))
                 .Should().BeTrue(face.Groups["url"].Value);
         }
+    }
+
+    [Fact]
+    public void A_wrong_answer_is_red_in_every_theme_but_Moeum()
+    {
+        var css = ReadSource("src", "SentenceStudio.UI", "wwwroot", "css", "app.css");
+
+        // Every theme takes the danger colour from :root; Moeum's red is too close to its persimmon.
+        Regex.Matches(css, @"--ss-wrong:\s*([^;]+);").Select(match => match.Groups[1].Value)
+            .Should().Equal("var(--bs-danger)", "var(--bs-body-color)");
+        foreach (var rule in new[] { ".word-wrong", ".text-wrong", @".round-mark[data-mark=""wrong""]", ".counter-chip.incorrect", ".time-card.incorrect" })
+            Regex.Match(css, @"(^|\n)" + Regex.Escape(rule) + @" \{[^}]*\}").Value
+                .Should().Contain("var(--ss-wrong)").And.NotContain("--bs-danger");
+
+        // An activity says "wrong" with it; what is left of the red is an error, a deletion or a rule of a password.
+        foreach (var folder in new[] { "Activities", "Cloze", "DailyReview", "VocabQuiz" })
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src", "SentenceStudio.UI", "Shared", folder), "*.razor"))
+                File.ReadAllText(file).Should().NotContain("text-danger", Path.GetFileName(file));
     }
 
     [Fact]

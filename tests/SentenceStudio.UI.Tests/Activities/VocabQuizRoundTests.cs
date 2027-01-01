@@ -255,16 +255,16 @@ public sealed class VocabQuizRoundTests
         await using var harness = await OpenAsync();
         var right = harness.Get<VocabularyQuizItem>("currentItem").Word.TargetLanguageTerm!;
         await TypeAsync(harness, "가나");
-        harness.Html().Should().NotContain("fw-semibold text-danger");
+        harness.Html().Should().NotContain("fw-semibold text-wrong");
 
         harness.Set("userInput", "가다");
         await harness.DispatchAsync("SubmitTextInput");
         var page = harness.Html();
-        page.Should().Contain("fw-semibold text-danger").And.Contain("You wrote 가다. Type the correct answer to go on.");
+        page.Should().Contain("fw-semibold text-wrong").And.Contain("You wrote 가다. Type the correct answer to go on.");
 
         harness.Set("userInput", right);
         await harness.DispatchAsync("SubmitTextInput");
-        harness.Html().Should().Contain("id=\"quiz-next\"").And.NotContain("fw-semibold text-danger");
+        harness.Html().Should().Contain("id=\"quiz-next\"").And.NotContain("fw-semibold text-wrong");
     }
 
     [Theory]

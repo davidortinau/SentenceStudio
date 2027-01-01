@@ -52,7 +52,7 @@ else if (Step.Kind is DailyReviewStepKind.Recall or DailyReviewStepKind.TypeForm
 else
 {
     var (icon, tone) = Answer.Verdict == DailyReviewVerdict.NotJudged ? ("bi-info-circle-fill", "text-secondary-ss")
-        : feedback.IsRight ? ("bi-check-circle-fill", "text-success") : ("bi-x-circle-fill", "text-danger");
+        : feedback.IsRight ? ("bi-check-circle-fill", "text-success") : ("bi-x-circle-fill", "text-wrong");
     <div data-testid="daily-review-feedback">
         <div class="practice-text fw-semibold"><i class="bi @icon @tone me-2" aria-hidden="true"></i>@feedback.Title</div>
         @if (feedback.Body is { Length: > 0 } body)

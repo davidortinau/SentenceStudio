@@ -171,6 +171,96 @@ public sealed class StartSyncTests(SyncSimulationTests.Server server) : IClassFi
         Assert.Equal(0, await phone.PendingAsync());
     }
 
+    private static string Said(string key) => LocalizationManager.Instance.GetString(key, new System.Globalization.CultureInfo("en"));
+
+    private Task<int> AddLevelAsync(string owner, int level) => OnServerAsync(async store =>
+    {
+        var page = (await LevelAdding.OpenAsync(store, owner, "Korean", "English"))!;
+        page.Pick(level);
+        return await page.AddAsync(Said);
+    });
+
+    private async Task<(int Words, int Lists, int Links)> LevelRowsAsync(string owner)
+    {
+        await using var db = server.Harness.NewContext();
+        return (await db.VocabularyWords.CountAsync(row => row.UserProfileId == owner),
+            await db.LearningResources.CountAsync(row => row.UserProfileId == owner && !row.IsSmartResource),
+            await db.ResourceVocabularyMappings.CountAsync(row => row.Resource.UserProfileId == owner && !row.Resource.IsSmartResource));
+    }
+
+    [SimulationFact]
+    public async Task Words_by_level_are_added_on_the_web_once_for_the_learner_who_asked_and_come_down_to_a_device()
+    {
+        var (owner, other) = (await NewAccountAsync(), await NewAccountAsync());
+        using var phone = server.Device("phone", owner, Folder());
+        await phone.SyncAsync();
+
+        Assert.Equal(881, await AddLevelAsync(owner, 1));
+        Assert.Equal((881, 1, 881), await LevelRowsAsync(owner));
+        Assert.Equal((0, 0, 0), await LevelRowsAsync(other));
+
+        // The same page again, after an answer that was lost.
+        await OnServerAsync(async store =>
+        {
+            var page = (await LevelAdding.OpenAsync(store, owner, "Korean", "English"))!;
+            Assert.Equal((true, 2, 1928), (page.IsAdded(1), page.Level, page.Count(2)));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await page.AddAsync(Said);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), clock.Elapsed.ToString());
+            return await page.AddAsync(Said);
+        });
+        Assert.Equal((2809, 2, 2809), await LevelRowsAsync(owner));
+        // Two tabs that were opened before either added anything.
+        var third = await NewAccountAsync();
+        await OnServerAsync(async store =>
+        {
+            var tabs = await Task.WhenAll(LevelAdding.OpenAsync(store, third, "Korean", "English"), LevelAdding.OpenAsync(store, third, "Korean", "English"));
+            await Task.WhenAll(tabs.Select(tab => tab!.AddAsync(Said)));
+            return true;
+        });
+        Assert.Equal((881, 1, 881), await LevelRowsAsync(third));
+        Assert.True(await OnServerAsync(async store => (await LevelAdding.OpenAsync(store, owner, "Korean", "English"))!.IsAdded(2)));
+
+        // Another learner has all of it to add, and gets rows of their own.
+        Assert.Equal(881, await AddLevelAsync(other, 1));
+        Assert.Equal((881, 1, 881), await LevelRowsAsync(other));
+        Assert.Equal((2809, 2, 2809), await LevelRowsAsync(owner));
+        await phone.SyncAsync();
+        Assert.Equal(["2809"], await phone.QueryAsync("SELECT CAST(COUNT(*) AS TEXT) FROM \"VocabularyWord\"", r => r.GetString(0)));
+        Assert.Equal(["2809"], await phone.QueryAsync(
+            "SELECT CAST(COUNT(*) AS TEXT) FROM \"ResourceVocabularyMapping\" m JOIN \"LearningResource\" r ON r.\"Id\" = m.\"ResourceId\" WHERE r.\"IsSmartResource\" = 0", r => r.GetString(0)));
+    }
+
+    [SimulationFact]
+    public async Task A_level_links_the_learners_own_word_and_brings_a_deleted_one_back()
+    {
+        var owner = await NewAccountAsync();
+        var (mine, gone) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        await using (var db = server.Harness.NewContext())
+        {
+            foreach (var (id, term, meaning) in new[] { (mine, "가게", "my corner shop"), (gone, "커피", "my coffee") })
+            {
+                db.VocabularyWords.Add(new VocabularyWord { Id = id, UserProfileId = owner, TargetLanguageTerm = term, NativeLanguageTerm = meaning, Language = "Korean",
+                    LexicalUnitType = LexicalUnitType.Word, CreatedAt = DateTime.UtcNow.AddDays(-9), UpdatedAt = DateTime.UtcNow.AddDays(-9) });
+                db.VocabularyProgresses.Add(new VocabularyProgress { UserId = owner, VocabularyWordId = id, TotalAttempts = 4, MasteryScore = 0.5f });
+            }
+            await db.SaveChangesAsync();
+            await HiddenRows.HideWordAsync(db, owner, gone, DateTime.UtcNow.AddDays(-1), default);
+        }
+        Assert.Equal((1, 0, 0), await LevelRowsAsync(owner));
+
+        await AddLevelAsync(owner, 1);
+
+        Assert.Equal((881, 1, 881), await LevelRowsAsync(owner));
+        await using var after = server.Harness.NewContext();
+        foreach (var (id, meaning) in new[] { (mine, "my corner shop"), (gone, "my coffee") })
+        {
+            Assert.Equal(meaning, (await after.VocabularyWords.AsNoTracking().SingleAsync(row => row.Id == id)).NativeLanguageTerm);
+            Assert.Equal(4, (await after.VocabularyProgresses.AsNoTracking().SingleAsync(row => row.VocabularyWordId == id)).TotalAttempts);
+            Assert.True(await after.ResourceVocabularyMappings.AnyAsync(link => link.VocabularyWordId == id && link.Resource.UserProfileId == owner && !link.Resource.IsSmartResource));
+        }
+    }
+
     [SimulationFact]
     public async Task An_introduction_answered_on_one_device_is_not_shown_on_another_and_an_unknown_setting_disturbs_nobody()
     {

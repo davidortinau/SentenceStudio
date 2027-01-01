@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,8 @@ public sealed class StartPageTests
 
         await ClickAsync(fixture, page, "start-begin");
         await ClickAsync(fixture, page, "start-word");
-        fixture.Renderer.Everything(page).Should().Contain("1 word").And.Contain("start-falls");
+        // The number is larger than the word beside it, and the two are read as one line.
+        Regex.Replace(fixture.Renderer.Everything(page), @"\s+", " ").Should().Contain("start-number 1 word").And.Contain("start-falls");
         await ClickAsync(fixture, page, "start-enough");
         // With a word tapped it is about a new account; the other form is one tap away, and neither asks for a name.
         fixture.Renderer.Everything(page).Should().Contain("Keep your word").And.Contain("confirmPassword").And.NotContain("displayName");
@@ -38,6 +40,26 @@ public sealed class StartPageTests
         fixture.Navigation.Visited.Should().BeEmpty();
         world.Draft!.Tapped.Should().HaveCount(1);
         (await fixture.RowsAsync<VocabularyWord>()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_level_is_a_choice_with_a_state_and_its_words_are_counted_drawn_and_kept()
+    {
+        var world = new World();
+        await using var fixture = await world.OpenAsync();
+        var page = await PageAsync(fixture);
+        await ClickAsync(fixture, page, "start-begin");
+        string Shown() => Regex.Replace(fixture.Renderer.Everything(page), @"\s+", " ");
+        Shown().Should().Contain("Studied Korean before?").And.Contain("Level 1, 881 words").And.NotContain("start-crowd");
+
+        await ClickAsync(fixture, page, "start-level-1");
+        Shown().Should().Contain("start-number 881 words").And.Contain("start-crowd-list");
+        world.Draft!.Level.Should().Be(1);
+        await ClickAsync(fixture, page, "start-level-1");
+        Shown().Should().Contain("start-number 0 words").And.NotContain("start-crowd");
+        await ClickAsync(fixture, page, "start-level-2");
+        await ClickAsync(fixture, page, "start-enough");
+        Shown().Should().Contain("2,809").And.Contain("confirmPassword");
     }
 
     [Fact]

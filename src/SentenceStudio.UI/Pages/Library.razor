@@ -7,6 +7,7 @@
 @inject SentenceStudio.Data.Stores.ISkillProfileEditStore SkillStore
 @inject SentenceStudio.Data.Stores.IMinimalPairStore PairStore
 @inject IProgressService Progress
+@inject SentenceStudio.Data.Stores.IUserProfileAppStore Profiles
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject DeviceSyncNow SyncNow
 @inject ILogger<Library> Logger
@@ -60,6 +61,13 @@
                         <span>@Localize[label]</span>
                     </a>
                 }
+                @if (offersLevels)
+                {
+                    <a class="library-add" href="@ReturnTo.Via("/library/levels", ReturnTo.Library)" id="library-levels">
+                        <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                        <span>@Localize["Levels_Tile"]</span>
+                    </a>
+                }
             </div>
         </section>
     </div>
@@ -71,6 +79,7 @@
 
 @code {
     private int? resourceCount, wordCount, skillCount, pairCount;
+    private bool offersLevels;
     private bool disposed;
 
     private static readonly (string Href, string Icon, string Label, string Id)[] QuickAdd =
@@ -126,6 +135,16 @@
         {
             Logger.LogWarning("The Library was not counted: no signed-in learner.");
             return;
+        }
+        // Words by level are there for some languages, explained in the learner's own.
+        try
+        {
+            offersLevels = await Profiles.GetByIdAsync(owner) is { } profile
+                && SentenceStudio.Services.Starting.LevelWords.For(profile.TargetLanguage, profile.NativeLanguage) is not null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The Library could not read the languages of the learner.");
         }
         async Task<int?> Of(string what, Func<Task<int>> count)
         {

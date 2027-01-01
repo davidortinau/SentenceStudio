@@ -35,7 +35,7 @@
         </div>
     }
 
-    <button class="btn btn-ss-primary w-100" @onclick="SubmitPhrase"
+    <button class="btn btn-ss-primary activity-button w-100" @onclick="SubmitPhrase"
             disabled="@(isBusy || string.IsNullOrWhiteSpace(phrase))">
         @if (isBusy)
         {

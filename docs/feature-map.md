@@ -43,6 +43,7 @@ a page, a destination, an activity or an automation ID (CI checks it is current)
 | `/import-content` | `src/SentenceStudio.UI/Pages/ImportContent.razor` |
 | `/import/channel/{Id?}` | `src/SentenceStudio.UI/Pages/ChannelDetail.razor` |
 | `/library` | `src/SentenceStudio.UI/Pages/Library.razor` |
+| `/library/levels` | `src/SentenceStudio.UI/Pages/LibraryLevels.razor` |
 | `/library/mountain` | `src/SentenceStudio.UI/Pages/LibraryMountain.razor` |
 | `/library/not-sorted` | `src/SentenceStudio.UI/Pages/LibraryNotSorted.razor` |
 | `/media-import` | `src/SentenceStudio.UI/Pages/MediaImport.razor` |

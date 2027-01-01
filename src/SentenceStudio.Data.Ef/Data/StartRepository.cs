@@ -128,6 +128,10 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
     {
         if (await db.LearningResources.AnyAsync(row => row.Id == made.Resource.Id, cancellationToken))
             return;
+        // A level has one list: another tab may have added it since this one was opened.
+        if (made.Resource.Tags is { } tags && LevelWords.Added(made.Resource.Language ?? string.Empty, [tags]).Count > 0
+            && await db.LearningResources.AnyAsync(row => row.UserProfileId == save.Owner && row.Tags == tags, cancellationToken))
+            return;
         var own = await db.VocabularyWords.OwnedBy(save.Owner).InLanguage(save.Language)
             .Select(word => new { word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm }).ToListAsync(cancellationToken);
         var hidden = HiddenRows.Supported(db)

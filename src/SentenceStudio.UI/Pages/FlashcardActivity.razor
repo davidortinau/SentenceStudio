@@ -20,7 +20,7 @@
         {
             <div class="text-center p-5">
                 <p class="ss-body1 text-secondary-ss">@loadError</p>
-                <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+                <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
             </div>
         }
         else if (showSummary)
@@ -34,7 +34,7 @@
                             <small class="text-secondary-ss">@Localize["Common_Correct"]</small>
                         </div>
                         <div class="text-center">
-                            <div class="ss-title2 text-danger">@results.Count(r => !r.WasCorrect)</div>
+                            <div class="ss-title2 text-wrong">@results.Count(r => !r.WasCorrect)</div>
                             <small class="text-secondary-ss">@Localize["Common_Incorrect"]</small>
                         </div>
                         <div class="text-center">
@@ -47,14 +47,14 @@
                     @foreach (var result in results)
                     {
                         <div class="d-flex align-items-center gap-2 py-1">
-                            <i class="bi @(result.WasCorrect ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger")"></i>
+                            <i class="bi @(result.WasCorrect ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-wrong")"></i>
                             <span class="ss-body1 fw-bold" style="color: var(--ss-primary-ink);">@result.Word.TargetTerm</span>
                             <span class="text-secondary-ss">→</span>
                             <span class="ss-body1">@result.Word.NativeTerm</span>
                         </div>
                     }
                 </div>
-                <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_Done"]</button>
+                <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_Done"]</button>
             </div>
         }
         else if (currentWord is not null)
@@ -65,7 +65,7 @@
                     <span class="ss-body2 text-secondary-ss">
                         <span class="text-success">@results.Count(r => r.WasCorrect) @Localize["Common_Correct"]</span>
                         <span class="mx-1">·</span>
-                        <span class="text-danger">@results.Count(r => !r.WasCorrect) @Localize["Common_Incorrect"]</span>
+                        <span class="text-wrong">@results.Count(r => !r.WasCorrect) @Localize["Common_Incorrect"]</span>
                     </span>
                 </div>
 
@@ -81,12 +81,12 @@
                 </div>
 
                 <div class="d-flex gap-2">
-                    <button class="btn btn-outline-danger flex-fill"
+                    <button class="btn btn-outline-danger btn-answer-wrong activity-button flex-fill"
                             disabled="@isSwipeAnimating"
                             @onclick="() => SwipeByButtonAsync(false)">
                         <i class="bi bi-arrow-left me-1"></i>@Localize["Common_Incorrect"]
                     </button>
-                    <button class="btn btn-outline-success flex-fill"
+                    <button class="btn btn-outline-success activity-button flex-fill"
                             disabled="@isSwipeAnimating"
                             @onclick="() => SwipeByButtonAsync(true)">
                         @Localize["Common_Correct"]<i class="bi bi-arrow-right ms-1"></i>

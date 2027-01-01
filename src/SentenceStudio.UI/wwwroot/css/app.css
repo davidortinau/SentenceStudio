@@ -25,6 +25,10 @@
     --ss-on-success: #fff;
     --ss-on-danger: #fff;
 
+    /* A wrong answer: its text, line and cross, and what its squares are filled with. Deleting and errors are --bs-danger. */
+    --ss-wrong: var(--bs-danger);
+    --ss-wrong-fill: color-mix(in srgb, var(--ss-wrong) 14%, transparent);
+
     /* Where a word came from: one light and one dark set for every theme. */
     --ss-source-drama: #E0531D;
     --ss-source-reading: #CF3F79;
@@ -939,6 +943,7 @@ h3:focus,
 .text-warning-ss { color: var(--bs-warning) !important; }
 .text-error-ss { color: var(--bs-danger) !important; }
 .text-accent-ss { color: var(--ss-accent) !important; }
+.text-wrong { color: var(--ss-wrong) !important; }
 
 .bg-surface { background-color: var(--bs-secondary-bg) !important; }
 .bg-surface-variant { background-color: var(--bs-tertiary-bg) !important; }
@@ -1043,20 +1048,34 @@ h3:focus,
     overflow: hidden;
 }
 
-/* Study's mountain and the Library's books, which Bootstrap Icons does not have. */
-:is(.ss-icon-mountain, .ss-icon-books)::before {
+/* The design's four tabs, drawn by scripts/draw-icons.py; the apps have the same ones. */
+:is(.ss-icon-mountain, .ss-icon-books, .ss-icon-gear, .ss-icon-chats)::before {
     content: "";
     width: 1em;
     height: 1em;
     background-color: currentColor;
     -webkit-mask: var(--icon) center / contain no-repeat;
     mask: var(--icon) center / contain no-repeat;
-    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M.9 13.5 6 3l3.3 6.3L10.9 6.8 15.1 13.5z'/%3E%3C/svg%3E");
+}
+
+.ss-icon-mountain::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M1.6 20.2 10 4.2 15 12.4 17.6 8.3 22.4 20.2z'/%3E%3C/svg%3E");
 }
 
 .ss-icon-books::before {
-    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M1.8 2.5h3v11h-3zM4.8 2.5h3v11h-3zM8.7 3.4l2.8-.8 2.8 10.3-2.8.8z'/%3E%3C/svg%3E");
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3.4 3.8h8.6v16.6H3.4zM7.7 3.8v16.6M14 4.9l3.2-.9 4.2 15.5-3.3.9z'/%3E%3C/svg%3E");
 }
+
+.ss-icon-gear::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.86 4.71 9.93 1.81 14.07 1.81 14.14 4.71 15.65 5.33 17.75 3.33 20.67 6.25 18.67 8.35 19.29 9.86 22.19 9.93 22.19 14.07 19.29 14.14 18.67 15.65 20.67 17.75 17.75 20.67 15.65 18.67 14.14 19.29 14.07 22.19 9.93 22.19 9.86 19.29 8.35 18.67 6.25 20.67 3.33 17.75 5.33 15.65 4.71 14.14 1.81 14.07 1.81 9.93 4.71 9.86 5.33 8.35 3.33 6.25 6.25 3.33 8.35 5.33zM15.3 12a3.3 3.3 0 1 1-6.6 0 3.3 3.3 0 0 1 6.6 0z'/%3E%3C/svg%3E");
+}
+
+.ss-icon-chats::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M2.6 4.2h12.6v9.6H8.8l-4 3.4v-3.4H2.6zM18 8.6h3.6v8.2h-2v3.2L15.8 16.8H10.6'/%3E%3C/svg%3E");
+}
+
+/* A line icon needs more room than a letter-high one. */
+.nav-link-ss > :is(.ss-icon-mountain, .ss-icon-books, .ss-icon-gear, .ss-icon-chats) { font-size: 1.5rem; }
 
 /* Where a word came from (SourceMark.razor): a ring when it is met, a dot when it is known. */
 .ss-source-mark {
@@ -2370,9 +2389,9 @@ main.main-content:has(.matching-page-wrapper) {
 }
 
 .counter-chip.incorrect {
-    border-color: var(--bs-danger);
+    border-color: var(--ss-wrong);
     border-width: 4px;
-    color: var(--bs-danger);
+    color: var(--ss-wrong);
     animation: shake 0.4s ease;
 }
 
@@ -2442,9 +2461,9 @@ main.main-content:has(.matching-page-wrapper) {
 }
 
 .time-card.incorrect {
-    border-color: var(--bs-danger);
+    border-color: var(--ss-wrong);
     border-width: 4px;
-    color: var(--bs-danger);
+    color: var(--ss-wrong);
     animation: shake 0.4s ease;
 }
 
@@ -2482,9 +2501,9 @@ main.main-content:has(.matching-page-wrapper) {
 }
 
 .paired-prompt-card.incorrect {
-    border-color: var(--bs-danger);
+    border-color: var(--ss-wrong);
     border-width: 4px;
-    animation: pulse-border-danger 0.5s ease;
+    animation: pulse-border-wrong 0.5s ease;
 }
 
 @keyframes pulse-border-success {
@@ -2497,13 +2516,13 @@ main.main-content:has(.matching-page-wrapper) {
     }
 }
 
-@keyframes pulse-border-danger {
+@keyframes pulse-border-wrong {
     0%, 100% { 
-        border-color: var(--bs-danger); 
-        box-shadow: 0 0 0 rgba(var(--bs-danger-rgb), 0);
+        border-color: var(--ss-wrong); 
+        box-shadow: 0 0 0 transparent;
     }
     50% { 
-        box-shadow: 0 0 12px rgba(var(--bs-danger-rgb), 0.4);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--ss-wrong) 40%, transparent);
     }
 }
 
@@ -5161,6 +5180,12 @@ body:has(.sam-fab) .shared-ingest-toast {
     .mountain-number { font-size: 3em; }
 }
 
+[data-ss-theme="moeum"] .mountain-number { letter-spacing: -0.02em; }
+
+@container mountain (min-width: 20em) {
+    [data-ss-theme="moeum"] .mountain-number { font-size: calc(54px * var(--ss-font-scale, 1)); line-height: 0.95; margin-bottom: 4px; }
+}
+
 .mountain-loading {
     position: absolute;
     inset: 0;
@@ -5347,20 +5372,10 @@ body:has(.sam-fab) .shared-ingest-toast {
     height: 100%;
 }
 
-/* The date is under the counts, which stay where the other views have them; beside them where the counts stand over the mountain. */
-.mountain-dated {
-    display: flex;
-    gap: 0 0.75em;
-    white-space: nowrap;
-}
-
-@container mountain (min-width: 20em) {
-    .mountain-dated { flex-direction: column; }
-}
-
 .mountain-month {
     color: var(--ss-primary-ink);
-    font-weight: 600;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .mountain-player {
@@ -5739,8 +5754,8 @@ body:has(.sam-fab) .shared-ingest-toast {
 
 /* The line carries the meaning as well as the colour: dashed is wrong or missing, solid is right. */
 .word-wrong {
-    border: 2px dashed var(--bs-danger);
-    background-color: color-mix(in srgb, var(--bs-danger) 14%, transparent);
+    border: 2px dashed var(--ss-wrong);
+    background-color: var(--ss-wrong-fill);
 }
 
 .word-right {
@@ -5751,6 +5766,15 @@ body:has(.sam-fab) .shared-ingest-toast {
 .word-missing {
     border-style: dashed;
 }
+
+/* A card of Minimal Pairs that was the wrong one. */
+.answer-wrong {
+    border-color: var(--ss-wrong) !important;
+    background-color: color-mix(in srgb, var(--ss-wrong) 10%, transparent) !important;
+}
+
+/* The cross and the check beside what was written and what is correct, in the theme whose colours do not say it. */
+.answer-sign { display: none; }
 
 .word-square.word-filled {
     border-color: var(--bs-primary);
@@ -6029,9 +6053,9 @@ button.practice-option:not([aria-disabled]):hover {
 }
 
 .practice-choices-lines .practice-option[data-state="wrong"] {
-    border-color: var(--bs-danger);
+    border-color: var(--ss-wrong);
     border-style: dashed;
-    background-color: color-mix(in srgb, var(--bs-danger) 14%, transparent);
+    background-color: var(--ss-wrong-fill);
 }
 
 .practice-mark-place {
@@ -6307,7 +6331,7 @@ button.practice-option:not([aria-disabled]):hover {
 }
 
 .round-mark[data-mark="wrong"] {
-    border: 2px solid var(--bs-danger);
+    border: 2px solid var(--ss-wrong);
     background-color: transparent;
 }
 
@@ -6913,15 +6937,16 @@ button.practice-option:not([aria-disabled]):hover {
     grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
     min-height: calc(100% + 2rem);
     margin: -1rem;
-    --start-size: calc(17px * var(--ss-font-scale, 1));
+    --start-size: calc(18px * var(--ss-font-scale, 1));
+    --start-inset: clamp(24px, 2.95vw, 48px);
     font-size: var(--start-size);
     line-height: 1.4;
 }
 
-.start-side, .start-main { padding: clamp(1.25rem, 4vw, 3rem); display: flex; flex-direction: column; min-width: 0; }
+.start-side, .start-main { padding: var(--start-inset); display: flex; flex-direction: column; min-width: 0; }
 
 /* Beside the words it stays while they scroll. */
-.start-side { position: sticky; top: -1rem; align-self: start; height: 100%; max-height: calc(100dvh - 2rem); }
+.start-side { container: start-side / inline-size; position: sticky; top: -1rem; align-self: start; height: 100%; max-height: calc(100dvh - 2rem); }
 
 .start-side-welcome {
     align-self: stretch;
@@ -6933,35 +6958,51 @@ button.practice-option:not([aria-disabled]):hover {
     overflow: hidden;
 }
 
-.start-brand { font-weight: 700; font-size: calc(22px * var(--ss-font-scale, 1)); margin-bottom: 1.5rem; }
+.wordmark { font-weight: 800; letter-spacing: -0.02em; }
+.start-brand { font-size: calc(28px * var(--ss-font-scale, 1)); line-height: 1.4; margin: 0; }
 
+/* Both follow their side's width, as the design's do between a phone and an opened Duo. */
 .start .start-headline, .start .start-title {
     color: inherit;
-    font-size: calc(clamp(34px, 5.2vw, 72px) * var(--ss-font-scale, 1));
-    line-height: 1.02;
     font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 1rem;
     overflow-wrap: break-word;
 }
 
-.start .start-title { color: var(--bs-body-color); font-size: calc(clamp(30px, 3.6vw, 48px) * var(--ss-font-scale, 1)); line-height: 1.08; }
+.start .start-headline {
+    font-size: calc(clamp(52px, 24.4cqi, 92px) * var(--ss-font-scale, 1));
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    margin: auto 0 16px;
+    padding-top: 26px;
+}
+/* A syllable block fills its whole line. */
+.start .start-headline:lang(ko) { line-height: 1.02; }
+
+.start .start-title {
+    color: var(--bs-body-color);
+    font-size: calc(clamp(36px, 13.8cqi, 52px) * var(--ss-font-scale, 1));
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+}
 .start .start-title:focus { outline: none; }
 .start, .tab-intro { word-break: keep-all; overflow-wrap: break-word; }
 
-.start-tagline, .start-body { font-size: calc(19px * var(--ss-font-scale, 1)); margin-bottom: 1.5rem; }
+.start-tagline { font-size: calc(20px * var(--ss-font-scale, 1)); margin: 0; }
+.start-body { font-size: calc(19px * var(--ss-font-scale, 1)); margin-bottom: 1.5rem; }
 .start-body, .start-note, .start-group, .start-choice label { color: var(--bs-secondary-color); }
 
-.start-picture { display: block; width: calc(100% + 2 * clamp(1.25rem, 4vw, 3rem)); margin: auto calc(-1 * clamp(1.25rem, 4vw, 3rem)) 0; max-height: 46vh; flex: 0 1 auto; }
+.start-picture { display: block; width: calc(100% + 2 * var(--start-inset)); margin: auto calc(-1 * var(--start-inset)) 0; max-height: 46vh; flex: 0 1 auto; }
 .start-picture path { --start-tone: var(--ss-on-primary, #fff); }
 .start-picture .start-dot { fill: var(--start-tone); }
 .start-picture .start-ring { fill: none; stroke: var(--start-tone); }
 .start-picture .start-tone-deep { --start-tone: color-mix(in srgb, var(--ss-on-primary, #fff) 55%, var(--bs-primary)); }
+[data-ss-theme="moeum"] .start-picture .start-tone-deep { --start-tone: #7A1F0B; }
 .start-picture .start-tone-warm { --start-tone: #FFD23F; }
 .start-picture .start-tone-light { --start-tone: #FFF3E8; }
 
 .start-main { position: relative; max-width: 720px; }
-.start-question { font-weight: 800; margin: 0 0 1.5rem; }
+.start .start-question { font-size: calc(28px * var(--ss-font-scale, 1)); font-weight: 800; line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 14px; }
 .start-question:focus { outline: none; }
 
 .start-back {
@@ -6976,21 +7017,22 @@ button.practice-option:not([aria-disabled]):hover {
     font-size: 20px;
 }
 
-.start-choice { border-bottom: 1px solid var(--bs-border-color); padding: 0.75rem 0; margin-bottom: 0.5rem; }
+.start-choice { border-bottom: 1px solid var(--bs-border-color); padding: 6px 0 10px; }
 .start-choice label { display: block; }
 .start-choice select {
     width: 100%;
-    min-height: 48px;
+    min-height: 52px;
     padding: 0 2.25rem 0 0;
     border: 0;
     appearance: none;
-    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m2 5 6 6 6-6'/%3E%3C/svg%3E") right 0.25rem center / 20px no-repeat;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m2 5 6 6 6-6'/%3E%3C/svg%3E") right 0 center / 22px no-repeat;
     color: var(--bs-body-color);
     font-family: inherit;
-    font-size: calc(28px * var(--ss-font-scale, 1));
-    font-weight: 700;
+    font-size: calc(34px * var(--ss-font-scale, 1));
+    font-weight: 800;
+    letter-spacing: -0.02em;
 }
-.start-choice option { background: var(--bs-body-bg); color: var(--bs-body-color); font-size: 17px; font-weight: 400; }
+.start-choice option { letter-spacing: 0; background: var(--bs-body-bg); color: var(--bs-body-color); font-size: 17px; font-weight: 400; }
 
 .start-actions { display: grid; gap: 0.5rem; margin-top: auto; padding-top: 1.5rem; }
 .start-actions-stay { position: sticky; bottom: -1rem; background: var(--bs-body-bg); padding: 1rem 0; }
@@ -6998,30 +7040,77 @@ button.practice-option:not([aria-disabled]):hover {
 .btn.start-quiet { min-height: 44px; font-size: var(--start-size); font-weight: 600; color: var(--bs-body-color); white-space: normal; }
 .btn.start-sign-out { align-self: center; min-height: 44px; margin-top: 1rem; font-size: var(--start-size); color: var(--bs-secondary-color); }
 
-.start-group { font-size: var(--start-size); font-weight: 400; margin: 0 0 0.6rem; }
-.start-word-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
+.start-group { font-size: calc(17px * var(--ss-font-scale, 1)); font-weight: 400; margin: 0 0 10px; }
+.start-words { display: grid; gap: 32px; }
+.start-word-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .start-word {
     position: relative;
-    min-height: 48px;
-    padding: 0.4rem 1.9rem;
+    min-height: 52px;
+    padding: 0.3rem 34px;
     border: 2px solid var(--bs-border-color);
     border-radius: 26px;
     background: transparent;
     color: var(--bs-body-color);
-    font-size: calc(19px * var(--ss-font-scale, 1));
-    font-weight: 700;
+    font-size: calc(22px * var(--ss-font-scale, 1));
+    font-weight: 800;
+    line-height: 1.4;
 }
 .start-word[aria-pressed="true"] { border-color: var(--start-source); background: var(--bs-tertiary-bg); }
 /* The ring is there when the word is tapped. Its room is kept, so no word moves another. */
-.start-word-ring { position: absolute; left: 0.7rem; top: calc(50% - 7px); width: 14px; height: 14px; border: 3.5px solid transparent; border-radius: 50%; }
+.start-word-ring { position: absolute; left: 11px; top: calc(50% - 8px); width: 16px; height: 16px; border: 3px solid transparent; border-radius: 50%; }
 .start-word[aria-pressed="true"] .start-word-ring { border-color: var(--start-source); }
 
 .start-mountain { margin-top: auto; }
 .start-mountain-below { display: none; }
 .start-mountain svg { display: block; width: 100%; max-width: 420px; margin: 0 auto; overflow: visible; }
-.start-count { font-size: calc(22px * var(--ss-font-scale, 1)); font-weight: 700; margin: 1rem 0 0; }
+.start-count { font-size: calc(22px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 14px 0 0; }
+.start-number { font-size: calc(40px * var(--ss-font-scale, 1)); }
 @keyframes start-fall { from { transform: translateY(-160px); opacity: 0; } 70% { opacity: 1; } to { transform: none; } }
 .start-falls { animation: start-fall 420ms cubic-bezier(0.4, 0, 0.7, 1) 1; }
+
+/* A level's words on the small mountain: a dot of its source's colour with a hole in the page's. */
+.start-crowd-paths { position: absolute; width: 0; height: 0; }
+.start-crowd { fill: none; stroke: var(--start-source); stroke-width: var(--dot); stroke-linecap: round; }
+.start-crowd-hole { stroke: var(--bs-body-bg); stroke-width: calc(var(--dot) * 0.48); }
+[data-bs-theme="dark"] .start-crowd-hole { stroke-width: calc(var(--dot) * 0.58); }
+
+/* Words by level, on the start and from the Library. */
+.level-choices { display: grid; gap: 12px; }
+.level-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 88px;
+    padding: 6px 20px;
+    border: 2px solid var(--bs-border-color);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--bs-body-color);
+    font-size: calc(22px * var(--ss-font-scale, 1));
+    font-weight: 700;
+    text-align: start;
+}
+.level-choice[aria-pressed="true"] { border-color: var(--ss-source-list); background: var(--bs-tertiary-bg); }
+.level-choice-count { font-size: calc(28px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; }
+.level-choice-added { color: var(--bs-secondary-color); }
+.level-choice-small { min-height: 60px; font-size: calc(19px * var(--ss-font-scale, 1)); }
+.level-choice-small .level-choice-count { font-size: calc(22px * var(--ss-font-scale, 1)); }
+.level-choice:focus-visible { outline: 3px solid var(--ss-primary-ink); outline-offset: 2px; }
+
+.levels { --start-size: calc(18px * var(--ss-font-scale, 1)); font-size: var(--start-size); line-height: 1.4; word-break: keep-all; max-width: 60rem; }
+.levels-side { margin: -1rem -1rem 0; padding: 24px; background: var(--bs-primary); color: var(--ss-on-primary, #fff); }
+.levels .levels-title { margin: 0; color: inherit; font-size: calc(44px * var(--ss-font-scale, 1)); font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; }
+.levels-body { margin: 14px 0 0; font-size: calc(20px * var(--ss-font-scale, 1)); }
+.levels-main { display: flex; flex-direction: column; padding-top: 20px; }
+.levels-note { margin: 12px 0 0; color: var(--bs-secondary-color); }
+
+@media (min-width: 768px) {
+    .levels { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 1.5rem; }
+    .levels-side { margin: 0; padding: 28px; border-radius: 1.25rem; }
+    .levels-main { padding-top: 0; }
+}
 
 .start-wait { margin: auto; }
 .start-note { margin: 1rem 0 0; }
@@ -7053,16 +7142,20 @@ button.practice-option:not([aria-disabled]):hover {
     .start { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .start-side { position: static; height: auto; max-height: none; padding-bottom: 0.5rem; }
     .start-side-welcome { padding-bottom: 0; }
-    .start-brand { margin-bottom: 1rem; }
-    .start .start-headline { font-size: calc(clamp(34px, 11vw, 52px) * var(--ss-font-scale, 1)); }
-    .start-picture { max-height: 24vh; }
+    .start .start-headline { font-size: calc(clamp(52px, 21.6cqi, 92px) * var(--ss-font-scale, 1)); }
+    .start .start-title { font-size: calc(clamp(36px, 11.7cqi, 52px) * var(--ss-font-scale, 1)); }
+    .start-picture { max-height: 20vh; }
+    /* One screen on a phone: the two questions explain themselves. Still the page's title to a screen reader. */
+    .start .start-question { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .start-actions { padding-top: 1rem; }
     .start-main { padding-top: 1rem; max-width: none; }
     .start-mountain svg { max-width: 200px; margin: 0; }
     .start-mountain { display: flex; align-items: end; gap: 1rem; }
     .start-words .start-mountain-beside { display: none; }
     .start-mountain-below svg { width: 130px; margin: 0; }
     .start-mountain-below { margin: 0; }
-    .start-count { margin: 0; white-space: nowrap; }
+    .start-count { margin: 0; font-size: calc(20px * var(--ss-font-scale, 1)); white-space: nowrap; }
+    .start-number { font-size: calc(34px * var(--ss-font-scale, 1)); }
     .start-side:not(.start-side-welcome) { padding-top: 4.25rem; }
     .start-back { position: absolute; top: 0.9rem; left: 0.9rem; margin: 0; z-index: 1; }
     .start { position: relative; }
@@ -7185,8 +7278,71 @@ button.practice-option:not([aria-disabled]):hover {
 
 [data-ss-theme="moeum"] body { font-family: var(--moeum-text); }
 
+/* Red is too close to persimmon: a wrong answer is the text's colour with a dashed line and a cross. */
+[data-ss-theme="moeum"] {
+    --ss-wrong: var(--bs-body-color);
+    --ss-wrong-fill: var(--bs-tertiary-bg);
+}
+
+[data-ss-theme="moeum"] .answer-sign { display: inline-block; margin-inline-start: 0.35em; }
+[data-ss-theme="moeum"] .practice-label-wrong { color: var(--bs-body-color); font-weight: 700; }
+[data-ss-theme="moeum"] .practice-label-right { color: var(--bs-success); font-weight: 700; }
+/* One width for the three rows, with room for the mark on the label's line. */
+[data-ss-theme="moeum"] .practice-compare .practice-label { flex-basis: calc(7rem * var(--practice-scale)); }
+[data-ss-theme="moeum"] .word-square:is(.word-wrong, .word-right) { border-width: 3px; }
+[data-ss-theme="moeum"] .word-square { font-weight: 800; }
+[data-ss-theme="moeum"] :is(.counter-chip, .time-card, .paired-prompt-card).incorrect { border-style: dashed; }
+[data-ss-theme="moeum"] .answer-wrong { border-style: dashed !important; background-color: var(--ss-wrong-fill) !important; }
+
+[data-ss-theme="moeum"] .alert-answer-wrong {
+    --bs-alert-color: var(--ss-wrong);
+    --bs-alert-bg: var(--ss-wrong-fill);
+    --bs-alert-border-color: var(--ss-wrong);
+    border: 2px dashed var(--ss-wrong);
+}
+
+[data-ss-theme="moeum"] .btn-outline-danger.btn-answer-wrong {
+    --bs-btn-color: var(--ss-wrong);
+    --bs-btn-border-color: var(--ss-wrong);
+    --bs-btn-hover-color: var(--bs-body-bg);
+    --bs-btn-hover-bg: var(--ss-wrong);
+    --bs-btn-hover-border-color: var(--ss-wrong);
+    --bs-btn-active-color: var(--bs-body-bg);
+    --bs-btn-active-bg: var(--ss-wrong);
+    --bs-btn-active-border-color: var(--ss-wrong);
+    --bs-btn-disabled-color: var(--ss-wrong);
+    --bs-btn-disabled-border-color: var(--ss-wrong);
+    color: var(--bs-btn-color);
+    border: 2px dashed var(--bs-btn-border-color);
+}
+[data-ss-theme="moeum"] .btn-outline-danger.btn-answer-wrong:hover { color: var(--bs-btn-hover-color); }
+
+/* The buttons at the end of a step are capsules; the quieter one is only a line. */
+[data-ss-theme="moeum"] :is(.practice-buttons .btn, .activity-button) {
+    min-height: 56px;
+    padding: 0.5rem 20px;
+    border-width: 2px;
+    border-radius: 28px;
+    font-size: calc(18px * var(--ss-font-scale, 1));
+    font-weight: 700;
+}
+
+/* Off, the main one keeps its fill, so it is not taken for the quieter one. */
+[data-ss-theme="moeum"] .btn-ss-primary:is(.practice-buttons .btn, .activity-button) {
+    --bs-btn-disabled-bg: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-disabled-color: var(--ss-on-primary);
+}
+
+[data-ss-theme="moeum"] .practice-buttons { min-height: 56px; }
+[data-ss-theme="moeum"] .btn-ss-secondary:is(.practice-buttons .btn, .activity-button) { background-color: transparent; }
+
+/* Over a phone's keyboard there is less height. */
+[data-ss-theme="moeum"] .practice[data-keyboard] .practice-buttons,
+[data-ss-theme="moeum"] .practice[data-keyboard] .practice-buttons .btn { min-height: 48px; }
+
 /* Large headings and numbers; small ones keep the text's face. */
-[data-ss-theme="moeum"] :is(h1, .h1, .card-title, .ss-display, .ss-large-title, .ss-title1, .ss-title2, .ss-headline, .practice-headline) {
+[data-ss-theme="moeum"] :is(h1, .h1, .card-title, .ss-display, .ss-large-title, .ss-title1, .ss-title2, .ss-headline, .practice-headline, .wordmark, .start-count, .start-choice select, .start-word, .level-choice-count) {
     font-family: var(--moeum-heading);
     font-weight: 800;
 }

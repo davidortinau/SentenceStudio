@@ -31,12 +31,12 @@
                     <small class="text-secondary-ss">@Localize["VocabMatching_Matched"]</small>
                 </div>
                 <div class="text-center">
-                    <div class="ss-title2 text-danger">@incorrectGuesses</div>
+                    <div class="ss-title2 text-wrong">@incorrectGuesses</div>
                     <small class="text-secondary-ss">@Localize["VocabMatching_Misses"]</small>
                 </div>
             </div>
         </div>
-        <button class="btn btn-ss-primary" @onclick="RestartGame">@Localize["Common_PlayAgain"]</button>
+        <button class="btn btn-ss-primary activity-button" @onclick="RestartGame">@Localize["Common_PlayAgain"]</button>
     </div>
 }
 else if (isBusy)
@@ -51,7 +51,7 @@ else if (tiles.Any())
     @* Compact status — single line, no wrapping *@
     <div class="matching-status-bar">
         <span><i class="bi bi-check-circle-fill text-success"></i> @matchedPairs/@totalPairs</span>
-        <span><i class="bi bi-x-circle-fill text-danger"></i> @incorrectGuesses</span>
+        <span><i class="bi bi-x-circle-fill text-wrong"></i> @incorrectGuesses</span>
     </div>
 
     @* Tile grid — uniform boxes, fills remaining height, no scroll *@
@@ -82,7 +82,7 @@ else
 {
     <div class="text-center p-5 flex-grow-1 d-flex flex-column align-items-center justify-content-center">
         <p class="ss-body1 text-secondary-ss">@Localize["VocabMatching_NoVocab"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+        <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
     </div>
 }
 </div>

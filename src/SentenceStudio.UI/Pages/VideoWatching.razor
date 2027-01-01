@@ -65,14 +65,14 @@ else if (!string.IsNullOrEmpty(errorMessage))
 {
     <div class="text-center p-5">
         <p class="ss-body1 text-danger">@errorMessage</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+        <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
     </div>
 }
 else
 {
     <div class="text-center p-5">
         <p class="ss-body1 text-secondary-ss">@Localize["VideoWatching_NoVideo"]</p>
-        <button class="btn btn-ss-secondary mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
+        <button class="btn btn-ss-secondary activity-button mt-3" @onclick="GoBack">@Localize["Common_GoBack"]</button>
     </div>
 }
 

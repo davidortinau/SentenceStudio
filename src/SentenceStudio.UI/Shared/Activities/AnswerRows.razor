@@ -10,7 +10,7 @@
     @if (Compared is not null)
     {
         <div class="practice-row">
-            <span class="practice-label" aria-hidden="true">@Text["DailyReview_YouWrote"]</span>
+            <span class="practice-label practice-label-wrong" aria-hidden="true">@Text["DailyReview_YouWrote"]<i class="bi bi-x-lg answer-sign" aria-hidden="true"></i></span>
             <span class="practice-row-word">
                 <WordSquares Cells="Compared.Wrote" Squares="squares" Tone="SquareTone.Wrong" Language="@LanguageTag"
                              Spoken="@Text.Format("DailyReview_YouWroteSpoken", Input)" TestId="@($"{TestId}-wrote")" />
@@ -20,7 +20,7 @@
     @if (IsMissed)
     {
         <div class="practice-row">
-            <span class="practice-label" aria-hidden="true">@Text["DailyReview_CorrectAnswer"]</span>
+            <span class="practice-label practice-label-right" aria-hidden="true">@Text["DailyReview_CorrectAnswer"]<i class="bi bi-check-lg answer-sign" aria-hidden="true"></i></span>
             <span class="practice-row-word">
                 <WordSquares Cells="right" Squares="squares" Tone="SquareTone.Right" Language="@LanguageTag"
                              Spoken="@Text.Format("DailyReview_CorrectAnswerSpoken", Correct)" TestId="@($"{TestId}-correct")" />

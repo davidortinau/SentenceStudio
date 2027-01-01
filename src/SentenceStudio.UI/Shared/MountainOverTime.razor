@@ -10,12 +10,10 @@
 <div @ref="root" class="mountain-time" data-testid="mountain-time">
     <div class="mountain-room">
         <p class="mountain-count" aria-hidden="true">
+            <span class="mountain-month" data-part="month" data-testid="mountain-month"></span>
             <span class="mountain-number" data-part="met"></span>
             <span class="fw-semibold" data-part="met-name" data-one="@Localize["Mountain_WordMet"]" data-many="@Localize["Mountain_WordsMet"]"></span>
-            <span class="mountain-dated">
-                <span class="text-secondary-ss" data-part="known" data-text="@Localize["Study_Known"]"></span>
-                <span class="mountain-month" data-part="month" data-testid="mountain-month"></span>
-            </span>
+            <span class="text-secondary-ss" data-part="known" data-text="@Localize["Study_Known"]"></span>
         </p>
         <div class="mountain-stage mountain-stage-played" data-part="stage" role="img" aria-label="@text.OverTime"><canvas aria-hidden="true"></canvas></div>
     </div>

@@ -214,7 +214,7 @@
                     {
                         <span class="word-sentence" lang="@LanguageTag" data-testid="@($"association-checked-{at}-text")">@line.Text</span>
                     }
-                    <span class="association-points @(line.IsRelated ? "text-success" : "text-danger")" data-testid="@($"association-checked-{at}-points")"><i class="bi @(line.IsRelated ? "bi-check-lg" : "bi-x-lg") me-1" aria-hidden="true"></i>@Text.PointCount(line.Points)</span>
+                    <span class="association-points @(line.IsRelated ? "text-success" : "text-wrong")" data-testid="@($"association-checked-{at}-points")"><i class="bi @(line.IsRelated ? "bi-check-lg" : "bi-x-lg") me-1" aria-hidden="true"></i>@Text.PointCount(line.Points)</span>
                 </div>
                 @if (line.Why is { } why)
                 {

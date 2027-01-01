@@ -316,6 +316,76 @@ public sealed class MountainPageTests
         (await fixture.RowsAsync<VocabularyWord>()).Should().ContainSingle(word => word.UserProfileId == Owner);
     }
 
+    [Fact]
+    public async Task WordsByLevel_AreOfferedWhereThereIsAList_AddedOnce_AndThenSaidToBeThere()
+    {
+        await using var fixture = await FixtureAsync(services =>
+        {
+            services.AddSingleton(ThrowingStub<IMinimalPairStore>.Create());
+            services.AddSingleton<SentenceStudio.Services.Starting.IStartStore, StartRepository>();
+        });
+        await fixture.SeedResourceAsync(Owner, ("가게", "my corner shop"));
+        await SetLanguagesAsync(fixture, "German");
+        var (without, _) = await fixture.Renderer.RenderAsync<LibraryPage>();
+        fixture.Renderer.Everything(without).Should().NotContain("library-levels");
+
+        await SetLanguagesAsync(fixture, "English");
+        var (library, _) = await fixture.Renderer.RenderAsync<LibraryPage>();
+        Links(fixture, library).Should().Contain("/library/levels?returnTo=%2Flibrary");
+
+        var (id, page) = await fixture.Renderer.RenderAsync<LibraryLevels>();
+        fixture.Renderer.Everything(id).Should().Contain("Add 881 words").And.Contain("CC BY-SA 2.0 KR");
+        await fixture.Renderer.InvokeAsync(page, "AddAsync");
+        fixture.Navigation.Visited.Should().Equal("/library");
+        var words = await fixture.RowsAsync<VocabularyWord>();
+        words.Should().HaveCount(881).And.OnlyContain(word => word.UserProfileId == Owner);
+        words.Should().ContainSingle(word => word.NativeLanguageTerm == "my corner shop");
+
+        var (again, _) = await fixture.Renderer.RenderAsync<LibraryLevels>();
+        fixture.Renderer.Everything(again).Should().Contain("Level 1, Added").And.Contain("Add 1,928 words");
+    }
+
+    [Fact]
+    public async Task WordsByLevel_ThatCouldNotBeSaved_SayThat_AndCanBeTriedAgain()
+    {
+        var store = new LevelsStore { IsAway = true };
+        await using var fixture = await FixtureAsync(services => services.AddSingleton<SentenceStudio.Services.Starting.IStartStore>(store));
+        await SetLanguagesAsync(fixture, "English");
+        var (id, _) = await fixture.Renderer.RenderAsync<LibraryLevels>();
+        fixture.Renderer.Everything(id).Should().Contain("levels-failed").And.NotContain("levels-add");
+
+        store.IsAway = false;
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "levels-retry");
+        fixture.Renderer.Everything(id).Should().Contain("levels-add").And.NotContain("levels-failed");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "levels-add");
+        fixture.Renderer.Everything(id).Should().Contain("The words weren\u2019t added. Try again.").And.Contain("levels-add");
+        fixture.Navigation.Visited.Should().BeEmpty();
+    }
+
+    /// <summary>Nothing is added yet, and a save fails.</summary>
+    private sealed class LevelsStore : SentenceStudio.Services.Starting.IStartStore
+    {
+        public bool IsAway { get; set; }
+
+        public Task<SentenceStudio.Services.Starting.StartAccount?> LookAsync(string owner, IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Not asked on this page.");
+
+        public Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default) =>
+            IsAway ? throw new InvalidOperationException("The database is away.") : Task.FromResult<IReadOnlySet<int>>(new HashSet<int>());
+
+        public Task SaveAsync(SentenceStudio.Services.Starting.StartSave save, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("The database is away.");
+    }
+
+    private static async Task SetLanguagesAsync(ActivityPageFixture fixture, string native)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var profile = await db.UserProfiles.SingleAsync(row => row.Id == Owner);
+        (profile.NativeLanguage, profile.TargetLanguage) = (native, "Korean");
+        await db.SaveChangesAsync();
+    }
+
     // ---- Fixture ----
 
     private static async Task<ActivityPageFixture> FixtureAsync(Action<IServiceCollection>? more = null)

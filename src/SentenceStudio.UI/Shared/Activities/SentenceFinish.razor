@@ -40,7 +40,7 @@
                             }
                             @if (line.Wrote is { } wrote)
                             {
-                                <div class="@(group.Verdict == SentenceVerdict.Compare ? "practice-label" : "round-missed-answer text-danger")" data-testid="@($"{id}-wrote")">@wrote</div>
+                                <div class="@(group.Verdict == SentenceVerdict.Compare ? "practice-label" : "round-missed-answer text-wrong")" data-testid="@($"{id}-wrote")">@wrote</div>
                             }
                         </li>
                     }
