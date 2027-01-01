@@ -108,7 +108,7 @@ public sealed partial class DeviceResourceStore
             var draft = new NativeVocabularyEditDraft(word.Id, word.UpdatedAt,
                 NativeShownTerm.Of(word.TargetLanguageTerm), NativeShownTerm.Of(word.NativeLanguageTerm),
                 word.Lemma, word.Language, word.Tags, word.MnemonicText, word.MnemonicImageUri, word.LexicalUnitType,
-                associated);
+                associated) { OriginalResourceIds = associated };
             var progressSnapshot = ownProgress is null ? null
                 : new NativeVocabularyProgress(VocabularyKnownRule.Status(ownProgress, mode),
                     VocabularyKnownRule.IsKnown(ownProgress, mode), ownProgress.MasteryScore, ownProgress.CurrentStreak,
@@ -217,9 +217,10 @@ public sealed partial class DeviceResourceStore
                     Language: r.StrOrNull("Language")), cancellationToken,
                 ("@word", draft.Id), ("@owner", owner)).ConfigureAwait(false);
             var currentIds = current.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+            bool WasShown(string id) => draft.OriginalResourceIds?.Contains(id, StringComparer.Ordinal) != false;
             // A smart list fills itself: its links are never added or removed here.
             if (selected.Any(resource => resource.Smart && !currentIds.Contains(resource.Id))
-                || current.Any(row => row.Smart && !selectedIds.Contains(row.Id)))
+                || current.Any(row => row.Smart && !selectedIds.Contains(row.Id) && WasShown(row.Id)))
                 return NativeVocabularySaveStatus.Invalid;
             if (selected.All(resource => resource.Smart) && current.Any(row => MyWords.Is(row.Id)))
                 return NativeVocabularySaveStatus.LastResource;
@@ -260,7 +261,7 @@ public sealed partial class DeviceResourceStore
                 await DeviceOutbox.EnqueueVocabularyUpdateAsync(connection, transaction, owner, draft.Id, edited, now,
                     cancellationToken).ConfigureAwait(false);
 
-            var removed = currentIds.Where(id => !selectedIds.Contains(id)).ToList();
+            var removed = currentIds.Where(id => !selectedIds.Contains(id) && WasShown(id)).ToList();
             var added = selectedIds.Where(id => !currentIds.Contains(id)).ToList();
             // Added first, so a push that ends between them never leaves the server with a word in no resource.
             foreach (var resourceId in added)

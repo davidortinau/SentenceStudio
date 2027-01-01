@@ -104,7 +104,14 @@ public sealed record NativeVocabularyEditDraft(
     string? Lemma, string? Language, string? Tags,
     string? MnemonicText, string? MnemonicImageUri,
     LexicalUnitType LexicalUnitType,
-    IReadOnlyList<string> ResourceIds);
+    IReadOnlyList<string> ResourceIds)
+{
+    /// <summary>
+    /// The resources the word was in when the form opened. Only these can be taken out by a save: a link that
+    /// arrived since was never shown. Null compares with the stored links.
+    /// </summary>
+    public IReadOnlyList<string>? OriginalResourceIds { get; init; }
+}
 
 public sealed record NativeVocabularyDetail(
     NativeVocabularyEntry Word,
