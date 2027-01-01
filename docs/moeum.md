@@ -830,8 +830,8 @@ A frame of the emulator is 16.7. No phone was measured.
 
 ## Milestone 7: shared
 
-The start and the tab introductions. All of it is in `src/SentenceStudio.Shared/Services/Starting/`. The web and MAUI have their page (below);
-the native apps keep the old onboarding until their screens replace it. No schema change. **The server is deployed before an app that has it**,
+The start and the tab introductions. All of it is in `src/SentenceStudio.Shared/Services/Starting/`. The web, MAUI and iOS have their pages (below);
+Android keeps the old onboarding until its screens replace it. No schema change. **The server is deployed before an app that has it**,
 as for every resource with a source.
 
 ### How a client uses the start
@@ -968,3 +968,40 @@ The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on St
 conversation, in the Library above its list, or above the mountain where that stands beside the list. `/library/mountain`, which Study opens on a phone,
 has it only when the list has not shown it on that visit. On Study the card comes first: today's mountain takes only the room the
 column has left (`study-mountain.js` measures it with the card in it), so it appears once the card is gone, unless both fit.
+
+## Milestone 7: iOS
+
+`Views/Account/`: `StartComponent` (the page), `AccountForms`, `StartButtons`, `StartPictures` (the two mountains); `App/AppController.Start.cs` and
+`AppController.Introductions.cs`. The old onboarding, sign-in, register, recovery and sync-wait pages are gone.
+
+- **The way in.** `AppController.FollowStartAsync` runs at the end of every action. Nobody signed in: `LoadAsync`. Somebody signed in, at a launch too:
+  `EnterAsync`, and the tabs (`HasAuthenticatedShell`) open only when it is done and `CompleteStartAsync` agreed. They open in that learner's language.
+  For most launches there is nothing to decide, and the launch picture stays until the tabs are there.
+- **Waits.** The first sync of a sign-in, and a session that could not be renewed, are shown as the start's own "Reading your account" with "Try again".
+  Without a known account "Sign in or create an account" is there as well.
+- **A tap is never dropped.** The start's actions do not wait for the app's other ones (`UseStart`); the presenter takes them one after the other.
+- **Layout.** Side by side from the width and up to the text size at which Study has its two columns; the picture side is 46 of 100, and a half when a foldable
+  is partly folded. Narrower it is one page that scrolls. The words' buttons stay in sight from 560 points of height, else they end the page.
+- **The forms** ask for what they asked before, without the name, which Profile has. Large text on a rule. What went wrong stands over the button. The automation
+  IDs of the fields and buttons are the old ones, except `native.register.display-name`, which is gone.
+- **The small mountain** is drawn in one canvas of its own. Only it is drawn while a dot falls.
+- **IDs:** `native.start.learning`, `.explain`, `.begin`, `.account`, `.word.<place>.<number>`, `.count`, `.enough`, `.skip`, `.back`, `.add`, `.do-not-add`,
+  `.retry`, `.continue`, `.sign-out`, `.title`; `native.intro.<tab>` with `.got-it`.
+
+What the old onboarding did, and where it is now:
+
+| Before | Now |
+| --- | --- |
+| Welcome | The first screen |
+| Native and target language | The first screen, filled in from the device |
+| Name, with suggestions | What stands before the @; Profile |
+| Minutes and level | 15 and A1; Languages, as Settings' introduction says |
+| Starter words and the skill, or neither | The tapped words, else the starter words, and the skill. "Neither" is gone |
+| A step for each thing being saved | "Starting your mountain", with "Try again" and, without starter words, "Go on" |
+| An onboarding closed halfway | The draft, at each step; also one begun in the version before, for its account alone |
+| A profile without a language to learn | The first screen asks for that one |
+| Sign out | Wherever somebody is signed in |
+
+The introductions: on Study under Self study, where today's mountain gets what the card leaves; first in the list of the Library on a phone, and above the mountain
+where that stands beside the list; first in Settings' list; first in Sam's conversation, which then opens without the keyboard. The mountain that Study opens on a
+phone has the Library's card only while the list has not shown it.

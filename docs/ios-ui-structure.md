@@ -9,7 +9,7 @@ the app's or the package's folders, namespaces or types.
 | Folder | Namespace | What is in it |
 | --- | --- | --- |
 | `App/` | `SentenceStudio.Native.iOS.App` | `AppController` (the app's state and actions, one partial file per area), `AppRootComponent` (tabs, navigation stacks, sheets), the page state the Library keeps (`AppResourcesBrowser`, `AppVocabularyBrowser`), and the rules they share: `SplitLayout`, `ActivityPages`, `DismissReason`, `Announcer` (`NoticeRules` moved to `src/SentenceStudio.Native/Notices/` when Android took the notices) |
-| `Views/Account/` | `…Views.Account` | Sign in, register, password recovery, onboarding, the sync wait |
+| `Views/Account/` | `…Views.Account` | The start, which somebody who is not signed in sees and every sign-in goes through: languages, words, and the sign-in, register and recovery forms, the waits (`docs/moeum.md`, milestone 7) |
 | `Views/Dashboard/` | `…Views.Dashboard` | The Study tab's dashboard, statistics, Choose My Own, the activity log |
 | `Views/Activities/` | `…Views.Activities` | One component per learning activity, and the pieces they share: `ActivityParts`, and for the redesigned ones `ActivityScreen`, `TypingLine`, `AnswerParts` and `WordSquares` (`docs/activities-redesign.md`) |
 | `Views/Library/` | `…Views.Library` | Resources, vocabulary, skills, recent lookups, import |
@@ -38,7 +38,7 @@ State, rules and text that do not need a platform UI type belong in the shared p
 - Anything with no UI: `Platform/`, or the shared project if Android needs it too.
 
 Three things are not yet where these rules put them: `AppFormPage` is in
-`Views/Settings/SettingsPagesComponents.cs` though Account and the root component use it; the
+`Views/Settings/SettingsPagesComponents.cs` though the root component uses it; the
 Minimal Pairs list and create pages are in `Views/Activities/MinimalPairsComponents.cs` beside
 the session though the Library opens them; `LearningResourceViewState` and
 `LearningResourceInputSelection` are state kept in `Views/Library/`.

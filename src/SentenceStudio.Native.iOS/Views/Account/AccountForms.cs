@@ -15,6 +15,8 @@ internal static class AccountForms
 
     private static string Text(string key) => AppController.Text(key);
 
+    // What went wrong stands over the button that was tapped, where it is seen.
+
     internal static IEnumerable<Element> For(AppController controller, AppStyle style) => controller.AccountEntry switch
     {
         AccountEntryPage.SignIn => SignIn(controller, style),
@@ -28,9 +30,6 @@ internal static class AccountForms
         var loading = controller.Auth.Phase == NativePhase.Loading;
         var enabled = controller.CanAuthenticate && !busy;
         yield return Heading(style, "native.auth.heading", Text(NativeText.SignIn));
-        // Without a connection the page said so before it led here.
-        if (controller.Auth is { ErrorKey: { } error, Phase: not NativePhase.PendingSync })
-            yield return style.InlineMessage(NativeAccess.AuthError, Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return Field(controller, style, NativeAccess.Email, Text(NativeText.Email), Text("Common_EmailPlaceholder"), controller.Email, enabled, controller.ChangeEmail);
         yield return Secret(controller, style, NativeAccess.Password, Text(NativeText.Password), Text("Common_PasswordPlaceholder"), controller.Password,
             controller.ShowPassword, enabled, controller.ChangePassword, controller.TogglePassword);
@@ -43,6 +42,9 @@ internal static class AccountForms
             IsEnabled = enabled,
             Changed = controller.ChangeRememberMe,
         }.Font(style.SizedFont(AppStyle.ReadableText * style.TextScale, 400));
+        // Without a connection the page said so before it led here.
+        if (controller.Auth is { ErrorKey: { } error, Phase: not NativePhase.PendingSync })
+            yield return style.InlineMessage(NativeAccess.AuthError, Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return StartButtons.Leading(style, NativeAccess.SignIn, Text(busy || loading ? "Login_SigningIn" : NativeText.SignIn), controller.SignIn, controller.CanSignIn);
         yield return Row("native.auth.others",
             StartButtons.Link(style, "native.auth.forgot", Text("Login_ForgotPassword"), controller.OpenRecovery, !busy),
@@ -60,8 +62,6 @@ internal static class AccountForms
             yield break;
         }
         yield return Heading(style, "native.register.heading", Text("Register_CreateAccount"));
-        if (controller.AccountErrorKey is { } error)
-            yield return style.InlineMessage("native.register.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return Field(controller, style, "native.register.email", Text(NativeText.Email), Text("Common_EmailPlaceholder"), controller.Email, !busy, controller.ChangeEmail);
         var (password, confirm) = (controller.RegisterPassword, controller.RegisterConfirm);
         yield return Secret(controller, style, "native.register.password", Text(NativeText.Password), Text("Common_PasswordPlaceholder"), password,
@@ -71,6 +71,8 @@ internal static class AccountForms
             controller.ShowRegisterConfirm, !busy, controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm, "newPassword");
         if (password.Length > 0 && confirm.Length > 0 && password != confirm)
             yield return Mark(style, "native.register.mismatch", "exclamationmark.triangle", Text("Register_PasswordsDoNotMatch"), AppTextTone.Danger);
+        if (controller.AccountErrorKey is { } error)
+            yield return style.InlineMessage("native.register.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return StartButtons.Leading(style, "native.register.submit", Text(busy ? "Register_CreatingAccount" : "Register_CreateAccount"), controller.Register, controller.CanRegister);
         yield return Row("native.register.sign-in.row",
             ((Element)style.Text("native.register.sign-in.label", Text("Register_AlreadyHaveAccount"), TextRole.Body1)).Frame(minHeight: LayoutMetrics.MinimumTouchHeight),
@@ -87,10 +89,10 @@ internal static class AccountForms
             yield return StartButtons.Leading(style, "native.forgot.back", Text("ForgotPassword_BackToSignIn"), controller.OpenSignIn);
             yield break;
         }
-        if (controller.AccountErrorKey is { } error)
-            yield return style.InlineMessage("native.forgot.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return style.Text("native.forgot.instructions", Text("ForgotPassword_Instructions"), TextRole.Body1, AppTextTone.Secondary);
         yield return Field(controller, style, "native.forgot.email", Text(NativeText.Email), Text("Common_EmailPlaceholder"), controller.Email, !busy, controller.ChangeEmail);
+        if (controller.AccountErrorKey is { } error)
+            yield return style.InlineMessage("native.forgot.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return StartButtons.Leading(style, "native.forgot.submit", Text(busy ? "ForgotPassword_Sending" : "ForgotPassword_SendResetLink"), controller.RequestRecovery, controller.CanRequestRecovery);
         yield return StartButtons.Link(style, "native.forgot.back", Text("ForgotPassword_BackToSignIn"), controller.OpenSignIn, !busy);
     }

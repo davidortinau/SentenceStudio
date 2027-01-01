@@ -54,10 +54,16 @@ internal sealed class StartComponent : Component, IDisposable
         return style.MessageToast("native.auth.toast", _controller.AccountToast, _controller.CloseAccountToast, page);
     }
 
+    // Each step, and each form of the account's, opens at its top.
+    private string PageOf(StartState state) => state.Step == StartStep.Account ? $"{Prefix}.page.{_controller.AccountEntry.ToString().ToLowerInvariant()}"
+        : $"{Prefix}.page.{state.Step.ToString().ToLowerInvariant()}";
+
     private static bool IsWelcome(StartState state) => state.Step is StartStep.Open or StartStep.Loading;
 
     private static bool HasMountain(StartState state) => state.Words is not null
         && (state.Step == StartStep.Words || state.Tapped.Count > 0 && state.Step is StartStep.Account or StartStep.Question);
+
+    private static double TopOf(AppStyle style, double inset) => style.ViewportHeight < StayingMinHeight ? 16 : inset;
 
     private static bool Stays(AppStyle style) =>
         style.ViewportHeight >= StayingMinHeight && style.TextScale <= NativeAdaptiveLayout.ActivitySideBySideMaxTextScale;
@@ -69,11 +75,12 @@ internal sealed class StartComponent : Component, IDisposable
         // A foldable held like a book has a half on each side of its hinge.
         var side = Math.Round(style.ViewportWidth * (_controller.IsHingePartlyOpen ? 0.5 : 0.46));
         var inset = style.ViewportWidth >= 900 ? 40 : 28;
+        var top = TopOf(style, inset);
         var isWelcome = IsWelcome(state);
         Element[] said = isWelcome
             ?
             [
-                Welcome(style, side).Padding(new EdgeInsets(inset, inset, 16, inset)),
+                Welcome(style, side).Padding(new EdgeInsets(top, inset, 16, inset)),
                 WelcomePicture(12, side, 40),
             ]
             : HasMountain(state)
@@ -88,7 +95,7 @@ internal sealed class StartComponent : Component, IDisposable
         // Not the same element in another shape: the picture's room is measured anew.
         Element left = new VStack(Prefix + (isWelcome ? ".side.welcome" : ".side")) { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = said };
         if (!isWelcome)
-            left = left.Padding(new EdgeInsets(inset, inset, inset, inset));
+            left = left.Padding(new EdgeInsets(top, inset, top, inset));
         left = left.Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading).Frame(width: side)
             .Background((isWelcome ? AppColors.Primary : AppColors.Page).ToColor());
         // Its mountain stands on the edge of the screen.
@@ -142,7 +149,7 @@ internal sealed class StartComponent : Component, IDisposable
             [
                 // The colour behind the clock.
                 new VStack(Prefix + ".top").Frame(maxWidth: double.PositiveInfinity, minHeight: 1, maxHeight: 1).Background(AppColors.Primary.ToColor()).ZIndex(1),
-                new Scroll(Prefix + ".page")
+                new Scroll(PageOf(state))
                 {
                     Padding = 0,
                     Spacing = 0,
@@ -229,7 +236,7 @@ internal sealed class StartComponent : Component, IDisposable
     {
         var stays = state.Step == StartStep.Words && Stays(style);
         var isWide = inset > 20;
-        var page = new Scroll(Prefix + ".page")
+        var page = new Scroll(PageOf(state))
         {
             Padding = 0,
             Spacing = 0,
@@ -243,7 +250,7 @@ internal sealed class StartComponent : Component, IDisposable
                     Spacing = LayoutMetrics.PageGap,
                     Alignment = HorizontalAlignment.Leading,
                     Children = [.. over, .. Step(style, state, screen, isWhole: !stays)],
-                }.Padding(new EdgeInsets(isWide ? inset : 8, inset, isWide ? inset : 12, inset))
+                }.Padding(new EdgeInsets(isWide ? TopOf(style, inset) : 8, inset, isWide ? TopOf(style, inset) : 12, inset))
                 .Frame(maxWidth: double.PositiveInfinity, minHeight: stays ? null : style.ViewportHeight, alignment: Alignment.TopLeading),
             ],
         };

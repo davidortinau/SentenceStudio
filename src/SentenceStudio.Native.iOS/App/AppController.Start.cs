@@ -69,7 +69,12 @@ internal sealed partial class AppController
             if (_start.State is not { Step: StartStep.Done, Owner: { } done } || done != owner)
                 return;
             if (await _auth.CompleteStartAsync(_lifetime.Token))
-                (Auth, _startDoneFor) = (_auth.State, owner);
+            {
+                Auth = _auth.State;
+                // The tabs open in this learner's language, whoever was signed in before.
+                await RefreshProfileSummaryAsync();
+                _startDoneFor = owner;
+            }
             else
                 Auth = new(NativePhase.Blocked, NativeDestination.SignIn, ErrorKey: NativeText.InvalidCredentials);
         }

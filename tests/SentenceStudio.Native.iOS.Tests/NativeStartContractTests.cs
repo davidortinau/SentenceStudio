@@ -12,7 +12,9 @@ public sealed class NativeStartContractTests
         var follow = SourceSlice.Between(Source("App/AppController.Start.cs"), "private async Task FollowStartAsync()", "private void OnStartChanged()");
         // Every launch and every sign-in asks the start first, and Study is only marked open after the shared presenter agreed.
         Assert.Contains("_start.EnterAsync(owner,", follow);
-        SourceSlice.Between(follow, "if (await _auth.CompleteStartAsync(_lifetime.Token))", "(Auth, _startDoneFor) = (_auth.State, owner);");
+        var done = SourceSlice.Between(follow, "if (await _auth.CompleteStartAsync(_lifetime.Token))", "_startDoneFor = owner;");
+        // They open in this learner's language, whoever was signed in before.
+        Assert.Contains("await RefreshProfileSummaryAsync();", done);
         SourceSlice.Between(Source("App/AppController.cs"), "await FollowStartAsync();\n            await LoadDashboardIfNeededAsync();", "private void ReportFailure(");
     }
 
