@@ -6273,7 +6273,7 @@ button.practice-option:not([aria-disabled]):hover {
     box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
 }
 
-[data-ss-theme="moeum"] :is(.btn, .form-check-input):focus-visible { box-shadow: 0 0 0 0.1rem var(--bs-body-bg), 0 0 0 0.25rem var(--ss-primary-ink); }
+[data-ss-theme="moeum"] :is(.btn, .form-check-input):focus { box-shadow: 0 0 0 0.1rem var(--bs-body-bg), 0 0 0 0.25rem var(--ss-primary-ink); }
 
 [data-ss-theme="moeum"] .form-range::-webkit-slider-thumb { background-color: var(--ss-primary-ink); }
 [data-ss-theme="moeum"] .form-range::-moz-range-thumb { background-color: var(--ss-primary-ink); }
