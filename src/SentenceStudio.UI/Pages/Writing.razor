@@ -22,6 +22,9 @@
         case Phase.Loading:
             <ActivityWaiting Id="writing-loading" For="WaitingFor.Words" Said="@Localize["Writing_LoadingVocab"]" />
             break;
+        case Phase.Nothing when material is { } offer:
+            <MaterialPage Offer="offer" OnAdded="UseAddedAsync" />
+            break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
                 @NoticeView
@@ -88,6 +91,7 @@
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
@@ -113,6 +117,8 @@
     private string userInput = "";
     private SentenceMeaning? meaning;
     private (string Key, ToastType Kind)? notice;
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
     // The line takes the keyboard again when this changes: after a sentence that could not be graded, and when the
     // meaning takes the place of the button that asked for it.
     private int lineFocus;
@@ -183,7 +189,7 @@
     private RenderFragment? Buttons => phase switch
     {
         Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
-        Phase.Nothing => @<StepButton Id="writing-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
+        Phase.Nothing when material is null => @<StepButton Id="writing-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
         Phase.Write when isGrading || meaning is not null => CheckButtonView,
         // With nothing written there is nothing to see in the other language, and after three sentences there is a finish to go to.
         Phase.Write when CanFinish && string.IsNullOrWhiteSpace(userInput) => @<text>@FinishButton @CheckButtonView</text>,
@@ -224,7 +230,6 @@
             return;
         Logger.LogInformation("Writing initialized — planItemId={PlanItemId}, resourceId={ResourceId}, skillId={SkillId}",
             PlanItemId ?? "(none)", ResourceIdParam ?? "(none)", SkillIdParam ?? "(none)");
-        activityTimerLease = ActivityTimer.StartSession("Writing", PlanItemId, ResourceIdParam, SkillIdParam);
         await LoadVocabulary();
         StateHasChanged();
     }
@@ -235,12 +240,40 @@
     {
         phase = Phase.Loading;
         notice = null;
+        material = null;
         userInput = "";
         meaning = null;
         written.Clear();
         // A load starts a session: its first blocks do not depend on what the last session was
         // showing (the plan's words start again at the first, as the native presenter does).
         vocabBlocks = new();
+        await ReadVocabularyAsync();
+        if (_leaving)
+            return;
+        if (vocabBlocks.Count > 0)
+            // Only now is there something to practice, and time to count.
+            activityTimerLease ??= ActivityTimer.StartSession("Writing", PlanItemId, ResourceIdParam, SkillIdParam);
+        else if (notice?.Kind != ToastType.Error)
+            material = await Materials.OpenAsync("writing");
+        turn++;
+        phase = vocabBlocks.Count > 0 ? Phase.Write : Phase.Nothing;
+    }
+
+    /// <summary>The activity goes on with what was added for it. A plan step keeps its own resource.</summary>
+    private Task UseAddedAsync(IReadOnlyList<string> made)
+    {
+        if (_leaving)
+            return Task.CompletedTask;
+        if (string.IsNullOrEmpty(PlanItemId))
+        {
+            (ResourceIdParam, FocusVocabularyIdsParam) = (made[0], null);
+            ActivityAddress.GoOnWith(NavManager, "writing", made);
+        }
+        return LoadVocabulary();
+    }
+
+    private async Task ReadVocabularyAsync()
+    {
         try
         {
             _owner = Preferences.Get("active_profile_id", string.Empty);
@@ -311,11 +344,6 @@
             Logger.LogError(ex, "Error loading vocabulary");
             vocabBlocks = new();
             Fail("Writing_LoadFailed");
-        }
-        finally
-        {
-            turn++;
-            phase = vocabBlocks.Count > 0 ? Phase.Write : Phase.Nothing;
         }
     }
 

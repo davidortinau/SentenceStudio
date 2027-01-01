@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using SentenceStudio.Abstractions;
+using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.SharedUi;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Plans;
@@ -169,6 +170,48 @@ public sealed class SharedUiDeviceHostTests : IDisposable
             }
         }
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>What an empty activity adds in the MAUI apps goes into the signed-in learner's own database, and into nobody else's.</summary>
+    [Fact]
+    public async Task What_an_empty_activity_adds_is_the_signed_in_learners()
+    {
+        const string ownerA = "11111111-1111-4111-8111-111111111111", ownerB = "22222222-2222-4222-8222-222222222222";
+        await using var provider = Build();
+        var databases = provider.GetRequiredService<DeviceDatabases>();
+        foreach (var owner in new[] { ownerA, ownerB })
+            await (await databases.ForOwnerAsync(owner, default)).WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+                """
+                INSERT INTO "UserProfile" ("Id", "Name", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "CreatedAt", "LearningMode")
+                VALUES (@owner, 'Learner', 'English', 'Korean', 20, @now, 'LearnerLed')
+                """, default, ("@owner", owner), ("@now", DateTime.UtcNow)), default);
+        var preferences = provider.GetRequiredService<IPreferencesService>();
+        preferences.Set(ActiveProfile.PreferenceKey, ownerA);
+        await using var scope = provider.CreateAsyncScope();
+        var offers = scope.ServiceProvider.GetRequiredService<ActivityMaterialOffers>();
+        var source = scope.ServiceProvider.GetRequiredService<IActivityMaterialSource>();
+        var offer = await offers.OpenAsync("cloze");
+        offer!.Adding.Levels!.Count(1).Should().Be(881);
+        offer.Adding.Written = "바다, sea";
+
+        preferences.Set(ActiveProfile.PreferenceKey, ownerB);
+        (await offer.AddAsync(adding => adding.AddWordsAsync())).Should().BeNull("another learner signed in");
+        (await source.HasWordsAsync(ownerB, default)).Should().BeFalse();
+        await source.Invoking(each => each.HasWordsAsync(ownerA, default)).Should().ThrowAsync<UnauthorizedAccessException>();
+
+        preferences.Set(ActiveProfile.PreferenceKey, ownerA);
+        (await source.HasWordsAsync(ownerA, default)).Should().BeFalse();
+        var made = await offer.AddAsync(adding => adding.AddWordsAsync());
+        made.Should().ContainSingle();
+        (await offers.OpenAsync("cloze")).Should().BeNull("there are words now");
+        var resources = provider.GetRequiredService<SentenceStudio.Data.Stores.ILearningResourceAppStore>();
+        (await resources.GetResourceAsync(made![0], ownerA))!.Vocabulary!.Single().TargetLanguageTerm.Should().Be("바다");
+
+        preferences.Set(ActiveProfile.PreferenceKey, ownerB);
+        (await resources.GetResourceAsync(made[0], ownerB)).Should().BeNull();
+        var theirs = await offers.OpenAsync("cloze");
+        (await theirs!.AddAsync(adding => adding.AddLevelsAsync())).Should().ContainSingle();
+        (await resources.GetVocabularyWordsInTargetLanguageAsync(ownerB)).Should().HaveCount(881);
     }
 
     private static IEnumerable<PropertyInfo> InjectedProperties(Type component)

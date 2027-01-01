@@ -1,0 +1,128 @@
+@* The empty page of an activity (docs/moeum.md, "When there is nothing to work with"): what it needs is brought in right
+   there, and the activity goes on with it. MaterialAdding says what is offered and adds it, for every client. *@
+@using SentenceStudio.Services.Starting
+@inject BlazorLocalizationService Localize
+@implements IDisposable
+
+<div class="material" data-testid="material">
+    <h2 class="ss-title1 material-title" data-testid="material-title">@Localize[Said.Title]</h2>
+    <p class="material-note" data-testid="material-body">@Localize[Said.Body]</p>
+    @if (Offer.ErrorKey is { } error)
+    {
+        <div class="alert alert-danger py-2 px-3 mb-0" role="alert" data-testid="material-error">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[error]
+        </div>
+    }
+    @switch (Adding.Material)
+    {
+        case ActivityMaterial.Text:
+            @Written("Material_TextField", 7)
+            @Button("material-add", Localize["Material_TextAdd"], HasWritten, made => made.AddTextAsync(), leads: true)
+            <h3 class="ss-title3 material-or">@Localize["Material_OrCaptions"]</h3>
+            @Link("material-captions", "Material_CaptionsAdd", false)
+            break;
+        case ActivityMaterial.Video:
+            @Link("material-watch", "Material_VideoAdd", true)
+            break;
+        default:
+            @if (Adding.Levels is { } levels)
+            {
+                <div class="level-choices" role="group" aria-label="@Localize[LevelWords.TitleTextKey]">
+                    @foreach (var level in Enumerable.Range(1, levels.Levels))
+                    {
+                        <LevelChoice @key="level" Id="@($"material-level-{level}")" Level="level" Words="levels.Count(level)" IsPicked="levels.Level == level"
+                                     IsAdded="levels.IsAdded(level)" IsOff="Offer.IsAdding" IsSmall="true" OnPick="() => levels.Pick(level)" />
+                    }
+                </div>
+                @Button("material-levels", string.Format(Localize.Culture, Localize["Levels_Add"], levels.Count(levels.Level).ToString("N0", Localize.Culture)), true, made => made.AddLevelsAsync(), leads: true)
+                <p class="material-note" data-testid="material-source">@Localize[LevelWords.SourceTextKey]</p>
+                @OwnWords
+            }
+            else if (Adding.OffersStarter)
+            {
+                @Button("material-starter", Localize["Material_Starter"], true, made => made.AddStarterAsync(), leads: true)
+                @OwnWords
+            }
+            else
+            {
+                @Written("Material_WordsField", 6)
+                @Button("material-words", Localize["Material_WordsAdd"], HasWritten, made => made.AddWordsAsync(), leads: true)
+            }
+            break;
+    }
+</div>
+
+@code {
+    /// <summary>What is offered (<see cref="ActivityMaterialOffers"/>).</summary>
+    [Parameter, EditorRequired] public ActivityMaterialOffer Offer { get; set; } = default!;
+
+    /// <summary>The resources that were made; not called once the learner has left.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnAdded { get; set; }
+
+    // The button that was tapped says that it is being added.
+    private string? adds;
+    private bool isGone;
+
+    private MaterialAdding Adding => Offer.Adding;
+    private bool HasWritten => !string.IsNullOrWhiteSpace(Adding.Written);
+
+    private (string Title, string Body) Said => Adding.Material switch
+    {
+        ActivityMaterial.Text => ("Material_TextTitle", "Material_TextBody"),
+        ActivityMaterial.Video => ("Material_VideoTitle", "Material_VideoBody"),
+        _ => ("Material_WordsTitle", "Material_WordsBody"),
+    };
+
+    private RenderFragment OwnWords => @<text>
+        <h3 class="ss-title3 material-or">@Localize["Material_OwnWords"]</h3>
+        @Written("Material_WordsField", 4)
+        @Button("material-words", Localize["Material_WordsAdd"], HasWritten, made => made.AddWordsAsync(), leads: false)
+    </text>;
+
+    private RenderFragment Written(string label, int rows) => @<textarea class="form-control" id="material-written" data-testid="material-written" rows="@rows" maxlength="100000"
+        placeholder="@Localize[label]" aria-label="@Localize[label]" readonly="@Offer.IsAdding" @bind="Adding.Written" @bind:event="oninput"></textarea>;
+
+    private RenderFragment Link(string id, string key, bool leads) => @<form class="material-link" id="material-link-form" @onsubmit="AddLinkAsync">
+        <input type="text" inputmode="url" class="form-control" id="material-link" data-testid="material-link" placeholder="https://www.youtube.com/watch?v=..." aria-label="@Localize["Material_Link"]"
+               autocomplete="off" autocapitalize="none" spellcheck="false" readonly="@Offer.IsAdding" @bind="Adding.Link" @bind:event="oninput" />
+        @Button(id, Localize[key], !string.IsNullOrWhiteSpace(Adding.Link), null, leads)
+    </form>;
+
+    /// <param name="add">Null for the button of the link, which its form sends.</param>
+    private RenderFragment Button(string id, string title, bool isOn, Func<MaterialAdding, Task<IReadOnlyList<string>?>>? add, bool leads) => @<button
+        type="@(add is null ? "submit" : "button")" class="btn start-button @(leads ? "btn-ss-primary" : "btn-ss-secondary")" id="@id" data-testid="@id"
+        disabled="@(Offer.IsAdding || !isOn)" aria-busy="@(IsAddedBy(id) ? "true" : null)" @onclick="@(() => add is null ? Task.CompletedTask : AddAsync(id, add))">
+        @if (IsAddedBy(id))
+        {
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><span role="status">@Localize["Material_Adding"]</span>
+        }
+        else
+        {
+            @title
+        }
+    </button>;
+
+    private bool IsAddedBy(string id) => Offer.IsAdding && adds == id;
+
+    private Task AddLinkAsync() => string.IsNullOrWhiteSpace(Adding.Link) ? Task.CompletedTask
+        : AddAsync(Adding.Material == ActivityMaterial.Video ? "material-watch" : "material-captions", made => made.AddVideoAsync());
+
+    private async Task AddAsync(string id, Func<MaterialAdding, Task<IReadOnlyList<string>?>> add)
+    {
+        if (Offer.IsAdding)
+            return;
+        adds = id;
+        if (await Offer.AddAsync(add) is { } made && !isGone)
+            await OnAdded.InvokeAsync(made);
+    }
+
+    protected override void OnInitialized() => Localize.CultureChanged += OnCultureChanged;
+
+    private void OnCultureChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        isGone = true;
+        Localize.CultureChanged -= OnCultureChanged;
+    }
+}

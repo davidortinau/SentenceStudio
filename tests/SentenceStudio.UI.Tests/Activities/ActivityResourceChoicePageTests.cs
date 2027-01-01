@@ -135,18 +135,49 @@ public sealed class ActivityResourceChoicePageTests
     }
 
     [Theory]
-    [InlineData(typeof(ReadingPage), "Nothing to read yet")]
-    [InlineData(typeof(VideoPage), "No videos yet")]
-    public async Task WithNothingThatWorks_ItSaysWhatToAdd_AndGoingBackRecordsNothing(Type page, string said)
+    [InlineData(typeof(ReadingPage), "Add something to read")]
+    [InlineData(typeof(VideoPage), "Add a video to watch")]
+    public async Task WithNothingThatWorks_ItIsAddedThere_AndOpensInThePage(Type page, string title)
     {
         await using var opened = await Opened.CreateAsync(page);
         await opened.SeedAsync(Mine, "Only words", works: false);
+        await opened.SeedAsync(Theirs, "Theirs");
         await opened.OpenAsync(null);
 
-        opened.Text().Should().Contain(said);
-        await opened.ClickAsync("activity-resource-back");
+        opened.Text().Should().Contain(title).And.NotContain("Theirs");
+        await opened.NothingWasRecordedAsync();
+        if (page == typeof(ReadingPage))
+        {
+            await opened.TypeAsync("material-written", Story);
+            await opened.ClickAsync("material-add");
+        }
+        else
+        {
+            await opened.TypeAsync("material-link", "https://youtu.be/dQw4w9WgXcQ?si=abc");
+            await opened.SubmitAsync("material-link-form");
+        }
 
-        opened.Fixture.Navigation.Visited.Should().Equal("/");
+        var made = (await opened.Fixture.RowsAsync<LearningResource>()).Single(row => row.Title is not ("Only words" or "Theirs"));
+        made.UserProfileId.Should().Be(Mine);
+        opened.Fixture.Navigation.Visited.Should().ContainSingle().Which.Should().EndWith($"?resourceId={made.Id}");
+        await opened.SetAddressAsync(made.Id);
+        opened.Has("material").Should().BeFalse();
+        opened.Text().Should().Contain(made.Title);
+        opened.Timer.IsActive.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(typeof(ReadingPage))]
+    [InlineData(typeof(VideoPage))]
+    public async Task AResourceThatDoesNotWork_WithNoOther_SaysWhy_AndOffersToAdd(Type page)
+    {
+        await using var opened = await Opened.CreateAsync(page);
+        var words = await opened.SeedAsync(Mine, "Only words", works: false);
+
+        await opened.OpenAsync(words);
+
+        opened.Has("activity-resource-problem").Should().BeTrue();
+        opened.Has("material").Should().BeTrue();
         await opened.NothingWasRecordedAsync();
     }
 
@@ -246,6 +277,10 @@ public sealed class ActivityResourceChoicePageTests
         }
 
         public Task ClickAsync(string testId) => fixture.Renderer.ClickElementAsync(id, "data-testid", testId);
+
+        public Task TypeAsync(string id, string text) => fixture.Renderer.TypeIntoAsync(this.id, id, text);
+
+        public Task SubmitAsync(string form) => fixture.Renderer.ChangeElementAsync(id, form, null, "onsubmit");
 
         public string Text() => On(() => fixture.Renderer.RenderedText(id));
 

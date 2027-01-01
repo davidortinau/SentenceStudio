@@ -464,10 +464,36 @@ public sealed class StudyBoardTests
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-reading");
 
-        var picker = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered)?>(page, "resourcePicker");
+        var picker = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered, ActivityMaterialOffer? Material)?>(page, "resourcePicker");
         picker!.Value.Route.Should().Be("reading");
         fixture.Navigation.Visited.Should().BeEmpty();
-        fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_ChooseText"]);
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["Material_TextTitle"], "nothing of theirs can be read");
+
+        await fixture.Renderer.TypeIntoAsync(id, "material-written", "오늘은 날씨가 좋아요. 공원에 갔어요.");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "material-add");
+
+        var made = (await fixture.RowsAsync<LearningResource>()).Single(row => row.Transcript is not null);
+        made.UserProfileId.Should().Be(Owner);
+        fixture.Navigation.Visited.Should().Equal($"/reading?resourceId={made.Id}");
+    }
+
+    [Fact]
+    public async Task ClosingTheDialogWhileSomethingIsAdded_OpensNothing()
+    {
+        await using var fixture = await CreateAsync();
+        var youTube = fixture.Services.GetRequiredService<FakeYouTube>();
+        youTube.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (id, _) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-video-watching");
+        await fixture.Renderer.TypeIntoAsync(id, "material-link", "https://youtu.be/dQw4w9WgXcQ");
+        var adding = fixture.Renderer.ChangeElementAsync(id, "material-link-form", null, "onsubmit");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-resource-cancel");
+        youTube.Hold.SetResult();
+        await adding;
+
+        fixture.Navigation.Visited.Should().BeEmpty();
+        Has(fixture, id, "material").Should().BeFalse();
     }
 
     [Fact]
@@ -536,7 +562,7 @@ public sealed class StudyBoardTests
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-video-watching");
 
-        var offered = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered)?>(page, "resourcePicker");
+        var offered = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered, ActivityMaterialOffer? Material)?>(page, "resourcePicker");
         offered!.Value.Offered.Should().ContainSingle().Which.ResourceId.Should().Be(mine);
         fixture.Navigation.Visited.Should().BeEmpty();
 

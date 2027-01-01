@@ -6,6 +6,7 @@
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject SentenceStudio.Services.Plans.IPlanDateContext DateContext
 @inject NavigationManager NavManager
+@inject ActivityMaterialOffers Materials
 @inject ILogger<ActivityResourceChoice> Logger
 
 <div class="activity-choice" data-testid="activity-resource-choice">
@@ -21,12 +22,16 @@
                 <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@Localize[key]
             </div>
         }
-        @if (offered is { } options)
+        @if (material is { } offer)
+        {
+            <MaterialPage Offer="offer" OnAdded="made => PickAsync(made[0])" />
+        }
+        else if (offered is { } options)
         {
             <h2 class="ss-title2 mb-3" data-testid="activity-resource-title">@Localize[ActivityResources.Keys(Route).Title]</h2>
             <ActivityResourceList Options="options" Route="@Route" LocalDay="DateContext.ToUserLocal" OnPick="PickAsync" />
         }
-        @if (offered is not { IsEmpty: false })
+        @if (offered is not { IsEmpty: false } && material is null)
         {
             <button type="button" class="btn btn-ss-secondary activity-button mt-3" data-testid="activity-resource-back" @onclick="OnBack">@Localize["Common_GoBack"]</button>
         }
@@ -43,6 +48,8 @@
     [Parameter] public EventCallback OnBack { get; set; }
 
     private ImmutableArray<ActivityResourceOption>? offered;
+    // What can be added when nothing of the learner's works.
+    private ActivityMaterialOffer? material;
     private string? problemKey;
     private bool isLoading = true;
     private bool isPicking;
@@ -54,6 +61,8 @@
         try
         {
             offered = await WorkingAsync();
+            if (offered is { IsEmpty: true })
+                material = await Materials.OpenAsync(Route);
         }
         catch (Exception ex)
         {

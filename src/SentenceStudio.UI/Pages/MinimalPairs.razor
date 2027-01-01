@@ -3,16 +3,13 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Activity_MinimalPairs"]' ShowBack="true" OnBack="GoBack">
-    <PrimaryActions>
-        <button class="btn btn-ss-primary" @onclick="CreatePair">
-            <i class="bi bi-plus-lg me-1"></i>@Localize["MinimalPairs_CreatePair"]
-        </button>
-    </PrimaryActions>
-    <SecondaryActions>
-        <li><button class="dropdown-item" @onclick="CreatePair"><i class="bi bi-plus-lg me-2"></i>@Localize["MinimalPairs_CreatePair"]</button></li>
-    </SecondaryActions>
-</PageHeader>
+<PageHeader Title='@Localize["Activity_MinimalPairs"]' ShowBack="true" OnBack="GoBack" PrimaryActions="@(material is null ? Create : null)" SecondaryActions="@(material is null ? CreateInMenu : null)" />
+
+@if (material is { } offer)
+{
+    <MaterialPage Offer="offer" OnAdded="_ => LoadPairs()" />
+    return;
+}
 
 @* Mode selector *@
 <div class="d-flex align-items-center gap-3 mb-4">
@@ -122,15 +119,22 @@ else
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<MinimalPairs> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
 
     private List<MinimalPair> pairs = new();
     private bool isLoading = true;
+    // Words to make a pair from, when the learner has none; null otherwise.
+    private ActivityMaterialOffer? material;
     private string selectedMode = "Focus";
     private string? selectedPairId;
     private bool showDeleteConfirm;
     private string deleteConfirmMessage = "";
     private bool isDeleting;
     private MinimalPair? pairToDelete;
+
+    private RenderFragment Create => @<button class="btn btn-ss-primary" @onclick="CreatePair"><i class="bi bi-plus-lg me-1"></i>@Localize["MinimalPairs_CreatePair"]</button>;
+
+    private RenderFragment CreateInMenu => @<li><button class="dropdown-item" @onclick="CreatePair"><i class="bi bi-plus-lg me-2"></i>@Localize["MinimalPairs_CreatePair"]</button></li>;
 
     // The signed-in learner; reads and writes are refused without one (fail closed).
     private string ActiveOwner => Preferences.Get("active_profile_id", string.Empty);
@@ -146,6 +150,7 @@ else
     private async Task LoadPairs()
     {
         isLoading = true;
+        material = null;
         try
         {
             var owner = ActiveOwner;
@@ -157,6 +162,8 @@ else
                 return;
             }
             pairs = await PairRepo.GetUserPairsAsync(owner);
+            if (pairs.Count == 0)
+                material = await Materials.OpenAsync("minimal-pairs");
         }
         catch (Exception ex)
         {

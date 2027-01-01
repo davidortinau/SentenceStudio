@@ -24,6 +24,9 @@
         case Phase.Loading:
             <ActivityWaiting @key="turn" Id="cloze-loading" For="WaitingFor.Sentence" Said="@Text.Answers.Format("Sentence_Making", SentenceCount)" Marks="SentenceCount" />
             break;
+        case Phase.Nothing when material is { } offer:
+            <MaterialPage Offer="offer" OnAdded="UseAddedAsync" />
+            break;
         case Phase.Nothing:
             <div class="practice-column">
                 @* A failed load is not "no sentences": the learner is told it failed and nothing was recorded. *@
@@ -98,6 +101,7 @@
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     [Inject] private VocabularyQuizPreferences QuizPrefs { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
@@ -114,6 +118,8 @@
     private string _owner = string.Empty;
     // Set when the sentences could not be loaded; shown instead of "No cloze sentences".
     private string? loadErrorKey;
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
 
     // The round: its sentences, and the first answer to each one so far.
     private List<(Challenge Challenge, ClozeSentence Sentence)> round = [];
@@ -241,7 +247,7 @@
     private RenderFragment? Buttons => phase switch
     {
         Phase.Loading => @<NextPlace Title="@Localize["DailyReview_Check"]" />,
-        Phase.Nothing => @<button type="button" class="btn btn-ss-primary" id="cloze-back" data-testid="cloze-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>,
+        Phase.Nothing when material is null => @<button type="button" class="btn btn-ss-primary" id="cloze-back" data-testid="cloze-back" @onclick="GoBack">@Localize["Common_GoBack"]</button>,
         Phase.Summary => @<text>
             <button type="button" class="btn btn-ss-secondary" id="cloze-finish" data-testid="cloze-finish" @onclick="GoBack">@Text["Cloze_Finish"]</button>
             <button type="button" class="btn btn-ss-primary" id="cloze-more" data-testid="cloze-more" @onclick="MoreAsync">@Text.More(SentenceCount)</button>
@@ -314,7 +320,6 @@
     private async Task OpenAsync()
     {
         Logger.LogInformation("Cloze initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
-        activityTimerLease = ActivityTimer.StartSession("Cloze", PlanItemId, ResourceIdParam, SkillIdParam);
         await LoadAsync();
     }
 
@@ -325,6 +330,7 @@
         turn++;
         phase = Phase.Loading;
         loadErrorKey = null;
+        material = null;
         round = [];
         results.Clear();
         _owner = Preferences.Get("active_profile_id", string.Empty);
@@ -356,11 +362,17 @@
             }
             if (round.Count > 0)
             {
+                // Only now is there something to practice, and time to count.
+                activityTimerLease ??= ActivityTimer.StartSession("Cloze", PlanItemId, ResourceIdParam, SkillIdParam);
                 Show(0);
                 return;
             }
+            material = await Materials.OpenAsync("cloze");
+            if (leaving)
+                return;
             phase = Phase.Nothing;
-            Toast.ShowWarning(Localize["Cloze_NoSentences"]);
+            if (material is null)
+                Toast.ShowWarning(Localize["Cloze_NoSentences"]);
         }
         catch (Exception) when (leaving)
         {
@@ -376,6 +388,19 @@
             Logger.LogError(ex, "Error loading cloze sentences");
             Fail("NativeActivity_LoadFailed");
         }
+    }
+
+    /// <summary>The activity goes on with what was added for it. A plan step keeps its own resource.</summary>
+    private Task UseAddedAsync(IReadOnlyList<string> made)
+    {
+        if (leaving)
+            return Task.CompletedTask;
+        if (string.IsNullOrEmpty(PlanItemId))
+        {
+            (ResourceIdParam, DueOnly, FocusVocabularyIdsParam) = (made[0], false, null);
+            ActivityAddress.GoOnWith(NavManager, "cloze", made);
+        }
+        return LoadAsync();
     }
 
     private void Fail(string key)

@@ -1,5 +1,5 @@
 @* What Reading or Video Watching can open, over the Study page, when nothing that was chosen works for it. A row
-   starts the activity with it. *@
+   starts the activity with it. When nothing of the learner's works, they add something there. *@
 @using System.Collections.Immutable
 @inject BlazorLocalizationService Localize
 
@@ -10,12 +10,19 @@
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="study-resource-title">@Localize[ActivityResources.Keys(Route).Title]</h2>
+                    <h2 class="modal-title fs-5" id="study-resource-title">@Localize[Offer is null ? ActivityResources.Keys(Route).Title : StudyBoardRules.Tile(Route)!.LabelKey]</h2>
                     <button type="button" class="btn-close" aria-label="@Localize["Common_Cancel"]"
                             data-testid="study-resource-cancel" @onclick="OnCancel"></button>
                 </div>
                 <div class="modal-body">
-                    <ActivityResourceList Options="options" Route="@Route" LocalDay="LocalDay" OnPick="OnPick" />
+                    @if (Offer is { } offer)
+                    {
+                        <MaterialPage Offer="offer" OnAdded="made => OnPick.InvokeAsync(made[0])" />
+                    }
+                    else
+                    {
+                        <ActivityResourceList Options="options" Route="@Route" LocalDay="LocalDay" OnPick="OnPick" />
+                    }
                 </div>
             </div>
         </div>
@@ -25,6 +32,9 @@
 @code {
     /// <summary>Those to choose from; null while the picker is closed.</summary>
     [Parameter] public ImmutableArray<ActivityResourceOption>? Options { get; set; }
+
+    /// <summary>What can be added when there is none to choose from.</summary>
+    [Parameter] public ActivityMaterialOffer? Offer { get; set; }
 
     /// <summary>The activity they are for.</summary>
     [Parameter, EditorRequired] public string Route { get; set; } = string.Empty;

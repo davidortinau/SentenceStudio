@@ -134,6 +134,7 @@ public sealed class TranslationRoundPageTests
     public async Task NoSentences_SaysSo_AndGoesBack()
     {
         var fixture = await ActivityPageFixture.CreateAsync(OpenActivity.Services);
+        await fixture.SeedResourceAsync(ActivityPageFixture.OwnerA, ("바다", "sea"));
         await using var translation = await OpenActivity.OpenAsync<TranslationPage>(fixture, "translation", "LoadSentences");
 
         translation.Texts("p", "empty").Should().Equal("No sentences available.");

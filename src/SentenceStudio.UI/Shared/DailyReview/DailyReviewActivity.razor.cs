@@ -39,6 +39,7 @@ public sealed partial class DailyReviewActivity
     [Inject] private IPreferencesService Preferences { get; set; } = default!;
     [Inject] private LearnerDeviceSettings DeviceSettings { get; set; } = default!;
     [Inject] private IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -63,6 +64,8 @@ public sealed partial class DailyReviewActivity
     private DailyReviewRunner? runner;
     private string? owner;
     private ActivityTimerLease? timerLease;
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
     private DotNetObjectReference<DailyReviewActivity>? self;
     private IDisposable? coachScreen;
     private CancellationTokenSource? draftSave;
@@ -103,6 +106,10 @@ public sealed partial class DailyReviewActivity
 
     /// <summary>The new word can still be another one: at its first question, until that is answered.</summary>
     private bool CanSwap => !isResuming && runner?.Session is { CanSwap: true, State.Started: true };
+
+    /// <summary>The day was read, and has nothing to do.</summary>
+    private bool HasNothing => runner!.Session is not { } session || session.State is { Started: false } && !runner.Day!.Material.HasWork
+        || session.State is { IsQuickPass: true, Steps.IsEmpty: true };
 
     private int PickMisses => State.Candidates.FirstOrDefault(word => word.WordId == State.PickWordId)?.Misses ?? 0;
     private bool IsAnswered => Answer.Verdict != DailyReviewVerdict.None;
@@ -179,18 +186,12 @@ public sealed partial class DailyReviewActivity
             }
             // The voice is the learner's row for the language, read from the preferences.
             await DeviceSettings.ApplyAsync(lifetime.Token);
-            var activity = IsConjugation ? PlanActivityType.Conjugation : PlanActivityType.DailyReview;
-            var isStep = !string.IsNullOrWhiteSpace(PlanItemId);
-            var lease = await ActivityTimer.StartValidatedSessionAsync(new ActivityTimerStartRequest(owner!, activity,
-                PlanItemId, isStep ? ResourceId : null, isStep ? SkillId : null, VocabularyWordIds: null), lifetime.Token);
-            if (lease is null || leaving || !Owned)
+            // A plan step that is not the learner's reads nothing.
+            if (!string.IsNullOrWhiteSpace(PlanItemId) && !await StartTimeAsync())
             {
-                if (lease is not null)
-                    ActivityTimer.CancelSession(lease);
                 phase = Phase.Blocked;
                 return;
             }
-            timerLease = lease;
             runner = new(Store, Help, DateContext, owner!, Mode);
             await LoadAsync();
         }
@@ -208,11 +209,49 @@ public sealed partial class DailyReviewActivity
         }
     }
 
+    /// <summary>Starts to count the time. False when the plan step is not the learner's, or they left.</summary>
+    private async Task<bool> StartTimeAsync()
+    {
+        var activity = IsConjugation ? PlanActivityType.Conjugation : PlanActivityType.DailyReview;
+        var isStep = !string.IsNullOrWhiteSpace(PlanItemId);
+        var lease = await ActivityTimer.StartValidatedSessionAsync(new ActivityTimerStartRequest(owner!, activity,
+            PlanItemId, isStep ? ResourceId : null, isStep ? SkillId : null, VocabularyWordIds: null), lifetime.Token);
+        if (lease is null)
+            return false;
+        if (leaving || !Owned)
+        {
+            ActivityTimer.CancelSession(lease);
+            return false;
+        }
+        timerLease = lease;
+        return true;
+    }
+
+    /// <summary>The learner had no words, and the activity begins with the ones added for it.</summary>
+    private async Task UseAddedAsync()
+    {
+        if (leaving)
+            return;
+        (phase, material) = (Phase.Loading, null);
+        await OpenAsync();
+    }
+
     private async Task LoadAsync()
     {
         try
         {
             if (!await runner!.LoadAsync(lifetime.Token) || !Owned)
+                phase = Phase.Blocked;
+            else if (HasNothing)
+            {
+                // No time is counted where there is nothing to do.
+                if (timerLease is not null)
+                    ActivityTimer.CancelSession(timerLease);
+                timerLease = null;
+                material = await Materials.OpenAsync(IsConjugation ? StudyBoardRules.ConjugationRoute : StudyBoardRules.DailyReviewRoute);
+                phase = Phase.Empty;
+            }
+            else if (timerLease is null && !await StartTimeAsync())
                 phase = Phase.Blocked;
             else
             {
@@ -334,13 +373,12 @@ public sealed partial class DailyReviewActivity
     /// <summary>Takes up what the session shows now: a new step starts its clock and drops the last one's sound and recording.</summary>
     private async Task ShowAsync()
     {
-        var session = runner!.Session;
-        if (session is null || session.State is { Started: false } && !runner.Day!.Material.HasWork
-            || session.State is { IsQuickPass: true, Steps.IsEmpty: true })
+        if (HasNothing)
         {
             phase = Phase.Empty;
             return;
         }
+        var session = runner!.Session!;
         phase = Phase.Ready;
         if (session.Current?.Id != shownStep)
         {

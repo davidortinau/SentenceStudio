@@ -25,6 +25,9 @@
             var making = Text.Sentence.Format("Sentence_Making", SentenceCount);
             <ActivityWaiting @key="turn" Id="translation-loading" For="WaitingFor.Chapter" Label="@Localize["Activity_Translate"]" Said="@making" Message="@making" />
             break;
+        case Phase.Nothing when material is { } offer:
+            <MaterialPage Offer="offer" OnAdded="UseAddedAsync" />
+            break;
         case Phase.Nothing:
             <div class="practice-column practice-step">
                 @NoticeView
@@ -94,6 +97,7 @@
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
+    [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
@@ -127,6 +131,8 @@
     private string targetLanguage = "";
     private int currentIndex;
     private (string Key, ToastType Kind)? notice;
+    // What can be added when there is nothing to work with; null when it is empty for another reason.
+    private ActivityMaterialOffer? material;
 
     // The tiles, and those that were tapped, which tells two tiles with the same word apart.
     private bool usesTiles;
@@ -262,7 +268,7 @@
 
     private RenderFragment? Buttons => phase switch
     {
-        Phase.Nothing => @<StepButton Id="translation-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
+        Phase.Nothing when material is null => @<StepButton Id="translation-back" Title="@Localize["Common_GoBack"]" IsMain="true" OnClick="GoBack" />,
         Phase.Write when isGrading => CheckButtonView,
         // Checking failed: it can be tried again or passed.
         Phase.Write when gradeFailed && !string.IsNullOrWhiteSpace(userInput) => @<text>@SkipButton @CheckButtonView</text>,
@@ -314,7 +320,6 @@
         if (!firstRender)
             return;
         Logger.LogInformation("Translation initialized — planItemId={PlanItemId}", PlanItemId ?? "(none)");
-        activityTimerLease = ActivityTimer.StartSession("Translation", PlanItemId, ResourceIdParam, SkillIdParam);
         await LoadSentences();
         StateHasChanged();
     }
@@ -326,6 +331,7 @@
         turn++;
         phase = Phase.Loading;
         notice = null;
+        material = null;
         sentences = new();
         written = [];
         _owner = Preferences.Get("active_profile_id", string.Empty);
@@ -353,6 +359,8 @@
             if (result?.Any() == true)
             {
                 sentences = result;
+                // Only now is there something to practice, and time to count.
+                activityTimerLease ??= ActivityTimer.StartSession("Translation", PlanItemId, ResourceIdParam, SkillIdParam);
                 var ownerVocabulary = await ResourceRepo.GetAllVocabularyWordsWithResourcesAsync(_owner);
                 _ownedWordIds = ownerVocabulary.Select(word => word.Id).ToHashSet(StringComparer.Ordinal);
                 await BuildIntroAsync(resourceId, skillId, ownerVocabulary);
@@ -363,6 +371,7 @@
             }
             else
             {
+                material = await Materials.OpenAsync("translation");
                 notice = ("Translation_NoSentencesReturned", ToastType.Warning);
                 phase = Phase.Nothing;
             }
@@ -376,6 +385,19 @@
             Logger.LogError(ex, "Error loading sentences");
             Fail("NativeActivity_LoadFailed");
         }
+    }
+
+    /// <summary>The activity goes on with what was added for it. A plan step keeps its own resource.</summary>
+    private Task UseAddedAsync(IReadOnlyList<string> made)
+    {
+        if (_leaving)
+            return Task.CompletedTask;
+        if (string.IsNullOrEmpty(PlanItemId))
+        {
+            (ResourceIdParam, FocusVocabularyIdsParam) = (made[0], null);
+            ActivityAddress.GoOnWith(NavManager, "translation", made);
+        }
+        return LoadSentences();
     }
 
     private void Fail(string key)

@@ -83,7 +83,9 @@ if (!Directory.Exists(appLibRawAssets))
 }
 
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    // A pasted article arrives as one message; over the default of 32 KB the connection is closed and the page is lost.
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 512 * 1024);
 
 // Localization — AppResources lives in SentenceStudio.Shared under Resources/Strings.
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources/Strings");
