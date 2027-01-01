@@ -31,6 +31,11 @@ public sealed class StartWordsTests
         targets.Descendants("RuntimeHostConfigurationOption").Should().ContainSingle()
             .Which.Attribute("Include")!.Value.Should().Be(StartWords.ShowUnreviewedSwitch);
         targets.Descendants("Error").Should().ContainSingle();
+        // An Android app is a Library to MSBuild.
+        targets.Descendants("IsStartWordsApp").Should().ContainSingle()
+            .Which.Attribute("Condition")!.Value.Should().Contain("'$(OutputType)' == 'Exe'").And.Contain("'$(AndroidApplication)' == 'true'");
+        targets.Descendants("Target").Should().ContainSingle()
+            .Which.Attribute("Condition")!.Value.Should().Contain("'$(IsStartWordsApp)' == 'true'");
         var folders = new[] { "scripts", Path.Combine(".github", "workflows") }.Select(folder => Path.Combine(Root(), folder));
         folders.SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
             .Where(file => Path.GetExtension(file) is ".sh" or ".yml" or ".py")
