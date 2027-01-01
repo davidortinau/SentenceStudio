@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Contracts.Auth;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -22,6 +24,12 @@ internal sealed partial class AppController
     internal bool CanRegister => !IsBusy && _auth is not null && _start is not null
         && !string.IsNullOrWhiteSpace(Email)
         && PasswordPolicy.IsSatisfied(RegisterPassword) && RegisterPassword == RegisterConfirm;
+
+    /// <summary>What went wrong on the form that is open, also outside the request it makes.</summary>
+    internal string? AccountFormErrorKey => AccountErrorKey ?? (Auth is { Phase: NativePhase.Error, UserId: null } ? Auth.ErrorKey : null);
+
+    /// <summary>A new account is refused while a session is still held, so it is not offered then.</summary>
+    internal bool OffersRegister => !IsBusy && _services?.Provider.GetService<IAuthService>()?.IsSignedIn != true;
 
     internal bool CanRequestRecovery => !IsBusy && _auth is not null && !string.IsNullOrWhiteSpace(Email);
 
@@ -114,17 +122,11 @@ internal sealed partial class AppController
         AccountErrorKey = null;
         Run(async () =>
         {
-            NativeRegistrationResult result;
-            try
-            {
-                await _start!.RegisteringAsync(email, _lifetime.Token);
-                result = await _auth!.RegisterAsync(email, password, name, _lifetime.Token);
-            }
-            finally
-            {
-                RegisterPassword = string.Empty;
-                RegisterConfirm = string.Empty;
-            }
+            await _start!.RegisteringAsync(email, _lifetime.Token);
+            var result = await _auth!.RegisterAsync(email, password, name, _lifetime.Token);
+            // One that could not be sent is there to be sent again.
+            if (result.Outcome is not (NativeRegistrationOutcome.TransportFailure or NativeRegistrationOutcome.Unavailable))
+                (RegisterPassword, RegisterConfirm) = (string.Empty, string.Empty);
             switch (result)
             {
                 case { Outcome: NativeRegistrationOutcome.SignedIn, AuthState: { } signedIn }:

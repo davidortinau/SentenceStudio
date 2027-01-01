@@ -85,6 +85,21 @@ public sealed class NativeStartContractTests
     public void ATabsIntroduction_StandsInItsPage(string file, string tab) =>
         Assert.Matches($"AppIntroduction\\.(Card|Row)\\([^;]*IntroducedTab\\.{tab}", Source(file));
 
+    [Fact]
+    public void WithoutAConnection_TheFormAndTheWaitStay_AndTryAgainAsksTheServer()
+    {
+        var start = Source("App/AppController.Start.cs");
+        var shown = SourceSlice.Between(start, "internal StartState StartShown", "internal bool OffersSignInOffline");
+        // Before what the session's state says: signing in and trying again pass through other states.
+        SourceSlice.Between(shown, "return _showsForm ?", ": IsRestoreWaiting || _isRestoring ?");
+        Assert.Contains("NativeServerReachability>()?.Forget();", SourceSlice.Between(start, "internal void RetryStart()", "private void ForgetStartOfOwner()"));
+        // A session that cannot be confirmed stays on "Try again" and is not asked about without end.
+        Assert.Contains("_couldNotOpen = Auth.UserId == owner;", start);
+        Assert.Contains("if (!IsBusy && !_couldNotOpen &&", start);
+        Assert.Contains("ShowSignInError();", SourceSlice.From(Source("App/AppController.cs"), "private void ReportFailure("));
+        Assert.Contains("controller.OpenRegister, controller.OffersRegister)", Source("Views/Account/AccountForms.cs"));
+    }
+
     private static string Source(string relative) => File.ReadAllText(Path.Combine(
         Path.GetDirectoryName(CurrentFile())!, "../../src/SentenceStudio.Native.iOS", relative)).Replace("\r\n", "\n");
 

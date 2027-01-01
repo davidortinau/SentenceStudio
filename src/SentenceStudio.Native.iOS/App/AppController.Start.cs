@@ -17,7 +17,11 @@ internal sealed partial class AppController
     // Whom it was begun for: null for nobody yet, empty for somebody who is not signed in.
     private string? _startOf;
     private string? _startDoneFor;
-    private bool _signsInOffline;
+    // The account's form over the step the start is at: after "Sign in" without a connection, and for a reason to show.
+    private bool _showsForm;
+    private bool _isRestoring;
+    // The start is done and the session could not be confirmed: the tabs stay closed until "Try again".
+    private bool _couldNotOpen;
 
     /// <summary>The stored session could not be restored: there is a connection to wait for, or another sign-in.</summary>
     private bool IsRestoreWaiting => Auth is { Phase: NativePhase.PendingSync, UserId: null };
@@ -28,21 +32,24 @@ internal sealed partial class AppController
         get
         {
             var state = _start?.State ?? new(StartStep.Loading, "Korean", "English", null, []);
-            if (IsRestoreWaiting)
-                return _signsInOffline ? state with { Step = StartStep.Account, CanGoBack = true, Problem = StartProblem.None }
-                    : state with { Step = StartStep.Checking, CanGoBack = false, Problem = StartProblem.Offline };
             if (Auth is not { UserId: { Length: > 0 } owner })
-                return state;
-            return Auth.Phase != NativePhase.Ready || _startOf != owner ? state with
+                // The form stays while it signs in, and the wait while it is tried again.
+                return _showsForm ? state with { Step = StartStep.Account, CanGoBack = true, Problem = StartProblem.None }
+                    : IsRestoreWaiting || _isRestoring ? state with
+                    {
+                        Step = StartStep.Checking, CanGoBack = false, Problem = _isRestoring ? StartProblem.None : StartProblem.Offline,
+                    } : state;
+            return Auth.Phase != NativePhase.Ready || _startOf != owner || _couldNotOpen ? state with
             {
                 Step = StartStep.Checking, SignedIn = true, CanGoBack = false,
-                Problem = Auth.Phase == NativePhase.PendingSync ? StartProblem.Offline : StartProblem.None,
+                Problem = _isRestoring ? StartProblem.None : _couldNotOpen || Auth.Phase == NativePhase.PendingSync ? StartProblem.Offline
+                    : Auth.Phase == NativePhase.Error ? StartProblem.NotSaved : StartProblem.None,
             } : state;
         }
     }
 
     /// <summary>The form of the account step can be reached beside "Try again", as no account is known.</summary>
-    internal bool OffersSignInOffline => IsRestoreWaiting && !_signsInOffline;
+    internal bool OffersSignInOffline => IsRestoreWaiting && !_isRestoring && !_showsForm;
 
     private static string DeviceLanguage => NSLocale.PreferredLanguages is [var first, ..] ? first : "en";
 
@@ -58,7 +65,7 @@ internal sealed partial class AppController
         }
         if (Auth is { Phase: NativePhase.Ready, UserId: { Length: > 0 } owner })
         {
-            if (_startDoneFor == owner || _auth is null)
+            if (_startDoneFor == owner || _auth is null || _couldNotOpen)
                 return;
             if (_startOf != owner)
             {
@@ -77,8 +84,12 @@ internal sealed partial class AppController
             }
             else
             {
-                // Somebody else's session meanwhile: to the sign-in, with the reason.
-                (Auth, _startOf) = (new(NativePhase.Blocked, NativeDestination.SignIn, ErrorKey: NativeText.InvalidCredentials), null);
+                Auth = _auth.State;
+                _couldNotOpen = Auth.UserId == owner;
+                if (_couldNotOpen)
+                    return;
+                // No longer this session: to the sign-in, with the reason.
+                _startOf = null;
                 await FollowStartAsync();
             }
         }
@@ -86,13 +97,18 @@ internal sealed partial class AppController
         {
             _startOf = string.Empty;
             await _start.LoadAsync(_lifetime.Token);
-            // What went wrong is said where one signs in.
             if (Auth is { ErrorKey: not null, Phase: not NativePhase.PendingSync })
-            {
-                AccountEntry = AccountEntryPage.SignIn;
-                await _start.ShowAccountAsync(_lifetime.Token);
-            }
+                ShowSignInError();
         }
+    }
+
+    /// <summary>What went wrong without an account is said where one signs in.</summary>
+    private void ShowSignInError()
+    {
+        if (StartShown.Step == StartStep.Account)
+            return;
+        AccountEntry = AccountEntryPage.SignIn;
+        _showsForm = true;
     }
 
     private void OnStartChanged()
@@ -139,7 +155,7 @@ internal sealed partial class AppController
     // The words' last tap can end while another action runs: that one's end opens them then.
     private void OpenTabsIfStarted()
     {
-        if (!IsBusy && Auth is { Phase: NativePhase.Ready, UserId: { Length: > 0 } owner } && _startOf == owner && _startDoneFor != owner
+        if (!IsBusy && !_couldNotOpen && Auth is { Phase: NativePhase.Ready, UserId: { Length: > 0 } owner } && _startOf == owner && _startDoneFor != owner
             && _start?.State.Step == StartStep.Done)
             Run(() => Task.CompletedTask);
     }
@@ -152,7 +168,7 @@ internal sealed partial class AppController
         ClearSignInError();
         if (IsRestoreWaiting)
         {
-            _signsInOffline = true;
+            _showsForm = true;
             Publish();
         }
         else
@@ -163,9 +179,9 @@ internal sealed partial class AppController
     {
         if (IsBusy)
             return;
-        if (_signsInOffline)
+        if (_showsForm)
         {
-            _signsInOffline = false;
+            _showsForm = false;
             Publish();
         }
         else
@@ -174,7 +190,9 @@ internal sealed partial class AppController
 
     internal void RetryStart()
     {
-        if (Auth.Phase == NativePhase.PendingSync)
+        // The learner asks: the server is asked, not what is remembered of the last try.
+        _services?.Provider.GetService<Adapters.NativeServerReachability>()?.Forget();
+        if (_couldNotOpen || Auth.Phase is NativePhase.PendingSync or NativePhase.Error)
             RetryReadiness();
         else
             UseStart((start, token) => start.RetryAsync(token));
@@ -183,11 +201,11 @@ internal sealed partial class AppController
     /// <summary>Somebody else is signed in, or nobody: the start begins again at the end of the action.</summary>
     private void ForgetStartOfOwner()
     {
-        if (Auth is { UserId: null, Phase: not NativePhase.PendingSync })
-            _signsInOffline = false;
+        if (Auth.UserId is not null)
+            _showsForm = false;
         if (_startOf is not { Length: > 0 } || Auth.UserId == _startOf)
             return;
-        (_startOf, _startDoneFor, _wasLibraryIntroduced) = (null, null, false);
+        (_startOf, _startDoneFor, _wasLibraryIntroduced, _couldNotOpen) = (null, null, false, false);
         if (!IsBusy)
             Run(() => Task.CompletedTask);
     }

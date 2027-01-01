@@ -134,9 +134,17 @@ internal sealed partial class AppController : IDisposable
     {
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
-        Auth = Auth is { Phase: NativePhase.PendingSync, UserId: not null }
-            ? await _auth.RetryReadinessAsync(_lifetime.Token)
-            : await _auth.RestoreAsync(_lifetime.Token);
+        (_isRestoring, _couldNotOpen) = (true, false);
+        try
+        {
+            Auth = Auth is { Phase: NativePhase.PendingSync, UserId: not null }
+                ? await _auth.RetryReadinessAsync(_lifetime.Token)
+                : await _auth.RestoreAsync(_lifetime.Token);
+        }
+        finally
+        {
+            _isRestoring = false;
+        }
     });
 
     internal void SignOut() => Run(async () =>
@@ -333,6 +341,8 @@ internal sealed partial class AppController : IDisposable
             return;
         }
         Auth = Auth with { Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
+        if (Auth.UserId is null)
+            ShowSignInError();
         Publish();
     }
 

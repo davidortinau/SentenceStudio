@@ -48,7 +48,7 @@ internal static class AccountForms
         yield return StartButtons.Leading(style, NativeAccess.SignIn, Text(busy || loading ? "Login_SigningIn" : NativeText.SignIn), controller.SignIn, controller.CanSignIn);
         yield return Row("native.auth.others",
             StartButtons.Link(style, "native.auth.forgot", Text("Login_ForgotPassword"), controller.OpenRecovery, !busy),
-            StartButtons.Link(style, "native.auth.register", Text("Register_CreateAccount"), controller.OpenRegister, !busy));
+            StartButtons.Link(style, "native.auth.register", Text("Register_CreateAccount"), controller.OpenRegister, controller.OffersRegister));
     }
 
     private static IEnumerable<Element> Register(AppController controller, AppStyle style)
@@ -71,7 +71,7 @@ internal static class AccountForms
             controller.ShowRegisterConfirm, !busy, controller.ChangeRegisterConfirm, controller.ToggleRegisterConfirm, "newPassword");
         if (password.Length > 0 && confirm.Length > 0 && password != confirm)
             yield return Mark(style, "native.register.mismatch", "exclamationmark.triangle", Text("Register_PasswordsDoNotMatch"), AppTextTone.Danger);
-        if (controller.AccountErrorKey is { } error)
+        if (controller.AccountFormErrorKey is { } error)
             yield return style.InlineMessage("native.register.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return StartButtons.Leading(style, "native.register.submit", Text(busy ? "Register_CreatingAccount" : "Register_CreateAccount"), controller.Register, controller.CanRegister);
         yield return Row("native.register.sign-in.row",
@@ -91,7 +91,7 @@ internal static class AccountForms
         }
         yield return style.Text("native.forgot.instructions", Text("ForgotPassword_Instructions"), TextRole.Body1, AppTextTone.Secondary);
         yield return Field(controller, style, "native.forgot.email", Text(NativeText.Email), Text("Common_EmailPlaceholder"), controller.Email, !busy, controller.ChangeEmail);
-        if (controller.AccountErrorKey is { } error)
+        if (controller.AccountFormErrorKey is { } error)
             yield return style.InlineMessage("native.forgot.error", Text(error), NativeMessageKind.Error, Text, compact: true);
         yield return StartButtons.Leading(style, "native.forgot.submit", Text(busy ? "ForgotPassword_Sending" : "ForgotPassword_SendResetLink"), controller.RequestRecovery, controller.CanRequestRecovery);
         yield return StartButtons.Link(style, "native.forgot.back", Text("ForgotPassword_BackToSignIn"), controller.OpenSignIn, !busy);
