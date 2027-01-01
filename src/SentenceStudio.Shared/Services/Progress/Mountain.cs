@@ -101,6 +101,9 @@ public sealed class MountainLight
 
     private MountainLight(Func<MountainWord, bool> on) => _on = on;
 
+    /// <summary>It names words, which can be a few among thousands and are then drawn larger.</summary>
+    internal bool IsWords { get; private init; }
+
     /// <summary>Every word: nothing is chosen.</summary>
     public static MountainLight All { get; } = new(_ => true);
 
@@ -113,7 +116,7 @@ public sealed class MountainLight
     public static MountainLight These(IEnumerable<string> wordIds)
     {
         var ids = wordIds.ToHashSet(StringComparer.Ordinal);
-        return new(word => ids.Contains(word.Id));
+        return new(word => ids.Contains(word.Id)) { IsWords = true };
     }
 
     public bool On(MountainWord word) => _on(word);

@@ -322,7 +322,7 @@ public sealed record MountainFrame(MountainDrawing Words, float[] ToCome, float[
     public string CanvasLayers(Func<string?, string> color, string toCome, string changed) => string.Join('\n', new[]
     {
         ToCome.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{ToCome.Length / 3}|{toCome}||1|0"),
-        Words.CanvasLayers(color),
+        Words.CanvasLayers(color, toCome),
         Changed.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{Changed.Length / 3}|{changed}||1|{ChangedLine:0.###}"),
     }.Where(lines => lines.Length > 0));
 }

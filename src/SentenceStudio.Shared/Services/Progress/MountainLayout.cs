@@ -7,6 +7,10 @@ public readonly record struct MountainPoint(double X, double Y);
 public sealed record MountainLayout(double Spacing, IReadOnlyList<MountainPoint> Points)
 {
     private const double RowHeight = 0.8660254037844386;
+
+    /// <summary>The room it was made for; 0 is not known.</summary>
+    internal double RoomWidth { get; private init; }
+    internal double RoomHeight { get; private init; }
     private const int SmallestTriangle = 40;
 
     /// <summary>A dot's radius, a ring's line included.</summary>
@@ -31,7 +35,7 @@ public sealed record MountainLayout(double Spacing, IReadOnlyList<MountainPoint>
             for (var dot = 0; dot < rows[at].Count; dot++)
                 points.Add(new(left + (rows[at].Start + dot) * spacing, y));
         }
-        return new(spacing, points);
+        return new(spacing, points) { RoomWidth = width, RoomHeight = height };
     }
 
     /// <summary>The most of so many words that fit with their dots at least <paramref name="smallestSpacing"/> apart.</summary>
