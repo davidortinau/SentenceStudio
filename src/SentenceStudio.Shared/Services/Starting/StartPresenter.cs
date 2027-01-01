@@ -52,10 +52,14 @@ public enum StartProblem
 /// <param name="AsksLearning">False when the account has this language and lacks the other, the only thing to ask.</param>
 /// <param name="AsksExplainIn">As <paramref name="AsksLearning"/>.</param>
 /// <param name="Tapped">How many of them are tapped, in the order of tapping.</param>
+/// <param name="Levels">The words by level to offer beside them, or null.</param>
+/// <param name="Level">The words up to this level are taken; 0 for none.</param>
+/// <param name="WordCount">Every word taken, tapped or by level.</param>
 public sealed record StartState(
     StartStep Step, string Learning, string ExplainIn, StartWordList? Words, IReadOnlyList<string> Tapped,
     bool SignedIn = false, bool CanGoBack = false, StartProblem Problem = StartProblem.None,
-    string? Owner = null, bool FollowsChoice = false, bool AsksLearning = true, bool AsksExplainIn = true)
+    string? Owner = null, bool FollowsChoice = false, bool AsksLearning = true, bool AsksExplainIn = true,
+    LevelWordList? Levels = null, int Level = 0, int WordCount = 0)
 {
     public bool IsTapped(string term) => Tapped.Contains(term);
 }
@@ -161,6 +165,15 @@ public sealed class StartPresenter(
         Show(StartStep.Words);
     }, cancellationToken);
 
+    /// <summary>The words up to a level, all at once; the same level again takes them back.</summary>
+    public Task ChooseLevelAsync(int level, CancellationToken cancellationToken = default) => OnAsync(StartStep.Words, async () =>
+    {
+        if (level <= 0 || LevelWords.Valid(level, State.Levels) != level)
+            return;
+        await WriteDraftAsync(Draft with { Agreed = _owner is not null, Level = Draft.Level == level ? 0 : level }, cancellationToken);
+        Show(StartStep.Words);
+    }, cancellationToken);
+
     /// <summary>"That's enough", with words or with none.</summary>
     public Task FinishWordsAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Words, async () =>
     {
@@ -171,7 +184,7 @@ public sealed class StartPresenter(
     /// <summary>"Skip this": what was tapped is dropped.</summary>
     public Task SkipWordsAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Words, async () =>
     {
-        await WriteDraftAsync(Draft with { Tapped = [], WordsDone = true }, cancellationToken);
+        await WriteDraftAsync(Draft with { Tapped = [], Level = 0, WordsDone = true }, cancellationToken);
         await NextAsync(cancellationToken);
     }, cancellationToken);
 
@@ -274,7 +287,7 @@ public sealed class StartPresenter(
                 await WriteDraftAsync(Draft, cancellationToken);
             var account = await LookAsync(cancellationToken);
             var anothers = Draft.IsAnothers(AccountKey);
-            var tapped = StartContent.Tapped(Draft, List).Count > 0;
+            var tapped = StartContent.Count(Draft, List) > 0;
             // Most launches: a learner with nothing to decide, so nothing waits for the network.
             if (!tapped && !account.LacksLanguage && !IsSettingUp(account) && (account.Words > 0 || account.Finished || account.IsTouched && ListOf(account) is null))
                 confirmed = true;
@@ -421,8 +434,12 @@ public sealed class StartPresenter(
                 if (account.IsUntouched)
                     await WriteDraftAsync(Draft with { SettingUp = true }, cancellationToken);
                 IReadOnlyList<StartResource> resources;
-                if (list is not null && StartContent.Tapped(Draft, list).Count > 0)
-                    resources = StartContent.FromTapped(owner, Draft, list, text, at);
+                if (StartContent.Count(Draft, list) > 0)
+                    resources = [
+                        .. list is null ? [] : StartContent.FromTapped(owner, Draft, list, text, at),
+                        .. LevelWords.For(Draft.Learning, Draft.ExplainIn) is { } levels && StartContent.Level(Draft) is > 0 and var level
+                            ? LevelWords.Resources(owner, Draft.Id, levels, level,
+                                await store.AddedLevelsAsync(owner, Draft.Learning, cancellationToken), text, at) : []];
                 // Only a new account gets words it did not ask for.
                 else if (!isNew)
                     resources = [];
@@ -490,7 +507,7 @@ public sealed class StartPresenter(
             if (after == before)
                 return;
             // The tapped words were of the other list.
-            await WriteDraftAsync(after with { Tapped = [], WordsDone = false }, cancellationToken);
+            await WriteDraftAsync(after with { Tapped = [], Level = 0, WordsDone = false }, cancellationToken);
             Show(StartStep.Open);
         }, cancellationToken);
 
@@ -499,7 +516,8 @@ public sealed class StartPresenter(
         var list = List;
         State = new StartState(step, Draft.Learning, Draft.ExplainIn, list,
             StartContent.Tapped(Draft, list).Select(word => word.Term).ToArray(), _owner is not null,
-            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem, _owner?.Id, _followsChoice, _asks.Learning, _asks.ExplainIn);
+            step == StartStep.Account || step == StartStep.Words && !_languagesFromAccount, problem, _owner?.Id, _followsChoice, _asks.Learning, _asks.ExplainIn,
+            list is null ? null : LevelWords.For(Draft.Learning, Draft.ExplainIn), list is null ? 0 : StartContent.Level(Draft), StartContent.Count(Draft, list));
         Changed?.Invoke();
     }
 

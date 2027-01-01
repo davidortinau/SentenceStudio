@@ -347,6 +347,18 @@ public static class SyncIds
         return HashedId(StartWordPrefix, userId, draftId, term);
     }
 
+    /// <summary>
+    /// A word of a level ("lw:", as <see cref="StartResource"/>, of <c>owner U+001F adding U+001F term</c>). Hundreds come at once and
+    /// the device has linked the learner's own already, so the server takes them as any new word.
+    /// </summary>
+    public static string LevelWord(string userId, string addingId, string term)
+    {
+        Require(userId, nameof(userId));
+        Require(addingId, nameof(addingId));
+        Require(term, nameof(term));
+        return HashedId("lw:", userId, addingId, term);
+    }
+
     /// <summary>The server links a word the learner already has instead of one of these (docs/sync-contract.md).</summary>
     public static bool IsStartWord(string? id) => id?.StartsWith(StartWordPrefix, StringComparison.Ordinal) == true;
 

@@ -1,6 +1,7 @@
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Native.iOS.Views.Library;
 using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.Views.Account;
@@ -79,7 +80,7 @@ internal sealed class StartComponent : Component, IDisposable
     private static bool IsWelcome(StartState state) => state.Step is StartStep.Open or StartStep.Loading;
 
     private static bool HasMountain(StartState state) => state.Words is not null
-        && (state.Step == StartStep.Words || state.Tapped.Count > 0 && state.Step is StartStep.Account or StartStep.Question);
+        && (state.Step == StartStep.Words || state.WordCount > 0 && state.Step is StartStep.Account or StartStep.Question);
 
     private static double TopOf(AppStyle style, double inset) => style.ViewportHeight < StayingMinHeight ? 16 : inset;
 
@@ -253,7 +254,7 @@ internal sealed class StartComponent : Component, IDisposable
     // The number is the large part, wherever the language puts it.
     private static Element Count(AppStyle style, StartState state)
     {
-        var said = StartText.Count(state.Tapped.Count, Text);
+        var said = StartText.Count(state.WordCount, Text);
         var number = System.Text.RegularExpressions.Regex.Match(said, @"[\d.,]*\d");
         Element Part(string id, string value, double size) => new Text(Prefix + ".count." + id) { Value = value }
             .Font(style.SizedFont(size * Math.Min(style.TextScale, 1.6), 800, heading: true)).ForegroundStyle(AppColors.Text.ToColor());
@@ -370,6 +371,18 @@ internal sealed class StartComponent : Component, IDisposable
                 ];
                 break;
             case StartStep.Words when state.Words is { } list:
+                if (state.Levels is { } levels)
+                    yield return new VStack(Prefix + ".levels")
+                    {
+                        Spacing = 10,
+                        Alignment = HorizontalAlignment.Leading,
+                        Children =
+                        [
+                            style.Text(Prefix + ".levels.title", Text("Levels_Question"), TextRole.Body1, AppTextTone.Secondary),
+                            .. Enumerable.Range(1, levels.Levels).Select(level => LevelWordsPage.Choice(_controller, style, Prefix, level, levels.CountUpTo(level), state.Level == level,
+                                () => _controller.UseStart((start, token) => start.ChooseLevelAsync(level, token)), isSmall: true)),
+                        ],
+                    };
                 foreach (var group in list.Groups)
                     yield return Group(style, state, group);
                 buttons = isWhole ? [.. WordButtons(style, screen)] : [];

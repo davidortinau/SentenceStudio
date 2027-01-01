@@ -22,10 +22,10 @@ public static class StartText
         StartStep.Open => new(text("Start_FirstQuestions"), null, text("Start_StartMountain"),
             state.SignedIn ? null : text("Start_SignInOrCreate")),
         StartStep.Words => new(text("Start_TapTitle"), text("Start_TapHint"), text("Start_Enough"), text("Start_Skip")),
-        StartStep.Account => new(Counted(state.Tapped.Count, text, "Start_KeepTitleNone", "Start_KeepTitleOne", "Start_KeepTitle"),
-            text("Start_KeepBody"), text("Start_UseEmail"), null, state.Tapped.Count == 0 ? null : text("Start_WordsWait")),
-        StartStep.Question => new(Counted(state.Tapped.Count, text, "Start_AddQuestion", "Start_AddQuestionOne", "Start_AddQuestion"), null,
-            text(state.Tapped.Count == 1 ? "Start_AddYesOne" : "Start_AddYes"), text("Start_AddNo")),
+        StartStep.Account => new(Counted(state.WordCount, text, "Start_KeepTitleNone", "Start_KeepTitleOne", "Start_KeepTitle"),
+            text("Start_KeepBody"), text("Start_UseEmail"), null, state.WordCount == 0 ? null : text("Start_WordsWait")),
+        StartStep.Question => new(Counted(state.WordCount, text, "Start_AddQuestion", "Start_AddQuestionOne", "Start_AddQuestion"), null,
+            text(state.WordCount == 1 ? "Start_AddYesOne" : "Start_AddYes"), text("Start_AddNo")),
         StartStep.Saving => Waiting(text("Start_Saving"), state, text),
         _ => Waiting(text("Start_Checking"), state, text),
     };
@@ -50,6 +50,6 @@ public static class StartText
     {
         0 when none != many => text(none),
         1 => text(one),
-        _ => string.Format(CultureInfo.CurrentCulture, text(many), count),
+        _ => string.Format(CultureInfo.CurrentCulture, text(many), count.ToString("N0", CultureInfo.CurrentCulture)),
     };
 }

@@ -165,6 +165,9 @@ internal sealed class StartHost : IStartConfirmation, IStarterWordWriter, IDispo
 
     internal sealed class FailingStore(IStartStore store) : IStartStore
     {
+        public Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default) =>
+            store.AddedLevelsAsync(owner, language, cancellationToken);
+
         public bool Fails { get; set; }
 
         /// <summary>The app is closed right after the commit: what would follow does not run.</summary>

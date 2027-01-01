@@ -80,7 +80,7 @@ public class ThemeStylesheetConsistencyTests
         var css = ReadSource("src", "SentenceStudio.UI", "wwwroot", "css", "app.css");
         var faces = Regex.Matches(css, @"@font-face\s*\{[^}]*url\('(?<url>[^']+)'\)");
 
-        faces.Should().HaveCount(5);
+        faces.Should().HaveCount(10);
         foreach (Match face in faces)
         {
             face.Groups["url"].Value.Should().StartWith("../fonts/");

@@ -1106,6 +1106,23 @@ The plan's pictures are exports of the Captain's design canvas ("Moeum: app and 
 - **A wrong answer is not red in Moeum:** the text's colour, a dashed line, a cross and its words (`AppColors.Wrong`). iOS only so far.
 - **Type of the start:** 92 points for the headline on a Duo and 74 on a phone, tracking -0.04; 52 and 40 for a title.
 
-Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; Korean in the
-system's face in the native apps (the plan's choice, Noto Sans KR is several megabytes); a second chip width where the ring has its
+Kept apart from the drawings on purpose: the system's tab bar, segmented control, list rows and navigation title; a second chip width where the ring has its
 room, so that a tap moves nothing; an email form in place of Apple, Google and a code (milestone 8).
+
+**Korean is Noto Sans KR** in every app, in Moeum: five weights with every modern syllable and no Hanja, 2.8 MB each
+(`scripts/subset-noto.sh`), behind Instrument Sans and Bricolage Grotesque. The Captain asked for it in place of the plan's choice.
+
+### Korean words by level
+
+`LevelWords` holds 881 words of level 1 and 1,928 of level 2 (`lib/content/levels/korean.tsv`), for whoever studied before. It is the
+design's "TOPIK words" under another name, as the list is the National Institute of Korean Language's own and not the exam's.
+
+- **Where:** first on the start's word screen, and in the Library's Quick add (`LevelAdding`). On iOS the latter is a sheet.
+- **What it makes:** a Vocabulary List for each level, source "Word list", found again by its tag. Words the learner has are linked. A
+  level is not offered twice; one whose list was deleted can be added again.
+- **One spelling is one word** with all its meanings, as the start's words are matched by spelling everywhere.
+- **IDs** are `lw:` and not the start's `sw:`, for which the server reads the learner's words once for each new one.
+- **Sources,** named on the page, in each list's description and in the file: the words under KOGL Type 1, the meanings adapted from the
+  same institute's dictionary under CC BY-SA 2.0 KR, which the file is under too. Read through and corrected by hand: a first meaning
+  in the dictionary is often not the one a learner meets.
+- **Measured** on a simulator: signed in with 882 words in 2.6 s, 1,928 more in under 5 s, all on the server.
