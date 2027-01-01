@@ -520,7 +520,7 @@ internal sealed class MountainComponent : Component
             {
                 var bySource = mountain;
                 var drawing = MountainDrawing.For(bySource, MountainLayout.For(bySource.Met, width, height, 14), scheme == ColorScheme.Dark);
-                _miniature = made = (mountain, scheme, theme, drawing.CanvasCircles(), drawing.CanvasLayers(MountainPicture.Colors(_controller.Appearance, scheme)));
+                _miniature = made = (mountain, scheme, theme, drawing.CanvasCircles(), drawing.CanvasLayers(MountainPicture.Colors(_controller.Appearance, scheme), scheme == ColorScheme.Dark ? AppColors.Page.Dark : AppColors.Page.Light));
             }
             (circles, layers) = (made.Circles, made.Layers);
         }

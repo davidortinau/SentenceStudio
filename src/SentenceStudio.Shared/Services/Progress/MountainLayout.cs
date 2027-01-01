@@ -7,6 +7,10 @@ public readonly record struct MountainPoint(double X, double Y);
 public sealed record MountainLayout(double Spacing, IReadOnlyList<MountainPoint> Points)
 {
     private const double RowHeight = 0.8660254037844386;
+
+    /// <summary>The room it was made for; 0 is not known.</summary>
+    internal double RoomWidth { get; private init; }
+    internal double RoomHeight { get; private init; }
     private const int SmallestTriangle = 40;
 
     /// <summary>A dot's radius, a ring's line included.</summary>
@@ -31,7 +35,46 @@ public sealed record MountainLayout(double Spacing, IReadOnlyList<MountainPoint>
             for (var dot = 0; dot < rows[at].Count; dot++)
                 points.Add(new(left + (rows[at].Start + dot) * spacing, y));
         }
-        return new(spacing, points);
+        return new(spacing, points) { RoomWidth = width, RoomHeight = height };
+    }
+
+    /// <summary>The most of so many words that fit with their dots at least <paramref name="smallestSpacing"/> apart.</summary>
+    public static int Fitting(int words, double width, double height, double smallestSpacing)
+    {
+        if (words <= 0 || smallestSpacing <= 0 || width < smallestSpacing || height < smallestSpacing)
+            return 0;
+        // No more rows than are so high, each at most as long as the room: an upper bound to come down from.
+        var rows = (int)(1 + (height / smallestSpacing - 1) / RowHeight);
+        var most = Math.Min(words, Math.Min(rows * (rows + 1) / 2 + 2 * rows, rows * (int)(width / smallestSpacing)));
+        while (most > 0 && Fits(most >= SmallestTriangle ? Triangle(most) : Small(most, width, height), width, height) < smallestSpacing - 1e-9)
+            most--;
+        return most;
+    }
+
+    /// <summary>
+    /// The places in the order a mountain grows in, each prefix a mountain itself: the same lattice, its
+    /// middle and its bottom kept, one layer after another on both slopes.
+    /// </summary>
+    /// <remarks>
+    /// For a place in row r (the bottom one is 0) and u spacings from the middle, the smallest mountain that
+    /// holds it has 1 + r + 2|u| dots at its bottom. The places stand by that number, in one layer from the bottom
+    /// up, and in one row the left one first.
+    /// </remarks>
+    public int[] Growth()
+    {
+        var order = Enumerable.Range(0, Points.Count).ToArray();
+        if (order.Length == 0)
+            return order;
+        // The top dot of a full triangle is its middle; a small one is as wide as its bottom row.
+        var bottom = Points[0].Y;
+        var middle = Points.Count >= SmallestTriangle ? Points[^1].X
+            : (Points[0].X + Points.Last(point => Math.Abs(point.Y - bottom) < Spacing / 4).X) / 2;
+        var layers = new int[order.Length];
+        for (var at = 0; at < order.Length; at++)
+            layers[at] = (int)Math.Round((bottom - Points[at].Y) / (Spacing * RowHeight) + 2 * Math.Abs(Points[at].X - middle) / Spacing);
+        // The points already run from the bottom up and from left to right.
+        Array.Sort(order, (one, other) => layers[one] != layers[other] ? layers[one].CompareTo(layers[other]) : one.CompareTo(other));
+        return order;
     }
 
     /// <summary>The dot closest to a place, or -1 when none is within reach.</summary>

@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using SentenceStudio.Data;
+using SentenceStudio.Data.Stores;
 using SentenceStudio.DeviceData;
 using SentenceStudio.Native.Device.Stores;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 
@@ -69,6 +70,129 @@ public sealed class DeviceMountainWordStoreTests : IDisposable
         Assert.Equal((false, null, 0), (words["w8"].IsPracticed, words["w8"].LastPracticedAt, words["w8"].Attempts));
         await SetAsync(A, "Korean", LearningMode.PracticeLed);
         Assert.False((await Device.GetMountainWordsAsync(A)).Single(word => word.Id == "w6").IsKnown);
+    }
+
+    // The learner's day begins at six in the morning UTC.
+    private sealed class Date(DateTime now) : IPlanDateContext
+    {
+        private readonly PlanDateContext _inner = new(TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"), () => now);
+        public TimeZoneInfo TimeZone => _inner.TimeZone;
+        public DateTime UtcNow => _inner.UtcNow;
+        public DateOnly UserLocalDate => _inner.UserLocalDate;
+        public DateOnly ToUserLocal(DateTime utc) => _inner.ToUserLocal(utc);
+        public DateTime ToUtcMidnight(DateOnly userLocal) => _inner.ToUtcMidnight(userLocal);
+    }
+
+    /// <summary>The same stage change and answer in both databases.</summary>
+    private async Task AddAsync(string owner, string id, string word, VocabularyStage from, VocabularyStage to, DateTime at)
+    {
+        await _fixture.EfQueryAsync(async db =>
+        {
+            db.VocabularyStageChanges.Add(new VocabularyStageChange { Id = id, UserProfileId = owner, VocabularyWordId = word, FromStage = from, ToStage = to, ChangedAt = at });
+            await db.SaveChangesAsync();
+            return new List<int>();
+        });
+        var database = await _fixture.Databases.ForOwnerAsync(owner, default);
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """INSERT INTO "VocabularyStageChange" VALUES (@id, @owner, @word, @from, @to, @at)""", default,
+            ("@id", id), ("@owner", owner), ("@word", word), ("@from", from.ToString()), ("@to", to.ToString()), ("@at", at)), default);
+    }
+
+    /// <summary>Takes away the changes EF recorded for the fixture's own rows.</summary>
+    private async Task ForgetChangesAsync()
+    {
+        await _fixture.EfQueryAsync(async db => new List<int> { await db.VocabularyStageChanges.ExecuteDeleteAsync() });
+        foreach (var owner in new[] { A, B })
+            await (await _fixture.Databases.ForOwnerAsync(owner, default)).WriteAsync((connection, transaction) =>
+                connection.ExecuteAsync(transaction, "DELETE FROM \"VocabularyStageChange\"", default), default);
+    }
+
+    private async Task AnswerAsync(string id, string progress, DateTime at, string mode = "Text", string? context = null)
+    {
+        await _fixture.EfQueryAsync(async db =>
+        {
+            db.VocabularyLearningContexts.Add(new VocabularyLearningContext { Id = id, VocabularyProgressId = progress, Activity = "VocabularyQuiz",
+                InputMode = mode, ContextType = context, LearnedAt = at, CreatedAt = at, UpdatedAt = at });
+            await db.SaveChangesAsync();
+            return new List<int>();
+        });
+        var database = await _fixture.Databases.ForOwnerAsync(A, default);
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO "VocabularyLearningContext" ("Id", "VocabularyProgressId", "Activity", "InputMode", "ContextType", "WasCorrect",
+                "DifficultyScore", "ResponseTimeMs", "LearnedAt", "CorrectAnswersInContext", "CreatedAt", "UpdatedAt")
+            VALUES (@id, @progress, 'VocabularyQuiz', @mode, @context, 1, 0, 0, @at, 0, @at, @at)
+            """, default, ("@id", id), ("@progress", progress), ("@mode", mode), ("@context", context), ("@at", at)), default);
+    }
+
+    [Fact]
+    public async Task Todays_words_are_the_sets_with_what_was_so_as_the_day_began()
+    {
+        // w1 was last practiced a day ago (the fixture's time), which is today here.
+        var practiced = _fixture.Now.AddDays(-1);
+        var date = new Date(practiced.AddMinutes(5));
+        var start = date.ToUtcMidnight(date.UserLocalDate);
+        await ForgetChangesAsync();
+        _fixture.Activate(A);
+        await SetAsync(A, "Korean", LearningMode.LearnerLed);
+        await AnswerAsync("earlier", "p1", start.AddDays(-20));
+        await AnswerAsync("before", "p1", start.AddMinutes(-1));
+        await AnswerAsync("lookup", "p1", start.AddSeconds(-1), "Passive", "Exposure");
+        await AddAsync(A, "today", "w2", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(1));
+        await AddAsync(A, "yesterday", "w1", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(-1));
+        await AddAsync(B, "theirs", "bw1", VocabularyStage.Learning, VocabularyStage.Known, start.AddSeconds(1));
+
+        foreach (var store in new ITodaysMountainStore[] { Device, _fixture.EfMountain })
+        {
+            // A word of another language, of another learner and one that is gone are not among them.
+            var named = await store.GetTodaysWordsAsync(A, new(["w1", "w2", "w4", "bw1", "gone"], []), date);
+            Assert.Equal(["w1", "w2"], named.Words.Select(word => word.Id).Order());
+            Assert.Equal("audio", named.Words.Single(word => word.Id == "w1").Source);
+            Assert.Equal(start, named.StartUtc);
+            Assert.Equal(start.AddMinutes(-1), named.PracticedBefore["w1"]);
+            Assert.Equal([("w2", start.AddSeconds(1))], named.BecameKnown);
+
+            // r2 is a podcast of this learner's, b1 a list of the other's, rs a smart list.
+            Assert.Equal(["w1", "w10", "w11"], (await store.GetTodaysWordsAsync(A, new([], ["r2", "b1"]), date)).Words.Select(word => word.Id).Order());
+            Assert.Equal(["w1", "w6", "w7"], (await store.GetTodaysWordsAsync(A, new([], ["rs"]), date)).Words.Select(word => word.Id).Order());
+            Assert.Same(TodaysWords.None, await store.GetTodaysWordsAsync(A, TodaysSet.None, date));
+            Assert.Empty((await store.GetTodaysWordsAsync(string.Empty, new(["w1"], []), date)).Words);
+        }
+        Assert.Empty((await Device.GetTodaysWordsAsync(B, new(["bw1"], []), date)).Words);
+    }
+
+    [Fact]
+    public async Task A_past_is_the_same_from_both_and_only_of_words_the_learner_has()
+    {
+        var at = _fixture.Now.AddDays(-12);
+        await ForgetChangesAsync();
+        await AddAsync(A, "2", "w1", VocabularyStage.Known, VocabularyStage.Learning, at.AddDays(2));
+        await AddAsync(A, "1", "w1", VocabularyStage.New, VocabularyStage.Known, at);
+        await AddAsync(A, "gone", "merged-away", VocabularyStage.New, VocabularyStage.Known, at.AddDays(-3));
+        await AddAsync(B, "theirs", "bw1", VocabularyStage.New, VocabularyStage.Known, at);
+        foreach (var owner in new[] { A, B })
+        {
+            _fixture.Activate(owner);
+            foreach (var mode in new[] { LearningMode.LearnerLed, LearningMode.PracticeLed })
+            {
+                await SetAsync(owner, owner == A ? "Korean" : "German", mode);
+                var device = await Device.GetMountainHistoryAsync(owner);
+                var server = await _fixture.EfMountain.GetMountainHistoryAsync(owner);
+
+                string Show(MountainPast past) => $"{past.Word}|{past.MetAt?.Ticks}|{past.MasteredAt?.Ticks}|{past.DeclaredAt?.Ticks}|{string.Join(',', past.Changes.Select(change => (change.From, change.To, change.At.Ticks)))}";
+                Assert.Equal(server.Words.Select(Show).Order(), device.Words.Select(Show).Order());
+                Assert.Equal(server.ChangesKeptSince, device.ChangesKeptSince);
+                Assert.Equal(owner == A ? at.AddDays(-3) : at, device.ChangesKeptSince);
+                Assert.DoesNotContain(device.Words, past => past.Word.Id == "merged-away");
+
+                // The last week is what the header says today.
+                var timeline = MountainTimeline.From(device, TimeZoneInfo.Utc, _fixture.Now)!;
+                var words = Mountain.BySource(await Device.GetMountainWordsAsync(owner));
+                Assert.Equal((words.Met, words.Known), (timeline.Weeks[^1].Met, timeline.Weeks[^1].Known));
+            }
+        }
+        Assert.Empty((await Device.GetMountainHistoryAsync(A)).Words);
+        Assert.Empty((await _fixture.EfMountain.GetMountainHistoryAsync(string.Empty)).Words);
     }
 
     [Fact]

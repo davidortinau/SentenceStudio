@@ -84,6 +84,36 @@ public sealed class DeviceSyncResourceSourcePostgresTests
         (await SourceAsync(harness, other)).Should().BeNull();
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task An_edit_from_a_stale_form_that_names_the_type_is_no_harvest()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("source_stale_edit");
+        var a = await LearnerAsync(harness);
+        var film = Guid.NewGuid().ToString();
+        await PushAsync(harness, a, Create(film, new { Title = "Film", MediaType = "Video" }));
+
+        // What an app's resource form sent before it left out an unchanged type: every field, the title among them.
+        await PushAsync(harness, a, Edit(film, new { Title = "Film 2", Transcript = "안녕", MediaType = "Transcript", UpdatedAt = Monday.AddHours(1) }, 1));
+
+        (await SourceAsync(harness, film)).Should().BeNull("nobody chose it");
+    }
+
+    [ApplicationOperationPostgresFact]
+    public async Task A_form_that_only_changes_the_type_to_a_transcript_is_no_harvest()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("source_form_type");
+        var a = await LearnerAsync(harness);
+        var film = Guid.NewGuid().ToString();
+        await PushAsync(harness, a, Create(film, new { Title = "Film", MediaType = "Video" }));
+
+        var edit = new SyncRowUpsert("LearningResource", film,
+            JsonSerializer.SerializeToElement(new { MediaType = "Transcript", UpdatedAt = Monday.AddHours(1) }), Form: true);
+        (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, edit, Monday.AddHours(1)))).Results.Single()
+            .Status.Should().Be(SyncPushStatus.Applied);
+
+        (await SourceAsync(harness, film)).Should().BeNull("its new type says it: reading");
+    }
+
     private static async Task<string> LearnerAsync(ApplicationOperationPostgresHarness harness)
     {
         var id = Guid.NewGuid().ToString();

@@ -38,7 +38,7 @@ internal sealed class MountainPicture(AppController controller) : Component
                 || !ReferenceEquals(made.Light, browser.Light) || made.Scheme != scheme || made.Theme != theme)
             {
                 var drawing = MountainDrawing.For(mountain, layout, scheme == ColorScheme.Dark, browser.Light);
-                _drawn = made = (mountain, layout, browser.Light, scheme, theme, drawing.CanvasCircles(), drawing.CanvasLayers(Colors(controller.Appearance, scheme)));
+                _drawn = made = (mountain, layout, browser.Light, scheme, theme, drawing.CanvasCircles(), drawing.CanvasLayers(Colors(controller.Appearance, scheme), scheme == ColorScheme.Dark ? AppColors.Page.Dark : AppColors.Page.Light));
             }
             (circles, layers) = (made.Circles, made.Layers);
             _lens = MountainLens.For(layout, browser.Picked, _width, _height);
@@ -124,7 +124,7 @@ internal sealed class MountainPicture(AppController controller) : Component
             var drawing = lens.Draw(mountain, dark, light);
             foreach (var layer in drawing.Layers)
                 circles.AddRange(layer.Circles);
-            layers.Add(drawing.CanvasLayers(Colors(controller.Appearance, scheme)));
+            layers.Add(drawing.CanvasLayers(Colors(controller.Appearance, scheme), scheme == ColorScheme.Dark ? AppColors.Page.Dark : AppColors.Page.Light));
             Circle(lens.X, lens.Y, MountainLens.Radius, ink, 2);
             for (var word = 0; word < lens.Words.Count; word++)
                 if (lens.Words[word] == picked)

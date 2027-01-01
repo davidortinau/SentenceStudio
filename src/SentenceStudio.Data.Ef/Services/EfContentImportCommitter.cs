@@ -653,6 +653,15 @@ public sealed class EfContentImportCommitter(
                 // Step 5: Update resource timestamp. The resource is tracked, so only the columns changed here
                 // are written: Update() would write them all, another device's newer values included.
                 targetResource.UpdatedAt = DateTime.UtcNow;
+                // An updated word takes the resources it was read with out of the context, this one among them.
+                if (db.Entry(targetResource).State == EntityState.Detached)
+                {
+                    var stored = db.LearningResources.Where(r => r.Id == targetResource.Id);
+                    await (commit.HarvestTranscript && !string.IsNullOrEmpty(transcriptText)
+                        ? stored.ExecuteUpdateAsync(set => set.SetProperty(r => r.UpdatedAt, targetResource.UpdatedAt)
+                            .SetProperty(r => r.Transcript, targetResource.Transcript).SetProperty(r => r.MediaType, targetResource.MediaType), token)
+                        : stored.ExecuteUpdateAsync(set => set.SetProperty(r => r.UpdatedAt, targetResource.UpdatedAt), token));
+                }
 
                 // Step 6: Single SaveChanges for the entire transaction
                 await db.SaveChangesAsync(token);

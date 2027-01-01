@@ -112,7 +112,7 @@ public sealed class DeviceWordSourceTests : IDisposable
         Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
         Assert.Equal("null", await StoredAsync(plain));
         // A server from before the column refuses what names it, and the device then drops the resource.
-        var none = new LearningResource { Title = "None again", SourceKindChosen = true };
+        var none = new LearningResource { Title = "None again" };
         await Shared.CreateOwnedResourceWithVocabularyAsync(none, [], A);
         Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
 
@@ -146,6 +146,30 @@ public sealed class DeviceWordSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_edit_sends_the_type_only_when_it_changed()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Transcript");
+
+        foreach (var (type, sent) in new[] { ("Transcript", false), ("Article", true) })
+        {
+            var original = (await Library.GetAsync(A, "film", default))!.OriginalContent!;
+            Assert.Equal(ResourceMetadataUpdateResult.Success, await Library.SaveContentAsync(A, "film", original,
+                new ResourceContentUpdate("Native " + type, null, null, type, original.Language, null, null, null, null), default));
+            Assert.Equal(sent, (await LastFieldsAsync()).TryGetProperty("MediaType", out _));
+            await _db.ExecAsync(A, "DELETE FROM \"_sync_outbox\"");
+        }
+        foreach (var (type, sent) in new[] { ("Article", false), ("Video", true) })
+        {
+            var page = (await Shared.GetResourceAsync("film", A))!;
+            (page.Title, page.MediaType) = ("Shared " + type, type);
+            Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
+            Assert.Equal(sent, (await LastFieldsAsync()).TryGetProperty("MediaType", out _));
+        }
+        Assert.Equal("Video", (await Library.GetAsync(A, "film", default))!.MediaType);
+    }
+
+    [Fact]
     public async Task A_shared_page_that_read_the_resource_before_a_pull_keeps_the_pulled_source()
     {
         await _db.SeedLearnerAsync(A);
@@ -158,10 +182,105 @@ public sealed class DeviceWordSourceTests : IDisposable
         Assert.False((await LastFieldsAsync()).TryGetProperty("SourceKind", out _));
         Assert.Equal(WordSources.Reading, await StoredAsync("film"));
 
-        (page.SourceKind, page.SourceKindChosen) = (WordSources.App, true);
+        page.SourceKind = WordSources.App;
         Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
         Assert.Equal(WordSources.App, (await LastFieldsAsync()).GetProperty("SourceKind").GetString());
         Assert.Equal(WordSources.App, await StoredAsync("film"));
+    }
+
+    [Fact]
+    public async Task A_shared_page_open_while_a_transcript_arrived_writes_and_sends_only_what_was_edited_in_it()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video");
+        var page = (await Shared.GetResourceAsync("film", A))!;
+        await _db.ExecAsync(A, "UPDATE \"LearningResource\" SET \"MediaType\" = 'Transcript', \"Transcript\" = '안녕' WHERE \"Id\" = 'film'");
+
+        page.Title = "Renamed";
+        page.Tags = "";
+        Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
+        Assert.Equal(["Title", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
+        var stored = (await Library.GetAsync(A, "film", default))!;
+        Assert.Equal(("Renamed", "Transcript", "안녕"), (stored.Title, stored.MediaType, stored.Transcript));
+        Assert.Equal(("Transcript", "안녕"), (page.MediaType, page.Transcript));
+
+        // Nothing edited is nothing to send; a word is linked without the form's fields.
+        await WordAsync(A, "단어");
+        page.Vocabulary.Add(new VocabularyWord { Id = "단어" });
+        await Shared.SaveResourceAsync(page, A);
+        await Shared.SaveResourceAsync(page, A);
+        Assert.Equal(["row.upsert", "resource.link"], (await _db.OutboxAsync(A)).Select(change => change.Kind));
+    }
+
+    [Fact]
+    public async Task A_shared_page_whose_save_failed_still_has_its_edit_to_save()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video");
+        var page = (await Shared.GetResourceAsync("film", A))!;
+        page.Title = "Renamed";
+        await _db.ExecAsync(A, "CREATE TRIGGER \"refuse\" BEFORE INSERT ON \"_sync_outbox\" BEGIN SELECT RAISE(ABORT, 'full'); END");
+        await Assert.ThrowsAnyAsync<Exception>(() => Shared.SaveResourceAsync(page, A));
+        await _db.ExecAsync(A, "DROP TRIGGER \"refuse\"");
+
+        await Shared.SaveResourceAsync(page, A);
+        Assert.Equal("Renamed", (await Shared.GetResourceAsync("film", A))!.Title);
+        Assert.Equal("Renamed", (await LastFieldsAsync()).GetProperty("Title").GetString());
+    }
+
+    [Fact]
+    public async Task A_native_form_sends_only_what_was_edited_in_it()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Video");
+        async Task SaveAsync(Func<ResourceContentUpdate, ResourceContentUpdate> edit)
+        {
+            var original = (await Library.GetAsync(A, "film", default))!.OriginalContent!;
+            Assert.Equal(ResourceMetadataUpdateResult.Success, await Library.SaveContentAsync(A, "film", original, edit(new ResourceContentUpdate(
+                original.Metadata.Title!, original.Metadata.Description, original.Metadata.Tags, original.MediaType, original.Language,
+                original.MediaUrl, original.Transcript, original.Translation, original.SourceKind)), default));
+        }
+
+        await SaveAsync(form => form with { Title = "Renamed", Description = "" });
+        Assert.Equal(["Title", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
+        await SaveAsync(form => form with { Transcript = "안녕", MediaType = "Transcript" });
+        // The edit before it is not sent yet and goes with it, as one.
+        Assert.Equal(["Title", "MediaType", "Transcript", "UpdatedAt"], (await LastFieldsAsync()).EnumerateObject().Select(field => field.Name));
+        // Told from a harvest, which names the same two.
+        Assert.True(JsonDocument.Parse((await _db.OutboxAsync(A)).Last().Data).RootElement.GetProperty("form").GetBoolean());
+        await SaveAsync(form => form);
+        Assert.Single(await _db.OutboxAsync(A));
+        var metadata = (await Library.GetAsync(A, "film", default))!.OriginalMetadata;
+        await Library.SaveMetadataAsync(A, "film", metadata, metadata.Title!, null, "new", default);
+        Assert.Equal("new", (await LastFieldsAsync()).GetProperty("Tags").GetString());
+
+        // Changed back before it was sent: what was there is sent, since an earlier push may have arrived.
+        await SaveAsync(form => form with { Title = "film" });
+        Assert.Equal("film", (await LastFieldsAsync()).GetProperty("Title").GetString());
+        Assert.Single(await _db.OutboxAsync(A));
+    }
+
+    [Fact]
+    public async Task A_harvest_and_the_edits_around_it_go_as_one_that_says_whose_the_type_is()
+    {
+        await _db.SeedLearnerAsync(A);
+        async Task<(string[] Fields, bool Form)> EditAsync(bool harvest, DateTime at, params (string, string?)[] changes)
+        {
+            await (await _db.Databases.ForOwnerAsync(A, default)).WriteAsync((connection, transaction) =>
+                DeviceLibraryRows.QueueEditAsync(connection, transaction, A, "film", changes, at, harvest, default), default);
+            var data = JsonDocument.Parse(Assert.Single(await _db.OutboxAsync(A)).Data).RootElement;
+            return ([.. data.GetProperty("fields").EnumerateObject().Select(field => field.Name + "=" + field.Value.GetString())],
+                data.GetProperty("form").GetBoolean());
+        }
+
+        Assert.True((await EditAsync(false, Day.AddHours(1), ("Title", "1"))).Form);
+        Assert.False((await EditAsync(true, Day.AddHours(3), ("Transcript", "안녕"), ("MediaType", "Transcript"))).Form);
+        // The clock was set back: the edit keeps the later time.
+        var (fields, form) = await EditAsync(false, Day.AddHours(2), ("Title", "2"));
+        Assert.False(form);
+        Assert.Equal(["Title=2", "Transcript=안녕", "MediaType=Transcript"], fields[..3]);
+        Assert.StartsWith("UpdatedAt=2026-03-01T03:00", fields[3]);
+        Assert.True((await EditAsync(false, Day.AddHours(4), ("MediaType", "Article"))).Form);
     }
 
     [Fact]

@@ -41,6 +41,20 @@ public sealed class Mountain
         new(words.OrderBy(word => word.IsPracticed).ThenBy(word => (word.IsPracticed ? word.LastPracticedAt : word.AddedAt) ?? DateTime.MinValue)
             .ThenBy(word => word.Id, StringComparer.Ordinal).ToList(), SourcesOf(words));
 
+    /// <summary>
+    /// By source and then by word ID alone, so that no dot moves during a day: a word that becomes known
+    /// fills in where it stands.
+    /// </summary>
+    public static Mountain InPlace(IReadOnlyCollection<MountainWord> words)
+    {
+        var sources = SourcesOf(words);
+        var place = sources.Select((source, at) => (source.Source, at)).ToDictionary(item => item.Source ?? string.Empty, item => item.at);
+        return new(words.OrderBy(word => place[word.Source ?? string.Empty]).ThenBy(word => word.Id, StringComparer.Ordinal).ToList(), sources);
+    }
+
+    /// <summary>The words as they are given, for the timeline, which has an order of its own.</summary>
+    internal static Mountain InOrder(List<MountainWord> words) => new(words, SourcesOf(words));
+
     private static List<MountainSource> SourcesOf(IReadOnlyCollection<MountainWord> words) =>
         words.GroupBy(word => word.Source ?? string.Empty, StringComparer.Ordinal)
             .Select(group => new MountainSource(group.Key.Length == 0 ? null : group.Key, group.Count(), group.Count(word => word.IsKnown)))
@@ -87,6 +101,9 @@ public sealed class MountainLight
 
     private MountainLight(Func<MountainWord, bool> on) => _on = on;
 
+    /// <summary>It names words, which can be a few among thousands and are then drawn larger.</summary>
+    internal bool IsWords { get; private init; }
+
     /// <summary>Every word: nothing is chosen.</summary>
     public static MountainLight All { get; } = new(_ => true);
 
@@ -99,7 +116,7 @@ public sealed class MountainLight
     public static MountainLight These(IEnumerable<string> wordIds)
     {
         var ids = wordIds.ToHashSet(StringComparer.Ordinal);
-        return new(word => ids.Contains(word.Id));
+        return new(word => ids.Contains(word.Id)) { IsWords = true };
     }
 
     public bool On(MountainWord word) => _on(word);
