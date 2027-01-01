@@ -64,7 +64,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
             else if (state.Blocked)
                 sections.Add(new Section(Prefix + ".blocked.section")
                 {
-                    Children = [controller.Style.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
+                    Children = [controller.PageStyle.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
                         NativeMessageKind.Error, compact: true)],
                 });
             else if (state.Result is { } result)
@@ -88,7 +88,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     }
 
     internal Element WithToast(Element page) =>
-        controller.Style.MessageToast(Prefix + ".toast", controller.ImportToast, controller.CloseImportToast, page);
+        controller.PageStyle.MessageToast(Prefix + ".toast", controller.ImportToast, controller.CloseImportToast, page);
 
     // Source Messages: errors and warnings on their alert surfaces with one Dismiss.
     private Section? Banners(ImportContentCoordinator import, Func<string, string> text) =>
@@ -103,7 +103,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     private IEnumerable<Section> Wizard(ImportContentCoordinator import, ImportContentState state,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var locked = state.SourceLocked;
         yield return new Section(Prefix + ".step1")
         {
@@ -206,7 +206,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     private Section AutoDetectGate(ImportContentCoordinator import, ImportContentState state,
         ImportAutoDetect detected, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var type = TypeName(detected.ContentType, text);
         var confidence = Percent(detected.Confidence);
         switch (detected.Band)
@@ -286,13 +286,13 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         ContentType[] types = [ContentType.Vocabulary, ContentType.Phrases, ContentType.Sentences, ContentType.Transcript];
         return new VGrid(idPrefix + ".types")
         {
-            Columns = TypeColumns(controller.Style.ViewportWidth),
+            Columns = TypeColumns(controller.PageStyle.ViewportWidth),
             Spacing = LayoutMetrics.ItemGap,
             RowSpacing = LayoutMetrics.ItemGap,
             Children = [.. types.Select(type =>
             {
                 var selected = state.ResolvedContentType == type;
-                var button = controller.Style.Button($"{idPrefix}.type.{type.ToString().ToLowerInvariant()}",
+                var button = controller.PageStyle.Button($"{idPrefix}.type.{type.ToString().ToLowerInvariant()}",
                     TypeName(type, text),
                     () => controller.RunImport(coordinator => coordinator.OverrideContentTypeAsync(type)),
                     selected ? AppButtonRole.Primary : AppButtonRole.Outline, enabled: !state.IsParsing,
@@ -350,7 +350,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
                         ColorLight = WarningText.Light,
                         ColorDark = WarningText.Dark,
                     },
-                    controller.Style.Text($"{Prefix}.warning.{index}.text", message, TextRole.Body2,
+                    controller.PageStyle.Text($"{Prefix}.warning.{index}.text", message, TextRole.Body2,
                         color: WarningText),
                 ],
             });
@@ -360,7 +360,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
             import.SetSelectAll(value);
             controller.RefreshImport();
         }, Prefix + ".select-all", true));
-        rows.Add(controller.Style.Text(Prefix + ".selected.count",
+        rows.Add(controller.PageStyle.Text(Prefix + ".selected.count",
             SelectedCount(state.SelectedCount, state.Rows.Length, text), TextRole.Caption1, AppTextTone.Secondary));
         return new Section(Prefix + ".step3") { Title = text("Import_Step3_Title"), Children = [.. rows] };
     }
@@ -427,7 +427,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
 
     private Section TargetSection(ImportContentCoordinator import, ImportContentState state, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>
         {
             new Picker(Prefix + ".target.mode")
@@ -508,7 +508,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     private ActionButton Option(ImportContentCoordinator import, string label, string help, bool selected, DedupMode mode,
         string id, bool warningHelp = false)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         return new ActionButton(id)
         {
             Style = "plain",
@@ -576,7 +576,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
                             ColorLight = appearance.Success.Light,
                             ColorDark = appearance.Success.Dark,
                         },
-                        controller.Style.Text(Prefix + ".complete.text", text("Import_ImportComplete"), TextRole.Body1,
+                        controller.PageStyle.Text(Prefix + ".complete.text", text("Import_ImportComplete"), TextRole.Body1,
                             color: appearance.Success),
                     ],
                 },
@@ -621,7 +621,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         {
             new VGrid(Prefix + ".filter")
             {
-                Columns = FilterColumns(controller.Style.ViewportWidth),
+                Columns = FilterColumns(controller.PageStyle.ViewportWidth),
                 Spacing = LayoutMetrics.ItemGap,
                 RowSpacing = LayoutMetrics.ItemGap,
                 Children = [.. pills],
@@ -638,7 +638,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         {
             Title = label,
             AccessibilityText = $"{label}: {count}",
-            Children = [controller.Style.Text($"{Prefix}.stat.{id}.value", count, TextRole.Body1Strong, color: color)],
+            Children = [controller.PageStyle.Text($"{Prefix}.stat.{id}.value", count, TextRole.Body1Strong, color: color)],
         };
     }
 
@@ -646,7 +646,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         ImportItemStatus? current, string id)
     {
         var selected = status == current;
-        var button = controller.Style.Button($"{Prefix}.filter.{id}", $"{label} {count.ToString(CultureInfo.CurrentCulture)}",
+        var button = controller.PageStyle.Button($"{Prefix}.filter.{id}", $"{label} {count.ToString(CultureInfo.CurrentCulture)}",
             () =>
             {
                 import.SetResultFilter(status);
@@ -661,7 +661,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     private ActionButton ResultRow(ContentImportItemResult item, int index, Func<string, string> text)
     {
         var clickable = ImportContentCoordinator.CanOpenWord(item);
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var appearance = controller.Appearance;
         var id = $"{Prefix}.item.{index}";
         var (typeSymbol, typeKey) = item.Type switch
@@ -789,7 +789,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
                 ColorDark = ink.Dark,
                 ImageScale = AppStyle.SourceImageScale,
             },
-            controller.Style.Text(id + ".label", label, TextRole.BadgeSmall, color: ink),
+            controller.PageStyle.Text(id + ".label", label, TextRole.BadgeSmall, color: ink),
         ],
     };
 
@@ -834,7 +834,7 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
     };
 
     private StyledText Caption(string id, string value) =>
-        controller.Style.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
+        controller.PageStyle.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
 
     private static string SelectedCount(int selected, int total, Func<string, string> text) =>
         $"{text("Import_SelectedCount")}: {selected.ToString(CultureInfo.CurrentCulture)} / "

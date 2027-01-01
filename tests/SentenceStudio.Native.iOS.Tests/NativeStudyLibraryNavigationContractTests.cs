@@ -112,8 +112,35 @@ public sealed class NativeStudyLibraryNavigationContractTests
         // On a phone the pill beside the language broke its words a few letters to a line
         // (Duotopia, 2026-12-17): below the side-by-side width, at the current text size, the
         // header is a column.
-        Assert.Contains("var stacked = style.ViewportWidth / style.TextScale < SideBySideWidth;", board);
+        Assert.Contains("var stacked = NativeAdaptiveLayout.StudyHeaderStacked(style.ViewportWidth, style.TextScale);", board);
         Assert.Contains("Axis = stacked ? \"vertical\" : \"horizontal\",", board);
+    }
+
+    [Fact]
+    public void QuickAdd_StartsWithAddWord_WhichOpensItsOwnFormOverTheOpenPage()
+    {
+        var root = Source("App/AppRootComponent.cs");
+        var order = new[] { "(\"word\"", "(\"resource\"", "(\"skill\"", "(\"minimal-pair\"", "(\"import-content\"", "(\"youtube-import\"" }
+            .Select(tile => root.IndexOf(tile, StringComparison.Ordinal)).ToArray();
+        Assert.All(order, at => Assert.True(at > 0));
+        Assert.Equal(order.Order(), order);
+        Assert.Contains("\"Library_AddWord\", OpenNewWord)", root);
+        // It never waits for Vocabulary or refuses because another page is open.
+        var open = SourceSlice.Between(Source("App/AppController.NewWord.cs"), "internal void OpenNewWord()", "internal void SaveNewWord()");
+        Assert.DoesNotContain("IsLibraryPageOpen", open);
+        Assert.Contains("OpenForNewWordAsync(owner)", open);
+    }
+
+    [Fact]
+    public void StudyAndTheLibrary_DrawNoTextUnder17Points()
+    {
+        // Every page of the two areas takes the readable style; another screen's roles keep their size.
+        foreach (var area in new[] { "Views/Dashboard", "Views/Library" })
+            Assert.All(Directory.GetFiles(Path.Combine(HeadPath, area), "*.cs"),
+                file => Assert.DoesNotContain("controller.Style", File.ReadAllText(file)));
+        Assert.Equal(new TextMetrics(17, 400, 1.29), Typography.AtLeast(17, Typography.For(TextRole.Caption1, 390, 1), 1));
+        Assert.Equal(17 * 1.5, Typography.AtLeast(17, Typography.For(TextRole.SmallStrong, 390, 1.5), 1.5).Size);
+        Assert.Equal(Typography.For(TextRole.Title3, 390, 1), Typography.AtLeast(17, Typography.For(TextRole.Title3, 390, 1), 1));
     }
 
     [Fact]

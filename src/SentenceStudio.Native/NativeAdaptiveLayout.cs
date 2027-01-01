@@ -54,8 +54,14 @@ public static class NativeAdaptiveLayout
         EffectiveWidth(width, textScale) < SentenceStudio.Services.Progress.StudyBoardRules.SideBySideWidth;
 
     /// <summary>
-    /// The Study page's activity tiles per row: five where the card is beside the focus column,
-    /// fewer on narrow widths and at large text sizes (two to five), as on iOS.
+    /// The least width of a tile whose name is 17 points: room for the longest word of a name
+    /// ("Conversation", "Vocabulary" in bold) between its insets.
+    /// </summary>
+    public const double TileMinWidth = 118;
+
+    /// <summary>
+    /// The Study page's activity tiles per row: up to five where the card is beside the focus
+    /// column, fewer on narrow widths and as text grows, down to one where two would cut a word.
     /// </summary>
     public static int StudyTileColumns(double width, double textScale) =>
         StudyTileColumns(width, textScale, StudyBoardSideBySide(width));
@@ -69,9 +75,22 @@ public static class NativeAdaptiveLayout
         var available = besideFocus
             ? width - StudyFocusColumnWidth - 80
             : width - 64;
-        var tileWidth = 104 * TextScale(textScale);
-        return Math.Clamp((int)(available / tileWidth), 2, 5);
+        return Math.Clamp((int)(available / (TileMinWidth * TextScale(textScale))), 1, 5);
     }
+
+    /// <summary>The Library's Quick add tiles per row in a list this wide: two, or one where two would cut a word.</summary>
+    public static int QuickAddColumns(double listWidth, double textScale) =>
+        listWidth >= 2 * TileMinWidth * TextScale(textScale) ? 2 : 1;
+
+    /// <summary>Whether a Quick add label may take two lines, so that every tile keeps room for them.</summary>
+    public static bool QuickAddLabelsWrap(double listWidth, double textScale) =>
+        listWidth / QuickAddColumns(listWidth, textScale) < 160 * TextScale(textScale);
+
+    /// <summary>
+    /// Whether a list row this wide puts what stands at its end under its name instead, without the
+    /// symbol in front of it, so that very large text keeps whole words.
+    /// </summary>
+    public static bool RowsStack(double width, double textScale) => EffectiveWidth(width, textScale) < 240;
 
     // ---- Library split view (iOS SplitLayout) ------------------------------------------------
 

@@ -22,7 +22,7 @@ internal sealed partial class AppController
     // resource form is open (ApplicationController.Library.cs OpenLibraryQuickAdd/OpenLibraryPage).
     private bool IsLibraryPageOpen =>
         Skills is not null || Vocabulary is not null || IsLibraryPairsOpen || Resources is not null || IsImportOpen || IsYouTubeOpen
-        || IsResourceFormFromStudy;
+        || IsResourceFormFromStudy || NewWord is not null;
 
     // Source ApplicationController._resourceFormFromDashboard: Study opened the resource form, so
     // its close goes back to the Study tab.
@@ -44,13 +44,13 @@ internal sealed partial class AppController
     /// </summary>
     internal bool HasLibraryEditor =>
         _resources is { IsFormOpen: true } resources && (resources.IsCreating || !resources.FormState.IsSmartResource)
-        || _vocabulary?.IsFormOpen == true || Skills?.IsFormOpen == true || HasPairsChild
+        || _vocabulary?.IsFormOpen == true || NewWord is not null || Skills?.IsFormOpen == true || HasPairsChild
         || YouTubeChannel is not null;
 
     // Source NavigationBlocked (App/ApplicationController.cs:190).
     private bool IsLibraryNavigationBlocked => IsBusy
         || _resources?.IsNavigationBlocked == true || _skills?.IsPending == true
-        || _vocabulary?.IsNavigationBlocked == true || _import?.IsNavigationBlocked == true
+        || _vocabulary?.IsNavigationBlocked == true || _newWord?.IsNavigationBlocked == true || _import?.IsNavigationBlocked == true
         || _youTube?.IsNavigationBlocked == true || _youTubeChannel?.IsNavigationBlocked == true
         || _samSlotPhase == SamSlotPhase.CheckingShown;
 
@@ -284,11 +284,18 @@ internal sealed partial class AppController
     {
         if (_disposed || _resources is not { } resources)
             return;
-        resources.RunSafelyAsync(action).Observe(error =>
+        RunResourcesAsync(resources, action).Observe(error =>
         {
             _logger?.LogError(error, "Resources action failed.");
             Publish();
         });
+    }
+
+    // A resource's save, import or delete adds and removes words, skills' and pairs' among them.
+    private async Task RunResourcesAsync(AppResourcesBrowser resources, Func<Task> action)
+    {
+        await resources.RunSafelyAsync(action);
+        RefreshLibraryCounts();
     }
 
     /// <summary>The Library list reads the resource count with the other counts.</summary>

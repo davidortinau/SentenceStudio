@@ -17,10 +17,6 @@ namespace SentenceStudio.Native.iOS.Views.Dashboard;
 internal static class StudyBoardComponent
 {
     private const string Prefix = "native.study";
-    // Wide enough for the focus column beside the Activities card (the Duo's inner display in
-    // landscape, an iPad); narrower widths stack them.
-    private const double SideBySideWidth = 700;
-    private const double FocusColumnWidth = 300;
     private const double CardRadius = 16;
 
     private static string Text(string key) => AppController.Text(key);
@@ -30,12 +26,12 @@ internal static class StudyBoardComponent
 
     internal static IEnumerable<Element> Sections(AppController controller)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var state = controller.Dashboard;
         yield return Header(controller, style, state);
         var focus = FocusColumn(controller, style, state);
         var activities = ActivitiesCard(controller, style, state);
-        if (style.ViewportWidth >= SideBySideWidth)
+        if (NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth))
         {
             // The focus column and the Activities card start at the same top edge.
             yield return new HStack(Prefix + ".columns")
@@ -47,8 +43,8 @@ internal static class StudyBoardComponent
                     new Surface(Prefix + ".focus")
                     {
                         Spacing = LayoutMetrics.PageGap,
-                        MinWidth = FocusColumnWidth,
-                        MaxWidth = FocusColumnWidth,
+                        MinWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
+                        MaxWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
                         Children = [.. focus],
                     },
                     activities,
@@ -73,9 +69,9 @@ internal static class StudyBoardComponent
     {
         // On its side each half has half the window's width, and the tile grid takes its columns
         // from the width; upright the halves are one above the other, each as wide as the window.
-        var whole = controller.Style;
+        var whole = controller.PageStyle;
         var style = whole.ViewportWidth > whole.ViewportHeight
-            ? new AppStyle(whole.Appearance, whole.ViewportWidth / 2, whole.DynamicType, whole.ViewportHeight)
+            ? whole.AtWidth(whole.ViewportWidth / 2)
             : whole;
         var state = controller.Dashboard;
         Element[] focus =
@@ -96,14 +92,7 @@ internal static class StudyBoardComponent
     {
         var left = new List<Element> { Language(controller, style, state) };
         if (state.VocabSummary is { } vocab)
-        {
-            var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
-            left.Add(style.Text(Prefix + ".summary", Format("Study_KnownSummary",
-                    vocab.Known.ToString("N0", CultureInfo.CurrentCulture),
-                    total.ToString("N0", CultureInfo.CurrentCulture),
-                    Math.Round(vocab.SuccessRate7d * 100).ToString("F0", CultureInfo.CurrentCulture)),
-                TextRole.Small, AppTextTone.Secondary));
-        }
+            left.Add(WordCounts(style, StudySummaryText.From(vocab, Text)));
         // After any study today: what it changed. Before: what the plan holds.
         var right = new List<Element>();
         if (state.StudyToday is { HasStudied: true } today)
@@ -132,7 +121,7 @@ internal static class StudyBoardComponent
             });
         // Today's pill beside the language needs the width of the side-by-side board at the
         // current text size; narrower, it goes under the language, where its words keep a line.
-        var stacked = style.ViewportWidth / style.TextScale < SideBySideWidth;
+        var stacked = NativeAdaptiveLayout.StudyHeaderStacked(style.ViewportWidth, style.TextScale);
         return new Surface(Prefix + ".header")
         {
             Axis = stacked ? "vertical" : "horizontal",
@@ -165,6 +154,42 @@ internal static class StudyBoardComponent
                 },
             ],
         };
+    }
+
+    // The words met beside an open ring and the words known beside a filled dot, as everywhere the app
+    // draws a word, with the accuracy on the next line. A screen reader hears one sentence.
+    private static Element WordCounts(AppStyle style, StudySummaryText summary)
+    {
+        const string key = Prefix + ".summary";
+        var size = Math.Round(14 * style.TextScale);
+        Element Count(string id, string value, bool filled) => new HStack(key + id)
+        {
+            Spacing = 6,
+            Children =
+            [
+                new AppCircle(key + id + ".mark")
+                {
+                    Diameter = size,
+                    FillLight = filled ? AppColors.Text.Light : string.Empty,
+                    FillDark = filled ? AppColors.Text.Dark : string.Empty,
+                    BorderLight = AppColors.Text.Light,
+                    BorderDark = AppColors.Text.Dark,
+                    BorderWidth = filled ? 0 : size * 0.2,
+                    AccessibilityHidden = true,
+                },
+                style.Text(key + id + ".text", value, TextRole.Body1Strong),
+            ],
+        };
+        var lines = new List<Element>
+        {
+            AppFlowLayout.Make(key + ".counts", 16, 2, [Count(".met", summary.Met, false), Count(".known", summary.Known, true)]),
+        };
+        if (summary.Accuracy is { } accuracy)
+            lines.Add(style.Text(key + ".accuracy", accuracy, TextRole.Body1, AppTextTone.Secondary));
+        return new VStack(key) { Alignment = HorizontalAlignment.Leading, Spacing = 2, Children = [.. lines] }
+            .AccessibilityElement(AccessibilityChildBehavior.Ignore)
+            .AccessibilityLabel(summary.Spoken)
+            .AccessibilityIdentifier(key);
     }
 
     // The language heading; with another language to switch to or to add it is a menu that
@@ -389,7 +414,7 @@ internal static class StudyBoardComponent
     private static ActionButton Collapsed(AppController controller, string key, string symbol, string label,
         string line, Element? trailing, NativeDashboardMode focus)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var lines = new Surface(key + ".lines")
         {
             Spacing = 2,
@@ -398,14 +423,12 @@ internal static class StudyBoardComponent
             Children =
             [
                 style.Text(key + ".label", label.ToUpper(CultureInfo.CurrentCulture), TextRole.Caption1, AppTextTone.Secondary),
-                style.Text(key + ".line", line, TextRole.Body2Strong, lineLimit: 1),
+                style.Text(key + ".line", line, TextRole.Body2Strong, lineLimit: Stacks(style) ? 0 : 1),
             ],
         };
-        var row = new List<Element>
-        {
-            AppStyle.Glyph(key + ".symbol", symbol, AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
-            lines,
-        };
+        var row = new List<Element> { lines };
+        if (!Stacks(style))
+            row.Insert(0, AppStyle.Glyph(key + ".symbol", symbol, AppColors.Secondary, imageScale: AppStyle.SourceImageScale));
         if (trailing is not null)
             row.Add(trailing);
         return new ActionButton(key)
@@ -437,6 +460,10 @@ internal static class StudyBoardComponent
         };
     }
 
+    // Very large text: a row's pieces go under each other, in the column they are in.
+    private static bool Stacks(AppStyle style) => NativeAdaptiveLayout.RowsStack(NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth)
+        ? NativeAdaptiveLayout.StudyFocusColumnWidth : style.ViewportWidth, style.TextScale);
+
     private static Element FocusLabel(AppStyle style, string key, string symbol, string label) =>
         new Surface(key)
         {
@@ -445,7 +472,9 @@ internal static class StudyBoardComponent
             Alignment = "center",
             Children =
             [
-                AppStyle.Glyph(key + ".symbol", symbol, AppColors.Text, imageScale: AppStyle.SourceImageScale),
+                // Very large text has no room for the symbol: the label would break.
+                .. Stacks(style) ? Array.Empty<Element>()
+                    : [AppStyle.Glyph(key + ".symbol", symbol, AppColors.Text, imageScale: AppStyle.SourceImageScale)],
                 style.Text(key + ".text", label.ToUpper(CultureInfo.CurrentCulture), TextRole.SmallStrong),
             ],
         };
@@ -490,7 +519,7 @@ internal static class StudyBoardComponent
                             Spacing = 2,
                             FlexibleWidth = true,
                             FrameAlignment = "leading",
-                            Children = [controller.Style.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), title],
+                            Children = [controller.PageStyle.Text(key + ".caption", caption, TextRole.Caption1, AppTextTone.Secondary), title],
                         },
                         AppStyle.Glyph(key + ".chevron", "chevron.right", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
                     ],
@@ -745,7 +774,7 @@ internal static class StudyBoardComponent
             Minimum = 0,
             Maximum = total,
             Style = "ring",
-            Size = 34,
+            Size = 34 * Math.Max(1, style.TextScale),
             LineWidth = 3,
             ValueLabel = $"{done}/{total}",
             TintLight = AppColors.Success.Light,
@@ -815,7 +844,7 @@ internal static class StudyBoardComponent
     // A row of the Self study card: its heading over what is chosen, opening the chooser.
     private static ActionButton Row(AppController controller, string key, string heading, List<Element> lines, Action open)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         return new ActionButton(key)
         {
             Style = "plain",
@@ -871,7 +900,7 @@ internal static class StudyBoardComponent
     internal static Element VideoPickerPage(AppController controller)
     {
         const string key = Prefix + ".video";
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var videos = controller.VideoPicker is { IsDefault: false } listed ? listed : [];
         var rows = new List<Element>();
         if (videos.IsEmpty)
@@ -957,14 +986,17 @@ internal static class StudyBoardComponent
             : ImmutableDictionary<string, NativePlanMark>.Empty;
         var headerChildren = new List<Element>
         {
-            style.Text(key + ".title", Text("Dashboard_Activities"), TextRole.Title3, heading: true),
+            style.Text(key + ".title", Text("Dashboard_Activities"), Stacks(style) ? TextRole.Body1Bold : TextRole.Title3, heading: true),
             new Spacer(key + ".header.spacer"),
         };
+        Element? left = null;
         if (guided && state.Phase == NativePhase.Ready && !state.Cards.IsDefaultOrEmpty)
         {
             var remaining = NativeStudyBoard.RemainingMinutes(state.Cards);
-            headerChildren.Add(style.Text(key + ".remaining", remaining == 0
-                ? Text("Study_PlanComplete") : Format("Study_MinutesToGo", remaining), TextRole.Small, AppTextTone.Secondary));
+            left = style.Text(key + ".remaining", remaining == 0
+                ? Text("Study_PlanComplete") : Format("Study_MinutesToGo", remaining), TextRole.Small, AppTextTone.Secondary);
+            if (!Stacks(style))
+                headerChildren.Add(left);
         }
         headerChildren.Add(FilterMenu(controller, focus));
         var children = new List<Element>
@@ -978,42 +1010,34 @@ internal static class StudyBoardComponent
                 Children = [.. headerChildren],
             },
         };
+        if (left is not null && Stacks(style))
+            children.Add(left);
         if (controller.GuidedLaunchErrorKey is { } launchError)
             children.Add(style.Alert(key + ".launch-error", Text(launchError), NativeMessageKind.Warning, compact: true));
         var tiles = NativeStudyBoard.Visible(controller.StudyFilter, focus, marks, state.TargetLanguage);
+        var columns = NativeAdaptiveLayout.StudyTileColumns(style.ViewportWidth, style.TextScale);
+        var inset = NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth) ? LayoutMetrics.PageGap : LayoutMetrics.CardInset;
         children.Add(new VGrid(key + ".grid")
         {
-            Columns = Columns(style),
+            Columns = columns,
             Spacing = LayoutMetrics.ItemGap,
             RowSpacing = LayoutMetrics.ItemGap,
-            Children = [.. tiles.Select(tile => Tile(controller, style, state, tile, marks))],
+            Children = [.. tiles.Select(tile => Tile(controller, style, state, tile, marks, columns))],
         });
         return new Surface(key)
         {
             Spacing = LayoutMetrics.PageGap,
             FlexibleWidth = true,
             FrameAlignment = "leading",
-            PaddingTop = LayoutMetrics.CardInset,
-            PaddingBottom = LayoutMetrics.CardInset,
-            PaddingLeading = LayoutMetrics.CardInset,
-            PaddingTrailing = LayoutMetrics.CardInset,
+            PaddingTop = inset,
+            PaddingBottom = inset,
+            PaddingLeading = inset,
+            PaddingTrailing = inset,
             CornerRadius = CardRadius,
             FillLight = AppColors.Card.Light,
             FillDark = AppColors.Card.Dark,
             Children = [.. children],
         };
-    }
-
-    /// <summary>
-    /// Five columns where the card is beside the focus column, fewer on narrow widths and large
-    /// text sizes.
-    /// </summary>
-    internal static int Columns(AppStyle style)
-    {
-        var wide = style.ViewportWidth >= SideBySideWidth;
-        var available = wide ? style.ViewportWidth - FocusColumnWidth - 80 : style.ViewportWidth - 64;
-        var tileWidth = 104 * Math.Max(1, style.TextScale);
-        return Math.Clamp((int)(available / tileWidth), 2, 5);
     }
 
     private static string FilterTitle(NativeStudyFilter filter) => Text(filter switch
@@ -1081,8 +1105,35 @@ internal static class StudyBoardComponent
         _ => "circle",
     };
 
+    private const double MarkSize = 30;
+
+    // A plan step: its number in a ring, filled from the bottom as far as it is done, and solid when it is.
+    private static Element StepMark(AppStyle style, string id, NativePlanMark mark)
+    {
+        var size = MarkSize * Math.Max(1, style.TextScale);
+        var tint = mark.IsExtra ? AppColors.Tertiary : AppColors.Success;
+        var fraction = Math.Clamp(mark.Fraction, 0, 1);
+        var done = mark.IsDone;
+        Element circle = new AppCircle(id)
+        {
+            Diameter = size,
+            FillLight = done ? tint.Light : string.Empty,
+            FillDark = done ? tint.Dark : string.Empty,
+            BorderLight = tint.Light,
+            BorderDark = tint.Dark,
+            BorderWidth = 3,
+            Children = [style.Text(id + ".number", mark.Step.ToString(CultureInfo.CurrentCulture), TextRole.Body1Bold,
+                color: !done ? AppColors.Text : mark.IsExtra ? AppColors.Page : style.Appearance.OnSuccess)],
+        };
+        if (!done && fraction > 0 && tint.ToColor() is var level)
+            circle = circle.Background(Shape.Circle.Fill(new LinearGradient(new GradientStop[]
+                { new(level.Opacity(0.35), 0), new(level.Opacity(0.35), fraction), new(level.Opacity(0), fraction), new(level.Opacity(0), 1) },
+                UnitPoint.Bottom, UnitPoint.Top)));
+        return circle;
+    }
+
     private static ActionButton Tile(AppController controller, AppStyle style, NativeDashboardState state,
-        NativeStudyTile tile, ImmutableDictionary<string, NativePlanMark> marks)
+        NativeStudyTile tile, ImmutableDictionary<string, NativePlanMark> marks, int columns)
     {
         var id = $"{Prefix}.tile.{tile.Route}";
         var name = Text(tile.LabelKey);
@@ -1092,28 +1143,17 @@ internal static class StudyBoardComponent
             && (mark is not null || state.Mode == NativeDashboardMode.ChooseOwn
                 ? DashboardChooseOwn.CanLaunch(tile.Route)
                 : AppController.CanLaunchOutsidePlan(tile.Route));
-        // The icon at the top leading corner and, for a plan step, its ring across from it. The
-        // ring's number and fill say which step is next and which are done, so the tile carries
+        // The icon at the top leading corner and, for a plan step, its mark across from it. The
+        // mark's number and fill say which step is next and which are done, so the tile carries
         // no Next, Resume or Done words.
+        var scale = Math.Max(1, style.TextScale);
         var top = new List<Element>
         {
             AppStyle.Glyph(id + ".symbol", Symbol(tile.Route), AppColors.Text, size: 22),
             new Spacer(id + ".top.spacer"),
         };
         if (mark is not null)
-            top.Add(new Gauge(id + ".ring")
-            {
-                Value = mark.Fraction,
-                Minimum = 0,
-                Maximum = 1,
-                Style = "ring",
-                Size = 26,
-                LineWidth = 3,
-                ValueLabel = mark.Step.ToString(CultureInfo.CurrentCulture),
-                TintLight = (mark.IsExtra ? AppColors.Tertiary : AppColors.Success).Light,
-                TintDark = (mark.IsExtra ? AppColors.Tertiary : AppColors.Success).Dark,
-                AccessibilityHidden = true,
-            }.Opacity(mark is { IsExtra: true, IsDone: false } ? 0.45 : 1));
+            top.Add(StepMark(style, id + ".ring", mark).Opacity(mark is { IsExtra: true, IsDone: false } ? 0.45 : 1));
         var body = new List<Element>
         {
             new Surface(id + ".top")
@@ -1121,7 +1161,8 @@ internal static class StudyBoardComponent
                 Axis = "horizontal",
                 Alignment = "center",
                 FlexibleWidth = true,
-                MinHeight = 26,
+                MinHeight = columns == 1 ? 0 : MarkSize * scale,
+                PaddingTrailing = 8,
                 Children = [.. top],
             },
             style.Text(id + ".title", name, mark is null ? TextRole.Body2 : TextRole.Body2Strong, lineLimit: 2),
@@ -1166,13 +1207,16 @@ internal static class StudyBoardComponent
                     Spacing = 6,
                     FlexibleWidth = true,
                     // One height for every tile, so a row lines up whether a tile carries a plan
-                    // ring, a one-line or two-line name, and a status line or none.
+                    // mark, a one-line or two-line name, and a status line or none. In one or two
+                    // columns a name keeps to one line, or has no status line; alone in its row a tile is
+                    // as tall as it needs.
                     FrameAlignment = "topLeading",
-                    MinHeight = Math.Ceiling(120 * Math.Max(1, style.TextScale)),
+                    MinHeight = columns == 1 ? 0 : Math.Ceiling((columns > 2 ? 130 : 108) * scale),
                     PaddingTop = 10,
                     PaddingBottom = 10,
                     PaddingLeading = 10,
-                    PaddingTrailing = 10,
+                    // Narrow, so that the longest word of a name stays whole.
+                    PaddingTrailing = 2,
                     CornerRadius = 12,
                     FillLight = AppColors.Tile.Light,
                     FillDark = AppColors.Tile.Dark,

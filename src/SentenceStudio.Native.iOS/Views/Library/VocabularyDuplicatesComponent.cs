@@ -47,7 +47,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
                 HeaderColorLight = AppColors.Text.Light,
                 HeaderColorDark = AppColors.Text.Dark,
                 Title = text("Vocabulary_DuplicatesNeedReview"),
-                Children = [controller.Style.Text(Prefix + ".review.note",
+                Children = [controller.PageStyle.Text(Prefix + ".review.note",
                     text("Vocabulary_DuplicatesNeedReviewNote"), TextRole.Small, AppTextTone.Secondary)],
             });
             sections.AddRange(review.Select(group => ReviewGroup(panel, group, browser, text)));
@@ -83,7 +83,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
     private Section Summary(VocabularyDuplicatePanel panel, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>();
         if (panel.Running)
             rows.Add(new Progress(Prefix + ".status") { Title = panel.Status });
@@ -122,7 +122,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
     private Section Decisions(VocabularyDuplicatePanel panel, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>();
         foreach (var decision in panel.DecisionList)
         {
@@ -160,7 +160,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
     private Section ReviewGroup(VocabularyDuplicatePanel panel, NativeVocabularyDuplicateGroup group,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = GroupId(group);
         var rows = new List<Element>
         {
@@ -275,7 +275,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
     private List<Element> CopyRows(VocabularyDuplicatePanel panel, NativeVocabularyDuplicateGroup group,
         NativeVocabularyDuplicateWord word, string keeperId, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.word.{word.Id}";
         var isKeeper = word.Id == keeperId;
         var rows = new List<Element>
@@ -296,7 +296,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
     private IEnumerable<Element> BlockedRows(VocabularyDuplicatePanel panel, NativeVocabularyDuplicateGroup group,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = GroupId(group);
         yield return style.Text(id + ".term",
             $"{group.DisplayTerm} ({Format(text, "Vocabulary_DuplicatesCopies", group.Words.Count)})",
@@ -332,7 +332,7 @@ internal sealed class VocabularyDuplicatesComponent(AppController controller) : 
             Children =
             [
                 AppStyle.Glyph(id + ".icon", symbol, AppStyle.RoleOf(tone), imageScale: AppStyle.SourceImageScale),
-                controller.Style.Text(id, label, TextRole.Small, tone),
+                controller.PageStyle.Text(id, label, TextRole.Small, tone),
             ],
         };
 

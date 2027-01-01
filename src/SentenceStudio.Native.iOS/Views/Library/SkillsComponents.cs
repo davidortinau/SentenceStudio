@@ -168,9 +168,9 @@ internal sealed class SkillsListComponent(AppController controller) : Component
                     FrameAlignment = "leading",
                     Children =
                     [
-                        controller.Style.Text("native.skills.empty.message", text("Skills_NoProfilesYet"),
+                        controller.PageStyle.Text("native.skills.empty.message", text("Skills_NoProfilesYet"),
                             TextRole.Body1, AppTextTone.Secondary),
-                        controller.Style.Button("native.skills.empty.add", text("Skills_AddFirstProfile"),
+                        controller.PageStyle.Button("native.skills.empty.add", text("Skills_AddFirstProfile"),
                             () => controller.OpenSkillCreate(), enabled: !state.Busy),
                     ],
                 };
@@ -195,7 +195,7 @@ internal sealed class SkillsListComponent(AppController controller) : Component
         FlexibleWidth = true,
         Alignment = "center",
         FrameAlignment = "center",
-        Children = [controller.Style.Text("native.skills.empty.message", message,
+        Children = [controller.PageStyle.Text("native.skills.empty.message", message,
             TextRole.Body1, AppTextTone.Secondary)],
     };
 
@@ -206,10 +206,10 @@ internal sealed class SkillsListComponent(AppController controller) : Component
         var title = profile.Title ?? string.Empty;
         var lines = new List<Element>
         {
-            controller.Style.Text(id + ".title", title, TextRole.ListTitle, lineLimit: 1)
+            controller.PageStyle.Text(id + ".title", title, TextRole.ListTitle, lineLimit: 1)
         };
         if (!string.IsNullOrEmpty(profile.Description))
-            lines.Add(controller.Style.Text(id + ".description", profile.Description,
+            lines.Add(controller.PageStyle.Text(id + ".description", profile.Description,
                 TextRole.Small, AppTextTone.Secondary, lineLimit: 1));
         var appearance = controller.Appearance;
         // Source Views.SwipeRow: Delete is red, not destructive, because it asks first; no
@@ -395,7 +395,7 @@ internal sealed class SkillFormComponent(AppController controller, bool creating
                 HeaderColorDark = AppColors.Text.Dark,
                 Title = text("SkillAdd_DescriptionLabel"),
                 // Source NativeForm.TextSection: a TextEditor six rows high.
-                Children = [controller.Style.Editor("native.skills.form.description",
+                Children = [controller.PageStyle.Editor("native.skills.form.description",
                     text("SkillAdd_DescriptionLabel"), state.Description, skills.SetDescription,
                     enabled: !busy, rows: 6,
                     placeholder: state.Creating ? text("SkillAdd_DescriptionPlaceholder") : string.Empty)],

@@ -30,7 +30,7 @@ internal static class DashboardSections
 
     private static Element Halves(AppController controller, string title)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var (focus, activities) = StudyBoardComponent.Halves(controller);
         return new ArrangementView(NativeAccess.Plan + ".halves")
         {
@@ -60,9 +60,9 @@ internal static class DashboardSections
         TitleDisplayMode = "inline",
         // A phone on its side is short: without a title the bar takes no room (its buttons are
         // at the side there), and the page starts at the top.
-        Title = controller.Style.IsPhoneOnItsSide ? string.Empty : title,
+        Title = controller.PageStyle.IsPhoneOnItsSide ? string.Empty : title,
         Spacing = LayoutMetrics.PageGap,
-        Padding = LayoutMetrics.PageGutter(controller.Style.ViewportWidth),
+        Padding = LayoutMetrics.PageGutter(controller.PageStyle.ViewportWidth),
         BackgroundLight = AppColors.Page.Light,
         BackgroundDark = AppColors.Page.Dark,
         Children = [.. Create(controller)],
@@ -71,7 +71,7 @@ internal static class DashboardSections
     private static IEnumerable<Element> Create(AppController controller)
     {
         var state = controller.Dashboard;
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var busy = controller.IsBusy;
         if (state.IsNewUser)
         {
@@ -89,7 +89,7 @@ internal static class DashboardSections
     // language the learner has nothing in yet (the text then names the language).
     private static IEnumerable<Element> Welcome(AppController controller, bool busy)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var state = controller.Dashboard;
         var starterBusy = controller.DashboardStarterBusy;
         // The language switch stays in reach: a language chosen by mistake can be left, and

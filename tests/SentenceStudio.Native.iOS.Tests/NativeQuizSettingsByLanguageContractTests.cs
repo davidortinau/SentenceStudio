@@ -16,7 +16,7 @@ public sealed class NativeQuizSettingsByLanguageContractTests
     public void TheSettingsMenu_StartsWithTheProfile_ThenAppearanceLanguagesQuiz()
     {
         var app = Source("App/AppRootComponent.cs");
-        var list = SourceSlice.Between(app, "new Form(\"native.settings.sidebar.form\")", "}, \"native.settings.sidebar\"),");
+        var list = SourceSlice.Between(app, "new Form(\"native.settings.sidebar.form\")", "}, \"native.settings.sidebar\")),");
         // The settings by language left the list: the Profile card is its first section.
         Assert.DoesNotContain("LanguageSettingsSections", list);
         var order = new[]

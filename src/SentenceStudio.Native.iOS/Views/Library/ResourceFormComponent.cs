@@ -177,7 +177,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     private List<Element> Sections(LearningResourceViewState state, AppResourcesBrowser resources,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var sections = new List<Element>();
         var unavailable = state.Phase is NativeResourceDetailPhase.Idle or NativeResourceDetailPhase.Loading
             or NativeResourceDetailPhase.NotFound or NativeResourceDetailPhase.LoadError
@@ -369,7 +369,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
         Title = label,
         Children = [readOnly
             ? new Text(id) { Value = value ?? string.Empty }
-            : controller.Style.Editor(id, label, value ?? string.Empty, changed, enabled, rows, placeholder)],
+            : controller.PageStyle.Editor(id, label, value ?? string.Empty, changed, enabled, rows, placeholder)],
     };
 
     /// <summary>Source ResourceRequiredPicker: a value outside the catalog stays, first.</summary>
@@ -404,7 +404,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     private void AddStudyHistory(List<Element> sections, NativeResourceStudyState study,
         AppResourcesBrowser resources, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         switch (study.Phase)
         {
             case NativeResourceStudyPhase.Loading:
@@ -455,7 +455,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
 
     private IEnumerable<Element> StudyRows(string? empty, string emptyId, IReadOnlyList<ResourceStudyLine> lines) =>
         empty is { } message
-            ? [controller.Style.Text(Id + emptyId, message, TextRole.Body2, AppTextTone.Secondary)]
+            ? [controller.PageStyle.Text(Id + emptyId, message, TextRole.Body2, AppTextTone.Secondary)]
             : lines.Select(line => (Element)Value(line.Label, line.Value, Id + line.Id));
 
     // ------------------------------------------------------------------ vocabulary
@@ -463,7 +463,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     private void AddVocabulary(List<Element> sections, LearningResourceViewState state, bool busy,
         AppResourcesBrowser resources, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         if (creating)
         {
             sections.Add(new Section(Id + "vocabulary.import.section")
@@ -548,7 +548,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     {
         var rows = new List<Element>
         {
-            controller.Style.Editor(Id + "vocabulary.paste",
+            controller.PageStyle.Editor(Id + "vocabulary.paste",
                 text(creating ? "ResourceAdd_PasteVocabLabel" : "ResourceEdit_ImportVocabLabel"),
                 resources.PasteText, resources.SetPasteText, !busy, creating ? 6 : 8,
                 text(creating ? "ResourceAdd_VocabPlaceholder" : "ResourceEdit_VocabPlaceholder")),
@@ -580,11 +580,11 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     }
 
     private Element FileStatus(string status) =>
-        controller.Style.Text(Id + "vocabulary.file.status", status, TextRole.Caption1, AppTextTone.Secondary);
+        controller.PageStyle.Text(Id + "vocabulary.file.status", status, TextRole.Caption1, AppTextTone.Secondary);
 
     private Element Terms(LearningResourceWord word)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var children = new List<Element>
         {
             style.Text($"{Id}vocabulary.target.{word.Id}", word.TargetTerm, TextRole.Body1Bold, strong: true),
@@ -608,7 +608,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     private Element StagedRow(LearningResourceWord word, bool busy, AppResourcesBrowser resources,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Id}vocabulary.word.{word.Id}";
         var details = new List<Element> { Terms(word) };
         if (!string.IsNullOrWhiteSpace(word.Tags))
@@ -710,7 +710,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
     private List<Element> QuickRows(LearningResourceViewState state, string query, bool busy,
         AppResourcesBrowser resources, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>();
         if (resources.LastAddedTerm is { } added)
             rows.Add(style.Text("native.resources.edit.quick.added",

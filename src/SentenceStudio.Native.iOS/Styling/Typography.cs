@@ -92,6 +92,11 @@ internal static class Typography
             : metrics;
     }
 
+    /// <summary>The metrics, or for a role under <paramref name="smallest"/> that size at Body1's line height.</summary>
+    internal static TextMetrics AtLeast(double smallest, TextMetrics metrics, double fontScale) =>
+        metrics.Size >= smallest * fontScale ? metrics
+            : metrics with { Size = smallest * fontScale, LineHeight = 1.29 };
+
     /// <summary>
     /// Source SourceUiStyle.Input at TextScale: the Input role at scale 1, times the app text size
     /// and the system text size, each one time.

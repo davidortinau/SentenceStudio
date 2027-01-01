@@ -16,7 +16,8 @@ namespace SentenceStudio.Native.iOS.Views.Library;
 /// and Add to Resource and each sentence's actions are menus, as the source does. A resource
 /// row swipes left for Remove, the mnemonic story is a TextEditor and badges scroll sideways.
 /// </remarks>
-internal sealed class VocabularyWordComponent(AppController controller, bool creating) : Component
+/// <param name="quickAdd">The form Quick add opened over the Library (AppController.NewWord), not the Vocabulary page's.</param>
+internal sealed class VocabularyWordComponent(AppController controller, bool creating, bool quickAdd = false) : Component
 {
     private const string Prefix = "native.vocabulary.edit";
 
@@ -38,7 +39,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     protected override Element Body()
     {
         var text = AppController.Text;
-        var browser = controller.Vocabulary;
+        var browser = quickAdd ? controller.NewWord : controller.Vocabulary;
         if (browser is not { IsFormOpen: true } || browser.IsCreatingWord != creating)
             return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
                 new Toolbar(ScreenId + ".toolbar")
@@ -85,7 +86,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             {
                 Title = text(state.Creating ? "Common_Add" : "Common_Save"),
                 IsEnabled = state.CanSave,
-                Action = () => controller.RunVocabulary(browser.SaveAsync),
+                Action = quickAdd ? controller.SaveNewWord : () => controller.RunVocabulary(browser.SaveAsync),
             });
             toolbar.AddRange(actions.Select((action, index) =>
                 new ToolbarItem($"{ScreenId}.action.{index}")
@@ -93,6 +94,18 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                     Placement = "primaryAction", Children = [action]
                 }));
         }
+        // In columns the form has no Back; Cancel returns to what was open before Quick add.
+        if (quickAdd && controller.IsRegularWidth)
+            toolbar.Add(new ToolbarItem(ScreenId + ".cancel.item")
+            {
+                Placement = "cancellationAction",
+                Children = [new ActionButton(Prefix + ".leave")
+                {
+                    Title = text("Common_Cancel"),
+                    IsEnabled = !state.Saving,
+                    Action = controller.CloseNewWord,
+                }],
+            });
         // Source VocabularyDeleteConfirmation: the system confirmation dialog.
         return SkillsListComponent.Confirmation(DialogId,
             browser.IsDeleteConfirmationPresented && !browser.IsDeletePending
@@ -104,7 +117,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private List<Element> Sections(VocabularyBrowserEdit state, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var sections = new List<Element>();
         var notices = new List<Element>();
         if (state.Loading)
@@ -145,7 +158,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
             notices.Add(new ActionButton(Prefix + ".cancel")
             {
                 Title = text("Common_Cancel"),
-                Action = controller.CloseVocabularyWord,
+                Action = quickAdd ? controller.CloseNewWord : controller.CloseVocabularyWord,
             });
             sections.Add(new Section(Prefix + ".notices") { Children = [.. notices] });
             return sections;
@@ -283,7 +296,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private IEnumerable<Element> TranslationCheck(VocabularyBrowserEdit state,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var result = state.TranslationCheck ?? VocabularyTranslationCheckState.Empty;
         var nameKey = result.Checking
             ? "VocabWordEdit_CheckingTranslation" : "VocabWordEdit_CheckTranslation";
@@ -425,7 +438,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         // Source NativeForm.Editor: a TextEditor four rows high, named by its section.
         var memory = new List<Element>
         {
-            controller.Style.Editor(Prefix + ".mnemonic", text("VocabWordEdit_MnemonicStory"),
+            controller.PageStyle.Editor(Prefix + ".mnemonic", text("VocabWordEdit_MnemonicStory"),
                 draft.MnemonicText ?? string.Empty,
                 value => browser.ChangeDraft(nameof(draft.MnemonicText), value),
                 enabled: !state.Saving, rows: 4),
@@ -460,7 +473,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private Section Examples(VocabularyBrowserEdit state, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var examples = state.Examples ?? VocabularyExamplesState.Empty;
         var locked = state.Saving || state.Deleting || state.HandingOff;
         var rows = new List<Element>
@@ -573,7 +586,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private IEnumerable<Element> Sentence(NativeVocabularyExample sentence, bool busy, bool translationHidden,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.example.{sentence.Id}";
         var lines = new List<Element>
         {
@@ -678,7 +691,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private List<Element> Badges(NativeVocabularyExample? sentence, SpeechRegister register,
         int? difficulty, bool flagged, string id, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var labels = new List<(string Label, string Id, bool Strong)>();
         if (sentence?.IsCore == true)
             labels.Add((text("RefSentences_Core"), id + ".core", true));
@@ -824,7 +837,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
 
     private Section History(NativeVocabularyDetail detail, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var items = new List<Element>();
         if (detail.History.Count == 0)
             items.Add(style.Text(Prefix + ".history.empty", text("VocabWordEdit_HistoryEmpty"),
@@ -859,7 +872,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private Section Resources(NativeVocabularyDetail detail, VocabularyBrowserEdit state,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var selected = state.SelectedResources;
         var fields = new List<Element>
         {
@@ -932,14 +945,14 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
     private void AddResourceNote(List<Element> fields, VocabularyBrowserEdit state, Func<string, string> text)
     {
         if (state.ResourceNote(text) is { } note)
-            fields.Add(controller.Style.Text(Prefix + ".resources.empty", note, TextRole.Body2,
+            fields.Add(controller.PageStyle.Text(Prefix + ".resources.empty", note, TextRole.Body2,
                 AppTextTone.Secondary));
     }
 
     private Section NewWordResources(NativeVocabularyDetail detail, VocabularyBrowserEdit state,
         AppVocabularyBrowser browser, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var selected = state.Draft!.ResourceIds.ToHashSet(StringComparer.Ordinal);
         var fields = new List<Element>
         {

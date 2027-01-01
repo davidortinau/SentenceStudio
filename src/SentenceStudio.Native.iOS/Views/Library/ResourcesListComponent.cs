@@ -63,7 +63,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             BackgroundDark = AppColors.Page.Dark,
             NavigationSubtitle = resources.CountText,
             Padding = LayoutMetrics.PageGutter(SplitLayout.PlacePageWidth(controller.IsRegularWidth,
-                controller.Style.ViewportWidth)),
+                controller.PageStyle.ViewportWidth)),
             Spacing = LayoutMetrics.PageGap,
             ScrollDismissesKeyboard = "interactively",
             SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
@@ -188,7 +188,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
     private IEnumerable<Section> Sections(NativeResourceListState state, AppResourcesBrowser resources,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>();
         if (state.Phase is NativeResourceListPhase.Loading or NativeResourceListPhase.Idle)
         {
@@ -238,7 +238,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
     /// <summary>Source Empty: No resources found, then Add your first resource and Create a starter resource.</summary>
     private Element Empty(NativeResourceListState state, AppResourcesBrowser resources, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         return new Surface(Prefix + ".empty")
         {
             Spacing = LayoutMetrics.LargeCardInset,
@@ -276,7 +276,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
     private Element Row(NativeResourceItem resource, AppResourcesBrowser resources,
         Func<string, string> text, bool list)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{NativeAccess.ResourceRow}.{resource.Id}";
         var title = string.IsNullOrWhiteSpace(resource.Title) ? text("NativeResources_Untitled") : resource.Title;
         var media = string.Join(" · ", new[] { resource.MediaType, resource.Language }
@@ -287,7 +287,8 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
         {
             Children =
             [
-                AppStyle.Glyph(id + ".icon", Icon(resource.MediaType), imageScale: AppStyle.SourceImageScale),
+                .. controller.LibraryRowsStack ? Array.Empty<Element>()
+                    : [AppStyle.Glyph(id + ".icon", Icon(resource.MediaType), imageScale: AppStyle.SourceImageScale)],
                 new Surface(id + ".terms")
                 {
                     Alignment = "leading",
@@ -296,16 +297,20 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
                     Children =
                     [
                         style.Text(id + ".title", title, list ? TextRole.ListTitle : TextRole.Title3, heading: !list,
-                            lineLimit: 1),
-                        style.Text(id + ".media", media, TextRole.Small, AppTextTone.Secondary),
+                            lineLimit: controller.LibraryRowsStack ? 0 : 1),
+                        // The date beside the kind where both fit, else under it, so the title keeps the row.
+                        new AppFitStack(id + ".facts")
+                        {
+                            Spacing = LayoutMetrics.ItemGap,
+                            Children =
+                            [
+                                style.Text(id + ".media", media, TextRole.Small, AppTextTone.Secondary),
+                                style.Text(id + ".date", date, TextRole.Small, AppTextTone.Secondary),
+                            ],
+                        },
                     ],
                 },
                 new Spacer(id + ".spacer"),
-                new Surface(id + ".date.frame")
-                {
-                    FixedWidth = true,
-                    Children = [style.Text(id + ".date", date, TextRole.Small, AppTextTone.Secondary)],
-                },
             ],
         };
         if (!list)

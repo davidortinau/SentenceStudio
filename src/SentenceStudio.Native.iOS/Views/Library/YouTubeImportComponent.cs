@@ -47,7 +47,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
             if (state.Blocked)
                 sections.Add(new Section(Prefix + ".blocked.section")
                 {
-                    Children = [controller.Style.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
+                    Children = [controller.PageStyle.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
                         NativeMessageKind.Error, compact: true)],
                 });
             else
@@ -92,7 +92,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
                 Action = () => controller.OpenYouTubeChannel(null),
             }],
         };
-        return controller.Style.MessageToast(Prefix + ".toast", controller.YouTubeToast, controller.CloseYouTubeToast,
+        return controller.PageStyle.MessageToast(Prefix + ".toast", controller.YouTubeToast, controller.CloseYouTubeToast,
             new Toolbar(Prefix + ".toolbar") { Children = [page, refresh, add] });
     }
 
@@ -125,7 +125,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
     {
         // Source SourceUiMessages.MessageBanners: kind icon, compact text, one xmark dismiss.
         return ActivityParts.Banners(prefix + ".message.banners", prefix + ".message",
-                NativeMessages.Banners(messages), controller.Style, dismiss, prefix + ".message.dismiss",
+                NativeMessages.Banners(messages), controller.PageStyle, dismiss, prefix + ".message.dismiss",
                 text("Common_Close")) is { } banners
             ? new Section(prefix + ".messages") { Children = [banners] }
             : null;
@@ -189,7 +189,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
 
     private Surface ChannelRow(YouTubeImportCoordinator import, YouTubeChannelRow channel, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.channel.{channel.Id}";
         var title = channel.ChannelName ?? channel.ChannelHandle ?? text("YouTubeImport_UnnamedChannel");
         var details = new List<string>();
@@ -271,7 +271,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
     private IEnumerable<Section> SingleVideo(YouTubeImportCoordinator import, YouTubeImportState state,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var fetchRows = new List<Element>
         {
             new TextField(Prefix + ".url")
@@ -473,7 +473,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
     private Surface ImportRow(YouTubeImportCoordinator import, YouTubeImportState state, YouTubeImportRow row,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.import.{row.Id}";
         var title = row.VideoTitle ?? text("YouTubeImport_Untitled");
         var accessible = row.IsFailed && !string.IsNullOrEmpty(row.ErrorMessage) ? $"{title}. {row.ErrorMessage}"
@@ -556,7 +556,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
         ForegroundLight = WarningOutline.Light,
         ForegroundDark = WarningOutline.Dark,
         DisabledOpacity = 0.65,
-        FontSize = 14 * controller.Appearance.Selection.FontScale * typeScale,
+        FontSize = AppStyle.ReadableText * controller.Appearance.Selection.FontScale * typeScale,
     };
 
     // Source RenderStatusBadge: the status's color, icon and text, with a spinner while it runs.
@@ -590,7 +590,7 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
                 ColorDark = ink.Dark,
                 ImageScale = AppStyle.SourceImageScale,
             },
-            controller.Style.Text(id + ".label", label, TextRole.BadgeSmall, color: ink),
+            controller.PageStyle.Text(id + ".label", label, TextRole.BadgeSmall, color: ink),
         };
         if (running)
             children.Add(new Progress(id + ".spinner")
@@ -631,10 +631,10 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
         Children =
         [
             AppStyle.Glyph(id + ".symbol", symbol, AppColors.Secondary, 40),
-            controller.Style.Text(id + ".message", message, TextRole.Body1, AppTextTone.Secondary),
+            controller.PageStyle.Text(id + ".message", message, TextRole.Body1, AppTextTone.Secondary),
         ],
     };
 
     private StyledText Caption(string id, string value) =>
-        controller.Style.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
+        controller.PageStyle.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
 }

@@ -115,10 +115,10 @@ public sealed class NativeWindowPostureTests
 
     [Theory]
     // A half's own width: the cards alone across it, never beside the focus column.
-    [InlineData(395, 1.0, 3)]
+    [InlineData(395, 1.0, 2)]
     [InlineData(791, 1.0, 5)]
     [InlineData(300, 1.0, 2)]
-    [InlineData(395, 2.0, 2)]
+    [InlineData(395, 2.0, 1)]
     public void StudyTiles_AloneInAHalf(double width, double textScale, int columns) =>
         Assert.Equal(columns, NativeAdaptiveLayout.StudyTileColumns(width, textScale, besideFocus: false));
 

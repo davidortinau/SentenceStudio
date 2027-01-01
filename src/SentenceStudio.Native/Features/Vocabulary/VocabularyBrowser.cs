@@ -624,7 +624,8 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         return true;
     }
 
-    internal Task RetryWordAsync() => _creating ? OpenNewWordAsync()
+    internal Task RetryWordAsync() => _creating
+        ? _catalog.OwnerValid && _listErrorKey is null ? OpenNewWordAsync() : ReadThenOpenNewWordAsync(ReloadAsync())
         : (Task)OpenWordAsync(_selectedWordId ?? string.Empty);
 
     /// <summary>
@@ -691,6 +692,41 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
         { TargetLanguage = target };
         _formLoading = false;
         Notify(VocabularyChanges.Form);
+    }
+
+    /// <summary>
+    /// The new-word form on its own, for a browser with no list on screen (the Library's Quick add):
+    /// the same form as <see cref="OpenNewWordAsync"/>. It is open at once and fills in when the
+    /// resources to choose from are read.
+    /// </summary>
+    /// <returns>False when the owner was refused or the form was left before it was ready.</returns>
+    internal async Task<bool> OpenForNewWordAsync(string owner)
+    {
+        if (_disposed || _listOpen || !TrustedOwner(owner))
+            return false;
+        // The list opens first and waits for its read; the form is over it from the start.
+        return await ReadThenOpenNewWordAsync(OpenAsync(owner));
+    }
+
+    private async Task<bool> ReadThenOpenNewWordAsync(Task read)
+    {
+        if (!_listOpen)
+            return false;
+        _creating = _formOpen = _formLoading = true;
+        _editErrorKey = null;
+        Notify(VocabularyChanges.Form);
+        await read;
+        if (!IsCreatingWord)
+            return false;
+        if (_listErrorKey is { } failed)
+        {
+            _formLoading = false;
+            _editErrorKey = failed;
+            Notify(VocabularyChanges.Form);
+            return true;
+        }
+        await OpenNewWordAsync();
+        return IsCreatingWord;
     }
 
     internal void ChangeDraft(string field, string value)

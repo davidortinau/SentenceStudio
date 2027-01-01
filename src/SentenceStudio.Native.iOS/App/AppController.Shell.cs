@@ -50,8 +50,28 @@ internal sealed partial class AppController
             OnSettingsSelected();
         // A Study whose load the trip away broke is reloaded once the learner is looking at it.
         if (SelectedTab == StudyTab)
+        {
             ReloadStudyIfDue();
+            RefreshStudyWordCounts();
+        }
         Publish();
+    }
+
+    // Words added, deleted or marked in the Library: the header's counts follow, without a reload of the plan.
+    private void RefreshStudyWordCounts()
+    {
+        if (_dashboard is not { } dashboard || IsBusy || Dashboard.Phase != NativePhase.Ready)
+            return;
+        ReadAsync().Observe(error => _logger?.LogWarning(error, "Study's word counts could not be read again."));
+
+        async Task ReadAsync()
+        {
+            var state = await dashboard.RefreshVocabularyAsync(_lifetime.Token);
+            if (_disposed || IsBusy || !ReferenceEquals(_dashboard, dashboard) || state.VocabSummary == Dashboard.VocabSummary)
+                return;
+            Dashboard = state;
+            Publish();
+        }
     }
 
     private void StartSyncMonitor(IServiceProvider provider) =>

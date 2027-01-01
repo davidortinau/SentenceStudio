@@ -16,7 +16,7 @@ internal sealed class RecentLookupsComponent(AppController controller) : Compone
 
     protected override Element Body()
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var state = controller.RecentLookups?.State ?? RecentLookupsState.Closed;
         var content = new List<Element>();
         if (state.Notice is { IsError: true } error)

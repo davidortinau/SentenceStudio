@@ -472,7 +472,7 @@ internal sealed partial class AppController
     private void OnSamWordRequested(string owner, string wordId)
     {
         if (IsStudyPairsOpen || _services is null || LibraryOwner() is not { } libraryOwner
-            || libraryOwner != owner || (IsLibraryPageOpen && Vocabulary is null))
+            || libraryOwner != owner || (IsLibraryPageOpen && Vocabulary is null) || NewWord is not null)
         {
             // Another Library page sits over the vocabulary browser, so the editor would not show.
             _sam?.ReportWordOpenBlockedByScreen();

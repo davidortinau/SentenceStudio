@@ -59,6 +59,8 @@ internal sealed partial class AppController
         if (_disposed || counts is null || generation != Volatile.Read(ref _libraryCountGeneration)
             || LibraryOwner() != owner)
             return;
+        if (_libraryCounts == (owner, counts))
+            return;
         _libraryCounts = (owner, counts);
         Publish();
     }
@@ -150,6 +152,8 @@ internal sealed partial class AppController
     {
         Interlocked.Increment(ref _libraryCountGeneration);
         _libraryCounts = null;
+        _newWordToast = null;
+        ReleaseNewWord();
         CloseVocabularyBrowser();
         ReleaseMinimalPairs();
         ReleaseResources();

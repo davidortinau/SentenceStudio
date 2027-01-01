@@ -19,7 +19,7 @@ internal sealed class ActivityLogComponent(AppController controller) : Component
     protected override Element Body()
     {
         var state = controller.ActivityLogState;
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var page = new Scroll(Prefix + ".screen")
         {
             Title = Text("ActivityLog_Title"),

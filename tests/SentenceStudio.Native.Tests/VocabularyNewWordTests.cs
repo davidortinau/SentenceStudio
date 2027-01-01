@@ -58,6 +58,47 @@ public sealed class VocabularyNewWordTests
     }
 
     [Fact]
+    public async Task OpenForNewWord_ShowsTheFormAtOnce_AndSavesForTheOwner_WithNoListOnScreen()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        fixture.Activate(A);
+        using var browser = Create(fixture);
+        Assert.False(await browser.OpenForNewWordAsync(B));
+        Assert.False(browser.IsFormOpen);
+
+        var open = browser.OpenForNewWordAsync(A);
+        // The page a head pushes is there from the tap; it fills in when the resources are read.
+        Assert.True(browser.IsCreatingWord);
+        Assert.True(await open);
+        Assert.False(browser.EditState.Loading);
+        Assert.Contains(browser.EditState.Detail!.AvailableResources, resource => resource.Id == fixture.ResourceId(A));
+
+        browser.ChangeDraft(nameof(NativeVocabularyEditDraft.TargetTerm), "강");
+        browser.ChangeDraft(nameof(NativeVocabularyEditDraft.NativeTerm), "river");
+        await browser.SaveAsync();
+
+        Assert.False(browser.IsFormOpen);
+        Assert.Equal("VocabWordEdit_AddedSuccess", browser.ListState.Feedback);
+        Assert.Single(browser.ListState.Catalog.Words, word => word.TargetTerm == "강");
+    }
+
+    [Fact]
+    public async Task OpenForNewWord_LeftBeforeItWasRead_StaysClosed()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(A);
+        fixture.Activate(A);
+        using var browser = Create(fixture);
+
+        var open = browser.OpenForNewWordAsync(A);
+        browser.CloseWord();
+
+        Assert.False(await open);
+        Assert.False(browser.IsFormOpen);
+    }
+
+    [Fact]
     public async Task Browser_SaysMyWordsWhileNoResourceIsChosen()
     {
         using var fixture = new NativeSliceFixture();

@@ -306,7 +306,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
     private IEnumerable<Element> Results(VocabularyBrowserList state, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         if (state.Loading)
         {
             yield return new Progress(Prefix + ".status") { Title = string.Empty, AccessibilityText = text("Common_Loading") };
@@ -374,7 +374,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
     private Element ListRow(NativeVocabularyEntry word, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.card.{word.Id}";
         var status = text(StatusKey(word));
         // Source Views.SwipeRow: swipe left for Delete, red but not destructive because it asks
@@ -389,12 +389,12 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             {
                 Children =
                 [
-                    AppStyle.Glyph(id + ".icon", word.LexicalUnitType switch
+                    .. controller.LibraryRowsStack ? Array.Empty<Element>() : [AppStyle.Glyph(id + ".icon", word.LexicalUnitType switch
                     {
                         LexicalUnitType.Phrase => "text.quote",
                         LexicalUnitType.Sentence => "text.alignleft",
                         _ => "textformat"
-                    }, imageScale: AppStyle.SourceImageScale),
+                    }, imageScale: AppStyle.SourceImageScale)],
                     new Surface(id + ".terms")
                     {
                         Alignment = "leading",
@@ -403,15 +403,13 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                         FrameAlignment = "leading",
                         Children =
                         [
-                            style.Text(id + ".target", word.TargetTerm, TextRole.ListTitle, lineLimit: 1),
+                            TermLine(style, id, word, status),
                             style.Text(id + ".native", word.NativeTerm, TextRole.Body2,
-                                AppTextTone.Secondary, lineLimit: 1),
+                                AppTextTone.Secondary, lineLimit: controller.LibraryRowsStack ? 0 : 1),
                             style.Text(id + ".details", Details(word, text), TextRole.Small,
-                                AppTextTone.Secondary, lineLimit: 1),
+                                AppTextTone.Secondary, lineLimit: controller.LibraryRowsStack ? 0 : 2),
                         ],
                     },
-                    style.Text(id + ".status", status, TextRole.Small,
-                        word.IsKnown ? AppTextTone.Success : AppTextTone.Secondary),
                 ],
             }],
         };
@@ -426,10 +424,29 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                 () => browser.RequestListDelete(word.Id)));
     }
 
+    // The word with its status at the end of the same line, so the lines under it have the row's width.
+    // In a stacked row the status is under the word.
+    private Element TermLine(AppStyle style, string id, NativeVocabularyEntry word, string status)
+    {
+        var stack = controller.LibraryRowsStack;
+        Element term = style.Text(id + ".target", word.TargetTerm, TextRole.ListTitle, lineLimit: stack ? 0 : 1);
+        Element mark = new Surface(id + ".status.frame")
+        {
+            FixedWidth = !stack,
+            Children = [style.Text(id + ".status", status, TextRole.Small, word.IsKnown ? AppTextTone.Success : AppTextTone.Secondary)],
+        };
+        return stack ? new VStack(id + ".first") { Alignment = HorizontalAlignment.Leading, Children = [term, mark] }
+            : new HStack(id + ".first")
+            {
+                Spacing = LayoutMetrics.ItemGap,
+                Children = [term, new Spacer(id + ".first.spacer"), mark],
+            };
+    }
+
     private Element SelectRow(NativeVocabularyEntry word, bool selected, AppVocabularyBrowser browser,
         Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var id = $"{Prefix}.select.{word.Id}";
         return new Button(id)
         {
@@ -456,13 +473,11 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                         FrameAlignment = "leading",
                         Children =
                         [
-                            style.Text(id + ".target", word.TargetTerm, TextRole.ListTitle, lineLimit: 1),
+                            TermLine(style, id, word, text(StatusKey(word))),
                             style.Text(id + ".native", word.NativeTerm, TextRole.Body2,
-                                AppTextTone.Secondary, lineLimit: 1),
+                                AppTextTone.Secondary, lineLimit: controller.LibraryRowsStack ? 0 : 1),
                         ],
                     },
-                    style.Text(id + ".status", text(StatusKey(word)), TextRole.Small,
-                        word.IsKnown ? AppTextTone.Success : AppTextTone.Secondary),
                 ],
             }],
         };
@@ -649,7 +664,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
                 ImageScale = AppStyle.SourceImageScale,
                 ColorLight = AppColors.Text.Light,
                 ColorDark = AppColors.Text.Dark,
-                Size = 17 * controller.Style.TextScale,
+                Size = 17 * controller.PageStyle.TextScale,
             });
         return new Button(key)
         {

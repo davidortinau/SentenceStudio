@@ -50,7 +50,7 @@ internal static class DashboardChooseOwn
     /// </summary>
     internal static Element SelectorPage(AppController controller, string donePlacement = "primaryAction")
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         if (controller.ChooseOwnSelector is not { } kind || controller.Dashboard.ChooseOwn is not { } selection)
             return style.Text("native.dashboard.chooseown.selector.loading", Text("Common_Loading"),
                 TextRole.Body1);

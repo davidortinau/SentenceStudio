@@ -43,7 +43,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
             if (state.Blocked)
                 sections.Add(new Section(Prefix + ".blocked.section")
                 {
-                    Children = [controller.Style.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
+                    Children = [controller.PageStyle.Alert(Prefix + ".blocked", text("Import_ProfileNotFound"),
                         NativeMessageKind.Error, compact: true)],
                 });
             else
@@ -84,7 +84,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
                 }],
             });
         }
-        return controller.Style.MessageToast(Prefix + ".toast", controller.YouTubeChannelToast,
+        return controller.PageStyle.MessageToast(Prefix + ".toast", controller.YouTubeChannelToast,
             controller.CloseYouTubeChannelToast, new Toolbar(Prefix + ".toolbar") { Children = [.. toolbar] });
     }
 
@@ -162,7 +162,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
             Changed = channel.SetIsActive,
         });
         if (state.Error is { } error)
-            rows.Add(controller.Style.Alert(Prefix + ".error", error.Format(text), NativeMessageKind.Error, compact: true));
+            rows.Add(controller.PageStyle.Alert(Prefix + ".error", error.Format(text), NativeMessageKind.Error, compact: true));
         if (state.IsResolving)
             rows.Add(new Progress(Prefix + ".resolving") { Title = text("ChannelDetail_ResolvingChannel") });
         if (state.IsSaving)
@@ -172,7 +172,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
 
     private Section Discovery(YouTubeChannelCoordinator channel, YouTubeChannelState state, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var rows = new List<Element>
         {
             new ActionButton(Prefix + ".check")
@@ -281,7 +281,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
     private Surface VideoRow(YouTubeChannelCoordinator channel, YouTubeChannelState state, YouTubeDiscoveredVideo video,
         int index, Func<string, string> text)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var appearance = controller.Appearance;
         var id = $"{Prefix}.video.{index}";
         // Source (Features/Import/YouTubeChannelView.cs:252-345): a switch with its label hidden,
@@ -355,5 +355,5 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
     }
 
     private StyledText Caption(string id, string value) =>
-        controller.Style.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
+        controller.PageStyle.Text(id, value, TextRole.Caption1, AppTextTone.Secondary);
 }

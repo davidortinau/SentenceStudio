@@ -108,17 +108,31 @@ public sealed class NativeAdaptiveLayoutTests
         Assert.Equal(stacked, NativeAdaptiveLayout.StudyHeaderStacked(width, textScale));
 
     // Tiles per row, as iOS StudyBoardComponent.Columns: five beside the focus column on a
-    // wide window, fewer on a phone and at large text, never fewer than two.
+    // wide window, four on an opened Duo on its side, fewer on a phone and at large text.
     [Theory]
-    [InlineData(411, 1.0, 3)]
+    [InlineData(411, 1.0, 2)]
     [InlineData(360, 1.0, 2)]
-    [InlineData(411, 2.0, 2)]
+    [InlineData(411, 2.0, 1)]
     [InlineData(1280, 1.0, 5)]
-    [InlineData(800, 1.0, 4)]
-    [InlineData(1280, 2.0, 4)]
-    [InlineData(600, 0.85, 5)]
+    [InlineData(867, 1.0, 4)]
+    [InlineData(756, 1.0, 3)]
+    [InlineData(1280, 2.0, 3)]
+    [InlineData(600, 0.85, 4)]
     public void StudyTilesTakeTheirColumnsFromTheWidthAndTheTextSize(double width, double textScale, int columns) =>
         Assert.Equal(columns, NativeAdaptiveLayout.StudyTileColumns(width, textScale));
+
+    [Theory]
+    [InlineData(358, 1.0, 2, false)]
+    [InlineData(248, 1.0, 2, true)]
+    [InlineData(358, 1.35, 2, true)]
+    [InlineData(358, 1.65, 1, false)]
+    [InlineData(248, 1.35, 1, false)]
+    [InlineData(358, 3.1, 1, true)]
+    public void QuickAdd_TakesItsColumnsFromTheListsWidthAndTheTextSize(double width, double textScale, int columns, bool wraps)
+    {
+        Assert.Equal(columns, NativeAdaptiveLayout.QuickAddColumns(width, textScale));
+        Assert.Equal(wraps, NativeAdaptiveLayout.QuickAddLabelsWrap(width, textScale));
+    }
 
     [Theory]
     // Phones upright, and a small tablet or an unfolded foldable narrower than two columns need.

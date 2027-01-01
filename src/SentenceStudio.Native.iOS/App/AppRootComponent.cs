@@ -26,6 +26,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private readonly VocabularyListComponent _vocabularyList;
     private readonly VocabularyWordComponent _wordAdd;
     private readonly VocabularyWordComponent _wordEdit;
+    private readonly VocabularyWordComponent _wordQuickAdd;
     private readonly VocabularyDuplicatesComponent _duplicates;
     private readonly MinimalPairsListComponent _pairsList;
     private readonly MinimalPairsCreateComponent _pairCreate;
@@ -76,6 +77,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         _vocabularyList = new VocabularyListComponent(controller);
         _wordAdd = new VocabularyWordComponent(controller, creating: true);
         _wordEdit = new VocabularyWordComponent(controller, creating: false);
+        _wordQuickAdd = new VocabularyWordComponent(controller, creating: true, quickAdd: true);
         _duplicates = new VocabularyDuplicatesComponent(controller);
         _pairsList = new MinimalPairsListComponent(controller);
         _pairCreate = new MinimalPairsCreateComponent(controller);
@@ -226,8 +228,11 @@ internal sealed class AppRootComponent : Component, IDisposable
         // A tap on the message reports "tapped" and opens the notifications, as source
         // OpenNoticesFromToast does. It has no top offset: source puts it 8 below the top on a
         // phone and 72 on iPad (under the floating tab bar).
+        // What Quick add's Add Word saved is over the tab shell too: on iPad a page's top can be under the tab bar.
+        var saved = _controller.Style.MessageToast("native.library.toast", _controller.NewWordToast,
+            _controller.CloseNewWordToast, tabs);
         var noticeToast = _controller.Style.MessageToast("native.notices.toast", _controller.NoticeToast,
-            _controller.DismissNoticeToast, tabs, reason =>
+            _controller.DismissNoticeToast, saved, reason =>
             {
                 if (reason == "tapped")
                     _controller.OpenNoticesFromToast();
@@ -584,8 +589,15 @@ internal sealed class AppRootComponent : Component, IDisposable
         if (studyResourceOpen)
             path.Add(WithSamEntry("native.resources.form.sam",
                 new ComponentHost("native.resources.edit.host", _resourceEdit)));
+        // Quick add's new word goes above whatever is open, or starts in the detail column.
+        var levelsUnderNewWord = path.Count;
+        var newWordOpen = _controller.NewWord is not null;
+        if (newWordOpen)
+            path.Add(WithSamEntry("native.library.word.sam",
+                new ComponentHost("native.library.word.host", _wordQuickAdd)));
         var shown = path.Count;
-        var startsInDetail = importOpen || youTubeOpen || studyResourceOpen && placeLevels == 0;
+        var startsInDetail = importOpen || youTubeOpen || studyResourceOpen && placeLevels == 0
+            || newWordOpen && levelsUnderNewWord == 0;
         var detailRoot = SplitLayout.DetailRootIndex(startsInDetail);
         if (shown > 0)
             _libraryPinRestored = false;
@@ -593,7 +605,13 @@ internal sealed class AppRootComponent : Component, IDisposable
         // Close the open pages above the first `count` levels, as Back from the top would.
         void CloseTo(int count)
         {
-            if (studyResourceOpen && count < shown)
+            if (newWordOpen && count < shown)
+            {
+                _controller.CloseNewWord();
+                if (count >= levelsUnderNewWord || _controller.NewWord is not null)
+                    return;
+            }
+            if (studyResourceOpen && count < levelsUnderNewWord)
             {
                 _controller.CloseResourceForm();
                 if (count >= placeLevels)
@@ -773,7 +791,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                 Close(column, SplitLayout.LevelsKeptForCompactColumn(column, shown, startsInDetail)),
             Children =
             [
-                new Form("native.library.list")
+                OnSplitPage(new Form("native.library.list")
                 {
                     TitleDisplayMode = "inline",
                     BackgroundLight = AppColors.Page.Light,
@@ -781,6 +799,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     RowBackgroundLight = AppColors.Card.Light,
                     RowBackgroundDark = AppColors.Card.Dark,
                     Title = text("Nav_Library"),
+                    SectionSpacing = LayoutMetrics.PageGap,
                     Children = [new Section("native.library.rows")
                     {
                         Children =
@@ -799,7 +818,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                                 () => Select(LibraryPlace.Pairs, OpenMinimalPairs)),
                         ],
                     }, QuickAdd()],
-                },
+                }),
                 content,
                 new NavigationStack("native.library.detail.stack")
                 {
@@ -811,6 +830,11 @@ internal sealed class AppRootComponent : Component, IDisposable
             ],
         };
     }
+
+    // The page's colour behind the columns: on iPad a strip over them, behind the tab bar, shows the
+    // split view's own background, which is the system's black or white.
+    private static Element OnSplitPage(Element column) =>
+        column.ContainerBackground(AppColors.Page.ToColor(), ContainerBackgroundPlacement.NavigationSplitView);
 
     private enum LibraryPlace { Resources, Vocabulary, Skills, Pairs }
 
@@ -854,7 +878,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     // Source sidebar selection: true while any Library page is open.
     private bool HasLibraryPage => _controller.ImportContent is not null || _controller.YouTubeImport is not null
         || _controller.ResourceForm is not null || _controller.IsLibraryPairsOpen
-        || _controller.Vocabulary is not null || _controller.Skills is not null;
+        || _controller.Vocabulary is not null || _controller.Skills is not null || _controller.NewWord is not null;
 
     // Source ApplicationScene.Library ColumnPlaceholder: an empty split view column says what to
     // choose, in centered secondary text on the page background.
@@ -865,75 +889,105 @@ internal sealed class AppRootComponent : Component, IDisposable
         FrameAlignment = "center",
         FillLight = AppColors.Page.Light,
         FillDark = AppColors.Page.Dark,
-        Children = [_controller.Style.Text(id + ".text", value, TextRole.Body1, AppTextTone.Secondary)],
+        Children = [_controller.PageStyle.Text(id + ".text", value, TextRole.Body1, AppTextTone.Secondary)],
     };
 
-    // Source ApplicationScene.Library QuickAddGrid: bordered icon-and-label tiles, two columns,
-    // in the source order (ApplicationController.Library.cs:183 LibraryQuickAddItems).
+    // Quick add: its heading, then outlined icon-and-label tiles on the page itself, a new word first.
     private Section QuickAdd()
     {
-        var style = _controller.Style;
-        var appearance = _controller.Appearance;
+        var style = _controller.PageStyle;
+        const string key = "native.library.quickadd";
         (string Id, string Symbol, string Key, Action Open)[] items =
         [
+            ("word", "character.cursor.ibeam", "Library_AddWord", OpenNewWord),
             ("resource", "doc.badge.plus", "Resources_AddResource", _controller.OpenResourceCreate),
             ("skill", "target", "Skills_AddSkillProfile", () => _controller.OpenSkills(create: true)),
             ("minimal-pair", "waveform.badge.plus", NativeMinimalPairsText.CreatePair, () => OpenMinimalPairs(create: true)),
             ("import-content", "square.and.arrow.down", "Nav_ImportContent", _controller.OpenImportContent),
             ("youtube-import", "play.rectangle", "Import_YouTubeImport", _controller.OpenYouTubeImport),
         ];
-        // Source Views.Section(title, grid) is a plain system header (shim SwiftUINode.swift
-        // "section"): primary text. The Next header is secondary unless a color is set.
-        return new Section("native.library.quickadd.section")
+        // The list beside an open place is at least the sidebar's least width, inside its margins.
+        var width = (_controller.IsRegularWidth ? SplitLayout.SidebarMinWidth : style.ViewportWidth) - 2 * LayoutMetrics.CardInset;
+        var scale = style.TextScale;
+        var lines = NativeAdaptiveLayout.QuickAddLabelsWrap(width, scale) ? 2 : 1;
+        return new Section(key + ".section")
         {
-            HeaderColorLight = AppColors.Text.Light,
-            HeaderColorDark = AppColors.Text.Dark,
-            Title = AppController.Text("Library_QuickAdd"),
-            Children = [new VGrid("native.library.quickadd")
+            RowSeparator = "hidden",
+            RowInsetTop = 0,
+            RowInsetLeading = 0,
+            RowInsetBottom = 0,
+            RowInsetTrailing = 0,
+            Children = [new Surface(key + ".page")
             {
-                Columns = 2,
-                Spacing = LayoutMetrics.ItemGap,
-                RowSpacing = LayoutMetrics.ItemGap,
-                Children = [.. items.Select(item =>
-                {
-                    var id = "native.library.quickadd." + item.Id;
-                    var title = AppController.Text(item.Key);
-                    return (Element)new ActionButton(id)
+                Spacing = LayoutMetrics.PageGap,
+                FlexibleWidth = true,
+                RowBackgroundHidden = true,
+                // The list rounds the corners of a section, also of one with no card: kept clear of them.
+                PaddingTop = 18,
+                PaddingBottom = 26,
+                Children =
+                [
+                    ((Element)style.Text(key + ".title", AppController.Text("Library_QuickAdd"), TextRole.Body1Bold))
+                        .AccessibilityAddTraits(AccessibilityTraits.IsHeader),
+                    new VGrid(key)
                     {
-                        Style = "plain",
-                        AccessibilityText = title,
-                        IsEnabled = !_controller.IsBusy,
-                        Action = item.Open,
-                        Children = [new Surface(id + ".tile")
-                        {
-                            // Source ApplicationScene.Library.cs:169-176 centers each child.
-                            Alignment = "center",
-                            Spacing = 6,
-                            FlexibleWidth = true,
-                            FrameAlignment = "center",
-                            MinHeight = 84,
-                            PaddingTop = 10,
-                            PaddingBottom = 10,
-                            PaddingLeading = 10,
-                            PaddingTrailing = 10,
-                            CornerRadius = appearance.BootstrapRadius,
-                            BorderLight = AppColors.Border.Light,
-                            BorderDark = AppColors.Border.Dark,
-                            BorderWidth = 1,
-                            // Source BorderedCard fills with ListRowSurface, which is BodyBackground.
-                            FillLight = AppColors.Page.Light,
-                            FillDark = AppColors.Page.Dark,
-                            Children =
-                            [
-                                AppStyle.Glyph(id + ".icon", item.Symbol, size: 22),
-                                style.Text(id + ".title", title, TextRole.Caption1),
-                            ],
-                        }],
-                    };
-                })],
+                        Columns = NativeAdaptiveLayout.QuickAddColumns(width, scale),
+                        Spacing = LayoutMetrics.ItemGap,
+                        RowSpacing = LayoutMetrics.ItemGap,
+                        Children = [.. items.Select(item => QuickAddTile(style, $"{key}.{item.Id}", item.Symbol,
+                            AppController.Text(item.Key), item.Open, lines))],
+                    },
+                ],
             }],
         };
     }
+
+    // Beside an open place the list is a drawer over the page. The new word's form is on that page, so
+    // the drawer goes back. The element first holds the value SwiftUI reports; an unchanged one is not sent.
+    private void OpenNewWord()
+    {
+        var overPlace = _controller.IsRegularWidth && HasLibraryPage;
+        _controller.OpenNewWord();
+        if (!overPlace || _controller.NewWord is null)
+            return;
+        _libraryReportedVisibility = SplitLayout.All;
+        Render("library-split");
+        CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            _libraryReportedVisibility = null;
+            Render("library-split");
+        });
+    }
+
+    private ActionButton QuickAddTile(AppStyle style, string id, string symbol, string title, Action open, int lines) => new(id)
+    {
+        Style = "plain",
+        AccessibilityText = title,
+        IsEnabled = !_controller.IsBusy,
+        Action = open,
+        Children = [((Element)new Surface(id + ".tile")
+        {
+            Alignment = "center",
+            Spacing = 6,
+            FlexibleWidth = true,
+            FrameAlignment = "center",
+            // The icon, and the lines a label may take, so that the tiles of a row are as tall.
+            MinHeight = Math.Ceiling(58 + 22 * lines * Math.Max(1, style.TextScale)),
+            PaddingTop = 10,
+            PaddingBottom = 10,
+            PaddingLeading = 8,
+            PaddingTrailing = 8,
+            CornerRadius = 12,
+            BorderLight = AppColors.Border.Light,
+            BorderDark = AppColors.Border.Dark,
+            BorderWidth = 1,
+            Children =
+            [
+                ((Element)AppStyle.Glyph(id + ".icon", symbol, AppColors.Text, size: 22)).Frame(minHeight: 28),
+                ((Element)style.Text(id + ".title", title, TextRole.Body1)).MultilineTextAlignment(TextAlignment.Center),
+            ],
+        }).ContentShape(Shape.Rectangle)],
+    };
 
     private void OpenMinimalPairs() => OpenMinimalPairs(create: false);
 
@@ -946,9 +1000,9 @@ internal sealed class AppRootComponent : Component, IDisposable
     private Element LibraryRow(string id, string symbol, string titleKey, int? count, bool selected,
         Action open) =>
         NavRow(id, symbol, AppController.Text(titleKey), open,
-            count?.ToString(System.Globalization.CultureInfo.CurrentCulture), selected: selected,
+            count?.ToString("N0", CultureInfo.CurrentCulture), selected: selected,
             // Source ApplicationScene.Library.cs:221-223: a fixed 20-point symbol.
-            symbolSize: 20);
+            symbolSize: 20, symbolColor: selected ? AppColors.PrimaryText : AppColors.Text);
 
     // Source SourceUiStyle.NavigationRowLabel: a primary-tinted leading glyph, body title, optional
     // secondary count and a secondary chevron. Source LibrarySidebarRow: the open place's row has
@@ -956,12 +1010,14 @@ internal sealed class AppRootComponent : Component, IDisposable
     // ApplicationScene.Library.cs:238-240 and SettingsView.cs:150-161: 12-point gaps and a
     // flexible title, so a narrow sidebar truncates the title ("Vocabu…").
     private ActionButton NavRow(string id, string symbol, string title, Action open, string? count = null,
-        bool enabled = true, bool selected = false, double symbolSize = 0)
+        bool enabled = true, bool selected = false, double symbolSize = 0, ColorPair? symbolColor = null)
     {
         var style = _controller.Style;
+        // A count beside the title would cut its words in very large text: it goes under it.
+        var stack = count is not null && _controller.LibraryRowsStack;
         var children = new List<Element>
         {
-            AppStyle.Glyph(id + ".icon", symbol, size: symbolSize),
+            AppStyle.Glyph(id + ".icon", symbol, symbolColor, symbolSize),
             new Surface(id + ".titlebox")
             {
                 Alignment = "leading",
@@ -969,10 +1025,11 @@ internal sealed class AppRootComponent : Component, IDisposable
                 FrameAlignment = "leading",
                 LayoutPriority = 1,
                 Children = [style.Text(id + ".title", title, TextRole.Body1,
-                    selected ? AppTextTone.Primary : AppTextTone.Body, strong: selected, lineLimit: 1)],
+                    selected ? AppTextTone.Primary : AppTextTone.Body, strong: selected, lineLimit: stack ? 0 : 1),
+                    .. stack ? [style.Text(id + ".count", count!, TextRole.Body1, AppTextTone.Secondary)] : Array.Empty<Element>()],
             },
         };
-        if (!string.IsNullOrEmpty(count))
+        if (!stack && !string.IsNullOrEmpty(count))
             // Source: in a narrow sidebar the title truncates ("Vocabu...") and the count stays whole.
             children.Add(new Surface(id + ".countbox")
             {
@@ -1057,7 +1114,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             Children =
             [
                 // Source SettingsView.cs:58-59: the sidebar form inside the native.settings.sidebar page.
-                AppFormPage.Screen(new Form("native.settings.sidebar.form")
+                OnSplitPage(AppFormPage.Screen(new Form("native.settings.sidebar.form")
                 {
                     TitleDisplayMode = "inline",
                     BackgroundLight = AppColors.Page.Light,
@@ -1092,7 +1149,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                             Children = [NavRow("native.settings.row.about", "info.circle", text("Settings_AboutSection"), _controller.OpenAbout, symbolSize: 20, selected: SettingsSelected(NativeSettingsPage.About))],
                         },
                     ],
-                }, "native.settings.sidebar"),
+                }, "native.settings.sidebar")),
                 detail,
             ],
         };
@@ -1318,6 +1375,8 @@ internal sealed class AppRootComponent : Component, IDisposable
                 if (vocabulary.IsFormOpen)
                     (vocabulary.IsCreatingWord ? _wordAdd : _wordEdit).Render("vocabulary-word");
             }
+            if (_controller.NewWord is not null)
+                _wordQuickAdd.Render("new-word");
             if (_controller.Resources is { } resources)
             {
                 _resourcesList.Render("resources");

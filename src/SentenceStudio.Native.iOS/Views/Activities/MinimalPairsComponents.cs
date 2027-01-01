@@ -86,7 +86,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
             {
                 Children =
                 [
-                    controller.Style.Text(NativeMinimalPairsAccess.Error,
+                    controller.PageStyle.Text(NativeMinimalPairsAccess.Error,
                         Text(state.ErrorKey ?? NativeMinimalPairsText.Unavailable),
                         TextRole.Body1, AppTextTone.Danger),
                     new ActionButton(NativeMinimalPairsAccess.GoBack)
@@ -117,9 +117,9 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
                         FlexibleWidth = true,
                         Children =
                         [
-                            controller.Style.Text(Prefix + ".empty.text", Text(NativeMinimalPairsText.NoPairs),
+                            controller.PageStyle.Text(Prefix + ".empty.text", Text(NativeMinimalPairsText.NoPairs),
                                 TextRole.Body1, AppTextTone.Secondary),
-                            controller.Style.Button(NativeMinimalPairsAccess.CreateFirstPair,
+                            controller.PageStyle.Button(NativeMinimalPairsAccess.CreateFirstPair,
                                 Text(NativeMinimalPairsText.CreateFirstPair), OpenCreate),
                         ],
                     },
@@ -138,7 +138,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
             if (list.IsDeleting)
                 rows.Add(MinimalPairsParts.Spinner(NativeMinimalPairsAccess.Deleting, Text(NativeMinimalPairsText.Delete)));
             if (shown.Count == 0)
-                rows.Add(controller.Style.Text(NativeMinimalPairsAccess.NoResults, Text(NativeMinimalPairsText.NoResults),
+                rows.Add(controller.PageStyle.Text(NativeMinimalPairsAccess.NoResults, Text(NativeMinimalPairsText.NoResults),
                     TextRole.Body1, AppTextTone.Secondary));
             foreach (var pair in shown)
                 rows.Add(PairRow(pair, list));
@@ -312,7 +312,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
             Children =
             [
                 start,
-                controller.Style.Text(NativeMinimalPairsAccess.StartSession + ".note", note,
+                controller.PageStyle.Text(NativeMinimalPairsAccess.StartSession + ".note", note,
                     TextRole.Small, AppTextTone.Secondary),
             ],
         }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
@@ -325,7 +325,7 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
     /// </summary>
     private Element PairRow(NativeMinimalPairItem pair, NativeMinimalPairsListState list)
     {
-        var style = controller.Style;
+        var style = controller.PageStyle;
         var appearance = controller.Appearance;
         var id = pair.AccessibilityId;
         var vs = Text(NativeMinimalPairsText.Vs);
@@ -424,7 +424,7 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
             if (create.ErrorKey is { } error)
                 sections.Add(new Section(NativeMinimalPairsAccess.CreateError + ".section")
                 {
-                    Children = [controller.Style.Text(NativeMinimalPairsAccess.CreateError, Text(error),
+                    Children = [controller.PageStyle.Text(NativeMinimalPairsAccess.CreateError, Text(error),
                         TextRole.Body1, AppTextTone.Danger)]
                 });
             sections.AddRange(WordSections('A', create));
@@ -503,7 +503,7 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
                         ColorDark = AppColors.PrimaryText.Dark,
                         ImageScale = AppStyle.SourceImageScale,
                     },
-                    controller.Style.Text(id, chosen.Target, TextRole.Body1, AppTextTone.Primary,
+                    controller.PageStyle.Text(id, chosen.Target, TextRole.Body1, AppTextTone.Primary,
                         speechLanguage: MinimalPairsParts.SpeechLanguage),
                 ],
             });
@@ -539,7 +539,7 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
                 {
                     FlexibleWidth = true,
                     FrameAlignment = "leading",
-                    Children = [controller.Style.Text(id + ".text", $"{word.Target} — {word.Native}",
+                    Children = [controller.PageStyle.Text(id + ".text", $"{word.Target} — {word.Native}",
                         TextRole.Body1, lineLimit: 1)],
                 },
                 // Source WithHidden: the checkmark keeps its place when the word is not chosen.
@@ -563,7 +563,7 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
             };
         }
         if (filtered.Length > NativeMinimalPairsCreateState.MaxRows)
-            yield return controller.Style.Text(NativeMinimalPairsAccess.RefineSearch + "." + char.ToLowerInvariant(slot),
+            yield return controller.PageStyle.Text(NativeMinimalPairsAccess.RefineSearch + "." + char.ToLowerInvariant(slot),
                 MinimalPairsParts.Format(NativeMinimalPairsText.RefineSearch, NativeMinimalPairsCreateState.MaxRows,
                     filtered.Length), TextRole.Small, AppTextTone.Secondary);
     }

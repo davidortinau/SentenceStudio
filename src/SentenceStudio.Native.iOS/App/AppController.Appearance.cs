@@ -10,6 +10,7 @@ namespace SentenceStudio.Native.iOS.App;
 internal sealed partial class AppController
 {
     private AppStyle? _style;
+    private (AppStyle Of, AppStyle Page)? _pageStyle;
     private double _viewportWidth = 390;
     private double _viewportHeight;
     private int _dynamicType = 3;
@@ -20,6 +21,14 @@ internal sealed partial class AppController
     internal NativeSettingsPage? SettingsPage { get; private set; }
 
     internal AppStyle Style => _style ??= new(Appearance, _viewportWidth, _dynamicType, _viewportHeight);
+
+    /// <summary>The style of Study's and the Library's pages (<see cref="AppStyle.Readable"/>).</summary>
+    internal AppStyle PageStyle => _pageStyle is { } made && ReferenceEquals(made.Of, Style) ? made.Page
+        : (_pageStyle = (Style, Style.Readable())).Value.Page;
+
+    /// <summary>Whether the Library's rows stack; beside another column a page is at least that column's least width.</summary>
+    internal bool LibraryRowsStack => NativeAdaptiveLayout.RowsStack(
+        IsRegularWidth ? SplitLayout.ContentMinWidth : Style.ViewportWidth, Style.TextScale);
 
     internal void OpenAppearance() => OpenSettingsPage(NativeSettingsPage.Appearance);
 

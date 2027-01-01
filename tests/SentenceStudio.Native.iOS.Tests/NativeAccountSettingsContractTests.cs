@@ -56,7 +56,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("AppFormPage.Screen(new Form(AppFormPage.FormId)", Source("Views/Settings/SamSettingsComponent.cs"));
         var app = Source("App/AppRootComponent.cs");
         Assert.Contains("AppFormPage.Screen(new Form(\"native.settings.sidebar.form\")", app);
-        Assert.Contains("}, \"native.settings.sidebar\"),", app);
+        Assert.Contains("}, \"native.settings.sidebar\")),", app);
         var signIn = Source("Views/Account/SignInComponent.cs");
         Assert.Contains("Children = sections.ToArray() }, \"native.app.root\", iosScreen: true));", signIn);
         Assert.Contains("MessageToast(\"native.auth.toast\", controller.AccountToast,", signIn);

@@ -14,7 +14,7 @@ internal enum AppTextTone { Body, Secondary, Tertiary, Primary, OnPrimary, Succe
 /// ThemeAppearance and Typography tables (docs/swiftui-next/visual-system.md).
 /// </summary>
 internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth, int dynamicType,
-    double viewportHeight = 0)
+    double viewportHeight = 0, double smallestText = 0)
 {
     // SwiftUI DynamicTypeSize names in order; the index matches LayoutMetrics.DynamicTypeScale.
     private static readonly string[] DynamicTypeNames =
@@ -31,6 +31,21 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     internal AppearanceSelection Selection => appearance.Selection;
     internal double ViewportWidth => viewportWidth;
     internal double ViewportHeight => viewportHeight;
+
+    /// <summary>The smallest body text on a page that is read, before the system's and the app's text size.</summary>
+    internal const double ReadableText = 17;
+
+    /// <summary>
+    /// The same style with no text smaller than <see cref="ReadableText"/>, for Study and the Library:
+    /// a smaller role is drawn at that size and keeps its weight and tone.
+    /// </summary>
+    internal AppStyle Readable() => new(appearance, viewportWidth, dynamicType, viewportHeight, ReadableText);
+
+    /// <summary>This style for a page or half page of another width.</summary>
+    internal AppStyle AtWidth(double width) => new(appearance, width, dynamicType, viewportHeight, smallestText);
+
+    private TextMetrics Metrics(TextRole role, double fontScale) => Typography.AtLeast(smallestText,
+        Typography.For(role, viewportWidth, fontScale, appearance.Selection.ThemeId), fontScale);
 
     /// <summary>A phone whose window is wider than it is tall: held on its side.</summary>
     internal bool IsPhoneOnItsSide =>
@@ -84,8 +99,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         ColorPair? color = null, string speechLanguage = "", bool strikethrough = false,
         int lineLimit = 0, string accessibilityText = "", bool underline = false, int? weight = null)
     {
-        var metrics = Typography.For(role, viewportWidth,
-            appearance.Selection.FontScale, appearance.Selection.ThemeId);
+        var metrics = Metrics(role, appearance.Selection.FontScale);
         heading = appearance.TakesHeadingFace(role, heading);
         // Source WithTypography draws the role at the system text size as well.
         var size = metrics.Size * LayoutMetrics.DynamicTypeScale(dynamicType);
@@ -365,8 +379,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         string announcement = "", double announcementRequest = 0)
     {
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
-        var metrics = Typography.For(textRole, viewportWidth, 1,
-            appearance.Selection.ThemeId);
+        var metrics = Metrics(textRole, 1);
         var theme = appearance.Selection.ThemeId;
         ColorPair? fill = role switch
         {
