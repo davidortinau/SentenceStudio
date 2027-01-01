@@ -1,4 +1,4 @@
-@* The Study page's header: the language switch with a one-line progress summary, and today's
+@* The Study page's header: the language switch with how many words were met and are known, and today's
    summary in a pill (known today and moved up after any study, else what the plan holds, and the
    streak). The pill sits beside the language where the page is wide and under it where narrow. *@
 @inject BlazorLocalizationService Localize
@@ -9,12 +9,19 @@
             <StudyLanguageSwitch Menu="Menu" Busy="Busy" Error="@Error" Chosen="Chosen" Margin="mb-0" />
             @if (Summary is { } vocab)
             {
-                var total = vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known;
-                <p class="small text-secondary-ss mb-0 mt-1" data-testid="study-summary">
-                    @string.Format(Localize.Culture, Localize["Study_KnownSummary"],
-                        vocab.Known.ToString("N0", Localize.Culture), total.ToString("N0", Localize.Culture),
-                        Math.Round(vocab.SuccessRate7d * 100).ToString("F0", Localize.Culture))
-                </p>
+                var said = StudySummaryText.From(vocab, key => Localize[key], Localize.Culture);
+                @* Read out as one sentence; the ring and the dot are only for the eye. *@
+                <div class="study-summary" data-testid="study-summary">
+                    <span class="visually-hidden">@said.Spoken</span>
+                    <div aria-hidden="true">
+                        <span data-testid="study-summary-met"><span class="ss-source-mark"></span>@said.Met</span>
+                        <span data-testid="study-summary-known"><span class="ss-source-mark ss-source-mark-known"></span>@said.Known</span>
+                    </div>
+                    @if (said.Accuracy is { } accuracy)
+                    {
+                        <div class="text-secondary-ss" aria-hidden="true" data-testid="study-summary-accuracy">@accuracy</div>
+                    }
+                </div>
             }
         </div>
         @if (HasPill)

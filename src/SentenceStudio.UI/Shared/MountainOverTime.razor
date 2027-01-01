@@ -1,0 +1,126 @@
+@inject IJSRuntime JS
+@inject BlazorLocalizationService Localize
+@inject ILogger<MountainOverTime> Logger
+@implements IAsyncDisposable
+@* The mountain as it grew. This is its frame: wwwroot/js/mountain-time.js plays it, and writes every number and
+   caption in it, from what was sent once (MountainFilm). So it is rendered once, and made anew for other words. *@
+@{
+    var text = new MountainText(key => Localize[key], Localize.Culture);
+}
+<div @ref="root" class="mountain-time" data-testid="mountain-time">
+    <div class="mountain-room">
+        <p class="mountain-count" aria-hidden="true">
+            <span class="mountain-number" data-part="met"></span>
+            <span class="fw-semibold" data-part="met-name" data-one="@Localize["Mountain_WordMet"]" data-many="@Localize["Mountain_WordsMet"]"></span>
+            <span class="mountain-dated">
+                <span class="text-secondary-ss" data-part="known" data-text="@Localize["Study_Known"]"></span>
+                <span class="mountain-month" data-part="month" data-testid="mountain-month"></span>
+            </span>
+        </p>
+        <div class="mountain-stage mountain-stage-played" data-part="stage" role="img" aria-label="@text.OverTime"><canvas aria-hidden="true"></canvas></div>
+    </div>
+    <div class="mountain-under mountain-player">
+        <button type="button" class="mountain-play" id="mountain-play" data-part="play" data-play="@text.Play" data-pause="@text.Pause" aria-label="@text.Play" title="@text.Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+        <div class="mountain-caption" data-testid="mountain-caption">
+            <strong data-part="title"></strong>
+            <span class="text-secondary-ss" data-part="detail"></span>
+        </div>
+        <div class="mountain-player-buttons">
+            <button type="button" class="btn btn-icon" id="mountain-moment-previous" data-part="previous" aria-label="@text.PreviousMoment" title="@text.PreviousMoment"><i class="bi bi-skip-start" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-icon" id="mountain-moment-next" data-part="next" aria-label="@text.NextMoment" title="@text.NextMoment"><i class="bi bi-skip-end" aria-hidden="true"></i></button>
+            <button type="button" class="mountain-speed" id="mountain-speed" data-part="speed" data-text="@Localize["Mountain_Speed"]" aria-label="@string.Format(Localize.Culture, Localize["Mountain_Speed"], 1)">1×</button>
+        </div>
+        <div class="mountain-graph" id="mountain-slider" data-part="slider" role="slider" tabindex="0" aria-label="@text.OverTime" aria-valuemin="1" aria-describedby="mountain-time-keys">
+            <div class="mountain-graph-names" aria-hidden="true">
+                <span><span class="mountain-graph-line"></span>@Localize["Mountain_Met"]</span>
+                <span><span class="mountain-graph-area"></span>@Localize["Mountain_StateKnown"]</span>
+            </div>
+            <div data-part="graph" aria-hidden="true"></div>
+            <div class="mountain-graph-dates text-secondary-ss" data-part="dates" data-today="@Localize["Mountain_Today"]" aria-hidden="true"></div>
+        </div>
+        <p class="visually-hidden" id="mountain-time-keys">@Localize["Mountain_TimeKeys"]</p>
+        <div class="visually-hidden" role="status" data-part="said"></div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MountainTimeline Timeline { get; set; } = default!;
+
+    /// <summary>It is drawn, and can take the place of the view before it.</summary>
+    [Parameter] public EventCallback OnDrawn { get; set; }
+
+    private ElementReference root;
+    private IJSObjectReference? module, player;
+    private DotNetObjectReference<MountainOverTime>? self;
+    private MountainFilm? film;
+    private bool disposed;
+    private readonly SemaphoreSlim sending = new(1, 1);
+
+    protected override bool ShouldRender() => false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        self = DotNetObjectReference.Create(this);
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/mountain-time.js");
+            player = await module.InvokeAsync<IJSObjectReference>("create", root, self, Localize.Culture.Name);
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            if (!disposed)
+                Logger.LogWarning(ex, "The mountain over time could not be shown.");
+        }
+    }
+
+    [JSInvokable]
+    public Task Resized(double width, double height) => InvokeAsync(async () =>
+    {
+        await sending.WaitAsync();
+        try
+        {
+            if (disposed || player is null)
+                return;
+            var isFirst = film is null;
+            var text = new MountainText(key => Localize[key], Localize.Culture);
+            film ??= await Task.Run(() => MountainFilm.From(Timeline, text));
+            if (isFirst)
+                await player.InvokeVoidAsync("load", film);
+            var (places, spacing, dark, light) = film.In(width, height, MountainPicture.UsualSpacing);
+            await player.InvokeVoidAsync("places", places, spacing, width, height, dark, light);
+            if (isFirst)
+                await OnDrawn.InvokeAsync();
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            if (!disposed)
+                Logger.LogWarning(ex, "The mountain over time could not be shown.");
+        }
+        finally
+        {
+            sending.Release();
+        }
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        try
+        {
+            if (player is not null)
+            {
+                await player.InvokeVoidAsync("dispose");
+                await player.DisposeAsync();
+            }
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (Exception ex) when (JsInteropFailure.IsExpected(ex))
+        {
+            // The page went with it.
+        }
+        self?.Dispose();
+    }
+}

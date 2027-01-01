@@ -22,6 +22,8 @@ public static class BlazorUIServiceExtensions
         services.AddScoped<NavigationMemoryService>();
         // One learner's visit to an activity; scoped, so it outlives the pages it goes between.
         services.AddScoped<StudyTimeVisit>();
+        // One learner's mountain, kept between the Library, a quiz and a word.
+        services.AddScoped<MountainBoard>();
         // One shared coach workspace per circuit. Scoped (not singleton) so two learners on the
         // server never share a coach session, and so the wide overlay and the /coach route are
         // compositions over the same instance.

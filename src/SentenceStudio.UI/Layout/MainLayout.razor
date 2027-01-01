@@ -3,6 +3,7 @@
 @inject ThemeService ThemeService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
+@inject NavigationMemoryService NavMemory
 @inject SentenceStudio.Abstractions.IPreferencesService Preferences
 @inject SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo
 @inject SentenceStudio.Services.ReleaseNotesService ReleaseNotesService
@@ -46,7 +47,7 @@
         <SharedIngestIndicator />
         <DeviceSyncNotice />
         @* Main content — PageHeader renders as sticky mobile navbar inside here *@
-        <main class="flex-grow-1 overflow-auto p-3 main-content">
+        <main class="flex-grow-1 overflow-auto p-3 main-content @(NavMemory.GetCurrentSection() == "library" || IsStudy ? "readable-page" : "")">
             @Body
         </main>
     </div>
@@ -62,7 +63,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
             </div>
             <div class="offcanvas-body p-0">
-                <NavMenu />
+                <NavMenu IdPrefix="menu" SamFocusReturnsTo="@MenuButtonId" />
             </div>
         </div>
     }
@@ -123,6 +124,12 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthStateTask { get; set; }
 
+    /// <summary>The button in a page's header that opens the menu on a narrow window.</summary>
+    internal const string MenuButtonId = "menu-open";
+
+    // Study and the Library have no text under 17 pixels (app.css, .readable-page); the activities keep their sizes.
+    private bool IsStudy => NavigationManager.ToAbsoluteUri(NavigationManager.Uri).AbsolutePath == "/";
+
     private IJSObjectReference? jsModule;
     private DotNetObjectReference<SentenceStudio.WebUI.Services.WebViewErrorReceiver>? webViewErrorReceiver;
     private bool sidebarCollapsed;
@@ -175,7 +182,7 @@
         }
 
         var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
-        var isOnboardingPath = uri.AbsolutePath.StartsWith("/onboarding", StringComparison.OrdinalIgnoreCase);
+        var isOnboardingPath = PostLoginRouteApplication.IsStart(uri.AbsolutePath);
         isOnboarding = isOnboardingPath;
         sidebarCollapsed = Preferences.Get("SidebarCollapsed", false);
 
@@ -327,10 +334,10 @@
             var currentVersion = typeof(MainLayout).Assembly.GetName().Version?.ToString(2) ?? "1.0";
             var lastSeenVersion = Preferences.Get("last_seen_version", "");
 
-            if (lastSeenVersion != currentVersion)
+            if (lastSeenVersion != currentVersion && !isOnboarding)
             {
                 var releaseNote = await ReleaseNotesService.GetNotesForVersionAsync(currentVersion);
-                if (releaseNote != null)
+                if (releaseNote != null && !isOnboarding)
                 {
                     whatsNewVersion = releaseNote.Version;
                     whatsNewContent = ConvertMarkdownToHtml(releaseNote.MarkdownContent);
@@ -436,7 +443,9 @@
         var newUri = NavigationManager.ToAbsoluteUri(e.Location);
         var path = newUri.AbsolutePath;
 
-        isOnboarding = path.StartsWith("/onboarding", StringComparison.OrdinalIgnoreCase);
+        isOnboarding = PostLoginRouteApplication.IsStart(path);
+        // Nobody reads news over the start; whoever is new by then has none to read.
+        showWhatsNew &= !isOnboarding;
 
         try
         {

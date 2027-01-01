@@ -55,6 +55,10 @@ public sealed class AdminComponentTests
         services.AddScoped<IJSRuntime>(_ => new ModuleAwareJSRuntime());
         services.AddScoped<BlazorLocalizationService>();
 
+        services.AddSingleton<SentenceStudio.Services.Api.ICoachApiClient>(new SentenceStudio.UI.Tests.Coach.FakeCoachApiClient());
+        services.AddScoped<CoachFeatureFlags>();
+        services.AddScoped<CoachPersona>();
+
         // What the shared page header injects, for a test that renders a whole admin page.
         services.AddScoped<SentenceStudio.WebUI.Shared.Sam.SamEntryState>();
         if (webAppAdminLink)

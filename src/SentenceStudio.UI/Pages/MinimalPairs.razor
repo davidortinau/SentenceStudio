@@ -115,6 +115,9 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.IMinimalPairStore PairRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
@@ -201,7 +204,7 @@ else
             : string.Join(",", pairs.Select(p => Uri.EscapeDataString(p.Id)));
         var trialCount = selectedMode == "Focus" ? 10 : 20;
 
-        NavManager.NavigateTo($"/minimal-pairs/session/0?pairIds={pairIds}&mode={selectedMode}&trials={trialCount}");
+        NavManager.NavigateTo(ReturnTo.Via($"/minimal-pairs/session/0?pairIds={pairIds}&mode={selectedMode}&trials={trialCount}", ThisList));
     }
 
     private void RequestDelete(MinimalPair pair)
@@ -251,9 +254,12 @@ else
         }
     }
 
-    private void CreatePair() => NavManager.NavigateTo("/minimal-pairs/create");
+    // A session and a new pair come back to this list, and it still knows where it was opened from.
+    private string? ThisList => ReturnToUrl is null ? null : ReturnTo.Via("/minimal-pairs", ReturnToUrl);
 
-    private void GoBack() => NavManager.NavigateTo("/");
+    private void CreatePair() => NavManager.NavigateTo(ReturnTo.Via("/minimal-pairs/create", ThisList));
+
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/"));
 
     public void Dispose()
     {

@@ -1,13 +1,13 @@
 using SentenceStudio.Shared.Models;
 
-namespace SentenceStudio.WebUI.Services;
+namespace SentenceStudio.Services;
 
 /// <summary>
-/// The dashboard's Quick Start words. Only languages with a vetted set have one (Korean today);
+/// The reviewed starter words, for the start without tapped words and for Study's Quick Start on the web. Only languages with a vetted set have one (Korean today);
 /// every other language gets null, so no learner is handed words in a language other than the one
 /// their resource is tagged with.
 /// </summary>
-public static class DashboardStarterPack
+public static class StarterPack
 {
     public static List<VocabularyWord>? ForLanguage(string? targetLanguage) =>
         string.Equals(targetLanguage?.Trim(), "Korean", StringComparison.OrdinalIgnoreCase)

@@ -500,7 +500,7 @@ internal static class DeviceLibraryWrites
     /// </summary>
     internal static async Task<ResourceCreationStatus> InsertResourceAsync(SqliteConnection connection,
         SqliteTransaction transaction, string owner, LearningResource resource, IReadOnlyList<VocabularyWord> words,
-        IReadOnlyList<string>? linkWordIds, CancellationToken cancellationToken)
+        IReadOnlyList<string>? linkWordIds, CancellationToken cancellationToken, bool besideAnotherStarter = false)
     {
         if (words.Any(word => string.IsNullOrWhiteSpace(word.Id) || string.IsNullOrWhiteSpace(word.TargetLanguageTerm))
             || words.Select(word => word.Id).Distinct(StringComparer.Ordinal).Count() != words.Count
@@ -517,7 +517,7 @@ internal static class DeviceLibraryWrites
             if (await connection.ExistsAsync(transaction, "SELECT 1 FROM \"VocabularyWord\" WHERE \"Id\" = @id",
                     cancellationToken, ("@id", word.Id)).ConfigureAwait(false))
                 return ResourceCreationStatus.AlreadyExists;
-        if (resource.Tags?.Contains("starter", StringComparison.OrdinalIgnoreCase) == true
+        if (!besideAnotherStarter && resource.Tags?.Contains("starter", StringComparison.OrdinalIgnoreCase) == true
             && await connection.ExistsAsync(transaction,
                 """
                 SELECT 1 FROM "LearningResource" WHERE "UserProfileId" = @owner AND "Language" IS @language

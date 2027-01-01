@@ -8,7 +8,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Import_YouTubeImport"]' >
+<PageHeader Title='@Localize["Import_YouTubeImport"]' ShowBack="true" OnBack="GoBack">
     <PrimaryActions>
         <button class="btn btn-ss-primary" @onclick="AddChannel">
             <i class="bi bi-plus-lg me-1"></i> @Localize["Import_AddChannel"]
@@ -275,11 +275,14 @@
 }
 
 @code {
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Library);
+
     [Inject] private IYouTubeImportService ImportSvc { get; set; } = default!;
     [Inject] private TranscriptFormattingService FormattingSvc { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserProfileAppStore ProfileRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<MediaImport> Logger { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
@@ -744,6 +747,7 @@
             };
 
             var id = await ResourceRepo.SaveResourceAsync(resource);
+            CacheService.InvalidateVocabSummary();
             if (string.IsNullOrEmpty(id)) throw new Exception("Save returned no valid resource ID");
             savedResourceId = id;
             Toast.ShowSuccess(Localize["Import_ResourceSaved"]);

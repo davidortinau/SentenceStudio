@@ -65,6 +65,16 @@ public static class LearnerSettings
     /// <summary>The speech voice for one language: the provider's voice ID (<see cref="IsVoiceId"/>).</summary>
     public const string Voice = "voice";
 
+    /// <summary>Whether the introduction of a tab was answered with "Got it", for all languages (docs/moeum.md, "Milestone 7").</summary>
+    public const string IntroStudy = "intro.study";
+
+    public const string IntroLibrary = "intro.library";
+    public const string IntroSettings = "intro.settings";
+    public const string IntroSam = "intro.sam";
+
+    /// <summary>Whether the learner finished the start, for all languages.</summary>
+    public const string StartFinished = "start.finished";
+
     /// <summary>A yes, written exactly so.</summary>
     public const string Yes = "true";
 
@@ -114,6 +124,11 @@ public static class LearnerSettings
                 value => ParseMinutes(value) is { } ms && QuizChoicesRevealDelaysMs.Contains(ms), "0"),
             new LearnerSettingDefinition(ReferenceTranslationsHidden, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
             new LearnerSettingDefinition(Voice, LearnerSettingAllLanguages.None, IsVoiceId),
+            new LearnerSettingDefinition(IntroStudy, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(IntroLibrary, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(IntroSettings, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(IntroSam, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
+            new LearnerSettingDefinition(StartFinished, LearnerSettingAllLanguages.Row, IsYesOrNo, No),
         }.ToDictionary(definition => definition.Name, StringComparer.Ordinal));
 
     /// <summary>

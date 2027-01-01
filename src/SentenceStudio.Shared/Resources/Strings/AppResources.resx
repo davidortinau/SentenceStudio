@@ -533,17 +533,9 @@ Type: {4}
 Ready to practice? Say "yes" to start, or tell me what you'd like to change.</value>
     <comment>[002-warmup-scenarios] Confirmation message with scenario details</comment>
   </data>
-  <data name="Nav_Dashboard" xml:space="preserve">
-    <value>Dashboard</value>
-    <comment>Sidebar nav: Dashboard</comment>
-  </data>
   <data name="Nav_Activity" xml:space="preserve">
     <value>Activity</value>
     <comment>Sidebar nav: Activity</comment>
-  </data>
-  <data name="Nav_LearningResources" xml:space="preserve">
-    <value>Learning Resources</value>
-    <comment>Sidebar nav: Learning Resources</comment>
   </data>
   <data name="Nav_Vocabulary" xml:space="preserve">
     <value>Vocabulary</value>
@@ -556,10 +548,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Nav_Skills" xml:space="preserve">
     <value>Skills</value>
     <comment>Sidebar nav: Skills</comment>
-  </data>
-  <data name="Nav_MediaImport" xml:space="preserve">
-    <value>Media Import</value>
-    <comment>Sidebar nav: Media Import (YouTube videos)</comment>
   </data>
   <data name="Nav_Profile" xml:space="preserve">
     <value>Profile</value>
@@ -8201,9 +8189,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_GroupExpress" xml:space="preserve">
     <value>Express</value>
   </data>
-  <data name="Study_KnownSummary" xml:space="preserve">
-    <value>{0} known of {1} words · {2}% accuracy over 7 days</value>
-  </data>
   <data name="Study_PreviewCounts" xml:space="preserve">
     <value>Today: {0} new, {1} to review</value>
   </data>
@@ -8427,9 +8412,6 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   </data>
   <data name="Import_RetrySignIn" xml:space="preserve">
     <value>Please sign in before retrying an import.</value>
-  </data>
-  <data name="Onboarding_StarterContentFailed" xml:space="preserve">
-    <value>Your starter content couldn't be made. You can set it up later.</value>
   </data>
   <data name="NativeNotice_View" xml:space="preserve">
     <value>View</value>
@@ -10117,5 +10099,230 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_PutSkippedOne" xml:space="preserve">
     <value>{0} word could not be put in.</value>
     <comment>Follows "12 words are in Night Ferry now."</comment>
+  </data>
+  <data name="Start_Headline" xml:space="preserve">
+    <value>The drama counts.</value>
+  </data>
+  <data name="Start_Tagline" xml:space="preserve">
+    <value>Everything you learn from adds up here.</value>
+  </data>
+  <data name="Start_FirstQuestions" xml:space="preserve">
+    <value>First, two quick answers</value>
+  </data>
+  <data name="Start_Learning" xml:space="preserve">
+    <value>I’m learning</value>
+  </data>
+  <data name="Start_ExplainIn" xml:space="preserve">
+    <value>Explain things in</value>
+  </data>
+  <data name="Start_StartMountain" xml:space="preserve">
+    <value>Start my mountain</value>
+  </data>
+  <data name="Start_SignInOrCreate" xml:space="preserve">
+    <value>Sign in or create an account</value>
+  </data>
+  <data name="Start_TapTitle" xml:space="preserve">
+    <value>Tap the words you’ve met</value>
+  </data>
+  <data name="Start_TapHint" xml:space="preserve">
+    <value>Seen or heard is enough. You don’t have to know them.</value>
+  </data>
+  <data name="Start_MetInDramas" xml:space="preserve">
+    <value>You may have met these in dramas</value>
+  </data>
+  <data name="Start_MetInClass" xml:space="preserve">
+    <value>You may have met these in class</value>
+  </data>
+  <data name="Start_MetInApp" xml:space="preserve">
+    <value>You may have met these in an app</value>
+  </data>
+  <data name="Start_MetInMusic" xml:space="preserve">
+    <value>You may have met these in music</value>
+  </data>
+  <data name="Start_WordCount" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Start_WordCountOne" xml:space="preserve">
+    <value>1 word</value>
+  </data>
+  <data name="Start_WordSpoken" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Start_Enough" xml:space="preserve">
+    <value>That’s enough</value>
+  </data>
+  <data name="Start_Skip" xml:space="preserve">
+    <value>Skip this</value>
+  </data>
+  <data name="Start_KeepTitle" xml:space="preserve">
+    <value>Keep your {0} words</value>
+  </data>
+  <data name="Start_KeepTitleOne" xml:space="preserve">
+    <value>Keep your word</value>
+  </data>
+  <data name="Start_KeepTitleNone" xml:space="preserve">
+    <value>Keep your mountain</value>
+  </data>
+  <data name="Start_KeepBody" xml:space="preserve">
+    <value>An account saves your mountain on all your devices and turns on everything you practice with.</value>
+  </data>
+  <data name="Start_UseEmail" xml:space="preserve">
+    <value>Use my email</value>
+  </data>
+  <data name="Start_WordsWait" xml:space="preserve">
+    <value>Not ready? Your words wait on this device until you are.</value>
+  </data>
+  <data name="Start_Checking" xml:space="preserve">
+    <value>Reading your account</value>
+  </data>
+  <data name="Start_Saving" xml:space="preserve">
+    <value>Starting your mountain</value>
+  </data>
+  <data name="Start_AddQuestion" xml:space="preserve">
+    <value>Add these {0} words to your mountain?</value>
+  </data>
+  <data name="Start_AddQuestionOne" xml:space="preserve">
+    <value>Add this word to your mountain?</value>
+  </data>
+  <data name="Start_AddYes" xml:space="preserve">
+    <value>Add them</value>
+  </data>
+  <data name="Start_AddYesOne" xml:space="preserve">
+    <value>Add it</value>
+  </data>
+  <data name="Start_AddNo" xml:space="preserve">
+    <value>No, thanks</value>
+  </data>
+  <data name="Start_Offline" xml:space="preserve">
+    <value>You’re offline. Your words are kept, and this continues when there is a connection.</value>
+  </data>
+  <data name="Start_NotSaved" xml:space="preserve">
+    <value>Nothing was saved yet. Your words are kept, so try again.</value>
+  </data>
+  <data name="Start_NoStarterWords" xml:space="preserve">
+    <value>Your first words could not be made. Try again, or go on and add words later.</value>
+  </data>
+  <data name="Start_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Start_Continue" xml:space="preserve">
+    <value>Go on</value>
+  </data>
+  <data name="Start_WordsFromDramas" xml:space="preserve">
+    <value>Words from dramas</value>
+  </data>
+  <data name="Start_WordsFromClass" xml:space="preserve">
+    <value>Words from class</value>
+  </data>
+  <data name="Start_WordsFromApp" xml:space="preserve">
+    <value>Words from an app</value>
+  </data>
+  <data name="Start_WordsFromMusic" xml:space="preserve">
+    <value>Words from music</value>
+  </data>
+  <data name="Start_StarterTitle" xml:space="preserve">
+    <value>Starter words</value>
+  </data>
+  <data name="Start_StarterDescription" xml:space="preserve">
+    <value>Made for you to start with</value>
+  </data>
+  <data name="Start_SkillTitle" xml:space="preserve">
+    <value>Everyday {0}</value>
+  </data>
+  <data name="Intro_StudyTitle" xml:space="preserve">
+    <value>This is Study</value>
+  </data>
+  <data name="Intro_StudyBody" xml:space="preserve">
+    <value>Guided picks for you, Self study is your choice. The numbers are today’s plan, and the rest is open too. Each tab explains itself when you open it.</value>
+  </data>
+  <data name="Intro_LibraryTitle" xml:space="preserve">
+    <value>Your first {0} words</value>
+  </data>
+  <data name="Intro_LibraryTitleOne" xml:space="preserve">
+    <value>Your first word</value>
+  </data>
+  <data name="Intro_LibraryBody" xml:space="preserve">
+    <value>Each dot is a word you tapped, grouped by where you met it. Tap one to try it. Quick add brings in more.</value>
+  </data>
+  <data name="Intro_LibraryBodyStarter" xml:space="preserve">
+    <value>Each dot is one of your words, grouped by where it came from. Tap one to try it. Quick add brings in more.</value>
+  </data>
+  <data name="Intro_SettingsTitle" xml:space="preserve">
+    <value>We guessed two things</value>
+  </data>
+  <data name="Intro_SettingsBody" xml:space="preserve">
+    <value>{0} minutes a day, and level {1}. They’re both in Languages, whenever you want to change them.</value>
+  </data>
+  <data name="Intro_SamTitle" xml:space="preserve">
+    <value>Sam can see what you’re studying</value>
+  </data>
+  <data name="Intro_SamBody" xml:space="preserve">
+    <value>Ask a question, or ask for a change. Nothing changes until you say yes.</value>
+  </data>
+  <data name="Intro_GotIt" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Register_HaveAccount" xml:space="preserve">
+    <value>Already have an account?</value>
+  </data>
+  <data name="Nav_Main" xml:space="preserve">
+    <value>Main menu</value>
+  </data>
+  <data name="Settings_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Mountain_WordMet" xml:space="preserve">
+    <value>word met</value>
+  </data>
+  <data name="Mountain_PracticeHint" xml:space="preserve">
+    <value>What you practiced last is on top. What has waited longest is at the bottom.</value>
+  </data>
+  <data name="Mountain_NonePicked" xml:space="preserve">
+    <value>No word picked</value>
+  </data>
+  <data name="Mountain_Keys" xml:space="preserve">
+    <value>The arrow keys go from word to word. Escape closes the word.</value>
+  </data>
+  <data name="Mountain_Empty" xml:space="preserve">
+    <value>Your mountain starts with your first word. Each word you meet is a dot on it.</value>
+  </data>
+  <data name="Mountain_LoadFailed" xml:space="preserve">
+    <value>Your words could not be read.</value>
+  </data>
+  <data name="Mountain_RefreshFailed" xml:space="preserve">
+    <value>Your words could not be read again. This is how your mountain was.</value>
+  </data>
+  <data name="Mountain_SortResourcesHelp" xml:space="preserve">
+    <value>Say where each one is from, and its words take that color.</value>
+  </data>
+  <data name="Mountain_LooseWords" xml:space="preserve">
+    <value>In no resource</value>
+  </data>
+  <data name="Mountain_NoResourceHelp" xml:space="preserve">
+    <value>Put these words in a resource, and they take its source.</value>
+  </data>
+  <data name="Mountain_NoResourceToUse" xml:space="preserve">
+    <value>These words are in none of your resources. Add a resource to put them in.</value>
+  </data>
+  <data name="Mountain_ChooseResource" xml:space="preserve">
+    <value>Choose a resource</value>
+  </data>
+  <data name="Mountain_PutIn" xml:space="preserve">
+    <value>Put in ({0})</value>
+  </data>
+  <data name="Mountain_WordCount" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="Mountain_WordCountOne" xml:space="preserve">
+    <value>{0} word</value>
+  </data>
+  <data name="Mountain_AllSorted" xml:space="preserve">
+    <value>Every word is sorted.</value>
+  </data>
+  <data name="Mountain_NotSaved" xml:space="preserve">
+    <value>It could not be saved. Try again.</value>
+  </data>
+  <data name="Mountain_TimeKeys" xml:space="preserve">
+    <value>The arrow keys go by week, Home and End to the first and the last. Space plays and pauses.</value>
   </data>
 </root>

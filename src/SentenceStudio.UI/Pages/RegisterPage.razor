@@ -3,13 +3,16 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<div class="d-flex align-items-center justify-content-center" style="min-height: 100dvh; overflow-y: auto;">
+<div class="@(Embedded ? "auth-embedded" : "d-flex align-items-center justify-content-center auth-page")">
     <div class="w-100" style="max-width: 440px; padding: 1rem;">
+        @if (!Embedded)
+        {
         <div class="text-center mb-4">
             <h1 class="text-primary-ss fs-3 fw-bold">
                 <i class="bi bi-translate me-2"></i>SentenceStudio
             </h1>
         </div>
+        }
         <div class="card shadow-sm border-0">
             <div class="card-body p-4">
         <h2 class="card-title text-center mb-4">@Localize["Register_CreateAccount"]</h2>
@@ -22,7 +25,14 @@
                 <p class="ss-body2 text-secondary-ss mb-4">
                     @string.Format(Localize["Register_VerificationSent"], email)
                 </p>
-                <a href="/auth/login" class="btn btn-primary w-100">@Localize["Register_GoToSignIn"]</a>
+                @if (Embedded)
+                {
+                    <button type="button" class="btn btn-primary w-100" @onclick="OtherForm" data-testid="start-to-sign-in">@Localize["Register_GoToSignIn"]</button>
+                }
+                else
+                {
+                    <a href="/auth/login" class="btn btn-primary w-100">@Localize["Register_GoToSignIn"]</a>
+                }
             </div>
         }
         else
@@ -34,11 +44,15 @@
                 </div>
             }
 
+            @* The start does not ask for a name: it is what stands before the @@, until the learner changes it. *@
+            @if (!Embedded)
+            {
             <div class="mb-3">
                 <label class="form-label" for="displayName">@Localize["Register_DisplayName"]</label>
                 <input type="text" id="displayName" class="form-control"
                        @bind="displayName" @bind:event="oninput" placeholder='@Localize["Register_YourName"]' disabled="@isBusy" />
             </div>
+            }
 
             <div class="mb-3">
                 <label class="form-label" for="email">@Localize["Common_Email"]</label>
@@ -106,8 +120,15 @@
             <hr />
             <div class="text-center">
                 <p>
-                    Already have an account?
-                    <a href="/auth/login">Sign In</a>
+                    @Localize["Register_HaveAccount"]
+                    @if (Embedded)
+                    {
+                        <button type="button" class="btn btn-link p-0 align-baseline" @onclick="OtherForm" data-testid="start-to-sign-in">@Localize["Login_SignIn"]</button>
+                    }
+                    else
+                    {
+                        <a href="/auth/login">@Localize["Login_SignIn"]</a>
+                    }
                 </p>
             </div>
         }
@@ -117,6 +138,22 @@
 </div>
 
 @code {
+    /// <summary>Shown as the start's account step: without the page around it, and <see cref="ReturnUrl"/> is the start.</summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    /// <summary>Where a registration that signs in leads.</summary>
+    [Parameter] public string ReturnUrl { get; set; } = "/onboarding";
+
+    /// <summary>In the start: before the account is made, with its address.</summary>
+    [Parameter] public EventCallback<string> Registering { get; set; }
+
+    /// <summary>In the start: the account was not made.</summary>
+    [Parameter] public EventCallback NotRegistered { get; set; }
+
+    /// <summary>In the start: to signing in.</summary>
+    [Parameter] public EventCallback OtherForm { get; set; }
+
+    [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private IAuthService AuthService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
@@ -143,7 +180,7 @@
         SentenceStudio.Contracts.Auth.PasswordPolicy.IsSatisfied(password);
 
     private bool CanSubmit => !isBusy
-        && !string.IsNullOrWhiteSpace(displayName)
+        && (Embedded || !string.IsNullOrWhiteSpace(displayName))
         && !string.IsNullOrWhiteSpace(email)
         && IsPasswordValid
         && password == confirmPassword;
@@ -158,7 +195,9 @@
 
         try
         {
-            var result = await AuthService.RegisterAsync(email.Trim(), password, displayName.Trim());
+            await Registering.InvokeAsync(email.Trim());
+            var result = await AuthService.RegisterAsync(email.Trim(), password,
+                Embedded ? SentenceStudio.Services.Starting.StartDefaults.NameFor(null, email) : displayName.Trim());
 
             if (result is not null)
             {
@@ -170,7 +209,7 @@
                 // auth cookie and the browser has to leave this page for it to happen. Shared with
                 // LoginPage so the two cannot drift — this copy previously left returnUrl
                 // unescaped, which the helper does for both.
-                var autoSignInUrl = PostSignInNavigation.AutoSignInUrl(result.AccessToken, "/onboarding");
+                var autoSignInUrl = PostSignInNavigation.AutoSignInUrl(result.AccessToken, ReturnUrl);
 
                 if (autoSignInUrl is not null)
                 {
@@ -180,7 +219,10 @@
                 {
                     // No cookie hand-off on this host, so this is an ordinary in-app route.
                     // A forced load here would tear down the renderer and the DI scope.
-                    NavManager.NavigateTo("/onboarding", forceLoad: BlazorHostKind.ShouldForceLoadForCompletionRoute(NavManager.BaseUri));
+                    // The start, if it is shown, goes on with the new account.
+                    if (AuthStateProvider is IClientAuthStateNotifier device)
+                        device.NotifySignedIn();
+                    NavManager.NavigateTo(ReturnUrl, forceLoad: BlazorHostKind.ShouldForceLoadForCompletionRoute(NavManager.BaseUri));
                 }
             }
             else
@@ -204,6 +246,8 @@
         }
         finally
         {
+            if (errorMessage is not null)
+                await NotRegistered.InvokeAsync();
             isBusy = false;
             StateHasChanged();
         }

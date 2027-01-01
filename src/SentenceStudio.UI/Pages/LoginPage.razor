@@ -3,13 +3,16 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<div class="d-flex vh-100 align-items-center justify-content-center">
+<div class="@(Embedded ? "auth-embedded" : "d-flex vh-100 align-items-center justify-content-center")">
     <div class="w-100" style="max-width: 440px; padding: 1rem;">
+        @if (!Embedded)
+        {
         <div class="text-center mb-4">
             <h1 class="text-primary-ss fs-3 fw-bold">
                 <i class="bi bi-translate me-2"></i>SentenceStudio
             </h1>
         </div>
+        }
         <div class="card shadow-sm border-0">
             <div class="card-body p-4">
         <h2 class="card-title text-center mb-4">@Localize["Login_SignIn"]</h2>
@@ -66,7 +69,14 @@
             </p>
             <p>
                 @Localize["Login_NoAccountCreateOne"]
-                <a href="/auth/register">@Localize["Login_CreateOne"]</a>
+                @if (Embedded)
+                {
+                    <button type="button" class="btn btn-link p-0 align-baseline" @onclick="OtherForm" data-testid="start-to-register">@Localize["Login_CreateOne"]</button>
+                }
+                else
+                {
+                    <a href="/start">@Localize["Login_CreateOne"]</a>
+                }
             </p>
         </div>
             </div>
@@ -75,6 +85,15 @@
 </div>
 
 @code {
+    /// <summary>Shown as the start's account step: without the page around it, and <see cref="ReturnUrl"/> is the start.</summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    /// <summary>Where the sign-in leads; Study when it is a page of its own.</summary>
+    [Parameter] public string ReturnUrl { get; set; } = "/";
+
+    /// <summary>In the start: "Create one".</summary>
+    [Parameter] public EventCallback OtherForm { get; set; }
+
     [Inject] private IAuthService AuthService { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
@@ -130,7 +149,7 @@
                 // a fresh-install-with-server-data login no longer short-circuits to
                 // /onboarding just because the local "is_onboarded" preference is unset.
                 // (issue #187)
-                var returnUrl = "/";
+                var returnUrl = ReturnUrl;
 
                 // Publish the new principal to Blazor BEFORE navigating.
                 //

@@ -116,15 +116,16 @@ public sealed class VocabularyStatusBadgeLocalizationTests
         await fixture.Renderer.InvokeAsync(page, "UpdateAutocomplete");
 
         var suggestions = Members.Get<List<AutocompleteSuggestion>>(page, "autocompleteSuggestions");
-        suggestions.Select(s => s.DisplayText).Should().Equal("알고 있음", "학습 중", "모름");
-        suggestions.Select(s => s.Value).Should().Equal(new[] { "known", "learning", "unknown" },
+        suggestions.Select(s => s.DisplayText).Should().Equal("알고 있음", "학습 중", "모름", "아직 모르는 단어");
+        suggestions.Select(s => s.Value).Should().Equal(new[] { "known", "learning", "unknown", "notknown" },
             "the value typed into the search box is the filter's own word");
     }
 
     [Theory]
     [InlineData("ko", "학습", "learning", "학습 중")]
     [InlineData("ko", "알", "known", "알고 있음")]
-    [InlineData("ko", "모", "unknown", "모름")]
+    [InlineData("ko", "모름", "unknown", "모름")]
+    [InlineData("ko", "아직", "notknown", "아직 모르는 단어")]
     [InlineData("en", "LEARN", "learning", "Learning")]
     public async Task TypingTheStartOfTheWordTheLearnerSees_FindsThatStatusSuggestion(
         string culture, string typed, string value, string label)

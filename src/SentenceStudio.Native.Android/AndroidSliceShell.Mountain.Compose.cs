@@ -137,7 +137,9 @@ internal sealed partial class AndroidSliceShell
                     ("source", MountainWordsText.BySource),
                     ("practice", MountainWordsText.ByPractice),
                     ("time", MountainWordsText.OverTime),
-                ], browser.IsOverTime ? "time" : browser.View == MountainView.BySource ? "source" : "practice", ShowMountainView, true),
+                ], browser.IsOverTime ? "time" : browser.View == MountainView.BySource ? "source" : "practice", ShowMountainView, true,
+                // Three names beside each other: in very large text they grow a third, and stay whole.
+                size: WindowFontScale > 1.35f ? new Sp(14 * 1.35f / WindowFontScale) : null),
         };
         // Over time its own counts stand over today's, which keep their room: the picture stays where it is.
         if (!corner)
@@ -158,7 +160,8 @@ internal sealed partial class AndroidSliceShell
         // Only this part is drawn again for a pick, and it is never shorter: a scrolled page stays where it is.
         column.Add(new Box
         {
-            Modifier.FillMaxWidth().HeightIn(min: (int)foot),
+            // Over time has as much under it in each week, and less than many sources in large text.
+            player is null ? Modifier.FillMaxWidth().HeightIn(min: (int)foot) : Modifier.FillMaxWidth(),
             new Composed(composer =>
             {
                 _ = _mountainPicks.Value;

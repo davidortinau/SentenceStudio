@@ -39,6 +39,9 @@ public static class SharedUiDeviceRegistration
         services.Replace(ServiceDescriptor.Singleton<SentenceStudio.Data.Stores.ISceneImageSource,
             SentenceStudio.Native.Device.Activities.DeviceSceneImageSource>());
         services.Replace(ServiceDescriptor.Singleton<ISyncService>(sp => sp.GetRequiredService<ActiveProfileDeviceSync>()));
+        services.TryAddSingleton<IRemoteSyncCompletion>(sp => sp.GetRequiredService<ActiveProfileDeviceSync>());
+        services.TryAddSingleton<SentenceStudio.Services.Starting.IStartConfirmation, SentenceStudio.Native.Device.Sync.DeviceStartConfirmation>();
+        SentenceStudio.Services.Starting.StartRegistration.AddStart(services);
         services.Replace(ServiceDescriptor.Singleton<IDevicePendingWrites>(sp =>
             sp.GetRequiredService<ActiveProfileDeviceSync>()));
         // Channels and video imports live on the server (as on the native heads).

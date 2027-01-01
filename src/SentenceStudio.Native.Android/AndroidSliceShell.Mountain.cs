@@ -123,7 +123,7 @@ internal sealed partial class AndroidSliceShell
     {
         if (_studyMountain is not { HasWords: true } today || Busy.Value || _preview)
             return;
-        var words = today.WordIds.ToList();
+        var (words, practiced) = (today.WordIds.ToList(), today.PracticedIds.ToList());
         if (!SelectTabNow(ShellTab.Library))
             return;
         // Past what was left open in the Library; a form that is being filled in asks first.
@@ -134,7 +134,7 @@ internal sealed partial class AndroidSliceShell
         _mountainWay.Use();
         if (browser.IsSorting)
             browser.CloseSorting();
-        browser.LightWords(words);
+        browser.LightWords(words, practiced);
     });
 
     private void UseMountain(Action<MountainBrowser> use)

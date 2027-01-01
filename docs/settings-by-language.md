@@ -88,6 +88,7 @@ and name and the list allows its value; any other row is ignored.
 | `quiz.choices.hidden` | `true` or `false` | A row; default `false` |
 | `quiz.choices.reveal.ms` | `0` (tap only), `3000`, `5000` or `10000` | A row; default `0` |
 | `reference.translations.hidden` | `true` or `false` | A row; default `false` |
+| `intro.study`, `intro.library`, `intro.settings`, `intro.sam`, `start.finished` | `true` or `false` | A row for all languages only in use; default `false`. Not in Settings (`docs/moeum.md`, "Milestone 7") |
 | `voice` | The speech provider's voice ID: 1 to 64 letters, digits, `-` or `_` | None: one language only |
 
 For session length and app language the value for all languages stays in the profile's column,
@@ -561,7 +562,7 @@ does. The rules are shared by every client in `StudyLanguageChoices`
   `Dashboard_StartLanguageDescription`) with Quick Start and Create Your Own; the switch is
   above it whenever it is a menu, in both views.
 - **Quick Start** works in every language. Korean keeps the vetted pack
-  (`DashboardStarterPack`); any other language gets the AI starter list the native heads use
+  (`StarterPack`); any other language gets the AI starter list the native heads use
   (`GetStarterVocabulary.scriban-txt`, through `LearningResourceRepository.GenerateStarterVocabularyAsync`),
   each word once, tagged with the language. Either is saved with its words in one transaction,
   and then "{language} Basics" is made when the learner has no skill in that language (the

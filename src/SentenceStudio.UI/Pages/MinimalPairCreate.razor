@@ -85,6 +85,9 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore VocabRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IMinimalPairStore PairRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
@@ -196,7 +199,7 @@ else
         }
     }
 
-    private void GoBack() => NavManager.NavigateTo("/minimal-pairs");
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/minimal-pairs"));
 
     public void Dispose()
     {

@@ -45,6 +45,9 @@ internal sealed class SimulatedDevice : IDisposable
     public DeviceVocabularyProgressService Progress { get; private set; } = null!;
     public DeviceHistoryWriter History { get; private set; } = null!;
     public DeviceUserProfileStore Profiles { get; private set; } = null!;
+
+    /// <summary>The start's save on this device.</summary>
+    public DeviceStartStore Start => new(Databases, new SignedIn(Owner), NullLogger<DeviceStartStore>.Instance);
     private DeviceSyncClient? _client;
 
     public void Restart()

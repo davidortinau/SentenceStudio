@@ -1,0 +1,59 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject SentenceStudio.Abstractions.IPreferencesService Preferences
+@inject IAppState AppState
+@inject SentenceStudio.Services.Progress.ProgressCacheService CacheService
+@inject AuthenticationStateProvider AuthStateProvider
+@* The account's pages on Settings, as in the apps: what the sidebar listed under its line. *@
+<section class="card card-ss p-4 mb-3" aria-labelledby="settings-account-title">
+    <h2 class="ss-title3 mb-2" id="settings-account-title">@Localize["Settings_Account"]</h2>
+    <div class="library-list">
+        @foreach (var (href, icon, label, id) in Pages)
+        {
+            <a class="library-row" href="@href" id="@id">
+                <i class="bi @icon" aria-hidden="true"></i>
+                <span class="library-row-name">@Localize[label]</span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        }
+        <button type="button" class="library-row text-danger" id="settings-logout" @onclick="Logout">
+            <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+            <span class="library-row-name">@Localize["Nav_Logout"]</span>
+        </button>
+    </div>
+</section>
+
+@code {
+    private static readonly (string Href, string Icon, string Label, string Id)[] Pages =
+    [
+        ("/profile", "bi-person", "Nav_Profile", "settings-profile"),
+        ("/activity-log?returnTo=%2Fsettings", "bi-calendar3", "Nav_Activity", "settings-activity-log"),
+        ("/feedback", "bi-chat-square-text", "Nav_Feedback", "settings-feedback"),
+    ];
+
+    private async Task Logout()
+    {
+        // Clear all caches to prevent stale cross-user data
+        CacheService.InvalidateAll();
+
+        // Evict the cached profile first: the app state finds the departing learner by the active
+        // profile id, which the sign-out below removes.
+        AppState.CurrentUserProfile = null;
+
+        // Clear auth state via the provider (clears JWT, refresh token, notifies Blazor)
+        if (AuthStateProvider is IClientAuthStateNotifier nativeAuth)
+        {
+            await nativeAuth.LogOutAsync();
+        }
+
+        // Clear preferences
+        Preferences.Set("app_is_authenticated", false);
+        Preferences.Remove("active_profile_id");
+
+        // Navigate to auth page
+        var baseUri = Nav.BaseUri;
+        var isWeb = BlazorHostKind.IsWebHost(baseUri);
+        Nav.NavigateTo(isWeb ? "/account-action/SignOut" : "/auth/login", forceLoad: isWeb);
+    }
+}

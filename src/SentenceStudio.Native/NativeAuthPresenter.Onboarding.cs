@@ -26,6 +26,17 @@ public sealed partial class NativeAuthPresenter
                 return new(NativeOnboardingOutcome.Blocked,
                     NativeText.InvalidCredentials);
 
+            // Set up on another device since this began: what was chosen there stands.
+            if (start is not null)
+            {
+                if (await sync.SynchronizeAsync(owner, cancellationToken) != NativeSyncOutcome.Confirmed)
+                    return new(NativeOnboardingOutcome.Failed, NativeText.ConnectionError);
+                if (await IsSetUpElsewhereAsync(owner, cancellationToken))
+                    return new(NativeOnboardingOutcome.Success, ContentStepsDone: 1);
+            }
+
+            RememberOnboardingAnswer(owner, draft);
+
             // Native profile sync is download-only: the server must accept the
             // choice first or the next profile download would silently revert it.
             var remote = profileRemote is null
@@ -75,6 +86,33 @@ public sealed partial class NativeAuthPresenter
         }
     }
 
+    // Keys of every answer sent for an owner. An answer that got lost may still have arrived, and what it set is the
+    // learner's own: the profile then holds one of these.
+    private static string OnboardingSentKey(string owner) => $"onboarding_sent:{owner}";
+
+    private static string OnboardingAnswer(string? name, string? native, string? target, int minutes, string? level) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            string.Join('\u001f', name?.Trim(), native, target, minutes, level))), 0, 8);
+
+    private void RememberOnboardingAnswer(string owner, NativeOnboardingDraft draft)
+    {
+        var sent = preferences.Get(OnboardingSentKey(owner), string.Empty);
+        var answer = OnboardingAnswer(draft.Name, draft.NativeLanguage, draft.TargetLanguage, draft.PreferredSessionMinutes, draft.TargetCefrLevel);
+        if (!sent.Contains(answer, StringComparison.Ordinal))
+            preferences.Set(OnboardingSentKey(owner), sent + answer + ",");
+    }
+
+    /// <summary>Whether the profile holds what this device's onboarding saved.</summary>
+    private async Task<bool> IsOwnOnboardingAsync(string owner, CancellationToken cancellationToken) =>
+        preferences.Get(OnboardingSentKey(owner), string.Empty) is { Length: > 0 } sent
+        && await profiles.GetByIdAsync(owner, cancellationToken) is { } profile
+        && sent.Contains(OnboardingAnswer(profile.Name, profile.NativeLanguage, profile.TargetLanguage,
+            profile.PreferredSessionMinutes, profile.TargetCEFRLevel), StringComparison.Ordinal);
+
+    private async Task<bool> IsSetUpElsewhereAsync(string owner, CancellationToken cancellationToken) =>
+        await start!.LookAsync(owner, [], cancellationToken) is { IsTouched: true, LacksLanguage: false } account
+        && (account.Finished || !await IsOwnOnboardingAsync(owner, cancellationToken));
+
     public async Task<NativeOnboardingResult> FinishOnboardingAsync(
         bool createStarter, CancellationToken cancellationToken = default)
     {
@@ -96,7 +134,7 @@ public sealed partial class NativeAuthPresenter
                     "NativeOnboarding_Incomplete");
 
             var steps = 1;
-            if (createStarter)
+            if (createStarter && (start is null || !await IsSetUpElsewhereAsync(owner, cancellationToken)))
             {
                 var starter = await resources.CreateStarterAsync(cancellationToken);
                 if (starter.Result is not (NativeResourceMutationResult.Success
@@ -131,6 +169,7 @@ public sealed partial class NativeAuthPresenter
                     NativeText.InvalidCredentials, steps);
             preferences.Set("is_onboarded", true);
             SetOnboardingPending(owner, false);
+            preferences.Remove(OnboardingSentKey(owner));
             // Onboarding chose the language being studied.
             await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken);
             SetState(new(NativePhase.Ready, NativeDestination.Dashboard, owner,
@@ -146,6 +185,31 @@ public sealed partial class NativeAuthPresenter
             logger.LogError(ex, "Native onboarding completion failed.");
             return new(NativeOnboardingOutcome.Failed,
                 "NativeOnboarding_StarterFailed");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The start is done (<see cref="SentenceStudio.Services.Starting.StartStep.Done"/>): the signed-in owner goes to
+    /// Study, with the language and the minutes it saved. False when the owner is no longer the one signed in.
+    /// </summary>
+    public async Task<bool> CompleteStartAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (State is not { Phase: NativePhase.Ready, UserId: { } owner }
+                || !await HasPublishedTokenOwnerAsync(owner, cancellationToken))
+                return false;
+            preferences.Set("is_onboarded", true);
+            SetOnboardingPending(owner, false);
+            preferences.Remove(OnboardingSentKey(owner));
+            await studySettings.ApplyLoggedAsync(owner, logger, cancellationToken);
+            SetState(new(NativePhase.Ready, NativeDestination.Dashboard, owner, HasPendingSync: pendingWrites.IsPending(owner)));
+            return true;
         }
         finally
         {

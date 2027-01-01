@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Services;
@@ -365,6 +366,21 @@ public sealed class VocabQuizRoundTests
         item.WrongAnswer.Should().Be(new VocabQuizWrongAnswer($"{term}를 갔어요", true));
         harness.Get<int>("totalTurns").Should().Be(1);
         (await harness.WithDbAsync(db => Task.FromResult(db.VocabularyLearningContexts.Count()))).Should().Be(0, "only a sentence that counts is recorded");
+    }
+
+    [Fact]
+    public async Task AQuizOnOneNamedWord_AsksIt_AmongTheLearnersOtherWords()
+    {
+        await using var harness = await OpenAsync();
+        var word = harness.Get<VocabularyQuizItem>("currentItem").Word;
+        harness.Set("FocusVocabularyIdsParam", word.Id);
+        await harness.DispatchAsync("LoadVocabulary");
+        harness.Get<List<VocabularyQuizItem>>("vocabItems").Should().ContainSingle().Which.Word.Id.Should().Be(word.Id);
+
+        harness.Get<VocabularyQuizItem>("currentItem").PendingRecognitionCheck = true;
+        await harness.DispatchAsync("ShowCurrentItemAsync", false);
+
+        harness.Get<IList>("choiceOptions").Count.Should().BeGreaterThan(1, "one choice alone asks nothing");
     }
 
     private static async Task<ActivityPageHarness> OpenAsync(bool choices = false, int delayMs = 60000, Action<ActivityPageHarness>? beforeRender = null)

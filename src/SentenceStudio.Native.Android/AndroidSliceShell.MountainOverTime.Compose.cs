@@ -31,7 +31,9 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics => semantics.ContentDescription(MountainWordsText.OverTime)),
             new Box
             {
-                Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope =>
+                // Not quite opaque, so that Android keeps what is drawn as a picture of its own and the thousands of
+                // dots are not drawn again in each frame in which a few grow. The facade has no compositing strategy.
+                Modifier.Size(size, tall).GraphicsLayer(alpha: 0.998f).DrawBehind(scope =>
                 {
                     _ = _mountainWeeks.Value;
                     _mountainFilm.Show(player.Week);
@@ -83,7 +85,9 @@ internal sealed partial class AndroidSliceShell
         var text = MountainWordsText;
         var caption = text.Caption(player.Timeline, player.Week);
         var title = StudyStrong(caption.Title, palette, OverTimeKey + ".caption.title");
-        var words = new Column(Arrangement.SpacedBy(2)) { title, StudyCaption(caption.Detail, palette, OverTimeKey + ".caption.detail") };
+        // Room for three lines, so that the graph does not move from week to week.
+        var room = (int)(74 * Math.Max(1, WindowFontScale));
+        var words = new Column(Arrangement.Center) { title, StudyCaption(caption.Detail, palette, OverTimeKey + ".caption.detail") };
         var glyph = player.IsPlaying ? new Icon(Resource.Drawable.ic_pause, null) : new Icon(Icons.Default.PlayArrow, null);
         (glyph.Modifier, glyph.Tint) = (Modifier.Size(28), palette.OnPrimary);
         var name = player.IsPlaying ? text.Pause : text.Play;
@@ -103,7 +107,7 @@ internal sealed partial class AndroidSliceShell
         var part = new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth().TestTag(OverTimeKey) };
         if (IsOverTimeWide(width))
         {
-            words.Modifier = Modifier.Weight(1f).TestTag(OverTimeKey + ".caption");
+            words.Modifier = Modifier.Weight(1f).HeightIn(min: room).TestTag(OverTimeKey + ".caption");
             part.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth(), play, new Spacer(Modifier.Width(8)), words, previous, next, speed,
@@ -111,19 +115,25 @@ internal sealed partial class AndroidSliceShell
             part.Add(OverTimeGraph(player, scroll, width, palette));
             return part;
         }
-        // In large text the month stands here, where the corner of the picture has no room for it.
-        if (width / 2 <= 158 * Math.Max(1, WindowFontScale))
-            part.Add(StudyStrong(text.Month(player.Timeline, player.Week), palette, OverTimeKey + ".month", palette.PrimaryText));
-        // Room for two lines of detail, so that the graph does not move from week to week.
-        words.Modifier = Modifier.FillMaxWidth().HeightIn(min: (int)(74 * Math.Max(1, WindowFontScale))).TestTag(OverTimeKey + ".caption");
-        part.Add(words);
-        part.Add(OverTimeGraph(player, scroll, width, palette));
-        part.Add(new Box
+        var buttons = new Box
         {
             Modifier.FillMaxWidth(),
             new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically) { Modifier.Align(Alignment.Center), previous, play, next },
             new Box { Modifier.Align(Alignment.CenterEnd), speed },
-        });
+        };
+        // In large text the page scrolls: the buttons come first, where the picture is still seen, and the month
+        // stands here, as the corner of the picture has no room for it.
+        var isLarge = width / 2 <= 158 * Math.Max(1, WindowFontScale);
+        if (isLarge)
+        {
+            part.Add(buttons);
+            part.Add(StudyStrong(text.Month(player.Timeline, player.Week), palette, OverTimeKey + ".month", palette.PrimaryText));
+        }
+        words.Modifier = Modifier.FillMaxWidth().TestTag(OverTimeKey + ".caption");
+        part.Add(new Box { Modifier.FillMaxWidth().HeightIn(min: room), words });
+        part.Add(OverTimeGraph(player, scroll, width, palette));
+        if (!isLarge)
+            part.Add(buttons);
         return part;
     }
 

@@ -10435,6 +10435,105 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Got it.
+        /// </summary>
+        internal static string Intro_GotIt {
+            get {
+                return ResourceManager.GetString("Intro_GotIt", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Each dot is a word you tapped, grouped by where you met it. Tap one to try it. Quick add brings in more..
+        /// </summary>
+        internal static string Intro_LibraryBody {
+            get {
+                return ResourceManager.GetString("Intro_LibraryBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Each dot is one of your words, grouped by where it came from. Tap one to try it. Quick add brings in more..
+        /// </summary>
+        internal static string Intro_LibraryBodyStarter {
+            get {
+                return ResourceManager.GetString("Intro_LibraryBodyStarter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your first {0} words.
+        /// </summary>
+        internal static string Intro_LibraryTitle {
+            get {
+                return ResourceManager.GetString("Intro_LibraryTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your first word.
+        /// </summary>
+        internal static string Intro_LibraryTitleOne {
+            get {
+                return ResourceManager.GetString("Intro_LibraryTitleOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Ask a question, or ask for a change. Nothing changes until you say yes..
+        /// </summary>
+        internal static string Intro_SamBody {
+            get {
+                return ResourceManager.GetString("Intro_SamBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sam can see what you’re studying.
+        /// </summary>
+        internal static string Intro_SamTitle {
+            get {
+                return ResourceManager.GetString("Intro_SamTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} minutes a day, and level {1}. They’re both in Languages, whenever you want to change them..
+        /// </summary>
+        internal static string Intro_SettingsBody {
+            get {
+                return ResourceManager.GetString("Intro_SettingsBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We guessed two things.
+        /// </summary>
+        internal static string Intro_SettingsTitle {
+            get {
+                return ResourceManager.GetString("Intro_SettingsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Guided picks for you, Self study is your choice. The numbers are today’s plan, and the rest is open too. Each tab explains itself when you open it..
+        /// </summary>
+        internal static string Intro_StudyBody {
+            get {
+                return ResourceManager.GetString("Intro_StudyBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This is Study.
+        /// </summary>
+        internal static string Intro_StudyTitle {
+            get {
+                return ResourceManager.GetString("Intro_StudyTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Known.
         /// </summary>
         internal static string Known {
@@ -11452,6 +11551,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Every word is sorted..
+        /// </summary>
+        internal static string Mountain_AllSorted {
+            get {
+                return ResourceManager.GetString("Mountain_AllSorted", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} became known.
         /// </summary>
         internal static string Mountain_BecameKnown {
@@ -11506,6 +11614,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Choose a resource.
+        /// </summary>
+        internal static string Mountain_ChooseResource {
+            get {
+                return ResourceManager.GetString("Mountain_ChooseResource", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} words met, {1} known..
         /// </summary>
         internal static string Mountain_Counts {
@@ -11542,6 +11659,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your mountain starts with your first word. Each word you meet is a dot on it..
+        /// </summary>
+        internal static string Mountain_Empty {
+            get {
+                return ResourceManager.GetString("Mountain_Empty", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The first from: {0}.
         /// </summary>
         internal static string Mountain_FirstOfSource {
@@ -11565,6 +11691,33 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_Hint {
             get {
                 return ResourceManager.GetString("Mountain_Hint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The arrow keys go from word to word. Escape closes the word..
+        /// </summary>
+        internal static string Mountain_Keys {
+            get {
+                return ResourceManager.GetString("Mountain_Keys", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your words could not be read..
+        /// </summary>
+        internal static string Mountain_LoadFailed {
+            get {
+                return ResourceManager.GetString("Mountain_LoadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to In no resource.
+        /// </summary>
+        internal static string Mountain_LooseWords {
+            get {
+                return ResourceManager.GetString("Mountain_LooseWords", resourceCulture);
             }
         }
 
@@ -11623,6 +11776,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No word picked.
+        /// </summary>
+        internal static string Mountain_NonePicked {
+            get {
+                return ResourceManager.GetString("Mountain_NonePicked", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} words are in no resource..
         /// </summary>
         internal static string Mountain_NoResource {
@@ -11632,11 +11794,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Put these words in a resource, and they take its source..
+        /// </summary>
+        internal static string Mountain_NoResourceHelp {
+            get {
+                return ResourceManager.GetString("Mountain_NoResourceHelp", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} word is in no resource..
         /// </summary>
         internal static string Mountain_NoResourceOne {
             get {
                 return ResourceManager.GetString("Mountain_NoResourceOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These words are in none of your resources. Add a resource to put them in..
+        /// </summary>
+        internal static string Mountain_NoResourceToUse {
+            get {
+                return ResourceManager.GetString("Mountain_NoResourceToUse", resourceCulture);
             }
         }
 
@@ -11664,6 +11844,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_NotPracticed {
             get {
                 return ResourceManager.GetString("Mountain_NotPracticed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to It could not be saved. Try again..
+        /// </summary>
+        internal static string Mountain_NotSaved {
+            get {
+                return ResourceManager.GetString("Mountain_NotSaved", resourceCulture);
             }
         }
 
@@ -11794,6 +11983,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to What you practiced last is on top. What has waited longest is at the bottom..
+        /// </summary>
+        internal static string Mountain_PracticeHint {
+            get {
+                return ResourceManager.GetString("Mountain_PracticeHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Practice it.
         /// </summary>
         internal static string Mountain_PracticeIt {
@@ -11835,6 +12033,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_PutDoneOne {
             get {
                 return ResourceManager.GetString("Mountain_PutDoneOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Put in ({0}).
+        /// </summary>
+        internal static string Mountain_PutIn {
+            get {
+                return ResourceManager.GetString("Mountain_PutIn", resourceCulture);
             }
         }
 
@@ -11920,6 +12127,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Your words could not be read again. This is how your mountain was..
+        /// </summary>
+        internal static string Mountain_RefreshFailed {
+            get {
+                return ResourceManager.GetString("Mountain_RefreshFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to See the list.
         /// </summary>
         internal static string Mountain_SeeList {
@@ -11961,6 +12177,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_SortHint {
             get {
                 return ResourceManager.GetString("Mountain_SortHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Say where each one is from, and its words take that color..
+        /// </summary>
+        internal static string Mountain_SortResourcesHelp {
+            get {
+                return ResourceManager.GetString("Mountain_SortResourcesHelp", resourceCulture);
             }
         }
 
@@ -12033,6 +12258,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_TimeFrom {
             get {
                 return ResourceManager.GetString("Mountain_TimeFrom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The arrow keys go by week, Home and End to the first and the last. Space plays and pauses..
+        /// </summary>
+        internal static string Mountain_TimeKeys {
+            get {
+                return ResourceManager.GetString("Mountain_TimeKeys", resourceCulture);
             }
         }
 
@@ -12141,6 +12375,33 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Mountain_WentBack {
             get {
                 return ResourceManager.GetString("Mountain_WentBack", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words.
+        /// </summary>
+        internal static string Mountain_WordCount {
+            get {
+                return ResourceManager.GetString("Mountain_WordCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} word.
+        /// </summary>
+        internal static string Mountain_WordCountOne {
+            get {
+                return ResourceManager.GetString("Mountain_WordCountOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to word met.
+        /// </summary>
+        internal static string Mountain_WordMet {
+            get {
+                return ResourceManager.GetString("Mountain_WordMet", resourceCulture);
             }
         }
 
@@ -14233,15 +14494,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Dashboard.
-        /// </summary>
-        internal static string Nav_Dashboard {
-            get {
-                return ResourceManager.GetString("Nav_Dashboard", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Feedback.
         /// </summary>
         internal static string Nav_Feedback {
@@ -14269,15 +14521,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Learning Resources.
-        /// </summary>
-        internal static string Nav_LearningResources {
-            get {
-                return ResourceManager.GetString("Nav_LearningResources", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Library.
         /// </summary>
         internal static string Nav_Library {
@@ -14296,11 +14539,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Media Import.
+        ///   Looks up a localized string similar to Main menu.
         /// </summary>
-        internal static string Nav_MediaImport {
+        internal static string Nav_Main {
             get {
-                return ResourceManager.GetString("Nav_MediaImport", resourceCulture);
+                return ResourceManager.GetString("Nav_Main", resourceCulture);
             }
         }
 
@@ -14940,15 +15183,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Onboarding_SkipSetup {
             get {
                 return ResourceManager.GetString("Onboarding_SkipSetup", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Your starter content couldn&apos;t be made. You can set it up later..
-        /// </summary>
-        internal static string Onboarding_StarterContentFailed {
-            get {
-                return ResourceManager.GetString("Onboarding_StarterContentFailed", resourceCulture);
             }
         }
 
@@ -16506,6 +16740,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Register_GoToSignIn {
             get {
                 return ResourceManager.GetString("Register_GoToSignIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Already have an account?.
+        /// </summary>
+        internal static string Register_HaveAccount {
+            get {
+                return ResourceManager.GetString("Register_HaveAccount", resourceCulture);
             }
         }
 
@@ -18283,6 +18526,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Account.
+        /// </summary>
+        internal static string Settings_Account {
+            get {
+                return ResourceManager.GetString("Settings_Account", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Appearance.
         /// </summary>
         internal static string Settings_AppearanceSection {
@@ -19309,6 +19561,393 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No, thanks.
+        /// </summary>
+        internal static string Start_AddNo {
+            get {
+                return ResourceManager.GetString("Start_AddNo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add these {0} words to your mountain?.
+        /// </summary>
+        internal static string Start_AddQuestion {
+            get {
+                return ResourceManager.GetString("Start_AddQuestion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add this word to your mountain?.
+        /// </summary>
+        internal static string Start_AddQuestionOne {
+            get {
+                return ResourceManager.GetString("Start_AddQuestionOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add them.
+        /// </summary>
+        internal static string Start_AddYes {
+            get {
+                return ResourceManager.GetString("Start_AddYes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add it.
+        /// </summary>
+        internal static string Start_AddYesOne {
+            get {
+                return ResourceManager.GetString("Start_AddYesOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reading your account.
+        /// </summary>
+        internal static string Start_Checking {
+            get {
+                return ResourceManager.GetString("Start_Checking", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Go on.
+        /// </summary>
+        internal static string Start_Continue {
+            get {
+                return ResourceManager.GetString("Start_Continue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to That’s enough.
+        /// </summary>
+        internal static string Start_Enough {
+            get {
+                return ResourceManager.GetString("Start_Enough", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Explain things in.
+        /// </summary>
+        internal static string Start_ExplainIn {
+            get {
+                return ResourceManager.GetString("Start_ExplainIn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First, two quick answers.
+        /// </summary>
+        internal static string Start_FirstQuestions {
+            get {
+                return ResourceManager.GetString("Start_FirstQuestions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The drama counts..
+        /// </summary>
+        internal static string Start_Headline {
+            get {
+                return ResourceManager.GetString("Start_Headline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An account saves your mountain on all your devices and turns on everything you practice with..
+        /// </summary>
+        internal static string Start_KeepBody {
+            get {
+                return ResourceManager.GetString("Start_KeepBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep your {0} words.
+        /// </summary>
+        internal static string Start_KeepTitle {
+            get {
+                return ResourceManager.GetString("Start_KeepTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep your mountain.
+        /// </summary>
+        internal static string Start_KeepTitleNone {
+            get {
+                return ResourceManager.GetString("Start_KeepTitleNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep your word.
+        /// </summary>
+        internal static string Start_KeepTitleOne {
+            get {
+                return ResourceManager.GetString("Start_KeepTitleOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to I’m learning.
+        /// </summary>
+        internal static string Start_Learning {
+            get {
+                return ResourceManager.GetString("Start_Learning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You may have met these in an app.
+        /// </summary>
+        internal static string Start_MetInApp {
+            get {
+                return ResourceManager.GetString("Start_MetInApp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You may have met these in class.
+        /// </summary>
+        internal static string Start_MetInClass {
+            get {
+                return ResourceManager.GetString("Start_MetInClass", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You may have met these in dramas.
+        /// </summary>
+        internal static string Start_MetInDramas {
+            get {
+                return ResourceManager.GetString("Start_MetInDramas", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You may have met these in music.
+        /// </summary>
+        internal static string Start_MetInMusic {
+            get {
+                return ResourceManager.GetString("Start_MetInMusic", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your first words could not be made. Try again, or go on and add words later..
+        /// </summary>
+        internal static string Start_NoStarterWords {
+            get {
+                return ResourceManager.GetString("Start_NoStarterWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing was saved yet. Your words are kept, so try again..
+        /// </summary>
+        internal static string Start_NotSaved {
+            get {
+                return ResourceManager.GetString("Start_NotSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You’re offline. Your words are kept, and this continues when there is a connection..
+        /// </summary>
+        internal static string Start_Offline {
+            get {
+                return ResourceManager.GetString("Start_Offline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Try again.
+        /// </summary>
+        internal static string Start_Retry {
+            get {
+                return ResourceManager.GetString("Start_Retry", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Starting your mountain.
+        /// </summary>
+        internal static string Start_Saving {
+            get {
+                return ResourceManager.GetString("Start_Saving", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sign in or create an account.
+        /// </summary>
+        internal static string Start_SignInOrCreate {
+            get {
+                return ResourceManager.GetString("Start_SignInOrCreate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Everyday {0}.
+        /// </summary>
+        internal static string Start_SkillTitle {
+            get {
+                return ResourceManager.GetString("Start_SkillTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skip this.
+        /// </summary>
+        internal static string Start_Skip {
+            get {
+                return ResourceManager.GetString("Start_Skip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Made for you to start with.
+        /// </summary>
+        internal static string Start_StarterDescription {
+            get {
+                return ResourceManager.GetString("Start_StarterDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Starter words.
+        /// </summary>
+        internal static string Start_StarterTitle {
+            get {
+                return ResourceManager.GetString("Start_StarterTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Start my mountain.
+        /// </summary>
+        internal static string Start_StartMountain {
+            get {
+                return ResourceManager.GetString("Start_StartMountain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Everything you learn from adds up here..
+        /// </summary>
+        internal static string Start_Tagline {
+            get {
+                return ResourceManager.GetString("Start_Tagline", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Seen or heard is enough. You don’t have to know them..
+        /// </summary>
+        internal static string Start_TapHint {
+            get {
+                return ResourceManager.GetString("Start_TapHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tap the words you’ve met.
+        /// </summary>
+        internal static string Start_TapTitle {
+            get {
+                return ResourceManager.GetString("Start_TapTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use my email.
+        /// </summary>
+        internal static string Start_UseEmail {
+            get {
+                return ResourceManager.GetString("Start_UseEmail", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words.
+        /// </summary>
+        internal static string Start_WordCount {
+            get {
+                return ResourceManager.GetString("Start_WordCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 1 word.
+        /// </summary>
+        internal static string Start_WordCountOne {
+            get {
+                return ResourceManager.GetString("Start_WordCountOne", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words from an app.
+        /// </summary>
+        internal static string Start_WordsFromApp {
+            get {
+                return ResourceManager.GetString("Start_WordsFromApp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words from class.
+        /// </summary>
+        internal static string Start_WordsFromClass {
+            get {
+                return ResourceManager.GetString("Start_WordsFromClass", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words from dramas.
+        /// </summary>
+        internal static string Start_WordsFromDramas {
+            get {
+                return ResourceManager.GetString("Start_WordsFromDramas", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words from music.
+        /// </summary>
+        internal static string Start_WordsFromMusic {
+            get {
+                return ResourceManager.GetString("Start_WordsFromMusic", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, {1}.
+        /// </summary>
+        internal static string Start_WordSpoken {
+            get {
+                return ResourceManager.GetString("Start_WordSpoken", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not ready? Your words wait on this device until you are..
+        /// </summary>
+        internal static string Start_WordsWait {
+            get {
+                return ResourceManager.GetString("Start_WordsWait", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Status.
         /// </summary>
         internal static string Status {
@@ -19494,15 +20133,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_Known {
             get {
                 return ResourceManager.GetString("Study_Known", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} known of {1} words · {2}% accuracy over 7 days.
-        /// </summary>
-        internal static string Study_KnownSummary {
-            get {
-                return ResourceManager.GetString("Study_KnownSummary", resourceCulture);
             }
         }
 

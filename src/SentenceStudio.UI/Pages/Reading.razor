@@ -147,6 +147,7 @@
     [Inject] private SentenceStudio.Data.Stores.IVocabularyProgressStore ProgressRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IVocabularyLookupStore LookupRepo { get; set; } = default!;
     [Inject] private SentenceStudio.Data.Stores.IUserActivityStore ActivityRepo { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private ILogger<Reading> Logger { get; set; } = default!;
@@ -1344,6 +1345,7 @@
                 return;
             }
 
+            CacheService.InvalidateVocabSummary();
             var reloaded = await ResourceRepo.GetResourceAsync(resource.Id, owner);
             if (reloaded?.Vocabulary is { } vocabulary)
             {

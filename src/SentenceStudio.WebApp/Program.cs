@@ -189,6 +189,14 @@ builder.Services.AddSingleton<IAudioPlayerFactory, WebAudioPlayerFactory>();
 // No-op sync service — server doesn't sync to itself, but Blazor [Inject] requires registration
 builder.Services.AddSingleton<SentenceStudio.Services.ISyncService>(
     new SentenceStudio.Services.NoOpSyncService());
+// The start: its draft is in the visitor's browser, never in the preferences all visitors share.
+builder.Services.AddScoped<SentenceStudio.WebUI.Services.BrowserStartDraftStore>();
+builder.Services.AddScoped<SentenceStudio.Services.Starting.IStartDraftStore>(
+    sp => sp.GetRequiredService<SentenceStudio.WebUI.Services.BrowserStartDraftStore>());
+builder.Services.AddSingleton<SentenceStudio.Services.Starting.IStartConfirmation, SentenceStudio.Services.Starting.ServerStartConfirmation>();
+SentenceStudio.Services.Starting.StartRegistration.AddStart(builder.Services,
+    sp => sp.GetRequiredService<SentenceStudio.WebUI.Services.BrowserStartDraftStore>().Language,
+    sp => sp.GetRequiredService<SentenceStudio.WebUI.Services.BlazorLocalizationService>().Get);
 // Post-login routing decision (issue #187). Webapp also needs the router because
 // MainLayout consults it on every authenticated render.
 builder.Services.AddSingleton<SentenceStudio.Services.IPostLoginRouter, SentenceStudio.Services.PostLoginRouter>();

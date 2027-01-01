@@ -25,6 +25,12 @@ internal sealed partial class AndroidSliceShell
     private readonly Dictionary<string, (double Width, double Height)> _studySizes = [];
     private StudyMountain? _studyMountain;
 
+    /// <summary>
+    /// How far which words have been marked and filled in. Kept here and not in the composition, which starts again when a notice over the
+    /// header goes or a sync brings a new mountain of the same words.
+    /// </summary>
+    private (string Words, TimeSpan Elapsed) _studyFill = (string.Empty, TimeSpan.Zero);
+
     /// <summary>Moves when a measured part of Study has another size; only the mountain's place reads it.</summary>
     private readonly MutableState<int> _studyMeasured = new(0);
 
@@ -46,6 +52,7 @@ internal sealed partial class AndroidSliceShell
 
     private void ResetStudyMountain()
     {
+        _studyFill = (string.Empty, TimeSpan.Zero);
         _studyMountain?.Dispose();
         _studyMountain = null;
     }
@@ -131,8 +138,12 @@ internal sealed partial class AndroidSliceShell
                 lines.Add(new(size.Width - (part == "counts" ? 16 : 0), top, top + size.Height));
                 top += size.Height + 2;
             }
-            return StudyMountainRoom.BesideHeader(rowWidth, top - 2, WindowFontScale, lines) is { } place
-                ? StudyMountainAt(place.Width, place.Height, place.Top, place, seenTo: place.Top, palette) : new Box();
+            if (StudyMountainRoom.BesideHeader(rowWidth, top - 2, WindowFontScale, lines) is not { } place)
+                return new Box();
+            // "808개 중 152개" can be wider than the mountain; beside the last line there is more room.
+            var end = place.Top + place.Height;
+            var beside = lines.Where(line => line.Bottom > end - StudyMountainPartHeight && line.Top < end).Select(line => line.Right).DefaultIfEmpty(0).Max();
+            return StudyMountainAt(place.Width, place.Height, place.Top, place, seenTo: place.Top, palette, partWidth: rowWidth - beside - 8);
         }),
     };
 
@@ -141,9 +152,10 @@ internal sealed partial class AndroidSliceShell
     // ---- The mountain -------------------------------------------------------------------------
 
     /// <param name="beside">Its room beside the header, where a low one has no line under it; null under the cards.</param>
+    /// <param name="partWidth">How wide the line under it can be, when that is more than its own width.</param>
     /// <param name="seenTo">It is on the screen while the page is scrolled no further than this.</param>
     private ComposableNode StudyMountainAt(double width, double height, double top, StudyMountainRoom.Beside? beside, double seenTo,
-        AndroidVisualPalette palette)
+        AndroidVisualPalette palette, double partWidth = 0)
     {
         if (_studyMountain is not { } study || study.In(width, height) is not { } today)
             return new Box();
@@ -163,7 +175,8 @@ internal sealed partial class AndroidSliceShell
         {
             var line = StudyCaption(said, palette, StudyMountainKey + ".part");
             (line.MaxLines, line.Align) = (1, TextAlign.Center);
-            line.Modifier = isLow ? Modifier.Padding(end: 8).TestTag(StudyMountainKey + ".part") : Modifier.FillMaxWidth().TestTag(StudyMountainKey + ".part");
+            line.Modifier = isLow ? Modifier.Padding(end: 8).TestTag(StudyMountainKey + ".part") : Modifier
+                .WidthIn(min: (int)width, max: (int)Math.Max(width, partWidth)).TestTag(StudyMountainKey + ".part");
             part = line;
         }
         var spoken = MountainWordsText.SpokenToday(today);
@@ -176,22 +189,22 @@ internal sealed partial class AndroidSliceShell
                 semantics.OnClick(OpenTodayOnMountain);
             });
         return isLow ? new Row(Arrangement.SpacedBy(0), Alignment.Vertical.Bottom) { place, part, picture }
-            : new Column { place.Width(new Dp((float)width)), picture, part };
+            : new Column(Arrangement.Top, Alignment.Horizontal.End) { place, picture, part };
     }
 
     /// <summary>
-    /// The picture. The words that became known since this device last showed them fill in one after another, once, when the
-    /// page is there to be seen; with animations removed they are filled in at once.
+    /// The picture. What is new since this device last showed it comes in one after another, once, when the page is there to be
+    /// seen: the marks of words practiced today, then the words that became known. With animations removed all is there at once.
     /// </summary>
     private ComposableNode StudyMountainPicture(StudyMountain study, TodaysMountain today, double width, double height, double seenTo,
         AndroidVisualPalette palette)
     {
-        var filling = today.Filling;
-        var moves = filling.Count > 0 && global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
-        _studyPicture.Set(moves ? today.At(0) : today.Mountain, MountainLight.All, width, height, palette, WindowDensity, today.Layout);
+        var steps = today.Steps(palette.Theme.IsDarkSurface);
+        var moves = steps.Count > 0 && global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
+        _studyPicture.Set(moves ? today.At(0, 0) : today.Mountain, MountainLight.All, width, height, palette, WindowDensity, today.Layout);
         var (size, tall) = (new Dp((float)width), new Dp((float)height));
         var still = new Box { Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope => _studyPicture.Draw(scope)) };
-        if (filling.Count == 0)
+        if (steps.Count == 0)
             return still;
         return new Box
         {
@@ -199,32 +212,36 @@ internal sealed partial class AndroidSliceShell
             still,
             new Composed(composer =>
             {
-                var pace = new MountainFillPace(filling.Count);
-                var key = AndroidEffectKey.Of(today);
+                var pace = new MountainFillPace(steps.Count);
+                var words = $"{string.Join(',', today.Marking)}|{string.Join(',', today.Filling)}";
+                var key = AndroidEffectKey.Of(words);
+                if (_studyFill.Words != words)
+                    _studyFill = (words, TimeSpan.Zero);
                 var frames = composer.Remember(() => new MutableState<int>(0), key);
-                var elapsed = composer.Remember(() => new TimeSpan[1], key);
                 composer.Effect(key, async cancellationToken =>
                 {
                     TimeSpan? last = null;
-                    while (moves && elapsed[0] < pace.Duration)
+                    while (moves && _studyFill.Elapsed < pace.Duration)
                     {
                         var now = await AndroidFrames.NextAsync(cancellationToken);
                         // It waits for the learner to look: in another app, under Sam, or further down on the page.
                         var isSeen = _inForeground && !IsSamPresented && _dashboardScroll.Value <= (seenTo + 24) * WindowDensity;
                         if (isSeen && last is { } before && now > before)
-                            elapsed[0] += now - before;
+                            _studyFill.Elapsed += now - before;
                         last = isSeen ? now : null;
                         frames.Value++;
                     }
                     study.KeepFilled(today);
+                    _studyFill = (string.Empty, TimeSpan.Zero);
                 });
                 return new Box
                 {
                     Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope =>
                     {
                         _ = frames.Value;
-                        var at = elapsed[0];
-                        _studyPicture.DrawFilling(scope, filling, word => pace.Size(word, at), pace.Begun(at), palette);
+                        var at = _studyFill.Elapsed;
+                        if (moves)
+                            _studyPicture.DrawSteps(scope, steps, step => pace.Size(step, at), pace.Begun(at), palette);
                     }),
                 };
             }),

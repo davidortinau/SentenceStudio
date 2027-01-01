@@ -281,7 +281,7 @@ internal sealed partial class AndroidSliceShell
     private static ComposableNode MoreSegments(string tag,
         IReadOnlyList<(string Value, string Label)> options, string selected,
         Action<string> changed, bool enabled, bool allowReselect = false,
-        Func<string, string>? segmentTag = null)
+        Func<string, string>? segmentTag = null, Sp? size = null)
     {
         var row = new SingleChoiceSegmentedButtonRow
         {
@@ -303,7 +303,10 @@ internal sealed partial class AndroidSliceShell
                     semantics.Selected(isSelected);
                 }),
             };
-            button.Add(new Text(label) { MaxLines = 1, Overflow = TextOverflow.Ellipsis });
+            var text = new Text(label) { MaxLines = 1, Overflow = TextOverflow.Ellipsis };
+            if (size is { } own)
+                text.FontSize = own;
+            button.Add(text);
             row.Add(button);
         }
         if (enabled)
