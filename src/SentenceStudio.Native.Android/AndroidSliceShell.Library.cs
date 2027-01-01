@@ -146,6 +146,13 @@ internal sealed partial class AndroidSliceShell
         return left;
     }
 
+    /// <summary>A tap in the list beside the form: what it opens would be under the form, so the form goes first or asks.</summary>
+    private void UnderNewWord(Action open)
+    {
+        if (LeaveNewWord())
+            open();
+    }
+
     private bool HandleNewWordBack()
     {
         if (!IsNewWordShown)

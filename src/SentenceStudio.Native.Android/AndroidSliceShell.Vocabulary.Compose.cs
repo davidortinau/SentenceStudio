@@ -26,7 +26,7 @@ internal sealed partial class AndroidSliceShell
     private (byte[] Source, Bitmap? Bitmap) _vocabularyPhoto;
 
     private ComposableNode RenderVocabulary(AndroidVisualPalette palette) =>
-        VocabularyDetail(palette) ?? (_mountainWordLoading ? MountainWordLoading(palette) : VocabularyList(palette));
+        VocabularyDetail(palette) ?? (_mountainWay.IsWordOpening ? MountainWordLoading(palette) : VocabularyList(palette));
 
     // The mountain's "Open word" reads the list first; its page is on screen from the start.
     private ComposableNode MountainWordLoading(AndroidVisualPalette palette) => new Column
@@ -561,7 +561,7 @@ internal sealed partial class AndroidSliceShell
                 .Clip(Shape.RoundedCorners(AndroidVisualTheme.CardRadius))
                 .Clickable(selecting
                     ? () => vocabulary.ToggleSelected(id)
-                    : () => RunMoreOnUi(() => vocabulary.OpenWordAsync(id)))
+                    : () => UnderNewWord(() => RunMoreOnUi(() => vocabulary.OpenWordAsync(id))))
                 .TestTag($"native.vocabulary.card.{word.Id}")
                 .Semantics(semantics =>
                 {
@@ -622,7 +622,7 @@ internal sealed partial class AndroidSliceShell
         var tag = $"native.vocabulary.card.{id}";
         var key = $"vocabulary.row.{id}";
         var label = $"{word.TargetTerm}, {Localize("More")}";
-        var more = new IconButton(() => ToggleMoreMenu(key), enabled: true)
+        var more = new IconButton(() => UnderNewWord(() => ToggleMoreMenu(key)), enabled: true)
         {
             Modifier = Modifier.TestTag(tag + ".more")
                 .Semantics(semantics => semantics.ContentDescription(label)),
@@ -758,11 +758,12 @@ internal sealed partial class AndroidSliceShell
                     _ => "Vocabulary_FilterTypeSentence"
                 })),
             VocabularyFilter(vocabulary, state, "status", "Vocabulary_StatusLabel",
-                "Vocabulary_AllStatus", ["known", "learning", "unknown"], live, palette,
+                "Vocabulary_AllStatus", ["known", "learning", "unknown", SearchQueryParser.StatusNotKnown], live, palette,
                 value => Localize(value switch
                 {
                     "known" => "Vocabulary_Known",
                     "learning" => "Vocabulary_Learning",
+                    SearchQueryParser.StatusNotKnown => "Mountain_NotKnown",
                     _ => "Vocabulary_Unknown"
                 })),
             VocabularyFilter(vocabulary, state, "source", "WordSource_Label", "WordSource_All",

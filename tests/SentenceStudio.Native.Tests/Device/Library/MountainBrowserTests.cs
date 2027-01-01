@@ -194,6 +194,39 @@ public sealed class MountainBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task AChangeThatWasNotSaved_IsStillSaidAfterTheWordsAreReadAgain()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        await _mountain.OpenSortingAsync(A);
+        // The only target left does not take the word: it is deleted elsewhere.
+        await _db.ExecAsync(A, "DELETE FROM \"VocabularyWord\" WHERE \"Id\" = 'alone'");
+        await _mountain.PutInAsync(A, "film");
+        Assert.Equal("Mountain_ChangeFailed", _mountain.NoticeKey);
+        Assert.Null(_mountain.Put);
+        await _mountain.RefreshAsync(A);
+        Assert.Equal("Mountain_ChangeFailed", _mountain.NoticeKey);
+        Assert.Equal(6, _mountain.Mountain!.Met);
+    }
+
+    [Fact]
+    public async Task ALanguageChangedOnAnotherDevice_ShowsItsWords_AndNeverWaitsForTheOldOne()
+    {
+        await SeedAsync();
+        await _mountain.OpenAsync(A);
+        _mountain.LightSource(WordSources.Drama);
+        await _db.ExecAsync(A, "UPDATE \"UserProfile\" SET \"TargetLanguage\" = 'German' WHERE \"Id\" = @a", ("@a", A));
+        await ResourceAsync("buch", "Article", "German");
+        await WordsAsync("buch", "das-meer");
+        await _db.ExecAsync(A, "UPDATE \"VocabularyWord\" SET \"Language\" = 'German' WHERE \"Id\" = 'das-meer'");
+
+        await _mountain.RefreshAsync(A);
+        Assert.Equal(["das-meer"], _mountain.Mountain!.Words.Select(word => word.Id));
+        Assert.Equal(MountainChoice.All, _mountain.Choice);
+        Assert.False(_mountain.IsLoading);
+    }
+
+    [Fact]
     public async Task ManyWordsGoIntoAResourceInOneSave_OnlyTheLearnersOwnOfItsLanguage()
     {
         await SeedAsync();

@@ -781,9 +781,14 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Auth = state;
     });
     private void OnDashboardChanged(NativeDashboardState state) =>
-        Publish(() => Dashboard = _preview || HasDashboardOwner(Auth.UserId)
-            ? _dashboard?.State ?? state
-            : new(NativePhase.Blocked, ErrorKey: NativeText.PlanError));
+        Publish(() =>
+        {
+            var language = Dashboard.TargetLanguage;
+            Dashboard = _preview || HasDashboardOwner(Auth.UserId)
+                ? _dashboard?.State ?? state
+                : new(NativePhase.Blocked, ErrorKey: NativeText.PlanError);
+            FollowMountainLanguage(language, Dashboard.TargetLanguage);
+        });
     private void OnQuizChanged(NativeQuizState state) =>
         Publish(() => UpdateQuizState(_preview || HasDashboardOwner(Auth.UserId)
             ? _quiz?.State ?? state
@@ -878,7 +883,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             && Destination != NativeDestination.VocabularyQuiz)
             ClosePhotoDialogWithoutRestore();
         NoteActivityPractice();
-        ReturnToMountain();
+        FollowLibrary();
         activity.UpdateBackHandling(IsMoreScreenOpen
             || IsNewWordShown
             || IsSortingShown

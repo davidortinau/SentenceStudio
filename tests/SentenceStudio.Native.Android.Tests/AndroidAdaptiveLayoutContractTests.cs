@@ -82,7 +82,7 @@ public sealed class AndroidAdaptiveLayoutContractTests
         Assert.Contains("appBar.NavigationIcon = back;", resources);
         // Recent lookups is an icon, so the Vocabulary title fits a 380 dp column and a phone.
         var lookups = Source("AndroidSliceShell.Lookups.Compose.cs");
-        Assert.Contains("new IconButton(OpenRecentLookups, enabled: enabled)", lookups);
+        Assert.Contains("new IconButton(() => UnderNewWord(OpenRecentLookups), enabled: enabled)", lookups);
         Assert.DoesNotContain("new TextButton(OpenRecentLookups", lookups);
     }
 

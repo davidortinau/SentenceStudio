@@ -78,7 +78,7 @@ internal sealed partial class AndroidSliceShell
     {
         // An icon, as iOS's clock symbol, so the page title keeps its room in a narrow column.
         var label = Localize("Lookups_Title");
-        var button = new IconButton(OpenRecentLookups, enabled: enabled)
+        var button = new IconButton(() => UnderNewWord(OpenRecentLookups), enabled: enabled)
         {
             Modifier = Modifier.TestTag(RecentLookupsAccess.Open)
                 .Semantics(semantics => semantics.ContentDescription(label)),

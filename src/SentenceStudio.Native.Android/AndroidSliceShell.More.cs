@@ -90,8 +90,8 @@ internal sealed partial class AndroidSliceShell
             return;
         _moreMenu = null;
         Error.Value = string.Empty;
-        // Not opened by the mountain: it does not go back there.
-        (_pageFromMountain, _wordFromMountain) = (false, false);
+        // Not opened by the mountain: closing it does not count as its word's end.
+        _mountainWay.ForgetWord();
         var owner = MoreOwner();
         if (owner is null)
             global::Android.Util.Log.Warn("SentenceStudio.Native",
@@ -240,10 +240,12 @@ internal sealed partial class AndroidSliceShell
         var page = MorePage;
         if (page == MoreScreen.None || IsMorePageBlocked(page))
             return;
-        // What the mountain opened goes back to it.
-        MorePage = page == MoreScreen.Vocabulary && _pageFromMountain ? MoreScreen.Mountain : MoreScreen.None;
+        // Under what the mountain opened is the mountain (MorePage).
+        if (page == MoreScreen.Mountain)
+            LeaveMountain();
+        MorePage = MoreScreen.None;
         if (page == MoreScreen.Vocabulary)
-            (_pageFromMountain, _wordFromMountain) = (false, false);
+            _mountainWay.ForgetWord();
         _moreMenu = null;
         ReleaseMorePage(page);
         if (_tab == ShellTab.Library)

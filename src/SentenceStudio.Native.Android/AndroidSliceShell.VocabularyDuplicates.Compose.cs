@@ -147,7 +147,7 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode VocabularyListMenu(VocabularyBrowser vocabulary,
         AndroidVisualPalette palette, bool enabled)
     {
-        var more = new IconButton(() => ToggleMoreMenu(VocabularyListMenuKey), enabled: enabled)
+        var more = new IconButton(() => UnderNewWord(() => ToggleMoreMenu(VocabularyListMenuKey)), enabled: enabled)
         {
             Modifier = Modifier.TestTag("native.vocabulary.more")
                 .Semantics(semantics => semantics.ContentDescription(Localize("More"))),

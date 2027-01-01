@@ -36,10 +36,15 @@ internal sealed partial class AndroidSliceShell
     /// <summary>The latest profile row read; an older read that finishes later is ignored.</summary>
     private int _profileSummaryRequest;
 
-    /// <summary>The page above the current tab's root; None at the root.</summary>
+    /// <summary>
+    /// The page above the current tab's root; None at the root. The mountain's is not kept here: it follows from
+    /// its use and the window (<see cref="AndroidMountainWay"/>), and beside the list there is none.
+    /// </summary>
     private MoreScreen MorePage
     {
-        get => _tabPages[(int)_tab];
+        get => _tabPages[(int)_tab] is not MoreScreen.None and var page ? page
+            : _tab == ShellTab.Library && Destination == NativeDestination.Dashboard && _mountainWay.ShowsPage(IsLibrarySplit)
+                ? MoreScreen.Mountain : MoreScreen.None;
         set => _tabPages[(int)_tab] = value;
     }
 
@@ -65,7 +70,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>A save is running on the shown page: the tabs wait, as Back does.</summary>
     private bool IsTabNavigationBlocked => Busy.Value || _resources?.IsNavigationBlocked == true
-        || IsMorePageBlocked(MorePage) || IsSettingsPageBlocked || _newWord?.IsSaving == true || _sorting?.IsSaving == true;
+        || IsMorePageBlocked(MorePage) || IsSettingsPageBlocked || _newWord?.IsSaving == true || _mountain?.IsSaving == true;
 
     /// <summary>
     /// A tab tap. The shown tab returns to its root (iOS pops the Library to its list);
@@ -146,8 +151,13 @@ internal sealed partial class AndroidSliceShell
     /// <summary>Re-tapping the shown tab: its page closes (unless saving) and the root shows.</summary>
     private void PopTabToRoot()
     {
-        if (_tab == ShellTab.Library && !LeaveNewWord())
-            return;
+        if (_tab == ShellTab.Library)
+        {
+            if (!LeaveNewWord())
+                return;
+            // Also past the mountain's page under a word or the list that it opened.
+            LeaveMountain();
+        }
         if (IsMoreScreenOpen)
         {
             CloseMoreScreen();
@@ -205,6 +215,7 @@ internal sealed partial class AndroidSliceShell
         if (!IsLibraryListShown || Busy.Value || !Enum.IsDefined(section) || !LeaveNewWord())
             return;
         _libraryErrorKey = null;
+        LeaveMountain();
         switch (section)
         {
             case LibrarySection.Resources:
@@ -259,7 +270,11 @@ internal sealed partial class AndroidSliceShell
     {
         if (!IsLibraryListShown || Busy.Value || !LeaveNewWord())
             return;
-        Publish(() => _libraryErrorKey = null);
+        Publish(() =>
+        {
+            _libraryErrorKey = null;
+            LeaveMountain();
+        });
         open();
     }
 

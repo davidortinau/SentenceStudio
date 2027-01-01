@@ -62,10 +62,8 @@
              Link="AndroidProfileAccountRules.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidShellLog.cs"
              Link="AndroidShellLog.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidMountain.cs"
-             Link="AndroidMountain.cs" />
-    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidMountainSort.cs"
-             Link="AndroidMountainSort.cs" />
+    <Compile Include="../../src/SentenceStudio.Native.Android/AndroidMountainWay.cs"
+             Link="AndroidMountainWay.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidReadingLayout.cs"
              Link="AndroidReadingLayout.cs" />
     <Compile Include="../../src/SentenceStudio.Native.Android/AndroidWindowPosture.cs"

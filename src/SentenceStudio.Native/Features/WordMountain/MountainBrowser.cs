@@ -299,17 +299,17 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
     {
         if (Unsorted is not { WithoutResource: { Count: > 0 } words } || Targets.FirstOrDefault(target => target.Id == resourceId) is not { } target)
             return Task.CompletedTask;
+        var added = 0;
         return SaveAsync(owner, async () =>
         {
             var result = await store.AttachVocabularyAsync(owner, resourceId, words, _lifetime.Token);
-            if (result.Result != NativeResourceMutationResult.Success)
-                return false;
-            Put = (result.Added, target.Title);
-            return true;
-        });
+            added = result.Added;
+            return result is { Result: NativeResourceMutationResult.Success, Added: > 0 };
+        }, () => Put = (added, target.Title));
     }
 
-    private async Task SaveAsync(string owner, Func<Task<bool>> save)
+    /// <param name="saved">What the page then shows; run where the state is changed, not where the store works.</param>
+    private async Task SaveAsync(string owner, Func<Task<bool>> save, Action? saved = null)
     {
         if (_disposed || IsSaving || !Trusted(owner))
             return;
@@ -318,7 +318,10 @@ internal class MountainBrowser(IServiceScopeFactory scopes, INativeResourceStore
         try
         {
             if (await OffUiAsync(save))
+            {
                 pendingWrites.MarkPending(owner);
+                saved?.Invoke();
+            }
             else
                 NoticeKey = "Mountain_ChangeFailed";
         }
