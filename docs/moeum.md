@@ -103,3 +103,82 @@ and in MAUI, where Bootstrap Icons has none. Settings was a toothed gear on all 
 - On Android a member the Compose package calls by name needs a keep rule, or only Release fails: the fonts
   needed one for `FontStyle` (`proguard-compose-jni.cfg`).
 - Android's Guided card keeps its two icons in the text's colour, as in every theme.
+
+## Milestone 2: Study and the Library, met and known, Add Word
+
+Built for iOS, with every rule the other clients need in shared code. No schema change.
+
+### Met and known
+
+**Met** is every word the learner has in the language they study: recorded to them, in a resource or not,
+practised or not. **Known** is `VocabularyKnownRule`, in the learner's learning mode. A word is in a language
+as `TargetLanguageScope` says: by its own language, or, when it has none, by a resource of its owner that is
+not a smart list.
+
+| | Server | Device |
+| --- | --- | --- |
+| The rule | `VocabularyWordOwnership.MetBy` | `DeviceStoreAccess.MetWord` |
+| Study's header | `GetVocabSummaryCountsAsync`, summed by `VocabProgressSummary.Met` | the same, `DeviceVocabularyProgressStore` |
+| The Library's Vocabulary count | no page yet; use `VocabProgressSummary.Met` | `NativeLibraryCounts` (`DeviceProfileReads`) |
+| The Vocabulary list as it opens | the `language:` filter (`TargetLanguageScope.IsWordIn`) | the same, `VocabularyFilterState` |
+
+- Before, the header left out a word in no resource, and the Library counted every language.
+- New, Learning, Review and Known split the met words: each word is in one. So a word in no resource can be
+  counted under Review although it is never due: what is due still asks for a resource (`GetDueVocabularyAsync`
+  and the plan are as they were). Only Sam reads these parts; his word search already counted so.
+- Progress of a word that is not the learner's, or is in another language, counts nowhere (the Brot tests).
+- Sam's `TotalWordCount` is the same number, so it now equals `VocabularyScreenWordCount`.
+
+`DeviceMetWordsTests` holds the three counts together in three languages for two owners.
+
+### Study
+
+- The header has "1,284 met" beside an open ring and "376 known" beside a filled dot, and the accuracy on the
+  next line. One element, read out as one sentence. With no right answer in seven days there is no accuracy line.
+- No text under 17 points, in every theme: `AppController.PageStyle` is the style with that floor
+  (`AppStyle.Readable`), and the pages of `Views/Dashboard` and `Views/Library` use it. Other screens' roles
+  keep their sizes. Bold stays bold; both text size settings still apply.
+- A tile's name is now 17 points, so a tile needs 118 instead of 104. This gives four columns on an opened
+  Duo and two on a phone, as in the pictures, and one where two would cut a word.
+- A plan step's mark is a ring with its number, filled from the bottom as the step goes on and solid when it is done.
+- The counts are read again on coming back to Study, without reloading the plan.
+
+### The Library
+
+- **Add Word** is first in Quick add. It opens the form Vocabulary's plus opens, over the page that is open or
+  over none, and Add, Cancel and Back return there. It has its own browser, so a search, a place in a list or an
+  unsaved draft under it is kept. A short message says the word was added.
+- Quick add's tiles stand on the page, without a card around them.
+- The counts are read again after every action on a resource, a word, a skill, a pair or an import, after a word
+  is added, and when the language studied changes.
+- In the lists a word's status is on its first line and a resource's date beside its kind, so that larger text is
+  not cut. In very large text a row stacks (`NativeAdaptiveLayout.RowsStack`).
+- On iPad the strip behind the tab bar is the page's colour, in every theme (`containerBackground`, new in the
+  SwiftUI package).
+
+### Not as in the plan or its pictures
+
+- "Your mountain", source colours and "TOPIK words" are not there; they belong to later milestones or wait.
+- The titles of Study and Library are the system's bar titles, not large text on the page.
+- The open place in the Library's list keeps its check mark where the picture has an arrow.
+- The number in a step's mark is 17 points, larger than drawn.
+
+### For Android and the web
+
+| Need | Use |
+| --- | --- |
+| The header's texts and its spoken sentence | `StudySummaryText.From(summary, text)` |
+| How many words were met | `VocabProgressSummary.Met`, `NativeLibraryCounts` |
+| Columns of the tiles on Study | `NativeAdaptiveLayout.StudyTileColumns` (already changed; Android takes it as it is) |
+| Columns and lines of Quick add | `NativeAdaptiveLayout.QuickAddColumns`, `QuickAddLabelsWrap` |
+| When a list row stacks | `NativeAdaptiveLayout.RowsStack` |
+| The new word's form without a list | `VocabularyBrowser.OpenForNewWordAsync(owner)`, with a browser of its own |
+| The counts on coming back to Study | `NativeDashboardPresenter.RefreshVocabularyAsync` |
+
+- Texts: `Study_Met`, `Study_Known`, `Study_Accuracy`, `Study_SummarySpoken`, `Study_SummarySpokenOne`,
+  `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
+- IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
+  `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
+- Android's Library shows no Vocabulary count yet; the counter is there.
+- The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
+  `ProgressCacheService.InvalidateVocabSummary`, as the other changes of words do, or the header is late.
