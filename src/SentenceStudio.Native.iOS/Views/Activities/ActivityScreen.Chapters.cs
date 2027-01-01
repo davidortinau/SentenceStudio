@@ -95,7 +95,8 @@ internal sealed partial class ActivityScreen
     internal static Element Message(string key, string text, bool two, AppStyle style)
     {
         double size = two ? text.Length > 34 ? 42 : 52 : text.Length > 34 ? 30 : 36;
-        return style.Sized(key, text, size * Math.Min(style.TextScale, 1.5), 700, Ink);
+        return new Text(key) { Value = text }
+            .Font(style.SizedFont(size * Math.Min(style.TextScale, 1.5), 700, heading: style.Appearance.Selection.ThemeId == "moeum")).ForegroundStyle(Ink.ToColor());
     }
 
     /// <summary>What follows the message, under it.</summary>

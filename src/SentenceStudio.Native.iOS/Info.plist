@@ -18,8 +18,13 @@
     </dict>
     <key>UIAppFonts</key>
     <array>
+      <string>Fonts/BricolageGrotesque-ExtraBold.ttf</string>
       <string>Fonts/CabinSketch-Bold.ttf</string>
       <string>Fonts/CabinSketch-Regular.ttf</string>
+      <string>Fonts/InstrumentSans-Bold.ttf</string>
+      <string>Fonts/InstrumentSans-Medium.ttf</string>
+      <string>Fonts/InstrumentSans-Regular.ttf</string>
+      <string>Fonts/InstrumentSans-SemiBold.ttf</string>
       <string>Fonts/Lato-Bold.ttf</string>
       <string>Fonts/Lato-Italic.ttf</string>
       <string>Fonts/Lato-Regular.ttf</string>

@@ -22,6 +22,7 @@ internal static class AppColors
     /// <summary>A switch's on-track: the fill primary in light mode, the readable primary in dark, where Sketchy's and Flatly's fill primary is nearly the card colour.</summary>
     internal static ColorPair SwitchTrack { get; private set; }
     internal static ColorPair Accent { get; private set; }
+    internal static ColorPair Tile { get; private set; }
     internal static ColorPair OnPrimary { get; private set; }
     internal static ColorPair Success { get; private set; }
     internal static ColorPair Danger { get; private set; }
@@ -38,6 +39,7 @@ internal static class AppColors
         Page = appearance.BodyBackground;
         Card = appearance.CardSurface;
         Elevated = appearance.ElevatedSurface;
+        Tile = appearance.TileSurface;
         Track = appearance.ProgressTrack;
         Border = appearance.Border;
         Primary = appearance.Primary;
@@ -654,7 +656,7 @@ internal static class AppFont
 
     /// <summary>The theme face for a weight at an exact point size, or the system font at that weight.</summary>
     internal static Font Face(string faceName, double points, double weight) => faceName.Length > 0
-        ? NeuchaHangulFallback(faceName, weight) is { } fallback
+        ? HangulFallback(faceName, weight) is { } fallback
             ? Font.CTFont(faceName, points, [fallback])
             : Font.CustomFixedSize(faceName, points)
         : Font.System(points).Weight(Weight(weight));
@@ -665,9 +667,13 @@ internal static class AppFont
     // the weighted Hangul face goes in the cascade list. Regular keeps the plain custom font.
     // KD-FONT-SKETCHY-HEAVY: the iOS 26.5 runtime's AppleSDGothicNeo.ttc stops at Bold 700; it has
     // no ExtraBold or Heavy (fontTools probe; macOS has both), so 800/900 Hangul falls back to the
-    // default cascade on iOS. No text role uses weight 800 or 900 now.
-    internal static string? NeuchaHangulFallback(string faceName, double weight) =>
-        faceName != "Neucha" ? null : Weight(weight) switch
+    // default cascade on iOS.
+    // Moeum's faces have no Hangul either. Each is one weight, and the system takes Regular for it
+    // whatever that weight is, so they name theirs; Bricolage Grotesque is ExtraBold and takes Bold.
+    internal static string? HangulFallback(string faceName, double weight) =>
+        faceName == "BricolageGrotesque-ExtraBold" ? "AppleSDGothicNeo-Bold"
+        : faceName != "Neucha" && !faceName.StartsWith("InstrumentSans-", StringComparison.Ordinal) ? null
+        : Weight(weight) switch
         {
             FontWeight.Medium => "AppleSDGothicNeo-Medium",
             FontWeight.Semibold => "AppleSDGothicNeo-SemiBold",

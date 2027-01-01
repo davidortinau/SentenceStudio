@@ -83,7 +83,7 @@ FormLabel 16 400, Brand/StatNumber viewport-based 700, Badge 16/12 700.
 
 ## 5. Navigation and tab bar
 
-- Tabs: Study (`graduationcap`), Library (`books.vertical`), Settings (`gearshape`), and Sam
+- Tabs: Study (`mountain.2`), Library (`books.vertical`), Settings (`gearshape`), and Sam
   (`bubble.left.and.bubble.right.fill`) in the trailing search-role slot, hidden when Sam is not
   offered - `App/ApplicationScene.cs:303-318`.
 - Style `tabBarOnly`; on iPhone the bar minimizes on scroll down - `:318-322`.

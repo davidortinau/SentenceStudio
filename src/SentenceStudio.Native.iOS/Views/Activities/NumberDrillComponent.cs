@@ -594,7 +594,7 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
         var correct = string.Format(CultureInfo.CurrentCulture, Text(NativeNumberDrillText.CorrectCount),
             state.CorrectCount);
         var success = style.Appearance.Success;
-        var white = new ColorPair("#FFFFFF", "#FFFFFF");
+        var onSuccess = style.Appearance.OnSuccess;
         var gutter = LayoutMetrics.PageGutter(style.ViewportWidth);
         return new Surface("native.numberdrill.footer")
         {
@@ -630,12 +630,12 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
                         new AppSymbol(NativeNumberDrillAccess.CorrectCount + ".icon")
                         {
                             Name = "checkmark",
-                            ColorLight = white.Light,
-                            ColorDark = white.Dark,
+                            ColorLight = onSuccess.Light,
+                            ColorDark = onSuccess.Dark,
                             ImageScale = AppStyle.SourceImageScale,
                         },
                         style.Text(NativeNumberDrillAccess.CorrectCount + ".text", correct, TextRole.SmallStrong,
-                            color: white),
+                            color: onSuccess),
                     ],
                 },
             ],

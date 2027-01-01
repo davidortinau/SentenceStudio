@@ -200,7 +200,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             [
                 new Tab(AppController.StudyTab)
                 {
-                    Title = text("Nav_Study"), Symbol = "graduationcap", Children = [StudyStack()]
+                    Title = text("Nav_Study"), Symbol = "mountain.2", Children = [StudyStack()]
                 },
                 new Tab(AppController.LibraryTab)
                 {

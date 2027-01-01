@@ -313,11 +313,11 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
         var trailing = second ?? cells;
         if (video.IsCompleted)
             cells.Add(YouTubeImportComponent.Badge(controller, "checkmark.circle", text("ChannelDetail_Imported"),
-                appearance.Success, YouTubeImportComponent.LightBadgeText, id + ".badge"));
+                appearance.Success, appearance.OnSuccess, id + ".badge"));
         else if (video.IsFailed)
         {
             trailing.Add(YouTubeImportComponent.Badge(controller, "xmark.circle", text("Import_Failed"),
-                appearance.Danger, YouTubeImportComponent.LightBadgeText, id + ".badge"));
+                appearance.Danger, appearance.OnDanger, id + ".badge"));
             if (state.RetryingVideoId == video.VideoId)
                 trailing.Add(new Progress(id + ".retrying") { Title = string.Empty, AccessibilityText = text("Common_Loading") });
             trailing.Add(YouTubeImportComponent.WarningButton(controller, _typeScale, id + ".retry", text("Import_Retry"),

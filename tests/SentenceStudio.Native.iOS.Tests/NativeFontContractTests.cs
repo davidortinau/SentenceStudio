@@ -29,7 +29,7 @@ public sealed class NativeFontContractTests
             .Select(element => element.Value).Order().ToArray();
         Assert.Equal(faces.Select(face => face.GetProperty("file").GetString()!)
             .Order().ToArray(), listed);
-        Assert.Equal(6, listed.Length);
+        Assert.Equal(11, listed.Length);
 
         foreach (var face in faces)
         {
@@ -44,7 +44,7 @@ public sealed class NativeFontContractTests
                 face.GetProperty("postScriptName").GetString()));
         }
 
-        Assert.Equal(3, licenses.Length);
+        Assert.Equal(5, licenses.Length);
         foreach (var license in licenses)
         {
             var relative = license.GetProperty("file").GetString()!;
@@ -55,6 +55,12 @@ public sealed class NativeFontContractTests
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))
                     .ToLowerInvariant());
         }
+
+        // The web's copies of Moeum's faces.
+        foreach (var face in manifest.RootElement.GetProperty("webFaces").EnumerateArray())
+            Assert.Equal(face.GetProperty("sha256").GetString(),
+                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(
+                    Path.Combine(HeadPath, "..", face.GetProperty("file").GetString()!)))).ToLowerInvariant());
 
         var project = XDocument.Load(
             Path.Combine(HeadPath, "SentenceStudio.Native.iOS.csproj"));
@@ -74,7 +80,8 @@ public sealed class NativeFontContractTests
         var source = File.ReadAllText(Path.Combine(HeadPath, "Controls", "AppCompositions.cs"));
         Assert.Contains("? Font.CTFont(faceName, points, [fallback])", source);
         Assert.Contains("FontWeight.Bold => \"AppleSDGothicNeo-Bold\"", source);
-        Assert.Contains("faceName != \"Neucha\" ? null", source);
+        Assert.Contains("faceName != \"Neucha\" && !faceName.StartsWith(\"InstrumentSans-\"", source);
+        Assert.Contains("faceName == \"BricolageGrotesque-ExtraBold\" ? \"AppleSDGothicNeo-Bold\"", source);
         Assert.Contains("e = e.Font(AppFont.Face(FontName, Size, Weight));", source);
         Assert.DoesNotContain("CustomFixedSize(FontName, Size)", source);
     }

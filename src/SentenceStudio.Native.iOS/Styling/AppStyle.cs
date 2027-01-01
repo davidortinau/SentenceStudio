@@ -86,6 +86,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
     {
         var metrics = Typography.For(role, viewportWidth,
             appearance.Selection.FontScale, appearance.Selection.ThemeId);
+        heading = appearance.TakesHeadingFace(role, heading);
         // Source WithTypography draws the role at the system text size as well.
         var size = metrics.Size * LayoutMetrics.DynamicTypeScale(dynamicType);
         var colors = color ?? Tone(tone);
@@ -108,8 +109,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
 
     /// <summary>Source Views.Circle: a filled circle in the colour pair.</summary>
     /// <summary>The theme's face at exact points, for text sized by the room it has and not by a role.</summary>
-    internal Font SizedFont(double points, int weight) =>
-        AppFont.Face(appearance.FontPostScriptName(weight) ?? string.Empty, points, appearance.FontWeight(weight));
+    internal Font SizedFont(double points, int weight, bool heading = false) =>
+        AppFont.Face(appearance.FontPostScriptName(weight, heading) ?? string.Empty, points, appearance.FontWeight(weight, heading));
 
     /// <summary>Text at exact points; the caller has already taken the text size into account.</summary>
     internal Element Sized(string key, string value, double points, int weight = 400, ColorPair? color = null, string speechLanguage = "") =>

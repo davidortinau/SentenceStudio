@@ -69,6 +69,8 @@ internal sealed class ThemeAppearance
     internal ColorPair PlainCardText => Selection.ThemeId == "vapor"
         ? new("#FFFFFF", "#FFFFFF") : Text;
     internal ColorPair ElevatedSurface => Pair(p => p.ElevatedSurface);
+    /// <summary>A tile on a card: the activities on Study.</summary>
+    internal ColorPair TileSurface => new(LightColors.TileSurface, DarkColors.TileSurface);
     internal ColorPair Border => Pair(p => p.Border);
     // The Resource Edit border-secondary utility reads --bs-secondary,
     // unlike the source's normal --bs-border-color token.
@@ -83,6 +85,7 @@ internal sealed class ThemeAppearance
         "slate" => new("#3A3F44", "#3A3F44"),
         "vapor" => new("#6F42C1", "#6F42C1"),
         "brite" => new("#A2E436", "#A2E436"),
+        "moeum" => Primary,
         _ => new("#0D6EFD", "#0D6EFD")
     };
     internal ColorPair BootstrapPrimaryDisabledFill =>
@@ -115,6 +118,7 @@ internal sealed class ThemeAppearance
     {
         "sketchy" => new("#FFFFFF", "#000000"),
         "brite" => new("#000000", "#000000"),
+        "moeum" => OnPrimary,
         _ => new("#FFFFFF", "#FFFFFF")
     };
     // app.css overrides outline-success text/border only in dark mode.
@@ -125,6 +129,7 @@ internal sealed class ThemeAppearance
         "slate" => new("#62C462", "#12B886"),
         "vapor" => new("#3CF281", "#12B886"),
         "brite" => new("#000000", "#12B886"),
+        "moeum" => Success,
         _ => new("#198754", "#12B886")
     };
     internal ColorPair BootstrapSuccessOutlineForeground =>
@@ -182,6 +187,7 @@ internal sealed class ThemeAppearance
         "slate" => new("#7A8288", "#7A8288"),
         "vapor" => new("#EA39B8", "#EA39B8"),
         "brite" => new("#FFFFFF", "#FFFFFF"),
+        "moeum" => BorderSecondary,
         _ => new("#6C757D", "#6C757D")
     };
     internal ColorPair OnBootstrapSecondary =>
@@ -197,16 +203,16 @@ internal sealed class ThemeAppearance
                 NativeThemeColorTable.Blend(secondary.Dark, BodyBackground.Dark, 0.3));
         }
     }
-    internal ColorPair Success =>
-        new(NativeThemeColorTable.SuccessHex, NativeThemeColorTable.SuccessHex);
-    internal ColorPair Danger => new("#E13B30", "#E13B30");
+    internal ColorPair Success => new(LightColors.Status.Success, DarkColors.Status.Success);
+    internal ColorPair OnSuccess => new(LightColors.Status.OnSuccess, DarkColors.Status.OnSuccess);
+    internal ColorPair Danger => new(LightColors.Status.Danger, DarkColors.Status.Danger);
+    internal ColorPair OnDanger => new(LightColors.Status.OnDanger, DarkColors.Status.OnDanger);
     /// <summary>Destructive button fill/label. White on #E13B30 is 4.31:1; #B3261E with white is 6.54:1 in both themes.</summary>
     internal ColorPair DangerButtonFill => new("#B3261E", "#B3261E");
     internal ColorPair DangerButtonText => new("#FFFFFF", "#FFFFFF");
-    internal ColorPair Warning =>
-        new(NativeThemeColorTable.WarningHex, NativeThemeColorTable.WarningHex);
+    internal ColorPair Warning => new(LightColors.Status.Warning, DarkColors.Status.Warning);
     /// <summary>Text on a warning fill (the streak and due badges): the web's dark badge text.</summary>
-    internal ColorPair OnWarning => new("#212529", "#212529");
+    internal ColorPair OnWarning => new(LightColors.Status.OnWarning, DarkColors.Status.OnWarning);
     internal ColorPair SuccessAlertFill =>
         new(LightColors.SuccessAlert.Fill, DarkColors.SuccessAlert.Fill);
     internal ColorPair SuccessAlertText =>
@@ -247,8 +253,25 @@ internal sealed class ThemeAppearance
             "sketchy" when sourceHeading || strongElement => weight >= 600
                 ? "CabinSketch-Bold" : "CabinSketch-Regular",
             "sketchy" => "Neucha",
+            "moeum" when sourceHeading => "BricolageGrotesque-ExtraBold",
+            "moeum" => weight switch
+            {
+                >= 700 => "InstrumentSans-Bold",
+                >= 600 => "InstrumentSans-SemiBold",
+                >= 500 => "InstrumentSans-Medium",
+                _ => "InstrumentSans-Regular",
+            },
             _ => null
         };
+
+    /// <summary>
+    /// Whether text takes the theme's heading face. Moeum's is for large text: its small headings keep
+    /// the text face, and its large numbers take the heading's.
+    /// </summary>
+    internal bool TakesHeadingFace(TextRole role, bool heading) =>
+        Selection.ThemeId != "moeum" ? heading
+            : role == TextRole.StatNumber || heading && role is TextRole.Brand or TextRole.LoginHeading
+                or TextRole.Display or TextRole.LargeTitle or TextRole.Title1 or TextRole.Title2;
 
     // The weight to pass with the face FontPostScriptName names. Within a family SwiftUI lets
     // the weight on a named font pick the face, not the name: Lato-Regular under weight 500
@@ -263,6 +286,7 @@ internal sealed class ThemeAppearance
         {
             "Lato-Regular" or "CabinSketch-Regular" => 400,
             "Lato-Bold" or "CabinSketch-Bold" => 700,
+            "BricolageGrotesque-ExtraBold" => 800,
             _ => weight
         };
 

@@ -413,10 +413,10 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         var appearance = controller.Appearance;
         var (symbol, key, fill, ink) = row.Status switch
         {
-            RowStatus.Ok => ("checkmark", "Common_OKButton", appearance.Success, new ColorPair("#FFFFFF", "#FFFFFF")),
+            RowStatus.Ok => ("checkmark", "Common_OKButton", appearance.Success, appearance.OnSuccess),
             RowStatus.Warning => ("exclamationmark.triangle", "NativeMessage_Warning", appearance.Warning,
                 new ColorPair("#000000", "#000000")),
-            _ => ("xmark", "Common_Error", appearance.Danger, new ColorPair("#FFFFFF", "#FFFFFF")),
+            _ => ("xmark", "Common_Error", appearance.Danger, appearance.OnDanger),
         };
         // Source shows the row's error as the badge's title (a hover tooltip).
         var label = row.Error is { Length: > 0 } error
@@ -673,11 +673,11 @@ internal sealed class ImportContentComponent(AppController controller) : Compone
         };
         var (statusSymbol, statusKey, statusFill, statusInk) = item.Status switch
         {
-            ImportItemStatus.Created => ("plus.circle", "Import_Created", appearance.Success, new ColorPair("#FFFFFF", "#FFFFFF")),
+            ImportItemStatus.Created => ("plus.circle", "Import_Created", appearance.Success, appearance.OnSuccess),
             ImportItemStatus.Updated => ("pencil", "Import_Updated", appearance.Warning, new ColorPair("#000000", "#000000")),
             ImportItemStatus.Skipped => ("forward", "Import_Skipped", new ColorPair("#0DCAF0", "#0DCAF0"),
                 new ColorPair("#000000", "#000000")),
-            ImportItemStatus.Failed => ("xmark.circle", "Import_Failed", appearance.Danger, new ColorPair("#FFFFFF", "#FFFFFF")),
+            ImportItemStatus.Failed => ("xmark.circle", "Import_Failed", appearance.Danger, appearance.OnDanger),
             _ => ("questionmark.circle", "Vocabulary_Unknown", appearance.SecondaryText, new ColorPair("#FFFFFF", "#FFFFFF")),
         };
         var reason = ImportServiceText.Message(item.Reason, text);

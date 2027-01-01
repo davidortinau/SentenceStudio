@@ -570,8 +570,8 @@ internal sealed class YouTubeImportComponent(AppController controller) : Compone
             VideoImportStatus.CleaningTranscript => (InfoBadge, DarkBadgeText, "sparkles", text("Import_Cleaning")),
             VideoImportStatus.GeneratingVocabulary => (InfoBadge, DarkBadgeText, "doc.text", text("Import_Generating")),
             VideoImportStatus.SavingResource => (InfoBadge, DarkBadgeText, "square.and.arrow.down", text("Import_Saving")),
-            VideoImportStatus.Completed => (appearance.Success, LightBadgeText, "checkmark.circle", text("Import_Completed")),
-            VideoImportStatus.Failed => (appearance.Danger, LightBadgeText, "xmark.circle", text("Import_Failed")),
+            VideoImportStatus.Completed => (appearance.Success, appearance.OnSuccess, "checkmark.circle", text("Import_Completed")),
+            VideoImportStatus.Failed => (appearance.Danger, appearance.OnDanger, "xmark.circle", text("Import_Failed")),
             _ => (appearance.BootstrapSecondary, LightBadgeText, "questionmark.circle", text("Unknown")),
         };
         var running = status >= VideoImportStatus.FetchingTranscript && status < VideoImportStatus.Completed;

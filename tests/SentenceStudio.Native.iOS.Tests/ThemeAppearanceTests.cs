@@ -271,6 +271,7 @@ public sealed class ThemeAppearanceTests
     [InlineData("forest", "#F59E0B", "#FBBF24")]
     [InlineData("sunset", "#DB2777", "#F472B6")]
     [InlineData("monochrome", "#6B7280", "#9CA3AF")]
+    [InlineData("moeum", "#8F5F49", "#A06F57")]
     [InlineData("flatly", "#95A5A6", "#95A5A6")]
     [InlineData("vapor", "#EA39B8", "#EA39B8")]
     public void ResourceRowSeparatorsFollowSourceBorderSecondaryForEachTheme(
@@ -280,6 +281,38 @@ public sealed class ThemeAppearanceTests
             new AppearanceSelection(theme, ThemeMode.System, 1));
 
         Assert.Equal(new ColorPair(light, dark), appearance.BorderSecondary);
+    }
+
+    [Fact]
+    public void Moeum_HasDarkTextOnItsOrange_ADarkerOrangeForText_AndItsOwnFaces()
+    {
+        var moeum = ThemeAppearance.FromSelection(AppearanceSelection.Default.WithTheme("moeum"));
+        var orange = new ColorPair("#FF7F4D", "#FF7F4D");
+        var ink = new ColorPair("#2A0F05", "#2A0F05");
+        Assert.Equal((orange, ink), (moeum.Primary, moeum.OnPrimary));
+        Assert.Equal((orange, ink), (moeum.BootstrapPrimaryFill, moeum.BootstrapPrimaryForeground));
+        Assert.Equal(new ColorPair("#B23A0A", "#FF7F4D"), moeum.PrimaryText);
+        Assert.Equal(new ColorPair("#0B6B43", "#6FDDA6"), moeum.Success);
+        Assert.Equal(moeum.Success, moeum.BootstrapSuccessOutlineBorder);
+        Assert.Equal(new ColorPair("#FFF9F3", "#43200F"), moeum.TileSurface);
+
+        Assert.Equal("InstrumentSans-Regular", moeum.FontPostScriptName(400));
+        Assert.Equal("InstrumentSans-Medium", moeum.FontPostScriptName(500));
+        Assert.Equal("InstrumentSans-SemiBold", moeum.FontPostScriptName(600));
+        Assert.Equal("InstrumentSans-Bold", moeum.FontPostScriptName(700));
+        Assert.Equal("BricolageGrotesque-ExtraBold", moeum.FontPostScriptName(500, sourceHeading: true));
+        Assert.Equal(800, moeum.FontWeight(500, sourceHeading: true));
+        Assert.True(moeum.TakesHeadingFace(TextRole.LargeTitle, heading: true));
+        Assert.True(moeum.TakesHeadingFace(TextRole.StatNumber, heading: false));
+        Assert.False(moeum.TakesHeadingFace(TextRole.Title3, heading: true));
+        Assert.False(moeum.TakesHeadingFace(TextRole.LargeTitle, heading: false));
+
+        var seoul = ThemeAppearance.FromSelection(AppearanceSelection.Default);
+        Assert.Equal(new ColorPair("#12B886", "#12B886"), seoul.Success);
+        Assert.Equal(new ColorPair("#E13B30", "#E13B30"), seoul.Danger);
+        Assert.Equal(new ColorPair("#FFC233", "#FFC233"), seoul.Warning);
+        Assert.Equal(seoul.ElevatedSurface, seoul.TileSurface);
+        Assert.True(seoul.TakesHeadingFace(TextRole.Caption1, heading: true));
     }
 
     [Fact]
