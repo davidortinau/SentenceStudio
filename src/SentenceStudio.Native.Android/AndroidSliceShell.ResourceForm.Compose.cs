@@ -352,6 +352,7 @@ internal sealed partial class AndroidSliceShell
             : options.FindIndex(value => string.Equals(value, current,
                 StringComparison.OrdinalIgnoreCase));
         var selected = options[Math.Max(0, selectedIndex)];
+        var content = disabled ? palette.SecondaryText.WithOpacity(0.5f) : palette.Text;
         var anchor = new OutlinedButton(() => ToggleResourceMenu(menu), enabled: !disabled)
         {
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight)
@@ -366,8 +367,8 @@ internal sealed partial class AndroidSliceShell
         anchor.Add(new Row(Arrangement.SpaceBetween, Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth(),
-            new Text(selected) { Color = palette.Text },
-            new Icon(Icons.Default.ArrowDropDown, label) { Modifier = Modifier.Size(20), Tint = palette.Text },
+            new Text(selected) { Color = content },
+            new Icon(Icons.Default.ArrowDropDown, label) { Modifier = Modifier.Size(20), Tint = content },
         });
         var dropdown = PopupMenu(expanded: _resourceMenu == menu,
             onDismissRequest: CloseResourceMenu);
