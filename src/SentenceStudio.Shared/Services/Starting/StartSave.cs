@@ -4,35 +4,76 @@ using SentenceStudio.Shared.Models;
 namespace SentenceStudio.Services.Starting;
 
 /// <summary>What is known about a signed-in account.</summary>
+/// <param name="CreatedAt">Null when it has no profile at all.</param>
 /// <param name="Words">The learner's words in every language.</param>
-/// <param name="HasLevel">A level was chosen, in the profile or for a language: only a finished start or the learner does that.</param>
+/// <param name="Used">It holds something only a learner leaves behind (<see cref="StartTraces"/>).</param>
 /// <param name="Finished">The start was finished, on any client (<see cref="LearnerSettings.StartFinished"/>).</param>
 /// <param name="DraftSaved">A resource of the draft is there already: it was saved and only not removed.</param>
 public sealed record StartAccount(
-    string? Name, string? NativeLanguage, string? TargetLanguage, int Words, bool HasLevel, bool Finished, bool DraftSaved)
+    string? Name, string? NativeLanguage, string? TargetLanguage, DateTime? CreatedAt, int Words, bool Used, bool Finished, bool DraftSaved)
 {
+    /// <summary>Somebody has used this account or set it up.</summary>
+    public bool IsTouched => Words > 0 || Used || Finished;
+
     /// <summary>
-    /// Nobody has set this account up. Registering gives every profile English and Korean, so the languages
-    /// alone say nothing.
+    /// A new account nobody has set up, the only kind the start may fill. Registering gives every profile English and
+    /// Korean, so the languages alone say nothing. In doubt it is not new: an older account never is.
     /// </summary>
-    public bool IsUntouched => Words == 0 && !HasLevel && !Finished;
+    public bool IsUntouched => !IsTouched && (CreatedAt is not { } createdAt || StartDefaults.IsNew(createdAt));
 }
 
-/// <summary>A new account's profile values, which the start does not ask.</summary>
-public sealed record StartNewProfile(string Name, string DisplayLanguage, int SessionMinutes);
+/// <summary>What shows that an account has been used, asked the same way of a device's database and of the server's.</summary>
+public static class StartTraces
+{
+    private static readonly (string Table, string Owner)[] Tables =
+    [
+        ("VocabularyWord", "UserProfileId"), ("SkillProfile", "UserProfileId"), ("VocabularyProgress", "UserId"),
+        ("VocabularyStageChange", "UserProfileId"), ("DailyPlan", "UserProfileId"), ("DailyPlanCompletion", "UserProfileId"),
+        ("ActivitySession", "UserId"), ("ExampleSentence", "UserProfileId"), ("NumberMasteryProgress", "UserProfileId"),
+        ("SelfStudyRecent", "UserProfileId"), ("StreamHistory", "UserProfileId"), ("UserActivity", "UserProfileId"),
+        ("NumberAttempt", "UserProfileId"), ("WordAssociationScore", "UserProfileId"), ("MinimalPair", "UserId"),
+        ("MinimalPairSession", "UserId"), ("DiaryEntry", "UserProfileId"), ("VocabularyLookup", "UserProfileId"),
+        ("SceneImage", "UserProfileId"), ("Conversation", "UserProfileId"), ("ConversationScenario", "UserProfileId"),
+        ("MonitoredChannel", "UserProfileId"), ("VideoImport", "UserProfileId"), ("VocabularyDuplicateDecision", "UserProfileId"),
+        ("DailyReviewWord", "UserProfileId"), ("DailyReviewAnswer", "UserProfileId"),
+    ];
 
-/// <summary>The profile's changes. Null <paramref name="New"/>: the account was set up before and keeps the rest.</summary>
-/// <param name="Level">The level in the learned language, only where the learner has none for it.</param>
-public sealed record StartProfile(string NativeLanguage, string TargetLanguage, string Level, StartNewProfile? New);
+    /// <summary>
+    /// 1 when the owner (<c>@owner</c>) has any row a learner leaves, a deleted word included, a resource that is no
+    /// smart list, or a level, a length or an app language of a language's own. Quiz and voice settings do not
+    /// count: a device writes those by itself. <paramref name="no"/> is how the database writes false.
+    /// </summary>
+    public static string Sql(string no) => "SELECT CASE WHEN "
+        + string.Join(" OR ", Tables.Select(table => $"EXISTS (SELECT 1 FROM \"{table.Table}\" WHERE \"{table.Owner}\" = @owner)")
+            .Append($"EXISTS (SELECT 1 FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"IsSmartResource\" = {no})")
+            .Append("EXISTS (SELECT 1 FROM \"LearnerSetting\" WHERE \"UserProfileId\" = @owner AND \"Name\" IN ("
+                + $"'{LearnerSettings.CurrentLevel}', '{LearnerSettings.GoalLevel}', '{LearnerSettings.SessionMinutes}', '{LearnerSettings.DisplayLanguage}'))"))
+        + " THEN 1 ELSE 0 END AS \"Value\"";
+
+    /// <summary>Whether the profile is no longer as registering made it. Its name and time zone are not chosen in the app alone.</summary>
+    public static bool Edited(UserProfile profile)
+    {
+        var made = new UserProfile();
+        return profile.NativeLanguage != made.NativeLanguage || profile.TargetLanguage != made.TargetLanguage
+            || !string.IsNullOrWhiteSpace(profile.TargetLanguages) || !string.IsNullOrWhiteSpace(profile.DisplayLanguage)
+            || !string.IsNullOrWhiteSpace(profile.TargetCEFRLevel) || !string.IsNullOrWhiteSpace(profile.OpenAI_APIKey)
+            || profile.PreferredSessionMinutes != made.PreferredSessionMinutes || profile.LearningMode != made.LearningMode
+            || profile.VocabQuizShowTextWithPhoto != made.VocabQuizShowTextWithPhoto;
+    }
+}
+
+/// <summary>A new account's profile. An account somebody has set up keeps its own.</summary>
+public sealed record StartProfile(
+    string Name, string NativeLanguage, string TargetLanguage, string DisplayLanguage, int SessionMinutes, string Level);
 
 public sealed record StartResource(LearningResource Resource, IReadOnlyList<VocabularyWord> Words);
 
 /// <summary>Everything one draft saves, in one transaction; saving it again changes nothing.</summary>
-/// <param name="Profile">Null leaves the profile alone (an account that has words already).</param>
-/// <param name="Skill">Made only when the learner has no skill in the language.</param>
+/// <param name="Profile">Null leaves the profile alone (an account somebody has set up).</param>
+/// <param name="Skill">Made only when the learner has no skill in the language; null with the profile.</param>
 /// <param name="Finished">The start is over on every client.</param>
 public sealed record StartSave(
-    string Owner, string? Email, string Language, StartProfile? Profile, SkillProfile Skill,
+    string Owner, string? Email, string Language, StartProfile? Profile, SkillProfile? Skill,
     IReadOnlyList<StartResource> Resources, bool Finished);
 
 /// <summary>Reads what is known about the account and saves the draft for it: a device's database, or the server's.</summary>

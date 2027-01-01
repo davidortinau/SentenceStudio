@@ -176,7 +176,7 @@ public class PostLoginRouterTests : IDisposable
         using (var scope = _serviceProvider.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.UserProfiles.Add(new UserProfile { Id = owner, Name = "L", TargetCEFRLevel = level });
+            db.UserProfiles.Add(new UserProfile { Id = owner, Name = "L", TargetCEFRLevel = level, CreatedAt = SentenceStudio.Services.Starting.StartDefaults.NewAccountsFrom });
             for (var i = 0; i < words; i++)
                 db.VocabularyWords.Add(new VocabularyWord { UserProfileId = owner, TargetLanguageTerm = "물", NativeLanguageTerm = "water" });
             if (finished)

@@ -450,22 +450,28 @@ as for every resource with a source.
 
 ### What is known of an account
 
-Registering gives every profile English and Korean, so languages say nothing. An account is **untouched** when it has no word, no
-level and no finished start (`StartAccount.IsUntouched`), read after a confirmed sync. Such an account goes to the onboarding there is today on
-every client, also when its address was confirmed days later; before, it went straight to Study.
+Only a **new** account nobody has set up is filled by the start, and in doubt an account is not new (`StartAccount.IsUntouched`, read after
+a confirmed sync). It is new when it was made on or after the day of the release (`StartDefaults.NewAccountsFrom`, **set it then**) and holds no trace
+of a learner (`StartTraces`, one question for a device's database and the server's): no word, also none deleted; no resource but smart lists; no skill,
+answer, plan, session, diary, conversation, photo or import; no level; and a profile as registering made it. Registering gives every profile
+English and Korean, so languages alone say nothing. A new account goes to the onboarding on every client, also when its address was confirmed days
+later; before, it went straight to Study.
 
 | Account | What happens |
 | --- | --- |
-| Untouched | The steps nobody has answered yet; then the words, the skill and the profile with the defaults |
-| Set up, but without a word | The word screen in the languages of its profile, or in those just chosen. Name, minutes and level stay |
-| With words, or the start was finished, and words were tapped | "Add these 12 words to your mountain?", once. The profile stays |
-| The same without tapped words | Study |
-| Not the address the words were registered with | The question first, whatever it holds |
-| Not confirmed (offline) | Study if anything here says it is set up, and the draft waits. Otherwise Checking |
+| New | The steps nobody has answered yet; then the words, the skill and the profile with the defaults |
+| Any other, and words were tapped before signing in | "Add these 12 words to your mountain?", once. Nothing else of it changes |
+| Any other with words, or whose start was finished | Study |
+| Any other without a word | The word screen, when there is a list for its languages. It gets only what is tapped there, and nothing by itself |
+| Not the address the draft was first used with | The question first, whatever it holds |
+| Not confirmed (offline) | Study unless it looks new, and the draft waits. Otherwise Checking |
+
+Once a sync shows that an account was set up elsewhere, its onboarding here is over: the old steps save nothing over it.
 
 ### The draft
 
-`StartDraft`: version, ID, two languages, tapped terms, which screens were answered, and a hash that tells another account without naming anyone.
+`StartDraft`: version, ID, two languages, tapped terms, which screens were answered, whether the words were agreed to, and a hash that tells
+another account without naming anyone. It belongs to an account from the moment that account is known.
 On a device it is in the preferences. On the web it is in the browser (`BrowserStartDraftStore`), where it outlives the page load
 of a sign-in; read it from `OnAfterRenderAsync`, since there is no browser while prerendering. It is removed after the commit.
 
@@ -474,13 +480,14 @@ of a sign-in; read it from `OnAfterRenderAsync`, since there is no browser while
 `IStartStore.SaveAsync` is one transaction: `DeviceStartStore` with its queued changes, `StartRepository` on the server.
 
 - One resource for each place, type Vocabulary List, with its `SourceKind` and a title in the app's language then; the skill "Everyday Korean"
-  when there is none in the language; the level A1 for a language without one; `start.finished`.
-- New accounts also get the name (the account's, else what stands before the @), 15 minutes, and the app's language.
+  when there is none in the language; `start.finished`.
+- A new account also gets its profile: the name (the account's, else what stands before the @), the two languages, the app's language, 15 minutes, A1.
+  Any other keeps its own, and gets no skill.
 - IDs come from owner, draft and item (`SyncIds.StartResource`, `StartWord`, `StartSkill`), so saving twice, on a device, on the web or both, makes
   the same rows, and another owner gets others.
 - A word the learner has (same term as the duplicate check compares it, same language) is linked. A deleted one comes back with its
-  history. A device cannot know of a deleted word, so the server does it when the resource arrives (`docs/sync-contract.md`).
-- **Nothing tapped:** the reviewed Korean pack, without AI, when things are explained in English. Otherwise the AI writes the words, as today; the
+  history, unless it was deleted after the start was saved. A device cannot know of a deleted word, so the server does it when the resource arrives (`docs/sync-contract.md`).
+- **Nothing tapped by a new account:** the reviewed Korean pack, without AI, when things are explained in English. Otherwise the AI writes the words, as today; the
   account is set up before it is asked, and when it fails the learner can retry or go on.
 
 ### The language to explain in
@@ -510,7 +517,7 @@ so one word gives the same plan, and so do the 20 starter words. The pictures ha
 `Card(tab, text, mountain)` is the card, `GotItAsync` ends it. Kept in `LearnerSetting` for all languages (`intro.study`, `intro.library`, `intro.settings`,
 `intro.sam`), so another device does not repeat it. An older server keeps a name it does not know, and an older app ignores it.
 
-- Only for accounts made since `TabIntroductions.ForAccountsFrom`. **Set it to the day of the release.**
+- Only for accounts made since `StartDefaults.NewAccountsFrom`.
 - Settings' card is shown while both guesses stand. The Library's counts the words, and says "tapped" only when some were.
 
 ### Not as in the plan

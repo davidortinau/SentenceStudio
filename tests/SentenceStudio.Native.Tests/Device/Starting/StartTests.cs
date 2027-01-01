@@ -258,10 +258,111 @@ public sealed class StartTests : IDisposable
         var start = await _host.OpenSignedInAsync(A, EmailA);
         Assert.Equal((StartStep.Words, false), (start.State.Step, start.State.CanGoBack));
         await start.ToggleAsync("물");
+        // Closed while tapping: still the words, not a question about them.
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal((StartStep.Words, 1), (start.State.Step, start.State.Tapped.Count));
         await start.FinishWordsAsync();
         Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["물"], await _host.TermsAsync(A));
         Assert.Equal(["Jamie|Korean|20|B2"], await _host.RowsAsync(A,
             "SELECT \"Name\", \"TargetLanguage\", \"PreferredSessionMinutes\", \"TargetCEFRLevel\" FROM \"UserProfile\""));
+        Assert.Empty(await _host.RowsAsync(A, "SELECT \"Id\" FROM \"SkillProfile\""));
+    }
+
+    [Theory]
+    [InlineData("Korean")]
+    [InlineData("German")]
+    public async Task An_account_set_up_gets_no_words_it_did_not_tap(string studies)
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2", studies);
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        if (studies == "Korean")
+            await start.SkipWordsAsync();
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Empty(await _host.TermsAsync(A));
+        Assert.Empty(await _host.RowsAsync(A, "SELECT \"Id\" FROM \"LearningResource\""));
+        Assert.Equal(0, _host.AiCalls);
+        // And it is not asked at the next launch.
+        Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+    }
+
+    /// <summary>An existing learner is never taken for new: one trace is enough.</summary>
+    [Theory]
+    [InlineData("""INSERT INTO "LearningResource" ("Id", "IsSmartResource", "CreatedAt", "UpdatedAt", "UserProfileId", "Title") VALUES ('r', 0, @at, @at, @owner, 'R')""")]
+    [InlineData("""INSERT INTO "SkillProfile" ("Id", "Title", "Language", "UserProfileId", "IsArchived", "CreatedAt", "UpdatedAt") VALUES ('s', 'S', 'Korean', @owner, 1, @at, @at)""")]
+    [InlineData("""INSERT INTO "UserActivity" ("Id", "UserProfileId", "Accuracy", "Fluency", "CreatedAt", "UpdatedAt") VALUES ('u', @owner, 1, 1, @at, @at)""")]
+    [InlineData("""INSERT INTO "DailyPlan" ("Id", "UserProfileId", "Date", "GeneratedAtUtc", "Strategy", "CreatedAt", "UpdatedAt") VALUES ('p', @owner, @at, @at, 'deterministic', @at, @at)""")]
+    [InlineData("""UPDATE "UserProfile" SET "PreferredSessionMinutes" = 30""")]
+    [InlineData("""UPDATE "UserProfile" SET "TargetLanguage" = 'German'""")]
+    [InlineData("""UPDATE "UserProfile" SET "DisplayLanguage" = 'Korean'""")]
+    [InlineData("""UPDATE "UserProfile" SET "LearningMode" = 'PracticeLed'""")]
+    [InlineData("""UPDATE "UserProfile" SET "CreatedAt" = '2026-12-31 23:59:59.0000000'""")]
+    public async Task One_trace_of_a_learner_keeps_the_account_as_it_is(string trace)
+    {
+        await _host.RegisteredAsync(A, "Jamie");
+        Assert.True((await _host.Store.LookAsync(A, []))!.IsUntouched);
+        await _host.ExecAsync(A, trace);
+        Assert.False((await _host.Store.LookAsync(A, []))!.IsUntouched);
+        var before = await _host.RowsAsync(A, "SELECT * FROM \"UserProfile\"");
+
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "물");
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal(StartStep.Question, start.State.Step);
+        await start.AnswerAsync(true);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(before, await _host.RowsAsync(A, "SELECT * FROM \"UserProfile\""));
+    }
+
+    [Fact]
+    public async Task Smart_lists_the_server_made_are_no_trace_of_a_learner()
+    {
+        await _host.RegisteredAsync(A, "Jamie");
+        await _host.ExecAsync(A, """INSERT INTO "LearningResource" ("Id", "IsSmartResource", "CreatedAt", "UpdatedAt", "UserProfileId", "Title") VALUES ('r', 1, @at, @at, @owner, 'New Words')""");
+        Assert.True((await _host.Store.LookAsync(A, []))!.IsUntouched);
+    }
+
+    [Fact]
+    public async Task Words_tapped_while_signed_in_are_offered_to_the_next_account_first()
+    {
+        await _host.RegisteredAsync(A, EmailA);
+        var start = await _host.OpenSignedInAsync(A, EmailA);
+        await start.StartAsync();
+        await start.ToggleAsync("물");
+        await _host.RegisteredAsync(B, EmailB);
+        start = await _host.OpenSignedInAsync(B, EmailB);
+        Assert.Equal(StartStep.Question, start.State.Step);
+        Assert.Empty(await _host.TermsAsync(B));
+    }
+
+    [Fact]
+    public async Task The_yes_is_remembered_when_the_connection_is_lost_after_it()
+    {
+        await _host.RegisteredAsync(A, "Jamie", "B2");
+        await _host.WordAsync(A, "mine", "친구");
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "집");
+        await _host.SignInAsync(start, A, EmailA);
+        _host.Online = false;
+        await start.AnswerAsync(true);
+        Assert.Equal(StartProblem.Offline, start.State.Problem);
+        _host.Online = true;
+        start = await _host.OpenSignedInAsync(A, EmailA);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.Equal(["집", "친구"], await _host.TermsAsync(A));
+    }
+
+    [Fact]
+    public async Task A_starter_list_that_is_there_already_does_not_swallow_the_words()
+    {
+        await _host.RegisteredAsync(A, "Jamie");
+        await _host.ExecAsync(A, """INSERT INTO "LearningResource" ("Id", "IsSmartResource", "CreatedAt", "UpdatedAt", "UserProfileId", "Title", "Language", "Tags") VALUES ('old', 0, @at, @at, @owner, 'R', 'Korean', 'starter')""");
+        var draft = StartDraft.New("Korean", "English");
+        var made = StartContent.Starter(A, draft, StarterPack.ForLanguage("Korean")!, key => key, DateTime.UtcNow);
+        // One of its words was made by an earlier try and renamed since.
+        await _host.WordAsync(A, made.Words[0].Id, "renamed");
+        await _host.Store.SaveAsync(new StartSave(A, null, "Korean", null, StartContent.Skill(A, draft, key => key, DateTime.UtcNow), [made], true));
+        Assert.Equal(["20"], await _host.RowsAsync(A, $"SELECT COUNT(*) FROM \"ResourceVocabularyMapping\" WHERE \"ResourceId\" = '{made.Resource.Id}'"));
     }
 
     [Fact]

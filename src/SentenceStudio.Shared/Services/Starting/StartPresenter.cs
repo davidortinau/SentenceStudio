@@ -118,7 +118,7 @@ public sealed class StartPresenter(
     public Task StartAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Open, async () =>
     {
         await WriteDraftAsync(Draft with { LanguagesChosen = true, WordsDone = List is null }, cancellationToken);
-        await AfterWordsAsync(cancellationToken);
+        await NextAsync(cancellationToken);
     }, cancellationToken);
 
     /// <summary>"Sign in or create an account" on the first screen.</summary>
@@ -135,6 +135,7 @@ public sealed class StartPresenter(
             return;
         await WriteDraftAsync(Draft with
         {
+            Agreed = _owner is not null,
             Tapped = Draft.Tapped.Contains(term) ? Draft.Tapped.Where(tapped => tapped != term).ToArray() : [.. Draft.Tapped, term],
         }, cancellationToken);
         Show(StartStep.Words);
@@ -144,14 +145,14 @@ public sealed class StartPresenter(
     public Task FinishWordsAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Words, async () =>
     {
         await WriteDraftAsync(Draft with { WordsDone = true }, cancellationToken);
-        await AfterWordsAsync(cancellationToken);
+        await NextAsync(cancellationToken);
     }, cancellationToken);
 
     /// <summary>"Skip this": what was tapped is dropped.</summary>
     public Task SkipWordsAsync(CancellationToken cancellationToken = default) => OnAsync(StartStep.Words, async () =>
     {
         await WriteDraftAsync(Draft with { Tapped = [], WordsDone = true }, cancellationToken);
-        await AfterWordsAsync(cancellationToken);
+        await NextAsync(cancellationToken);
     }, cancellationToken);
 
     /// <summary>One screen back, while <see cref="StartState.CanGoBack"/>. Nothing chosen is lost.</summary>
@@ -185,7 +186,7 @@ public sealed class StartPresenter(
     {
         if (add)
         {
-            await WriteDraftAsync(Draft.UsedWith(AccountKey) with { LanguagesChosen = true, WordsDone = true }, cancellationToken);
+            await WriteDraftAsync(Draft with { LanguagesChosen = true, WordsDone = true, Agreed = true }, cancellationToken);
             await SaveAsync(cancellationToken);
             return;
         }
@@ -211,7 +212,7 @@ public sealed class StartPresenter(
             return;
         await TryAsync(StartProblem.NotSaved, async () =>
         {
-            await store.SaveAsync(Saving(await LookAsync(cancellationToken), [], finished: true), cancellationToken);
+            await store.SaveAsync(Saving(profile: false, [], finished: true), cancellationToken);
             await RemoveDraftAsync(cancellationToken);
             Show(StartStep.Done);
         }, cancellationToken);
@@ -235,64 +236,80 @@ public sealed class StartPresenter(
         Show(StartStep.Checking);
         await TryAsync(StartProblem.Offline, async () =>
         {
+            // From here on it is this account's, also when it is closed or goes offline before anything is decided.
+            if (Draft.For is null)
+                await WriteDraftAsync(Draft, cancellationToken);
             var account = await LookAsync(cancellationToken);
+            var anothers = Draft.IsAnothers(AccountKey);
             var tapped = StartContent.Tapped(Draft, List).Count > 0;
-            // Most launches: the learner has words here and nothing to decide, so nothing waits for the network.
-            if (!confirmed && (account.Words > 0 || account.Finished) && !tapped)
+            // Most launches: a learner with nothing to decide, so nothing waits for the network.
+            if (!tapped && !IsSettingUp(account) && (account.Words > 0 || account.Finished || account.IsTouched && ListOf(account) is null))
                 confirmed = true;
             if (!confirmed && await confirmation.ConfirmAsync(_owner!.Value.Id, cancellationToken))
             {
                 confirmed = true;
                 account = await LookAsync(cancellationToken);
             }
+            var isNew = account.IsUntouched || IsSettingUp(account);
             if (!confirmed)
             {
                 // What is missing here may only not have arrived. What is here is enough to study with, and the
                 // draft is settled when there is a connection.
-                if (account.IsUntouched)
+                if (isNew)
                     Show(StartStep.Checking, StartProblem.Offline);
                 else
                     Show(StartStep.Done);
                 return;
             }
-            var anothers = Draft.IsAnothers(AccountKey);
-            if (account.DraftSaved || (account.Words > 0 || account.Finished) && !tapped)
+            if (account.DraftSaved)
+                await EndAsync(cancellationToken);
+            else if (tapped && (anothers || !isNew && !Draft.Agreed))
+                Show(StartStep.Question);
+            else if (tapped || isNew && !anothers)
+                await NextAsync(cancellationToken, confirmed: true);
+            else if (isNew)
             {
                 await RemoveDraftAsync(cancellationToken);
-                Show(StartStep.Done);
+                Show(StartStep.Open);
             }
-            else if (tapped && (account.Words > 0 || account.Finished || anothers))
-                Show(StartStep.Question);
+            else if (account.Words > 0 || account.Finished || ListOf(account) is null)
+                await EndAsync(cancellationToken);
+            else if (!anothers && Draft.WordsDone)
+                await SaveAsync(cancellationToken, confirmed: true);
             else
             {
-                if (anothers)
-                    await RemoveDraftAsync(cancellationToken);
-                await StartOfAccountAsync(account, cancellationToken);
+                _languagesFromAccount = true;
+                await WriteDraftAsync(NewDraft() with
+                {
+                    Learning = LearnerProfileOptions.NormalizeLanguage(account.TargetLanguage)!,
+                    ExplainIn = LearnerProfileOptions.NormalizeLanguage(account.NativeLanguage)!, LanguagesChosen = true,
+                }, cancellationToken);
+                Show(StartStep.Words);
             }
         }, cancellationToken);
     }
 
-    /// <summary>An account without words: the first screen nobody has answered.</summary>
-    private async Task StartOfAccountAsync(StartAccount account, CancellationToken cancellationToken)
+    /// <summary>The account only looks set up because this draft has begun to do it.</summary>
+    private bool IsSettingUp(StartAccount account) =>
+        Draft.SettingUp && !Draft.IsAnothers(AccountKey) && account is { Words: 0, Finished: false };
+
+    /// <summary>The words to tap in the languages an account has.</summary>
+    private StartWordList? ListOf(StartAccount account) =>
+        LearnerProfileOptions.NormalizeLanguage(account.TargetLanguage) is { } learning
+        && LearnerProfileOptions.NormalizeLanguage(account.NativeLanguage) is { } explainIn ? _words(learning, explainIn) : null;
+
+    private async Task EndAsync(CancellationToken cancellationToken)
     {
-        if (!Draft.LanguagesChosen && !account.IsUntouched
-            && LearnerProfileOptions.NormalizeLanguage(account.TargetLanguage) is { } learning
-            && LearnerProfileOptions.TargetLanguages.Contains(learning)
-            && LearnerProfileOptions.NormalizeLanguage(account.NativeLanguage) is { } explainIn
-            && LearnerProfileOptions.Languages.Contains(explainIn))
-        {
-            _languagesFromAccount = true;
-            _draft = Draft with { Learning = learning, ExplainIn = explainIn, LanguagesChosen = true, Tapped = [], WordsDone = false };
-        }
-        if (!Draft.LanguagesChosen)
-            Show(StartStep.Open);
-        else
-            await AfterWordsAsync(cancellationToken, confirmed: true);
+        await RemoveDraftAsync(cancellationToken);
+        Show(StartStep.Done);
     }
 
-    private async Task AfterWordsAsync(CancellationToken cancellationToken, bool confirmed = false)
+    /// <summary>The first screen nobody has answered, or the save.</summary>
+    private async Task NextAsync(CancellationToken cancellationToken, bool confirmed = false)
     {
-        if (!Draft.WordsDone && List is not null)
+        if (!Draft.LanguagesChosen)
+            Show(StartStep.Open);
+        else if (!Draft.WordsDone && List is not null)
             Show(StartStep.Words);
         else if (_owner is null)
             Show(StartStep.Account);
@@ -306,8 +323,6 @@ public sealed class StartPresenter(
         Show(StartStep.Saving);
         await TryAsync(StartProblem.NotSaved, async () =>
         {
-            // Before the rows: if the app is closed between the two, whoever signs in next is asked.
-            await WriteDraftAsync(Draft.UsedWith(AccountKey), cancellationToken);
             // Another device may have set the account up since it was looked at.
             if (!confirmed && !await confirmation.ConfirmAsync(_owner!.Value.Id, cancellationToken))
             {
@@ -318,11 +333,14 @@ public sealed class StartPresenter(
             if (!account.DraftSaved)
             {
                 var at = DateTime.UtcNow;
-                var (owner, list) = (_owner!.Value.Id, List);
+                var (owner, list, isNew) = (_owner!.Value.Id, List, account.IsUntouched || IsSettingUp(account));
+                if (account.IsUntouched)
+                    await WriteDraftAsync(Draft with { SettingUp = true }, cancellationToken);
                 IReadOnlyList<StartResource> resources;
                 if (list is not null && StartContent.Tapped(Draft, list).Count > 0)
                     resources = StartContent.FromTapped(owner, Draft, list, text, at);
-                else if (account.Words > 0)
+                // Only a new account gets words it did not ask for.
+                else if (!isNew)
                     resources = [];
                 // The pack's meanings are English.
                 else if (Draft.ExplainIn == "English" && StarterPack.ForLanguage(Draft.Learning) is { } pack)
@@ -330,30 +348,30 @@ public sealed class StartPresenter(
                 else
                 {
                     // The AI takes a while and may fail, so the account is set up first.
-                    await store.SaveAsync(Saving(account, [], finished: false), cancellationToken);
+                    await store.SaveAsync(Saving(account.IsUntouched, [], finished: false, account), cancellationToken);
                     if (await WriteStarterAsync(owner, cancellationToken) is not { Count: > 0 } written)
                     {
                         Show(StartStep.Saving, StartProblem.NoStarterWords);
                         return;
                     }
                     resources = [StartContent.Starter(owner, Draft, written, text, at)];
+                    await store.SaveAsync(Saving(profile: false, resources, finished: true), cancellationToken);
+                    await EndAsync(cancellationToken);
+                    return;
                 }
-                await store.SaveAsync(Saving(account, resources, finished: true), cancellationToken);
+                await store.SaveAsync(Saving(account.IsUntouched, resources, finished: true, account), cancellationToken);
             }
-            await RemoveDraftAsync(cancellationToken);
-            Show(StartStep.Done);
+            await EndAsync(cancellationToken);
         }, cancellationToken);
     }
 
-    private StartSave Saving(StartAccount account, IReadOnlyList<StartResource> resources, bool finished)
+    /// <param name="profile">Fill in the profile of a new account; any other keeps its own.</param>
+    private StartSave Saving(bool profile, IReadOnlyList<StartResource> resources, bool finished, StartAccount? account = null)
     {
         var (owner, email) = _owner!.Value;
-        var at = DateTime.UtcNow;
-        return new(owner, email, Draft.Learning,
-            account.Words > 0 || account.Finished ? null : new StartProfile(Draft.ExplainIn, Draft.Learning, StartDefaults.Level,
-                account.IsUntouched ? new StartNewProfile(StartDefaults.NameFor(account.Name, email),
-                    StartDefaults.DisplayLanguage(Draft.ExplainIn), StartDefaults.SessionMinutes) : null),
-            StartContent.Skill(owner, Draft, text, at), resources, finished);
+        return new(owner, email, Draft.Learning, !profile ? null : new StartProfile(StartDefaults.NameFor(account?.Name, email),
+                Draft.ExplainIn, Draft.Learning, StartDefaults.DisplayLanguage(Draft.ExplainIn), StartDefaults.SessionMinutes, StartDefaults.Level),
+            profile ? StartContent.Skill(owner, Draft, text, DateTime.UtcNow) : null, resources, finished);
     }
 
     private async Task<IReadOnlyList<Shared.Models.VocabularyWord>> WriteStarterAsync(string owner, CancellationToken cancellationToken)
@@ -442,7 +460,7 @@ public sealed class StartPresenter(
     /// <summary>A draft that cannot be stored still works until the app is closed.</summary>
     private async Task WriteDraftAsync(StartDraft draft, CancellationToken cancellationToken)
     {
-        _draft = draft;
+        _draft = draft = _owner is null || draft.IsAnothers(AccountKey) && State.Step != StartStep.Question ? draft : draft.UsedWith(AccountKey);
         try
         {
             await drafts.WriteAsync(draft, cancellationToken);

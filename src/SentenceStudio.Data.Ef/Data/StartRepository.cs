@@ -27,10 +27,10 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var profile = await db.UserProfiles.AsNoTracking().FirstOrDefaultAsync(row => row.Id == owner, cancellationToken);
         var finished = SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.StartFinished);
-        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage,
-            await db.VocabularyWords.OwnedBy(owner).CountAsync(cancellationToken),
-            !string.IsNullOrWhiteSpace(profile?.TargetCEFRLevel) || await db.LearnerSettings
-                .AnyAsync(row => row.UserProfileId == owner && row.Name == LearnerSettings.CurrentLevel, cancellationToken),
+        var used = profile is not null && StartTraces.Edited(profile) || await db.Database
+            .SqlQueryRaw<int>(StartTraces.Sql(no: HiddenRows.Supported(db) ? "FALSE" : "0"), Owner(db, owner)).SingleAsync(cancellationToken) > 0;
+        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, profile?.CreatedAt,
+            await db.VocabularyWords.OwnedBy(owner).CountAsync(cancellationToken), used,
             await db.LearnerSettings.AnyAsync(row => row.UserProfileId == owner && row.Id == finished
                 && row.Value == LearnerSettings.Yes, cancellationToken),
             await db.LearningResources.AnyAsync(row => row.UserProfileId == owner && draftResourceIds.Contains(row.Id), cancellationToken));
@@ -49,11 +49,11 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
             if (HiddenRows.Supported(db))
                 await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "UserProfile" WHERE "Id" = {save.Owner} FOR UPDATE""", cancellationToken);
             await SaveProfileAsync(db, save, cancellationToken);
-            if (!await db.SkillProfiles.Where(skill => skill.UserProfileId == save.Owner).InLanguage(save.Language).AnyAsync(cancellationToken))
+            if (save.Skill is { } skill && !await db.SkillProfiles.Where(row => row.UserProfileId == save.Owner).InLanguage(save.Language).AnyAsync(cancellationToken))
                 db.SkillProfiles.Add(new SkillProfile
                 {
-                    Id = save.Skill.Id, UserProfileId = save.Owner, Title = save.Skill.Title, Description = save.Skill.Description,
-                    Language = save.Skill.Language, CreatedAt = save.Skill.CreatedAt, UpdatedAt = save.Skill.UpdatedAt,
+                    Id = skill.Id, UserProfileId = save.Owner, Title = skill.Title, Description = skill.Description,
+                    Language = skill.Language, CreatedAt = skill.CreatedAt, UpdatedAt = skill.UpdatedAt,
                 });
             foreach (var made in save.Resources)
                 await SaveResourceAsync(db, save, made, cancellationToken);
@@ -67,6 +67,15 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
         scope.ServiceProvider.GetService<ProgressCacheService>()?.InvalidateAll();
     }
 
+    // The query is one text for SQLite and PostgreSQL, so its parameter is named.
+    private static System.Data.Common.DbParameter Owner(ApplicationDbContext db, string owner)
+    {
+        using var command = db.Database.GetDbConnection().CreateCommand();
+        var parameter = command.CreateParameter();
+        (parameter.ParameterName, parameter.Value) = ("owner", owner);
+        return parameter;
+    }
+
     private async Task SaveProfileAsync(ApplicationDbContext db, StartSave save, CancellationToken cancellationToken)
     {
         if (save.Profile is not { } profile)
@@ -74,10 +83,8 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
         var stored = await db.UserProfiles.FirstOrDefaultAsync(row => row.Id == save.Owner, cancellationToken);
         if (stored is null)
             db.UserProfiles.Add(stored = new UserProfile { Id = save.Owner, Email = save.Email, CreatedAt = DateTime.UtcNow });
-        (stored.NativeLanguage, stored.TargetLanguage) = (profile.NativeLanguage, profile.TargetLanguage);
-        if (profile.New is { } made)
-            (stored.Name, stored.DisplayLanguage, stored.PreferredSessionMinutes, stored.TargetCEFRLevel) =
-                (made.Name, made.DisplayLanguage, made.SessionMinutes, profile.Level);
+        (stored.Name, stored.NativeLanguage, stored.TargetLanguage) = (profile.Name, profile.NativeLanguage, profile.TargetLanguage);
+        (stored.DisplayLanguage, stored.PreferredSessionMinutes, stored.TargetCEFRLevel) = (profile.DisplayLanguage, profile.SessionMinutes, profile.Level);
         await db.SaveChangesAsync(cancellationToken);
         await LearnerSettingStore.AddWhereAbsentAsync(db, save.Owner,
             [(save.Language, LearnerSettings.CurrentLevel, new LanguageLevel(LanguageLevelScales.Cefr, profile.Level).Stored)],
@@ -101,8 +108,8 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
         var linked = new HashSet<string>(StringComparer.Ordinal);
         foreach (var word in made.Words)
         {
-            var id = StartContent.SameWord(word, own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
-            if (id is null && StartContent.SameWord(word, hidden) is { } deleted)
+            var id = own.Any(row => row.Id == word.Id) ? word.Id : StartContent.SameWord(word, own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
+            if (id is null && StartContent.SameWord(word, hidden.Select(row => (row.Id, row.Term, row.Meaning))) is { } deleted)
             {
                 await HiddenRows.ShowWordAgainAsync(db, save.Owner, deleted, DateTime.UtcNow, cancellationToken);
                 id = deleted;

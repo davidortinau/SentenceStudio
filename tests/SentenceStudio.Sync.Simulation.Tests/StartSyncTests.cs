@@ -23,24 +23,30 @@ public sealed class StartSyncTests(SyncSimulationTests.Server server) : IClassFi
         StartDraft.New("Korean", "English") with { LanguagesChosen = true, WordsDone = true, Tapped = tapped };
 
     private static StartSave Save(string owner, StartDraft draft) => new(owner, null, "Korean",
-        new StartProfile("English", "Korean", StartDefaults.Level, new StartNewProfile("Jamie", "English", StartDefaults.SessionMinutes)),
+        new StartProfile("Jamie", "English", "Korean", "English", StartDefaults.SessionMinutes, StartDefaults.Level),
         StartContent.Skill(owner, draft, key => key, DateTime.UtcNow),
         StartContent.FromTapped(owner, draft, List, key => key, DateTime.UtcNow), Finished: true);
 
-    private async Task OnTheWebAsync(StartSave save)
+    private Task OnTheWebAsync(StartSave save) => OnServerAsync(async store =>
+    {
+        await store.SaveAsync(save);
+        return true;
+    });
+
+    private async Task<T> OnServerAsync<T>(Func<IStartStore, Task<T>> work)
     {
         var services = new ServiceCollection();
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(server.Harness.ConnectionString)
             .ConfigureWarnings(ApplicationOperationPostgresHarness.IgnoreKnownLegacyTimestampDrift));
         await using var provider = services.BuildServiceProvider();
-        await new StartRepository(provider, NullLogger<StartRepository>.Instance).SaveAsync(save);
+        return await work(new StartRepository(provider, NullLogger<StartRepository>.Instance));
     }
 
     private async Task<string> NewAccountAsync()
     {
         var owner = Guid.NewGuid().ToString();
         await using var db = server.Harness.NewContext();
-        db.UserProfiles.Add(new UserProfile { Id = owner, Name = "j@example.test", CreatedAt = DateTime.UtcNow });
+        db.UserProfiles.Add(new UserProfile { Id = owner, Name = "j@example.test", CreatedAt = StartDefaults.NewAccountsFrom.AddDays(1) });
         await db.SaveChangesAsync();
         return owner;
     }
@@ -171,7 +177,7 @@ public sealed class StartSyncTests(SyncSimulationTests.Server server) : IClassFi
         var owner = await NewAccountAsync();
         await using (var db = server.Harness.NewContext())
             await db.UserProfiles.Where(row => row.Id == owner)
-                .ExecuteUpdateAsync(set => set.SetProperty(row => row.CreatedAt, TabIntroductions.ForAccountsFrom.AddDays(1)));
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.CreatedAt, StartDefaults.NewAccountsFrom.AddDays(1)));
         using var phone = server.Device("phone", owner, Folder());
         using var tablet = server.Device("tablet", owner, Folder());
         await phone.SyncAsync();
@@ -201,6 +207,89 @@ public sealed class StartSyncTests(SyncSimulationTests.Server server) : IClassFi
         // Settings' card ends when what was guessed is changed.
         Assert.True(await tablet.Profiles.SavePreferredSessionMinutesAsync(owner, 30));
         Assert.Equal([IntroducedTab.Library], await TabIntroductions.OpenAsync(tablet.Profiles, owner));
+    }
+
+    [SimulationFact]
+    public async Task A_word_deleted_after_the_start_was_saved_offline_stays_deleted()
+    {
+        var owner = await NewAccountAsync();
+        using var phone = server.Device("phone", owner, Folder());
+        await phone.SyncAsync();
+        var mine = Guid.NewGuid().ToString();
+        var draft = Draft("물", "커피");
+        await phone.Start.SaveAsync(Save(owner, draft));
+        await using (var db = server.Harness.NewContext())
+        {
+            db.VocabularyWords.Add(new VocabularyWord { Id = mine, UserProfileId = owner, TargetLanguageTerm = "물", NativeLanguageTerm = "water",
+                Language = "Korean", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+            await HiddenRows.HideWordAsync(db, owner, mine, DateTime.UtcNow.AddMinutes(1), default);
+        }
+
+        await phone.SyncAsync();
+        await phone.SyncAsync();
+
+        await using (var db = server.Harness.NewContext())
+            Assert.Equal(["커피"], await db.VocabularyWords.Where(word => word.UserProfileId == owner).Select(word => word.TargetLanguageTerm).ToListAsync());
+        Assert.Equal(["커피"], await phone.QueryAsync("SELECT \"TargetLanguageTerm\" FROM \"VocabularyWord\"", r => r.GetString(0)));
+        Assert.Equal(0, await phone.PendingAsync());
+    }
+
+    [SimulationFact]
+    public async Task A_change_refused_in_part_is_repaired_like_an_applied_one()
+    {
+        var owner = await NewAccountAsync();
+        using var phone = server.Device("phone", owner, Folder());
+        await phone.SyncAsync();
+        await using (var db = server.Harness.NewContext())
+        {
+            db.VocabularyWords.Add(new VocabularyWord { Id = Guid.NewGuid().ToString(), UserProfileId = owner, TargetLanguageTerm = "물", NativeLanguageTerm = "water",
+                Language = "Korean", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+            db.LearningResources.Add(new LearningResource { Id = SyncIds.SmartResource(owner, "NewWords"), UserProfileId = owner, Title = "New Words",
+                IsSmartResource = true, SmartResourceType = "NewWords", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        // An existing account: no other change of the push asks for the lists.
+        await phone.Start.SaveAsync(Save(owner, Draft("물", "커피")) with { Profile = null });
+        await phone.SyncAsync();
+        await phone.SyncAsync();
+
+        // The New Words list, which the server fills after a push that changed words.
+        await using (var db = server.Harness.NewContext())
+            Assert.Contains("커피", await db.ResourceVocabularyMappings
+                .Where(link => link.Resource.UserProfileId == owner && link.Resource.IsSmartResource)
+                .Select(link => link.VocabularyWord.TargetLanguageTerm).ToListAsync());
+    }
+
+    [SimulationTheory]
+    [InlineData(null)]
+    [InlineData("resource")]
+    [InlineData("hidden word")]
+    [InlineData("activity")]
+    [InlineData("minutes")]
+    [InlineData("old")]
+    public async Task On_the_server_too_one_trace_of_a_learner_is_enough(string? trace)
+    {
+        var owner = await NewAccountAsync();
+        await using (var db = server.Harness.NewContext())
+        {
+            var profile = await db.UserProfiles.SingleAsync(row => row.Id == owner);
+            var at = profile.CreatedAt;
+            switch (trace)
+            {
+                case "resource": db.LearningResources.Add(new LearningResource { UserProfileId = owner, Title = "R", CreatedAt = at, UpdatedAt = at }); break;
+                case "hidden word":
+                    db.VocabularyWords.Add(new VocabularyWord { Id = "h-" + owner, UserProfileId = owner, TargetLanguageTerm = "물", NativeLanguageTerm = "water", CreatedAt = at, UpdatedAt = at });
+                    await db.SaveChangesAsync();
+                    await HiddenRows.HideWordAsync(db, owner, "h-" + owner, at, default);
+                    break;
+                case "activity": db.UserActivities.Add(new UserActivity { UserProfileId = owner, CreatedAt = at, UpdatedAt = at }); break;
+                case "minutes": profile.PreferredSessionMinutes = 45; break;
+                case "old": profile.CreatedAt = StartDefaults.NewAccountsFrom.AddSeconds(-1); break;
+            }
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(trace is null, (await OnServerAsync(store => store.LookAsync(owner, [])))!.IsUntouched);
     }
 
     private static string Folder() => Path.Combine(Path.GetTempPath(), "ss-sync-simulation", $"start-{Guid.NewGuid():N}");

@@ -16,9 +16,6 @@ public sealed record TabIntroduction(IntroducedTab Tab, string Title, string Bod
 /// </summary>
 public static class TabIntroductions
 {
-    /// <summary>Accounts made before this never see one. Set it to the day of the release.</summary>
-    public static readonly DateTime ForAccountsFrom = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
     // Above this the Library's card no longer speaks of first words.
     private const int FirstWords = 50;
 
@@ -27,7 +24,7 @@ public static class TabIntroductions
         IUserProfileStore profiles, string? owner, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(owner)
-            || await profiles.GetByIdAsync(owner, cancellationToken) is not { } profile || !IsNew(profile.CreatedAt)
+            || await profiles.GetByIdAsync(owner, cancellationToken) is not { } profile || !StartDefaults.IsNew(profile.CreatedAt)
             || await profiles.GetLanguageSettingsAsync(owner, cancellationToken) is not { } settings)
             return new HashSet<IntroducedTab>();
         return Enum.GetValues<IntroducedTab>()
@@ -72,10 +69,6 @@ public static class TabIntroductions
         > 1 and <= FirstWords => string.Format(CultureInfo.CurrentCulture, text("Intro_LibraryTitle"), words),
         _ => text("Mountain_Title"),
     };
-
-    // A store's date without a kind is UTC; one nobody recorded is the smallest there is.
-    private static bool IsNew(DateTime createdAt) =>
-        (createdAt.Kind == DateTimeKind.Local ? createdAt.ToUniversalTime() : createdAt) >= ForAccountsFrom;
 
     // The card says what was guessed, so it is not needed by someone who has changed it.
     private static bool StillGuessed(LearnerSettingsOverview settings) =>

@@ -16,9 +16,12 @@ namespace SentenceStudio.Services.Starting;
 /// <param name="Tapped">The tapped words' terms, in the order they were tapped.</param>
 /// <param name="WordsDone">The word screen was answered, with words or without.</param>
 /// <param name="For">A key of the address it was first used with, so another account is asked before it gets the words. It names nobody.</param>
+/// <param name="Agreed">The words are for this account: the question was answered with yes, or they were tapped while it was signed in.</param>
+/// <param name="SettingUp">This draft is setting the account up, which then no longer looks new.</param>
 public sealed record StartDraft(
     int Version, string Id, string Learning, string ExplainIn, bool LanguagesChosen,
-    IReadOnlyList<string> Tapped, bool WordsDone, string? For)
+    IReadOnlyList<string> Tapped, bool WordsDone, string? For,
+    bool Agreed = false, bool SettingUp = false)
 {
     public const int CurrentVersion = 1;
     public const string StorageKey = "start_draft";

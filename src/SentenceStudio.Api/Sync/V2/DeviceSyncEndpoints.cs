@@ -259,7 +259,7 @@ public static partial class DeviceSyncEndpoints
                     "A change needs an ID of at most 100 characters."));
                 continue;
             }
-            var (result, keepDeviceRow) = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
+            var (result, keepDeviceRow, wrote) = await ApplyOneAsync(db, owner, request.DeviceId, change, logger, resources,
                 cancellationToken);
             db.ChangeTracker.Clear();
             if (result.Status == SyncPushStatus.Refused)
@@ -275,9 +275,9 @@ public static partial class DeviceSyncEndpoints
                 else if (TryReadRowsTargets(change, owner) is { Count: > 0 } targets)
                     result = result with { Rows = await CurrentRowsAsync(db, owner, targets, cancellationToken) };
             }
-            else
+            if (wrote)
             {
-                // A duplicate too: the push that applied it may have failed before the steps below.
+                // What a change refused in part did write, and a duplicate too: the push that applied it may have failed before the steps below.
                 touched.Add(change);
             }
             // A resent removal tries the photo again, in case it stayed the first time.
@@ -393,7 +393,7 @@ public static partial class DeviceSyncEndpoints
         return new SyncPulledRow(table.Name, target.Id, null);
     }
 
-    private static async Task<(SyncPushResult Result, bool KeepDeviceRow)> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
+    private static async Task<(SyncPushResult Result, bool KeepDeviceRow, bool Wrote)> ApplyOneAsync(ApplicationDbContext db, string owner, string deviceId,
         SyncPushedChange change, ILogger logger, LearningResourceRepository? resources,
         CancellationToken cancellationToken)
     {
@@ -429,7 +429,7 @@ public static partial class DeviceSyncEndpoints
                 record.Parameters.AddWithValue("device", deviceId);
                 record.Parameters.AddWithValue("kind", change.Kind);
                 if (await record.ExecuteNonQueryAsync(cancellationToken) == 0)
-                    return (new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate), false);
+                    return (new SyncPushResult(change.ChangeId, SyncPushStatus.Duplicate), false, true);
             }
 
             var at = Utc(change.At);
@@ -516,10 +516,10 @@ public static partial class DeviceSyncEndpoints
             {
                 logger.LogWarning("Device sync: refused a {Kind} change: {Reason}", change.Kind, refusal.Reason);
                 return (new SyncPushResult(change.ChangeId, SyncPushStatus.Refused, refusal.Reason),
-                    refusal.KeepDeviceRow);
+                    refusal.KeepDeviceRow, refusal.KeepWrites);
             }
             await transaction.CommitAsync(cancellationToken);
-            return (new SyncPushResult(change.ChangeId, SyncPushStatus.Applied), false);
+            return (new SyncPushResult(change.ChangeId, SyncPushStatus.Applied), false, true);
         });
     }
 

@@ -27,12 +27,12 @@ public sealed class TabIntroductionsTests
     [Fact]
     public async Task Only_accounts_made_since_the_release_get_them()
     {
-        (await TabIntroductions.OpenAsync(Learner(TabIntroductions.ForAccountsFrom.AddTicks(-1)), "me")).Should().BeEmpty();
+        (await TabIntroductions.OpenAsync(Learner(StartDefaults.NewAccountsFrom.AddTicks(-1)), "me")).Should().BeEmpty();
         (await TabIntroductions.OpenAsync(Learner(DateTime.MinValue), "me")).Should().BeEmpty();
-        (await TabIntroductions.OpenAsync(Learner(TabIntroductions.ForAccountsFrom), null)).Should().BeEmpty();
-        (await TabIntroductions.OpenAsync(Learner(TabIntroductions.ForAccountsFrom), "me"))
+        (await TabIntroductions.OpenAsync(Learner(StartDefaults.NewAccountsFrom), null)).Should().BeEmpty();
+        (await TabIntroductions.OpenAsync(Learner(StartDefaults.NewAccountsFrom), "me"))
             .Should().BeEquivalentTo([IntroducedTab.Study, IntroducedTab.Library, IntroducedTab.Sam], "no level was guessed here");
-        (await TabIntroductions.OpenAsync(Learner(TabIntroductions.ForAccountsFrom, ("Korean", LearnerSettings.CurrentLevel, "cefr:A1"),
+        (await TabIntroductions.OpenAsync(Learner(StartDefaults.NewAccountsFrom, ("Korean", LearnerSettings.CurrentLevel, "cefr:A1"),
                 ("", LearnerSettings.IntroStudy, "true")), "me"))
             .Should().BeEquivalentTo([IntroducedTab.Library, IntroducedTab.Settings, IntroducedTab.Sam]);
     }

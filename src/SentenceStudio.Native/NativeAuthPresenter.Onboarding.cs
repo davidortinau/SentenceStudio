@@ -26,6 +26,15 @@ public sealed partial class NativeAuthPresenter
                 return new(NativeOnboardingOutcome.Blocked,
                     NativeText.InvalidCredentials);
 
+            // Set up on another device since this began: what was chosen there stands.
+            if (start is not null && _onboardingSavedFor != owner)
+            {
+                if (await sync.SynchronizeAsync(owner, cancellationToken) != NativeSyncOutcome.Confirmed)
+                    return new(NativeOnboardingOutcome.Failed, NativeText.ConnectionError);
+                if (await IsSetUpElsewhereAsync(owner, cancellationToken))
+                    return new(NativeOnboardingOutcome.Success, ContentStepsDone: 1);
+            }
+
             // Native profile sync is download-only: the server must accept the
             // choice first or the next profile download would silently revert it.
             var remote = profileRemote is null
@@ -54,6 +63,8 @@ public sealed partial class NativeAuthPresenter
             if (!TryOnboardingOwner(out var currentOwner) || currentOwner != owner)
                 return new(NativeOnboardingOutcome.Blocked,
                     NativeText.InvalidCredentials);
+            if (changed >= 0)
+                _onboardingSavedFor = owner;
             return changed >= 0
                 ? new(NativeOnboardingOutcome.Success, ContentStepsDone: 1)
                 : new(NativeOnboardingOutcome.Failed,
@@ -74,6 +85,13 @@ public sealed partial class NativeAuthPresenter
             _gate.Release();
         }
     }
+
+    /// <summary>The owner whose answers this run of the old onboarding saved, so going back and saving again works.</summary>
+    private string? _onboardingSavedFor;
+
+    private async Task<bool> IsSetUpElsewhereAsync(string owner, CancellationToken cancellationToken) =>
+        await start!.LookAsync(owner, [], cancellationToken) is { IsTouched: true } account
+        && !string.IsNullOrWhiteSpace(account.NativeLanguage) && !string.IsNullOrWhiteSpace(account.TargetLanguage);
 
     public async Task<NativeOnboardingResult> FinishOnboardingAsync(
         bool createStarter, CancellationToken cancellationToken = default)
@@ -96,7 +114,7 @@ public sealed partial class NativeAuthPresenter
                     "NativeOnboarding_Incomplete");
 
             var steps = 1;
-            if (createStarter)
+            if (createStarter && (start is null || _onboardingSavedFor == owner || !await IsSetUpElsewhereAsync(owner, cancellationToken)))
             {
                 var starter = await resources.CreateStarterAsync(cancellationToken);
                 if (starter.Result is not (NativeResourceMutationResult.Success

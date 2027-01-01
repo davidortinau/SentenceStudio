@@ -366,9 +366,10 @@ public sealed partial class NativeAuthPresenter(
                 else
                 {
                     // Registering gives every profile languages, so an account confirmed later only looks set up.
+                    // One set up meanwhile, here or elsewhere, does not get it again.
                     if (outcome == NativeSyncOutcome.Confirmed && start is not null
-                        && await start.LookAsync(owner, [], cancellationToken) is { IsUntouched: true })
-                        SetOnboardingPending(owner, true);
+                        && await start.LookAsync(owner, [], cancellationToken) is { } account)
+                        SetOnboardingPending(owner, account.IsUntouched);
                     destination = route.Path == "/onboarding"
                         || IsOnboardingPending(owner)
                         ? NativeDestination.Onboarding

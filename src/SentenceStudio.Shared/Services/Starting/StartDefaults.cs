@@ -5,6 +5,15 @@ namespace SentenceStudio.Services.Starting;
 /// <summary>What the start does not ask, and what it fills in from the device.</summary>
 public static class StartDefaults
 {
+    /// <summary>
+    /// The day of the release. An account made before it is never taken for new and never sees a tab's introduction.
+    /// </summary>
+    public static readonly DateTime NewAccountsFrom = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>Whether an account made then is new: not one without a recorded date, which is the smallest there is.</summary>
+    public static bool IsNew(DateTime createdAt) =>
+        (createdAt.Kind == DateTimeKind.Local ? createdAt.ToUniversalTime() : createdAt) >= NewAccountsFrom;
+
     public const string Level = "A1";
     public const int SessionMinutes = 15;
 

@@ -272,7 +272,7 @@ public static partial class DeviceSyncEndpoints
             if (SyncIds.IsStartWord(word.Id)
                 && await OwnWordForStartAsync(db, connection, transaction, owner, word, at, cancellationToken) is { } own)
             {
-                if (await LinkAsync(connection, transaction, owner, create.Id, [own], at, cancellationToken) is { KeepWrites: false } notLinked)
+                if (own.Length > 0 && await LinkAsync(connection, transaction, owner, create.Id, [own], at, cancellationToken) is { KeepWrites: false } notLinked)
                     return notLinked;
                 kept++;
                 continue;
@@ -285,13 +285,14 @@ public static partial class DeviceSyncEndpoints
             ? await LinkAsync(connection, transaction, owner, create.Id, links, at, cancellationToken)
             : null;
         return refusedLinks ?? (kept == 0 ? null
-            : new Refusal($"The learner already has {kept} of the words; theirs are linked.", KeepWrites: true));
+            : new Refusal($"The learner already has {kept} of the words; theirs are linked, and one deleted since stays deleted.", KeepWrites: true));
     }
 
     /// <summary>
     /// The learner's own word that a word from the start (<see cref="SyncIds.StartWord"/>) would repeat, a deleted one
     /// included, which comes back with its history: the device could not know of it. Answers the device
-    /// made on its copy go to this word, as after a merge.
+    /// made on its copy go to this word, as after a merge. Null when there is none; empty when they deleted it after
+    /// the start was saved, and it stays deleted.
     /// </summary>
     private static async Task<string?> OwnWordForStartAsync(ApplicationDbContext db, NpgsqlConnection connection,
         NpgsqlTransaction transaction, string owner, SyncVocabularyCreate word, DateTime at, CancellationToken cancellationToken)
@@ -307,9 +308,12 @@ public static partial class DeviceSyncEndpoints
         var found = StartContent.SameWord(made, own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
         if (found is null)
         {
-            found = StartContent.SameWord(made, await HiddenRows.HiddenWordsInAsync(db, owner, language, cancellationToken));
+            var hidden = await HiddenRows.HiddenWordsInAsync(db, owner, language, cancellationToken);
+            found = StartContent.SameWord(made, hidden.Select(row => (row.Id, row.Term, row.Meaning)));
             if (found is null)
                 return null;
+            if (hidden.First(row => row.Id == found).HiddenAt > at)
+                return string.Empty;
             await HiddenRows.ShowWordAgainAsync(db, owner, found, at, cancellationToken);
         }
         await ExecuteAsync(connection, transaction,

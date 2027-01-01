@@ -32,17 +32,16 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
         var words = await connection.CountAsync("SELECT COUNT(*) FROM \"VocabularyWord\" WHERE \"UserProfileId\" = @owner",
             cancellationToken, ("@owner", owner)).ConfigureAwait(false);
         var settings = await connection.QueryAsync(
-            """SELECT "Id", "Language", "Name", "Value" FROM "LearnerSetting" WHERE "UserProfileId" = @owner AND "Name" IN (@level, @finished)""",
-            r => (Id: r.Str("Id"), Language: r.Str("Language"), Name: r.Str("Name"), Value: r.StrOrNull("Value")), cancellationToken,
-            ("@owner", owner), ("@level", LearnerSettings.CurrentLevel), ("@finished", LearnerSettings.StartFinished)).ConfigureAwait(false);
+            """SELECT "Value" FROM "LearnerSetting" WHERE "UserProfileId" = @owner AND "Id" = @finished""", r => r.StrOrNull("Value"), cancellationToken,
+            ("@owner", owner), ("@finished", SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.StartFinished))).ConfigureAwait(false);
+        var used = profile is not null && StartTraces.Edited(profile)
+            || await connection.CountAsync(StartTraces.Sql(no: "0"), cancellationToken, ("@owner", owner)).ConfigureAwait(false) > 0;
         var (ids, args) = Sql.InList("id", draftResourceIds.ToArray());
         var saved = draftResourceIds.Count > 0 && await connection.ExistsAsync(
             $"SELECT 1 FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({ids})", cancellationToken,
             [("@owner", owner), .. args]).ConfigureAwait(false);
-        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, (int)words,
-            !string.IsNullOrWhiteSpace(profile?.TargetCEFRLevel) || settings.Any(row => row.Name == LearnerSettings.CurrentLevel),
-            settings.Any(row => row.Id == SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.StartFinished)
-                && row.Value == LearnerSettings.Yes), saved);
+        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, profile?.CreatedAt, (int)words, used,
+            settings.Contains(LearnerSettings.Yes), saved);
     }
 
     public async Task SaveAsync(StartSave save, CancellationToken cancellationToken = default)
@@ -54,7 +53,8 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
             var at = TimeProvider.System.GetUtcNow().UtcDateTime;
             if (save.Profile is { } profile)
                 await SaveProfileAsync(connection, transaction, save, profile, at, cancellationToken).ConfigureAwait(false);
-            await SaveSkillAsync(connection, transaction, save, at, cancellationToken).ConfigureAwait(false);
+            if (save.Skill is { } skill)
+                await SaveSkillAsync(connection, transaction, save, skill, at, cancellationToken).ConfigureAwait(false);
             foreach (var resource in save.Resources)
                 await SaveResourceAsync(connection, transaction, save, resource, cancellationToken).ConfigureAwait(false);
             if (save.Finished)
@@ -76,12 +76,10 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
                 VALUES (@id, @email, '', '', 0, @at)
                 """, cancellationToken, ("@id", save.Owner), ("@email", save.Email), ("@at", at)).ConfigureAwait(false);
         }
-        List<(string Column, object? Value)> edits =
-            [("NativeLanguage", profile.NativeLanguage), ("TargetLanguage", profile.TargetLanguage)];
-        if (profile.New is { } made)
-            edits.AddRange([("Name", made.Name), ("DisplayLanguage", made.DisplayLanguage),
-                ("PreferredSessionMinutes", made.SessionMinutes), ("TargetCEFRLevel", profile.Level)]);
-        await DeviceUserProfileStore.UpdateProfileFieldsAsync(connection, transaction, stored, at, edits, cancellationToken).ConfigureAwait(false);
+        await DeviceUserProfileStore.UpdateProfileFieldsAsync(connection, transaction, stored, at,
+            [("Name", profile.Name), ("NativeLanguage", profile.NativeLanguage), ("TargetLanguage", profile.TargetLanguage),
+             ("DisplayLanguage", profile.DisplayLanguage), ("PreferredSessionMinutes", profile.SessionMinutes),
+             ("TargetCEFRLevel", profile.Level)], cancellationToken).ConfigureAwait(false);
         // At the start of time, so a level chosen anywhere wins a sync.
         await AddSettingAsync(connection, transaction, save.Owner, save.Language, LearnerSettings.CurrentLevel,
             new LanguageLevel(LanguageLevelScales.Cefr, profile.Level).Stored, LearnerLevelRules.ChangedAt, at, cancellationToken).ConfigureAwait(false);
@@ -106,13 +104,12 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
     }
 
     private static async Task SaveSkillAsync(SqliteConnection connection, SqliteTransaction transaction, StartSave save,
-        DateTime at, CancellationToken cancellationToken)
+        SkillProfile skill, DateTime at, CancellationToken cancellationToken)
     {
         if (await connection.ExistsAsync(transaction,
                 "SELECT 1 FROM \"SkillProfile\" WHERE \"UserProfileId\" = @owner AND lower(trim(\"Language\")) = @key", cancellationToken,
                 ("@owner", save.Owner), ("@key", DeviceStoreAccess.LanguageKey(save.Language))).ConfigureAwait(false))
             return;
-        var skill = save.Skill;
         await connection.ExecuteAsync(transaction,
             """
             INSERT INTO "SkillProfile" ("Id", "Title", "Description", "Language", "UserProfileId", "IsArchived", "CreatedAt", "UpdatedAt")
@@ -138,13 +135,15 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
         var links = new List<string>();
         foreach (var word in made.Words)
         {
-            if (StartContent.SameWord(word, own) is { } there)
+            if (own.Any(row => row.Item1 == word.Id))
+                links.Add(word.Id);
+            else if (StartContent.SameWord(word, own) is { } there)
                 links.Add(there);
             else
                 words.Add(word);
         }
-        if (await DeviceLibraryWrites.InsertResourceAsync(connection, transaction, save.Owner, made.Resource, words, links.Distinct().ToArray(), cancellationToken)
-                .ConfigureAwait(false) is var status and not (ResourceCreationStatus.Success or ResourceCreationStatus.AlreadyExists))
+        if (await DeviceLibraryWrites.InsertResourceAsync(connection, transaction, save.Owner, made.Resource, words, links.Distinct().ToArray(), cancellationToken,
+                besideAnotherStarter: true).ConfigureAwait(false) is var status and not ResourceCreationStatus.Success)
             throw new InvalidOperationException($"The start's resource was not saved ({status}).");
     }
 }

@@ -256,7 +256,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   resource, `sw:` a word, `sk:` the skill (`SyncIds.StartResource`, `StartWord`, `StartSkill`), so a draft saved twice or on two clients is one
   set of rows. When a `resource.create` brings an `sw:` word whose term (`VocabularyDuplicatePolicy.NormalizeTargetTerm`) the learner already has
   in that language, the server links theirs instead and remembers the two in `SyncWordMerge`, so answers made on the device's copy count
-  for it. A word they had deleted is shown again with its history, changed at the time of the change. The rest of the change applies; it is answered
+  for it. A word they had deleted is shown again with its history, changed at the time of the change; one deleted after that time stays deleted. The rest of the change applies; it is answered
   `refused` with a null row for the word, and theirs arrives with the pull.
 - **References.** A row a device writes may only point at the learner's own rows: an example
   sentence's word and resource, a minimal pair's words, a pair answer's session, pair and words.

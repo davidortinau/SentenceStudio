@@ -102,14 +102,21 @@ internal sealed class StartHost : IStartConfirmation, IStarterWordWriter, IDispo
     }
 
     /// <summary>What the first sync of an account brings: the profile registering made, unless it was set up.</summary>
-    public async Task RegisteredAsync(string owner, string name, string? level = null, string target = "Korean")
+    public async Task RegisteredAsync(string owner, string name, string? level = null, string target = "Korean", DateTime? at = null)
     {
         var database = await _provider.GetRequiredService<DeviceDatabases>().ForOwnerAsync(owner, default);
         await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction,
             """
             INSERT INTO "UserProfile" ("Id", "Name", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "TargetCEFRLevel", "CreatedAt")
             VALUES (@id, @name, 'English', @target, 20, @level, @at)
-            """, default, ("@id", owner), ("@name", name), ("@target", target), ("@level", level), ("@at", DateTime.UtcNow)), default);
+            """, default, ("@id", owner), ("@name", name), ("@target", target), ("@level", level), ("@at", at ?? StartDefaults.NewAccountsFrom.AddDays(1))), default);
+    }
+
+    public async Task ExecAsync(string owner, string sql)
+    {
+        var database = await _provider.GetRequiredService<DeviceDatabases>().ForOwnerAsync(owner, default);
+        await database.WriteAsync((connection, transaction) => connection.ExecuteAsync(transaction, sql, default,
+            ("@owner", owner), ("@at", DateTime.UtcNow)), default);
     }
 
     public async Task WordAsync(string owner, string id, string term, string? language = "Korean")

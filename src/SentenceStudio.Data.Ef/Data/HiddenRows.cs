@@ -144,17 +144,17 @@ public static class HiddenRows
         return pair;
     }
 
-    /// <summary>The owner's hidden words of a language, by the word's own language: a hidden word is in no resource.</summary>
-    public static async Task<List<(string Id, string? Term, string? Meaning)>> HiddenWordsInAsync(ApplicationDbContext db,
+    /// <summary>The owner's hidden words of a language and when each was hidden, by the word's own language: a hidden word is in no resource.</summary>
+    public static async Task<List<(string Id, string? Term, string? Meaning, DateTime HiddenAt)>> HiddenWordsInAsync(ApplicationDbContext db,
         string owner, string language, CancellationToken ct)
     {
         RequireSupported(db);
         var key = language.Trim().ToLowerInvariant();
         var words = await db.VocabularyWords.IgnoreQueryFilters([Filter]).AsNoTracking()
-            .Where(word => word.UserProfileId == owner && word.Language != null && word.Language.Trim().ToLower() == key
-                && db.Set<SyncHiddenRow>().Any(h => h.TableName == WordTable && h.RowId == word.Id && h.OwnerId == owner))
-            .Select(word => new { word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm }).ToListAsync(ct);
-        return words.Select(word => (word.Id, word.TargetLanguageTerm, (string?)word.NativeLanguageTerm)).ToList();
+            .Where(word => word.UserProfileId == owner && word.Language != null && word.Language.Trim().ToLower() == key)
+            .Join(db.Set<SyncHiddenRow>().Where(h => h.TableName == WordTable && h.OwnerId == owner), word => word.Id, h => h.RowId,
+                (word, h) => new { word.Id, word.TargetLanguageTerm, word.NativeLanguageTerm, h.HiddenAt }).ToListAsync(ct);
+        return words.Select(word => (word.Id, word.TargetLanguageTerm, (string?)word.NativeLanguageTerm, Utc(word.HiddenAt))).ToList();
     }
 
     /// <summary>
