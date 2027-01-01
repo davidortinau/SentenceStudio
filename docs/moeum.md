@@ -119,7 +119,7 @@ not a smart list.
 | --- | --- | --- |
 | The rule | `VocabularyWordOwnership.MetBy` | `DeviceStoreAccess.MetWord` |
 | Study's header | `GetVocabSummaryCountsAsync`, summed by `VocabProgressSummary.Met` | the same, `DeviceVocabularyProgressStore` |
-| The Library's Vocabulary count | no page yet; use `VocabProgressSummary.Met` | `NativeLibraryCounts` (`DeviceProfileReads`) |
+| The Library's Vocabulary count | `VocabProgressSummary.Met`, and the mountain's own number when it is read | `NativeLibraryCounts` (`DeviceProfileReads`) |
 | The Vocabulary list as it opens | the `language:` filter (`TargetLanguageScope.IsWordIn`) | the same, `VocabularyFilterState` |
 
 - Before, the header left out a word in no resource, and the Library counted every language.
@@ -156,6 +156,41 @@ not a smart list.
   not cut. In very large text a row stacks (`NativeAdaptiveLayout.RowsStack`).
 - On iPad the strip behind the tab bar is the page's colour, in every theme (`containerBackground`, new in the
   SwiftUI package).
+
+### On the web and MAUI
+
+**The Library is a page**, `/library`, and the navigation has the apps' four places. Every old address still opens.
+
+| Before, in the sidebar | Now |
+| --- | --- |
+| Dashboard | Study, the same address (`/`), and so is the page's title |
+| Activity | History in Study's header (as before), and Settings, Account |
+| Learning Resources, Vocabulary, Minimal Pairs, Skills | The Library's list, each with its count |
+| Import Content, Media Import | The Library's Quick add (YouTube Import) |
+| Profile, Feedback, Logout | Settings, Account, at the top |
+| Settings | Settings |
+| The host's own (Admin, with its number) | Where it was, under the four, only for who has it |
+| | Library |
+| | Sam, by the coach's name: the panel over the page, or `/coach` where the server has no panel. Not there for a learner without Sam |
+
+- A place keeps where it was left, and a tap on the one that is open goes to its first page, as on a tab of iOS
+  (`NavigationMemoryService`). An activity belongs to Study, everything in the Library to the Library.
+- On a narrow window the four are in the menu behind the button in the header. A bar of tabs at the bottom is not built: the
+  activities have their own controls there.
+- The Library's pages have a way back to it, and Profile and Feedback one to Settings. A page opened from somewhere else than usual
+  carries it in its address (`returnTo`, `ReturnTo.cs`, which takes only pages of this app).
+- **The places open as pages and not beside the list.** They arrange themselves by the width of the window (Bootstrap's
+  breakpoints), and in what is left beside a menu and a list their titles and filters would be cut. So the list stands beside
+  the mountain from the width of Study's board, and alone when narrower.
+- Add Word opens the word's page and comes back. So do Quick add's others.
+- No text under 17 pixels on Study and in the Library, in every theme: `.readable-page` on the page's `main`. Sizes are in
+  the text's own size, so the board and the Library stack where larger text needs it.
+- A resource's card has its title on a line of its own and the buttons beside its source, because the larger text left no room
+  for it. Its date is beside its kind.
+- `InvalidateVocabSummary` is called where the pages add, import, move or delete words, and when a resource's page is left.
+
+Checked against the version before: no ID, test ID or action of Study, Resources and Vocabulary is gone. New are a way back on
+Resources and Vocabulary, and the source line of a list row has the date under it on a phone.
 
 ### Not as in the plan or its pictures
 
@@ -307,5 +342,48 @@ word and half of them practiced:
 | A pick with its lens | 0.03 ms | 0.05 ms |
 | All SVG paths | 0.27 MB | 1.2 MB |
 
-The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
-mountain from one set of paths for each source (change the opacity, not the path) when that is felt.
+The web does not send the paths: see "The mountain on the web".
+
+### The mountain on the web
+
+For the web and MAUI, in the shared Razor UI.
+
+| What | Where |
+| --- | --- |
+| The mountain as it was left: words, view, what is lit, the picked word. One for each visit | `MountainBoard` |
+| The drawing | `MountainPicture.razor`, `wwwroot/js/mountain.js` |
+| Views, sources, the card, the quizzes | `YourMountain.razor` |
+| Beside the list, or a card with a small picture | `/library` |
+| The mountain alone | `/library/mountain` |
+| The words that are not sorted | `/library/not-sorted` |
+
+- **Sent once.** .NET places the words and sends two 32-bit numbers and one byte for each; the browser writes one path for each source and
+  state from them. Lighting a source, light and dark mode and the lens change only a few numbers.
+- **Picked in the browser**, so a drag does not wait for the connection: `mountain-picking.js` has the rule of `MountainLens`.
+  `MountainPickingFixtureTests` writes down what the shared rule answers (`tests/fixtures/mountain/picking.json`) and fails when that
+  changes, and `tests/js/mountain-picking.test.js` asks the browser's the same. CI does not run `tests/js`.
+- A finger that goes sideways drags, and one that goes up or down scrolls the page. A tap beside the mountain picks none.
+- It is one tab stop, a slider: the arrow keys go from word to word, Home and End to the ends, Escape closes the card. A word
+  picked by hand or with the card's buttons is announced.
+- The height is the window's and does not depend on what stands under it, so nothing moves when a card opens.
+- The last picture stays while the words are read again, and after a failed read, which says so. Another learner's or
+  language's is never shown.
+- **Practice it** and **Bring 10 old ones back up** open `/vocab-quiz` with the words' IDs. On the test account both left the plan as it was: its
+  steps, minutes and what was done were the same after them. The quiz's way out goes back to the mountain.
+- A quiz on one word had one choice. With fewer than four named words the choices now come from all of the learner's words.
+- **Not sorted**, when lit, has "Sort them": its resources, each with the six choices, and the words in no resource (or only in My
+  Words), which are put in one together. A row stays in its place until the page is left.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap on Library to the picture, the first time | 211 ms | 1,320 ms |
+| The next times | 91 to 105 ms | 96 to 123 ms |
+| Sent for the mountain | 41 kB | 180 kB |
+| Sent for the whole page | 66 kB | 204 kB |
+| Sent to light a source | 3.5 kB | 3.6 kB |
+| A move of a drag, in the browser | 0.1 ms | 0.2 ms |
+| Time between two frames of a drag, half and 95 of 100 | 10, 27 ms | 11, 26 ms |
+
+Not as in the plan: no Over time; the sources have their short names on the buttons, and the full one for a screen reader and when lit.
