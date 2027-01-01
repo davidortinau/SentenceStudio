@@ -2286,6 +2286,22 @@ public sealed class CoachSessionService : ICoachSessionService
                 .ConfigureAwait(false);
         }
 
+        // They named one activity to start, and the model asks which one: the application opens it. A
+        // conversation is left alone, where asking what it should be about makes sense.
+        if (intent is { Kind: CoachIntentKind.AskClarification, ActivityLaunch: null }
+            && request.InputKind == CoachTurnInputKind.Text
+            && _writeAuthority.NamedActivity(request.Text) is { } asked and not CoachActivityKind.Conversation)
+        {
+            _logger.LogInformation("[Coach] Session {SessionId}: {Activity} was asked for by name, so it is opened instead of asked about.", session.Id, asked);
+            var shown = await _languages.ResolveAsync(cancellationToken).ConfigureAwait(false);
+            intent = new CoachTurnIntent
+            {
+                Kind = CoachIntentKind.GeneralAnswer,
+                CoachMessage = CoachDeterministicCopy.OpensNamedActivity(shown.DisplayLanguageTag),
+                ActivityLaunch = new() { Activity = asked.ToString() }
+            };
+        }
+
         // Shape first, then grounding. Both end in the same refusal, but they are separate
         // questions and a reviewer reading the ledger should be able to tell "the model answered
         // in a shape we cannot use" from "the model cited reads it never made". The grounding

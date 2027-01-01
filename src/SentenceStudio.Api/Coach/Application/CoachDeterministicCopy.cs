@@ -306,6 +306,12 @@ public static class CoachDeterministicCopy
             ? HintOrAnswerQuestionKorean
             : HintOrAnswerQuestionEnglish;
 
+    /// <summary>Said when the application opens the activity the learner named.</summary>
+    internal static string OpensNamedActivity(string? displayLanguageTag) =>
+        CoachLanguageProfile.IsLanguage(displayLanguageTag, "ko")
+            ? "바로 열어 드릴게요. 카운트다운 동안 취소할 수 있어요."
+            : "I'll open it now. You can cancel during the countdown.";
+
     /// <summary>
     /// The model asked another clarifying question after asking as many in a row as it is allowed.
     /// The question is withheld; this says what happened and what gets the learner moving again.

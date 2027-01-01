@@ -185,6 +185,33 @@ public class CoachActivityLaunchTests
     public void A_name_that_is_not_asked_for_or_not_the_only_one_is_left_to_the_model(string said) =>
         new CoachWriteAuthority().NamedActivity(said).Should().BeNull();
 
+    [Theory]
+    [InlineData("활용형 연습 시작해줘", CoachActivityKind.Conjugation)]
+    [InlineData("start conjugation practice", CoachActivityKind.Conjugation)]
+    [InlineData("회화 연습 시작해줘", CoachActivityKind.Conversation)]
+    public void Practice_after_the_name_is_still_the_activity(string said, CoachActivityKind named) =>
+        new CoachWriteAuthority().NamedActivity(said).Should().Be(named);
+
+    [Theory]
+    [InlineData("활용형 연습 시작해줘", CoachActivityKind.Conjugation)]
+    [InlineData("start a conversation", null)]
+    [InlineData("start something", null)]
+    public async Task A_named_activity_opens_even_when_the_model_asks_which_one(string said, CoachActivityKind? opens)
+    {
+        using var harness = new CoachApplicationHarness();
+        var sessionId = await harness.StartSessionAsync();
+        harness.Coach.NextResult = new()
+        {
+            Outcome = CoachAgentOutcome.Completed,
+            Intent = new() { Kind = CoachIntentKind.AskClarification, ClarifyingQuestion = "Which one?", CoachMessage = "Which one?" }
+        };
+
+        var turn = (await SubmitAsync(harness, sessionId, said)).Value!;
+
+        (turn.ActivityLaunch?.Activity).Should().Be(opens);
+        string.IsNullOrEmpty(turn.ClarifyingQuestion).Should().Be(opens is not null);
+    }
+
     [Fact]
     public async Task The_model_is_told_which_activity_was_named()
     {
