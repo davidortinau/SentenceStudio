@@ -195,7 +195,10 @@ public sealed partial class DeviceResourceStore(
                     ("@oMediaType", content.MediaType), ("@oLanguage", content.Language),
                     ("@oMediaUrl", content.MediaUrl), ("@oTranscript", content.Transcript),
                     ("@oTranslation", content.Translation), ("@source", sourceKind), ("@oSource", content.SourceKind)]);
-                fields.AddRange([("MediaType", mediaType), ("Language", language), ("MediaUrl", mediaUrl),
+                // An unchanged type from an edit made long ago would undo a transcript harvested since.
+                if (mediaType != content.MediaType)
+                    fields.Add(("MediaType", mediaType));
+                fields.AddRange([("Language", language), ("MediaUrl", mediaUrl),
                     ("Transcript", transcript), ("Translation", translation)]);
                 // Sent only when the learner changed it (docs/sync-contract.md, "Where a resource is from").
                 if (sourceKind != content.SourceKind)

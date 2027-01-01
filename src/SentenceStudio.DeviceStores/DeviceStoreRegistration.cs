@@ -29,7 +29,10 @@ public static class DeviceStoreRegistration
             sp.GetRequiredService<DeviceDatabases>(), sp.GetRequiredService<IUserScopeProvider>(),
             () => sp.GetRequiredService<IPlanDateContext>(),
             sp.GetRequiredService<ILogger<DeviceVocabularyProgressStore>>()));
-        services.AddSingleton<IMountainWordStore, DeviceMountainWordStore>();
+        services.AddSingleton<DeviceMountainWordStore>();
+        services.AddSingleton<IMountainWordStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
+        services.AddSingleton<ITodaysMountainStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
+        services.AddSingleton<IMountainHistoryStore>(sp => sp.GetRequiredService<DeviceMountainWordStore>());
         services.AddSingleton<IDailyReviewStore, DailyReview.DeviceDailyReviewStore>();
         return services;
     }

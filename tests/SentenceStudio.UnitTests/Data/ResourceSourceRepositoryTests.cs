@@ -68,6 +68,40 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
         (await StoredAsync(id)).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUpdateOfAWordTheResourceHolds_KeepsTheTranscriptAndTheResourcesTime(bool harvest)
+    {
+        var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video", Language = "Korean" });
+        var old = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.Add(new VocabularyWord { Id = "w", UserProfileId = A, TargetLanguageTerm = "사과", NativeLanguageTerm = "pear", Language = "Korean" });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { ResourceId = id, VocabularyWordId = "w" });
+            await db.SaveChangesAsync();
+            await db.LearningResources.ExecuteUpdateAsync(set => set.SetProperty(row => row.UpdatedAt, old));
+        }
+        var import = ActivatorUtilities.CreateInstance<EfContentImportCommitter>(_services);
+
+        await import.CommitImportAsync(new ContentImportCommit
+        {
+            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = id, TargetLanguage = "Korean" },
+            DedupMode = DedupMode.Update, HarvestTranscript = harvest, TranscriptText = harvest ? "사과를 먹어요" : null,
+            Preview = new ContentImportPreview
+            {
+                Rows = [new ImportRow { RowNumber = 1, TargetLanguageTerm = "사과", NativeLanguageTerm = "apple", LexicalUnitType = LexicalUnitType.Word }],
+            },
+        });
+
+        var stored = (await _resources.GetResourceAsync(id))!;
+        stored.UpdatedAt.Should().BeAfter(old);
+        (stored.MediaType, stored.Transcript).Should().Be(harvest ? ("Transcript", "사과를 먹어요") : ("Video", null));
+        stored.SourceKind.Should().Be(harvest ? "drama" : null);
+        stored.Vocabulary.Should().ContainSingle().Which.NativeLanguageTerm.Should().Be("apple");
+    }
+
     /// <summary>Another device's choice, committed between the importer's read of the resource and its first write to it.</summary>
     private sealed class Meanwhile : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {

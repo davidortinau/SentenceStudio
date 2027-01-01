@@ -9994,4 +9994,79 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Mountain_NotSaved" xml:space="preserve">
     <value>It could not be saved. Try again.</value>
   </data>
+  <data name="Mountain_TodaySpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {1} known. Open your mountain.</value>
+  </data>
+  <data name="Mountain_TodayPartSpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {1} known. Showing {2} of them. Open your mountain.</value>
+  </data>
+  <data name="Mountain_TodayPart" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Mountain_OverTime" xml:space="preserve">
+    <value>Over time</value>
+  </data>
+  <data name="Mountain_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Mountain_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Mountain_PreviousMoment" xml:space="preserve">
+    <value>Previous moment</value>
+  </data>
+  <data name="Mountain_NextMoment" xml:space="preserve">
+    <value>Next moment</value>
+  </data>
+  <data name="Mountain_Week" xml:space="preserve">
+    <value>Week {0}</value>
+  </data>
+  <data name="Mountain_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Mountain_WeekSpoken" xml:space="preserve">
+    <value>Week {0}. {1} met, {2} known.</value>
+  </data>
+  <data name="Mountain_NewWords" xml:space="preserve">
+    <value>{0} new words</value>
+  </data>
+  <data name="Mountain_NewWordsOne" xml:space="preserve">
+    <value>{0} new word</value>
+  </data>
+  <data name="Mountain_BecameKnown" xml:space="preserve">
+    <value>{0} became known</value>
+  </data>
+  <data name="Mountain_WentBack" xml:space="preserve">
+    <value>{0} back in practice</value>
+  </data>
+  <data name="Mountain_QuietWeek" xml:space="preserve">
+    <value>A quiet week.</value>
+  </data>
+  <data name="Mountain_FirstWord" xml:space="preserve">
+    <value>Your first word</value>
+  </data>
+  <data name="Mountain_FirstOfSource" xml:space="preserve">
+    <value>The first from: {0}</value>
+  </data>
+  <data name="Mountain_ManyInOneDay" xml:space="preserve">
+    <value>{0} words in one day</value>
+  </data>
+  <data name="Mountain_Thousand" xml:space="preserve">
+    <value>{0} words met</value>
+  </data>
+  <data name="Mountain_QuietMonth" xml:space="preserve">
+    <value>A quiet month</value>
+  </data>
+  <data name="Mountain_QuietMonths" xml:space="preserve">
+    <value>{0} quiet months</value>
+  </data>
+  <data name="Mountain_QuietKnown" xml:space="preserve">
+    <value>No new words, and {0} became known.</value>
+  </data>
+  <data name="Mountain_QuietNothingLost" xml:space="preserve">
+    <value>Nothing new, and nothing lost.</value>
+  </data>
+  <data name="Mountain_QuietNothingNew" xml:space="preserve">
+    <value>No new words.</value>
+  </data>
 </root>

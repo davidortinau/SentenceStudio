@@ -237,10 +237,15 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     names it, so neither an app from before the column nor a page opened before another device's choice
     clears it.
   - *"Harvest transcript"* changes a resource's type to `Transcript`, which would make a video's words
-    reading. The device keeps the source the old type gave in its own row and sends the type alone; the
-    server, when a `row.upsert` makes a resource a `Transcript` and its stored row has no choice, stores the
-    source that row's old type gave. So a choice made on another device meanwhile stands, and an older app's
-    harvest is right too. No form offers the type `Transcript`. The web's importer writes under the same condition.
+    reading. The device keeps the source the old type gave in its own row and sends the type and the
+    transcript, without a source and without a title. The server takes a `row.upsert` of the type
+    `Transcript` without a title for a harvest, and when its stored row has no choice it stores the source that
+    row's old type gave. So a choice made on another device meanwhile stands. The web's importer writes
+    under the same condition.
+  - *A resource form* names the title always and the type only when the edit changed it, so a form is never
+    taken for a harvest. An app from before this rule names the unchanged type too: its title tells it from a
+    harvest, and its own harvests name no title and are right. What remains for such an app is as it was for
+    every field of its form: a later edit made on a stale copy writes the old type back.
   - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
     is refused and the device takes the server's row.
   - *The server checks it.* A value it knows is stored in lower case. One it does not (a newer app's) is left
