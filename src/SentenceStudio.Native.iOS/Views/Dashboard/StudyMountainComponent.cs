@@ -23,7 +23,8 @@ internal sealed class StudyMountainComponent : IDisposable
     private readonly AppController _controller;
     private readonly AppPart _under, _beside, _moving;
     private readonly FrameClock _clock;
-    private readonly MountainText _say = new(AppController.Text);
+    // Made anew: the language of the app can change while it runs.
+    private static MountainText Say => new(AppController.Text, CultureInfo.CurrentUICulture);
     private readonly Dictionary<string, (double Width, double Height)> _sizes = [];
     private bool _isColumn, _hasActivities;
     private double _pageInset;
@@ -84,7 +85,7 @@ internal sealed class StudyMountainComponent : IDisposable
         var end = Math.Floor(Math.Min(page - _pageInset,
             _hasActivities ? Math.Max(_pageInset + header + LayoutMetrics.PageGap + HeightOf("activities"), largest) : double.PositiveInfinity));
         return NativeAdaptiveLayout.StudyMountainUnderCards(cards.Width, end, used) is { } room
-            && Mountain(part, room.Width, room.Height, null) is { } mountain
+            && Mountain(part, room.Width, room.Height, null, room.Width) is { } mountain
                 ? new VStack(Prefix + ".under") { Spacing = 0, Children = [mountain.Padding(new EdgeInsets(Math.Max(0, end - used - room.Height), 0, 0, 0))] } : root;
     }
 
@@ -115,7 +116,7 @@ internal sealed class StudyMountainComponent : IDisposable
                 Add(accuracy.Width, accuracy.Height);
         }
         return StudyMountainRoom.BesideHeader(text.Width, text.Height, _controller.PageStyle.TextScale, lines) is { } room
-            && Mountain(part, room.Width, room.Height, room) is { } mountain
+            && Mountain(part, room.Width, room.Height, room, text.Width - lines[^1].Right - NativeAdaptiveLayout.StudyMountainGap) is { } mountain
                 ? new VStack(Prefix + ".beside")
                 {
                     Spacing = 0,
@@ -126,7 +127,8 @@ internal sealed class StudyMountainComponent : IDisposable
 
     // ------------------------------------------------------------------ the mountain
 
-    private Element? Mountain(AppPart part, double width, double height, StudyMountainRoom.Beside? beside)
+    /// <param name="under">How wide a line under the mountain can be; longer than the mountain it goes to the left.</param>
+    private Element? Mountain(AppPart part, double width, double height, StudyMountainRoom.Beside? beside, double under)
     {
         _shown = null;
         if (_controller.StudyMountain is not { } study || study.In(width, height) is not { } today)
@@ -141,18 +143,20 @@ internal sealed class StudyMountainComponent : IDisposable
                 return null;
             today = smaller;
         }
-        // A low one has the line beside it, where there is room.
-        var said = !isLow || beside!.Free >= width + 110 * scale ? _say.Part(today) : null;
+        // A low one has the line beside it. Where there is no room only a screen reader hears it.
+        var said = Say.Part(today);
+        if (said is not null && said.Sum(letter => letter >= 0x1100 ? 1 : 0.6) * 17 * scale > (isLow ? beside!.Free - width - 8 : under))
+            said = null;
         var shown = new List<Element> { Picture(part, today, width, height) };
         if (said is not null)
             shown.Insert(isLow ? 0 : 1, style.Text(Prefix + ".part", said, TextRole.Body1, lineLimit: 1));
         return new ActionButton(Prefix)
         {
             Style = "plain",
-            AccessibilityText = _say.SpokenToday(today),
+            AccessibilityText = Say.SpokenToday(today),
             Action = _controller.OpenTodayOnMountain,
             Children = [(isLow ? (Element)new HStack(Prefix + ".shown") { Alignment = VerticalAlignment.Bottom, Spacing = 8, Children = [.. shown] }
-                : new VStack(Prefix + ".shown") { Spacing = 0, Children = [.. shown] }).ContentShape(Shape.Rectangle)],
+                : new VStack(Prefix + ".shown") { Spacing = 0, Alignment = beside is null ? HorizontalAlignment.Center : HorizontalAlignment.Trailing, Children = [.. shown] }).ContentShape(Shape.Rectangle)],
         };
     }
 

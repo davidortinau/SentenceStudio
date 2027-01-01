@@ -43,7 +43,7 @@ internal sealed class MountainPicture(AppController controller) : Component
             (circles, layers) = (made.Circles, made.Layers);
             _lens = MountainLens.For(layout, browser.Picked, _width, _height);
             (overCircles, overLayers) = Over(mountain, layout, browser.Picked, browser.Light, scheme);
-            var say = new MountainText(AppController.Text);
+            var say = new MountainText(AppController.Text, CultureInfo.CurrentUICulture);
             summary = say.Summary(mountain);
             if (browser.PickedWord is { } word)
                 picked = say.Card(word, DateOnly.FromDateTime(DateTime.Now), time => time.ToLocalTime()).Spoken;

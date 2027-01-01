@@ -20,7 +20,8 @@ internal sealed class MountainComponent : Component, IDisposable
     private readonly AppController _controller;
     private readonly MountainPicture _picture;
     private readonly MountainOverTime _time;
-    private readonly MountainText _say = new(AppController.Text);
+    // Made anew: the language of the app can change while it runs.
+    private static MountainText Say => new(AppController.Text, CultureInfo.CurrentUICulture);
     private double _width, _height;
     private bool? _held;
     private (Mountain Mountain, ColorScheme Scheme, string Theme, byte[] Circles, string Layers)? _miniature;
@@ -73,7 +74,7 @@ internal sealed class MountainComponent : Component, IDisposable
         var page = new Scroll(Prefix + ".page")
         {
             // A phone's page has its bar; beside the list the row there is the title.
-            Title = wide ? string.Empty : _say.Title,
+            Title = wide ? string.Empty : Say.Title,
             TitleDisplayMode = "inline",
             Spacing = LayoutMetrics.PageGap,
             Padding = LayoutMetrics.CardInset,
@@ -122,14 +123,14 @@ internal sealed class MountainComponent : Component, IDisposable
         }
         yield return new Picker(Prefix + ".view")
         {
-            Title = _say.Title,
+            Title = Say.Title,
             Style = "segmented",
             Selection = browser.IsOverTime ? OverTime : browser.View.ToString(),
             Options =
             [
-                new PickerOption { Value = nameof(MountainView.BySource), Title = _say.BySource },
-                new PickerOption { Value = nameof(MountainView.ByPractice), Title = _say.ByPractice },
-                new PickerOption { Value = OverTime, Title = _say.OverTime },
+                new PickerOption { Value = nameof(MountainView.BySource), Title = Say.BySource },
+                new PickerOption { Value = nameof(MountainView.ByPractice), Title = Say.ByPractice },
+                new PickerOption { Value = OverTime, Title = Say.OverTime },
             ],
             Changed = value =>
             {
@@ -144,8 +145,8 @@ internal sealed class MountainComponent : Component, IDisposable
         // The view before stays until the words' past is read, in the same place and as large.
         var isPlayed = _time.Player is not null;
         var controls = isPlayed ? _time.Controls(style, Math.Max(0, _width - 2 * LayoutMetrics.CardInset),
-            _height - LayoutMetrics.CardInset - 32 - 2 * LayoutMetrics.PageGap - RoomHeight(style, beside)) : null;
-        var numbers = isPlayed ? _time.NumbersOver(hasMonth: beside) : Numbers(style, _say, Prefix, mountain.Met, mountain.Known);
+            _height - LayoutMetrics.CardInset - 32 - 2 * LayoutMetrics.PageGap - RoomHeight(style, beside), hasMonth: beside) : null;
+        var numbers = isPlayed ? _time.NumbersOver : Numbers(style, Say, Prefix, mountain.Met, mountain.Known);
         if (!beside)
             yield return numbers;
         var picture = isPlayed ? _time.Picture : new ComponentHost(Prefix + ".picture.host", _picture);
@@ -161,7 +162,7 @@ internal sealed class MountainComponent : Component, IDisposable
         else if (browser is { IsOverTime: true, OverTimeFailed: true })
             yield return TimeFailed(style);
         else if (browser is { IsOverTime: true, IsOverTimeLater: true })
-            yield return style.Text(Prefix + ".time.later", _say.OverTimeLater(browser.OverTimeFrom, DateOnly.FromDateTime(DateTime.Now)), TextRole.Body1);
+            yield return style.Text(Prefix + ".time.later", Say.OverTimeLater(browser.OverTimeFrom, DateOnly.FromDateTime(DateTime.Now)), TextRole.Body1);
         else if (browser.PickedWord is { } word)
             yield return Card(style, browser, word);
         else if (browser.View == MountainView.BySource)
@@ -245,7 +246,7 @@ internal sealed class MountainComponent : Component, IDisposable
         return new ActionButton(id)
         {
             Style = "plain",
-            AccessibilityText = _say.Spoken(source),
+            AccessibilityText = Say.Spoken(source),
             AccessibilitySelected = lit,
             Action = () => _controller.UseMountain(browser => browser.LightSource(source.Source)),
             Children = [((Element)new Surface(id + ".box")
@@ -275,7 +276,7 @@ internal sealed class MountainComponent : Component, IDisposable
 
     private Element Legend(AppStyle style)
     {
-        var (met, known) = _say.Legend;
+        var (met, known) = Say.Legend;
         var size = Math.Round(14 * style.TextScale);
         Element Sign(string id, string value, bool filled) => new HStack(Prefix + id)
         {
@@ -284,7 +285,7 @@ internal sealed class MountainComponent : Component, IDisposable
         };
         return AppFlowLayout.Make(Prefix + ".legend", 16, 4,
         [
-            style.Text(Prefix + ".hint", _say.Hint, TextRole.Body1, AppTextTone.Secondary), Sign(".legend.met", met, false), Sign(".legend.known", known, true),
+            style.Text(Prefix + ".hint", Say.Hint, TextRole.Body1, AppTextTone.Secondary), Sign(".legend.met", met, false), Sign(".legend.known", known, true),
         ]);
     }
 
@@ -294,11 +295,11 @@ internal sealed class MountainComponent : Component, IDisposable
         FlexibleWidth = true,
         Children =
         [
-            style.Text(Prefix + ".lit.counts", _say.Spoken(source), TextRole.Body1),
+            style.Text(Prefix + ".lit.counts", Say.Spoken(source), TextRole.Body1),
             AppFlowLayout.Make(Prefix + ".lit.actions", LayoutMetrics.ItemGap, LayoutMetrics.ItemGap,
             [
                 SeeList(style),
-                .. source.Source is null ? [style.Button(Prefix + ".sort", _say.Sort, OpenSorting, AppButtonRole.Primary)] : Array.Empty<Element>(),
+                .. source.Source is null ? [style.Button(Prefix + ".sort", Say.Sort, OpenSorting, AppButtonRole.Primary)] : Array.Empty<Element>(),
             ]),
         ],
     };
@@ -310,17 +311,17 @@ internal sealed class MountainComponent : Component, IDisposable
         FlexibleWidth = true,
         Children =
         [
-            style.Text(Prefix + ".lit.counts", _say.TodayLit(mountain, light), TextRole.Body1),
+            style.Text(Prefix + ".lit.counts", Say.TodayLit(mountain, light), TextRole.Body1),
             AppFlowLayout.Make(Prefix + ".lit.actions", LayoutMetrics.ItemGap, LayoutMetrics.ItemGap,
             [
-                style.Button(Prefix + ".show-all", _say.ShowAll, () => _controller.UseMountain(browser => browser.ShowAll()), AppButtonRole.Outline),
+                style.Button(Prefix + ".show-all", Say.ShowAll, () => _controller.UseMountain(browser => browser.ShowAll()), AppButtonRole.Outline),
                 SeeList(style),
             ]),
         ],
     };
 
     private ActionButton SeeList(AppStyle style) =>
-        style.Button(Prefix + ".list", _say.SeeList, _controller.SeeMountainList, AppButtonRole.Outline, !_controller.IsBusy);
+        style.Button(Prefix + ".list", Say.SeeList, _controller.SeeMountainList, AppButtonRole.Outline, !_controller.IsBusy);
 
     private Element Practice(AppStyle style, AppMountainBrowser browser, Mountain mountain)
     {
@@ -329,10 +330,10 @@ internal sealed class MountainComponent : Component, IDisposable
         var lit = browser.Choice == MountainChoice.NotKnown;
         var buttons = new List<Element>();
         if (old.Count > 0)
-            buttons.Add(style.Button(Prefix + ".bring-back", _say.BringBack(old.Count), () => _controller.PracticeFromMountain(old),
+            buttons.Add(style.Button(Prefix + ".bring-back", Say.BringBack(old.Count), () => _controller.PracticeFromMountain(old),
                 AppButtonRole.Primary, !_controller.IsBusy));
         if (notKnown > 0)
-            buttons.Add(style.Button(Prefix + ".not-known", _say.NotKnownCount(notKnown),
+            buttons.Add(style.Button(Prefix + ".not-known", Say.NotKnownCount(notKnown),
                 () => _controller.UseMountain(open => open.LightNotKnown()), lit ? AppButtonRole.Secondary : AppButtonRole.Outline, selected: lit));
         if (lit)
             buttons.Add(SeeList(style));
@@ -342,7 +343,7 @@ internal sealed class MountainComponent : Component, IDisposable
             FlexibleWidth = true,
             Children =
             [
-                style.Text(Prefix + ".practice.explained", _say.PracticeExplained, TextRole.Body1),
+                style.Text(Prefix + ".practice.explained", Say.PracticeExplained, TextRole.Body1),
                 AppFlowLayout.Make(Prefix + ".practice.actions", LayoutMetrics.ItemGap, LayoutMetrics.ItemGap, [.. buttons]),
             ],
         };
@@ -353,7 +354,7 @@ internal sealed class MountainComponent : Component, IDisposable
     private Element Card(AppStyle style, AppMountainBrowser browser, MountainWord word)
     {
         const string key = Prefix + ".word";
-        var card = _say.Card(word, DateOnly.FromDateTime(DateTime.Now), time => time.ToLocalTime());
+        var card = Say.Card(word, DateOnly.FromDateTime(DateTime.Now), time => time.ToLocalTime());
         Element Round(string id, string symbol, string name, Action action) => new ActionButton(key + id)
         {
             Style = "plain",
@@ -378,16 +379,16 @@ internal sealed class MountainComponent : Component, IDisposable
             Spacing = 0,
             Children =
             [
-                Round(".previous", "chevron.left", _say.PreviousWord, () => browser.Step(-1)),
-                Round(".next", "chevron.right", _say.NextWord, () => browser.Step(1)),
+                Round(".previous", "chevron.left", Say.PreviousWord, () => browser.Step(-1)),
+                Round(".next", "chevron.right", Say.NextWord, () => browser.Step(1)),
                 Round(".close", "xmark", AppController.Text("Common_Close"), browser.ClosePicked),
             ],
         };
         var stack = NativeAdaptiveLayout.RowsStack(_width, style.TextScale);
         var actions = new List<Element>();
         if (MountainPractice.CanPractice(word))
-            actions.Add(style.Button(key + ".practice", _say.PracticeIt, () => _controller.PracticeFromMountain([word.Id]), enabled: !_controller.IsBusy));
-        actions.Add(style.Button(key + ".open", _say.OpenWord, () => _controller.OpenMountainWord(word.Id), AppButtonRole.Outline, !_controller.IsBusy));
+            actions.Add(style.Button(key + ".practice", Say.PracticeIt, () => _controller.PracticeFromMountain([word.Id]), enabled: !_controller.IsBusy));
+        actions.Add(style.Button(key + ".open", Say.OpenWord, () => _controller.OpenMountainWord(word.Id), AppButtonRole.Outline, !_controller.IsBusy));
         return style.Card(key,
         [
             stack ? new VStack(key + ".top") { Alignment = HorizontalAlignment.Leading, Children = [steps, names] }
@@ -426,7 +427,7 @@ internal sealed class MountainComponent : Component, IDisposable
         FlexibleWidth = true,
         Children =
         [
-            style.Alert(Prefix + ".time.failed.text", _say.OverTimeFailed, NativeMessageKind.Error),
+            style.Alert(Prefix + ".time.failed.text", Say.OverTimeFailed, NativeMessageKind.Error),
             style.Button(Prefix + ".time.retry", AppController.Text("Common_Retry"), _controller.ShowMountainOverTime, AppButtonRole.Secondary),
         ],
     };
@@ -464,12 +465,12 @@ internal sealed class MountainComponent : Component, IDisposable
         if (browser.NoticeKey is { } notice)
             notes.Add(style.Text(key + ".notice", text(notice), TextRole.Body1, AppTextTone.Danger));
         if (browser.Put is { } put)
-            notes.Add(style.Text(key + ".put", _say.PutDone(put.Words, put.Resource, browser.PutSkipped), TextRole.Body1, AppTextTone.Success));
+            notes.Add(style.Text(key + ".put", Say.PutDone(put.Words, put.Resource, browser.PutSkipped), TextRole.Body1, AppTextTone.Success));
         if (browser.Unsorted is not { } unsorted)
             notes.Add(new Progress(key + ".loading") { Title = string.Empty, AccessibilityText = text("Common_Loading") });
         else
         {
-            notes.Add(style.Text(key + ".hint", unsorted.Resources.Count > 0 ? _say.SortHint : _say.SortDone, TextRole.Body1, AppTextTone.Secondary));
+            notes.Add(style.Text(key + ".hint", unsorted.Resources.Count > 0 ? Say.SortHint : Say.SortDone, TextRole.Body1, AppTextTone.Secondary));
             if (unsorted.Resources.Count > 0)
                 sections.Add(new Section(key + ".resources")
                 {
@@ -531,11 +532,11 @@ internal sealed class MountainComponent : Component, IDisposable
         {
             Children =
             [
-                style.Text(key + ".text", _say.WithoutResource(words), TextRole.Body1),
-                .. browser.Targets.Count == 0 ? Array.Empty<Element>() : [SourceMenu(style, key + ".put", _say.PutInResource, !browser.IsSaving, _say.PutInResource,
+                style.Text(key + ".text", Say.WithoutResource(words), TextRole.Body1),
+                .. browser.Targets.Count == 0 ? Array.Empty<Element>() : [SourceMenu(style, key + ".put", Say.PutInResource, !browser.IsSaving, Say.PutInResource,
                     browser.Targets.Select(target => (target.Id, target.Title)),
                     target => browser.PutInAsync(owner, target).Observe(_controller.ReportMountainFailure))],
-                new ActionButton(key + ".list") { Style = "plain", Action = _controller.SeeMountainList, Children = [Act(style, key + ".list", _say.SeeList)] },
+                new ActionButton(key + ".list") { Style = "plain", Action = _controller.SeeMountainList, Children = [Act(style, key + ".list", Say.SeeList)] },
             ],
         };
     }

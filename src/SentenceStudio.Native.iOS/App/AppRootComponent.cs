@@ -985,7 +985,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             return [];
         const string key = "native.library.row.mountain";
         var style = _controller.PageStyle;
-        var say = new MountainText(AppController.Text);
+        var say = new MountainText(AppController.Text, CultureInfo.CurrentUICulture);
         var counts = browser.Mountain is { } mountain ? $"{say.MetCount(mountain.Met)}, {say.Known(mountain.Known)}" : string.Empty;
         var stack = _controller.LibraryRowsStack;
         return [new Section("native.library.mountain")

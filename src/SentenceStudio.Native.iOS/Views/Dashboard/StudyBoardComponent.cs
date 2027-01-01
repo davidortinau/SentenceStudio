@@ -157,9 +157,10 @@ internal static class StudyBoardComponent
                 // Today's summary sits in a pill on the card surface.
                 new Surface(Prefix + ".header.right")
                 {
-                    Axis = "horizontal",
+                    // Very large text: under each other, so that no word is cut.
+                    Axis = style.TextScale > 1.6 ? "vertical" : "horizontal",
                     Spacing = LayoutMetrics.ItemGap,
-                    Alignment = "center",
+                    Alignment = style.TextScale > 1.6 ? "leading" : "center",
                     PaddingTop = right.Count == 0 ? 0 : 8,
                     PaddingBottom = right.Count == 0 ? 0 : 8,
                     PaddingLeading = right.Count == 0 ? 0 : 14,

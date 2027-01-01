@@ -341,8 +341,7 @@ mountain from one set of paths for each source (change the opacity, not the path
 
 ## Milestone 4: iOS
 
-The mountain in the Library, by source and by practice, for iPhone, iPad and Duo. Over time is not there yet, and the
-switch has two parts until it is.
+The mountain in the Library, by source and by practice, for iPhone, iPad and Duo. Over time is under milestone 6.
 
 ### The place
 
@@ -402,11 +401,19 @@ A Debug build on an iPhone simulator with 4,512 words, a three-second drag acros
 (middle 16.7 ms, 95 of 100 within 16.7 to 28.7 ms), 4 to 11 of about 210 frames over 20 ms, the slowest 38 ms. The app's own work
 for a move is 0.6 ms in the middle. Not measured on a phone.
 
-### Known
+### The room under the iPad's tab bar
 
-- On iPad, after an activity was started from Study and left, the first of Library and Settings to be opened has no room for the
-  tab bar: its top is under it, until the app starts again. It is the split view of a tab whose bar was hidden meanwhile, so
-  the list and Settings have it as much as the mountain. A return to the mountain from its own quiz is not affected.
+After an activity on Study, the top of the Library and of Settings was under the tab bar until the app started again. It is older than
+Moeum: a build from before it loses the same 64 points, which only showed less, as the list there has a title of its own.
+
+The cause is SwiftUI's. A `NavigationSplitView` in a tab does not get the room under the bar back once another tab hid the bar and
+showed it again; a `NavigationStack` does. A bar made visible on the split view itself changes nothing, and a split view made again
+while its tab is not shown has no room at all. `TabSplitProbe` in the SwiftUI package (`tests/SwiftUIPlainProbe`) shows each of these
+without our library. So on a wide iPad window both split views are in a navigation stack with its bar hidden (`UnderTabBar`), and
+nothing is taken away while an activity is open.
+
+- In dark mode the iPad puts Study's two bar buttons under the tab bar and not beside it, so the page starts 64 points lower than
+  in light. It did so with the first colours too.
 
 ## Milestone 4: Android
 
@@ -541,6 +548,24 @@ shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.Prefer
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
 
+### Today's mountain on iOS
+
+| What | Where |
+| --- | --- |
+| Whose words, and what was shown | the shared `StudyMountain`, followed in `AppController.StudyMountain.cs` |
+| The room, the picture, what comes in | `StudyMountainComponent.cs` |
+| The frames of the display | `FrameClock.cs` |
+| A piece that is drawn again alone | `AppPart.cs` |
+
+- **Room.** The parts of the page that decide it report their sizes, and only the mountain is drawn again for them. Under the cards it
+  is the last thing in their column, whose height it fills to the end of the page or of the activities; the cards are measured without
+  it. Beside the header it lies over the text's own row. With the Duo half folded on its side it is under the cards of that half.
+- **Coming in.** The rings stand on one canvas; the marks and dots that grow are on another, the only thing drawn with a frame. It
+  waits while Study is not looked at: in another tab or app, under a page, a sheet or Sam, or scrolled away. Then it goes on where it was.
+- **A tap** closes the lists left open in the Library. A form or an import there stays, with the lit mountain behind it.
+- "See the list" under today's words is every word, as the list has no filter for them.
+- IDs: `native.study.mountain`, `.part`; in the Library `native.mountain.show-all`.
+
 ## Milestone 6: shared
 
 The mountain over time, without a screen: `MountainHistory.cs` and `MountainTimeline.cs`.
@@ -555,6 +580,7 @@ The mountain over time, without a screen: `MountainHistory.cs` and `MountainTime
    The iOS Canvas takes `CanvasCircles()` and `CanvasLayers(...)`.
 4. `new MountainPlayback(timeline)`: `At(elapsed, speed)` is the week, and the moment while it rests there; `TimeOf(week, speed)`
    to play on from a place. Reduce Motion plays the same steps and moves nothing between them.
+   A client that moves the week's changes takes `stage.PartsAt(week, dark)`: the same picture as what stands still and what grows.
 5. `timeline.Weeks` is the graph, `timeline.Moments` its dots, `ToMoment(week, 1 or -1)` the two buttons. `MountainText.Caption`,
    `Month` and `SpokenWeek` say it.
 
@@ -603,3 +629,31 @@ Three years, two resources for each word, half of them practiced (device and sha
 | All 157 weeks | 3 ms | 8 ms |
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
+
+### Over time on iOS
+
+`MountainOverTime.cs`, by the shared `MountainPlayer`. IDs: `native.mountain.time.picture`, `.play`, `.previous`, `.next`, `.speed`, `.slider`,
+`.caption.title`, `.caption.detail`, `.later`, `.failed`, `.retry`.
+
+- **Drawing.** A week is two canvases (`MountainStage.PartsAt`): what stands still, made once for the week, and what changes in it, drawn
+  with each frame while its words grow in. A week also writes the counts, the caption and the graph again. Each is an `AppPart`; the page,
+  the list and the buttons are not drawn again while it plays.
+- **Place.** The picture, its room and the largest dot are those of the other views, and the view before stays until the words' past is
+  read. The caption has the height of the longest one there is at that width, so the graph never moves.
+- **The graph** is drawn on the same canvas, which now joins points to a line or an area. A touch goes to a week at once; VoiceOver has
+  one adjustable element. While it plays, VoiceOver hears the moments.
+- **Widths.** From 500 points the player is in one row with the caption. On a closed Duo play is beside the caption and the other
+  buttons are over the graph, so that all of it is in view. In large text the month and the buttons come first and the caption last, where its
+  length moves nothing.
+- **It stops** when another tab, view or page is opened, under Sam, when the app leaves the screen, and when the window or the hinge changes.
+
+A Debug build on an iPhone simulator with 4,493 words in 157 weeks, played to its end:
+
+| | 1x | 2x |
+| --- | --- | --- |
+| Length, with five moments | 40.0 s | 20.0 s |
+| Between two frames, half and 95 of 100 | 16.7, 28.1 ms | 16.7, 28.0 ms |
+| The app's work for a new week, half and 95 of 100 | 12.0, 16.6 ms | 10.7, 13.8 ms |
+| The app's work for a frame within a week | 0.5, 0.7 ms | 0.5, 0.6 ms |
+
+No phone was measured.

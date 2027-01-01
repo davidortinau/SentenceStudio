@@ -90,6 +90,40 @@ public sealed class NativeStudyLibraryNavigationContractTests
     }
 
     [Fact]
+    public void OverTime_DrawsAFrameWithoutThePage_AndStopsWhenItIsNotLookedAt()
+    {
+        var time = Source("Views/Library/MountainOverTime.cs");
+        var frame = SourceSlice.Between(time, "private void OnFrame(TimeSpan now)", "private void RenderWeek()");
+        Assert.Contains("!_controller.IsOverTimeSeen(player) || _window != Window", frame);
+        Assert.Contains("_moving.Render(", frame);
+        Assert.DoesNotContain("Publish", time);
+
+        var seen = SourceSlice.Between(Source("App/AppController.Mountain.cs"), "internal bool IsOverTimeSeen(", "private void ReleaseMountain()");
+        foreach (var condition in new[] { "SwiftUIScenePhase.Background", "SelectedTab == LibraryTab", "!IsSamPresented", "!IsLibraryPageOpen", "IsSorting: false" })
+            Assert.Contains(condition, seen);
+        Assert.Contains("LeftForeground?.Invoke();", Source("App/AppController.Shell.cs"));
+        // A finger on it has no word to pick.
+        Assert.Contains("_held == false || _time.Player is not null", Source("Views/Library/MountainComponent.cs"));
+    }
+
+    [Fact]
+    public void TodaysMountain_TakesItsRoomFromTheSharedRule_AndLeavesAFormOpenInTheLibrary()
+    {
+        var mountain = Source("Views/Dashboard/StudyMountainComponent.cs");
+        Assert.Contains("NativeAdaptiveLayout.StudyMountainUnderCards(", mountain);
+        Assert.Contains("StudyMountainRoom.BesideHeader(", mountain);
+        Assert.Contains("NativeMotion.IsReduced", mountain);
+        Assert.Contains("KeepFilled(today)", mountain);
+        // The cards are measured without it, so that it can not move them.
+        var board = Source("Views/Dashboard/StudyBoardComponent.cs");
+        Assert.Contains("[Cards(focus, mountain), mountain.UnderCards]", board);
+
+        var open = SourceSlice.Between(Source("App/AppController.StudyMountain.cs"), "internal void OpenTodayOnMountain()", "SelectTab(LibraryTab);");
+        foreach (var unsaved in new[] { "NewWord is null", "ResourceForm is null", "!IsImportOpen", "Vocabulary is not { IsFormOpen: true }", "Skills is not { IsFormOpen: true }" })
+            Assert.Contains(unsaved, open);
+    }
+
+    [Fact]
     public void TheLibraryAndSettings_StayMadeWhileAnActivityIsOpen_AndKeepTheRoomUnderTheTabBar()
     {
         var root = Source("App/AppRootComponent.cs");
@@ -107,7 +141,7 @@ public sealed class NativeStudyLibraryNavigationContractTests
 
         // No Today's Plan / Choose My Own switch: the collapsed focus card is the only switch.
         Assert.DoesNotContain("ModeSwitch", sections);
-        Assert.Contains("StudyBoardComponent.Sections(controller)", sections);
+        Assert.Contains("StudyBoardComponent.Sections(controller, mountain)", sections);
         Assert.Contains("Action = () => controller.SelectStudyFocus(focus),", board);
         Assert.Contains("controller.OpenChooseOwnSelector(\"resources\")", board);
         Assert.Contains("controller.OpenChooseOwnSelector(\"skill\")", board);
@@ -189,9 +223,7 @@ public sealed class NativeStudyLibraryNavigationContractTests
         var root = Source("App/AppRootComponent.cs");
         Assert.True(root.IndexOf("native.library.row.mountain", StringComparison.Ordinal) < root.IndexOf("native.library.row.resources", StringComparison.Ordinal));
         var page = Source("Views/Library/MountainComponent.cs");
-        // Over time has no segment before it has a picture.
-        Assert.Equal(2, page.Split("new PickerOption").Length - 1);
-        Assert.DoesNotContain("OverTime", page);
+        Assert.Equal(3, page.Split("new PickerOption").Length - 1);
         // The page's drag: on the picture no scroll could start. The dots that stay are not in the picture that follows a finger.
         Assert.Contains("page.ScrollDisabled(_held == true)", page);
         var picture = Source("Views/Library/MountainPicture.cs");

@@ -22,14 +22,15 @@ internal sealed class MountainOverTime : IDisposable
     private const double DateSize = 15;
 
     private readonly AppController _controller;
-    private readonly AppPart _still, _moving, _numbers, _play, _caption, _steps, _graph;
+    private readonly AppPart _still, _moving, _numbers, _month, _play, _caption, _steps, _graph;
     private readonly FrameClock _clock;
-    private readonly MountainText _say = new(AppController.Text);
+    // Made anew: the language of the app can change while it runs.
+    private static MountainText Say => new(AppController.Text, CultureInfo.CurrentUICulture);
     private double _width, _height, _inset;
     private bool _isWide, _isShort, _hasMonthInCorner;
     private (MountainTimeline Timeline, double Width, double Height, MountainStage Stage)? _stage;
     private (MountainStage Stage, int Week, ColorScheme Scheme, string Theme, MountainWeekParts Parts, byte[] Circles, string Layers)? _week;
-    private (MountainTimeline Timeline, double Room, double Lines)? _longest;
+    private (MountainTimeline Timeline, double Room, string Language, double Lines)? _longest;
     private (MountainTimeline Timeline, double Width, MountainGraph Graph)? _graphOf;
     private (double Width, double Height, string Hinge) _window;
     private string _said = string.Empty;
@@ -41,6 +42,7 @@ internal sealed class MountainOverTime : IDisposable
         _still = new(Still);
         _moving = new(Moving);
         _numbers = new(Numbers);
+        _month = new(Month);
         _play = new(PlayButton);
         _caption = new(Caption);
         _steps = new(StepButtons);
@@ -115,8 +117,8 @@ internal sealed class MountainOverTime : IDisposable
         {
             if (player.Timeline.MomentAt(player.Week) is not null)
             {
-                var caption = _say.Caption(player.Timeline, player.Week);
-                (_said, _saidTimes) = ($"{_say.Month(player.Timeline, player.Week)}. {caption.Title}. {caption.Detail}", _saidTimes + 1);
+                var caption = Say.Caption(player.Timeline, player.Week);
+                (_said, _saidTimes) = ($"{Say.Month(player.Timeline, player.Week)}. {caption.Title}. {caption.Detail}", _saidTimes + 1);
             }
             RenderWeek();
         }
@@ -136,6 +138,7 @@ internal sealed class MountainOverTime : IDisposable
         _still.Render("mountain-time-week");
         _moving.Render("mountain-time-week");
         _numbers.Render("mountain-time-week");
+        _month.Render("mountain-time-week");
         _caption.Render("mountain-time-week");
         _graph.Render("mountain-time-week");
     }
@@ -145,11 +148,7 @@ internal sealed class MountainOverTime : IDisposable
     internal Element Picture => new ComponentHost(Prefix + ".picture.host", _still);
 
     /// <summary>The counts of the week over the picture, as the other views have today's.</summary>
-    internal Element NumbersOver(bool hasMonth)
-    {
-        _hasMonthInCorner = hasMonth;
-        return new ComponentHost(Prefix + ".numbers.host", _numbers);
-    }
+    internal Element NumbersOver => new ComponentHost(Prefix + ".numbers.host", _numbers);
 
     private (MountainWeekParts Parts, byte[] Circles, string Layers)? Week(ColorScheme scheme)
     {
@@ -183,7 +182,7 @@ internal sealed class MountainOverTime : IDisposable
         }
         // The graph says the week; this is the picture of it.
         .AccessibilityElement(AccessibilityChildBehavior.Ignore)
-        .AccessibilityLabel(_say.OverTime)
+        .AccessibilityLabel(Say.OverTime)
         .AccessibilityIdentifier(Prefix + ".picture");
     }
 
@@ -199,17 +198,19 @@ internal sealed class MountainOverTime : IDisposable
     private Element Numbers(AppPart part)
     {
         var (met, known, month) = Player is { } player
-            ? (player.Timeline.Weeks[player.Week].Met, player.Timeline.Weeks[player.Week].Known, _say.Month(player.Timeline, player.Week, isShort: !_isWide))
+            ? (player.Timeline.Weeks[player.Week].Met, player.Timeline.Weeks[player.Week].Known, Say.Month(player.Timeline, player.Week, isShort: !_isWide))
             : (0, 0, string.Empty);
-        return MountainComponent.Numbers(_controller.PageStyle, _say, Prefix, met, known, _hasMonthInCorner ? month : null);
+        return MountainComponent.Numbers(_controller.PageStyle, Say, Prefix, met, known, _hasMonthInCorner ? month : null);
     }
 
     // ------------------------------------------------------------------ under it
 
     /// <summary>The caption, the buttons and the graph. They keep their places from week to week.</summary>
     /// <param name="left">The height under the picture that is in view.</param>
-    internal Element Controls(AppStyle style, double width, double left)
+    /// <param name="hasMonth">The month stands in the corner of the picture, where large text has no room.</param>
+    internal Element Controls(AppStyle style, double width, double left, bool hasMonth)
     {
+        _hasMonthInCorner = hasMonth;
         var scale = Math.Max(1, style.TextScale);
         _inset = width;
         // From here the player stands in one row with the caption, and the month is written out.
@@ -222,7 +223,9 @@ internal sealed class MountainOverTime : IDisposable
         var legend = Legend(style);
         Element[] rows = _isWide ? [Row(".row", play, caption, steps), legend, graph]
             : _isShort ? [Row(".row", play, caption), Row(".legend.row", legend.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading), steps), graph]
-            : [caption, legend, graph, steps];
+            : _hasMonthInCorner ? [caption, legend, graph, steps]
+            // Large text: a long caption goes last, where it moves nothing, and the buttons are near the picture.
+            : [new ComponentHost(Prefix + ".month.host", _month), steps, legend, graph, caption];
         return new VStack(Prefix) { Spacing = _isShort ? 2 : 6, Alignment = HorizontalAlignment.Leading, Children = rows };
 
         static HStack Row(string id, params Element[] children) => new(Prefix + id) { Spacing = LayoutMetrics.PageGap, Children = children };
@@ -230,7 +233,7 @@ internal sealed class MountainOverTime : IDisposable
 
     private Element Legend(AppStyle style)
     {
-        var legend = _say.Legend;
+        var legend = Say.Legend;
         Element Name(string id, string name, bool isLine) => new HStack(Prefix + id)
         {
             Spacing = 6,
@@ -240,11 +243,7 @@ internal sealed class MountainOverTime : IDisposable
                 style.Text(Prefix + id + ".text", name, TextRole.Body1, AppTextTone.Secondary, lineLimit: 1),
             ],
         };
-        return new HStack(Prefix + ".legend")
-        {
-            Spacing = 16,
-            Children = [Name(".legend.met", legend.Met, true), Name(".legend.known", legend.Known, false)],
-        }.Padding(new EdgeInsets(0, MountainGraph.Edge, 0, 0))
+        return AppFlowLayout.Make(Prefix + ".legend", 16, 2, [Name(".legend.met", legend.Met, true), Name(".legend.known", legend.Known, false)]).Padding(new EdgeInsets(0, MountainGraph.Edge, 0, 0))
         // The slider says both counts.
         .AccessibilityElement(AccessibilityChildBehavior.Ignore).WithAccessibilityHidden(true);
     }
@@ -257,7 +256,7 @@ internal sealed class MountainOverTime : IDisposable
         return new ActionButton(Prefix + ".play")
         {
             Style = "plain",
-            AccessibilityText = isPlaying ? _say.Pause : _say.Play,
+            AccessibilityText = isPlaying ? Say.Pause : Say.Play,
             Action = Toggle,
             Children = [((Element)AppStyle.Glyph(Prefix + ".play.symbol", isPlaying ? "pause.fill" : "play.fill", AppColors.OnPrimary, size: 22))
                 .Frame(width: 52, height: 52).Background(AppColors.Primary.ToColor(), Shape.Circle).ContentShape(Shape.Circle)],
@@ -265,7 +264,9 @@ internal sealed class MountainOverTime : IDisposable
     }
 
     // Beside the caption on a wide page; on a phone a row of its own, with play in its middle.
-    private Element StepButtons(AppPart part)
+    private VStack StepButtons(AppPart part) => new(Prefix + ".steps.place") { Children = [StepRow()] };
+
+    private Element StepRow()
     {
         var style = _controller.PageStyle;
         var speed = Player?.Speed ?? 1;
@@ -279,13 +280,15 @@ internal sealed class MountainOverTime : IDisposable
         Element Moment(string id, string name, string symbol, int by) => Button(id, name,
             ((Element)AppStyle.Glyph(Prefix + id + ".symbol", symbol, AppColors.Text, size: 18)).Frame(width: LayoutMetrics.MinimumTouchHeight, height: LayoutMetrics.MinimumTouchHeight),
             () => Step(player => player.ToMoment(by)));
-        var previous = Moment(".previous", _say.PreviousMoment, "backward.end", -1);
-        var next = Moment(".next", _say.NextMoment, "forward.end", 1);
-        var faster = Button(".speed", _say.Speed(speed), ((Element)style.Text(Prefix + ".speed.text", $"{speed}\u00d7", TextRole.Body1Strong, lineLimit: 1))
+        var previous = Moment(".previous", Say.PreviousMoment, "backward.end", -1);
+        var next = Moment(".next", Say.NextMoment, "forward.end", 1);
+        var faster = Button(".speed", Say.Speed(speed), ((Element)style.Text(Prefix + ".speed.text", $"{speed}\u00d7", TextRole.Body1Strong, lineLimit: 1))
             .Padding(new EdgeInsets(0, 14, 0, 14)).Frame(minWidth: 52, minHeight: LayoutMetrics.MinimumTouchHeight)
             .Overlay(Shape.Capsule.Stroke(AppColors.Border.ToColor(), 1.5)), () => Step(player => player.ChangeSpeed()));
         if (_isWide || _isShort)
-            return new HStack(Prefix + ".steps") { Spacing = 4, Children = [previous, next, faster] };
+            return new HStack(Prefix + ".steps.row") { Spacing = 4, Children = [previous, next, faster] };
+        if (!_hasMonthInCorner)
+            return AppFlowLayout.Make(Prefix + ".steps.flow", LayoutMetrics.PageGap, LayoutMetrics.ItemGap, [previous, Play(), next, faster]);
         // The speed's own width on the other side keeps play in the middle.
         return new HStack(Prefix + ".steps")
         {
@@ -299,44 +302,49 @@ internal sealed class MountainOverTime : IDisposable
         };
     }
 
+    private Element Month(AppPart part) => new VStack(Prefix + ".month.place")
+    {
+        Alignment = HorizontalAlignment.Leading,
+        Children = Player is { } player
+            ? [_controller.PageStyle.Text(Prefix + ".month", Say.Month(player.Timeline, player.Week, isShort: true), TextRole.Body1Bold, color: AppColors.PrimaryText)] : [],
+    };
+
     private Element Caption(AppPart part)
     {
         var style = _controller.PageStyle;
-        var caption = Player is { } player ? _say.Caption(player.Timeline, player.Week) : new(string.Empty, string.Empty);
-        var children = new List<Element>();
-        // In large text the corner of the picture has no room for the month.
-        if (!_hasMonthInCorner && Player is { } dated)
-            children.Add(style.Text(Prefix + ".month", _say.Month(dated.Timeline, dated.Week), TextRole.Body1Bold, color: AppColors.PrimaryText));
-        children.Add(style.Text(Prefix + ".caption.title", caption.Title, TextRole.Body1Bold));
-        children.Add(style.Text(Prefix + ".caption.detail", caption.Detail, TextRole.Body1, AppTextTone.Secondary));
+        var caption = Player is { } player ? Say.Caption(player.Timeline, player.Week) : new(string.Empty, string.Empty);
         return new VStack(Prefix + ".caption")
         {
             Alignment = HorizontalAlignment.Leading,
             Spacing = 2,
             Announcement = _said,
             AnnouncementRequest = _saidTimes,
-            Children = [.. children],
+            Children =
+            [
+                style.Text(Prefix + ".caption.title", caption.Title, TextRole.Body1Bold),
+                style.Text(Prefix + ".caption.detail", caption.Detail, TextRole.Body1, AppTextTone.Secondary),
+            ],
         }.Frame(maxWidth: double.PositiveInfinity, minHeight: CaptionHeight(style), alignment: _isWide ? Alignment.Leading : Alignment.TopLeading);
     }
 
     // Room for the longest caption there is, so that the graph does not move from week to week.
     private double CaptionHeight(AppStyle style)
     {
-        if (Player is not { } player)
+        if (Player is not { } player || !_hasMonthInCorner)
             return 0;
         var beside = _isWide ? 52 + 44 * 2 + 52 + 8 + 2 * LayoutMetrics.PageGap : _isShort ? 52 + LayoutMetrics.PageGap : 0;
         var room = Math.Max(1, _inset - beside) / (17 * style.TextScale);
-        if (_longest is not { } longest || !ReferenceEquals(longest.Timeline, player.Timeline) || longest.Room != room)
+        if (_longest is not { } longest || !ReferenceEquals(longest.Timeline, player.Timeline) || longest.Room != room || longest.Language != CultureInfo.CurrentUICulture.Name)
         {
             // A Hangul syllable is about as wide as it is high, another letter half of it; a line ends at a word.
             double Lines(string text, double letter) => Math.Ceiling(text.Sum(one => one >= 0x1100 ? 0.95 : letter) * 1.06 / room);
-            _longest = longest = (player.Timeline, room, Enumerable.Range(0, player.Timeline.Weeks.Count).Max(week =>
+            _longest = longest = (player.Timeline, room, CultureInfo.CurrentUICulture.Name, Enumerable.Range(0, player.Timeline.Weeks.Count).Max(week =>
             {
-                var caption = _say.Caption(player.Timeline, week);
+                var caption = Say.Caption(player.Timeline, week);
                 return Lines(caption.Title, 0.55) + Lines(caption.Detail, 0.5);
             }));
         }
-        return Math.Ceiling((longest.Lines + (_hasMonthInCorner ? 0 : 1)) * 22 * style.TextScale) + 2;
+        return Math.Ceiling(longest.Lines * 22 * style.TextScale) + 2;
     }
 
     // ------------------------------------------------------------------ the graph, which is the slider
@@ -363,12 +371,12 @@ internal sealed class MountainOverTime : IDisposable
                     .Gesture(at => Go(graph.WeekAt(at.X)), at => Go(graph.WeekAt(at.X)), minimumDistance: 0),
                 Dates(style, graph, timeline),
             ],
-        }, _say.SpokenWeek(timeline, player.Week));
+        }, Say.SpokenWeek(timeline, player.Week));
     }
 
     private Element Slider(Element graph, string week) => graph
         .AccessibilityElement(AccessibilityChildBehavior.Ignore)
-        .AccessibilityLabel(_say.OverTime)
+        .AccessibilityLabel(Say.OverTime)
         .AccessibilityValue(week)
         .AccessibilityAdjustableAction(direction =>
             Step(player => player.Go(player.Week + (direction == AccessibilityAdjustmentDirection.Increment ? 1 : -1))))
@@ -391,7 +399,7 @@ internal sealed class MountainOverTime : IDisposable
             Layout = AppOverLayout.Instance,
             Children = [.. weeks.Select(week =>
             {
-                var date = style.Sized($"{Prefix}.date.{week}", _say.GraphDate(timeline, week), size, color: AppColors.Secondary).LineLimit(1);
+                var date = style.Sized($"{Prefix}.date.{week}", Say.GraphDate(timeline, week), size, color: AppColors.Secondary).LineLimit(1);
                 return week == timeline.Last ? date.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Trailing)
                     : week == 0 ? date.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
                     : date.Frame(width: between).Offset(graph.X(week) - between / 2).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
