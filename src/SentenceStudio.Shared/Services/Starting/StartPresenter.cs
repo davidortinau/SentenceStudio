@@ -235,8 +235,16 @@ public sealed class StartPresenter(
         Show(StartStep.Checking);
         await TryAsync(StartProblem.Offline, async () =>
         {
-            confirmed = confirmed || await confirmation.ConfirmAsync(_owner!.Value.Id, cancellationToken);
             var account = await LookAsync(cancellationToken);
+            var tapped = StartContent.Tapped(Draft, List).Count > 0;
+            // Most launches: the learner has words here and nothing to decide, so nothing waits for the network.
+            if (!confirmed && (account.Words > 0 || account.Finished) && !tapped)
+                confirmed = true;
+            if (!confirmed && await confirmation.ConfirmAsync(_owner!.Value.Id, cancellationToken))
+            {
+                confirmed = true;
+                account = await LookAsync(cancellationToken);
+            }
             if (!confirmed)
             {
                 // What is missing here may only not have arrived. What is here is enough to study with, and the
@@ -247,7 +255,6 @@ public sealed class StartPresenter(
                     Show(StartStep.Done);
                 return;
             }
-            var tapped = StartContent.Tapped(Draft, List).Count > 0;
             var anothers = Draft.IsAnothers(AccountKey);
             if (account.DraftSaved || (account.Words > 0 || account.Finished) && !tapped)
             {

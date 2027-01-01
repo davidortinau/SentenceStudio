@@ -83,7 +83,13 @@ internal sealed class StartHost : IStartConfirmation, IStarterWordWriter, IDispo
         await start.EnterAsync(owner, email);
     }
 
-    Task<bool> IStartConfirmation.ConfirmAsync(string owner, CancellationToken cancellationToken) => Task.FromResult(Online);
+    public int Confirmations { get; private set; }
+
+    Task<bool> IStartConfirmation.ConfirmAsync(string owner, CancellationToken cancellationToken)
+    {
+        Confirmations++;
+        return Task.FromResult(Online);
+    }
 
     Task<IReadOnlyList<VocabularyWord>> IStarterWordWriter.WriteAsync(
         string owner, string nativeLanguage, string targetLanguage, CancellationToken cancellationToken)

@@ -271,8 +271,19 @@ public sealed class StartTests : IDisposable
         await _host.WordAsync(A, "mine", "친구");
         var rows = await _host.AllRowsAsync(A);
         Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+        // Nothing to decide, so it does not wait for the network either.
+        Assert.Equal(0, _host.Confirmations);
         _host.Online = false;
         Assert.Equal(StartStep.Done, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
+
+        // Words tapped before this sign-in wait for a connection, and do not keep the learner from Study.
+        var start = await _host.OpenSignedOutAsync();
+        await TapAsync(start, "집");
+        await _host.SignInAsync(start, A, EmailA);
+        Assert.Equal(StartStep.Done, start.State.Step);
+        Assert.NotNull(_host.Draft);
+        _host.Online = true;
+        Assert.Equal(StartStep.Question, (await _host.OpenSignedInAsync(A, EmailA)).State.Step);
         Assert.Equal(rows, await _host.AllRowsAsync(A));
     }
 

@@ -417,3 +417,104 @@ Three years, two resources for each word, half of them practiced (device and sha
 | All 157 weeks | 3 ms | 8 ms |
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
+
+## Milestone 7: shared
+
+The start and the tab introductions, without a screen. All of it is in `src/SentenceStudio.Shared/Services/Starting/`; the old
+onboarding works as before until the screens replace it. No schema change. **The server is deployed before an app that has it**,
+as for every resource with a source.
+
+### How a client uses the start
+
+1. Resolve one `StartPresenter` (registered on all hosts) and draw `State`: `Step`, the two languages, `Words` with its
+   groups, `Tapped`, `Problem`, `CanGoBack`. `Changed` says it moved. `StartText.Screen(state, text)` is every line and button,
+   `StartText.Welcome`, `Languages`, `Count` and `Spoken` the rest.
+2. Nobody signed in: `LoadAsync()`, also after a sign-out. Somebody signed in: `EnterAsync(owner, email, confirmed)` at every launch and after
+   every sign-in, before Study is shown. Native heads pass `NativeAuthPresenter.AccountConfirmed`; the web passes the owner of the cookie.
+3. Call what was tapped: `ChooseLearningAsync`, `ChooseExplainInAsync`, `StartAsync`, `ShowAccountAsync`, `ToggleAsync`, `FinishWordsAsync`,
+   `SkipWordsAsync`, `BackAsync`, `AnswerAsync`, `RetryAsync`, `ContinueWithoutWordsAsync`. One that does not belong to the step does nothing.
+4. At `Account` use the register and sign-in there are. Call `RegisteringAsync(email)` before registering; the name to register with is
+   `StartDefaults.NameFor(null, email)`. "Check your email" leaves the step as it is.
+5. At `Done` show Study. Native heads call `NativeAuthPresenter.CompleteStartAsync()` first.
+6. The small mountain beside the words is `StartWords.Mountain(state.Words, state.Tapped)`, drawn as every other.
+   Until there is an account the app's texts are in `StartDefaults.InterfaceCulture(state.ExplainIn, deviceLanguage)`.
+
+| Step | What ends it | Closed here, it opens |
+| --- | --- | --- |
+| Open | the two languages | here, with what was chosen |
+| Words | "That's enough" or "Skip this". Not there without a list for the language | here, with the words tapped |
+| Account | a sign-in | here |
+| Checking | a confirmed sync, or the server's answer on the web. Offline: a problem with Retry | here |
+| Question | yes or no | here |
+| Saving | the commit. Failed: a problem with Retry, and the draft is kept | at Checking, and it is not saved twice |
+
+### What is known of an account
+
+Registering gives every profile English and Korean, so languages say nothing. An account is **untouched** when it has no word, no
+level and no finished start (`StartAccount.IsUntouched`), read after a confirmed sync. Such an account goes to the onboarding there is today on
+every client, also when its address was confirmed days later; before, it went straight to Study.
+
+| Account | What happens |
+| --- | --- |
+| Untouched | The steps nobody has answered yet; then the words, the skill and the profile with the defaults |
+| Set up, but without a word | The word screen in the languages of its profile, or in those just chosen. Name, minutes and level stay |
+| With words, or the start was finished, and words were tapped | "Add these 12 words to your mountain?", once. The profile stays |
+| The same without tapped words | Study |
+| Not the address the words were registered with | The question first, whatever it holds |
+| Not confirmed (offline) | Study if anything here says it is set up, and the draft waits. Otherwise Checking |
+
+### The draft
+
+`StartDraft`: version, ID, two languages, tapped terms, which screens were answered, and a hash that tells another account without naming anyone.
+On a device it is in the preferences. On the web it is in the browser (`BrowserStartDraftStore`), where it outlives the page load
+of a sign-in; read it from `OnAfterRenderAsync`, since there is no browser while prerendering. It is removed after the commit.
+
+### What is saved
+
+`IStartStore.SaveAsync` is one transaction: `DeviceStartStore` with its queued changes, `StartRepository` on the server.
+
+- One resource for each place, type Vocabulary List, with its `SourceKind` and a title in the app's language then; the skill "Everyday Korean"
+  when there is none in the language; the level A1 for a language without one; `start.finished`.
+- New accounts also get the name (the account's, else what stands before the @), 15 minutes, and the app's language.
+- IDs come from owner, draft and item (`SyncIds.StartResource`, `StartWord`, `StartSkill`), so saving twice, on a device, on the web or both, makes
+  the same rows, and another owner gets others.
+- A word the learner has (same term as the duplicate check compares it, same language) is linked. A deleted one comes back with its
+  history. A device cannot know of a deleted word, so the server does it when the resource arrives (`docs/sync-contract.md`).
+- **Nothing tapped:** the reviewed Korean pack, without AI, when things are explained in English. Otherwise the AI writes the words, as today; the
+  account is set up before it is asked, and when it fails the learner can retry or go on.
+
+### The language to explain in
+
+It is the profile's native language. The app's language is the same when the app has it (English, Korean), and English otherwise. The old onboarding
+always stores English. Until the account exists, the screens follow the choice, else the device.
+
+### The words to tap
+
+`StartWords` has 41 Korean words with English meanings. **Nobody has reviewed them** (`Reviewed: false`), so a shipped build skips the screen. Debug
+shows it. A Release build with an app ID of its own shows it with `-p:ShowUnreviewedStartWords=true`; the build refuses that for the app IDs people
+have and for the web app (`Directory.Build.targets`). Once reviewed, set `Reviewed` to true and nothing else.
+
+### The first plan
+
+Made on the device from the rows just saved: no AI, no sync. With 12 new words and 15 minutes it is
+
+1. Vocabulary Quiz, 5 minutes, with all 12 words;
+2. one longer step of 10 minutes: Cloze, Translation or Writing, which changes with the day.
+
+There is no reading or listening, because word lists have no text and no sound. The quiz takes at most 15 new words and never less than 5 minutes,
+so one word gives the same plan, and so do the 20 starter words. The pictures have three steps of 5 minutes.
+
+### Tab introductions
+
+`TabIntroductions.OpenAsync(profiles, owner)` gives the tabs whose card is still to be shown: read it after a sign-in and after a sync.
+`Card(tab, text, mountain)` is the card, `GotItAsync` ends it. Kept in `LearnerSetting` for all languages (`intro.study`, `intro.library`, `intro.settings`,
+`intro.sam`), so another device does not repeat it. An older server keeps a name it does not know, and an older app ignores it.
+
+- Only for accounts made since `TabIntroductions.ForAccountsFrom`. **Set it to the day of the release.**
+- Settings' card is shown while both guesses stand. The Library's counts the words, and says "tapped" only when some were.
+
+### Not as in the plan
+
+- No page for the web and MAUI yet. Their stores, draft and registration are there.
+- The phone's extra screen "Where have you met Korean?" is not a step: the words are grouped by place anyway.
+- Emailed codes, Apple and Google belong to milestone 8.
