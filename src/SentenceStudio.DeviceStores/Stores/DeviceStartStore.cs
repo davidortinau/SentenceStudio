@@ -34,14 +34,13 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
         var settings = await connection.QueryAsync(
             """SELECT "Value" FROM "LearnerSetting" WHERE "UserProfileId" = @owner AND "Id" = @finished""", r => r.StrOrNull("Value"), cancellationToken,
             ("@owner", owner), ("@finished", SyncIds.LearnerSetting(owner, LearnerSettings.AllLanguages, LearnerSettings.StartFinished))).ConfigureAwait(false);
-        var used = profile is not null && StartTraces.Edited(profile)
-            || await connection.CountAsync(StartTraces.Sql(no: "0"), cancellationToken, ("@owner", owner)).ConfigureAwait(false) > 0;
+        var traces = (StartTrace)await connection.CountAsync(StartTraces.Sql(no: "0"), cancellationToken, ("@owner", owner)).ConfigureAwait(false);
         var (ids, args) = Sql.InList("id", draftResourceIds.ToArray());
         var saved = draftResourceIds.Count > 0 && await connection.ExistsAsync(
             $"SELECT 1 FROM \"LearningResource\" WHERE \"UserProfileId\" = @owner AND \"Id\" IN ({ids})", cancellationToken,
             [("@owner", owner), .. args]).ConfigureAwait(false);
-        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, profile?.CreatedAt, (int)words, used,
-            settings.Contains(LearnerSettings.Yes), saved);
+        return new StartAccount(profile?.Name, profile?.NativeLanguage, profile?.TargetLanguage, profile?.CreatedAt, (int)words,
+            traces != StartTrace.None || profile is not null && StartTraces.Edited(profile), settings.Contains(LearnerSettings.Yes), saved, traces);
     }
 
     public async Task SaveAsync(StartSave save, CancellationToken cancellationToken = default)
@@ -100,8 +99,8 @@ public sealed class DeviceStartStore(DeviceDatabases databases, IUserScopeProvid
             await connection.ExecuteAsync(transaction,
                 """
                 INSERT INTO "UserProfile" ("Id", "Email", "NativeLanguage", "TargetLanguage", "PreferredSessionMinutes", "CreatedAt")
-                VALUES (@id, @email, '', '', 0, @at)
-                """, cancellationToken, ("@id", save.Owner), ("@email", save.Email), ("@at", at)).ConfigureAwait(false);
+                VALUES (@id, @email, '', '', @minutes, @at)
+                """, cancellationToken, ("@id", save.Owner), ("@email", save.Email), ("@minutes", stored.PreferredSessionMinutes), ("@at", at)).ConfigureAwait(false);
         }
         return stored;
     }

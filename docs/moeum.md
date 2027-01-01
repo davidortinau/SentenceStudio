@@ -788,6 +788,12 @@ later; before, it went straight to Study.
 The router and the start agree on who belongs there, so nobody is sent from Study back to it (`No_account_is_sent_from_Study_back_to_the_start`
 goes through every kind of account). Once a sync shows that an account was set up elsewhere, its onboarding here is over, and the old steps save
 nothing over it. What this device has begun goes on until it is finished, also after the app was closed or an answer was lost.
+That holds only while the account has nothing but what this device made (`StartTrace` tells a level, a skill and starter words from anything else): one used
+elsewhere since goes to Study, and gets no starter words.
+
+A language is never saved unless somebody chose it: when the draft's is the account's other one, it is asked for, after the tapped words are saved.
+`StartExistingAccountTests` runs the start for every kind of account with every kind of draft, on the web and on a device that then syncs, and compares every
+row the account had.
 
 ### The draft
 

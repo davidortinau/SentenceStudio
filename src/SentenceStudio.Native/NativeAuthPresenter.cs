@@ -370,9 +370,9 @@ public sealed partial class NativeAuthPresenter(
                     if (outcome == NativeSyncOutcome.Confirmed && start is not null
                         && await start.LookAsync(owner, [], cancellationToken) is { } account)
                         SetOnboardingPending(owner, account.IsUntouched
-                            || !account.Finished && (IsOnboardingPending(owner) && await IsOwnOnboardingAsync(owner, cancellationToken)
-                                || account.Words == 0 && SentenceStudio.Services.Starting.StartDraft.IsSettingUp(preferences.Get(
-                                    SentenceStudio.Services.Starting.StartDraft.StorageKey, string.Empty), auth.UserName)));
+                            || IsOnboardingPending(owner) && await IsOwnOnboardingAsync(owner, account, cancellationToken)
+                            || account.CanBeBeingSetUp && SentenceStudio.Services.Starting.StartDraft.IsSettingUp(preferences.Get(
+                                SentenceStudio.Services.Starting.StartDraft.StorageKey, string.Empty), auth.UserName));
                     destination = route.Path == "/onboarding"
                         || IsOnboardingPending(owner)
                         ? NativeDestination.Onboarding
