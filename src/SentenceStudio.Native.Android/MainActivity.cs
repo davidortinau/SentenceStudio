@@ -20,6 +20,7 @@ public sealed class MainActivity : ComponentActivity
 {
     private AndroidSliceShell? _shell;
     private NativeBackCallback? _backCallback;
+    private AndroidNetworkWatch? _network;
     private ActivityResultLauncher? _photoPicker;
     private Action<global::Android.Net.Uri?>? _photoPicked;
     private ActivityResultLauncher? _vocabularyFilePicker;
@@ -60,6 +61,8 @@ public sealed class MainActivity : ComponentActivity
             window.DecorView.ImportantForAutofill = ImportantForAutofill.NoExcludeDescendants;
 #endif
         _shell.Start();
+        _network = new AndroidNetworkWatch(_shell.OnNetworkChanged);
+        _network.Start(this);
     }
 
     protected override void OnStart()
@@ -67,6 +70,13 @@ public sealed class MainActivity : ComponentActivity
         base.OnStart();
         // Back on screen: sync retries and a Study load the trip away broke reloads.
         _shell?.OnReturnedToForeground();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        // Android can hold its calls back from an app nobody looks at.
+        _network?.Look();
     }
 
     protected override void OnStop()
@@ -222,6 +232,8 @@ public sealed class MainActivity : ComponentActivity
     {
         _microphoneRequest?.TrySetResult(false);
         _microphoneRequest = null;
+        _network?.Stop();
+        _network = null;
         _shell?.Dispose();
         _shell = null;
         _backCallback = null;

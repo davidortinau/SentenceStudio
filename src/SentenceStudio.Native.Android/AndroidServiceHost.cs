@@ -54,6 +54,8 @@ internal sealed class AndroidServiceHost : IDisposable
 
     private static AndroidServiceHost CreateCore(AndroidContext context, bool preview)
     {
+        // .NET's handler, which sign-in and sync use (NativeConnections), does not know the device's proxy by itself.
+        HttpClient.DefaultProxy = new AndroidSystemProxy();
         ArgumentNullException.ThrowIfNull(context);
         if (context is not MainActivity activity)
             throw new ArgumentException("The Android service host requires MainActivity.",
