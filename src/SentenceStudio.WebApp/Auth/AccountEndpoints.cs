@@ -94,10 +94,14 @@ public static class AccountEndpoints
                 return Results.Redirect("/auth/login?error=InvalidLink");
             }
 
-            // Link or create profile if missing (accounts from before registration fix, or migrated data)
-            if (string.IsNullOrEmpty(user.UserProfileId))
+            // Link or create profile if missing (accounts from before registration fix, or migrated data),
+            // or when the login names a profile whose row is gone (an account deletion that stopped
+            // after removing the profile): without this the learner lands on onboarding for a profile
+            // that never loads and cannot reach Delete to finish.
+            var db = httpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+            var profileIsStale = await UserProfileLink.IsStaleAsync(db, user);
+            if (string.IsNullOrEmpty(user.UserProfileId) || profileIsStale)
             {
-                var db = httpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
                 var logger = httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("AutoSignIn");
                 
                 // Try to find an existing profile: by email first, then by display name, then first available
@@ -106,13 +110,15 @@ public static class AccountEndpoints
                 
                 var existing = await db.UserProfiles
                     .FirstOrDefaultAsync(p => p.Email == userEmail && userEmail != "");
-                if (existing is null && !string.IsNullOrEmpty(userName))
+                // A stale link has a known owner, so only its own email may match it: the name and
+                // the single-profile guesses below could hand the login someone else's profile.
+                if (existing is null && !profileIsStale && !string.IsNullOrEmpty(userName))
                 {
                     existing = await db.UserProfiles
                         .FirstOrDefaultAsync(p => p.Name == userName);
                 }
                 // Last resort: if only one profile exists, it's almost certainly this user's
-                if (existing is null)
+                if (existing is null && !profileIsStale)
                 {
                     var allProfiles = await db.UserProfiles.Take(2).ToListAsync();
                     if (allProfiles.Count == 1)
