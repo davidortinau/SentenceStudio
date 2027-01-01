@@ -65,6 +65,12 @@ internal sealed class MountainOverTime : IDisposable
     internal void Update()
     {
         RenderWeek();
+        RenderButtons();
+    }
+
+    // On a phone play is among the steps.
+    private void RenderButtons()
+    {
         _play.Render("mountain-time");
         _steps.Render("mountain-time");
     }
@@ -127,7 +133,7 @@ internal sealed class MountainOverTime : IDisposable
         if (!player.IsPlaying)
         {
             _clock.Stop();
-            _play.Render("mountain-time");
+            RenderButtons();
         }
     }
 

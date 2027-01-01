@@ -97,6 +97,9 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Contains("!_controller.IsOverTimeSeen(player) || _window != Window", frame);
         Assert.Contains("_moving.Render(", frame);
         Assert.DoesNotContain("Publish", time);
+        // At its own end too: on a phone and in large text play is among the steps.
+        Assert.Contains("RenderButtons();", SourceSlice.From(frame, "if (!player.IsPlaying)"));
+        Assert.Contains("_steps.Render(", SourceSlice.Between(time, "private void RenderButtons()", "private void Toggle()"));
 
         var seen = SourceSlice.Between(Source("App/AppController.Mountain.cs"), "internal bool IsOverTimeSeen(", "private void ReleaseMountain()");
         foreach (var condition in new[] { "SwiftUIScenePhase.Background", "SelectedTab == LibraryTab", "!IsSamPresented", "!IsLibraryPageOpen", "IsSorting: false" })
@@ -121,6 +124,20 @@ public sealed class NativeStudyLibraryNavigationContractTests
         var open = SourceSlice.Between(Source("App/AppController.StudyMountain.cs"), "internal void OpenTodayOnMountain()", "SelectTab(LibraryTab);");
         foreach (var unsaved in new[] { "NewWord is null", "ResourceForm is null", "!IsImportOpen", "Vocabulary is not { IsFormOpen: true }", "Skills is not { IsFormOpen: true }" })
             Assert.Contains(unsaved, open);
+    }
+
+    [Fact]
+    public void TodaysMountain_GoesOn_AfterAnInterruptionThatWasNoTripAway()
+    {
+        var phase = SourceSlice.From(Source("App/AppController.Shell.cs"), "internal void OnScenePhaseChanged(");
+        SourceSlice.Between(phase, "FollowStudyMountain(again: true);", "if (!_awayFromForeground)\n            return;");
+    }
+
+    [Fact]
+    public void TheStarter_WaitsForAReloadOfTheStartPage_AndIsNotMadeBesideWhatWasAdded()
+    {
+        var starter = SourceSlice.FromTo(Source("App/AppController.Study.cs"), "internal void CreateDashboardStarter()", ".CreateStarterAsync(");
+        SourceSlice.Between(starter, "await Task.WhenAny(_leavingStart);", "if (!Dashboard.IsNewUser)\n                    return;");
     }
 
     [Fact]

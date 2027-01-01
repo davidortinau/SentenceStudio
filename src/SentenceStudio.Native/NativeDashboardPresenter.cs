@@ -133,7 +133,8 @@ public sealed partial class NativeDashboardPresenter(
                 && !await queries.HasStudyContentAsync(scope, owner, studied, cancellationToken))
                 return State;
         }
-        return await ReturnAsync(cancellationToken);
+        // Not ReturnAsync: the start view would keep its buttons while the plan is read.
+        return await LoadAsync(cancellationToken);
     }
 
     /// <summary>

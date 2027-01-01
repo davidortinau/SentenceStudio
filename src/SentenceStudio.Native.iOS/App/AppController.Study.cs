@@ -88,6 +88,10 @@ internal sealed partial class AppController
         {
             try
             {
+                // Something to study may have been added just now: then there is no starter to make.
+                await Task.WhenAny(_leavingStart);
+                if (!Dashboard.IsNewUser)
+                    return;
                 if (Auth.UserId is not { Length: > 0 } owner)
                 {
                     DashboardStarterErrorKey = "Dashboard_StarterCreateFailed";

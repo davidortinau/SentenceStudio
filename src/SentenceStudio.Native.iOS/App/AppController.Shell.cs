@@ -108,11 +108,13 @@ internal sealed partial class AppController
             _awayFromForeground = true;
             return;
         }
-        if (phase != SwiftUIScenePhase.Active || !_awayFromForeground)
+        if (phase != SwiftUIScenePhase.Active)
+            return;
+        // Also after an alert or the app switcher: it stood still meanwhile, or the learner's day is another one.
+        FollowStudyMountain(again: true);
+        if (!_awayFromForeground)
             return;
         _awayFromForeground = false;
-        // The learner's day can be another one.
-        FollowStudyMountain(again: true);
         _logger?.LogInformation(
             "The app returned to the foreground after {AwaySeconds:F0} s on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
             Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds,

@@ -214,7 +214,9 @@ public sealed class NativeStudyStartByLanguageTests
             await db.SaveChangesAsync();
         }
         Assert.False((await dashboard.LeaveStartAsync()).IsNewUser);
-        Assert.DoesNotContain(seen, state => state.Phase is NativePhase.Loading or NativePhase.PendingSync);
+        // The start view and its buttons are gone before the plan is read.
+        Assert.True(seen[0] is { Phase: NativePhase.Loading, IsNewUser: false });
+        Assert.DoesNotContain(seen, state => state.Phase == NativePhase.PendingSync);
         Assert.Equal(synced, fixture.Sync.RequestedOwners.Count);
     }
 

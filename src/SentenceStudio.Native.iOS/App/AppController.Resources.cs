@@ -193,6 +193,7 @@ internal sealed partial class AppController
     private void OnResourceCreated() => ReloadStudyOfNewLearner();
 
     private bool _newLearnerWaits;
+    private Task _leavingStart = Task.CompletedTask;
 
     /// <summary>A first word or resource: the start page gives way to the plan, and stays while there is none.</summary>
     private void ReloadStudyOfNewLearner()
@@ -202,7 +203,8 @@ internal sealed partial class AppController
         // What runs now can load Study itself; it is looked at again when that has ended.
         if (_newLearnerWaits = IsBusy)
             return;
-        ReloadDashboardAfterFirstResourceAsync(dashboard).Observe(ex =>
+        _leavingStart = ReloadDashboardAfterFirstResourceAsync(dashboard);
+        _leavingStart.Observe(ex =>
             _logger?.LogWarning(ex, "Study reload after the first resource or word failed."));
     }
 
