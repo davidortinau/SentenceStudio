@@ -499,7 +499,11 @@ public partial class LearningResourceRepository : SentenceStudio.Application.Res
                 .SetProperty(resource => resource.UpdatedAt, updatedAt), cancellationToken);
 
         if (updated == 1)
+        {
+            if (content.Transcript != original.Transcript || language != original.Language)
+                await WordPlaceLinkInterceptor.TextWrittenAsync(db, userProfileId, resourceId);
             return ResourceMetadataUpdateResult.Success;
+        }
         if (updated != 0)
             throw new InvalidOperationException("A resource content update affected more than one row.");
 

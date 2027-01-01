@@ -51,6 +51,12 @@ public static class LearnerDataErasure
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
         var gone = 0;
+        // When a word was put into a text or taken out of it is kept under both their IDs, and is found only while the text is there.
+        if (db.Database.IsNpgsql())
+            await ExecuteAsync(db, """
+                DELETE FROM "SyncFieldTime" f USING "LearningResource" r
+                WHERE r."UserProfileId" = @owner AND f."TableName" = 'ResourceVocabularyMapping' AND f."RowId" LIKE r."Id" || '/%'
+                """, owner, cancellationToken);
         foreach (var (table, column) in Tables(db.Model))
         {
             if (table == "VocabularyWord")

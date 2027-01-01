@@ -279,6 +279,32 @@ public static class KoreanFormRules
         return forms;
     }
 
+    /// <summary>
+    /// What a stem is spelled as before each kind of ending, for finding the word in a text
+    /// (<c>KoreanWordForms</c>). <see cref="Open"/> and <see cref="OpenPast"/> are the uncontracted
+    /// spellings (되어, 주었), null when the vowels must merge; <see cref="Bieup"/> is null after a consonant.
+    /// </summary>
+    internal sealed record Spellings(string WithoutRieul, string Vowel, string Past, string? Open, string? OpenPast,
+        string Eu, string EuWithoutRieul, string Nieun, string Rieul, string? Bieup);
+
+    internal static Spellings SpellingsOf(KoreanPredicate word)
+    {
+        var (stem, kind) = (word.Stem, word.Class);
+        var last = Decompose(stem[^1]);
+        var open = kind == KoreanStemClass.Ha ? stem + "여"
+            : kind == KoreanStemClass.Regular && last.Final == None && last.Vowel is not (A or Eo)
+                ? stem + (IsBright(stem) ? "아" : "어") : null;
+        var withoutRieul = kind == KoreanStemClass.RieulDrops ? WithFinal(stem, None) : stem;
+        return new(withoutRieul, Vowel(stem, kind), Past(stem, kind), open, open is null ? null : WithFinal(open, SsangSiot),
+            kind == KoreanStemClass.RieulDrops ? stem : WithEu(stem, kind, None, string.Empty),
+            WithEu(stem, kind, None, string.Empty), WithEu(stem, kind, Nieun, string.Empty),
+            WithEu(stem, kind, RieulFinal, string.Empty),
+            last.Final is None or RieulFinal ? WithFinal(stem, BieupFinal) : null);
+    }
+
+    /// <summary>The final consonant of a Hangul syllable as its place in the Unicode order; 0 for none, null for another character.</summary>
+    internal static int? FinalOf(char c) => c is >= First and <= Last ? (c - First) % Finals : null;
+
     private static string? MakeLast(KoreanPredicate word, KoreanStemClass stemClass, KoreanForm form)
     {
         var stem = word.Stem;
@@ -369,7 +395,7 @@ public static class KoreanFormRules
         return (final == None ? joined : WithFinal(joined, final)) + rest;
     }
 
-    private static KoreanPredicateKind? KindOf(string? partOfSpeech, string? meaning)
+    internal static KoreanPredicateKind? KindOf(string? partOfSpeech, string? meaning)
     {
         switch (partOfSpeech?.Trim().ToLowerInvariant())
         {

@@ -54,7 +54,9 @@ public sealed class LearnerDataErasurePostgresTests
         await using (var merged = harness.NewContext())
             await merged.Database.ExecuteSqlAsync($"""
                 INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt") VALUES ('merged-away', {Shared}, {leaving}, now());
-                INSERT INTO "SyncFieldTime" ("TableName", "RowId", "ColumnName", "ChangedAt") VALUES ('VocabularyWord', 'merged-away', 'Lemma', now())
+                INSERT INTO "SyncFieldTime" ("TableName", "RowId", "ColumnName", "ChangedAt") VALUES ('VocabularyWord', 'merged-away', 'Lemma', now());
+                INSERT INTO "SyncFieldTime" ("TableName", "RowId", "ColumnName", "ChangedAt")
+                SELECT 'ResourceVocabularyMapping', "Id" || '/merged-away', 'Linked', now() FROM "LearningResource" WHERE "UserProfileId" = {leaving}
                 """);
         var before = await CountsAsync(harness, staying);
         Assert.NotEmpty(await FoundAsync(harness, leaving));
