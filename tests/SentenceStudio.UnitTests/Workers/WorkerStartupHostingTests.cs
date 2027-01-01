@@ -29,13 +29,13 @@ public sealed class WorkerStartupHostingTests
         using var host = BuildHost(handler, metadata, job);
 
         var starting = host.StartAsync();
-        await receivedRequest.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await receivedRequest.Task.WaitAsync(Deadline);
         Assert.False(starting.IsCompleted);
         Assert.False(job.HasStarted);
         Assert.Equal(0, metadata.Queries);
 
         releaseApi.SetResult(WorkerApiReadinessGateTests.ReadyResponse());
-        await starting.WaitAsync(TimeSpan.FromSeconds(2));
+        await starting.WaitAsync(Deadline);
 
         Assert.True(job.HasStarted);
         Assert.Equal(1, metadata.Queries);
@@ -100,7 +100,7 @@ public sealed class WorkerStartupHostingTests
         using var host = BuildHost(handler, new FakeMetadata(), job);
 
         var starting = host.StartAsync();
-        await receivedRequest.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await receivedRequest.Task.WaitAsync(Deadline);
         host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting);
@@ -144,7 +144,7 @@ public sealed class WorkerStartupHostingTests
             noDatabase, Options.Create(options), NullLogger<PartOfSpeechBackfillWorker>.Instance, startup);
 
         await worker.StartAsync(CancellationToken.None);
-        await startup.Entered.WaitAsync(TimeSpan.FromSeconds(2));
+        await startup.Entered.WaitAsync(Deadline);
 
         Assert.False(worker.HasCompleted);
         Assert.Equal(1, startup.Waits);
@@ -161,7 +161,7 @@ public sealed class WorkerStartupHostingTests
             NullLogger<Worker>.Instance, noDatabase, startup);
 
         await worker.StartAsync(CancellationToken.None);
-        await startup.Entered.WaitAsync(TimeSpan.FromSeconds(2));
+        await startup.Entered.WaitAsync(Deadline);
 
         Assert.Equal(1, startup.Waits);
         Assert.Equal(0, noDatabase.Calls);
@@ -215,9 +215,12 @@ public sealed class WorkerStartupHostingTests
         return builder.Build();
     }
 
+    // Long enough for a machine that runs every suite at once: only a worker that never gets there waits it out.
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(30);
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        using var timeout = new CancellationTokenSource(Deadline);
         while (!condition())
         {
             await Task.Delay(10, timeout.Token);

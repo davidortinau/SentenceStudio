@@ -26,6 +26,18 @@ public sealed class VocabularyFilterUrlTests
     }
 
     [Fact]
+    public async Task NotKnown_ListsEveryWordButTheKnownOnes()
+    {
+        await using var fixture = await VocabularyStatusBadgeLocalizationTests.SeededFixtureAsync("en");
+        var (_, page) = await RenderFilteredAsync(fixture, "status:notknown");
+
+        await fixture.Renderer.InvokeAsync(page, "ApplyFilters");
+
+        var all = Members.Get<System.Collections.IEnumerable>(page, "filteredWords").Cast<object>().Select(word => Members.Get<string>(word, "StatusText")).ToList();
+        all.Should().Contain("Learning").And.Contain("Unknown").And.NotContain("Known");
+    }
+
+    [Fact]
     public async Task ClearingTheFilters_TakesTheQueryOutOfTheAddress()
     {
         await using var fixture = await VocabularyStatusBadgeLocalizationTests.SeededFixtureAsync("en");
@@ -62,5 +74,26 @@ public sealed class VocabularyFilterUrlTests
 
         fixture.Navigation.Visited.Should().NotBeEmpty();
         Uri.UnescapeDataString(fixture.Navigation.Visited.Last()).Should().Be("/vocabulary?q=status:known");
+    }
+
+    [Fact]
+    public async Task AListOpenedFromTheMountain_StillGoesBackThere_AfterAWordWasOpened()
+    {
+        await using var fixture = await VocabularyStatusBadgeLocalizationTests.SeededFixtureAsync("en");
+        var (_, page) = await RenderFilteredAsync(fixture, "source:drama");
+        Members.Set(page, "ReturnToUrl", "/library/mountain");
+
+        await fixture.Renderer.InvokeAsync(page, "EditWord", "w1");
+        var word = fixture.Navigation.Visited.Last();
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri("http://localhost" + word).Query);
+        query["returnTo"].Should().BeNull("the word goes back to the list, and not past it");
+
+        var edit = new SentenceStudio.WebUI.Pages.VocabularyWordEdit();
+        Members.Set(edit, "ReturnQuery", query["returnQuery"]);
+        Members.Set(edit, "ReturnListTo", query["returnListTo"]);
+        Members.Set(edit, "NavManager", fixture.Navigation);
+        await fixture.Renderer.InvokeAsync(edit, "GoBack");
+
+        Uri.UnescapeDataString(fixture.Navigation.Visited.Last()).Should().Be("/vocabulary?q=source:drama&returnTo=/library/mountain");
     }
 }

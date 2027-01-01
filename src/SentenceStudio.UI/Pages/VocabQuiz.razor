@@ -117,6 +117,9 @@
 </div> @* end vocab-quiz-modal-host *@
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "resourceIds")]
     public string? ResourceIdsParam { get; set; }
 
@@ -824,6 +827,13 @@
     // #190 — full vocabulary scope used as the distractor pool, so MC always has 4 options
     // even when only 1 word remains in the active round. Populated in LoadVocabulary after dedup.
     private List<VocabularyWord> distractorScope = new();
+    private List<VocabularyWord> ownVocabulary = new();
+
+    // A quiz on fewer named words than a question has choices (one word, from the mountain) takes the
+    // others from the learner's own words: one choice alone asks nothing.
+    private List<VocabularyWord> ChoicesFor(List<VocabularyWord> words) => usingFocusVocabularyIds && words.Count < 4
+        ? [.. words, .. ownVocabulary.Where(FocusVocabularySelection.IsUsableVocabularyWord).ExceptBy(words.Select(word => word.Id), word => word.Id)]
+        : words;
     private VocabularyQuizItem? currentItem;
     private ActivitySession? resumableSession;
     private string? activeSessionId;
@@ -1117,7 +1127,7 @@
                 RefuseLaunch(1);
                 return;
             }
-            distractorScope = allWords;
+            distractorScope = ChoicesFor(allWords);
             var wordIds = allWords.Select(w => w.Id).ToList();
             var progressDict = await ProgressService.GetProgressForWordsAsync(wordIds, currentUserId);
             if (!IsPreferenceUser(currentUserId))
@@ -1241,6 +1251,7 @@
                 return [];
             }
             allWords.AddRange(FocusVocabularySelection.SelectFocusWords(userVocabulary, focusVocabularyIds));
+            ownVocabulary = userVocabulary;
 
             var requestedFocusCount = focusVocabularyIds.Distinct(StringComparer.Ordinal).Count();
             var resolvedFocusCount = allWords.Select(word => word.Id).Distinct(StringComparer.Ordinal).Count();
@@ -1325,7 +1336,7 @@
                 RejectResume(1);
                 return;
             }
-            distractorScope = allWords;
+            distractorScope = ChoicesFor(allWords);
             var allWordIds = allWords.Select(w => w.Id).ToList();
             var progressDict = await ProgressService.GetProgressForWordsAsync(allWordIds, currentUserId);
             if (!IsPreferenceUser(currentUserId))
@@ -2808,7 +2819,7 @@
         CancelActivityTimerStart();
         ActivityTimer.PauseAndStopOwnedSession(activityTimerLease);
         activityTimerLease = null;
-        NavManager.NavigateTo("/");
+        NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/"));
     }
 
     private void ToggleMnemonicImage()

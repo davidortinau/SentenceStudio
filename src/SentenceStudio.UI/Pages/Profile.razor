@@ -9,7 +9,7 @@
 @inject IAppState AppState
 @inject DisplayCultureApplier Culture
 
-<PageHeader Title="@Localize["Profile_PageTitle"]" />
+<PageHeader Title="@Localize["Profile_PageTitle"]" ShowBack="true" OnBack="GoBack" />
 
 @if (isLoading)
 {
@@ -143,6 +143,8 @@ else
 }
 
 @code {
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Settings);
+
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private SentenceStudio.Services.IAuthService AuthService { get; set; } = default!;
     [Inject] private ILogger<Profile> Logger { get; set; } = default!;

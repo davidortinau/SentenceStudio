@@ -1,0 +1,16 @@
+<Project>
+  <!-- The words to tap of the start that nobody has reviewed (docs/moeum.md, "Milestone 7"): shown in Debug, and
+       in a Release build with an app ID of its own that asks with -p:ShowUnreviewedStartWords=true. -->
+  <PropertyGroup>
+    <ShowUnreviewedStartWords Condition="'$(ShowUnreviewedStartWords)' == '' and '$(Configuration)' == 'Debug'">true</ShowUnreviewedStartWords>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ShowUnreviewedStartWords)' == 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <RuntimeHostConfigurationOption Include="SentenceStudio.StartWords.ShowUnreviewed" Value="true" Trim="false" />
+  </ItemGroup>
+  <!-- The app IDs people have, and a head without one (the web app). -->
+  <Target Name="RefuseUnreviewedStartWordsInAShippedApp" BeforeTargets="BeforeBuild;PrepareForPublish"
+          Condition="'$(ShowUnreviewedStartWords)' == 'true' and '$(Configuration)' != 'Debug' and '$(OutputType)' == 'Exe'">
+    <Error Condition="'$(ApplicationId)' == '' or '$(ApplicationId)' == 'com.simplyprofound.sentencestudio' or '$(ApplicationId)' == 'com.simplyprofound.sentencestudio.native.preview'"
+           Text="Unreviewed words to tap do not ship: $(MSBuildProjectName) ($(ApplicationId)) needs an app ID of its own, or no ShowUnreviewedStartWords." />
+  </Target>
+</Project>

@@ -205,3 +205,8 @@ Built on the native iOS app first (`docs/shadowing-section-loop.md`). For the we
 Slow and Normal keep position and play state instead of reloading (the Captain approved this for
 every client); word taps once it asks for timed clips. The API change is additive: the
 timestamped endpoint also takes `Text`; a `ResourceId` request behaves as before.
+
+## The start (Moeum, milestone 7)
+
+On the web and MAUI already, with its page and the introductions' cards (`docs/moeum.md`, "Milestone 7: the web and MAUI"). Still to do: the Library's
+card, when its page is there.

@@ -81,6 +81,9 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Parameter] public string Id { get; set; } = "";
 
     [SupplyParameterFromQuery(Name = "pairIds")]
@@ -385,7 +388,7 @@ else
         !string.IsNullOrWhiteSpace(_owner)
         && string.Equals(_owner, Preferences.Get("active_profile_id", string.Empty), StringComparison.Ordinal);
 
-    private void GoBack() => NavManager.NavigateTo("/minimal-pairs");
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/minimal-pairs"));
 
     private RenderFragment RenderAnswerTile(VocabularyWord word) => __builder =>
     {

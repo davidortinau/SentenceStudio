@@ -1526,7 +1526,8 @@ public class ProgressService : IProgressService
         return plan with
         {
             Items = updatedItems,
-            FocusVocabularyIds = freshIds
+            FocusVocabularyIds = freshIds,
+            DayFocusVocabularyIds = plan.DayFocusVocabularyIds ?? allFocusIds
         };
     }
 

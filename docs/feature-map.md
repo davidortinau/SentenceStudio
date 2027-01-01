@@ -42,6 +42,9 @@ a page, a destination, an activity or an automation ID (CI checks it is current)
 | `/import` | `src/SentenceStudio.UI/Pages/MediaImport.razor` |
 | `/import-content` | `src/SentenceStudio.UI/Pages/ImportContent.razor` |
 | `/import/channel/{Id?}` | `src/SentenceStudio.UI/Pages/ChannelDetail.razor` |
+| `/library` | `src/SentenceStudio.UI/Pages/Library.razor` |
+| `/library/mountain` | `src/SentenceStudio.UI/Pages/LibraryMountain.razor` |
+| `/library/not-sorted` | `src/SentenceStudio.UI/Pages/LibraryNotSorted.razor` |
 | `/media-import` | `src/SentenceStudio.UI/Pages/MediaImport.razor` |
 | `/media-import/channel/{Id?}` | `src/SentenceStudio.UI/Pages/ChannelDetail.razor` |
 | `/minimal-pairs` | `src/SentenceStudio.UI/Pages/MinimalPairs.razor` |
@@ -49,7 +52,7 @@ a page, a destination, an activity or an automation ID (CI checks it is current)
 | `/minimal-pairs/session/{Id}` | `src/SentenceStudio.UI/Pages/MinimalPairSession.razor` |
 | `/not-found` | `src/SentenceStudio.WebApp/Components/Pages/NotFound.razor` |
 | `/numberdrill` | `src/SentenceStudio.UI/Pages/NumberDrill.razor` |
-| `/onboarding` | `src/SentenceStudio.UI/Pages/Onboarding.razor` |
+| `/onboarding` | `src/SentenceStudio.UI/Pages/StartPage.razor` |
 | `/profile` | `src/SentenceStudio.UI/Pages/Profile.razor` |
 | `/reading` | `src/SentenceStudio.UI/Pages/Reading.razor` |
 | `/resources` | `src/SentenceStudio.UI/Pages/Resources.razor` |
@@ -61,6 +64,7 @@ a page, a destination, an activity or an automation ID (CI checks it is current)
 | `/skills` | `src/SentenceStudio.UI/Pages/Skills.razor` |
 | `/skills/add` | `src/SentenceStudio.UI/Pages/SkillAdd.razor` |
 | `/skills/edit/{Id}` | `src/SentenceStudio.UI/Pages/SkillEdit.razor` |
+| `/start` | `src/SentenceStudio.UI/Pages/StartPage.razor` |
 | `/translation` | `src/SentenceStudio.UI/Pages/Translation.razor` |
 | `/video-watching` | `src/SentenceStudio.UI/Pages/VideoWatching.razor` |
 | `/vocab-matching` | `src/SentenceStudio.UI/Pages/VocabMatching.razor` |

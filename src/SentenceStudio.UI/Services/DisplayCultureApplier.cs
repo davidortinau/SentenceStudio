@@ -16,8 +16,7 @@ public sealed class DisplayCultureApplier(BlazorLocalizationService localize, Na
     /// </summary>
     public bool Apply(string culture, string returnUrl)
     {
-        var info = new CultureInfo(culture);
-        localize.SetCulture(info);
+        Show(culture);
         if (BlazorHostKind.IsWebHost(navigation.BaseUri))
         {
             navigation.NavigateTo(
@@ -25,8 +24,19 @@ public sealed class DisplayCultureApplier(BlazorLocalizationService localize, Na
                 forceLoad: true);
             return true;
         }
-        // MAUI Blazor Hybrid: the process-wide culture, for every surface outside Blazor too.
-        SentenceStudio.LocalizationManager.Instance.SetCulture(info);
         return false;
+    }
+
+    /// <summary>
+    /// Shows <paramref name="culture"/> without leaving the page or keeping it: this circuit, and in a MAUI app the
+    /// process, whose texts outside Blazor (a title being saved) are in it too.
+    /// </summary>
+    public void Show(string culture)
+    {
+        var info = new CultureInfo(culture);
+        if (localize.Culture.Name != info.Name)
+            localize.SetCulture(info);
+        if (!BlazorHostKind.IsWebHost(navigation.BaseUri))
+            SentenceStudio.LocalizationManager.Instance.SetCulture(info);
     }
 }

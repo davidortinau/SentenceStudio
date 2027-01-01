@@ -4,8 +4,9 @@
 @implements IDisposable
 @inject IProgressService ProgressService
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
+@inject NavigationManager Nav
 
-<PageHeader Title='@Localize["ActivityLog_Title"]'>
+<PageHeader Title='@Localize["ActivityLog_Title"]' ShowBack="true" OnBack="GoBack">
     <ToolbarActions>
         <button class="btn btn-sm btn-icon" @onclick="RefreshAsync" disabled="@_loading" title='@Localize["Common_Refresh"]'>
             <i class="bi bi-arrow-clockwise @(_loading ? "spin" : "")" style="font-size: 1.25rem;"></i>
@@ -115,6 +116,11 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
+    private void GoBack() => Nav.NavigateTo(ReturnTo.Or(ReturnToUrl, "/"));
+
     private List<ActivityLogWeek> _weeks = new();
     private bool _loading = true;
     private ActivityCategory? _filter = null;

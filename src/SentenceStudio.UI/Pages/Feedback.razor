@@ -9,7 +9,7 @@
 @inject SentenceStudio.WebUI.Services.BlazorLocalizationService Localize
 @implements IDisposable
 
-<PageHeader Title='@Localize["Feedback_Title"]' />
+<PageHeader Title='@Localize["Feedback_Title"]' ShowBack="true" OnBack="GoBack" />
 
 <p class="ss-body2 text-secondary-ss mb-3">@Localize["Feedback_HelpImprove"]</p>
 
@@ -152,6 +152,8 @@ else if (currentState == PageState.Success)
 }
 
 @code {
+    private void GoBack() => Nav.NavigateTo(ReturnTo.Settings);
+
     [Inject] private IFeedbackApiClient FeedbackApi { get; set; } = default!;
 
     private enum PageState { Form, Preview, Success }

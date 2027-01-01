@@ -11,6 +11,7 @@ native iOS, Android and macOS, and the future Flutter port.
 - **Top-bar icon** on every other signed-in screen: activities, the quiz, Settings,
   Profile, Skills, Vocabulary, Recent lookups, Activity Log, forms. The web puts it in
   the shared `PageHeader`.
+- On the web and MAUI the navigation has Sam as its fourth place too (docs/moeum.md), which opens the same panel.
 - No entry while signed out, onboarding, during the first sync, when Sam is unavailable
   for the owner, or while Sam's panel is open.
 

@@ -25,7 +25,7 @@ public sealed partial class DeviceResourceStore(
     IUserScopeProvider scope,
     ILogger<DeviceResourceStore> logger,
     IOwnerBoundNativeAiGateway? gateway = null,
-    ILoggerFactory? loggerFactory = null) : INativeResourceStore
+    ILoggerFactory? loggerFactory = null) : INativeResourceStore, SentenceStudio.Services.Starting.IStarterWordWriter
 {
     private readonly DeviceStoreAccess _access = new(databases, scope, logger);
 

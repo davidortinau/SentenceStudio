@@ -191,8 +191,12 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.ILearningResourceAppStore ResourceRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
     [Inject] private SentenceStudio.Abstractions.IPreferencesService Preferences { get; set; } = default!;
     [Inject] private IAppState AppState { get; set; } = default!;
@@ -233,7 +237,7 @@ else
     private void SetDelimiterComma() => delimiter = "comma";
     private void SetDelimiterTab() => delimiter = "tab";
 
-    private void Cancel() => NavManager.NavigateTo("/resources");
+    private void Cancel() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/resources"));
 
     private async Task SaveResource()
     {
@@ -270,8 +274,9 @@ else
                 Toast.ShowError($"{string.Format(Localize["ResourceAdd_SaveFailed"], created.Status)}");
                 return;
             }
+            CacheService.InvalidateVocabSummary();
             Toast.ShowSuccess($"{Localize["ResourceAdd_SavedSuccess"]}");
-            NavManager.NavigateTo("/resources");
+            NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/resources"));
         }
         catch (Exception ex)
         {

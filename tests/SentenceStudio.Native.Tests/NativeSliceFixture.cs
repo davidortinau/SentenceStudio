@@ -54,14 +54,16 @@ internal sealed class NativeSliceFixture : IDisposable
     private readonly bool _sentenceGradingEnabled;
     private readonly INativeQuizSentenceGrader? _sentenceGraderOverride;
     private readonly bool _validateScopes;
+    private readonly bool _knowsTheStart;
 
     public NativeSliceFixture(
         bool productionAdapters = false, bool realPlanGenerator = false,
         bool ownerBoundReadiness = false, bool resourceAiEnabled = false,
         bool scopedResourceRepository = false,
         bool sentenceGradingEnabled = false, bool validateScopes = false,
-        INativeQuizSentenceGrader? sentenceGraderOverride = null)
+        INativeQuizSentenceGrader? sentenceGraderOverride = null, bool knowsTheStart = false)
     {
+        _knowsTheStart = knowsTheStart;
         _productionAdapters = productionAdapters;
         _realPlanGenerator = realPlanGenerator;
         _ownerBoundReadiness = ownerBoundReadiness;
@@ -473,6 +475,8 @@ internal sealed class NativeSliceFixture : IDisposable
         services.TryAddSingleton<SentenceStudio.Data.Stores.ISkillProfileEditStore>(sp => sp.GetRequiredService<SentenceStudio.Data.SkillProfileRepository>());
         services.TryAddSingleton<SentenceStudio.Data.Stores.IUserProfileAppStore>(sp => sp.GetRequiredService<SentenceStudio.Data.UserProfileRepository>());
         services.AddSingleton<IPostLoginRouter, PostLoginRouter>();
+        if (_knowsTheStart)
+            services.AddSingleton<SentenceStudio.Services.Starting.IStartStore, StartRepository>();
         services.AddSingleton<INativeSyncReadiness>(Sync);
         services.AddSingleton<INativePlanCreation, ScratchPlanCreation>();
         services.AddSingleton<INativeQuizMedia>(Media);

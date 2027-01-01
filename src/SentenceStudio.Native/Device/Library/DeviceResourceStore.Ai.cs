@@ -46,12 +46,7 @@ public sealed partial class DeviceResourceStore
             if (exists)
                 return new(NativeResourceMutationResult.AlreadyPresent, ErrorKey: "Resources_StarterExists");
 
-            var ai = gateway ?? throw new InvalidOperationException(
-                "Native resource starter requires an owner-bound AI gateway.");
-            var prompt = await RenderPromptAsync("GetStarterVocabulary.scriban-txt",
-                new PromptModel { ["native_language"] = profile.Value.Native, ["target_language"] = targetLanguage }, cancellationToken)
-                .ConfigureAwait(false);
-            var response = await ai.SendPromptAsync<string>(owner, prompt, cancellationToken).ConfigureAwait(false);
+            var response = await AskForStarterAsync(owner, profile.Value.Native!, targetLanguage, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsActiveOwner(owner))
                 return new(NativeResourceMutationResult.NotFoundOrForbidden);
@@ -77,6 +72,27 @@ public sealed partial class DeviceResourceStore
         {
             _starterGate.Release();
         }
+    }
+
+    private async Task<string> AskForStarterAsync(
+        string owner, string nativeLanguage, string targetLanguage, CancellationToken cancellationToken)
+    {
+        var ai = gateway ?? throw new InvalidOperationException(
+            "Native resource starter requires an owner-bound AI gateway.");
+        var prompt = await RenderPromptAsync("GetStarterVocabulary.scriban-txt",
+            new PromptModel { ["native_language"] = nativeLanguage, ["target_language"] = targetLanguage }, cancellationToken)
+            .ConfigureAwait(false);
+        return await ai.SendPromptAsync<string>(owner, prompt, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The start's starter words, asked for as the owner and not saved here.</summary>
+    async Task<IReadOnlyList<VocabularyWord>> SentenceStudio.Services.Starting.IStarterWordWriter.WriteAsync(
+        string owner, string nativeLanguage, string targetLanguage, CancellationToken cancellationToken)
+    {
+        if (!IsActiveOwner(owner))
+            throw new UnauthorizedAccessException("Starter words are written only for the signed-in learner.");
+        return StarterVocabulary.Parse(
+            await AskForStarterAsync(owner, nativeLanguage, targetLanguage, cancellationToken).ConfigureAwait(false), targetLanguage);
     }
 
     public async Task<IReadOnlyList<NativeResourceVocabularyRow>> GenerateVocabularyAsync(

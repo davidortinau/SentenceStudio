@@ -1,0 +1,313 @@
+@inject MountainBoard Board
+@inject BlazorLocalizationService Localize
+@inject NavigationManager Nav
+@inject SentenceStudio.Services.Plans.IPlanDateContext DateContext
+@inject ILogger<YourMountain> Logger
+@implements IDisposable
+@* The learner's mountain with what is done on it: the two views, the sources, the picked word's card
+   (docs/moeum.md, "The mountain on the web"). Beside the Library's list, and a page of its own on a phone. *@
+@{
+    var text = new MountainText(key => Localize[key], Localize.Culture);
+    var mountain = Board.Mountain;
+    var isEmpty = mountain is { Met: 0 };
+    var picked = mountain is not null && Board.Picked is >= 0 and var at ? mountain.Words[at] : null;
+    // The view before stays until the mountain over time is drawn, so that nothing is empty between them.
+    var isTime = Board.View == MountainView.Time;
+    var isPlayed = isTime && Board.Timeline is not null && ReferenceEquals(drawn, Board.Timeline);
+    var card = picked is null ? null : text.Card(picked, DateContext.UserLocalDate, utc => DateContext.ToUserLocal(utc).ToDateTime(TimeOnly.MinValue));
+}
+<section class="mountain" data-testid="mountain" aria-label="@text.Title">
+    @if (Board.BySource is { } counted)
+    {
+        <TabIntro Tab="SentenceStudio.Services.Starting.IntroducedTab.Library" Words="counted" />
+    }
+    @if (!isEmpty)
+    {
+        <div class="mountain-views" role="group" aria-label="@text.Title">
+            @ViewButton(MountainView.Source, text.BySource, "mountain-by-source")
+            @ViewButton(MountainView.Practice, text.ByPractice, "mountain-by-practice")
+            @ViewButton(MountainView.Time, text.OverTime, "mountain-over-time")
+        </div>
+    }
+    @if (Board.Failed && !Board.IsReading)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-0" role="alert" data-testid="mountain-failed">
+            <span class="me-auto">@Localize[mountain is null ? "Mountain_LoadFailed" : "Mountain_RefreshFailed"]</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="mountain-retry" @onclick="RetryAsync">@Localize["Common_Retry"]</button>
+        </div>
+    }
+    @if (isEmpty)
+    {
+        <div class="mountain-empty" data-testid="mountain-empty">
+            <i class="bi ss-icon-mountain" aria-hidden="true"></i>
+            <p>@Localize["Mountain_Empty"]</p>
+            <a class="btn btn-ss-primary" href="@ReturnTo.Via("/vocabulary/edit/0", Page)">@Localize["Library_AddWord"]</a>
+        </div>
+    }
+    else
+    {
+        @if (Board.Timeline is { } timeline && (isTime || drawn is not null))
+        {
+            <div class="@(isPlayed ? null : isTime ? "mountain-waiting" : "d-none")">
+                <MountainOverTime @key="timeline" Timeline="timeline" OnDrawn="() => drawn = timeline" />
+            </div>
+        }
+        <div class="@(isPlayed ? "d-none" : "mountain-now")">
+        <div class="mountain-room">
+            @if (mountain is not null)
+            {
+                <p class="mountain-count" aria-hidden="true">
+                    <span class="mountain-number">@mountain.Met.ToString("N0", Localize.Culture)</span>
+                    <span class="fw-semibold">@Localize[mountain.Met == 1 ? "Mountain_WordMet" : "Mountain_WordsMet"]</span>
+                    <span class="text-secondary-ss">@string.Format(Localize.Culture, Localize["Study_Known"], mountain.Known.ToString("N0", Localize.Culture))</span>
+                </p>
+            }
+            else if (!Board.Failed)
+            {
+                <div class="mountain-loading"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">@Localize["Common_Loading"]</span></div></div>
+            }
+            <MountainPicture @ref="picture" Mountain="mountain" Light="Board.Light" Picked="Board.Picked" Touchable="true"
+                             OnPicked="Pick" OnKey="Key" id="mountain-picture" data-testid="mountain-picture"
+                             tabindex="@(mountain is null ? "-1" : "0")" role="slider" aria-orientation="vertical"
+                             aria-label="@(mountain is null ? text.Title : text.Summary(mountain))"
+                             aria-valuemin="0" aria-valuemax="@(mountain?.Met ?? 0)" aria-valuenow="@(Board.Picked + 1)"
+                             aria-valuetext="@(card?.Spoken ?? Localize["Mountain_NonePicked"])" aria-describedby="mountain-keys" />
+            <p class="visually-hidden" id="mountain-keys">@Localize["Mountain_Keys"]</p>
+        </div>
+        @* A word picked by hand or with the card's buttons; with the keys the mountain says it itself. *@
+        <div class="visually-hidden" role="status" data-testid="mountain-said">@(said ? card?.Spoken : null)</div>
+        <div class="mountain-under">
+            @if (mountain is null)
+            {
+            }
+            else if (isTime && Board.IsTimelineRead && Board.Timeline is null)
+            {
+                <p class="mb-0" data-testid="mountain-time-later">@Later</p>
+            }
+            else if (isTime && Board.TimelineFailed)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2" role="alert" data-testid="mountain-time-failed">
+                    <span class="me-auto">@Localize["Mountain_TimeFailed"]</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="mountain-time-retry" @onclick="ReadTimelineAsync">@Localize["Common_Retry"]</button>
+                </div>
+            }
+            else if (picked is not null && card is not null)
+            {
+                <div class="mountain-card" id="mountain-card" data-testid="mountain-card" @onkeydown="CardKeyAsync">
+                    <div class="mountain-card-top">
+                        <div class="mountain-card-word">
+                            <span class="mountain-term" data-testid="mountain-term">@card.Term</span>
+                            <span>@card.Meaning</span>
+                        </div>
+                        <div class="d-flex flex-shrink-0">
+                            @StepButton(-1, "mountain-previous", "bi-chevron-left", text.PreviousWord)
+                            @StepButton(1, "mountain-next", "bi-chevron-right", text.NextWord)
+                            <button type="button" class="btn btn-icon" id="mountain-close" aria-label="@Localize["Common_Close"]" title="@Localize["Common_Close"]" @onclick="CloseAsync">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mountain-card-foot">
+                        <div class="mountain-card-facts">
+                            <div class="d-flex align-items-center gap-2 fw-semibold"><SourceMark Source="@picked.Source" Known="@picked.IsKnown" />@card.State</div>
+                            <div class="text-secondary-ss">@card.Source. @card.Practiced.</div>
+                        </div>
+                        <div class="mountain-actions">
+                            @if (MountainPractice.CanPractice(picked))
+                            {
+                                <a class="btn btn-ss-primary" id="mountain-practice" href="@Quiz([picked.Id])">@text.PracticeIt</a>
+                            }
+                            <a class="btn btn-outline-secondary mountain-outlined" id="mountain-open" href="@ReturnTo.Via($"/vocabulary/edit/{Uri.EscapeDataString(picked.Id)}", Page)">@text.OpenWord</a>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (Board.Now == MountainView.Source)
+            {
+                <div class="mountain-sources" role="group" aria-label="@text.BySource">
+                    @foreach (var source in mountain.Sources)
+                    {
+                        var key = source.Source ?? WordSources.Unsorted;
+                        <button type="button" class="mountain-source" id="@($"mountain-source-{key}")" aria-pressed="@(Board.Lit == key ? "true" : "false")"
+                                aria-label="@text.Spoken(source)" @onclick="() => Board.Toggle(key)">
+                            <SourceMark Source="@source.Source" Known="true" />
+                            <span class="mountain-source-name">@Localize[WordSources.ShortTextKey(source.Source) ?? WordSources.TextKey(null)]</span>
+                            <span class="mountain-source-count">@source.Met.ToString("N0", Localize.Culture)</span>
+                        </button>
+                    }
+                </div>
+                <div class="mountain-line">
+                    @if (Board.Lit == MountainBoard.Today)
+                    {
+                        <span class="me-auto" data-testid="mountain-lit">@text.TodayLit(mountain, Board.Light)</span>
+                        @Legend
+                    }
+                    else if (mountain.Sources.FirstOrDefault(source => (source.Source ?? WordSources.Unsorted) == Board.Lit) is { } lit && Board.Lit is not null)
+                    {
+                        <span class="me-auto" data-testid="mountain-lit">@text.Spoken(lit)</span>
+                        @Legend
+                    }
+                    else
+                    {
+                        <span class="text-secondary-ss me-auto">@Localize["Mountain_Hint"]</span>
+                        @Legend
+                    }
+                    <span class="mountain-links">
+                        @if (Board.Lit == WordSources.Unsorted)
+                        {
+                            <a class="mountain-link" id="mountain-sort" href="@ReturnTo.Via("/library/not-sorted", Page)">@Localize["Mountain_Sort"]</a>
+                        }
+                        @if (Board.Lit == MountainBoard.Today)
+                        {
+                            <button type="button" class="mountain-link" id="mountain-show-all" @onclick="() => Board.Toggle(MountainBoard.Today)">@Localize["Mountain_ShowAll"]</button>
+                        }
+                        <a class="mountain-link" id="mountain-list" href="@ListUrl">@text.SeeList</a>
+                    </span>
+                </div>
+            }
+            else
+            {
+                <p class="mb-0">@Localize["Mountain_PracticeHint"]</p>
+                var old = MountainPractice.OldOnes(mountain.Words);
+                var notKnown = mountain.Met - mountain.Known;
+                <div class="mountain-actions">
+                    @if (old.Count > 0)
+                    {
+                        <a class="btn btn-outline-primary mountain-outlined" id="mountain-bring-back" href="@Quiz(old)">@text.BringBack(old.Count)</a>
+                    }
+                    @if (notKnown > 0)
+                    {
+                        <button type="button" class="mountain-source" id="mountain-not-known" aria-pressed="@(Board.Lit == MountainBoard.NotKnown ? "true" : "false")"
+                                aria-label="@($"{text.NotKnown}, {notKnown.ToString("N0", Localize.Culture)}")" @onclick="() => Board.Toggle(MountainBoard.NotKnown)">
+                            <span class="mountain-source-name">@text.NotKnown</span>
+                            <span class="mountain-source-count">@notKnown.ToString("N0", Localize.Culture)</span>
+                        </button>
+                    }
+                </div>
+                <div class="mountain-line"><span class="me-auto">@Legend</span><a class="mountain-link" id="mountain-list" href="@ListUrl">@text.SeeList</a></div>
+            }
+        </div>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>The page it is on, where a quiz, a word and a list go back to.</summary>
+    [Parameter] public string Page { get; set; } = ReturnTo.Library;
+
+    private MountainPicture? picture;
+    private bool said;
+    private MountainTimeline? drawn;
+
+    protected override void OnInitialized()
+    {
+        Board.Changed += OnChanged;
+        Localize.CultureChanged += OnChanged;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender && Board.View == MountainView.Time && Board.Mountain is not null ? ReadTimelineAsync() : Task.CompletedTask;
+
+    private RenderFragment ViewButton(MountainView view, string name, string id) => __builder =>
+    {
+        <button type="button" class="mountain-view" id="@id" aria-pressed="@(Board.View == view ? "true" : "false")" @onclick="() => ShowAsync(view)">@name</button>
+    };
+
+    private async Task ShowAsync(MountainView view)
+    {
+        Board.Show(view);
+        if (view == MountainView.Time)
+            await ReadTimelineAsync();
+    }
+
+    private Task ReadTimelineAsync() => Board.ReadTimelineAsync(DateContext.TimeZone, DateContext.UtcNow);
+
+    // From when the mountain over time can be watched, or that the next new word brings it.
+    private string Later => Board.TimelineFrom is { } from && from > DateContext.UserLocalDate
+        ? string.Format(Localize.Culture, Localize["Mountain_TimeFrom"], from.ToString("M", Localize.Culture)) : Localize["Mountain_TimeNext"];
+
+    private RenderFragment StepButton(int by, string id, string icon, string name) => __builder =>
+    {
+        <button type="button" class="btn btn-icon" id="@id" aria-label="@name" title="@name" @onclick="() => Step(by)"><i class="bi @icon" aria-hidden="true"></i></button>
+    };
+
+    private RenderFragment Legend => __builder =>
+    {
+        <span class="mountain-legend" aria-hidden="true">
+            <span><span class="ss-source-mark"></span>@Localize["Mountain_Met"]</span>
+            <span><span class="ss-source-mark ss-source-mark-known"></span>@Localize["Mountain_StateKnown"]</span>
+        </span>
+    };
+
+    // The Vocabulary list as it opens, with the lit source in its filter.
+    private string ListUrl
+    {
+        get
+        {
+            var filters = new List<string>();
+            if (Board.Language is { } language)
+                filters.Add(language.Contains(' ') ? $"language:\"{language}\"" : $"language:{language}");
+            if (Board.Lit is { } lit and not MountainBoard.Today)
+                filters.Add(lit == MountainBoard.NotKnown ? $"status:{SentenceStudio.Services.SearchQueryParser.StatusNotKnown}" : $"source:{lit}");
+            return ReturnTo.Via(filters.Count == 0 ? "/vocabulary" : $"/vocabulary?q={Uri.EscapeDataString(string.Join(' ', filters))}", Page);
+        }
+    }
+
+    // The ordinary quiz on named words, outside the plan.
+    private string Quiz(IEnumerable<string> wordIds) =>
+        ReturnTo.Via($"/vocab-quiz?FocusVocabularyIds={Uri.EscapeDataString(string.Join(',', wordIds))}", Page);
+
+    private void Pick(int index)
+    {
+        said = true;
+        Board.Pick(index);
+    }
+
+    private void Step(int by)
+    {
+        said = true;
+        Board.Step(by);
+    }
+
+    private void Key(string name)
+    {
+        said = false;
+        switch (name)
+        {
+            case "next": Board.Step(1); break;
+            case "previous": Board.Step(-1); break;
+            case "first": Board.PickEnd(last: false); break;
+            case "last": Board.PickEnd(last: true); break;
+            case "close": Board.Pick(-1); break;
+        }
+    }
+
+    private async Task CardKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        Board.Pick(-1);
+        if (picture is not null)
+            await picture.FocusAsync();
+    }
+
+    private Task RetryAsync() => Board.RefreshAsync();
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        // Other words came while "Over time" is open.
+        if (Board is { View: MountainView.Time, IsTimelineRead: false, TimelineFailed: false, Mountain: not null })
+            await ReadTimelineAsync();
+    }).Observe(ex => Logger.LogError(ex, "The mountain could not be shown."));
+
+    public void Dispose()
+    {
+        Board.Changed -= OnChanged;
+        Localize.CultureChanged -= OnChanged;
+    }
+}

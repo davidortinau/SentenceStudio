@@ -40,7 +40,7 @@ public sealed class LearnerProfileOptionsTests
 
     [Theory]
     [InlineData("src/SentenceStudio.UI/Pages/Profile.razor")]
-    [InlineData("src/SentenceStudio.UI/Pages/Onboarding.razor")]
+    [InlineData("src/SentenceStudio.UI/Pages/StartPage.razor")]
     [InlineData("src/SentenceStudio.Api/ProfileEndpoints.cs")]
     [InlineData("src/SentenceStudio.Native/NativeSliceContracts.cs")]
     public void NoOtherCopyOfTheChoices(string path)

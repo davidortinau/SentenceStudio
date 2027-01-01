@@ -102,7 +102,14 @@ public record TodaysPlan
     PlanNarrative? Narrative = null,
     IReadOnlyList<string>? FocusVocabularyIds = null,
     bool FocusChosenByLearner = false
-);
+)
+{
+    /// <summary>
+    /// The focus words the plan was made with. <see cref="FocusVocabularyIds"/> can leave out the ones that are
+    /// known or no longer due since; null is that none was left out. Today's mountain shows them all day.
+    /// </summary>
+    public IReadOnlyList<string>? DayFocusVocabularyIds { get; init; }
+}
 
 public record PlanNarrative(
     List<PlanResourceSummary> Resources,

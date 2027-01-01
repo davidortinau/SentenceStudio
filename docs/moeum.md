@@ -117,7 +117,7 @@ not a smart list.
 | --- | --- | --- |
 | The rule | `VocabularyWordOwnership.MetBy` | `DeviceStoreAccess.MetWord` |
 | Study's header | `GetVocabSummaryCountsAsync`, summed by `VocabProgressSummary.Met` | the same, `DeviceVocabularyProgressStore` |
-| The Library's Vocabulary count | no page yet; use `VocabProgressSummary.Met` | `NativeLibraryCounts` (`DeviceProfileReads`) |
+| The Library's Vocabulary count | `VocabProgressSummary.Met`, and the mountain's own number when it is read | `NativeLibraryCounts` (`DeviceProfileReads`) |
 | The Vocabulary list as it opens | the `language:` filter (`TargetLanguageScope.IsWordIn`) | the same, `VocabularyFilterState` |
 
 - Before, the header left out a word in no resource, and the Library counted every language.
@@ -159,6 +159,41 @@ not a smart list.
 - On iPad the strip behind the tab bar is the page's colour, in every theme (`containerBackground`, new in the
   SwiftUI package).
 
+### On the web and MAUI
+
+**The Library is a page**, `/library`, and the navigation has the apps' four places. Every old address still opens.
+
+| Before, in the sidebar | Now |
+| --- | --- |
+| Dashboard | Study, the same address (`/`), and so is the page's title |
+| Activity | History in Study's header (as before), and Settings, Account |
+| Learning Resources, Vocabulary, Minimal Pairs, Skills | The Library's list, each with its count |
+| Import Content, Media Import | The Library's Quick add (YouTube Import) |
+| Profile, Feedback, Logout | Settings, Account, at the top |
+| Settings | Settings |
+| The host's own (Admin, with its number) | Where it was, under the four, only for who has it |
+| | Library |
+| | Sam, by the coach's name: the panel over the page, or `/coach` where the server has no panel. Not there for a learner without Sam |
+
+- A place keeps where it was left, and a tap on the one that is open goes to its first page, as on a tab of iOS
+  (`NavigationMemoryService`). An activity belongs to Study, everything in the Library to the Library.
+- On a narrow window the four are in the menu behind the button in the header. A bar of tabs at the bottom is not built: the
+  activities have their own controls there.
+- The Library's pages have a way back to it, and Profile and Feedback one to Settings. A page opened from somewhere else than usual
+  carries it in its address (`returnTo`, `ReturnTo.cs`, which takes only pages of this app).
+- **The places open as pages and not beside the list.** They arrange themselves by the width of the window (Bootstrap's
+  breakpoints), and in what is left beside a menu and a list their titles and filters would be cut. So the list stands beside
+  the mountain from the width of Study's board, and alone when narrower.
+- Add Word opens the word's page and comes back. So do Quick add's others.
+- No text under 17 pixels on Study and in the Library, in every theme: `.readable-page` on the page's `main`. Sizes are in
+  the text's own size, so the board and the Library stack where larger text needs it.
+- A resource's card has its title on a line of its own and the buttons beside its source, because the larger text left no room
+  for it. Its date is beside its kind.
+- `InvalidateVocabSummary` is called where the pages add, import, move or delete words, and when a resource's page is left.
+
+Checked against the version before: no ID, test ID or action of Study, Resources and Vocabulary is gone. New are a way back on
+Resources and Vocabulary, and the source line of a list row has the date under it on a phone.
+
 ### Not as in the plan or its pictures
 
 - "Your mountain", source colours and "TOPIK words" are not there; they belong to later milestones or wait.
@@ -183,7 +218,7 @@ not a smart list.
 - Sam's "due now" number is the words that can be offered (`GetDueVocabCountAsync`, `VocabularyCountFacts.Due`), not the
   Review count, which has words in no resource too.
 - Texts: `Study_Met`, `Study_Known`, `Study_Accuracy`, `Study_SummarySpoken`, `Study_SummarySpokenOne`,
-  `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
+  `Library_AddWord`.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
   `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
@@ -336,8 +371,51 @@ word and half of them practiced:
 | A pick with its lens | 0.03 ms | 0.05 ms |
 | All SVG paths | 0.27 MB | 1.2 MB |
 
-The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
-mountain from one set of paths for each source (change the opacity, not the path) when that is felt.
+The web does not send the paths: see "The mountain on the web".
+
+### The mountain on the web
+
+For the web and MAUI, in the shared Razor UI.
+
+| What | Where |
+| --- | --- |
+| The mountain as it was left: words, view, what is lit, the picked word. One for each visit | `MountainBoard` |
+| The drawing | `MountainPicture.razor`, `wwwroot/js/mountain.js` |
+| Views, sources, the card, the quizzes | `YourMountain.razor` |
+| Beside the list, or a card with a small picture | `/library` |
+| The mountain alone | `/library/mountain` |
+| The words that are not sorted | `/library/not-sorted` |
+
+- **Sent once.** .NET places the words and sends two 32-bit numbers and one byte for each; the browser writes one path for each source and
+  state from them. Lighting a source, light and dark mode and the lens change only a few numbers.
+- **Picked in the browser**, so a drag does not wait for the connection: `mountain-picking.js` has the rule of `MountainLens`.
+  `MountainPickingFixtureTests` writes down what the shared rule answers (`tests/fixtures/mountain/picking.json`) and fails when that
+  changes, and `tests/js/mountain-picking.test.js` asks the browser's the same. CI does not run `tests/js`.
+- A finger that goes sideways drags, and one that goes up or down scrolls the page. A tap beside the mountain picks none.
+- It is one tab stop, a slider: the arrow keys go from word to word, Home and End to the ends, Escape closes the card. A word
+  picked by hand or with the card's buttons is announced.
+- The height is the window's and does not depend on what stands under it, so nothing moves when a card opens.
+- The last picture stays while the words are read again, and after a failed read, which says so. Another learner's or
+  language's is never shown.
+- **Practice it** and **Bring 10 old ones back up** open `/vocab-quiz` with the words' IDs. On the test account both left the plan as it was: its
+  steps, minutes and what was done were the same after them. The quiz's way out goes back to the mountain.
+- A quiz on one word had one choice. With fewer than four named words the choices now come from all of the learner's words.
+- **Not sorted**, when lit, has "Sort them": its resources, each with the six choices, and the words in no resource (or only in My
+  Words), which are put in one together. A row stays in its place until the page is left.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap on Library to the picture, the first time | 211 ms | 1,320 ms |
+| The next times | 91 to 105 ms | 96 to 123 ms |
+| Sent for the mountain | 41 kB | 180 kB |
+| Sent for the whole page | 66 kB | 204 kB |
+| Sent to light a source | 3.5 kB | 3.6 kB |
+| A move of a drag, in the browser | 0.1 ms | 0.2 ms |
+| Time between two frames of a drag, half and 95 of 100 | 10, 27 ms | 11, 26 ms |
+
+Not as in the plan: the sources have their short names on the buttons, and the full one for a screen reader and when lit.
 
 ## Milestone 4: iOS
 
@@ -468,8 +546,8 @@ No phone was measured.
 
 ## Milestone 5: shared
 
-Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest, and the room rules in
-`src/SentenceStudio.Native/NativeAdaptiveLayout.cs`.
+Today's mountain on Study, without a screen: `TodaysMountain.cs` and the room rules in `StudyMountainRoom.cs` beside the rest, which
+`NativeAdaptiveLayout` hands to the native apps.
 
 ### How a client uses it
 
@@ -539,6 +617,29 @@ the time of the answer or mark, also one synced later, so a word learned offline
 shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
+
+### Today's mountain on the web
+
+For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `wwwroot/js/study-mountain.js`, which measures.
+
+- The room is the shared rule's, now in `StudyMountainRoom` beside the rest, so that the web has it too; `NativeAdaptiveLayout`
+  calls it. The browser only says how large things are.
+- It stands over the board and not in it, so no card moves for it. Under the cards it goes down to the end of the page or of the
+  activities, whichever comes first.
+- Beside the header it has what the text leaves. Where one line is too long, as four-figure counts are in Korean, it is smaller and
+  stands over that line, beside the language (`StudyMountainRoom.BesideHeader` with the text's lines). "65 of 808" is then beside it.
+- Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
+  due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
+- The marks of the words practiced today come in once in each browser, one after another, and then the words that became known fill in; with Reduce
+  Motion all are there at once. Which ones were is kept in the browser's own storage, and in the preferences in the MAUI apps.
+  `MountainPicture` sends the marks beside the raised words, and takes the mountain that comes in as `Coming`.
+- When another set is asked for while they come in, the run ends there, and only what did come in is kept. A change of theme or of light and dark
+  ends it too: all is then drawn as it is, and kept.
+- The quiz of the day's plan was played to its end twice on the test account. After the first, six rounds, its ten words were at 75% and none was known.
+  The second made them known, and all ten filled in on the way back to Study.
+- With another plan of twenty words, eight were answered in its quiz. None became known, and the eight had their mark on the way back.
+- A tap opens the Library, or the mountain's page on a phone, with these words lit and drawn larger (`MountainDrawing.RaisedOf`), and "Show all" lights the rest again. "See the
+  list" there is the whole list, because the list has no filter for today's words.
 
 ### Today's mountain on Android
 
@@ -617,6 +718,33 @@ Three years, two resources for each word, half of them practiced (device and sha
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
 
+### Over time on the web
+
+For the web and MAUI: `MountainFilm.cs` makes the data, `MountainOverTime.razor` is the frame, `wwwroot/js/mountain-time.js` plays it.
+
+- **Sent once.** Each week is the difference between two pictures of the shared rule (`MountainStage.At`), with its captions
+  and the time it comes on. The browser has no rule of its own, and nothing crosses the connection while it plays.
+  `MountainOverTimeTests` compares every week with the shared picture and writes `tests/fixtures/mountain/film.json`, which
+  `tests/js/mountain-film.test.js` plays forwards, backwards and by jumps.
+- It is drawn on a canvas, since it changes several times a second. The words new in a week grow in; with Reduce Motion each week replaces the last.
+- The view before stays until this one is drawn, and the mountain has the same place and size in all three, so nothing jumps.
+  For the same reason the date stands under the counts and not over them as in the picture. On a phone its month is short.
+- It opens at today, which has today's counts, and plays from the first week. It stops when the page is hidden, another view is opened or a week
+  is chosen.
+- The graph is one tab stop, a slider: the arrow keys go by week, Home and End to the ends, the space bar plays and stops. Met is a line
+  and known a filled area, each named over the graph; the moments are dots on the line.
+- When it is not offered, a line under the mountain says from when.
+
+On the Mac that builds it, in a browser without a graphics card and with the server in Debug, for three years:
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| From the tap to the picture, the first time | 824 ms | 1,337 ms |
+| The next times | 216 ms | 826 ms |
+| Sent | 86 kB | 449 kB |
+| Sent while it plays | 0 | 0 |
+| Time between two frames while it plays, half and 95 of 100 | 11, 27 ms | 11, 26 ms |
+
 ### Over time on Android
 
 The state is shared with iOS: `MountainBrowser.ShowOverTimeAsync`, `Player` (`MountainPlayer`: play, pause, moments, speed), and the rule
@@ -645,3 +773,137 @@ Three years and 4,500 words, a signed Release build (R8) on the `SS_Fold` emulat
 | A drag across the mountain, for comparison | 2.6 / 3.6 | 0.5 / 0.8 | 17.3 / 23.4 |
 
 A frame of the emulator is 16.7. No phone was measured.
+
+## Milestone 7: shared
+
+The start and the tab introductions. All of it is in `src/SentenceStudio.Shared/Services/Starting/`. The web and MAUI have their page (below);
+the native apps keep the old onboarding until their screens replace it. No schema change. **The server is deployed before an app that has it**,
+as for every resource with a source.
+
+### How a client uses the start
+
+1. Resolve one `StartPresenter` (registered on all hosts) and draw `State`: `Step`, the two languages, `Words` with its
+   groups, `Tapped`, `Problem`, `CanGoBack`. `Changed` says it moved. `StartText.Screen(state, text)` is every line and button,
+   `StartText.Welcome`, `Languages`, `Count` and `Spoken` the rest.
+2. Nobody signed in: `LoadAsync()`, also after a sign-out. Somebody signed in: `EnterAsync(owner, email, confirmed)` at every launch and after
+   every sign-in, before Study is shown. Native heads pass `NativeAuthPresenter.AccountConfirmed`; the web passes the owner of the cookie.
+3. Call what was tapped: `ChooseLearningAsync`, `ChooseExplainInAsync`, `StartAsync`, `ShowAccountAsync`, `ToggleAsync`, `FinishWordsAsync`,
+   `SkipWordsAsync`, `BackAsync`, `AnswerAsync`, `RetryAsync`, `ContinueWithoutWordsAsync`. One that does not belong to the step does nothing.
+4. At `Account` use the register and sign-in there are. Call `RegisteringAsync(email)` before registering and `NotRegisteredAsync()` when the
+   server refuses; the name to register with is
+   `StartDefaults.NameFor(null, email)`. "Check your email" leaves the step as it is.
+5. At `Done` show Study. Native heads call `NativeAuthPresenter.CompleteStartAsync()` first.
+6. The small mountain beside the words is a `StartMountain`, one for each visit of the screen: `Show(list, tapped, width, height)` gives each dot's
+   place and source, and whether it falls in when it first appears. A word takes the next place, and no other dot moves. `StartPicture.For`
+   is the mountain of the first screen.
+   While `state.FollowsChoice` the app's texts are in `StartDefaults.InterfaceCulture(state.ExplainIn, deviceLanguage)`: set it in `Changed`, which
+   comes before the titles are saved.
+
+| Step | What ends it | Closed here, it opens |
+| --- | --- | --- |
+| Open | the two languages | here, with what was chosen |
+| Words | "That's enough" or "Skip this". Not there without a list for the language | here, with the words tapped |
+| Account | a sign-in | here |
+| Checking | a confirmed sync, or the server's answer on the web. Offline: a problem with Retry | here |
+| Question | yes or no | here |
+| Saving | the commit. Failed: a problem with Retry, and the draft is kept | at Checking, and it is not saved twice |
+
+### What is known of an account
+
+Only a **new** account nobody has set up is filled by the start, and in doubt an account is not new (`StartAccount.IsUntouched`, read after
+a confirmed sync). It is new when it was made on or after the day of the release (`StartDefaults.NewAccountsFrom`, **set it then**) and holds no trace
+of a learner (`StartTraces`, one question for a device's database and the server's): no word, also none deleted; no resource but smart lists; no skill,
+answer, plan, session, diary, conversation, photo or import; no level; and a profile as registering made it. Registering gives every profile
+English and Korean, so languages alone say nothing. A new account goes to the onboarding on every client, also when its address was confirmed days
+later; before, it went straight to Study.
+
+| Account | What happens |
+| --- | --- |
+| New | The steps nobody has answered yet; then the words, the skill and the profile with the defaults |
+| Any other, and words were tapped before signing in | "Add these 12 words to your mountain?", once. Nothing else of it changes |
+| Any other with words, or whose start was finished | Study |
+| Any other without a word | The word screen, when there is a list for its languages. It gets only what is tapped there, and nothing by itself |
+| Not the address the draft was first used with | The question first, whatever it holds |
+| Without one of its two languages | The first screen asks for the one it lacks (`AsksLearning`, `AsksExplainIn`) and saves nothing else of it |
+| Not confirmed (offline) | Study unless it looks new or lacks a language, and the draft waits. Otherwise Checking |
+
+The router and the start agree on who belongs there, so nobody is sent from Study back to it (`No_account_is_sent_from_Study_back_to_the_start`
+goes through every kind of account). Once a sync shows that an account was set up elsewhere, its onboarding here is over, and the old steps save
+nothing over it. What this device has begun goes on until it is finished, also after the app was closed or an answer was lost.
+
+### The draft
+
+`StartDraft`: version, ID, two languages, tapped terms, which screens were answered, whether the words were agreed to, and a hash that tells
+another account without naming anyone. It belongs to an account from the moment that account is known.
+On a device it is in the preferences. On the web it is in the browser (`BrowserStartDraftStore`), where it outlives the page load
+of a sign-in; read it from `OnAfterRenderAsync`, since there is no browser while prerendering. It is removed after the commit.
+
+### What is saved
+
+`IStartStore.SaveAsync` is one transaction: `DeviceStartStore` with its queued changes, `StartRepository` on the server.
+
+- One resource for each place, type Vocabulary List, with its `SourceKind` and a title in the app's language then; the skill "Everyday Korean"
+  when there is none in the language; `start.finished`.
+- A new account also gets its profile: the name (the account's, else what stands before the @), the two languages, the app's language, 15 minutes, A1.
+  Any other keeps its own, and gets no skill.
+- IDs come from owner, draft and item (`SyncIds.StartResource`, `StartWord`, `StartSkill`), so saving twice, on a device, on the web or both, makes
+  the same rows, and another owner gets others.
+- A word the learner has (same term as the duplicate check compares it, same language) is linked. A deleted one comes back with its
+  history, unless it was deleted after the start was saved. A device cannot know of a deleted word, so the server does it when the resource arrives (`docs/sync-contract.md`).
+- **Nothing tapped by a new account:** the reviewed Korean pack, without AI, when things are explained in English. Otherwise the AI writes the words, as today; the
+  account is set up before it is asked, and when it fails the learner can retry or go on.
+
+### The language to explain in
+
+It is the profile's native language. The app's language is the same when the app has it (English, Korean), and English otherwise. The old onboarding
+always stores English. Until the account exists, the screens follow the choice, else the device.
+
+### The words to tap
+
+`StartWords` has 41 Korean words with English meanings. **Nobody has reviewed them** (`Reviewed: false`), so a shipped build skips the screen. Debug
+shows it. A Release build with an app ID of its own shows it with `-p:ShowUnreviewedStartWords=true`; the build refuses that for the app IDs people
+have and for the web app (`Directory.Build.targets`). Once reviewed, set `Reviewed` to true and nothing else.
+
+### The first plan
+
+Made on the device from the rows just saved: no AI, no sync. With 12 new words and 15 minutes it is
+
+1. Vocabulary Quiz, 5 minutes, with all 12 words;
+2. one longer step of 10 minutes: Cloze, Translation or Writing, which changes with the day.
+
+There is no reading or listening, because word lists have no text and no sound. The quiz takes at most 15 new words and never less than 5 minutes,
+so one word gives the same plan, and so do the 20 starter words. The pictures have three steps of 5 minutes.
+
+### Tab introductions
+
+`TabIntroductions.OpenAsync(profiles, owner)` gives the tabs whose card is still to be shown: read it after a sign-in and after a sync.
+`Card(tab, text, mountain)` is the card, `GotItAsync` ends it. Kept in `LearnerSetting` for all languages (`intro.study`, `intro.library`, `intro.settings`,
+`intro.sam`), so another device does not repeat it. An older server keeps a name it does not know, and an older app ignores it.
+
+- Only for accounts made since `StartDefaults.NewAccountsFrom`.
+- Settings' card is shown while both guesses stand. The Library's counts the words, and says "tapped" only when some were.
+
+### Not as in the plan
+
+- The phone's extra screen "Where have you met Korean?" is not a step: the words are grouped by place anyway.
+- Emailed codes, Apple and Google belong to milestone 8.
+
+## Milestone 7: the web and MAUI
+
+`src/SentenceStudio.UI/Pages/StartPage.razor`, at `/start` and at `/onboarding`, where the router sends a new account. It replaces the old web
+onboarding. Name, minutes and level are not asked any more; Profile and Settings have them.
+
+- **Open to everybody.** Somebody who is not signed in gets `/start` from the front door (`/`) and the sign-in from any other address
+  (`PostLoginRouteApplication.ForSignedOut`). The page has no navigation and no Sam around it.
+- **Account.** `LoginPage` and `RegisterPage` themselves, with `Embedded` and the start as their return address, so there is one sign-in and one
+  registration. The start's asks for no name. "Create one" on `/auth/login` leads to the start; `/auth/register` stays.
+- **The page load of a sign-in** comes back to `/start`, which reads the draft from the browser and goes on. While prerendering it shows its first
+  half without the questions.
+- **After it** the learner's language is set (a cookie on the web) and What's New is not shown to somebody new.
+- **The database away:** the start gives up after 20 seconds and offers Retry, where the server's own retries go on for minutes.
+- **A phone** has the small mountain above "That's enough", in sight while the words scroll.
+- With Reduce Motion no dot falls.
+
+The introductions are `<TabIntro Tab="..." />`, a card in the page's flow: on Study under Self study, on Settings at the top, in Sam's panel above the
+conversation, in the Library above the three views of "Your mountain". On Study the card comes first: today's mountain takes only the room the
+column has left (`study-mountain.js` measures it with the card in it), so it appears once the card is gone, unless both fit.

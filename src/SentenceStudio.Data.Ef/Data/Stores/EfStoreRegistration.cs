@@ -28,6 +28,7 @@ public static class EfStoreRegistration
         services.TryAdd(ServiceDescriptor.Describe(typeof(IMountainWordStore), typeof(MountainWordRepository), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(ITodaysMountainStore), typeof(MountainWordRepository), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IMountainHistoryStore), typeof(MountainWordRepository), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(SentenceStudio.Services.Starting.IStartStore), typeof(StartRepository), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(IStreamHistoryStore),
             sp => sp.GetRequiredService<StreamHistoryRepository>(), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(ILearningResourceAppStore),

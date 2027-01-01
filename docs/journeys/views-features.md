@@ -177,6 +177,9 @@ Other WebApp account pages: `/Account/Login`, `/Account/Register`, `/Account/For
 
 ## 3. Onboarding / first run (`/onboarding`)
 
+Since Moeum's milestone 7 the web and MAUI have the start instead (`docs/moeum.md`, "Milestone 7: the web and MAUI"). This is the journey
+the native apps were ported from, and its page is gone.
+
 File: `UI/Pages/Onboarding.razor` (422 lines), `[Authorize]`. Layout nav hidden on this route.
 Entry: post-login router when profile lacks languages; after registration; dashboard "starter" when target language empty (`Index.razor:800-810`).
 Journey (step indicator of 6 dots; Back/Next on steps 1-4):

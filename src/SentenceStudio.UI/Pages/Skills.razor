@@ -6,7 +6,7 @@
 @* The Skills list as on iOS (SkillsComponents.cs): a search over titles and descriptions, Show
    for the learner's skills or the archive, and on each skill Archive (Restore in the archive)
    and Delete, which asks first. Nothing is deleted by Archive. *@
-<PageHeader Title='@Localize["Skills_Title"]'>
+<PageHeader Title='@Localize["Skills_Title"]' ShowBack="true" OnBack="GoBack">
     <PrimaryActions>
         <button class="btn btn-ss-primary" @onclick="AddProfile">
             <i class="bi bi-plus-lg me-1"></i> @Localize["Common_Add"]
@@ -361,6 +361,8 @@ else
                 loadFailed = true;
         }
     }
+
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Library);
 
     private void AddProfile() => NavManager.NavigateTo("/skills/add");
 

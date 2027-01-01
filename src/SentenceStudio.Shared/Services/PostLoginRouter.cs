@@ -47,12 +47,18 @@ public class PostLoginRouter : IPostLoginRouter
     private readonly ISyncService _syncService;
     private readonly SentenceStudio.Data.Stores.IUserProfileAppStore _profileRepo;
     private readonly ILogger<PostLoginRouter> _logger;
+    private readonly Starting.IStartStore? _start;
+    private readonly Starting.IStartConfirmation? _confirmation;
 
     public PostLoginRouter(
         ISyncService syncService,
         SentenceStudio.Data.Stores.IUserProfileAppStore profileRepo,
-        ILogger<PostLoginRouter> logger)
+        ILogger<PostLoginRouter> logger,
+        Starting.IStartStore? start = null,
+        Starting.IStartConfirmation? confirmation = null)
     {
+        _start = start;
+        _confirmation = confirmation;
         _syncService = syncService;
         _profileRepo = profileRepo;
         _logger = logger;
@@ -86,15 +92,42 @@ public class PostLoginRouter : IPostLoginRouter
             _logger.LogWarning(ex, "PostLoginRouter: failed to load local profile — falling back to onboarding");
         }
 
-        return RouteFor(profile, _logger);
+        var route = RouteFor(profile, _logger);
+        return route.Path == "/" && await IsUntouchedAsync(profile!)
+            ? new PostLoginRoute(Path: "/onboarding", DeferUntilSyncCompletes: false, ShouldMarkOnboarded: false)
+            : route;
+    }
+
+    /// <summary>
+    /// Registering gives every profile English and Korean, so an account confirmed later looks set up. It is not
+    /// while it has no level, no word and no finished start, read after a confirmed sync.
+    /// </summary>
+    private async Task<bool> IsUntouchedAsync(UserProfile profile)
+    {
+        if (_start is null || _confirmation is null || !string.IsNullOrWhiteSpace(profile.TargetCEFRLevel))
+            return false;
+        try
+        {
+            if (await _start.LookAsync(profile.Id, []) is not { IsUntouched: true }
+                || !await _confirmation.ConfirmAsync(profile.Id)
+                || await _start.LookAsync(profile.Id, []) is not { IsUntouched: true })
+                return false;
+            _logger.LogInformation("PostLoginRouter: nobody has set this account up — routing to onboarding");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "PostLoginRouter: the account could not be read — keeping the dashboard");
+            return false;
+        }
     }
 
     /// <summary>The route rule itself, shared with the native device data layer's router.</summary>
     public static PostLoginRoute RouteFor(UserProfile? profile, ILogger logger)
     {
         var hasPopulatedProfile = profile is not null
-            && !string.IsNullOrEmpty(profile.TargetLanguage)
-            && !string.IsNullOrEmpty(profile.NativeLanguage);
+            && !string.IsNullOrWhiteSpace(profile.TargetLanguage)
+            && !string.IsNullOrWhiteSpace(profile.NativeLanguage);
 
         if (hasPopulatedProfile)
         {
