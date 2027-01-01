@@ -218,6 +218,11 @@ internal sealed partial class AppController
         {
             return;
         }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Study could not be loaded after the first resource or word.");
+            Dashboard = dashboard.ReportFailure(NativeText.UnexpectedError);
+        }
         Publish();
     }
 

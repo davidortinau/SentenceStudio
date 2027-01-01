@@ -421,6 +421,22 @@ internal sealed partial class AppController
         }
     }
 
+    private async Task ApplyAccountLanguageAsync(string owner)
+    {
+        if (_services is null)
+            return;
+        try
+        {
+            var profiles = _services.Provider.GetRequiredService<SentenceStudio.Data.Stores.IUserProfileStore>();
+            if (await profiles.GetByIdAsync(owner, _lifetime.Token) is { } profile)
+                ApplyDisplayCulture(owner, profile, await profiles.GetLanguageSettingsAsync(owner, _lifetime.Token));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
+        {
+            _logger?.LogWarning(ex, "The language of the signed-in account could not be read.");
+        }
+    }
+
     /// <summary>
     /// Source Profile.razor Save (Localize.SetCulture) and IdentityAuthService
     /// ApplyLocaleFromActiveProfileAsync at sign-in and restore: the owner's display

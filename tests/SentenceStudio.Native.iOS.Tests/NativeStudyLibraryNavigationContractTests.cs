@@ -130,7 +130,8 @@ public sealed class NativeStudyLibraryNavigationContractTests
     public void TodaysMountain_GoesOn_AfterAnInterruptionThatWasNoTripAway()
     {
         var phase = SourceSlice.From(Source("App/AppController.Shell.cs"), "internal void OnScenePhaseChanged(");
-        SourceSlice.Between(phase, "FollowStudyMountain(again: true);", "if (!_awayFromForeground)\n            return;");
+        // The same words raise nothing, so the component is told itself.
+        SourceSlice.Between(phase, "StudyMountainChanged?.Invoke();", "if (!_awayFromForeground)\n            return;");
     }
 
     [Fact]

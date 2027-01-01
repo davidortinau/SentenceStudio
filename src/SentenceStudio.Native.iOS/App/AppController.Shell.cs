@@ -124,6 +124,8 @@ internal sealed partial class AppController
         _connections?.Renew();
         // Also after an alert or the app switcher: it stood still meanwhile, or the learner's day is another one.
         FollowStudyMountain(again: true);
+        // With the same words nothing is raised for them, and what came in half goes on from here.
+        StudyMountainChanged?.Invoke();
         if (!_awayFromForeground)
             return;
         _awayFromForeground = false;

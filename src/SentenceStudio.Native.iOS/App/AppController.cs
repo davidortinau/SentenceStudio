@@ -78,7 +78,15 @@ internal sealed partial class AppController : IDisposable
             StartNotices(_services.Provider);
             _auth = _services.Provider.GetRequiredService<NativeAuthPresenter>();
             _auth.StateChanged += OnAuthChanged;
-            Auth = await _auth.RestoreAsync(_lifetime.Token);
+            try
+            {
+                Auth = await _auth.RestoreAsync(_lifetime.Token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !_disposed)
+            {
+                // The start is there all the same, with the reason on its sign-in.
+                ReportFailure(ex);
+            }
             StartupClock.Mark(_logger, $"session restored ({Auth.Destination})");
             await FollowStartAsync();
         }
@@ -293,6 +301,7 @@ internal sealed partial class AppController : IDisposable
             await action();
             // Every sign-in, restore, retry and sign-out ends here.
             await FollowStartAsync();
+            ShowSignInError();
             await LoadDashboardIfNeededAsync();
             if (HasAuthenticatedShell && _profileSummary?.Owner != Auth.UserId)
                 await RefreshProfileSummaryAsync();
@@ -341,8 +350,7 @@ internal sealed partial class AppController : IDisposable
             return;
         }
         Auth = Auth with { Phase = NativePhase.Error, ErrorKey = NativeText.UnexpectedError };
-        if (Auth.UserId is null)
-            ShowSignInError();
+        ShowSignInError();
         Publish();
     }
 

@@ -15,7 +15,7 @@ public sealed class NativeStartContractTests
         var done = SourceSlice.Between(follow, "if (await _auth.CompleteStartAsync(_lifetime.Token))", "_startDoneFor = owner;");
         // They open in this learner's language, whoever was signed in before.
         Assert.Contains("await RefreshProfileSummaryAsync();", done);
-        SourceSlice.Between(Source("App/AppController.cs"), "await FollowStartAsync();\n            await LoadDashboardIfNeededAsync();", "private void ReportFailure(");
+        SourceSlice.Between(Source("App/AppController.cs"), "await FollowStartAsync();\n            ShowSignInError();\n            await LoadDashboardIfNeededAsync();", "private void ReportFailure(");
     }
 
     [Fact]
@@ -89,15 +89,22 @@ public sealed class NativeStartContractTests
     public void WithoutAConnection_TheFormAndTheWaitStay_AndTryAgainAsksTheServer()
     {
         var start = Source("App/AppController.Start.cs");
-        var shown = SourceSlice.Between(start, "internal StartState StartShown", "internal bool OffersSignInOffline");
-        // Before what the session's state says: signing in and trying again pass through other states.
-        SourceSlice.Between(shown, "return _showsForm ?", ": IsRestoreWaiting || _isRestoring ?");
         Assert.Contains("NativeServerReachability>()?.Forget();", SourceSlice.Between(start, "internal void RetryStart()", "private void ForgetStartOfOwner()"));
         // A session that cannot be confirmed stays on "Try again" and is not asked about without end.
         Assert.Contains("_couldNotOpen = Auth.UserId == owner;", start);
         Assert.Contains("if (!IsBusy && !_couldNotOpen &&", start);
-        Assert.Contains("ShowSignInError();", SourceSlice.From(Source("App/AppController.cs"), "private void ReportFailure("));
+        var controller = Source("App/AppController.cs");
+        Assert.Contains("ShowSignInError();", SourceSlice.From(controller, "private void ReportFailure("));
+        // At the end of every action, and with a start to go back to when the launch itself failed.
+        Assert.Contains("await FollowStartAsync();\n            ShowSignInError();", controller);
+        SourceSlice.Between(SourceSlice.From(controller, "Auth = await _auth.RestoreAsync(_lifetime.Token);\n            }"), "ReportFailure(ex);", "await FollowStartAsync();");
+        Assert.Contains("ClearSignInError();", SourceSlice.Between(start, "internal void BackInStart()", "internal void RetryStart()"));
+        SourceSlice.Between(start, "await ApplyAccountLanguageAsync(owner);", "await _start.EnterAsync(owner,");
         Assert.Contains("controller.OpenRegister, controller.OffersRegister)", Source("Views/Account/AccountForms.cs"));
+        // Connections from before airplane mode are not waited on.
+        var shell = Source("App/AppController.Shell.cs");
+        SourceSlice.Between(SourceSlice.From(shell, "internal void OnScenePhaseChanged("), "_connections?.Renew();", "if (!_awayFromForeground)\n            return;");
+        Assert.Contains("ConnectivityChanged += OnConnectivityChanged;", shell);
     }
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(

@@ -26,7 +26,7 @@ internal sealed partial class AppController
         && PasswordPolicy.IsSatisfied(RegisterPassword) && RegisterPassword == RegisterConfirm;
 
     /// <summary>What went wrong on the form that is open, also outside the request it makes.</summary>
-    internal string? AccountFormErrorKey => AccountErrorKey ?? (Auth is { Phase: NativePhase.Error, UserId: null } ? Auth.ErrorKey : null);
+    internal string? AccountFormErrorKey => AccountErrorKey ?? (StartRules.HasSignInError(Auth) ? Auth.ErrorKey : null);
 
     /// <summary>A new account is refused while a session is still held, so it is not offered then.</summary>
     internal bool OffersRegister => !IsBusy && _services?.Provider.GetService<IAuthService>()?.IsSignedIn != true;
@@ -49,8 +49,9 @@ internal sealed partial class AppController
     // A form that is opened again says nothing of the last try. What blocks every sign-in stays.
     private void ClearSignInError()
     {
-        if (Auth is { Phase: NativePhase.Error, UserId: null })
-            Auth = Auth with { Phase = NativePhase.Ready, ErrorKey = null };
+        if (_auth is not null && StartRules.HasSignInError(Auth))
+            Auth = _isSessionHeld ? Auth with { Phase = NativePhase.PendingSync, ErrorKey = NativeText.ConnectionError }
+                : Auth with { Phase = NativePhase.Ready, ErrorKey = null };
     }
 
     private void ClearAccountEntry(AccountEntryPage entry)
