@@ -310,6 +310,21 @@ public sealed class MountainStage
             Circles(now.Changed.Where(at => at < met), Layout.Radius + line / 2), line);
     }
 
+    /// <summary>The same picture in two parts for a client that moves it: what stands still in the week, and what changes in it.</summary>
+    public MountainWeekParts PartsAt(int week, bool dark)
+    {
+        week = Math.Clamp(week, 0, _timeline.Last);
+        var whole = At(week, dark);
+        var met = Math.Min(_timeline.Weeks[week].Met, _places.Length);
+        // The words met this week are the ones the mountain grew by; one that became known stood there already.
+        var before = week == 0 ? 0 : _timeline.Weeks[week - 1].Met;
+        var changed = _timeline.Weeks[week].Changed.Where(at => at < met).ToHashSet();
+        MountainDrawing Of(Func<int, bool> which) => new(MountainDrawing.LayersOf(_mountain, Enumerable.Range(0, met).Where(which).Select(at => (at, _places[at])),
+            Layout.Radius, dark, faded: Layout.Spacing < MountainDrawing.SmallestRingSpacing, null, at => _timeline.IsKnown(at, week)));
+        return new(whole with { Words = Of(at => !changed.Contains(at)), Changed = [] }, Of(at => changed.Contains(at) && at < before),
+            Of(at => changed.Contains(at) && at >= before), whole.Changed, whole.ChangedLine);
+    }
+
     private float[] Circles(IEnumerable<int> words, double radius) =>
         [.. words.SelectMany(at => new[] { (float)_places[at].X, (float)_places[at].Y, (float)radius })];
 }
@@ -329,6 +344,32 @@ public sealed record MountainFrame(MountainDrawing Words, float[] ToCome, float[
         Words.CanvasLayers(color, toCome),
         Changed.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{Changed.Length / 3}|{changed}||1|{ChangedLine:0.###}"),
     }.Where(lines => lines.Length > 0));
+}
+
+/// <summary>One week in two parts (<see cref="MountainStage.PartsAt"/>).</summary>
+/// <param name="Still">The places to come and the words that did not change, without the rings.</param>
+/// <param name="Turned">The words that became known this week, or no longer are.</param>
+/// <param name="New">The words met this week, which grow in.</param>
+/// <param name="Changed">The ring around each of both.</param>
+public sealed record MountainWeekParts(MountainFrame Still, MountainDrawing Turned, MountainDrawing New, float[] Changed, double ChangedLine)
+{
+    /// <summary>What changes, as the Canvas of the iOS package reads it.</summary>
+    /// <param name="grown">How far the week has come, 1 is whole: the size of the new words and the strength of the rings.</param>
+    public (byte[] Circles, string Layers) Moving(double grown, Func<string?, string> color, string ring)
+    {
+        var size = (float)grown;
+        var grows = new MountainDrawing([.. New.Layers.Select(layer => layer with
+        {
+            Line = layer.Line * grown,
+            Circles = [.. layer.Circles.Select((value, at) => at % 3 == 2 ? value * size : value)],
+        })]);
+        var circles = Turned.Layers.Concat(grows.Layers).SelectMany(layer => layer.Circles).Concat(Changed).ToArray();
+        return (MemoryMarshal.AsBytes<float>(circles).ToArray(), string.Join('\n', new[]
+        {
+            Turned.CanvasLayers(color, ring), grows.CanvasLayers(color, ring),
+            Changed.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{Changed.Length / 3}|{ring}||{grown:0.###}|{ChangedLine:0.###}"),
+        }.Where(lines => lines.Length > 0)));
+    }
 }
 
 /// <summary>

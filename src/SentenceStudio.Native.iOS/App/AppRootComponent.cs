@@ -31,6 +31,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private readonly VocabularyWordComponent _wordQuickAdd;
     private readonly VocabularyDuplicatesComponent _duplicates;
     private readonly MountainComponent _mountain;
+    private readonly StudyMountainComponent _studyMountain;
     private readonly MinimalPairsListComponent _pairsList;
     private readonly MinimalPairsCreateComponent _pairCreate;
     private readonly MinimalPairsSessionComponent _pairSession;
@@ -82,6 +83,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         _wordEdit = new VocabularyWordComponent(controller, creating: false);
         _wordQuickAdd = new VocabularyWordComponent(controller, creating: true, quickAdd: true);
         _mountain = new MountainComponent(controller);
+        _studyMountain = new StudyMountainComponent(controller);
         _duplicates = new VocabularyDuplicatesComponent(controller);
         _pairsList = new MinimalPairsListComponent(controller);
         _pairCreate = new MinimalPairsCreateComponent(controller);
@@ -99,6 +101,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         _recentLookups = new RecentLookupsComponent(controller);
         controller.Changed += OnChanged;
         controller.MountainChanged += OnMountainChanged;
+        controller.StudyMountainChanged += _studyMountain.Update;
+        controller.LeftForeground += _mountain.StandStill;
     }
 
     // Source ApplicationScene: the theme's tint, text, page colours and mode around the whole app.
@@ -370,7 +374,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         {
             Children = [VideoSheet(ChooseOwnSheet(_controller.Style.MessageToast("native.dashboard.toast",
                 _controller.DashboardPlanToast, _controller.CloseDashboardPlanToast,
-                StudyToolbar(DashboardSections.Page(_controller, title)))))],
+                StudyToolbar(DashboardSections.Page(_controller, title, _studyMountain)))))],
             Path = page is null ? [] : child is null ? [page] : [page, child],
             // A refused pop (a save failure keeps the quiz open) keeps the page in the path,
             // and the next render shows it again.
@@ -1543,6 +1547,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         else
             AccountComponent.Render("account");
         Render("application");
+        if (_controller.HasAuthenticatedShell && !_controller.Dashboard.IsNewUser)
+            _studyMountain.Update();
     }
 
     // A pick or a drag draws the mountain's page alone; only other words, for the card in the list, draw the rest.
@@ -1561,5 +1567,9 @@ internal sealed class AppRootComponent : Component, IDisposable
     {
         _controller.Changed -= OnChanged;
         _controller.MountainChanged -= OnMountainChanged;
+        _controller.StudyMountainChanged -= _studyMountain.Update;
+        _controller.LeftForeground -= _mountain.StandStill;
+        _studyMountain.Dispose();
+        _mountain.Dispose();
     }
 }

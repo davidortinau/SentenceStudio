@@ -884,6 +884,7 @@ internal sealed partial class AppController
         ReleaseActivity();
         ReleaseActivityLog();
         CloseQuiz();
+        ReleaseStudyMountain();
         _dashboardOwner = null;
         DashboardStarterErrorKey = null;
         Dashboard = new(NativePhase.Loading);

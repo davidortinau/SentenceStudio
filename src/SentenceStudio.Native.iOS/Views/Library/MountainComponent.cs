@@ -8,16 +8,18 @@ using SentenceStudio.Services.Progress;
 namespace SentenceStudio.Native.iOS.Views.Library;
 
 /// <summary>
-/// The Library's "Your mountain": a dot for each word met, by source or by practice. What can be done stands under
+/// The Library's "Your mountain": a dot for each word met, by source, by practice or over time. What can be done stands under
 /// it, and nothing there moves it: its height comes from the window alone.
 /// </summary>
-internal sealed class MountainComponent : Component
+internal sealed class MountainComponent : Component, IDisposable
 {
     private const string Prefix = "native.mountain";
     private const double HoldSeconds = 0.18;
+    private const string OverTime = "OverTime";
 
     private readonly AppController _controller;
     private readonly MountainPicture _picture;
+    private readonly MountainOverTime _time;
     private readonly MountainText _say = new(AppController.Text);
     private double _width, _height;
     private bool? _held;
@@ -27,12 +29,19 @@ internal sealed class MountainComponent : Component
     {
         _controller = controller;
         _picture = new(controller);
+        _time = new(controller);
     }
+
+    /// <summary>The app left the screen.</summary>
+    internal void StandStill() => _time.StandStill();
+
+    public void Dispose() => _time.Dispose();
 
     internal void Update()
     {
         Render("mountain");
         _picture.Render("mountain-picture");
+        _time.Update();
     }
 
     // A finger that moves at once scrolls the page. One that rests on the mountain for a moment picks, the lens follows
@@ -40,7 +49,8 @@ internal sealed class MountainComponent : Component
     private void Hold(CoreGraphics.CGPoint at)
     {
         var first = _held is null;
-        if (_held == false)
+        // Over time has no word to pick.
+        if (_held == false || _time.Player is not null)
             return;
         _held = _picture.Follow(at, first);
         if (first && _held == true)
@@ -87,6 +97,7 @@ internal sealed class MountainComponent : Component
                     return;
                 (_width, _height) = (size.Width, size.Height);
                 Render("mountain-size");
+                _time.Update();
             })],
         };
     }
@@ -113,28 +124,45 @@ internal sealed class MountainComponent : Component
         {
             Title = _say.Title,
             Style = "segmented",
-            Selection = browser.View.ToString(),
+            Selection = browser.IsOverTime ? OverTime : browser.View.ToString(),
             Options =
             [
                 new PickerOption { Value = nameof(MountainView.BySource), Title = _say.BySource },
                 new PickerOption { Value = nameof(MountainView.ByPractice), Title = _say.ByPractice },
+                new PickerOption { Value = OverTime, Title = _say.OverTime },
             ],
-            Changed = value => _controller.UseMountain(open => open.Show(Enum.Parse<MountainView>(value))),
+            Changed = value =>
+            {
+                if (value == OverTime)
+                    _controller.ShowMountainOverTime();
+                else
+                    _controller.UseMountain(open => open.Show(Enum.Parse<MountainView>(value)));
+            },
         };
         // Large text has no room in the corner beside the peak: the numbers go over the mountain.
         var beside = style.TextScale <= 1.2;
-        var numbers = Numbers(style, mountain);
+        // The view before stays until the words' past is read, in the same place and as large.
+        var isPlayed = _time.Player is not null;
+        var controls = isPlayed ? _time.Controls(style, Math.Max(0, _width - 2 * LayoutMetrics.CardInset),
+            _height - LayoutMetrics.CardInset - 32 - 2 * LayoutMetrics.PageGap - RoomHeight(style, beside)) : null;
+        var numbers = isPlayed ? _time.NumbersOver(hasMonth: beside) : Numbers(style, _say, Prefix, mountain.Met, mountain.Known);
         if (!beside)
             yield return numbers;
-        var picture = new ComponentHost(Prefix + ".picture.host", _picture);
+        var picture = isPlayed ? _time.Picture : new ComponentHost(Prefix + ".picture.host", _picture);
         yield return new CustomLayout(Prefix + ".room")
         {
             Layout = AppOverlayLayout.Instance,
             Children = beside ? [numbers.AllowsHitTesting(false), picture] : [picture],
-        }.Frame(maxWidth: double.PositiveInfinity).Frame(height: RoomHeight(style, beside));
+        }.Frame(maxWidth: double.PositiveInfinity).Frame(height: RoomHeight(style, beside)).OnGeometryChange(size => _time.SetRoom(size.Width, size.Height));
         if (browser.NoticeKey is { } notice && !browser.IsSorting)
             yield return style.Alert(Prefix + ".notice", AppController.Text(notice), NativeMessageKind.Warning, compact: true);
-        if (browser.PickedWord is { } word)
+        if (controls is not null)
+            yield return controls;
+        else if (browser is { IsOverTime: true, OverTimeFailed: true })
+            yield return TimeFailed(style);
+        else if (browser is { IsOverTime: true, IsOverTimeLater: true })
+            yield return style.Text(Prefix + ".time.later", _say.OverTimeLater(browser.OverTimeFrom, DateOnly.FromDateTime(DateTime.Now)), TextRole.Body1);
+        else if (browser.PickedWord is { } word)
             yield return Card(style, browser, word);
         else if (browser.View == MountainView.BySource)
             yield return Sources(style, browser, mountain);
@@ -157,18 +185,20 @@ internal sealed class MountainComponent : Component
         return Math.Max(220, Math.Min(full, _height - rest));
     }
 
-    private Element Numbers(AppStyle style, Mountain mountain)
+    /// <param name="month">The week's month, over time.</param>
+    internal static Element Numbers(AppStyle style, MountainText say, string prefix, int met, int known, string? month = null)
     {
-        var (number, label) = _say.Met(mountain.Met);
-        return new VStack(Prefix + ".numbers")
+        var (number, label) = say.Met(met);
+        return new VStack(prefix + ".numbers")
         {
             Alignment = HorizontalAlignment.Leading,
             Children =
             [
-                new Text(Prefix + ".number") { Value = number }
+                new Text(prefix + ".number") { Value = number }
                     .Font(style.SizedFont(40 * Math.Min(1.5, style.TextScale), 800, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
-                style.Text(Prefix + ".number.label", label, TextRole.Body1Bold),
-                style.Text(Prefix + ".number.known", _say.Known(mountain.Known), TextRole.Body1, AppTextTone.Secondary),
+                style.Text(prefix + ".number.label", label, TextRole.Body1Bold),
+                style.Text(prefix + ".number.known", say.Known(known), TextRole.Body1, AppTextTone.Secondary),
+                .. month is null ? Array.Empty<Element>() : [style.Text(prefix + ".month", month, TextRole.Body1Bold, color: AppColors.PrimaryText)],
             ],
         }
         // The mountain itself says both numbers.
@@ -195,7 +225,7 @@ internal sealed class MountainComponent : Component
                     RowSpacing = LayoutMetrics.ItemGap,
                     Children = [.. mountain.Sources.Select(source => SourceButton(style, source, ReferenceEquals(source, lit)))],
                 },
-                lit is null ? Legend(style) : Lit(style, lit),
+                lit is not null ? Lit(style, lit) : browser.Choice == MountainChoice.Words ? LitToday(style, mountain, browser.Light) : Legend(style),
             ],
         };
     }
@@ -269,6 +299,22 @@ internal sealed class MountainComponent : Component
             [
                 SeeList(style),
                 .. source.Source is null ? [style.Button(Prefix + ".sort", _say.Sort, OpenSorting, AppButtonRole.Primary)] : Array.Empty<Element>(),
+            ]),
+        ],
+    };
+
+    /// <summary>Today's words, lit from Study's small mountain.</summary>
+    private Surface LitToday(AppStyle style, Mountain mountain, MountainLight light) => new(Prefix + ".lit")
+    {
+        Spacing = LayoutMetrics.ItemGap,
+        FlexibleWidth = true,
+        Children =
+        [
+            style.Text(Prefix + ".lit.counts", _say.TodayLit(mountain, light), TextRole.Body1),
+            AppFlowLayout.Make(Prefix + ".lit.actions", LayoutMetrics.ItemGap, LayoutMetrics.ItemGap,
+            [
+                style.Button(Prefix + ".show-all", _say.ShowAll, () => _controller.UseMountain(browser => browser.ShowAll()), AppButtonRole.Outline),
+                SeeList(style),
             ]),
         ],
     };
@@ -371,6 +417,17 @@ internal sealed class MountainComponent : Component
         [
             style.Alert(Prefix + ".failed.text", AppController.Text("NativeVocabulary_LoadFailed"), NativeMessageKind.Error),
             style.Button(Prefix + ".retry", AppController.Text("Common_Retry"), _controller.RetryMountain, AppButtonRole.Secondary),
+        ],
+    };
+
+    private Element TimeFailed(AppStyle style) => new Surface(Prefix + ".time.failed")
+    {
+        Spacing = LayoutMetrics.ItemGap,
+        FlexibleWidth = true,
+        Children =
+        [
+            style.Alert(Prefix + ".time.failed.text", _say.OverTimeFailed, NativeMessageKind.Error),
+            style.Button(Prefix + ".time.retry", AppController.Text("Common_Retry"), _controller.ShowMountainOverTime, AppButtonRole.Secondary),
         ],
     };
 

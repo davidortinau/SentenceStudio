@@ -103,6 +103,7 @@ internal sealed partial class AppController
                 // A suspended app sends nothing: the waiting warnings and errors go now.
                 NativeTelemetry.FlushOnLeavingForeground();
                 (_activity as IActivitySuspends)?.Suspend();
+                LeftForeground?.Invoke();
             }
             _awayFromForeground = true;
             return;
@@ -110,6 +111,8 @@ internal sealed partial class AppController
         if (phase != SwiftUIScenePhase.Active || !_awayFromForeground)
             return;
         _awayFromForeground = false;
+        // The learner's day can be another one.
+        FollowStudyMountain(again: true);
         _logger?.LogInformation(
             "The app returned to the foreground after {AwaySeconds:F0} s on tab {Tab} (Study {StudyPhase}, action running: {Busy}).",
             Stopwatch.GetElapsedTime(_leftForegroundAt).TotalSeconds,

@@ -372,6 +372,7 @@ internal sealed partial class AppController : IDisposable
     {
         try
         {
+            FollowStudyMountain();
             Changed?.Invoke();
         }
         catch (Exception error)
@@ -395,6 +396,7 @@ internal sealed partial class AppController : IDisposable
         CloseLibrary();
         ReleaseActivity();
         ReleaseActivityLog();
+        ReleaseStudyMountain();
         CloseQuiz();
         ReleaseSam();
         StopNotices();

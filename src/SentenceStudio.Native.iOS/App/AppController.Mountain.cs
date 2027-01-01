@@ -1,4 +1,5 @@
 using CoreFoundation;
+using Microsoft.SwiftUI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Native.Features.WordMountain;
@@ -26,6 +27,9 @@ internal sealed partial class AppController
     private bool _wordFromMountain;
     private bool _quizFromMountain;
     private DateTimeOffset? _mountainSyncedAt;
+
+    /// <summary>The app left the screen: what moves stands still.</summary>
+    internal event Action? LeftForeground;
 
     /// <summary>Raised for what only the mountain's page draws (a pick during a drag), so that nothing else is drawn again.</summary>
     internal event Action? MountainChanged;
@@ -104,7 +108,20 @@ internal sealed partial class AppController
             return;
         _mountainSyncedAt = at;
         RefreshLibraryCounts();
+        FollowStudyMountain(again: true);
     });
+
+    /// <summary>The third view. The one before stays on screen until the words' past is read.</summary>
+    internal void ShowMountainOverTime()
+    {
+        if (LibraryOwner() is { } owner)
+            UseMountain(mountain => mountain.ShowOverTimeAsync(owner).Observe(ReportMountainFailure));
+    }
+
+    /// <summary>The mountain over time is what the learner looks at: nothing is over it or in its place.</summary>
+    internal bool IsOverTimeSeen(MountainPlayer player) => !_disposed && _scenePhase != SwiftUIScenePhase.Background && SelectedTab == LibraryTab
+        && Mountain is { IsOverTime: true, IsSorting: false } mountain && ReferenceEquals(mountain.Player, player)
+        && !IsSamPresented && !IsNoticesAlonePresented && !IsLibraryPageOpen && (IsRegularWidth || IsMountainOpen);
 
     private void ReleaseMountain()
     {
@@ -144,11 +161,12 @@ internal sealed partial class AppController
         });
     }
 
-    /// <summary>"See the list": Vocabulary with the words that are lit.</summary>
+    /// <summary>"See the list": Vocabulary with the words that are lit; for given words every one, as the list has no filter for them.</summary>
     internal void SeeMountainList()
     {
         if (_disposed || IsBusy || IsLibraryPageOpen || Mountain is not { } mountain || LibraryOwner() is not { } owner)
             return;
+        var filters = mountain.Choice != MountainChoice.Words;
         var (type, value) = mountain.Choice == MountainChoice.NotKnown ? ("status", SearchQueryParser.StatusNotKnown)
             : ("source", mountain.Source ?? WordSources.Unsorted);
         mountain.CloseSorting();
@@ -158,7 +176,7 @@ internal sealed partial class AppController
         {
             var open = vocabulary.OpenAsync(owner);
             // With the language the list opens in; set before its words are read, so it never shows others first.
-            if (await open)
+            if (await open && filters)
                 vocabulary.ChangeWideFilter(type, value);
         });
     }

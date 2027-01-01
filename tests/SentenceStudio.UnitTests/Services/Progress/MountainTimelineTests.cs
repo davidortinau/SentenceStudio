@@ -198,6 +198,32 @@ public sealed class MountainTimelineTests
     }
 
     [Fact]
+    public void AWeekInTwoParts_IsTheSamePicture_AndOnlyItsNewWordsGrow()
+    {
+        var timeline = From(21, null, Past("a", 0), Past("b", 0, known: true, mastered: 15), Past("c", 15, source: "class"), Past("d", 15))!;
+        var stage = timeline.In(100, 100, 20);
+        for (var week = 0; week <= timeline.Last; week++)
+        {
+            var (whole, parts) = (stage.At(week, dark: true), stage.PartsAt(week, dark: true));
+            parts.Still.Words.Layers.Concat(parts.Turned.Layers).Concat(parts.New.Layers).Sum(layer => layer.Count)
+                .Should().Be(whole.Words.Layers.Sum(layer => layer.Count));
+            parts.Still.ToCome.Should().Equal(whole.ToCome);
+            parts.Still.Changed.Should().BeEmpty();
+            parts.Changed.Should().Equal(whole.Changed);
+        }
+
+        var changing = stage.PartsAt(2, dark: true);
+        changing.Turned.Layers.Should().ContainSingle(layer => layer.IsKnown && layer.Count == 1);
+        changing.New.Layers.Sum(layer => layer.Count).Should().Be(2);
+        var (circles, layers) = changing.Moving(0.5, source => "#" + source, "#ink");
+        circles.Should().HaveCount((1 + 2 + 3) * 12);
+        layers.Split('\n')[^1].Should().StartWith("3|#ink||0.5|");
+        var radii = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(circles).ToArray().Where((_, at) => at % 3 == 2).ToArray();
+        radii[0].Should().Be(changing.Turned.Layers[0].Circles[2]);
+        radii[1].Should().BeApproximately(changing.New.Layers[0].Circles[2] / 2, 0.001f);
+    }
+
+    [Fact]
     public void AFrame_IsPackedAsTheCanvasReadsIt()
     {
         var frame = From(8, null, Past("a", 0), Past("b", 8, source: "class"), Past("c", 8)).In(100, 100, 20).At(0, dark: false);

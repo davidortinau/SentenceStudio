@@ -19,25 +19,25 @@ internal static class DashboardSections
     /// The Study page: source DashboardView draws the plan as cards in a scroll view on the
     /// page colour, not as a grouped list. The page ID is the source's NativeAccess.Plan.
     /// </summary>
-    internal static Element Page(AppController controller, string title)
+    internal static Element Page(AppController controller, string title, StudyMountainComponent mountain)
     {
         // A foldable iPhone partly folded: the system puts the two halves of the page on the two
         // sides of the hinge, each scrolling on its own.
         if (controller.IsHingePartlyOpen && !controller.Dashboard.IsNewUser)
-            return Halves(controller, title);
-        return Whole(controller, title);
+            return Halves(controller, title, mountain);
+        return Whole(controller, title, mountain);
     }
 
-    private static Element Halves(AppController controller, string title)
+    private static Element Halves(AppController controller, string title, StudyMountainComponent mountain)
     {
         var style = controller.PageStyle;
-        var (focus, activities) = StudyBoardComponent.Halves(controller);
+        var (focus, activities) = StudyBoardComponent.Halves(controller, mountain);
         return new ArrangementView(NativeAccess.Plan + ".halves")
         {
             Style = "split",
             Children =
             [
-                Half(NativeAccess.Plan, style.IsPhoneOnItsSide ? string.Empty : title, focus, style)
+                mountain.Measured(Half(NativeAccess.Plan, style.IsPhoneOnItsSide ? string.Empty : title, focus, style), "page")
                     .SplitArrangementLayoutRatio(0.5),
                 Half(NativeAccess.Plan + ".second", string.Empty, [activities], style),
             ],
@@ -55,7 +55,7 @@ internal static class DashboardSections
         Children = [.. items],
     };
 
-    private static Scroll Whole(AppController controller, string title) => new(NativeAccess.Plan)
+    private static Element Whole(AppController controller, string title, StudyMountainComponent mountain) => mountain.Measured(new Scroll(NativeAccess.Plan)
     {
         TitleDisplayMode = "inline",
         // A phone on its side is short: without a title the bar takes no room (its buttons are
@@ -65,10 +65,10 @@ internal static class DashboardSections
         Padding = LayoutMetrics.PageGutter(controller.PageStyle.ViewportWidth),
         BackgroundLight = AppColors.Page.Light,
         BackgroundDark = AppColors.Page.Dark,
-        Children = [.. Create(controller)],
-    };
+        Children = [.. Create(controller, mountain)],
+    }, "page");
 
-    private static IEnumerable<Element> Create(AppController controller)
+    private static IEnumerable<Element> Create(AppController controller, StudyMountainComponent mountain)
     {
         var state = controller.Dashboard;
         var style = controller.PageStyle;
@@ -81,7 +81,7 @@ internal static class DashboardSections
         }
         // The Study screen (Study dashboard redesign): header, focus column and the
         // Activities card. A plan that is loading, empty or failed shows in the Guided card.
-        foreach (var element in StudyBoardComponent.Sections(controller))
+        foreach (var element in StudyBoardComponent.Sections(controller, mountain))
             yield return element;
     }
 

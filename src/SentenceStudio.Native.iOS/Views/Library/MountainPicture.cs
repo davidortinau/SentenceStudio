@@ -13,7 +13,7 @@ namespace SentenceStudio.Native.iOS.Views.Library;
 internal sealed class MountainPicture(AppController controller) : Component
 {
     private const string Prefix = "native.mountain.picture";
-    private const double LargestSpacing = 46;
+    internal const double LargestSpacing = 46;
 
     private double _width, _height;
     private CoreGraphics.CGRect _frame;

@@ -24,14 +24,16 @@ internal static class StudyBoardComponent
     private static string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, Text(key), values);
 
-    internal static IEnumerable<Element> Sections(AppController controller)
+    internal static IEnumerable<Element> Sections(AppController controller, StudyMountainComponent mountain)
     {
         var style = controller.PageStyle;
         var state = controller.Dashboard;
-        yield return Header(controller, style, state);
+        var column = NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale);
+        mountain.Arrange(column, hasActivities: true, LayoutMetrics.PageGutter(style.ViewportWidth));
+        yield return mountain.Measured(Header(controller, style, state, column ? null : mountain), "header");
         var focus = FocusColumn(controller, style, state);
-        var activities = ActivitiesCard(controller, style, state);
-        if (NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale))
+        var activities = mountain.Measured(ActivitiesCard(controller, style, state), "activities");
+        if (column)
         {
             // The focus column and the Activities card start at the same top edge.
             yield return new HStack(Prefix + ".columns")
@@ -42,10 +44,10 @@ internal static class StudyBoardComponent
                 [
                     new Surface(Prefix + ".focus")
                     {
-                        Spacing = LayoutMetrics.PageGap,
+                        Spacing = 0,
                         MinWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
                         MaxWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
-                        Children = [.. focus],
+                        Children = [Cards(focus, mountain), mountain.UnderCards],
                     },
                     activities,
                 ],
@@ -65,7 +67,7 @@ internal static class StudyBoardComponent
     /// The page in two halves for a partly folded foldable iPhone: the header and the focus
     /// column, and the Activities card.
     /// </summary>
-    internal static (IEnumerable<Element> Focus, Element Activities) Halves(AppController controller)
+    internal static (IEnumerable<Element> Focus, Element Activities) Halves(AppController controller, StudyMountainComponent mountain)
     {
         // On its side each half has half the window's width, and the tile grid takes its columns
         // from the width; upright the halves are one above the other, each as wide as the window.
@@ -74,25 +76,37 @@ internal static class StudyBoardComponent
             ? whole.AtWidth(whole.ViewportWidth / 2)
             : whole;
         var state = controller.Dashboard;
+        var column = !ReferenceEquals(style, whole);
+        mountain.Arrange(column, hasActivities: false, LayoutMetrics.PhoneGutter);
         Element[] focus =
         [
-            Header(controller, style, state),
+            mountain.Measured(Header(controller, style, state, column ? null : mountain), "header"),
             new Surface(Prefix + ".focus")
             {
-                Spacing = LayoutMetrics.PageGap,
+                Spacing = 0,
                 FlexibleWidth = true,
-                Children = [.. FocusColumn(controller, style, state)],
+                Children = column ? [Cards(FocusColumn(controller, style, state), mountain), mountain.UnderCards]
+                    : [Cards(FocusColumn(controller, style, state), mountain)],
             },
         ];
         return (focus, ActivitiesCard(controller, style, state));
     }
 
-    // Header: the language, a one-line progress summary, and today's summary on the right.
-    private static Surface Header(AppController controller, AppStyle style, NativeDashboardState state)
+    private static Element Cards(IEnumerable<Element> cards, StudyMountainComponent mountain) => mountain.Measured(new Surface(Prefix + ".focus.cards")
     {
-        var left = new List<Element> { Language(controller, style, state) };
+        Spacing = LayoutMetrics.PageGap,
+        FlexibleWidth = true,
+        Children = [.. cards],
+    }, "cards");
+
+    // Header: the language, a one-line progress summary, and today's summary on the right.
+    /// <param name="mountain">Today's mountain, where it stands beside the text; null where it is under the cards.</param>
+    private static Surface Header(AppController controller, AppStyle style, NativeDashboardState state, StudyMountainComponent? mountain)
+    {
+        var language = Language(controller, style, state);
+        var left = new List<Element> { mountain?.Measured(language, "language") ?? language };
         if (state.VocabSummary is { } vocab)
-            left.Add(WordCounts(style, StudySummaryText.From(vocab, Text)));
+            left.Add(WordCounts(style, StudySummaryText.From(vocab, Text), mountain));
         // After any study today: what it changed. Before: what the plan holds.
         var right = new List<Element>();
         if (state.StudyToday is { HasStudied: true } today)
@@ -122,6 +136,15 @@ internal static class StudyBoardComponent
         // Today's pill beside the language needs the width of the side-by-side board at the
         // current text size; narrower, it goes under the language, where its words keep a line.
         var stacked = NativeAdaptiveLayout.StudyHeaderStacked(style.ViewportWidth, style.TextScale);
+        Element text = new Surface(Prefix + ".header.left")
+        {
+            Spacing = 2,
+            FlexibleWidth = true,
+            FrameAlignment = "leading",
+            Children = [.. left],
+        };
+        if (mountain is not null)
+            text = new CustomLayout(Prefix + ".header.layers") { Layout = AppOverLayout.Instance, Children = [mountain.Measured(text, "text"), mountain.BesideText] };
         return new Surface(Prefix + ".header")
         {
             Axis = stacked ? "vertical" : "horizontal",
@@ -130,13 +153,7 @@ internal static class StudyBoardComponent
             FlexibleWidth = true,
             Children =
             [
-                new Surface(Prefix + ".header.left")
-                {
-                    Spacing = 2,
-                    FlexibleWidth = true,
-                    FrameAlignment = "leading",
-                    Children = [.. left],
-                },
+                text,
                 // Today's summary sits in a pill on the card surface.
                 new Surface(Prefix + ".header.right")
                 {
@@ -158,11 +175,12 @@ internal static class StudyBoardComponent
 
     // The words met beside an open ring and the words known beside a filled dot, as everywhere the app
     // draws a word, with the accuracy on the next line. A screen reader hears one sentence.
-    private static Element WordCounts(AppStyle style, StudySummaryText summary)
+    private static Element WordCounts(AppStyle style, StudySummaryText summary, StudyMountainComponent? mountain)
     {
         const string key = Prefix + ".summary";
         var size = Math.Round(14 * style.TextScale);
-        Element Count(string id, string value, bool filled) => new HStack(key + id)
+        Element Measured(Element element, string part) => mountain?.Measured(element, part) ?? element;
+        Element Count(string id, string value, bool filled) => Measured(new HStack(key + id)
         {
             Spacing = 6,
             Children =
@@ -179,13 +197,13 @@ internal static class StudyBoardComponent
                 },
                 style.Text(key + id + ".text", value, TextRole.Body1Strong),
             ],
-        };
+        }, id[1..]);
         var lines = new List<Element>
         {
             AppFlowLayout.Make(key + ".counts", 16, 2, [Count(".met", summary.Met, false), Count(".known", summary.Known, true)]),
         };
         if (summary.Accuracy is { } accuracy)
-            lines.Add(style.Text(key + ".accuracy", accuracy, TextRole.Body1, AppTextTone.Secondary));
+            lines.Add(Measured(style.Text(key + ".accuracy", accuracy, TextRole.Body1, AppTextTone.Secondary), "accuracy"));
         return new VStack(key) { Alignment = HorizontalAlignment.Leading, Spacing = 2, Children = [.. lines] }
             .AccessibilityElement(AccessibilityChildBehavior.Ignore)
             .AccessibilityLabel(summary.Spoken)
