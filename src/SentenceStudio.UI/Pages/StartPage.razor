@@ -14,6 +14,7 @@
 @inject ProgressCacheService Cache
 @inject DisplayCultureApplier Culture
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @inject ILogger<StartPage> Logger
 @implements IDisposable
 
@@ -197,6 +198,7 @@
     private readonly StartMountain _mountain = new();
     private bool _signsIn;
     private bool _left;
+    private StartStep _shown = StartStep.Loading;
 
     private StartState State => Start.State;
 
@@ -220,6 +222,24 @@
     {
         if (firstRender)
             await BeginAsync(await AuthStateProvider.GetAuthenticationStateAsync());
+        await ShowTopAsync();
+    }
+
+    // Each step is a screen of its own on the same page, which would stay scrolled to where the last one's button was.
+    private async Task ShowTopAsync()
+    {
+        if (_shown == State.Step)
+            return;
+        _shown = State.Step;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SentenceStudio.UI/js/app.js");
+            await module.InvokeVoidAsync("resetScroll");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The start's next screen was not scrolled to its top.");
+        }
     }
 
     private async Task BeginAsync(AuthenticationState authentication)

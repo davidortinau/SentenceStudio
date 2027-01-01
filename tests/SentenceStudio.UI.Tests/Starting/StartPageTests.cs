@@ -41,6 +41,26 @@ public sealed class StartPageTests
     }
 
     [Fact]
+    public async Task Each_screen_begins_at_its_top_and_a_tapped_word_leaves_the_page_where_it_is()
+    {
+        var world = new World();
+        await using var fixture = await world.OpenAsync();
+        int Tops() => world.Browser.Calls.Count(call => call == "resetScroll");
+        var page = await PageAsync(fixture);
+        var before = Tops();
+        await ClickAsync(fixture, page, "start-begin");
+        Tops().Should().Be(before + 1);
+        await ClickAsync(fixture, page, "start-word");
+        Tops().Should().Be(before + 1);
+        await ClickAsync(fixture, page, "start-enough");
+        Tops().Should().Be(before + 2);
+
+        world.Browser.Failures["resetScroll"] = new InvalidOperationException("no browser");
+        await ClickAsync(fixture, page, "start-back");
+        fixture.Renderer.Everything(page).Should().Contain("start-enough", "the page works without it");
+    }
+
+    [Fact]
     public async Task A_failed_save_keeps_the_answers_and_the_next_try_ends_on_Study()
     {
         var world = new World { Owner = OwnerA, Fails = true };
@@ -168,6 +188,7 @@ public sealed class StartPageTests
         public StartDraft? Draft { get; set; }
         public bool Fails { get; set; }
         public bool ProfilesFail { get; init; }
+        public ScriptedJsRuntime Browser { get; } = new();
 
         public Task<ActivityPageFixture> OpenAsync() => CreateAsync(services =>
         {
@@ -181,6 +202,7 @@ public sealed class StartPageTests
             });
             if (ProfilesFail)
                 services.AddSingleton(ThrowingStub<SentenceStudio.Data.Stores.IUserProfileAppStore>.Create());
+            services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(Browser);
             services.AddSingleton<IAuthService>(ThrowingStub<IAuthService>.Create());
             services.AddSingleton<IAppState, AppState>();
             services.AddSingleton<IStartConfirmation, ServerStartConfirmation>();
