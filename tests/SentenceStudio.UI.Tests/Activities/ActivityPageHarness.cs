@@ -248,11 +248,11 @@ internal sealed class ActivityTestRenderer : Renderer
     /// Types into the field with <c>id</c> <paramref name="elementId"/> as a browser does: it says what the field
     /// holds already, so the page writes a value back only when it wants another one there.
     /// </summary>
-    public Task TypeIntoAsync(int componentId, string elementId, string text) =>
+    public Task TypeIntoAsync(int componentId, string elementId, string text, string eventName = "oninput") =>
         Dispatcher.InvokeAsync(async () =>
         {
             var owner = OwnerOf(componentId, elementId) ?? throw new InvalidOperationException($"No element with id '{elementId}'.");
-            await DispatchEventAsync(FindClickHandler(owner, "id", elementId, "oninput")!.Value,
+            await DispatchEventAsync(FindClickHandler(owner, "id", elementId, eventName)!.Value,
                 new EventFieldInfo { ComponentId = owner, FieldValue = text }, new ChangeEventArgs { Value = text });
         });
 

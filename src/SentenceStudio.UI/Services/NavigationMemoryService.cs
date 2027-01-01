@@ -48,7 +48,7 @@ public class NavigationMemoryService : IDisposable
         var path = GetPath(_nav.Uri);
         var section = ResolveSection(path);
         if (section != null)
-            _lastRoutes[section] = path;
+            Remember(section, path);
     }
 
     /// <summary>
@@ -90,6 +90,14 @@ public class NavigationMemoryService : IDisposable
         var path = GetPath(e.Location);
         var section = ResolveSection(path);
         if (section != null)
+            Remember(section, path);
+    }
+
+    // A page with a way back to somewhere else was a visit from there, and not where this section was left.
+    private void Remember(string section, string path)
+    {
+        var query = path.IndexOf('?');
+        if (query < 0 || !path[(query + 1)..].Split('&').Any(pair => pair.StartsWith(ReturnTo.Key + "=", StringComparison.OrdinalIgnoreCase)))
             _lastRoutes[section] = path;
     }
 

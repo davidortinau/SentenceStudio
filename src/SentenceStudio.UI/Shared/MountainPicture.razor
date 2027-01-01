@@ -72,7 +72,19 @@
         await drawing.WaitAsync();
         try
         {
-            if (disposed || Mountain is not { } mountain || size.Width <= 0)
+            if (disposed)
+                return;
+            if (Mountain is not { } mountain)
+            {
+                // No words to show (any more): another learner or language, or a first read that failed.
+                if (shown is not null)
+                {
+                    (shown, styled, marked) = (null, null, -1);
+                    await picture.InvokeVoidAsync("clear");
+                }
+                return;
+            }
+            if (size.Width <= 0)
                 return;
             var (light, dark, picked) = (Light, Theme.IsDarkMode, Picked);
             if (shown != (mountain, size.Width, size.Height))

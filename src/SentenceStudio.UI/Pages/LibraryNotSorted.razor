@@ -41,8 +41,9 @@
                         <li class="sorting-row" @key="row.Id">
                             <SourceMark Source="@(row.Kind ?? WordSources.FromMediaType(row.MediaType))" Known="true" />
                             <span class="library-row-name"><span class="d-block fw-semibold">@row.Title</span><span class="text-secondary-ss">@Words(row.Words)</span></span>
+                            @* Bound, so that after a save that failed it shows what is stored and not what was chosen. *@
                             <select class="form-select form-control-ss" id="@($"not-sorted-source-{row.Id}")" disabled="@isSaving"
-                                    aria-label="@($"{Localize["WordSource_Question"]} {row.Title}")" value="@(row.Kind ?? string.Empty)" @onchange="e => SortAsync(row, e.Value?.ToString())">
+                                    aria-label="@($"{Localize["WordSource_Question"]} {row.Title}")" @bind:get="row.Kind ?? string.Empty" @bind:set="kind => SortAsync(row, kind)">
                                 <option value="">@WordSources.NotSetText(row.MediaType, key => Localize[key])</option>
                                 @foreach (var source in WordSources.All)
                                 {

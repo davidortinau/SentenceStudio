@@ -74,6 +74,15 @@ class Picture {
         this.style(layers);
     }
 
+    clear() {
+        this.points = new Float32Array();
+        this.paths = null;
+        this.picked = -1;
+        this.lens = null;
+        this.dots.replaceChildren();
+        this.over.replaceChildren();
+    }
+
     style(layers) {
         this.layers = layers;
         const old = this.paths;

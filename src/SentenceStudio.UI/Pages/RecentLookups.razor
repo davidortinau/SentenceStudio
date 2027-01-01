@@ -89,6 +89,9 @@ else
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = ReturnTo.Key)]
+    public string? ReturnToUrl { get; set; }
+
     [Inject] private SentenceStudio.Data.Stores.IVocabularyLookupStore LookupRepo { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
@@ -203,7 +206,7 @@ else
     private static string AutomationKey(string id) =>
         new(id.Select(character => char.IsLetterOrDigit(character) ? character : '-').ToArray());
 
-    private void GoBack() => NavManager.NavigateTo("/vocabulary");
+    private void GoBack() => NavManager.NavigateTo(ReturnTo.Or(ReturnToUrl, "/vocabulary"));
 
     public void Dispose()
     {

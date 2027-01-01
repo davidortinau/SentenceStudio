@@ -55,7 +55,8 @@ public sealed class MountainBoard(
 
     public string? PickedId { get; private set; }
 
-    public bool IsReading => _reading is { IsCompleted: false };
+    /// <summary>A read is under way. False by the time <see cref="Changed"/> says how it ended.</summary>
+    public bool IsReading { get; private set; }
 
     /// <summary>The last read failed. What was read before is still shown.</summary>
     public bool Failed { get; private set; }
@@ -82,11 +83,20 @@ public sealed class MountainBoard(
     private string Owner => preferences.Get(ActiveProfile.PreferenceKey, string.Empty);
 
     /// <summary>Reads the words; a second call while one runs waits for that one.</summary>
-    public Task RefreshAsync() => IsReading ? _reading! : _reading = ReadAsync();
+    public Task RefreshAsync() => IsReading ? JoinAsync(_reading!) : _reading = ReadAsync();
+
+    /// <summary>The read that is running may have begun for another learner or language.</summary>
+    private async Task JoinAsync(Task reading)
+    {
+        await reading;
+        if (Words is null && !Failed && !string.IsNullOrWhiteSpace(Owner))
+            await RefreshAsync();
+    }
 
     private async Task ReadAsync()
     {
         var owner = Owner;
+        IsReading = true;
         try
         {
             if (_of.Owner != owner)
@@ -127,6 +137,7 @@ public sealed class MountainBoard(
         }
         finally
         {
+            IsReading = false;
             Changed?.Invoke();
         }
     }

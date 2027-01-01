@@ -1381,7 +1381,7 @@ else
         NavManager.NavigateTo(BuildEditUrl("0", initialTargetTerm));
     }
 
-    private void OpenRecentLookups() => NavManager.NavigateTo("/vocabulary/lookups");
+    private void OpenRecentLookups() => NavManager.NavigateTo(ReturnTo.Via("/vocabulary/lookups", ReturnToUrl is null ? null : ReturnTo.Via("/vocabulary", ReturnToUrl)));
 
     private void EditWord(string id) => NavManager.NavigateTo(BuildEditUrl(id));
 
@@ -2729,6 +2729,10 @@ Return JSON like: {{""lemmas"": [{{""id"": 1, ""lemma"": ""dictionary form""}}, 
 
         if (!string.IsNullOrWhiteSpace(searchQuery))
             queryParts.Add($"returnQuery={Uri.EscapeDataString(searchQuery)}");
+
+        // Where this list itself goes back to, which the word's page hands back with the filter.
+        if (!string.IsNullOrEmpty(ReturnToUrl))
+            queryParts.Add($"returnListTo={Uri.EscapeDataString(ReturnToUrl)}");
 
         if (!string.IsNullOrWhiteSpace(duplicateFocusLabel))
             queryParts.Add($"returnDuplicateTerm={Uri.EscapeDataString(duplicateFocusLabel)}");

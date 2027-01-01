@@ -123,6 +123,55 @@ public sealed class MountainPageTests
     }
 
     [Fact]
+    public async Task AReadThatFailsLater_SaysSo_AndOffersToTryAgain_WithoutAnotherRender()
+    {
+        // As a database does it: the page has drawn the waiting before the failure comes.
+        var words = new Words { Failing = true, Waits = new TaskCompletionSource() };
+        await using var fixture = await FixtureAsync(services => services.AddSingleton<IMountainWordStore>(words));
+        var (id, _) = await fixture.Renderer.RenderAsync<YourMountain>();
+        var read = RefreshAsync(fixture);
+        words.Waits.SetResult();
+        await read;
+
+        fixture.Renderer.RenderedText(id).Should().Contain("Your words could not be read.");
+        fixture.Renderer.TryGetAttribute(id, "data-testid", "mountain-retry", "class", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task WhenTheWordsAreNotToBeShown_TheirPictureIsTakenAway()
+    {
+        await using var fixture = await FixtureAsync();
+        await fixture.SeedResourceAsync(Owner, ("하나", "one"));
+        var (id, _) = await MountainAsync(fixture);
+        var browser = (Browser)fixture.Services.GetRequiredService<IJSRuntime>();
+        browser.Calls.Count(call => call.Name == "show").Should().Be(1);
+
+        fixture.Preferences.ActiveId = Other;
+        var board = fixture.Services.GetRequiredService<MountainBoard>();
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => board.Show(MountainView.Practice));
+        browser.Calls.Count(call => call.Name == "clear").Should().Be(1, "the last learner's dots do not stay while the next one's are read");
+
+        fixture.Preferences.ActiveId = Owner;
+        await fixture.Renderer.Dispatcher.InvokeAsync(() => board.Show(MountainView.Source));
+        browser.Calls.Count(call => call.Name == "show").Should().Be(2, "the same words are drawn again after that");
+    }
+
+    [Fact]
+    public async Task ASourceThatCouldNotBeSaved_IsNotLeftInTheList_AndCanBeTriedAgain()
+    {
+        await using var fixture = await FixtureAsync();
+        var (other, _) = await fixture.SeedResourceAsync(Owner, ("하나", "one"));
+        await SetTypeAsync(fixture, other.Id, "Other");
+        var (id, _) = await fixture.Renderer.RenderAsync<LibraryNotSorted>();
+        await WriteAsync(fixture, async db => (await db.LearningResources.SingleAsync(resource => resource.Id == other.Id)).UserProfileId = Other);
+
+        await fixture.Renderer.TypeIntoAsync(id, $"not-sorted-source-{other.Id}", "class", "onchange");
+
+        fixture.Toasts.Should().ContainSingle(toast => toast.Type == ToastType.Error);
+        fixture.Renderer.WrittenValues.Should().Contain(string.Empty, "the list shows what is stored, so the same choice is a change again");
+    }
+
+    [Fact]
     public async Task AnotherLearner_SeesNothingOfTheLastOnes()
     {
         await using var fixture = await FixtureAsync();
@@ -206,6 +255,11 @@ public sealed class MountainPageTests
         memory.GetSectionRoute("library").Should().Be("/library", "the Library is open already");
         navigation.GoTo("/settings");
         memory.GetSectionRoute("library").Should().Be("/resources/edit/7", "coming back goes where it was left");
+
+        navigation.GoTo("/reading?resourceId=1");
+        navigation.GoTo("/vocab-quiz?FocusVocabularyIds=w&returnTo=%2Flibrary");
+        navigation.GoTo("/library");
+        memory.GetSectionRoute("study").Should().Be("/reading?resourceId=1", "a page that was a visit from elsewhere is not where Study was left");
     }
 
     [Fact]
@@ -310,10 +364,15 @@ public sealed class MountainPageTests
     private sealed class Words : IMountainWordStore
     {
         public bool Failing { get; set; }
+        public TaskCompletionSource? Waits { get; set; }
         public IReadOnlyList<MountainWord> All { get; set; } = [];
 
-        public Task<IReadOnlyList<MountainWord>> GetMountainWordsAsync(string userProfileId, CancellationToken cancellationToken = default) =>
-            Failing ? Task.FromException<IReadOnlyList<MountainWord>>(new InvalidOperationException("no database")) : Task.FromResult(All);
+        public async Task<IReadOnlyList<MountainWord>> GetMountainWordsAsync(string userProfileId, CancellationToken cancellationToken = default)
+        {
+            if (Waits is not null)
+                await Waits.Task;
+            return Failing ? throw new InvalidOperationException("no database") : All;
+        }
     }
 
 #pragma warning disable BL0016 // A fake of the runtime itself.
