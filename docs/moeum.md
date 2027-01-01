@@ -924,7 +924,10 @@ column has left (`study-mountain.js` measures it with the card in it), so it app
 - **Everybody passes it.** `HandleAuthAsync` gives each signed-in owner to `EnterAsync` and opens Study at `Done`. The launch look stays meanwhile, and ends
   sooner only for a step that asks somebody something (`AndroidStartRules.NeedsSomebody`), so a learner who has all goes straight to Study.
 - **The sign-in comes first.** While the account is synced the page is the start's "Reading your account", with its Retry. A kept session that cannot be
-  confirmed shows the sign-in with Retry and no other step.
+  confirmed shows the sign-in with Retry and no other step, also while that is tried and after a refused password (`AndroidStartRules.HoldsSession`).
+  It offers no other account meanwhile.
+- **A token that cannot be renewed** at the end of the start (`CompleteStartAsync` is false and the state is still the learner's) is the offline page. Only the
+  learner tries again, and can sign out.
 - **Account.** Sign-in, registration and recovery are the forms there were, with their test tags. Registration asks for no name, so `native.auth.register.name` is gone.
 - **Layout** is that of an activity's step (`NativeAdaptiveLayout.ActivityLayout`): two panes from 700 dp, on each side of a hinge that is half open, one column
   else and above 160% text. On a tabletop the forms are whole in the upper half. Under 560 dp the buttons scroll with the page.
@@ -933,6 +936,7 @@ column has left (`study-mountain.js` measures it with the card in it), so it app
 - **The words** show in Debug, and in a Release build with an app ID of its own and `-p:ShowUnreviewedStartWords=true`. MSBuild calls an Android app a
   Library, so `Directory.Build.targets` asks for `AndroidApplication` too, also where it refuses them in a shipped app.
 - **Given up after 20 seconds** (`NativeStartConfirmation`): after airplane mode a request can wait for its whole time-out on a dead connection.
+  Retry forgets that the server did not answer a moment ago (`TryAgain`). The sync of a sign-in itself keeps its 60 seconds.
 - **Introductions** are read before Study is shown, so nothing moves for them. Sam's is the first row of the conversation and scrolls with it; the Library's is over
   its list on a phone and over the mountain beside it. What the start or "Got it" saves does not show "Sync is pending" unless that sync fails.
 - **The address** of who is signed in (`IAuthService.UserName`) was the display name until the next launch, so a new account was asked about its own words.

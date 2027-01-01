@@ -94,6 +94,8 @@ internal sealed partial class AndroidSliceShell
         if (state.Phase is NativePhase.PendingSync or NativePhase.Error or NativePhase.Blocked)
             fields.Add(StatusAlert(Localize(state.ErrorKey ?? NativeText.UnexpectedError),
                 palette, error: true, automationId: NativeAccess.AuthError));
+        if (!string.IsNullOrWhiteSpace(Error.Value))
+            fields.Add(StatusAlert(Error.Value, palette, error: true, automationId: "native.shell.error"));
         if (state.Phase == NativePhase.Loading)
         {
             fields.Add(new CircularProgressIndicator
@@ -174,14 +176,16 @@ internal sealed partial class AndroidSliceShell
                     && !string.IsNullOrWhiteSpace(Email.Value)
                     && !string.IsNullOrWhiteSpace(Password.Value)),
         ]);
-        if (state.Phase == NativePhase.PendingSync)
+        if (_isSessionHeld && state.Phase != NativePhase.Loading)
             fields.Add(Action(Localize(NativeText.Retry), "native.auth.retry",
                 RetryAuth, !Busy.Value, primary: false));
         fields.Add(Action(Localize("Login_ForgotPassword"),
             "native.auth.forgot.open", OpenRecovery,
             !Busy.Value && state.Phase != NativePhase.Blocked,
             primary: false));
-        fields.Add(Action($"{Localize("Login_NoAccountCreateOne")} " +
+        // While a session waits to be confirmed no other account can be made.
+        if (!_isSessionHeld)
+            fields.Add(Action($"{Localize("Login_NoAccountCreateOne")} " +
             Localize("Login_CreateOne"), "native.auth.register.open",
             OpenRegistration, !Busy.Value && state.Phase != NativePhase.Blocked,
             primary: false));

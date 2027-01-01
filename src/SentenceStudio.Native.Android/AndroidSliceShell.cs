@@ -193,7 +193,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
     {
         if (_auth is null)
             throw new InvalidOperationException("Authentication has not initialized.");
-        var result = Auth.UserId is null
+        // Its retry forgets that the server did not answer a moment ago.
+        var result = Auth.UserId is null && Auth.Phase != NativePhase.PendingSync
             ? await _auth.RestoreAsync(cancellationToken)
             : await _auth.RetryReadinessAsync(cancellationToken);
         await HandleAuthAsync(result, cancellationToken);
@@ -664,7 +665,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 // A reload armed on the return to the app was for the last account's Study.
                 _studyReload.Disarm();
             }
-            Auth = state;
+            TakeAuth(state);
+            _doesStudyWait = false;
             Destination = AndroidRoutePolicy.AfterAuth(state);
             if (Destination != NativeDestination.SignIn)
             {
@@ -687,7 +689,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         var introductions = await ReadIntroductionsAsync(state.UserId, cancellationToken);
         Publish(() =>
         {
-            Auth = state;
+            TakeAuth(state);
             _introductions = introductions;
             Destination = NativeDestination.Dashboard;
             EndLaunch();
@@ -742,7 +744,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             ReleaseActivity();
             _studyReload.Disarm();
         }
-        Auth = state;
+        TakeAuth(state);
     });
     private void OnDashboardChanged(NativeDashboardState state) =>
         Publish(() =>

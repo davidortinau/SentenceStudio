@@ -325,6 +325,14 @@ public sealed class AndroidStudyBoardContractTests
             Assert.Contains(tag, board);
     }
 
+    [Fact]
+    public void InLargeText_TheNameOfTheActivitiesHasTheRow_AndTheTimeAndTheFilterGoUnderIt()
+    {
+        var card = SourceSlice.Until(SourceSlice.From(Source(Board), "private ComposableNode StudyActivitiesCard("), "\n    }\n");
+        Assert.Contains("var isStacked = WindowFontScale > 1 && NativeAdaptiveLayout.EffectiveWidth(width, WindowFontScale) < 350;", card);
+        Assert.Contains("isStacked ? new Column { Modifier.FillMaxWidth(), name, header } : header,", card);
+    }
+
     private static string Root => typeof(AndroidStudyBoardContractTests).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "NativeAndroidHeadRoot").Value!;

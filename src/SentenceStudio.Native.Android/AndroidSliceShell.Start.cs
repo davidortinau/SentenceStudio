@@ -19,6 +19,12 @@ internal sealed partial class AndroidSliceShell
     private AndroidStartMountain _startMountain = new();
     private bool _hasJustSaved;
 
+    /// <inheritdoc cref="AndroidStartRules.HoldsSession"/>
+    private bool _isSessionHeld;
+
+    /// <summary>The start is done, and Study waits for the account to be confirmed.</summary>
+    private bool _doesStudyWait;
+
     /// <summary>
     /// What the start or "Got it" saved is on its way for the first time. Nothing has failed, so Study does not ask to check the
     /// connection, and its cards stay where they are.
@@ -34,10 +40,17 @@ internal sealed partial class AndroidSliceShell
     /// The presenter's state, and over it what only the sign-in knows: the account is being read, or a kept session needs
     /// the server before anything else can be done.
     /// </summary>
-    private StartState ShownStart => AndroidStartRules.Shown(_start?.State ?? StartUnknown, Auth);
+    private StartState ShownStart => AndroidStartRules.Shown(_start?.State ?? StartUnknown, Auth, _isSessionHeld, _doesStudyWait);
 
-    private AccountEntry ShownAccountEntry =>
-        AndroidStartRules.IsSessionHeld(Auth) && _accountEntry == AccountEntry.Register ? AccountEntry.SignIn : _accountEntry;
+    // Another account is made once it is known whose session this is.
+    private AccountEntry ShownAccountEntry => _isSessionHeld && _accountEntry == AccountEntry.Register ? AccountEntry.SignIn : _accountEntry;
+
+    /// <summary>Each state of the sign-in goes through here, on the UI thread.</summary>
+    private void TakeAuth(NativeAuthState state)
+    {
+        _isSessionHeld = AndroidStartRules.HoldsSession(_isSessionHeld, state);
+        Auth = state;
+    }
 
     private void AttachStart(IServiceProvider provider)
     {
@@ -119,6 +132,13 @@ internal sealed partial class AndroidSliceShell
             return;
         if (await auth.CompleteStartAsync(cancellationToken))
             await ShowStudyAsync(auth.State, cancellationToken);
+        // Still signed in, and the token could not be renewed: the learner tries again. By itself it would do so for ever.
+        else if (auth.State is { Phase: NativePhase.Ready, UserId: not null })
+            Publish(() =>
+            {
+                _doesStudyWait = true;
+                EndLaunch();
+            });
         else
             await HandleAuthAsync(auth.State, cancellationToken);
     }
@@ -144,6 +164,12 @@ internal sealed partial class AndroidSliceShell
         // The sign-in's own sync comes before the start's.
         if (Auth.Phase == NativePhase.PendingSync)
             RetryAuth();
+        else if (_doesStudyWait)
+            Execute(async cancellationToken =>
+            {
+                Publish(() => _doesStudyWait = false);
+                await FollowStartAsync(cancellationToken);
+            });
         else
             OnStart((start, token) => start.RetryAsync(token));
     }
