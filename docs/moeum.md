@@ -62,6 +62,8 @@ theme's colour:
   `--ss-primary-ink` and Android `PrimaryText`. On Android Material's own primary is this one, because text
   buttons, fields and progress draw with it, and a filled button is made with `Filled`, which gives it the
   button's orange. The other themes keep their primary in all of these places.
+  A round one is `FilledIcon`, because the facade's own takes no colours. On iOS what is written on a red
+  button is `ProminentDangerText`, and a swipe action, whose label the system draws white, has `SwipeFill`.
 - **Tiles on Study** are the page's colour in light mode and the raised surface's in dark (`TileSurface`,
   `--ss-surface-tile`).
 - **What is selected** is the button's orange with dark text on Android (tab, segment, chip) and on the web
