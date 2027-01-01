@@ -337,9 +337,10 @@ card with a small picture that opens a page.
 | The page in Compose | `AndroidSliceShell.Mountain.Compose.cs` |
 | Sorting | `AndroidMountainSort.cs` |
 
-- **Drawing.** One path for each shared layer, kept until the words, the room or the mode change; lighting changes only the
-  opacity. The ring and the lens are in a layer over it. A pick writes one state that only this layer and the card read, so
-  the rest of the screen is not drawn again.
+- **Drawing.** One path for each shared layer, kept until the words, the room or the theme change, and one image of them
+  all, made again when what is lit changes. The ring and the lens are in a layer over it. A pick writes one state that only
+  this layer and the card read, so the rest of the screen is not drawn again. Drawing the paths for each frame had one frame
+  in ten at 34 ms or more with 4,501 words, and with the image 21 ms, though the Mac was busier in the first run.
 - **Room.** The picture's size depends on the window, the text size and the number of sources, never on what is lit or
   picked, and what is under it keeps its height. So no dot moves under a finger.
 - **Dragging.** Where the page scrolls (large text), only a drag that starts sideways picks, and one up or down scrolls.
@@ -351,3 +352,7 @@ card with a small picture that opens a page.
 - **Not sorted** has "Sort them": the resources behind those words, each with the six kinds, and under them the words that are
   in no resource or only in My Words, to be chosen and put in a resource that has a source.
 - "See the list" is for a source. The words that are not known have no list, because Vocabulary's filter has no such value.
+
+**Measured** with 4,501 words, a Release build on the `SS_Fold` emulator, the last 120 frames of six drags across the mountain: the app's own
+work is 2.3 ms a frame (95th percentile 3.8), drawing 0.6 (0.9), and a whole frame 17.2 (20.1), which is the emulator's 60 Hz.
+No phone was measured.

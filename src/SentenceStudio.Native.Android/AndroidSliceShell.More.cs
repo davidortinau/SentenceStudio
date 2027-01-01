@@ -90,6 +90,8 @@ internal sealed partial class AndroidSliceShell
             return;
         _moreMenu = null;
         Error.Value = string.Empty;
+        // Not opened by the mountain: it does not go back there.
+        (_pageFromMountain, _wordFromMountain) = (false, false);
         var owner = MoreOwner();
         if (owner is null)
             global::Android.Util.Log.Warn("SentenceStudio.Native",

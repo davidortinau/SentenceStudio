@@ -119,11 +119,14 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode ScreenHeader(string title, AndroidVisualPalette palette,
         bool back = false, string backAutomationId = "native.quiz.back")
     {
+        var name = Heading(title, palette, 22, Modifier.Semantics(semantics => semantics.Heading()));
+        // The bar keeps its height: in very large text a title grows a third, and its words stay whole.
+        if (IsReadablePage && WindowFontScale > 1.35f)
+            name.FontSize = new Sp(22 * 1.35f / WindowFontScale);
         var bar = new TopAppBar
         {
             Modifier = Modifier.FillMaxWidth().TestTag("native.screen.header"),
-            Title = Heading(title, palette, 22,
-                Modifier.Semantics(semantics => semantics.Heading()))
+            Title = name,
         };
         _screenHeaderBar ??= bar; // the shell adds the Sam entry to it (WithSam)
         if (back)

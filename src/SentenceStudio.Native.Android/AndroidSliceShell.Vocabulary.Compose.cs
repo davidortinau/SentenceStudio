@@ -586,14 +586,18 @@ internal sealed partial class AndroidSliceShell
             });
         else
             heading.Add(new Box { Modifier.Padding(top: 6), SourceMark(word.Source, word.IsKnown, palette) });
+        // In very large text the status goes under the word, which has the row.
+        var stack = NativeAdaptiveLayout.RowsStack(LibraryPageWidthDp, WindowFontScale);
         heading.Add(new Column(Arrangement.SpacedBy(2))
         {
             Modifier.Weight(1f),
             target,
             Body(word.NativeTerm, palette, secondary: true,
                 modifier: Modifier.TestTag($"native.vocabulary.card.{word.Id}.native")),
+            stack ? badge : null,
         });
-        heading.Add(badge);
+        if (!stack)
+            heading.Add(badge);
         if (!selecting)
             heading.Add(VocabularyRowActions(word, vocabulary, palette));
         card.Add(new Column(Arrangement.SpacedBy(6))

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
@@ -94,6 +95,20 @@ public sealed class AndroidMountainTests
         mountain.Toggle("drama");
         Assert.True(mountain.Adjust(4));
         Assert.Equal("5", mountain.PickedId);
+    }
+
+    [Fact]
+    public void TheDetectorsTheDragCallsByName_AreKeptInRelease()
+    {
+        var root = typeof(AndroidMountainTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(item => item.Key == "NativeAndroidHeadRoot").Value!;
+        var drag = File.ReadAllText(Path.Combine(root, "AndroidMountainPicture.cs"));
+        var rules = File.ReadAllText(Path.Combine(root, "proguard-compose-jni.cfg"));
+        foreach (var name in new[] { "detectHorizontalDragGestures", "detectDragGestures" })
+        {
+            Assert.Contains($"\"{name}\"", drag);
+            Assert.Contains($" {name}(androidx.compose.ui.input.pointer.PointerInputScope, ", rules);
+        }
     }
 
     [Fact]

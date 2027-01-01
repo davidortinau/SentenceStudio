@@ -341,11 +341,12 @@ internal sealed partial class AndroidSliceShell
                     semantics.StateDescription(values[selectedIndex]);
                 }),
             Shape = Shape.RoundedCorners(AndroidVisualTheme.ControlRadius),
+            ContentPadding = new PaddingValues(12, 8),
         };
-        anchor.Add(new Row(Arrangement.SpaceBetween, Alignment.Vertical.CenterVertically)
+        anchor.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth(),
-            new Text(values[selectedIndex]) { MaxLines = 1, Color = palette.Text },
+            new Text(values[selectedIndex]) { Modifier = Modifier.Weight(1f), MaxLines = 1, Overflow = TextOverflow.Ellipsis, Color = palette.Text },
             new Icon(Icons.Default.ArrowDropDown, label) { Modifier = Modifier.Size(20), Tint = palette.Text },
         });
         var dropdown = new DropdownMenu(expanded: _resourceMenu == menu,
@@ -405,14 +406,21 @@ internal sealed partial class AndroidSliceShell
         };
         var name = Heading(title, palette, list ? 16 : 17,
             Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.title"));
-        name.MaxLines = 1;
+        name.MaxLines = 2;
+        name.Overflow = TextOverflow.Ellipsis;
         var mediaText = Body(media, palette, secondary: true,
             modifier: Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.metadata"));
         mediaText.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
         var time = Body(date, palette, secondary: true,
             modifier: Modifier.TestTag($"{NativeAccess.ResourceRow}.{resource.Id}.created"));
         time.FontSize = palette.Sp(AndroidVisualTheme.CaptionSize);
-        var facts = new Column(Arrangement.SpacedBy(2)) { Modifier.Weight(1f), name, mediaText };
+        // The date beside the kind, or under it where the two do not fit: the title has the row.
+        var facts = new Column(Arrangement.SpacedBy(2))
+        {
+            Modifier.Weight(1f),
+            name,
+            new FlowRow { new Box { Modifier.Padding(end: 10), mediaText }, time },
+        };
         if (source is not null)
             facts.Add(new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
             {
@@ -432,7 +440,6 @@ internal sealed partial class AndroidSliceShell
                 Tint = palette.PrimaryText,
             },
             facts,
-            time,
         };
         if (enabled)
             row.Add(ResourceRowActions(resource, title, resources, palette));

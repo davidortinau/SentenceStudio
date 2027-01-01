@@ -64,11 +64,17 @@ internal sealed partial class AndroidSliceShell
         const int width = 108, height = 92;
         if (mountain is { Met: > 0 })
             _mountainSmallPicture.Set(mountain, MountainLight.All, width, height, palette, WindowDensity);
+        else if (mountain is not null)
+            return new Box
+            {
+                Modifier.Size(width, height),
+                new Icon(Resource.Drawable.ic_mountain, null) { Modifier = Modifier.Size(48).Align(Alignment.Center), Tint = palette.SecondaryText },
+            };
+        // Not read yet: its room, so that nothing moves when it comes.
         return new Box
         {
-            mountain is { Met: > 0 }
-                ? Modifier.Size(width, height).GraphicsLayer().DrawBehind(scope => _mountainSmallPicture.Draw(scope))
-                : Modifier.Size(width, height),
+            mountain is null ? Modifier.Size(width, height)
+                : Modifier.Size(width, height).GraphicsLayer().DrawBehind(scope => _mountainSmallPicture.Draw(scope)),
         };
     }
 
