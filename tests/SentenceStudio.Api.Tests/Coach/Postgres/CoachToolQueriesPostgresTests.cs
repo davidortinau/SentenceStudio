@@ -175,11 +175,11 @@ public sealed class CoachToolQueriesPostgresTests : IAsyncLifetime
     [PostgresFact]
     public async Task Vocabulary_counts_translate_and_match_the_dashboard()
     {
-        // One practised word on a resource and one on no resource. The dashboard query reads the
-        // real clock, so the practised word is Learning or Review depending on today's date.
+        // One practised word on a resource and one on no resource: both are words they have met. The
+        // query reads the real clock, so each is Learning or Review depending on today's date.
         var counts = await Vocabulary.GetVocabularyCountsAsync(Owner);
-        counts.DashboardTotal.Should().Be(1);
-        (counts.Learning + counts.Review).Should().Be(1);
+        counts.DashboardTotal.Should().Be(2);
+        (counts.Learning + counts.Review).Should().Be(2);
         counts.AllOwned.Should().Be(2);
 
         (await Vocabulary.GetVocabularyCountsAsync(Stranger)).DashboardTotal.Should().Be(0);
