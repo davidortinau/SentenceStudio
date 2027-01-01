@@ -181,7 +181,7 @@ public sealed class DeviceContentImport(
             if (commit.HarvestTranscript && !string.IsNullOrEmpty(transcriptText))
             {
                 resourceFieldsChanged.AddRange([("Transcript", transcriptText), ("MediaType", "Transcript")]);
-                // Kept here until the next pull and not sent: the server works it out from its own row
+                // Kept here until the next pull. Sent only with a type or source chosen in the form and not sent yet: else the server works it out from its own row
                 // (docs/sync-contract.md, "Where a resource is from").
                 var source = WordSources.KeptAsTranscript(existing.SourceKind, existing.MediaType);
                 await connection.ExecuteAsync(transaction,

@@ -264,7 +264,8 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     row's old type gave. So a choice made on another device meanwhile stands. The web's importer writes
     under the same condition.
   - *A resource form* sends `"form": true`, so the type chosen in it is never taken for a harvest. In a folded edit
-    `form` says who set the type last. An app from before this rule sends no `form`, and always names the title: that tells its form from a harvest, and its own
+    `form` says who set the type last. One that holds a harvest and a type or source set in the form names `SourceKind`
+    too, as the device's row has it, since the server's row never saw the form's. An app from before this rule sends no `form`, and always names the title: that tells its form from a harvest, and its own
     harvests name no title and are right. A later edit it makes on a stale copy still writes the old type back.
   - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
     is refused and the device takes the server's row.

@@ -114,7 +114,7 @@ internal static class DeviceLibraryRows
     /// <summary>
     /// Queues an edit of a stored resource together with its edits not sent yet, as one. The server takes or
     /// refuses an edit whole by its time, so an earlier one on its own could lose to a change made elsewhere
-    /// in between, and its fields with it. One a push is sending now is sent again with this one.
+    /// in between, and its fields with it. Called once the device's row has the edit. One a push is sending now is sent again with this one.
     /// </summary>
     /// <param name="harvest">"Harvest transcript", not the resource's form (<see cref="SyncRowUpsert.Form"/>).</param>
     internal static async Task QueueEditAsync(SqliteConnection connection, SqliteTransaction transaction, string owner,
@@ -123,6 +123,7 @@ internal static class DeviceLibraryRows
     {
         var fields = new Dictionary<string, string?>(StringComparer.Ordinal);
         var typeHarvested = harvest;
+        var (harvested, chosen) = (harvest, !harvest && changes.Any(SaysSource));
         foreach (var (seq, data, queuedAt) in await connection.QueryAsync(transaction,
                      "SELECT \"Seq\", \"Data\", \"At\" FROM \"_sync_outbox\" WHERE \"OwnerId\" = @owner AND \"Kind\" = @kind AND \"TableName\" = 'LearningResource' AND \"RowId\" = @id ORDER BY \"Seq\"",
                      r => (r.Long("Seq"), r.Str("Data"), r.Time("At")), cancellationToken, ("@owner", owner), ("@kind", SyncChangeKinds.RowUpsert), ("@id", resourceId))
@@ -134,6 +135,7 @@ internal static class DeviceLibraryRows
                 typeHarvested = !(unsent.RootElement.TryGetProperty("form", out var form) ? form.GetBoolean() : sent.TryGetProperty("Title", out _));
             foreach (var field in sent.EnumerateObject().Where(field => field.Name != "UpdatedAt"))
                 fields[field.Name] = field.Value.GetString();
+            (harvested, chosen) = (harvested || typeHarvested, chosen || fields.ContainsKey("SourceKind") || fields.ContainsKey("MediaType") && !typeHarvested);
             // The device's clock may have been set back since.
             at = queuedAt > at ? queuedAt : at;
             await connection.ExecuteAsync(transaction, "DELETE FROM \"_sync_outbox\" WHERE \"Seq\" = @seq", cancellationToken,
@@ -144,10 +146,18 @@ internal static class DeviceLibraryRows
             typeHarvested = harvest;
         foreach (var (column, value) in changes)
             fields[column] = value;
+        // The server works out a harvest's source from its own row, which never had a type or source chosen here
+        // around it. The device's row did, so its source goes with them.
+        if (harvested && chosen)
+            fields["SourceKind"] = WordSources.Known(await connection.FirstOrDefaultAsync(transaction,
+                "SELECT \"SourceKind\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
+                r => r.StrOrNull("SourceKind"), cancellationToken, ("@id", resourceId), ("@owner", owner)).ConfigureAwait(false));
         await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
             [.. fields.Select(field => (field.Key, (object?)field.Value)), ("UpdatedAt", at)], at, cancellationToken, form: !typeHarvested)
             .ConfigureAwait(false);
     }
+
+    private static bool SaysSource((string Column, string? Value) field) => field.Column is "MediaType" or "SourceKind";
 
     /// <summary>The learner's own words with the lower-case target term, for the "is it already here" checks.</summary>
     internal static Task<List<(string Id, string? Term)>> WordTermsAsync(SqliteConnection connection,
