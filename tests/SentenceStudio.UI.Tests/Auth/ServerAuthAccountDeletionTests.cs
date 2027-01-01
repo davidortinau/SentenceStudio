@@ -139,7 +139,7 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync()).Should().Be(1);
     }
 
-    // The web app's HttpClient stack (the client as Program.cs registers it) re-sends a request whose connection the server closed without
+    // The web app's HttpClient stack (a named client without a resilience pipeline) re-sends a request whose connection the server closed without
     // an answer (SocketsHttpHandler does, even on a new connection), so a lost reply can turn into
     // a second DELETE before ServerAuthService sees anything fail. It finds no account, which is a
     // deletion: the learner ends signed out, as the browser run for issue 927 showed.
@@ -210,13 +210,15 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
             ? RegisteredClient(name, real.Address)
             : new(this, disposeHandler: false) { BaseAddress = new Uri("https://api.test") };
 
-        // The client as Program.cs registers it: named, with no resilience pipeline.
+        // The named client with no resilience pipeline, as Program.cs registers it; the host's
+        // other defaults (service discovery, the 60 s timeout) are left out, as neither re-sends.
         private static HttpClient RegisteredClient(string name, Uri address)
         {
             var services = new ServiceCollection();
 #pragma warning disable EXTEXP0001
             services.AddHttpClient(name, client => client.BaseAddress = address).RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+            // The provider lives as long as the client; the test process ends it.
             return services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>().CreateClient(name);
         }
 

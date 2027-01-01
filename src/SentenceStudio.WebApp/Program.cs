@@ -215,8 +215,7 @@ builder.Services.AddSingleton<SentenceStudio.Data.Stores.ISceneImageSource, Sent
 // per request who is an admin, and answers everyone else 404. No resilience pipeline, because
 // every admitted call leaves an audit row and a failed password check counts toward lockout, so
 // no handler of ours may send a click twice. (SocketsHttpHandler itself re-sends a request whose
-// connection closed without an answer, see ServerAuthService.AccountDeletionClient; a lost reply
-// here can still count twice.) Removing the pipeline also removes its attempt timeout; the
+// connection closed without an answer, see ServerAuthService.AccountDeletionClient.) Removing the pipeline also removes its attempt timeout; the
 // client keeps its own deadline for each request (AdminApiClient.RequestTimeout).
 #pragma warning disable EXTEXP0001
 builder.Services
