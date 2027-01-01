@@ -979,6 +979,8 @@ column has left (`study-mountain.js` measures it with the card in it), so it app
   For most launches there is nothing to decide, and the launch picture stays until the tabs are there.
 - **Waits.** The first sync of a sign-in, and a session that could not be renewed, are shown as the start's own "Reading your account" with "Try again".
   Without a known account "Sign in or create an account" is there as well.
+- **Without a connection** the page somebody is on stays: the form with the reason while it signs in, the wait while it is tried again. When the start is done but the
+  session cannot be confirmed (the last minute of its token), the tabs stay closed and "Try again" and "Sign out" are there; nothing repeats by itself.
 - **A tap is never dropped.** The start's actions do not wait for the app's other ones (`UseStart`); the presenter takes them one after the other.
 - **Layout.** Side by side from the width and up to the text size at which Study has its two columns; the picture side is 46 of 100, and a half when a foldable
   is partly folded. Narrower it is one page that scrolls. The words' buttons stay in sight from 560 points of height, else they end the page.
