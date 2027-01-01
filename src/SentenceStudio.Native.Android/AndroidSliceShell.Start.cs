@@ -17,10 +17,13 @@ internal sealed partial class AndroidSliceShell
     private StartPresenter? _start;
     private StartStep _startStep;
     private AndroidStartMountain _startMountain = new();
-    private bool _startSaved;
+    private bool _hasJustSaved;
 
-    /// <summary>What the start saved is on its way for the first time: nothing has failed, so Study does not say that the sync is pending.</summary>
-    private bool IsStartStillSyncing => _startSaved && _syncMonitor?.Status.FailingSince is null;
+    /// <summary>
+    /// What the start or "Got it" saved is on its way for the first time. Nothing has failed, so Study does not ask to check the
+    /// connection, and its cards stay where they are.
+    /// </summary>
+    private bool IsFirstSyncOnItsWay => _hasJustSaved && _syncMonitor?.Status.FailingSince is null;
 
     /// <summary>There is no way past it into the app without an account.</summary>
     private bool IsStartShown => Destination is NativeDestination.SignIn or NativeDestination.Onboarding;
@@ -66,7 +69,7 @@ internal sealed partial class AndroidSliceShell
             var from = _startStep;
             _startStep = state.Step;
             if (state.Step != StartStep.Done)
-                _startSaved = state.Step == StartStep.Saving;
+                _hasJustSaved = state.Step == StartStep.Saving;
             if (from == state.Step && state.Problem == StartProblem.None)
                 return;
             _moreMenu = null;

@@ -77,7 +77,11 @@ internal sealed partial class AndroidSliceShell
         if (_scope is null || MoreOwner() is not { } owner)
             return;
         var profiles = _scope.ServiceProvider.GetRequiredService<IUserProfileStore>();
-        Publish(() => _introductionsPutAway.Add(tab));
+        Publish(() =>
+        {
+            _introductionsPutAway.Add(tab);
+            _hasJustSaved |= !Dashboard.HasPendingSync;
+        });
         RunMoreOnUi(async () =>
         {
             var isStored = false;

@@ -209,23 +209,13 @@ internal sealed partial class AndroidSliceShell
             });
         if (_registrationComplete)
         {
-            // Source RegisterPage: success mark (bi-envelope-check; CheckCircle is the
-            // facade's kept stand-in), "Check your email", the address, Go to Sign In.
-            contents.Add(new Icon(Icons.Default.CheckCircle, null)
-            {
-                Modifier = Modifier.Size(48),
-                Tint = palette.Success,
-            });
-            var checkEmail = Heading(Localize("Register_CheckYourEmail"), palette, 20,
-                Modifier.FillMaxWidth().TestTag("native.auth.register.complete")
-                    .Semantics(semantics => semantics.Heading()));
-            checkEmail.Align = TextAlign.Center;
-            contents.Add(checkEmail);
-            var sent = Body(string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                    Localize("Register_VerificationSent"), Email.Value.Trim()),
-                palette, secondary: true, Modifier.FillMaxWidth());
-            sent.Align = TextAlign.Center;
-            contents.Add(sent);
+            contents =
+            [
+                Heading(Localize("Register_CheckYourEmail"), palette, 22,
+                    Modifier.TestTag("native.auth.register.complete").Semantics(semantics => semantics.Heading())),
+                Body(string.Format(System.Globalization.CultureInfo.CurrentCulture, Localize("Register_VerificationSent"), Email.Value.Trim()),
+                    palette, secondary: true),
+            ];
             contents.Add(Action(Localize("Register_GoToSignIn"),
                 "native.auth.register.signin", ReturnToSignIn, !Busy.Value));
             return contents;

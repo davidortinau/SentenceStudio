@@ -913,7 +913,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
         Post(() =>
         {
             if (status is { HasPendingWrites: false, Syncing: false })
-                _startSaved = false;
+                _hasJustSaved = false;
             _dashboard?.RefreshPendingSync();
             RefreshIntroductions();
             // What came from another device is in the Library and on the mountain at once.

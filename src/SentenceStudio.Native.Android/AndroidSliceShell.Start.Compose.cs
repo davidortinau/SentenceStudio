@@ -72,21 +72,17 @@ internal sealed partial class AndroidSliceShell
                     pane.Add(part);
                 pane.Add(new Box { Modifier.Weight(1f) });
                 // The keyboard, a low window or long text leaves it no room.
-                if (mountain is not null && room.MaxHeight.Value >= 400 * Math.Max(1, WindowFontScale))
+                var wide = Math.Min(Math.Min(room.MaxWidth.Value - 2 * StartPadding, 420),
+                    (room.MaxHeight.Value - 230 * Math.Max(1, WindowFontScale)) * AndroidStartMountain.Width / AndroidStartMountain.Height);
+                if (mountain is not null && wide >= 140)
                 {
-                    var wide = Math.Min(room.MaxWidth.Value - 2 * StartPadding, 420);
                     pane.Add(new Box { Modifier.FillMaxWidth(), StartMountainAt(mountain, state, wide, palette, Modifier.Align(Alignment.Center)) });
                     pane.Add(StartCount(state, palette));
                 }
                 return pane;
             }) { Modifier = Modifier.FillMaxSize() },
-            new Column(Arrangement.SpacedBy(8))
-            {
-                Modifier.FillMaxSize().Padding(StartPadding),
-                StartBack(state, palette),
-                StartScrolled(Modifier.FillMaxWidth().Weight(1f), asks, state.Step is StartStep.Checking or StartStep.Saving or StartStep.Done),
-                StartGroup(buttons),
-            });
+            StartAsksPane(StartBack(state, palette), asks, buttons,
+                state.Step is StartStep.Checking or StartStep.Saving or StartStep.Done, state.Step == StartStep.Words && !StartButtonsStay(height)));
     }
 
     // ---- Where it goes ------------------------------------------------------------------------
@@ -127,7 +123,7 @@ internal sealed partial class AndroidSliceShell
         scrolled.AddRange(about);
         var waits = state.Step is StartStep.Checking or StartStep.Saving or StartStep.Done;
         // Under the words it stays in sight while they scroll.
-        var stays = state.Step != StartStep.Words || height >= StartButtonsStayHeight * Math.Max(1, WindowFontScale);
+        var stays = state.Step != StartStep.Words || StartButtonsStay(height);
         var foot = new List<ComposableNode?>();
         if (mountain is not null)
             (state.Step == StartStep.Words ? foot : scrolled).Add(new Row(Arrangement.SpacedBy(16), Alignment.Vertical.Bottom)
@@ -150,6 +146,17 @@ internal sealed partial class AndroidSliceShell
         return WindowPosture.IsTabletop && ContentFoldSplit() is { Axis: NativeHingeOrientation.Horizontal } split
             ? new Column { Modifier.FillMaxSize(), new Box { Modifier.FillMaxWidth().HeightIn(max: (int)split.FirstDp), page } } : page;
     }
+
+    private bool StartButtonsStay(double height) => height >= StartButtonsStayHeight * Math.Max(1, WindowFontScale);
+
+    private ComposableNode StartAsksPane(ComposableNode? back, List<ComposableNode> asks, List<ComposableNode> buttons, bool waits, bool scrollsAll) =>
+        new Column(Arrangement.SpacedBy(8))
+        {
+            Modifier.FillMaxSize().Padding(StartPadding),
+            back,
+            StartScrolled(Modifier.FillMaxWidth().Weight(1f), scrollsAll ? [.. asks, StartGroup(buttons)] : asks, waits),
+            scrollsAll ? null : StartGroup(buttons),
+        };
 
     private ComposableNode StartScrolled(Modifier place, IEnumerable<ComposableNode?> parts, bool waits, int padding = 0)
     {
@@ -211,12 +218,8 @@ internal sealed partial class AndroidSliceShell
                     language => ChooseOnStart((start, token) => start.ChooseExplainInAsync(language, token)), palette));
         }
         if (!isColumn)
-            return StartPanes(layout, width, StartWelcomePane(texts, palette), new Column(Arrangement.SpacedBy(8))
-            {
-                Modifier.FillMaxSize().Padding(StartPadding),
-                StartScrolled(Modifier.FillMaxWidth().Weight(1f), asks, waits: false),
-                StartGroup(buttons),
-            });
+            return StartPanes(layout, width, StartWelcomePane(texts, palette),
+                StartAsksPane(null, asks, buttons, waits: false, !StartButtonsStay(height)));
         // The picture has what the texts and the questions leave of the screen, and the page scrolls when that is too little.
         return new Composed(composer =>
         {
@@ -272,7 +275,9 @@ internal sealed partial class AndroidSliceShell
         var (key, tag) = ("start." + id, $"{StartKey}.{id}");
         var shown = LanguageName(chosen);
         var value = StartWords(shown, 28, palette.Text, palette.HeadingFont, FontWeight.Bold);
-        value.Modifier = Modifier.Weight(1f);
+        value.Modifier = Modifier.Weight(1f).ClearAndSetSemantics(_ => { });
+        var label = StartWords(name, 17, palette.SecondaryText, null, FontWeight.Normal);
+        label.Modifier = Modifier.ClearAndSetSemantics(_ => { });
         var menu = PopupMenu(_moreMenu == key, CloseMoreMenu);
         foreach (var language in offered)
         {
@@ -301,7 +306,7 @@ internal sealed partial class AndroidSliceShell
                         semantics.StateDescription(shown);
                         semantics.Role(SemanticsRole.DropdownList);
                     }).Padding(vertical: 8),
-                    StartWords(name, 17, palette.SecondaryText, null, FontWeight.Normal),
+                    label,
                     new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically)
                     {
                         Modifier.FillMaxWidth().HeightIn(min: 40),
@@ -417,7 +422,9 @@ internal sealed partial class AndroidSliceShell
                 Modifier = Modifier.FillMaxWidth().HeightIn(min: 56).TestTag($"{StartKey}.{first.Tag}"),
                 Shape = Shape.RoundedCorners(28),
             };
-            button.Add(StartWords(label, 17, palette.OnPrimary, null, FontWeight.Bold));
+            var text = StartWords(label, 17, palette.OnPrimary, null, FontWeight.Bold);
+            text.Align = TextAlign.Center;
+            button.Add(text);
             parts.Add(Filled(button));
         }
         if (second is { } quiet && said.Second is { } other)
@@ -433,7 +440,9 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(tag),
         };
-        button.Add(StartWords(label, 17, color, null, FontWeight.SemiBold));
+        var text = StartWords(label, 17, color, null, FontWeight.SemiBold);
+        text.Align = TextAlign.Center;
+        button.Add(text);
         return button;
     }
 
@@ -492,6 +501,7 @@ internal sealed partial class AndroidSliceShell
     private Text StartWords(string value, double size, Color color, FontFamily? face, FontWeight weight, string? tag = null, bool heading = false)
     {
         var dp = size > 24 ? Math.Min(ActivityDp(size), size * 1.5) : ActivityDp(size);
+        var sp = ActivitySpOf(dp);
         return new(WholeWords(value))
         {
             Modifier = (tag is null ? Modifier.Companion : Modifier.TestTag(tag)).ClearAndSetSemantics(semantics =>
@@ -501,8 +511,9 @@ internal sealed partial class AndroidSliceShell
                     semantics.Heading();
             }),
             Color = color,
-            FontSize = ActivitySp(dp),
-            LineHeight = ActivitySp(dp * (size > 24 ? 1.1 : 1.35)),
+            FontSize = new Sp(sp),
+            // Compose takes it as a share of the size.
+            LineHeight = new Sp(sp * (size > 24 ? 1.1f : 1.35f)),
             LetterSpacing = new Sp(0),
             FontFamily = face,
             FontWeight = weight,

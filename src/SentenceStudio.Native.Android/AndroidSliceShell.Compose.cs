@@ -195,7 +195,7 @@ internal sealed partial class AndroidSliceShell
             };
         }
         // Same honest text as the iOS Dashboard and its PendingSync phase.
-        if (state.HasPendingSync && !IsStartStillSyncing
+        if (state.HasPendingSync && !IsFirstSyncOnItsWay
             && state.Phase is NativePhase.Ready or NativePhase.Empty)
             top.Add(StatusAlert(Localize("Native_SyncPending"), palette,
                 automationId: "native.dashboard.sync.caption"));

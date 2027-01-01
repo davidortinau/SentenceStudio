@@ -421,8 +421,10 @@ internal sealed partial class AndroidSliceShell
     private double ActivityDp(double sp) => activity.Resources?.DisplayMetrics is { } metrics
         ? TypedValue.ApplyDimension(ComplexUnitType.Sp, (float)sp, metrics) / WindowDensity : sp;
 
-    private Sp ActivitySp(double dp) => new(activity.Resources?.DisplayMetrics is { } metrics
-        ? TypedValue.DeriveDimension(ComplexUnitType.Sp, (float)dp * WindowDensity, metrics) : (float)dp);
+    private Sp ActivitySp(double dp) => new(ActivitySpOf(dp));
+
+    private float ActivitySpOf(double dp) => activity.Resources?.DisplayMetrics is { } metrics
+        ? TypedValue.DeriveDimension(ComplexUnitType.Sp, (float)dp * WindowDensity, metrics) : (float)dp;
 
     /// <summary>
     /// Text of its own size, which grows with the learner's text size. The theme's line height is
