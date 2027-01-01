@@ -26,7 +26,7 @@ internal sealed class AndroidMountainPicture
     private (Mountain Mountain, double Width, double Height, AndroidVisualPalette Palette, float Density)? _of;
     private MountainLight? _light;
     private ImageBitmap? _image;
-    private IReadOnlyList<MountainLayer> _raised = [];
+    private IReadOnlyList<MountainLayer> _raised = [], _marks = [];
 
     internal MountainLayout Layout { get; private set; } = new(0, []);
 
@@ -42,13 +42,13 @@ internal sealed class AndroidMountainPicture
             Layout = layout ?? MountainLayout.For(mountain.Met, width, height, LargestSpacing);
         var drawing = MountainDrawing.For(mountain, Layout, palette.Theme.IsDarkSurface, light);
         var kept = _of == of
-            ? _layers.ToDictionary(item => (item.Layer.Source ?? string.Empty, item.Layer.IsKnown, item.Layer.Count), item => item.Path)
+            ? _layers.ToDictionary(item => (item.Layer.Source ?? string.Empty, item.Layer.IsKnown, item.Layer.Count, item.Layer.Line), item => item.Path)
             : [];
         _layers.Clear();
         foreach (var layer in drawing.Layers)
-            _layers.Add((layer, kept.TryGetValue((layer.Source ?? string.Empty, layer.IsKnown, layer.Count), out var path)
+            _layers.Add((layer, kept.TryGetValue((layer.Source ?? string.Empty, layer.IsKnown, layer.Count, layer.Line), out var path)
                 ? path : PathOf(layer, density)));
-        _raised = drawing.Raised;
+        (_marks, _raised) = (drawing.Marks, drawing.Raised);
         (_of, _light) = (of, light);
         _image = ImageOf((int)Math.Ceiling(width * density), (int)Math.Ceiling(height * density), palette, density);
     }
@@ -67,8 +67,8 @@ internal sealed class AndroidMountainPicture
         var bitmap = Bitmap.CreateBitmap(Math.Max(1, width), Math.Max(1, height), Bitmap.Config.Argb8888!);
         using var canvas = new NativeCanvas(bitmap);
         using var paint = new Paint(PaintFlags.AntiAlias);
-        // The larger words are a few and are not kept: one can be equal to a layer under it in all but its place.
-        foreach (var (layer, path) in _layers.Concat(_raised.Select(layer => (Layer: layer, Path: PathOf(layer, density)))))
+        // The marks and the larger words are not kept: one can be equal to a layer under it in all but its place.
+        foreach (var (layer, path) in _layers.Concat(_marks.Concat(_raised).Select(layer => (Layer: layer, Path: PathOf(layer, density)))))
         {
             paint.Color = global::Android.Graphics.Color.ParseColor(layer.IsPage ? palette.Theme.Body : palette.Sources.Of(layer.Source));
             paint.Alpha = (int)Math.Round(layer.Opacity * 255);
@@ -125,15 +125,19 @@ internal sealed class AndroidMountainPicture
             .MinBy(at => Math.Pow(at.X - point.X, 2) + Math.Pow(at.Y - point.Y, 2));
     }
 
-    /// <summary>Words that fill in over the picture: a dot of its source's colour on each, as large as it has become.</summary>
-    internal void DrawFilling(DrawScope scope, IReadOnlyList<string> words, Func<int, double> size, int begun, AndroidVisualPalette palette)
+    /// <summary>What comes in over the picture: on each word its mark or its dot, as large as it has become.</summary>
+    internal void DrawSteps(DrawScope scope, IReadOnlyList<MountainStep> steps, Func<int, double> size, int begun, AndroidVisualPalette palette)
     {
         if (_of is not { } of)
             return;
-        for (var at = 0; at < begun && at < words.Count; at++)
-            if (of.Mountain.IndexOf(words[at]) is var word and >= 0 && Layout.Points[word] is var point)
-                scope.DrawCircle(Color.FromHex(palette.Sources.Of(of.Mountain.Words[word].Source)), (float)(Layout.Radius * size(at)) * of.Density,
-                    new Offset((float)point.X * of.Density, (float)point.Y * of.Density));
+        for (var at = 0; at < begun && at < steps.Count; at++)
+        {
+            var step = steps[at];
+            var grown = (float)size(at) * of.Density;
+            scope.DrawCircle(Color.FromHex(palette.Sources.Of(step.Source)), (float)step.Radius * grown,
+                new Offset((float)step.X * of.Density, (float)step.Y * of.Density),
+                style: step.Line > 0 ? DrawingStyle.Stroke((float)step.Line * grown) : DrawingStyle.Fill);
+        }
     }
 
     /// <summary>The word a touch picks, in pixels; the lens that is open answers a tap, and a drag passes it by.</summary>

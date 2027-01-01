@@ -26,7 +26,7 @@ internal sealed partial class AndroidSliceShell
     private StudyMountain? _studyMountain;
 
     /// <summary>
-    /// How far which words have filled in. Kept here and not in the composition, which starts again when a notice over the
+    /// How far which words have been marked and filled in. Kept here and not in the composition, which starts again when a notice over the
     /// header goes or a sync brings a new mountain of the same words.
     /// </summary>
     private (string Words, TimeSpan Elapsed) _studyFill = (string.Empty, TimeSpan.Zero);
@@ -187,18 +187,18 @@ internal sealed partial class AndroidSliceShell
     }
 
     /// <summary>
-    /// The picture. The words that became known since this device last showed them fill in one after another, once, when the
-    /// page is there to be seen; with animations removed they are filled in at once.
+    /// The picture. What is new since this device last showed it comes in one after another, once, when the page is there to be
+    /// seen: the marks of words practiced today, then the words that became known. With animations removed all is there at once.
     /// </summary>
     private ComposableNode StudyMountainPicture(StudyMountain study, TodaysMountain today, double width, double height, double seenTo,
         AndroidVisualPalette palette)
     {
-        var filling = today.Filling;
-        var moves = filling.Count > 0 && global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
-        _studyPicture.Set(moves ? today.At(0) : today.Mountain, MountainLight.All, width, height, palette, WindowDensity, today.Layout);
+        var steps = today.Steps(palette.Theme.IsDarkSurface);
+        var moves = steps.Count > 0 && global::Android.Animation.ValueAnimator.AreAnimatorsEnabled();
+        _studyPicture.Set(moves ? today.At(0, 0) : today.Mountain, MountainLight.All, width, height, palette, WindowDensity, today.Layout);
         var (size, tall) = (new Dp((float)width), new Dp((float)height));
         var still = new Box { Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope => _studyPicture.Draw(scope)) };
-        if (filling.Count == 0)
+        if (steps.Count == 0)
             return still;
         return new Box
         {
@@ -206,8 +206,8 @@ internal sealed partial class AndroidSliceShell
             still,
             new Composed(composer =>
             {
-                var pace = new MountainFillPace(filling.Count);
-                var words = string.Join(',', filling);
+                var pace = new MountainFillPace(steps.Count);
+                var words = $"{string.Join(',', today.Marking)}|{string.Join(',', today.Filling)}";
                 var key = AndroidEffectKey.Of(words);
                 if (_studyFill.Words != words)
                     _studyFill = (words, TimeSpan.Zero);
@@ -234,7 +234,8 @@ internal sealed partial class AndroidSliceShell
                     {
                         _ = frames.Value;
                         var at = _studyFill.Elapsed;
-                        _studyPicture.DrawFilling(scope, filling, word => pace.Size(word, at), pace.Begun(at), palette);
+                        if (moves)
+                            _studyPicture.DrawSteps(scope, steps, step => pace.Size(step, at), pace.Begun(at), palette);
                     }),
                 };
             }),

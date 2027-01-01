@@ -202,7 +202,7 @@ public sealed class AndroidQuizSettingsByLanguageContractTests
             "private static string StudyLanguageTag(");
         // The header is the language being studied.
         // It heads the Study board; the app bar carries the page's title, as on iOS.
-        Assert.Contains("StudyLanguageHeading(palette, 28),", Source("AndroidSliceShell.StudyBoard.Compose.cs"));
+        Assert.Contains("StudyLanguageHeading(palette, 28) }", Source("AndroidSliceShell.StudyBoard.Compose.cs"));
         Assert.DoesNotContain("StudyLanguageHeading(", Source("AndroidSliceShell.Visual.cs"));
         Assert.Contains("var name = LanguageName(current);", heading);
         // With nothing to switch to or add it is a plain heading.

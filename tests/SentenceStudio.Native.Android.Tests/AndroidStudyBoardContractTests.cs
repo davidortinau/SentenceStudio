@@ -22,10 +22,10 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Equal(2, Regex.Matches(shell, @"_dashboard\.ShowsBothFocuses = true;").Count);
         var dashboard = SourceSlice.Between(Source("AndroidSliceShell.Compose.cs"),
             "private ComposableNode RenderDashboard(", "private ComposableNode RenderNewLearner(");
-        Assert.Contains("AddStudyBoard(viewport, palette);", dashboard);
+        Assert.Contains("AddStudyBoard(viewport, top, palette);", dashboard);
         // The start view and the welcome stay ahead of the board.
         Assert.True(dashboard.IndexOf("viewport.Add(RenderNewLearner(palette));", StringComparison.Ordinal)
-            < dashboard.IndexOf("AddStudyBoard(viewport, palette);", StringComparison.Ordinal));
+            < dashboard.IndexOf("AddStudyBoard(viewport, top, palette);", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class AndroidStudyBoardContractTests
     {
         var header = SourceSlice.Between(Source(Board), "private ComposableNode StudyHeader(",
             "// ---- Focus column");
-        Assert.Contains("StudyLanguageHeading(palette, 28),", header);
+        Assert.Contains("StudyLanguageHeading(palette, 28) }", header);
         // The shared texts and count: a ring for the words met, a dot for the known ones, one sentence for TalkBack.
         Assert.Contains("StudySummaryText.From(vocab, Localize)", header);
         Assert.Contains("semantics.ContentDescription(summary.Spoken)", header);
@@ -302,8 +302,8 @@ public sealed class AndroidStudyBoardContractTests
     {
         var board = SourceSlice.Between(Source(Board), "private void AddStudyBoard(", "// ---- Header");
         Assert.Contains("if (NativeAdaptiveLayout.StudyBoardSideBySide(WindowWidthDp, WindowFontScale))", board);
-        Assert.Contains("Modifier.Width((int)NativeAdaptiveLayout.StudyFocusColumnWidth)", board);
-        Assert.Contains("StudyActivitiesCard(palette, Modifier.Weight(1f))", board);
+        Assert.Contains("StudyFocusWithMountain(NativeAdaptiveLayout.StudyFocusColumnWidth, besideActivities: true, palette)", board);
+        Assert.Contains("StudyActivitiesCard(palette, StudyMeasured(Modifier.Weight(1f), \"activities\"))", board);
         Assert.Contains("StudyActivitiesCard(palette, Modifier.FillMaxWidth())", board);
         Assert.Contains("Alignment.Vertical.Top", board);
     }

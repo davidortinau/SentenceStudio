@@ -94,7 +94,7 @@ internal class StudyMountain(IServiceScopeFactory scopes, DeviceUserScopeProvide
             return;
         // Read again with nothing new: the mountain that stands stays the same one.
         if (words is not null && _words is { } last && filled?.ToStored() == _filled?.ToStored() && words.StartUtc == last.StartUtc
-            && words.Words.SequenceEqual(last.Words) && words.BecameKnown.SequenceEqual(last.BecameKnown)
+            && words.PracticedToday.SetEquals(last.PracticedToday) && words.Words.SequenceEqual(last.Words) && words.BecameKnown.SequenceEqual(last.BecameKnown)
             && words.PracticedBefore.Count == last.PracticedBefore.Count && !words.PracticedBefore.Except(last.PracticedBefore).Any())
             return;
         (_words, _filled) = (words, filled);

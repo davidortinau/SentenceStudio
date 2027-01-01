@@ -91,12 +91,12 @@ public sealed class AndroidAdaptiveLayoutContractTests
     {
         var dashboard = SourceSlice.Between(Source("AndroidSliceShell.Compose.cs"),
             "private ComposableNode RenderDashboard(", "private ComposableNode RenderNewLearner(");
-        Assert.Contains("var halves = StudyHalves(appBar, viewport, palette);", dashboard);
+        Assert.Contains("var halves = StudyHalves(appBar, viewport, top, palette);", dashboard);
         var halves = SourceSlice.Between(Source("AndroidSliceShell.StudyBoard.Compose.cs"),
             "private ComposableNode? StudyHalves(", "// ---- Header");
         Assert.Contains("NativeAdaptiveLayout.StudyInHalves(WindowPosture", halves);
         Assert.Contains("ContentFoldSplit() is not { } split", halves);
-        Assert.Contains("StudyHeader(palette, firstWidth)", halves);
+        Assert.Contains("StudyHeader(palette, firstWidth, cardsBelow: !book)", halves);
         Assert.Contains("StudyActivitiesCard(palette, Modifier.FillMaxWidth(), secondWidth)", halves);
         // Each half scrolls on its own.
         Assert.Contains("composer.Remember(() => new AndroidX.Compose.ScrollState())", halves);

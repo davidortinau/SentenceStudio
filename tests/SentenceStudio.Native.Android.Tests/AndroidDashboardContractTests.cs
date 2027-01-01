@@ -31,7 +31,7 @@ public sealed class AndroidDashboardContractTests
         Assert.Contains(".VerticalScroll(_dashboardScroll)", compose);
         // The Study board replaced the two modes, Today's Insight, the plan cards and the
         // statistics (Study redesign, as on iOS and the web).
-        Assert.Contains("AddStudyBoard(viewport, palette);", compose);
+        Assert.Contains("AddStudyBoard(viewport, top, palette);", compose);
         foreach (var gone in new[] { "SelectedPlanMode()", "AddLearningProgress(", "StudyInsight(",
                      "RenderPlanCard(", "Dashboard_ChooseMyOwn", "native.dashboard.mode." })
             Assert.DoesNotContain(gone, compose);
@@ -39,9 +39,9 @@ public sealed class AndroidDashboardContractTests
         Assert.False(File.Exists(Path.Combine(Root, "AndroidSliceShell.Dashboard.Insight.Compose.cs")));
         Assert.Contains("_preview && Destination is not (NativeDestination.Dashboard",
             compose);
-        Assert.Contains("viewport.Add(StatusAlert(\"Debug preview - isolated sample",
+        Assert.Contains("top.Add(StatusAlert(\"Debug preview - isolated sample",
             compose);
-        Assert.Contains("viewport.Add(StatusAlert(Error.Value, palette, error: true",
+        Assert.Contains("top.Add(StatusAlert(Error.Value, palette, error: true",
             compose);
         Assert.DoesNotContain("BottomNavigation", compose);
     }
@@ -81,7 +81,7 @@ public sealed class AndroidDashboardContractTests
         var visual = Source("AndroidSliceShell.Visual.cs");
         var start = compose.IndexOf("if (!_preview && state.IsNewUser)",
             StringComparison.Ordinal);
-        var modes = compose.IndexOf("AddStudyBoard(viewport, palette);",
+        var modes = compose.IndexOf("AddStudyBoard(viewport, top, palette);",
             start, StringComparison.Ordinal);
         Assert.True(start >= 0 && modes > start);
         Assert.Contains("viewport.Add(RenderNewLearner(palette))",
