@@ -60,6 +60,36 @@ public class ThemeStylesheetConsistencyTests
     }
 
     [Fact]
+    public void The_javascript_web_fonts_match_the_catalogue()
+    {
+        var appJs = ReadSource("src", "SentenceStudio.UI", "wwwroot", "js", "app.js");
+        var fonts = Regex.Match(appJs, @"THEME_WEB_FONTS\s*=\s*\{(?<items>[^}]*)\}");
+        fonts.Success.Should().BeTrue();
+
+        Regex.Matches(fonts.Groups["items"].Value, @"(?<id>[\w-]+): '(?<url>[^']+)'")
+            .Select(m => (m.Groups["id"].Value, m.Groups["url"].Value))
+            .Should().Equal(ThemeCatalog.All.Where(t => t.WebFonts is not null).Select(t => (t.Id, t.WebFonts!)));
+        ReadSource("src", "SentenceStudio.WebApp", "Components", "App.razor")
+            .Should().Contain("CurrentDescriptor.WebFonts", "the first paint takes the same fonts");
+    }
+
+    [Fact]
+    public void A_themes_own_faces_are_served_by_the_app()
+    {
+        // MAUI works without a network, so these come from the shared UI's static assets.
+        var css = ReadSource("src", "SentenceStudio.UI", "wwwroot", "css", "app.css");
+        var faces = Regex.Matches(css, @"@font-face\s*\{[^}]*url\('(?<url>[^']+)'\)");
+
+        faces.Should().HaveCount(5);
+        foreach (Match face in faces)
+        {
+            face.Groups["url"].Value.Should().StartWith("../fonts/");
+            File.Exists(Path.Combine(RepoRoot(), "src", "SentenceStudio.UI", "wwwroot", "css", face.Groups["url"].Value))
+                .Should().BeTrue(face.Groups["url"].Value);
+        }
+    }
+
+    [Fact]
     public void App_razor_emits_the_stylesheet_swap_during_the_server_render()
     {
         var appRazor = ReadSource("src", "SentenceStudio.WebApp", "Components", "App.razor");

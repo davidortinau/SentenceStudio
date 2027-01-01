@@ -16,7 +16,24 @@
        Default white works for most themes with dark primary colors.
        Themes with light primary colors override below. */
     --ss-on-primary: #fff;
-    
+
+    /* The primary as text, a line or a focus ring on the page: the primary itself, but where a
+       theme needs a darker one there. */
+    --ss-primary-ink: var(--bs-primary);
+
+    /* Text on a fill of what is right or wrong. */
+    --ss-on-success: #fff;
+    --ss-on-danger: #fff;
+
+    /* Where a word came from: one light and one dark set for every theme. */
+    --ss-source-drama: #E0531D;
+    --ss-source-reading: #CF3F79;
+    --ss-source-class: #A87000;
+    --ss-source-audio: #0B8573;
+    --ss-source-app: #3A69CF;
+    --ss-source-list: #5A2BA8;
+    --ss-source-unsorted: var(--bs-secondary-color);
+
     /* Proficiency colors */
     --ss-proficiency-low: #FF8C00;
 }
@@ -65,6 +82,12 @@
     --bs-warning-rgb: 255, 194, 51;
     --bs-danger: #E13B30;
     --bs-danger-rgb: 225, 59, 48;
+    --ss-source-drama: #FF7F4D;
+    --ss-source-reading: #FF9FC6;
+    --ss-source-class: #FFD23F;
+    --ss-source-audio: #46C9AE;
+    --ss-source-app: #86AEFF;
+    --ss-source-list: #9A7BFF;
 }
 
 /* ============================================
@@ -413,6 +436,129 @@
 }
 
 /* ============================================
+   THEME: Moeum (its fonts and controls are at the end of this file)
+   ============================================ */
+[data-ss-theme="moeum"][data-bs-theme="light"] {
+    --bs-primary: #FF7F4D;
+    --bs-primary-rgb: 255, 127, 77;
+    --bs-secondary: #8F5F49;
+    --bs-secondary-rgb: 143, 95, 73;
+    --bs-success: #0B6B43;
+    --bs-success-rgb: 11, 107, 67;
+    --bs-danger: #B5173A;
+    --bs-danger-rgb: 181, 23, 58;
+    --bs-warning: #B07000;
+    --bs-warning-rgb: 176, 112, 0;
+    --bs-info: #2F6690;
+    --bs-info-rgb: 47, 102, 144;
+
+    --bs-body-bg: #FFF9F3;
+    --bs-body-bg-rgb: 255, 249, 243;
+    --bs-body-color: #2A0F05;
+    --bs-body-color-rgb: 42, 15, 5;
+    --bs-secondary-bg: #FFF4EA;
+    --bs-secondary-bg-rgb: 255, 244, 234;
+    --bs-tertiary-bg: #FFEADB;
+    --bs-tertiary-bg-rgb: 255, 234, 219;
+    --bs-secondary-color: #6E4837;
+    --bs-secondary-color-rgb: 110, 72, 55;
+    --bs-tertiary-color: #7C5946;
+    --bs-tertiary-color-rgb: 124, 89, 70;
+    --bs-border-color: #D9B39D;
+    --bs-border-color-rgb: 217, 179, 157;
+    --bs-link-color: #B23A0A;
+    --bs-link-color-rgb: 178, 58, 10;
+    --bs-link-hover-color: #2A0F05;
+    --bs-link-hover-color-rgb: 42, 15, 5;
+
+    --bs-success-bg-subtle: #DDF2E4;
+    --bs-success-text-emphasis: #0A5534;
+    --bs-success-border-subtle: #9FD4B5;
+    --bs-danger-bg-subtle: #FDE0E3;
+    --bs-danger-text-emphasis: #8A0F2C;
+    --bs-danger-border-subtle: #EDA9B4;
+    --bs-info-bg-subtle: #E4EEF5;
+    --bs-info-text-emphasis: #1D4866;
+    --bs-info-border-subtle: #A9C6DA;
+    --bs-warning-bg-subtle: #FFF0C7;
+    --bs-warning-text-emphasis: #6B4700;
+    --bs-warning-border-subtle: #E6C777;
+
+    --ss-on-primary: #2A0F05;
+    --ss-primary-text: #B23A0A;
+    --ss-primary-ink: #B23A0A;
+    --ss-on-success: #FFFFFF;
+    --ss-on-danger: #FFFFFF;
+    --ss-on-warning: #000000;
+    --ss-on-info: #FFFFFF;
+    --ss-accent: #B82F66;
+    --ss-on-accent: #FFFFFF;
+    --ss-surface-elevated: #FFDDC6;
+    --moeum-dark: #2A0F05;
+    --ss-surface-tile: #FFF9F3;
+}
+
+[data-ss-theme="moeum"][data-bs-theme="dark"] {
+    --bs-primary: #FF7F4D;
+    --bs-primary-rgb: 255, 127, 77;
+    --bs-secondary: #A06F57;
+    --bs-secondary-rgb: 160, 111, 87;
+    --bs-success: #6FDDA6;
+    --bs-success-rgb: 111, 221, 166;
+    --bs-danger: #FF7488;
+    --bs-danger-rgb: 255, 116, 136;
+    --bs-warning: #FFC94D;
+    --bs-warning-rgb: 255, 201, 77;
+    --bs-info: #9CC4E4;
+    --bs-info-rgb: 156, 196, 228;
+
+    --bs-body-bg: #1F0B04;
+    --bs-body-bg-rgb: 31, 11, 4;
+    --bs-body-color: #FFF3E8;
+    --bs-body-color-rgb: 255, 243, 232;
+    --bs-secondary-bg: #2A1107;
+    --bs-secondary-bg-rgb: 42, 17, 7;
+    --bs-tertiary-bg: #34170B;
+    --bs-tertiary-bg-rgb: 52, 23, 11;
+    --bs-secondary-color: #DDBCAA;
+    --bs-secondary-color-rgb: 221, 188, 170;
+    --bs-tertiary-color: #B8937F;
+    --bs-tertiary-color-rgb: 184, 147, 127;
+    --bs-border-color: #6B4130;
+    --bs-border-color-rgb: 107, 65, 48;
+    --bs-link-color: #FF7F4D;
+    --bs-link-color-rgb: 255, 127, 77;
+    --bs-link-hover-color: #FFF3E8;
+    --bs-link-hover-color-rgb: 255, 243, 232;
+
+    --bs-success-bg-subtle: #0D2A1C;
+    --bs-success-text-emphasis: #8FE6B9;
+    --bs-success-border-subtle: #2C6B4A;
+    --bs-danger-bg-subtle: #3D0C16;
+    --bs-danger-text-emphasis: #FFB0B8;
+    --bs-danger-border-subtle: #8C2F40;
+    --bs-info-bg-subtle: #1C2630;
+    --bs-info-text-emphasis: #B5D6EC;
+    --bs-info-border-subtle: #3B5568;
+    --bs-warning-bg-subtle: #3A2A05;
+    --bs-warning-text-emphasis: #FFD978;
+    --bs-warning-border-subtle: #8A6914;
+
+    --ss-on-primary: #2A0F05;
+    --ss-primary-text: #FF7F4D;
+    --ss-primary-ink: #FF7F4D;
+    --ss-on-success: #2A0F05;
+    --ss-on-danger: #2A0F05;
+    --ss-on-warning: #2A0F05;
+    --ss-on-info: #2A0F05;
+    --ss-accent: #FF9FC6;
+    --ss-on-accent: #2A0F05;
+    --ss-surface-elevated: #43200F;
+    --moeum-dark: #6B4130;
+    --ss-surface-tile: #43200F;
+}
+
+/* ============================================
    BASE STYLES
    ============================================ */
 html, body {
@@ -671,7 +817,7 @@ h3:focus,
 .btn-ss-danger {
     background-color: var(--bs-danger);
     border-color: var(--bs-danger);
-    color: white;
+    color: var(--ss-on-danger);
     font-size: calc(14px * var(--ss-font-scale, 1));
     border-radius: var(--bs-border-radius);
     padding: 10px 14px;
@@ -684,7 +830,7 @@ h3:focus,
 .btn-ss-danger:active {
     background-color: var(--bs-danger) !important;
     border-color: var(--bs-danger) !important;
-    color: white !important;
+    color: var(--ss-on-danger) !important;
     filter: brightness(1.1);
 }
 
@@ -740,7 +886,7 @@ h3:focus,
 
 .form-control-ss:focus {
     background-color: var(--bs-body-bg);
-    border-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
     color: var(--bs-body-color);
     box-shadow: 0 0 0 0.2rem rgba(107, 140, 255, 0.25);
 }
@@ -763,7 +909,7 @@ h3:focus,
 
 .badge-ss-success {
     background-color: var(--bs-success);
-    color: white;
+    color: var(--ss-on-success);
 }
 
 .badge-ss-warning {
@@ -877,6 +1023,17 @@ h3:focus,
     overflow: hidden;
 }
 
+/* Study's mountain, which Bootstrap Icons does not have. */
+.ss-icon-mountain::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    background-color: currentColor;
+    -webkit-mask: var(--mountain) center / contain no-repeat;
+    mask: var(--mountain) center / contain no-repeat;
+    --mountain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M.9 13.5 6 3l3.3 6.3L10.9 6.8 15.1 13.5z'/%3E%3C/svg%3E");
+}
+
 /* Collapsed: hide labels, center icons */
 .sidebar-nav.collapsed .nav-link-ss {
     justify-content: center;
@@ -933,7 +1090,7 @@ h3:focus,
 
 .nav-link-ss.active {
     background-color: var(--bs-tertiary-bg) !important;
-    color: var(--bs-primary) !important;
+    color: var(--ss-primary-ink) !important;
     font-weight: 600;
 }
 
@@ -1124,7 +1281,7 @@ h3:focus,
 }
 
 .ts-wrapper.focus .ts-control {
-    border-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
     box-shadow: 0 0 0 0.2rem rgba(107, 140, 255, 0.25);
 }
 
@@ -1138,7 +1295,7 @@ h3:focus,
 /* Single select: selected value text uses primary color */
 .ts-wrapper.single .ts-control .item {
     background-color: transparent !important;
-    color: var(--bs-primary) !important;
+    color: var(--ss-primary-ink) !important;
     font-weight: 500;
 }
 
@@ -1194,7 +1351,7 @@ h3:focus,
 }
 
 .theme-swatch.selected {
-    border-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
     background-color: var(--bs-secondary-bg);
 }
 
@@ -1331,7 +1488,7 @@ h3:focus,
     background-color: rgba(var(--bs-primary-rgb), 0.08);
 }
 .reading-word:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 1px;
 }
 .reading-word--vocab {
@@ -1368,7 +1525,7 @@ h3:focus,
 .reading-speaker--current,
 .reading-play-mark--current,
 .reading-translate--on {
-    color: var(--bs-primary);
+    color: var(--ss-primary-ink);
 }
 .reading-play-mark {
     font-size: 0.875rem;
@@ -1385,7 +1542,7 @@ h3:focus,
 .reading-play-mark:focus-visible,
 .reading-translate:focus-visible,
 .reading-lookup:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: -2px;
 }
 .reading-translation {
@@ -1405,7 +1562,7 @@ h3:focus,
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1.4;
-    color: var(--bs-primary);
+    color: var(--ss-primary-ink);
 }
 .reading-page__header .reading-code-button--on {
     background-color: var(--bs-primary);
@@ -1414,7 +1571,7 @@ h3:focus,
 .reading-size-glyph {
     font-weight: 600;
     font-size: 1.125rem;
-    color: var(--bs-primary);
+    color: var(--ss-primary-ink);
 }
 .reading-size-glyph--small {
     font-size: 0.8125rem;
@@ -1649,7 +1806,7 @@ h3:focus,
 .cloze-option:hover {
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    border-color: var(--bs-primary) !important;
+    border-color: var(--ss-primary-ink) !important;
 }
 
 /* Vocabulary matching tiles */
@@ -1664,7 +1821,7 @@ h3:focus,
 }
 
 .minimal-pair-option:hover {
-    border-color: var(--bs-primary) !important;
+    border-color: var(--ss-primary-ink) !important;
     background-color: rgba(var(--bs-primary-rgb), 0.1);
 }
 
@@ -1705,7 +1862,7 @@ h3:focus,
 
 .dropdown-item:hover {
     background-color: rgba(var(--bs-primary-rgb), 0.15);
-    color: var(--bs-primary);
+    color: var(--ss-primary-ink);
 }
 
 /* ─── Shared activity page layout (sticky bottom input) ─── */
@@ -2149,7 +2306,7 @@ main.main-content:has(.matching-page-wrapper) {
 }
 
 .counter-chip:hover:not(:disabled) {
-    border-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
@@ -2221,7 +2378,7 @@ main.main-content:has(.matching-page-wrapper) {
 }
 
 .time-card:hover:not(:disabled) {
-    border-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
@@ -2793,7 +2950,7 @@ body.coach-open .toast-container-ss {
 }
 
 .coach-jump-latest:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 2px;
 }
 
@@ -2827,7 +2984,7 @@ body.coach-open .toast-container-ss {
     align-self: flex-end;
     text-align: end;
     background-color: var(--bs-secondary-bg);
-    border-inline-end: 3px solid var(--bs-primary);
+    border-inline-end: 3px solid var(--ss-primary-ink);
     border-radius: var(--bs-border-radius);
     padding: 0.5rem 0.75rem;
 }
@@ -2944,7 +3101,7 @@ body.coach-open .toast-container-ss {
    this class sits on. */
 .coach-report-flag:focus-visible,
 .coach-evidence-toggle:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 2px;
     border-radius: var(--bs-border-radius);
 }
@@ -2965,7 +3122,7 @@ body.coach-open .toast-container-ss {
 /* This is where focus lands after a report is filed, so it has to be able to show that it has it.
    It carries tabindex="-1" and nothing else would draw a ring on a non-interactive span. */
 .coach-report-done:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 2px;
     border-radius: var(--bs-border-radius);
 }
@@ -3230,7 +3387,7 @@ body.coach-open .toast-container-ss {
     padding: 0.75rem;
 }
 
-.coach-card-suggestion { border-left: 3px solid var(--bs-primary); }
+.coach-card-suggestion { border-left: 3px solid var(--ss-primary-ink); }
 .coach-card-receipt { border-left: 3px solid var(--bs-success); }
 .coach-card-alert { border-left: 3px solid var(--bs-danger); }
 .coach-card-notice { border-left: 3px solid var(--bs-warning); }
@@ -3284,7 +3441,7 @@ body.coach-open .toast-container-ss {
    ring inside the coach only — do not widen the global rule. */
 .coach-workspace :is(h1, h2, h3, [tabindex], button, a, textarea, input):focus-visible,
 .coach-page :is(h1, h2, h3, [tabindex], button, a, textarea, input):focus-visible {
-    outline: 2px solid var(--bs-primary) !important;
+    outline: 2px solid var(--ss-primary-ink) !important;
     outline-offset: 2px;
     box-shadow: none !important;
 }
@@ -3763,7 +3920,7 @@ body:has(.sam-fab) .shared-ingest-toast {
 .sam-fab:focus-visible {
     transform: scale(1.08);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 2px;
 }
 
@@ -4012,7 +4169,7 @@ body:has(.sam-fab) .shared-ingest-toast {
 }
 
 .sam-panel__btn:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: -2px;
 }
 
@@ -4075,7 +4232,7 @@ body:has(.sam-fab) .shared-ingest-toast {
     gap: 0.5rem;
 }
 
-.sam-write--proposed { border-left-color: var(--bs-primary); }
+.sam-write--proposed { border-left-color: var(--ss-primary-ink); }
 .sam-write--confirming { border-left-color: var(--bs-danger); }
 .sam-write--applied { border-left-color: var(--bs-success); }
 .sam-write--undone,
@@ -4146,7 +4303,7 @@ body:has(.sam-fab) .shared-ingest-toast {
 }
 
 .sam-write__confirm:focus-visible {
-    outline: 2px solid var(--bs-primary);
+    outline: 2px solid var(--ss-primary-ink);
     outline-offset: 2px;
 }
 
@@ -4409,7 +4566,7 @@ body:has(.sam-fab) .shared-ingest-toast {
     padding: 0.625rem;
     border: 1px solid transparent;
     border-radius: 0.75rem;
-    background-color: var(--ss-surface-elevated, var(--bs-body-bg));
+    background-color: var(--ss-surface-tile, var(--ss-surface-elevated, var(--bs-body-bg)));
     color: inherit;
     text-align: start;
 }
@@ -5902,3 +6059,221 @@ button.practice-option:not([aria-disabled]):hover {
     padding-block: 0.5rem;
     margin-bottom: -1rem;
 }
+
+/* ============================================
+   THEME: Moeum, its fonts and what Bootstrap colours itself
+   ============================================ */
+@font-face {
+    font-family: 'Bricolage Grotesque';
+    font-weight: 800;
+    font-display: swap;
+    src: url('../fonts/BricolageGrotesque-ExtraBold.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/InstrumentSans-Regular.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/InstrumentSans-Medium.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/InstrumentSans-SemiBold.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Instrument Sans';
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/InstrumentSans-Bold.woff2') format('woff2');
+}
+
+[data-ss-theme="moeum"] {
+    --moeum-text: 'Instrument Sans', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --moeum-heading: 'Bricolage Grotesque', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --bs-font-sans-serif: var(--moeum-text);
+    --bs-body-font-family: var(--moeum-text);
+    --bs-focus-ring-color: rgba(var(--bs-link-color-rgb), 0.3);
+    --ss-link-color: var(--bs-link-color);
+}
+
+[data-ss-theme="moeum"] body { font-family: var(--moeum-text); }
+
+/* Large headings and numbers; small ones keep the text's face. */
+[data-ss-theme="moeum"] :is(h1, .h1, .card-title, .ss-display, .ss-large-title, .ss-title1, .ss-title2, .ss-headline, .practice-headline) {
+    font-family: var(--moeum-heading);
+    font-weight: 800;
+}
+
+/* Bootstrap writes its own blue, green and red into these. */
+[data-ss-theme="moeum"] .btn-primary {
+    --bs-btn-color: var(--ss-on-primary);
+    --bs-btn-bg: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-hover-color: var(--ss-on-primary);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--bs-primary) 88%, var(--bs-body-color));
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--ss-on-primary);
+    --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-body-color);
+    --bs-btn-disabled-color: var(--ss-on-primary);
+    --bs-btn-disabled-bg: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    color: var(--bs-btn-color);
+    background-color: var(--bs-btn-bg);
+    border-color: var(--bs-btn-border-color);
+}
+
+[data-ss-theme="moeum"] .btn-primary:hover { background-color: var(--bs-btn-hover-bg); }
+
+[data-ss-theme="moeum"] .btn-outline-primary {
+    --bs-btn-color: var(--ss-primary-ink);
+    --bs-btn-border-color: var(--ss-primary-ink);
+    --bs-btn-hover-color: var(--ss-on-primary);
+    --bs-btn-hover-bg: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-active-color: var(--ss-on-primary);
+    --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-primary);
+    --bs-btn-disabled-color: var(--ss-primary-ink);
+    --bs-btn-disabled-border-color: var(--ss-primary-ink);
+}
+
+[data-ss-theme="moeum"] :is(.btn-danger, .btn-outline-danger) {
+    --bs-btn-hover-color: var(--ss-on-danger);
+    --bs-btn-hover-bg: var(--bs-danger);
+    --bs-btn-hover-border-color: var(--bs-danger);
+    --bs-btn-active-color: var(--ss-on-danger);
+    --bs-btn-active-bg: var(--bs-danger);
+    --bs-btn-active-border-color: var(--bs-danger);
+}
+
+[data-ss-theme="moeum"] .btn-danger {
+    --bs-btn-color: var(--ss-on-danger);
+    --bs-btn-bg: var(--bs-danger);
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-disabled-color: var(--ss-on-danger);
+    --bs-btn-disabled-bg: var(--bs-danger);
+    --bs-btn-disabled-border-color: var(--bs-danger);
+}
+
+[data-ss-theme="moeum"] .btn-outline-danger {
+    --bs-btn-color: var(--bs-danger);
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-disabled-color: var(--bs-danger);
+    --bs-btn-disabled-border-color: var(--bs-danger);
+}
+
+[data-ss-theme="moeum"] .btn-outline-danger:hover { color: var(--ss-on-danger); }
+
+[data-ss-theme="moeum"] .btn-outline-success {
+    --bs-btn-color: var(--bs-success);
+    --bs-btn-border-color: var(--bs-success);
+    --bs-btn-hover-color: var(--ss-on-success);
+    --bs-btn-hover-bg: var(--bs-success);
+    --bs-btn-hover-border-color: var(--bs-success);
+    --bs-btn-active-color: var(--ss-on-success);
+    --bs-btn-active-bg: var(--bs-success);
+    --bs-btn-active-border-color: var(--bs-success);
+    --bs-btn-disabled-color: var(--bs-success);
+    --bs-btn-disabled-border-color: var(--bs-success);
+}
+
+[data-ss-theme="moeum"] .btn-outline-success:hover { color: var(--ss-on-success); }
+
+[data-ss-theme="moeum"] .btn-link {
+    --bs-btn-color: var(--ss-primary-ink);
+    --bs-btn-hover-color: var(--bs-body-color);
+    --bs-btn-active-color: var(--bs-body-color);
+}
+
+[data-ss-theme="moeum"] .btn-secondary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--bs-secondary);
+    --bs-btn-border-color: var(--bs-secondary);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--bs-secondary) 88%, #000);
+    --bs-btn-hover-border-color: var(--bs-secondary);
+    --bs-btn-active-bg: var(--bs-secondary);
+    --bs-btn-active-border-color: var(--bs-body-color);
+    --bs-btn-disabled-bg: var(--bs-secondary);
+    --bs-btn-disabled-border-color: var(--bs-secondary);
+}
+
+[data-ss-theme="moeum"] .btn-outline-secondary { --bs-btn-disabled-color: var(--bs-secondary-color); }
+
+[data-ss-theme="moeum"] .text-primary { color: var(--ss-primary-ink) !important; }
+[data-ss-theme="moeum"] .border-primary { border-color: var(--ss-primary-ink) !important; }
+[data-ss-theme="moeum"] .text-warning { color: var(--bs-warning-text-emphasis) !important; }
+[data-ss-theme="moeum"] :is(.bg-primary, .text-bg-primary):not([class*="bg-opacity"]) { color: var(--ss-on-primary) !important; }
+[data-ss-theme="moeum"] .bg-success:not([class*="bg-opacity"]) { color: var(--ss-on-success) !important; }
+[data-ss-theme="moeum"] .bg-danger:not([class*="bg-opacity"]) { color: var(--ss-on-danger) !important; }
+[data-ss-theme="moeum"] :is(.bg-warning, .text-bg-warning):not([class*="bg-opacity"]) { color: var(--ss-on-warning) !important; }
+[data-ss-theme="moeum"] .bg-info:not([class*="bg-opacity"]) { color: var(--ss-on-info) !important; }
+/* Bootstrap's dark badge is a blue black. */
+[data-ss-theme="moeum"] :is(.bg-dark, .text-bg-dark) { background-color: var(--moeum-dark) !important; }
+[data-ss-theme="moeum"] .badge-ss-warning { color: var(--ss-on-warning); }
+
+/* The current page is the button's colour. */
+[data-ss-theme="moeum"] .nav-link-ss.active {
+    background-color: var(--bs-primary) !important;
+    color: var(--ss-on-primary) !important;
+}
+
+[data-ss-theme="moeum"] .reading-page__header .reading-code-button--on {
+    border-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+}
+
+[data-ss-theme="moeum"] .progress { --bs-progress-bar-bg: var(--bs-primary); }
+
+[data-ss-theme="moeum"] .dropdown-menu {
+    --bs-dropdown-link-active-bg: var(--bs-primary);
+    --bs-dropdown-link-active-color: var(--ss-on-primary);
+}
+
+[data-ss-theme="moeum"] .dropdown-item:is(.active, :active) {
+    background-color: var(--bs-primary);
+    color: var(--ss-on-primary);
+}
+
+[data-ss-theme="moeum"] .list-group {
+    --bs-list-group-active-bg: var(--bs-primary);
+    --bs-list-group-active-border-color: var(--bs-primary);
+    --bs-list-group-active-color: var(--ss-on-primary);
+}
+
+[data-ss-theme="moeum"] .form-check-input { border-color: var(--bs-tertiary-color); }
+
+[data-ss-theme="moeum"] .form-check-input:checked {
+    background-color: var(--bs-primary);
+    border-color: var(--ss-primary-ink);
+}
+
+[data-ss-theme="moeum"] .form-check-input:checked[type="checkbox"] {
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%232A0F05' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3E%3C/svg%3E");
+}
+
+[data-ss-theme="moeum"] .form-check-input:checked[type="radio"] {
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3E%3Ccircle r='2' fill='%232A0F05'/%3E%3C/svg%3E");
+}
+
+[data-ss-theme="moeum"] .form-switch .form-check-input:checked {
+    --bs-form-switch-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3E%3Ccircle r='3' fill='%232A0F05'/%3E%3C/svg%3E");
+}
+
+[data-ss-theme="moeum"] :is(.form-control, .form-select, .form-check-input, .form-control-ss):focus,
+[data-ss-theme="moeum"] .ts-wrapper.focus .ts-control {
+    border-color: var(--ss-primary-ink);
+    box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+
+[data-ss-theme="moeum"] :is(.btn, .form-check-input):focus-visible { box-shadow: 0 0 0 0.1rem var(--bs-body-bg), 0 0 0 0.25rem var(--ss-primary-ink); }
+
+[data-ss-theme="moeum"] .form-range::-webkit-slider-thumb { background-color: var(--ss-primary-ink); }
+[data-ss-theme="moeum"] .form-range::-moz-range-thumb { background-color: var(--ss-primary-ink); }

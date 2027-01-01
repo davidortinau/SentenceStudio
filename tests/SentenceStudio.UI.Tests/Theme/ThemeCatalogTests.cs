@@ -8,7 +8,7 @@ namespace SentenceStudio.UI.Tests.Theme;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Before the catalogue existed, the ten themes were described in four separate places — an id
+/// Before the catalogue existed, the themes were described in four separate places — an id
 /// array, a display-name <c>switch</c>, a preview-colour <c>switch</c>, and a
 /// <c>BOOTSWATCH_THEMES</c> array in JavaScript. Two of those ended in a silent <c>_ =&gt;</c>
 /// fallback, so adding an eleventh theme to the array and forgetting the colours produced a
@@ -19,12 +19,12 @@ namespace SentenceStudio.UI.Tests.Theme;
 public class ThemeCatalogTests
 {
     /// <summary>
-    /// The exact ten, in picker order. A snapshot: adding, removing or reordering a theme is a
+    /// The exact themes, in picker order. A snapshot: adding, removing or reordering a theme is a
     /// product decision and should require deliberately editing this list.
     /// </summary>
     private static readonly string[] ExpectedIds =
     [
-        "seoul-pop", "ocean", "forest", "sunset", "monochrome",
+        "seoul-pop", "ocean", "forest", "sunset", "monochrome", "moeum",
         "flatly", "sketchy", "slate", "vapor", "brite"
     ];
 
@@ -123,6 +123,7 @@ public class ThemeCatalogTests
     [InlineData("forest", ThemeModeBehavior.PaletteFollowsMode)]
     [InlineData("sunset", ThemeModeBehavior.PaletteFollowsMode)]
     [InlineData("monochrome", ThemeModeBehavior.PaletteFollowsMode)]
+    [InlineData("moeum", ThemeModeBehavior.PaletteFollowsMode)]
     [InlineData("flatly", ThemeModeBehavior.PaletteFixedAcrossModes)]
     [InlineData("sketchy", ThemeModeBehavior.PaletteFixedAcrossModes)]
     [InlineData("slate", ThemeModeBehavior.PaletteFixedAcrossModes)]
@@ -173,9 +174,9 @@ public class ThemeCatalogTests
         foreach (var theme in ThemeCatalog.All.Where(t =>
                      t.ModeBehavior == ThemeModeBehavior.PaletteFollowsMode))
         {
-            theme.Light.Primary.Should().NotBe(
-                theme.Dark.Primary,
-                $"{theme.Id} declares light and dark primaries separately in app.css");
+            (theme.Light.Primary, theme.Light.Accent).Should().NotBe(
+                (theme.Dark.Primary, theme.Dark.Accent),
+                $"{theme.Id} declares light and dark colours separately in app.css");
         }
     }
 
