@@ -63,11 +63,11 @@ internal sealed partial class AndroidSliceShell
     {
         const int width = 108, height = 92;
         if (mountain is { Met: > 0 })
-            _mountainSmallPicture.Set(mountain, MountainLight.All, width, height, palette.Theme.IsDarkSurface, WindowDensity);
+            _mountainSmallPicture.Set(mountain, MountainLight.All, width, height, palette, WindowDensity);
         return new Box
         {
             mountain is { Met: > 0 }
-                ? Modifier.Size(width, height).GraphicsLayer().DrawBehind(scope => _mountainSmallPicture.Draw(scope, palette))
+                ? Modifier.Size(width, height).GraphicsLayer().DrawBehind(scope => _mountainSmallPicture.Draw(scope))
                 : Modifier.Size(width, height),
         };
     }
@@ -88,6 +88,9 @@ internal sealed partial class AndroidSliceShell
 
     private ComposableNode MountainContent(AndroidVisualPalette palette)
     {
+        // The Debug preview has no signed-in learner to read for.
+        if (_preview)
+            return MountainEmpty(palette);
         if (ShownMountain is not { } mountain)
             return new Box
             {
@@ -179,13 +182,13 @@ internal sealed partial class AndroidSliceShell
     private ComposableNode MountainPicture(Mountain mountain, AndroidX.Compose.ScrollState scroll, double width, double height,
         AndroidVisualPalette palette)
     {
-        _mountainPicture.Set(mountain, _mountain.Light, width, height, palette.Theme.IsDarkSurface, WindowDensity);
+        _mountainPicture.Set(mountain, _mountain.Light, width, height, palette, WindowDensity);
         var size = new Dp((float)width);
         var tall = new Dp((float)height);
         return new Box
         {
             Modifier.Size(size, tall),
-            new Box { Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope => _mountainPicture.Draw(scope, palette)) },
+            new Box { Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope => _mountainPicture.Draw(scope)) },
             new Composed(composer =>
             {
                 _ = _mountainPicks.Value;

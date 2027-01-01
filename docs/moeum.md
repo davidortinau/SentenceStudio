@@ -180,9 +180,23 @@ not a smart list.
   `Library_AddWord`. Remove `Study_KnownSummary` when Android and the web no longer read it.
 - IDs: `native.study.summary` stays on the whole; new are `.summary.met`, `.summary.known`, `.summary.accuracy`,
   `native.library.quickadd.word` and `native.vocabulary.edit.leave` (Cancel, beside other columns).
-- Android's Library shows no Vocabulary count yet; the counter is there.
 - The web's `GetVocabSummaryAsync` is cached for five minutes. Adding a word must call
   `ProgressCacheService.InvalidateVocabSummary`, as the other changes of words do, or the header is late.
+
+### Milestone 2 on Android
+
+The same in Material 3, with the shared rules and texts above.
+
+- **The page style** is the palette: `AndroidVisualTheme.Readable` is the theme's palette whose `Sp` is never under 17, and
+  `AndroidThemeFonts.Readable` the typography for what Material draws itself (fields, menus, buttons). Study, the Library
+  and the pages above them take both (`IsReadablePage`); Sam, Settings, the activities and the tab bar keep their sizes.
+- **Add Word** is the shared `NewWordForm` on the existing word form, from Quick add and from a plus beside Vocabulary's
+  search. A search that found nothing starts the word. On a wide window it is beside the list. Back with something filled
+  in asks to add or discard it. What a word's page says now stays above its fields: in the scrolled list it was out of sight.
+- The Library's rows have their counts, read again on each return to the list and after a sync. A failed read keeps the last.
+- A Korean tile name goes to the next line between words only (`WholeWords`).
+- **A crash is gone:** changing between Moeum and any other theme ended the app. Compose cannot go from its own typography
+  to a given one, so `AndroidThemeFonts.Typography` is never null now.
 
 ## Milestone 3: where a word came from
 
@@ -309,3 +323,31 @@ word and half of them practiced:
 
 The web sends its paths through Blazor's connection, and lighting a source sends them again. Draw the dimmed and the lit
 mountain from one set of paths for each source (change the opacity, not the path) when that is felt.
+
+## Milestone 4: Android
+
+"Your mountain" is the first row of the Library and fills the place beside the list on a wide window. On a phone it is a
+card with a small picture that opens a page.
+
+| What | Where |
+| --- | --- |
+| What is shown, lit and picked; the steps of a screen reader | `AndroidMountain.cs` |
+| The paths, the lens, the touch | `AndroidMountainPicture.cs` |
+| Reading it, and what it opens and comes back from | `AndroidSliceShell.Mountain.cs` |
+| The page in Compose | `AndroidSliceShell.Mountain.Compose.cs` |
+| Sorting | `AndroidMountainSort.cs` |
+
+- **Drawing.** One path for each shared layer, kept until the words, the room or the mode change; lighting changes only the
+  opacity. The ring and the lens are in a layer over it. A pick writes one state that only this layer and the card read, so
+  the rest of the screen is not drawn again.
+- **Room.** The picture's size depends on the window, the text size and the number of sources, never on what is lit or
+  picked, and what is under it keeps its height. So no dot moves under a finger.
+- **Dragging.** Where the page scrolls (large text), only a drag that starts sideways picks, and one up or down scrolls.
+  Elsewhere every drag picks. The facade's drag reports no position, so `AndroidPositionDrag` calls Compose's own detectors;
+  they have a keep rule.
+- **TalkBack.** One element with the shared summary, the picked word as its state, and a value that goes one lit word a step.
+- **Back** from a quiz, a word or the list comes to the mountain as it was. A new read keeps the picture, what is lit and
+  the picked word while they exist; an unchanged one draws nothing.
+- **Not sorted** has "Sort them": the resources behind those words, each with the six kinds, and under them the words that are
+  in no resource or only in My Words, to be chosen and put in a resource that has a source.
+- "See the list" is for a source. The words that are not known have no list, because Vocabulary's filter has no such value.

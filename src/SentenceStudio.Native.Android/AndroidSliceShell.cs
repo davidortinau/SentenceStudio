@@ -725,6 +725,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             if (_dashboard is not null)
                 await _dashboard.LoadAfterSignInAsync(cancellationToken);
             Post(RefreshSamAvailability);
+            // So that the Library opens with its counts and its mountain, not on a wait for them.
+            Post(RefreshLibrary);
             // The owner's display language applies at sign-in and restore (issue 855).
             await RefreshProfileSummaryAsync();
         }

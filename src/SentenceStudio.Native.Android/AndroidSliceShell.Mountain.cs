@@ -83,7 +83,8 @@ internal sealed partial class AndroidSliceShell
     private void ResetMountain()
     {
         _mountain.Forget();
-        CloseSorting();
+        // Also one that is still saving: it checks the learner before each word.
+        DropSorting();
         _mountainErrorKey = null;
         (_quizFromMountain, _wordFromMountain, _pageFromMountain) = (QuizFromMountain.None, false, false);
     }
@@ -243,7 +244,13 @@ internal sealed partial class AndroidSliceShell
 
     private void CloseSorting()
     {
-        if (_sorting is not { IsSaving: false } sorting)
+        if (_sorting is { IsSaving: false })
+            DropSorting();
+    }
+
+    private void DropSorting()
+    {
+        if (_sorting is not { } sorting)
             return;
         sorting.Changed -= OnMoreChanged;
         sorting.Saved -= OnSorted;

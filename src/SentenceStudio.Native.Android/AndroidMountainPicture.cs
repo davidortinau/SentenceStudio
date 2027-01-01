@@ -1,3 +1,4 @@
+using Android.Graphics;
 using Android.Runtime;
 using AndroidX.Compose;
 using AndroidX.Compose.UI.Input.Pointer;
@@ -5,33 +6,38 @@ using Kotlin.Coroutines;
 using Kotlin.Coroutines.Intrinsics;
 using Kotlin.Jvm.Functions;
 using SentenceStudio.Services.Progress;
+using Color = AndroidX.Compose.Color;
+using NativeCanvas = Android.Graphics.Canvas;
+using NativePath = Android.Graphics.Path;
 
 namespace SentenceStudio.Native.Android;
 
 /// <summary>
 /// The mountain as it is drawn: one path for each of the shared layers, kept until the words, the room or
-/// the mode change. Lighting changes only how strongly each path is drawn.
+/// the mode change, and one image of them all, made again when what is lit changes. Drawing thousands of
+/// rings for each frame of a drag is what made one late; the image is one draw.
 /// </summary>
 internal sealed class AndroidMountainPicture
 {
     /// <summary>The largest distance between two dots, for a mountain of a few words.</summary>
     internal const double LargestSpacing = 44;
 
-    private readonly List<(MountainLayer Layer, AndroidX.Compose.Path Path)> _layers = [];
-    private (Mountain Mountain, double Width, double Height, bool Dark, float Density)? _of;
+    private readonly List<(MountainLayer Layer, NativePath Path)> _layers = [];
+    private (Mountain Mountain, double Width, double Height, AndroidVisualPalette Palette, float Density)? _of;
     private MountainLight? _light;
+    private ImageBitmap? _image;
 
     internal MountainLayout Layout { get; private set; } = new(0, []);
 
     /// <summary>Makes the picture what is asked for; nothing to do when it is that already.</summary>
-    internal void Set(Mountain mountain, MountainLight light, double width, double height, bool dark, float density)
+    internal void Set(Mountain mountain, MountainLight light, double width, double height, AndroidVisualPalette palette, float density)
     {
-        var of = (mountain, width, height, dark, density);
+        var of = (mountain, width, height, palette, density);
         if (_of == of && ReferenceEquals(_light, light))
             return;
         if (_of is not { } last || last.Mountain != mountain || last.Width != width || last.Height != height)
             Layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
-        var drawing = MountainDrawing.For(mountain, Layout, dark, light);
+        var drawing = MountainDrawing.For(mountain, Layout, palette.Theme.IsDarkSurface, light);
         var kept = _of == of
             ? _layers.ToDictionary(item => (item.Layer.Source ?? string.Empty, item.Layer.IsKnown, item.Layer.Count), item => item.Path)
             : [];
@@ -40,27 +46,38 @@ internal sealed class AndroidMountainPicture
             _layers.Add((layer, kept.TryGetValue((layer.Source ?? string.Empty, layer.IsKnown, layer.Count), out var path)
                 ? path : PathOf(layer, density)));
         (_of, _light) = (of, light);
+        _image = ImageOf((int)Math.Ceiling(width * density), (int)Math.Ceiling(height * density), palette, density);
     }
 
-    private static AndroidX.Compose.Path PathOf(MountainLayer layer, float density)
+    private static NativePath PathOf(MountainLayer layer, float density)
     {
-        var path = new AndroidX.Compose.Path();
+        var path = new NativePath();
         var circles = layer.Circles;
         for (var at = 0; at < circles.Length; at += 3)
-        {
-            var (x, y, radius) = (circles[at] * density, circles[at + 1] * density, circles[at + 2] * density);
-            path.AddOval(new Rect(x - radius, y - radius, x + radius, y + radius));
-        }
+            path.AddCircle(circles[at] * density, circles[at + 1] * density, circles[at + 2] * density, NativePath.Direction.Cw!);
         return path;
     }
 
-    internal void Draw(DrawScope scope, AndroidVisualPalette palette)
+    private ImageBitmap ImageOf(int width, int height, AndroidVisualPalette palette, float density)
     {
-        if (_of is not { } of)
-            return;
+        var bitmap = Bitmap.CreateBitmap(Math.Max(1, width), Math.Max(1, height), Bitmap.Config.Argb8888!);
+        using var canvas = new NativeCanvas(bitmap);
+        using var paint = new Paint(PaintFlags.AntiAlias);
         foreach (var (layer, path) in _layers)
-            scope.DrawPath(path, Color.FromHex(palette.Sources.Of(layer.Source)), (float)layer.Opacity,
-                layer.IsRing ? DrawingStyle.Stroke((float)layer.Line * of.Density) : DrawingStyle.Fill);
+        {
+            paint.Color = global::Android.Graphics.Color.ParseColor(palette.Sources.Of(layer.Source));
+            paint.Alpha = (int)Math.Round(layer.Opacity * 255);
+            paint.SetStyle(layer.IsRing ? Paint.Style.Stroke : Paint.Style.Fill);
+            paint.StrokeWidth = (float)layer.Line * density;
+            canvas.DrawPath(path, paint);
+        }
+        return new ImageBitmap(bitmap);
+    }
+
+    internal void Draw(DrawScope scope)
+    {
+        if (_image is { } image)
+            scope.DrawImage(image);
     }
 
     /// <summary>The picked word's ring and, where its neighbours are too close to touch, the lens over it.</summary>
@@ -80,7 +97,7 @@ internal sealed class AndroidMountainPicture
         var rim = (float)MountainLens.Radius * density;
         scope.DrawCircle(palette.Card, rim, At(center));
         scope.DrawCircle(palette.Text, rim - density, At(center), style: DrawingStyle.Stroke(2 * density));
-        foreach (var layer in lens.Draw(of.Mountain, of.Dark, _light).Layers)
+        foreach (var layer in lens.Draw(of.Mountain, palette.Theme.IsDarkSurface, _light).Layers)
         {
             var color = Color.FromHex(palette.Sources.Of(layer.Source));
             var style = layer.IsRing ? DrawingStyle.Stroke((float)layer.Line * density) : DrawingStyle.Fill;
