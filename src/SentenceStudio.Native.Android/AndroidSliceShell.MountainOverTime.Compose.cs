@@ -83,7 +83,9 @@ internal sealed partial class AndroidSliceShell
         var text = MountainWordsText;
         var caption = text.Caption(player.Timeline, player.Week);
         var title = StudyStrong(caption.Title, palette, OverTimeKey + ".caption.title");
-        var words = new Column(Arrangement.SpacedBy(2)) { title, StudyCaption(caption.Detail, palette, OverTimeKey + ".caption.detail") };
+        // Room for three lines, so that the graph does not move from week to week.
+        var room = (int)(74 * Math.Max(1, WindowFontScale));
+        var words = new Column(Arrangement.Center) { title, StudyCaption(caption.Detail, palette, OverTimeKey + ".caption.detail") };
         var glyph = player.IsPlaying ? new Icon(Resource.Drawable.ic_pause, null) : new Icon(Icons.Default.PlayArrow, null);
         (glyph.Modifier, glyph.Tint) = (Modifier.Size(28), palette.OnPrimary);
         var name = player.IsPlaying ? text.Pause : text.Play;
@@ -103,7 +105,7 @@ internal sealed partial class AndroidSliceShell
         var part = new Column(Arrangement.SpacedBy(8)) { Modifier.FillMaxWidth().TestTag(OverTimeKey) };
         if (IsOverTimeWide(width))
         {
-            words.Modifier = Modifier.Weight(1f).TestTag(OverTimeKey + ".caption");
+            words.Modifier = Modifier.Weight(1f).HeightIn(min: room).TestTag(OverTimeKey + ".caption");
             part.Add(new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
             {
                 Modifier.FillMaxWidth(), play, new Spacer(Modifier.Width(8)), words, previous, next, speed,
@@ -114,9 +116,8 @@ internal sealed partial class AndroidSliceShell
         // In large text the month stands here, where the corner of the picture has no room for it.
         if (width / 2 <= 158 * Math.Max(1, WindowFontScale))
             part.Add(StudyStrong(text.Month(player.Timeline, player.Week), palette, OverTimeKey + ".month", palette.PrimaryText));
-        // Room for two lines of detail, so that the graph does not move from week to week.
-        words.Modifier = Modifier.FillMaxWidth().HeightIn(min: (int)(74 * Math.Max(1, WindowFontScale))).TestTag(OverTimeKey + ".caption");
-        part.Add(words);
+        words.Modifier = Modifier.FillMaxWidth().TestTag(OverTimeKey + ".caption");
+        part.Add(new Box { Modifier.FillMaxWidth().HeightIn(min: room), words });
         part.Add(OverTimeGraph(player, scroll, width, palette));
         part.Add(new Box
         {

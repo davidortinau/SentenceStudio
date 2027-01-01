@@ -444,21 +444,20 @@ Whether the page is in use is kept in `AndroidMountainWay`; what is on screen fo
 | Folded, unfolded | The page when it was used, else the list | No page over the list: its rows work |
 | A quiz ends, or cannot start | The page, as it was; the reason is on it | The same |
 | A word is closed, saved or deleted | The page, with what was saved | The same |
-| A word that is gone, or left while it opens | The page, with a message | The same |
+| A word that is gone, or a list that could not be read | The page, with the reason (`MountainBrowser.WhyNotOpened`) | The same |
+| Today's mountain on Study is tapped | The page, by source, with today's words lit; Back leads to the Library's list | The mountain beside the list, the same |
 | "See the list" closed | The page | The same |
 | A word of Sam's over a quiz from the mountain | Back to the quiz, then the page | The same |
 | A word of Sam's over the page | Sam says to close the page first | Opens it; Back leads to the mountain |
 | Another language or learner | Nothing of the last one shows | The same |
 
-### For milestones 5 and 6 on Android
+### For the next work on the mountain on Android
 
-- `AndroidMountainPicture.Set` takes a mountain, a light and a size. A second picture is a second instance, and it draws an
-  image, so make it again only when a word fills in, not for each frame. `MountainLayout` comes from inside it: today's
-  mountain has a layout of its own (`TodaysMountain.Layout`), so let `Set` take one.
-- The timeline draws other circles each step. Measure it with the paths drawn directly before making an image for each.
-- State that changes often belongs in a `MutableState` read inside one `Composed` in a `Box`, as `_mountainPicks`. A
-  `Publish` draws the whole screen.
-- Study's tap opens the Library with words lit: `MountainBrowser` has no choice for given words yet (`MountainLight.These`).
+- State that changes often belongs in a `MutableState` read inside one `Composed` in a `Box`, as `_mountainPicks`, or only where something is
+  drawn, as `_mountainFrames`. A `Publish` draws the whole screen.
+- What moves by itself waits for `AndroidFrames.NextAsync`. Never dispose a frame callback: one that is removed while a frame is given out is still
+  called, and the app ends.
+- A composition starts again when a sibling before it goes (the sync notice over Study's header). What must outlive that is a field.
 - A page's text is never under 17: use the palette it is given (`palette.Sp`).
 - Ailoha does not see menus and sheets; find those with `uiautomator`. Two displays: give `screencap` the one that is on.
 - A Release build takes HTTPS only. `docs/nativeaot-phase5.md` has the front for it.
@@ -541,6 +540,20 @@ shown them, keep `filled.With(mountain).ToStored()` under `MountainFilled.Prefer
 on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
 reads as empty on another.
 
+### Today's mountain on Android
+
+`AndroidSliceShell.StudyMountain.Compose.cs`, on the shared `StudyMountain` (`src/SentenceStudio.Native/Features/WordMountain/`), which
+says whose words, reads them again with each change of Study's state and after a sync, and keeps what was shown. iOS can use it as it is.
+
+- **Under the cards** the focus column is as high as the page, and the mountain gets what the cards leave in the same layout. So a card that
+  opens has its room at once, and no card depends on the mountain. It stands level with the end of the page or of the activities.
+- **Beside the header** its place follows from the size of each line of the text, a frame later than the text
+  (`StudyMeasured`: the facade has no `onSizeChanged`, so the size is taken where the part is drawn). On a page held like a tabletop it is there too,
+  held like a book it is under the cards of its half.
+- **Coming in** waits until the page is looked at: not in the background, not under Sam, not while the page is scrolled past it. A sync that ends
+  meanwhile does not start it again.
+- **A tap** opens the Library past whatever was open in it. A new word that is being written asks first.
+
 ## Milestone 6: shared
 
 The mountain over time, without a screen: `MountainHistory.cs` and `MountainTimeline.cs`.
@@ -603,3 +616,19 @@ Three years, two resources for each word, half of them practiced (device and sha
 | All 157 weeks | 3 ms | 8 ms |
 | Places for a size | 0.3 ms | 1.2 ms |
 | One frame, the largest | 0.6 ms | 1.3 ms |
+
+### Over time on Android
+
+The state is shared with iOS: `MountainBrowser.ShowOverTimeAsync`, `Player` (`MountainPlayer`: play, pause, moments, speed), and the rule
+of the graph in `MountainGraph`. Android's part is `AndroidSliceShell.MountainOverTime.cs` and `.Compose.cs`, `AndroidMountainFilm.cs` (the picture and
+the graph) and `AndroidFrames.cs`.
+
+- **Drawing.** Each kind of dot is one call of the canvas with all its points and a round end; a ring is a dot with one of the page's colour on it. What
+  stands still in a week is in a layer of its own, and only what grows in is drawn for each frame.
+- **Place.** The picture has the place and size of the other two views. Where the counts stand over it (large text), today's keep their room under
+  those of the week. The month is then in the caption.
+- **It stops** when another view, tab or page is opened, Sam comes over it, the app goes to the background or the window changes, as by a fold.
+- **With animations removed** it plays the same steps and nothing grows.
+- **TalkBack** has one slider, whose step is a week, with "Week 34. 750 met, 118 known." as its state, and the buttons. A moment that comes on while it plays is not
+  read out by itself: the facade has no live region.
+- The view before stays until the history is read. When it is not offered, or could not be read, its line stands under that view's picture.

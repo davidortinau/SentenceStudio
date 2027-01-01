@@ -137,7 +137,9 @@ internal sealed partial class AndroidSliceShell
                     ("source", MountainWordsText.BySource),
                     ("practice", MountainWordsText.ByPractice),
                     ("time", MountainWordsText.OverTime),
-                ], browser.IsOverTime ? "time" : browser.View == MountainView.BySource ? "source" : "practice", ShowMountainView, true),
+                ], browser.IsOverTime ? "time" : browser.View == MountainView.BySource ? "source" : "practice", ShowMountainView, true,
+                // Three names beside each other: in very large text they grow a third, and stay whole.
+                size: WindowFontScale > 1.35f ? new Sp(14 * 1.35f / WindowFontScale) : null),
         };
         // Over time its own counts stand over today's, which keep their room: the picture stays where it is.
         if (!corner)
