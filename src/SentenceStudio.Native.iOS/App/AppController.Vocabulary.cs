@@ -72,6 +72,8 @@ internal sealed partial class AppController
         ReleaseRecentLookups();
         vocabulary.Close();
         RefreshLibraryCounts();
+        // A word saved without a resource can have made My Words.
+        RefreshResourceCount();
         Publish();
     }
 
