@@ -202,4 +202,21 @@ public class ThemeCatalogTests
         ThemeCatalog.Contains(ThemeCatalog.DefaultThemeId).Should().BeTrue();
         ThemeCatalog.Default.Id.Should().Be(ThemeCatalog.DefaultThemeId);
     }
+
+    /// <summary>A new account, a signed-out page and the page before its scripts run are all moeum.</summary>
+    [Fact]
+    public void Everybody_who_never_chose_a_theme_gets_moeum()
+    {
+        AppearanceSelection.Default.ThemeId.Should().Be("moeum");
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "AGENTS.md")))
+            root = root.Parent;
+        root.Should().NotBeNull();
+        foreach (var page in new[] { "src/SentenceStudio.AppLib/wwwroot/index.html", "src/SentenceStudio.MacOS/wwwroot/index.html" })
+            File.ReadAllText(Path.Combine(root!.FullName, page)).Should().Contain("data-ss-theme=\"moeum\"", page);
+        foreach (var head in new[] { "Android", "iOS", "MacCatalyst", "Windows" })
+            File.ReadAllText(Path.Combine(root!.FullName, $"src/SentenceStudio.{head}/Platforms/Android/Resources/values/colors.xml"))
+                .Should().Contain("name=\"colorPrimary\">#1F0B04<", head).And.Contain("name=\"colorAccent\">#FF7F4D<", head);
+    }
 }
