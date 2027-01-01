@@ -548,8 +548,8 @@ says whose words, reads them again with each change of Study's state and after a
 - **Under the cards** the focus column is as high as the page, and the mountain gets what the cards leave in the same layout. So a card that
   opens has its room at once, and no card depends on the mountain. It stands level with the end of the page or of the activities.
 - **Beside the header** its place follows from the size of each line of the text, a frame later than the text
-  (`StudyMeasured`: the facade has no `onSizeChanged`, so the size is taken where the part is drawn). On a page held like a tabletop it is there too,
-  held like a book it is under the cards of its half.
+  (`StudyMeasured`: the facade has no `onSizeChanged`, so the size is taken where the part is drawn). Half open and held like a book
+  it is under the cards of its half, when there is room; on a tabletop, whose header has the summary in that place, there is none.
 - **Coming in** waits until the page is looked at: not in the background, not under Sam, not while the page is scrolled past it. A sync that ends
   meanwhile does not start it again.
 - **A tap** opens the Library past whatever was open in it. A new word that is being written asks first.
@@ -624,11 +624,24 @@ of the graph in `MountainGraph`. Android's part is `AndroidSliceShell.MountainOv
 the graph) and `AndroidFrames.cs`.
 
 - **Drawing.** Each kind of dot is one call of the canvas with all its points and a round end; a ring is a dot with one of the page's colour on it. What
-  stands still in a week is in a layer of its own, and only what grows in is drawn for each frame.
+  stands still in a week is in a layer of its own, which Android keeps as a picture (its opacity is just under one for that), and only what grows in is
+  drawn for each frame.
 - **Place.** The picture has the place and size of the other two views. Where the counts stand over it (large text), today's keep their room under
-  those of the week. The month is then in the caption.
+  those of the week. The month is then over the caption, and the buttons are right under the picture, since the page scrolls.
 - **It stops** when another view, tab or page is opened, Sam comes over it, the app goes to the background or the window changes, as by a fold.
 - **With animations removed** it plays the same steps and nothing grows.
 - **TalkBack** has one slider, whose step is a week, with "Week 34. 750 met, 118 known." as its state, and the buttons. A moment that comes on while it plays is not
   read out by itself: the facade has no live region.
 - The view before stays until the history is read. When it is not offered, or could not be read, its line stands under that view's picture.
+
+Three years and 4,500 words, a signed Release build (R8) on the `SS_Fold` emulator with the Mac's graphics card, unfolded, in milliseconds as half / 95 of 100 frames:
+
+| | The app's own work | Drawing | The whole frame |
+| --- | --- | --- | --- |
+| Playing, 1x, the first ten seconds | 0.5 / 4.1 | 1.1 / 4.0 | 17.4 / 21.0 |
+| Playing, 2x | 0.8 / 3.3 | 0.7 / 2.6 | 20.1 / 23.1 |
+| Playing the last weeks, with the most words | 0.8 / 3.8 | 0.7 / 6.4 | 18.4 / 25.5 |
+| A drag along the graph, a new week in each frame | 3.2 / 13.5 | 4.1 / 6.6 | 25.6 / 34.3 |
+| A drag across the mountain, for comparison | 2.6 / 3.6 | 0.5 / 0.8 | 17.3 / 23.4 |
+
+A frame of the emulator is 16.7. No phone was measured.

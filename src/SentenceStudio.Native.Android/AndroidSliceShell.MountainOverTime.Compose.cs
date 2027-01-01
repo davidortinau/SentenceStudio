@@ -31,7 +31,9 @@ internal sealed partial class AndroidSliceShell
                 .Semantics(semantics => semantics.ContentDescription(MountainWordsText.OverTime)),
             new Box
             {
-                Modifier.Size(size, tall).GraphicsLayer().DrawBehind(scope =>
+                // Not quite opaque, so that Android keeps what is drawn as a picture of its own and the thousands of
+                // dots are not drawn again in each frame in which a few grow. The facade has no compositing strategy.
+                Modifier.Size(size, tall).GraphicsLayer(alpha: 0.998f).DrawBehind(scope =>
                 {
                     _ = _mountainWeeks.Value;
                     _mountainFilm.Show(player.Week);
