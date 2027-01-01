@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using SentenceStudio.Native;
@@ -21,14 +22,14 @@ internal sealed partial class AndroidSliceShell
     /// The recently added videos offered when the focus's content holds no video; null while the
     /// picker is closed, empty when the learner has no videos.
     /// </summary>
-    private ImmutableArray<NativeVideoOption>? _videoPicker;
+    private (string Route, ImmutableArray<ActivityResourceOption> Offered)? _resourcePicker;
 
     /// <summary>Another account, or the Debug preview, starts the board afresh.</summary>
     private void ResetStudyBoard()
     {
         _studyFilter = NativeStudyFilter.All;
         _studyLaunchErrorKey = null;
-        _videoPicker = null;
+        _resourcePicker = null;
         ResetStudyTime();
     }
 
@@ -109,9 +110,9 @@ internal sealed partial class AndroidSliceShell
             Execute(cancellationToken => OpenOpenPracticeAsync(route, cancellationToken));
             return;
         }
-        if (route == NativeActivityCatalog.VideoWatching)
+        if (ActivityResources.Asks(route))
         {
-            Execute(OpenStudyVideoAsync);
+            Execute(cancellationToken => OpenWithResourceAsync(route, cancellationToken));
             return;
         }
         if (!guided)
@@ -145,7 +146,7 @@ internal sealed partial class AndroidSliceShell
 
     /// <summary>
     /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
-    /// video, or lets the learner pick one (<see cref="NativeVideoChooser"/>).
+    /// video, or lets the learner pick one (<see cref="NativeResourceChooser"/>).
     /// </summary>
     private static bool CanLaunchOutsidePlan(string route) =>
         route is NativeStudyBoard.QuizRoute or NativeActivityCatalog.VideoWatching
@@ -155,40 +156,45 @@ internal sealed partial class AndroidSliceShell
     private static bool CanLaunchSelfStudy(string route) =>
         route == NativeStudyBoard.QuizRoute || NativeActivityCatalog.IsImplemented(route);
 
-    private async Task OpenStudyVideoAsync(CancellationToken cancellationToken)
+    /// <summary>Starts with the first resource of the focus in use that works for the activity, or asks for one.</summary>
+    private async Task OpenWithResourceAsync(string route, CancellationToken cancellationToken)
     {
-        if (_scope is null || Auth.UserId is not { } owner || !HasDashboardOwner(owner))
+        if (_dashboard is null)
             return;
-        // The chooser opens only the owner's own videos, so the ids are a preference, not a grant.
-        var preferred = Dashboard.Mode == NativeDashboardMode.ChooseOwn
-            ? Dashboard.ChooseOwn?.SelectedResourceIds ?? []
-            : NativeStudyBoard.GuidedContent(Dashboard.Cards).ResourceIds;
-        var choice = await _scope.ServiceProvider.GetRequiredService<NativeVideoChooser>()
-            .ChooseAsync(owner, preferred.IsDefault ? [] : preferred, cancellationToken);
-        if (choice is null)
-        {
-            Publish(() => _studyLaunchErrorKey = "Study_LaunchUnavailable");
-            return;
-        }
-        if (choice.Launch is { } launch)
-        {
-            await StartActivityAsync(launch, cancellationToken);
-            return;
-        }
-        Publish(() => _videoPicker = choice.Recent);
+        var own = Dashboard.Mode == NativeDashboardMode.ChooseOwn;
+        var selection = own ? await _dashboard.SelectChooseOwnQuizAsync(cancellationToken) : await _dashboard.SelectGuidedLaunchAsync(cancellationToken);
+        if (await ChooseResourceAsync(route, selection?.ResourceIds ?? [], selection?.SkillId, cancellationToken) && own && selection is not null)
+            await _dashboard.RecordSelfStudyAsync(selection, cancellationToken);
     }
 
-    private void PickStudyVideo(string resourceId)
+    /// <summary>Whether the activity started; otherwise the picker is open, or the page says why it could not.</summary>
+    private async Task<bool> ChooseResourceAsync(string route, ImmutableArray<string> preferred, string? skillId, CancellationToken cancellationToken)
     {
-        if (_videoPicker is null)
+        if (_scope is null || Auth.UserId is not { } owner || !HasDashboardOwner(owner))
+            return false;
+        // Only the owner's own resources are opened, so the ids are a preference, not a grant.
+        var choice = await _scope.ServiceProvider.GetRequiredService<NativeResourceChooser>()
+            .ChooseAsync(owner, route, preferred.IsDefault ? [] : preferred, cancellationToken);
+        if (choice is null)
+            Publish(() => _studyLaunchErrorKey = "Study_LaunchUnavailable");
+        else if (choice.Launch is { } launch)
+            await StartActivityAsync(launch with { SkillId = skillId }, cancellationToken);
+        else
+            Publish(() => _resourcePicker = (route, choice.Offered));
+        return choice?.Launch is not null;
+    }
+
+    private void PickResource(string resourceId)
+    {
+        if (_resourcePicker is not { Route: var route })
             return;
-        Publish(() => _videoPicker = null);
+        Publish(() => _resourcePicker = null);
         Execute(async cancellationToken =>
         {
             if (_scope is null || Auth.UserId is not { } owner || !HasDashboardOwner(owner))
                 return;
-            var launch = await _scope.ServiceProvider.GetRequiredService<NativeVideoChooser>()
-                .FromVideoAsync(owner, resourceId, cancellationToken);
+            var launch = await _scope.ServiceProvider.GetRequiredService<NativeResourceChooser>()
+                .FromPickAsync(owner, route, resourceId, cancellationToken);
             if (launch is null)
             {
                 Publish(() => _studyLaunchErrorKey = "Study_LaunchUnavailable");
@@ -198,10 +204,10 @@ internal sealed partial class AndroidSliceShell
         });
     }
 
-    private void DismissStudyVideoPicker()
+    private void DismissResourcePicker()
     {
-        if (_videoPicker is not null)
-            Publish(() => _videoPicker = null);
+        if (_resourcePicker is not null)
+            Publish(() => _resourcePicker = null);
     }
 
     private async Task OpenOpenPracticeAsync(string route, CancellationToken cancellationToken)

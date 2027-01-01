@@ -66,9 +66,9 @@ internal sealed partial class AppController
             Run(() => OpenOpenPracticeAsync(route));
             return;
         }
-        if (route == NativeActivityCatalog.VideoWatching)
+        if (ActivityResources.Asks(route))
         {
-            Run(OpenVideoAsync);
+            Run(() => OpenWithResourceAsync(route));
             return;
         }
         if (!guided)
@@ -100,56 +100,70 @@ internal sealed partial class AppController
 
     /// <summary>
     /// Whether a tile can start outside today's plan. Video Watching can: it opens the focus's
-    /// video, or lets the learner pick one (<see cref="NativeVideoChooser"/>).
+    /// video, or lets the learner pick one (<see cref="NativeResourceChooser"/>).
     /// </summary>
     internal static bool CanLaunchOutsidePlan(string route) =>
         route is NativeStudyBoard.QuizRoute or NativeActivityCatalog.VideoWatching
         || NativeActivityCatalog.ForRoute(route) is { PlanOnly: false }
         && ActivityPages.SupportsRoute(route);
 
-    /// <summary>
-    /// The recently added videos offered when the focus's content holds no video; null while
-    /// the picker is closed, empty when the learner has no videos.
-    /// </summary>
-    internal ImmutableArray<NativeVideoOption>? VideoPicker { get; private set; }
+    /// <summary>What an activity that needs a resource offers to pick from, when none that was chosen works for it.</summary>
+    internal sealed record ResourcePick(string Route, ImmutableArray<ActivityResourceOption> Offered, string Search = "");
 
-    private async Task OpenVideoAsync()
+    /// <summary>Null while the picker is closed.</summary>
+    internal ResourcePick? ResourcePicker { get; private set; }
+
+    /// <summary>Starts with the first resource of the focus in use that works for the activity, or asks for one.</summary>
+    private async Task OpenWithResourceAsync(string route)
     {
-        if (_services is null
-            || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+        if (_dashboard is null)
             return;
-        // The chooser opens only the owner's own videos, so the ids are a preference, not a grant.
-        var preferred = Dashboard.Mode == NativeDashboardMode.ChooseOwn
-            ? Dashboard.ChooseOwn?.SelectedResourceIds ?? []
-            : NativeStudyBoard.GuidedContent(Dashboard.Cards).ResourceIds;
-        var choice = await _services.Provider.GetRequiredService<NativeVideoChooser>()
-            .ChooseAsync(userId, preferred.IsDefault ? [] : preferred, _lifetime.Token);
-        if (choice is null)
-        {
-            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
-            return;
-        }
-        if (choice.Launch is { } launch)
-        {
-            StartActivity(launch);
-            return;
-        }
-        VideoPicker = choice.Recent;
+        var own = Dashboard.Mode == NativeDashboardMode.ChooseOwn;
+        var selection = own ? await _dashboard.SelectChooseOwnQuizAsync(_lifetime.Token) : await _dashboard.SelectGuidedLaunchAsync(_lifetime.Token);
+        if (own)
+            Dashboard = _dashboard.State;
+        if (await ChooseResourceAsync(route, selection?.ResourceIds ?? [], selection?.SkillId) && own && selection is not null)
+            await _dashboard.RecordSelfStudyAsync(selection, _lifetime.Token);
     }
 
-    internal void PickVideo(string resourceId)
+    /// <summary>Whether the activity started; otherwise the picker is open, or the page says why it could not.</summary>
+    private async Task<bool> ChooseResourceAsync(string route, ImmutableArray<string> preferred, string? skillId)
     {
-        if (_services is null || VideoPicker is null)
+        if (_services is null || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
+            return false;
+        // Only the owner's own resources are opened, so the ids are a preference, not a grant.
+        var choice = await _services.Provider.GetRequiredService<NativeResourceChooser>()
+            .ChooseAsync(userId, route, preferred.IsDefault ? [] : preferred, _lifetime.Token);
+        if (choice is null)
+            GuidedLaunchErrorKey = "Study_LaunchUnavailable";
+        else if (choice.Launch is { } launch)
+            StartActivity(launch with { SkillId = skillId });
+        else
+            ResourcePicker = new(route, choice.Offered);
+        return choice?.Launch is not null;
+    }
+
+    internal void SearchResources(string text)
+    {
+        if (ResourcePicker is not { } picker || picker.Search == text)
             return;
-        VideoPicker = null;
+        ResourcePicker = picker with { Search = text };
+        Publish();
+    }
+
+    internal void PickResource(string resourceId)
+    {
+        if (_services is null || ResourcePicker is not { } picker)
+            return;
+        ResourcePicker = null;
         Publish();
         Run(async () =>
         {
             if (_services is null
                 || !_services.Provider.GetRequiredService<NativeActivityOwner>().TryCurrent(out var userId))
                 return;
-            var launch = await _services.Provider.GetRequiredService<NativeVideoChooser>()
-                .FromVideoAsync(userId, resourceId, _lifetime.Token);
+            var launch = await _services.Provider.GetRequiredService<NativeResourceChooser>()
+                .FromPickAsync(userId, picker.Route, resourceId, _lifetime.Token);
             if (launch is null)
             {
                 GuidedLaunchErrorKey = "Study_LaunchUnavailable";
@@ -159,11 +173,11 @@ internal sealed partial class AppController
         });
     }
 
-    internal void DismissVideoPicker()
+    internal void DismissResourcePicker()
     {
-        if (VideoPicker is null)
+        if (ResourcePicker is null)
             return;
-        VideoPicker = null;
+        ResourcePicker = null;
         Publish();
     }
 

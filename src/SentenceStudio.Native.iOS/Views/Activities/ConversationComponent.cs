@@ -15,6 +15,7 @@ internal sealed class ConversationComponent : Component, IActivityPage
 {
     private const double ComposerHeight = 40;
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeConversationPresenter _presenter;
     private NativeConversationState _state = new(NativePhase.Loading, IsStarting: true);
     private string _typed = string.Empty;
@@ -26,6 +27,7 @@ internal sealed class ConversationComponent : Component, IActivityPage
     internal ConversationComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeConversationPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -106,20 +108,11 @@ internal sealed class ConversationComponent : Component, IActivityPage
         if (state.Phase is NativePhase.Idle or NativePhase.Loading)
         {
             var starting = Text(NativeConversationText.Starting);
-            rows.Add(new Surface("native.conversation.loading.frame")
-            {
-                Spacing = 16,
-                FlexibleWidth = true,
-                Alignment = "center",
-                FrameAlignment = "center",
-                PaddingTop = 32,
-                Children =
-                [
-                    new Progress(NativeConversationAccess.Loading) { Title = string.Empty, AccessibilityText = starting },
-                    style.Text("native.conversation.loading.text", starting, TextRole.Body1,
-                        AppTextTone.Secondary),
-                ],
-            });
+            var wide = ActivityWait.PageWidth(style);
+            rows.Add(_wait.Said(NativeConversationAccess.Loading, starting, style));
+            foreach (var (share, height, mine) in new[] { (0.72, 76.0, false), (0.5, 48.0, true), (0.62, 62.0, false) })
+                rows.Add(_wait.Block($"{NativeConversationAccess.Loading}.message.{height}", wide * share, height)
+                    .Frame(maxWidth: double.PositiveInfinity, alignment: mine ? Alignment.Trailing : Alignment.Leading));
         }
         else if (ready)
         {

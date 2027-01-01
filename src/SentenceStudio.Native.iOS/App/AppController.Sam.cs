@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
@@ -443,6 +444,14 @@ internal sealed partial class AppController
                 CloseResourceOpenedFromStudy();
                 SelectedTab = StudyTab;
                 await StartQuizAsync(quiz);
+                return;
+            }
+            if (ActivityResources.Asks(route))
+            {
+                _sam?.Close();
+                CloseResourceOpenedFromStudy();
+                SelectedTab = StudyTab;
+                await ChooseResourceAsync(route, resources, launch.SkillId);
                 return;
             }
             var selection = new NativeQuizLaunch(owner, DateOnly.FromDateTime(DateTime.Today), string.Empty,

@@ -17,7 +17,6 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
 {
     private const double LabelSize = ActivityScreen.LabelSize;
     private const int CountdownMs = 100;
-    private const int SlowAfterSeconds = 8;
 
     private readonly ActivityHost _host;
     private readonly NativeClozePresenter _presenter;
@@ -27,8 +26,6 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
     private readonly TypingLine _line;
     private NativeClozeState _state = new(NativePhase.Loading);
     private DateTimeOffset? _ticking;
-    private DateTimeOffset? _waitingSince;
-    private bool _lit;
 
     internal ClozeComponent(ActivityHost host)
     {
@@ -58,8 +55,6 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         _state = state;
         // The keyboard comes with the line, and again when the word has to be typed after a miss.
         _line.FocusFor(state.Types ? $"{state.Generation}:{state.MustRetype}" : null);
-        if (state.Phase == NativePhase.Loading && _waitingSince is null)
-            _ = WaitAsync();
         if (state.FeedbackStartedAt is { } started && _ticking != started)
             _ = TickAsync(started);
         _host.Publish();
@@ -123,7 +118,7 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
         switch (state.Phase)
         {
             case NativePhase.Idle or NativePhase.Loading:
-                return WaitLayout(style);
+                return _screen.Waiting(NativeClozeAccess.Loading, _text.Answers.Format("Sentence_Making", NativeClozePresenter.SentenceCount), style, marks: NativeClozePresenter.SentenceCount);
             case NativePhase.Ready when state.Total > 0:
                 return SentenceLayout(state, style);
             case NativePhase.Summary:
@@ -135,46 +130,6 @@ internal sealed class ClozeComponent : Component, IActivityPage, IActivityPracti
             [state.Phase == NativePhase.Empty ? style.Text(NativeClozeAccess.Empty, error, TextRole.Title2, heading: true)
                 : style.InlineMessage(NativeClozeAccess.Error, error, NativeMessageKind.Error, AppController.Text, compact: true)],
             [style.Button(NativeClozeAccess.EmptyBack, AppController.Text(NativeClozeText.GoBack), _host.Exit, fullWidth: true)]);
-    }
-
-    /// <summary>
-    /// While the sentences are written: the screen they will be on, with where the text will stand. It takes some
-    /// seconds, so it says what is being done, and after a while that it goes on.
-    /// </summary>
-    private Element WaitLayout(AppStyle style)
-    {
-        const string id = NativeClozeAccess.Loading;
-        var two = _screen.TwoPanes(style);
-        var lit = _lit && !NativeMotion.IsReduced;
-        var (asked, answer) = (_screen.SubjectWidth(style), _screen.AnswerWidth(style));
-        var points = (two ? 32 : 28) * style.TextScale;
-        Element Bar(string name, double share, double height, double width) => ActivityScreen.Coming($"{id}.{name}", share, height, width, lit);
-        var slow = _waitingSince is { } since && DateTimeOffset.UtcNow - since > TimeSpan.FromSeconds(SlowAfterSeconds);
-        return _screen.Practice(
-            [
-                RoundParts.Progress(id + ".marks", [.. Enumerable.Repeat(VocabQuizMark.Ahead, NativeClozePresenter.SentenceCount)], string.Empty, true, style),
-                new HStack(id + ".said")
-                {
-                    Spacing = 10,
-                    Children = [new Progress(id) { Title = string.Empty, AccessibilityText = AppController.Text(NativeClozeText.Loading) }, style.Sized(id + ".text", _text.Answers.Format("Sentence_Making", NativeClozePresenter.SentenceCount), (two ? 22 : 19) * style.TextScale, 600).FixedSize(false, true)],
-                },
-                ActivityScreen.Small(id + ".slow", slow ? _text["Sentence_MakingSlow"] : " ", style),
-            ],
-            [Bar("sentence.0", 0.92, points, asked), Bar("sentence.1", 0.6, points, asked), Bar("meaning", 0.74, LabelSize * style.TextScale, asked)],
-            [Bar("line", 0.45, 40, answer), new VStack(id + ".rule") { Children = [] }.Frame(maxWidth: double.PositiveInfinity, minHeight: 2, maxHeight: 2).Background(AppColors.Border.ToColor())],
-            [], [ActivityScreen.Kept(style.Button(id + ".check", _text["DailyReview_Check"], static () => { }, fullWidth: true))], style);
-    }
-
-    private async Task WaitAsync()
-    {
-        _waitingSince = DateTimeOffset.UtcNow;
-        while (_state.Phase is NativePhase.Idle or NativePhase.Loading && !_host.Lifetime.IsCancellationRequested)
-        {
-            await Task.Delay(900);
-            _lit = !_lit;
-            _host.Publish();
-        }
-        _waitingSince = null;
     }
 
     /// <summary>What went wrong with saving or sound, over whatever is on screen.</summary>

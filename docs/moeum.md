@@ -1165,3 +1165,24 @@ design's "TOPIK words" under another name, as the list is the National Institute
   Its number is 54 beside the list and 40 on a phone, with the month over it. Held as a book the Library's list goes up to the hinge.
 - **Words by level** are a page in the place of the mountain, or over the list on a phone (`AndroidSliceShell.Levels.cs`).
 - **The launcher icon** is the ten dots inside the circle of 66 dp that every mask shows, with a layer for themed icons.
+
+## Waiting for an activity, and choosing what to read or watch
+
+### Waiting
+
+Every activity shows the page it will be on while its content is read or written, as Cloze did first: bars where the text will stand, a line that says what
+is being done, and after eight seconds "This can take a little while." The design has no waiting state, so Cloze is the pattern.
+
+- **iOS:** `ActivityWait` (the bars and the line) and `ActivityScreen.Waiting`, `WaitingChapter` and `WaitingPicture`. It runs while it is drawn: nothing starts or
+  stops it. The spinner and its line come after a third of a second, so content that is there at once does not flash them. Without motion the bars stand still.
+- A page that waits has to keep the widths of the page that follows. Before a pane is measured its share of the window is used, not the window.
+
+### Choosing a resource
+
+Reading and Video Watching need a resource. Outside a plan step they open with the first chosen one that works for them, and otherwise ask
+(`ActivityResources`, `NativeResourceChooser`):
+
+- **What is offered** is everything that works, newest first: for Reading, what has a text with sentences; for Video Watching, what has a YouTube link, whatever its type.
+  From nine on there is a search field. Smart lists and other languages are left out.
+- **Their tiles are always on.** Before, they were off in Self study with nothing chosen, and Reading under a plan with only word lists opened on "No transcript".
+- **Sam** asks the same way when it opens one of them without a resource that works.

@@ -5,7 +5,7 @@ namespace SentenceStudio.Native.Android.Tests;
 
 /// <summary>
 /// The Study page redesign on Android (docs/parity-plan-2026-12.md, step 5; iOS
-/// StudyBoardComponent): the header, the Guided and Self study focus cards, Recent, the Video
+/// StudyBoardComponent): the header, the Guided and Self study focus cards, Recent, the resource
 /// Watching picker and one Activities card. The Compose code needs the Android workload, so the
 /// shell's drawing and wiring are read from source; the shared rules it uses are run as code.
 /// </summary>
@@ -165,7 +165,7 @@ public sealed class AndroidStudyBoardContractTests
     public void APlanStepsTileCarriesANumberedRing_AndSaysNextResumeOrDone()
     {
         var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(",
-            "// ---- Video Watching picker");
+            "// ---- What to read or watch");
         Assert.Contains("mark.Step.ToString(CultureInfo.CurrentCulture)", tile);
         Assert.Contains("if (mark is { IsDone: false })", tile);
         Assert.Contains("\"Study_Minutes\"", tile);
@@ -188,7 +188,7 @@ public sealed class AndroidStudyBoardContractTests
         var marks = new[]
         {
             "NativeStudyBoard.Marks(Dashboard.Cards).TryGetValue(route, out var mark)", "{ UsesFocusContent: false }",
-            "route == NativeActivityCatalog.VideoWatching", "if (!guided)", "Execute(OpenGuidedQuizAsync);",
+            "ActivityResources.Asks(route)", "if (!guided)", "Execute(OpenGuidedQuizAsync);",
         }.Select(mark => launch.IndexOf(mark, StringComparison.Ordinal)).ToArray();
         Assert.All(marks, position => Assert.True(position >= 0));
         Assert.Equal(marks.Order().ToArray(), marks);
@@ -216,7 +216,7 @@ public sealed class AndroidStudyBoardContractTests
         foreach (var command in new[] { "NativeDailyReviewAccess.QuickStart, StartQuickPass", "NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass" })
             Assert.Contains(command, focus);
         Assert.Contains("DailyReviewWords.Guided(state.DailyReview)", Source(Board));
-        var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// ---- Video Watching picker");
+        var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// ---- What to read or watch");
         Assert.Contains("DailyReviewWords.Tile(state.DailyReview)", tile);
         Assert.Contains("spoken.Add(line);", tile);
         Assert.Contains("if (mark.IsExtra && !done)", tile);
@@ -263,24 +263,22 @@ public sealed class AndroidStudyBoardContractTests
     }
 
     [Fact]
-    public void VideoWatchingOpensTheFocussVideoOrAPickerOfTheLearnersVideos()
+    public void ReadingAndVideoWatchingOpenWhatWasChosenOrAPickerOfWhatWorks()
     {
         var commands = Source(Commands);
-        var open = SourceSlice.Between(commands, "private async Task OpenStudyVideoAsync(", "private void PickStudyVideo(");
-        Assert.Contains("GetRequiredService<NativeVideoChooser>()", open);
-        Assert.Contains(".ChooseAsync(owner,", open);
-        Assert.Contains("if (choice.Launch is { } launch)", open);
-        Assert.Contains("_videoPicker = choice.Recent", open);
-        var pick = SourceSlice.Between(commands, "private void PickStudyVideo(", "private void DismissStudyVideoPicker(");
-        Assert.Contains(".FromVideoAsync(owner, resourceId, cancellationToken)", pick);
+        var open = SourceSlice.Between(commands, "private async Task<bool> ChooseResourceAsync(", "private void PickResource(");
+        Assert.Contains("GetRequiredService<NativeResourceChooser>()", open);
+        Assert.Contains(".ChooseAsync(owner, route,", open);
+        Assert.Contains("_resourcePicker = (route, choice.Offered)", open);
+        var pick = SourceSlice.Between(commands, "private void PickResource(", "private void DismissResourcePicker(");
+        Assert.Contains(".FromPickAsync(owner, route, resourceId, cancellationToken)", pick);
         Assert.Contains("_studyLaunchErrorKey = \"Study_LaunchUnavailable\"", pick);
-        var sheet = SourceSlice.Between(Source(Board), "private ComposableNode RenderStudyVideoPicker(",
+        var sheet = SourceSlice.Between(Source(Board), "private ComposableNode RenderResourcePicker(",
             "// ---- Shared pieces");
-        Assert.Contains("new ModalBottomSheet(onDismissRequest: DismissStudyVideoPicker)", sheet);
-        foreach (var key in new[] { "Study_ChooseVideo", "Study_NoVideos", "Study_VideoAdded", "Common_Cancel" })
-            Assert.Contains($"\"{key}\"", sheet);
-        Assert.Contains("PickStudyVideo(resourceId)", sheet);
-        Assert.Contains("page.Add(RenderStudyVideoPicker(videos, palette));", Source("AndroidSliceShell.Compose.cs"));
+        Assert.Contains("new ModalBottomSheet(onDismissRequest: DismissResourcePicker)", sheet);
+        Assert.Contains("ActivityResources.Keys(route)", sheet);
+        Assert.Contains("PickResource(resourceId)", sheet);
+        Assert.Contains("RenderResourcePicker(picker.Route, picker.Offered, palette)", Source("AndroidSliceShell.Compose.cs"));
     }
 
     [Fact]
@@ -319,7 +317,7 @@ public sealed class AndroidStudyBoardContractTests
                      "StudyPrefix + \".focus\"", "StudyPrefix + \".columns\"", "StudyPrefix + \".guided\"",
                      "StudyPrefix + \".guided.collapsed\"", "StudyPrefix + \".self\"", "StudyPrefix + \".self.collapsed\"",
                      "StudyPrefix + \".recent\"", "StudyPrefix + \".activities\"", "StudyPrefix + \".activities.filter\"",
-                     "$\"{StudyPrefix}.tile.{tile.Route}\"", "StudyPrefix + \".video\"",
+                     "$\"{StudyPrefix}.tile.{tile.Route}\"", "StudyPrefix + \".resource\"",
                      "$\"{key}.option.{filter.ToString().ToLowerInvariant()}\"",
                  })
             Assert.Contains(tag, board);

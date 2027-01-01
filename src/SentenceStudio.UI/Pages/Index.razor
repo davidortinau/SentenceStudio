@@ -147,7 +147,7 @@ else
         </div>
     </div>
 
-    <StudyVideoPicker Videos="videoPicker" LocalDay="DateContext.ToUserLocal" OnPick="PickVideoAsync" OnCancel="() => videoPicker = null" />
+    <ActivityResourcePicker Options="resourcePicker?.Offered" Route="@(resourcePicker?.Route ?? string.Empty)" LocalDay="DateContext.ToUserLocal" OnPick="PickResourceAsync" OnCancel="() => resourcePicker = null" />
 }
 
 @code {
@@ -226,7 +226,8 @@ else
     private string? statsError;
     private string? choicesError;
     private string? launchError;
-    private IReadOnlyList<StudyVideoOption>? videoPicker;
+    // What Reading or Video Watching offers to pick from; null while the picker is closed.
+    private (string Route, ImmutableArray<ActivityResourceOption> Offered)? resourcePicker;
     private bool isLaunching;
     // Tom Select is bound to the pickers with the lists now loaded.
     private bool selectorsReady;
@@ -1304,17 +1305,17 @@ else
             }
             if (focus == StudyFocus.Guided)
             {
-                if (route == StudyBoardRules.VideoWatchingRoute)
+                if (ActivityResources.Asks(route))
                 {
-                    await OpenVideoAsync(owner, GuidedContent.ResourceIds);
+                    await OpenWithResourceAsync(owner, route, GuidedContent.ResourceIds, GuidedContent.SkillId);
                     return;
                 }
                 await LaunchGuidedOutsidePlanAsync(owner, route);
                 return;
             }
-            if (route == StudyBoardRules.VideoWatchingRoute)
+            if (ActivityResources.Asks(route))
             {
-                await OpenVideoAsync(owner, selectedResourceIds);
+                await OpenWithResourceAsync(owner, route, selectedResourceIds, selectedSkillId);
                 return;
             }
             await NavigateToActivity(route);
@@ -1349,49 +1350,43 @@ else
         NavManager.NavigateTo(ActivityUrl(route, resources, skill));
     }
 
-    // Video Watching outside a plan step: the first of the focus's resources that is one of the
-    // learner's playable videos, or else their recently added videos to pick from.
-    private async Task OpenVideoAsync(string owner, IEnumerable<string> preferred)
+    // Reading or Video Watching outside a plan step: the first of the focus's resources that works for it,
+    // or else those of the learner's that do, to pick from.
+    private async Task OpenWithResourceAsync(string owner, string route, IEnumerable<string> preferred, string? skillId)
     {
-        var playable = await StudyVideos.PlayableAsync(ResourceRepo, owner);
+        var working = await ActivityResources.WorkingAsync(ResourceRepo, owner, route);
         if (ResolveActiveProfileId() != owner)
             return;
-        if (StudyVideos.Preferred(preferred, playable) is { } match)
-        {
-            NavigateToVideo(match.ResourceId);
-            return;
-        }
-        videoPicker = [.. playable.Take(StudyVideos.RecentLimit)];
+        if (ActivityResources.Preferred(preferred, working) is { } match)
+            NavManager.NavigateTo(ActivityUrl(route, [match.ResourceId], route == StudyBoardRules.ReadingRoute ? skillId : null));
+        else
+            resourcePicker = (route, working);
     }
 
-    private async Task PickVideoAsync(string resourceId)
+    private async Task PickResourceAsync(string resourceId)
     {
-        videoPicker = null;
         var owner = ResolveActiveProfileId();
-        if (string.IsNullOrWhiteSpace(owner))
+        if (resourcePicker is not { Route: var route } || string.IsNullOrWhiteSpace(owner))
             return;
+        resourcePicker = null;
         try
         {
-            // The picker offered only the learner's own videos; it is checked again as it opens.
-            var playable = await StudyVideos.PlayableAsync(ResourceRepo, owner);
-            if (ResolveActiveProfileId() != owner || playable.All(video => video.ResourceId != resourceId))
+            // The picker offered only the learner's own; it is checked again as it opens.
+            var working = await ActivityResources.WorkingAsync(ResourceRepo, owner, route);
+            if (ResolveActiveProfileId() != owner || working.All(option => option.ResourceId != resourceId))
             {
-                Logger.LogWarning("Video Watching refused a resource that is not the learner's playable video.");
+                Logger.LogWarning("{Route} refused a resource that does not work for it or is not the learner's.", route);
                 launchError = Localize["Study_LaunchUnavailable"];
                 return;
             }
-            NavigateToVideo(resourceId);
+            NavManager.NavigateTo(ActivityUrl(route, [resourceId], null));
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Video Watching could not start.");
+            Logger.LogError(ex, "{Route} could not start.", route);
             launchError = Localize["Study_LaunchUnavailable"];
         }
     }
-
-    private void NavigateToVideo(string resourceId) =>
-        NavManager.NavigateTo(QueryHelpers.AddQueryString($"/{StudyBoardRules.VideoWatchingRoute}",
-            new Dictionary<string, string?> { ["resourceId"] = resourceId }));
 
     // Activities that take every chosen resource; the rest take the first.
     private static readonly HashSet<string> MultiResourceRoutes = new(StringComparer.Ordinal)

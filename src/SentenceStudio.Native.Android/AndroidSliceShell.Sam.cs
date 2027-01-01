@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using System.Collections.Immutable;
 using SentenceStudio.Contracts.Coach;
 using Microsoft.Extensions.DependencyInjection;
@@ -609,6 +610,12 @@ internal sealed partial class AndroidSliceShell
                 }
                 Post(() => _sam?.Close());
                 await StartQuizAsync(quiz, cancellationToken);
+                return;
+            }
+            if (ActivityResources.Asks(route))
+            {
+                Post(() => _sam?.Close());
+                await ChooseResourceAsync(route, resources, launch.SkillId, cancellationToken);
                 return;
             }
             var selection = new NativeQuizLaunch(owner, DateOnly.FromDateTime(DateTime.Today), string.Empty,

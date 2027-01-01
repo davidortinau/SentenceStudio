@@ -86,7 +86,7 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
     private double ContentWidth(string key, AppStyle style)
     {
         var width = _room.TryGetValue(key, out var room) ? room.Width
-            : key == ids.Action ? style.ViewportWidth * (1 - SubjectShare) : style.ViewportWidth;
+            : !TwoPanes(style) ? style.ViewportWidth : style.ViewportWidth * (key == ids.Action ? 1 - SubjectShare : SubjectShare);
         return Math.Max(0, (key == ids.Action ? width : Math.Min(width, OneColumnMaxWidth)) - 2 * PaneInset);
     }
 
@@ -164,25 +164,6 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
             Children = [subject, action],
         }.Frame(maxWidth: maxWidth).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .Background(AppColors.Page.ToColor());
-
-    /// <summary>Something is being fetched or written, and there is nothing else to look at: in the middle of the screen.</summary>
-    internal Element Loading(string id, string message, AppStyle style) => new Scroll(ids.Subject)
-    {
-        TitleDisplayMode = "inline",
-        TabBarHidden = true,
-        Title = string.Empty,
-        Padding = 0,
-        BackgroundLight = AppColors.Page.Light,
-        BackgroundDark = AppColors.Page.Dark,
-        Children =
-        [
-            new VStack(ids.Subject + ".loading")
-            {
-                Spacing = 12,
-                Children = [new Progress(id) { Title = string.Empty, AccessibilityText = message }, style.Sized(id + ".text", message, LabelSize * style.TextScale, color: AppColors.Secondary)],
-            }.Padding(new EdgeInsets(16, PaneInset, 16, PaneInset)).Frame(maxWidth: double.PositiveInfinity, minHeight: Height(ids.Subject)),
-        ],
-    }.OnGeometryChange(size => Measured(ids.Subject, size.Width, size.Height));
 
     /// <summary>One scrolling group from the top, as for a message, with its buttons over the bottom.</summary>
     internal Element Plain(IEnumerable<Element> items, Element[] buttons)
@@ -282,13 +263,6 @@ internal sealed partial class ActivityScreen(ActivityHost host, ActivityScreenId
         style.Sized(id, title, LabelSize * style.TextScale, 700).FixedSize(false, true).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
             .Padding(new EdgeInsets(6, 12, 6, 12)).Background(Shape.RoundedRectangle(6).Fill(AppColors.Elevated.ToColor()))
             .Padding(new EdgeInsets(4, 0, 2, 0));
-
-    /// <summary>Where a line of text will stand; it grows lighter and darker with <paramref name="lit"/>, and stays still without motion.</summary>
-    /// <param name="share">Of the width there is.</param>
-    internal static Element Coming(string id, double share, double height, double width, bool lit) =>
-        new VStack(id) { Children = [] }.Frame(width: width * share, height: height)
-            .Background(Shape.RoundedRectangle(6).Fill(AppColors.Border.ToColor())).Opacity(lit ? 0.9 : 0.35)
-            .Animation(Microsoft.SwiftUI.Elements.Animation.EaseInOut(0.9), lit);
 
     /// <summary>Something that can be done but is not the point of the screen: text alone.</summary>
     internal static Element Quiet(string id, string title, Action action, bool enabled, AppStyle style) => new ActionButton(id)

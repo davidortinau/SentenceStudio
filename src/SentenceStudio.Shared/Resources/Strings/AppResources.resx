@@ -8108,6 +8108,18 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Study_ChooseVideo" xml:space="preserve">
     <value>Choose a video</value>
   </data>
+  <data name="Study_ChooseText" xml:space="preserve">
+    <value>Choose something to read</value>
+  </data>
+  <data name="Study_NoTexts" xml:space="preserve">
+    <value>Nothing to read yet. Add a resource with a text or transcript in Library.</value>
+  </data>
+  <data name="Study_SearchResources" xml:space="preserve">
+    <value>Search your resources</value>
+  </data>
+  <data name="Study_NoneFound" xml:space="preserve">
+    <value>No resource with that title.</value>
+  </data>
   <data name="Study_NoVideos" xml:space="preserve">
     <value>No videos yet. Add a YouTube video in Library.</value>
   </data>

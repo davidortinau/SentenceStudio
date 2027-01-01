@@ -26,7 +26,7 @@ internal sealed partial class AppController
 
     /// <summary>Study itself is what the learner looks at, so a word may fill in.</summary>
     internal bool IsStudySeen => !_disposed && _scenePhase == SwiftUIScenePhase.Active && SelectedTab == StudyTab && IsOnStudyPage
-        && ActivityLog is null && !IsSamPresented && !IsNoticesAlonePresented && ChooseOwnSelector is null && VideoPicker is null;
+        && ActivityLog is null && !IsSamPresented && !IsNoticesAlonePresented && ChooseOwnSelector is null && ResourcePicker is null;
 
     // With each publish: another focus, plan, language or session gives the page another state.
     private void FollowStudyMountain(bool again = false)

@@ -103,7 +103,7 @@ internal sealed partial class DailyReviewComponent : Component, IActivityPage, I
             };
         }
         if (state.Phase is NativePhase.Idle or NativePhase.Loading)
-            return _screen.Loading(NativeDailyReviewAccess.Loading, AppController.Text("Common_Loading"), style);
+            return _screen.WaitingChapter(NativeDailyReviewAccess.Loading, AppController.Text(TitleKey), AppController.Text("Common_Loading"), null, style);
         var (items, buttons) = Content(state, style);
         return _screen.Plain(items, buttons);
     }

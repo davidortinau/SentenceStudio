@@ -76,6 +76,7 @@ public sealed record StudyResourceReason(string Title, string Reason);
 public static class StudyBoardRules
 {
     public const string QuizRoute = "vocab-quiz";
+    public const string ReadingRoute = "reading";
     public const string VideoWatchingRoute = "video-watching";
 
     /// <summary>Wide enough for the focus column beside the Activities card; narrower stacks them.</summary>
@@ -93,7 +94,7 @@ public static class StudyBoardRules
         new(QuizRoute, "Activity_VocabQuiz", StudyActivityGroup.Recognize),
         new("vocab-matching", "Activity_VocabMatching", StudyActivityGroup.Recognize),
         new("minimal-pairs", "Activity_MinimalPairs", StudyActivityGroup.Recognize),
-        new("reading", "Activity_Reading", StudyActivityGroup.Understand),
+        new(ReadingRoute, "Activity_Reading", StudyActivityGroup.Understand),
         new(VideoWatchingRoute, "Activity_VideoWatching", StudyActivityGroup.Understand),
         new(ConjugationRoute, "Activity_Conjugation", StudyActivityGroup.Build),
         new("cloze", "Activity_Cloze", StudyActivityGroup.Build),
@@ -120,7 +121,7 @@ public static class StudyBoardRules
     {
         PlanActivityType.VocabularyReview => QuizRoute,
         PlanActivityType.VocabularyGame => "vocab-matching",
-        PlanActivityType.Reading => "reading",
+        PlanActivityType.Reading => ReadingRoute,
         PlanActivityType.VideoWatching => VideoWatchingRoute,
         PlanActivityType.Cloze => "cloze",
         PlanActivityType.Translation => "translation",
@@ -263,11 +264,12 @@ public static class StudyBoardRules
     /// Whether a tile can start with the focus in use. Open practice tiles take no content and
     /// always start. Under Guided a content tile starts when it is a plan step, or when the plan
     /// has content to lend it; under Self study a skill or a resource alone is enough, and
-    /// nothing chosen leaves the content tiles off.
+    /// nothing chosen leaves the content tiles off, except those that then ask for a resource
+    /// (<see cref="ActivityResources"/>).
     /// </summary>
     public static bool IsAvailable(StudyTile tile, StudyFocus focus, bool hasPlanMark, bool planHasContent,
         bool selfStudyHasChoice) =>
-        !tile.UsesFocusContent
+        !tile.UsesFocusContent || ActivityResources.Asks(tile.Route)
         || (focus == StudyFocus.Guided ? hasPlanMark || planHasContent : selfStudyHasChoice);
 
     /// <summary>

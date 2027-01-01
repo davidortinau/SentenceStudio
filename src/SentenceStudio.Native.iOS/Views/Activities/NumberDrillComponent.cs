@@ -12,6 +12,7 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
 {
     private const string KoreanSpeech = "ko-KR";
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeNumberDrillPresenter _presenter;
     private NativeNumberDrillState _state = new(NativePhase.Loading);
     private bool _hintsOpen;
@@ -21,6 +22,7 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
     internal NumberDrillComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeNumberDrillPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -85,7 +87,14 @@ internal sealed class NumberDrillComponent : Component, IActivityPage
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                items.Add(new Progress(NativeNumberDrillAccess.Loading) { Title = string.Empty, AccessibilityText = Text(NativeNumberDrillText.Title) });
+                var wide = ActivityWait.PageWidth(style, 640);
+                items.Add(_wait.Said(NativeNumberDrillAccess.Loading, Text("Common_Loading"), style));
+                for (var group = 0; group < 3; group++)
+                {
+                    items.Add(_wait.Bar($"{NativeNumberDrillAccess.Loading}.label.{group}", 0.35, 20, wide));
+                    items.Add(_wait.Row($"{NativeNumberDrillAccess.Loading}.choices.{group}", 3, 44, wide, 22));
+                }
+                items.Add(_wait.Block(NativeNumberDrillAccess.Loading + ".start", wide, LayoutMetrics.MinimumTouchHeight, style.Appearance.ButtonRadius));
                 break;
             case NativePhase.Empty:
             case NativePhase.Blocked:

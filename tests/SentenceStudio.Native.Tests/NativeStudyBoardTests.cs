@@ -127,14 +127,14 @@ public sealed class NativeStudyBoardTests
     }
 
     [Fact]
-    public void SelfStudyWithNothingChosenLeavesOnlyTilesThatChooseTheirOwnWordsOn()
+    public void SelfStudyWithNothingChosenLeavesOnTilesThatChooseTheirOwnWordsOrAskForAResource()
     {
         var nothing = new NativeChooseOwnState([], [], [], null);
         var skillOnly = nothing with { SelectedSkillId = "skill" };
         var resourceOnly = nothing with { SelectedResourceIds = ["r"] };
         foreach (var tile in NativeStudyBoard.Tiles)
         {
-            Assert.Equal(!tile.UsesFocusContent,
+            Assert.Equal(!tile.UsesFocusContent || tile.Route is "reading" or "video-watching",
                 NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, nothing));
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, skillOnly));
             Assert.True(NativeStudyBoard.IsAvailable(tile, NativeDashboardMode.ChooseOwn, resourceOnly));
@@ -145,18 +145,21 @@ public sealed class NativeStudyBoardTests
     [Fact]
     public void UnderGuidedAContentTileNeedsAPlanStepOrThePlansContent()
     {
+        var cloze = NativeStudyBoard.Tiles.Single(tile => tile.Route == "cloze");
         var reading = NativeStudyBoard.Tiles.Single(tile => tile.Route == "reading");
         var conversation = NativeStudyBoard.Tiles.Single(tile => tile.Route == "conversation");
-        var marks = NativeStudyBoard.Marks([Card("a", PlanActivityType.Reading, 10)]);
+        var marks = NativeStudyBoard.Marks([Card("a", PlanActivityType.Cloze, 10)]);
         var content = new NativeGuidedContent(["r"], ["Title"], null);
 
         // No plan (loading, empty, failed): only open practice starts.
-        Assert.False(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null));
+        Assert.False(NativeStudyBoard.IsAvailable(cloze, NativeDashboardMode.TodaysPlan, null));
         Assert.True(NativeStudyBoard.IsAvailable(conversation, NativeDashboardMode.TodaysPlan, null));
+        // Reading asks what to read.
+        Assert.True(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null));
         // A plan step, or a plan with content to lend.
-        Assert.True(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null, marks));
-        Assert.True(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null, guided: content));
-        Assert.False(NativeStudyBoard.IsAvailable(reading, NativeDashboardMode.TodaysPlan, null,
+        Assert.True(NativeStudyBoard.IsAvailable(cloze, NativeDashboardMode.TodaysPlan, null, marks));
+        Assert.True(NativeStudyBoard.IsAvailable(cloze, NativeDashboardMode.TodaysPlan, null, guided: content));
+        Assert.False(NativeStudyBoard.IsAvailable(cloze, NativeDashboardMode.TodaysPlan, null,
             NativeStudyBoard.Marks([]), NativeGuidedContent.None));
     }
 

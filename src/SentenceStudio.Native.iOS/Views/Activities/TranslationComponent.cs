@@ -101,9 +101,8 @@ internal sealed class TranslationComponent : Component, IActivityPage, IActivity
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
                 // On the panel that then says what they are.
-                return _screen.Chapter(new(AppController.Text(NativeTranslationText.Title),
-                    [ActivityScreen.Waiting(NativeTranslationAccess.Loading), ActivityScreen.Message(NativeTranslationAccess.Loading + ".text", _text.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), _screen.TwoPanes(style), style)], []),
-                    [], [], [], [], style);
+                return _screen.WaitingChapter(NativeTranslationAccess.Loading, AppController.Text(NativeTranslationText.Title), AppController.Text(NativeTranslationText.Loading),
+                    _text.Sentence.Format("Sentence_Making", NativeTranslationPresenter.SentenceCount), style);
             case { Phase: NativePhase.Ready, ShowIntro: true }:
                 return StartLayout(state, notices, style);
             case { Phase: NativePhase.Ready, Feedback: { } feedback }:

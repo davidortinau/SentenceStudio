@@ -11,12 +11,14 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed class FlashcardComponent : Component, IActivityPage
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeFlashcardPresenter _presenter;
     private NativeFlashcardState _state = new(NativePhase.Loading);
 
     internal FlashcardComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeFlashcardPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -69,8 +71,10 @@ internal sealed class FlashcardComponent : Component, IActivityPage
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                items.AddRange(ActivityParts.Loading(NativeFlashcardAccess.Loading,
-                    Text(NativeFlashcardText.Loading), style));
+                var wide = ActivityWait.PageWidth(style, 560 + 2 * LayoutMetrics.PageGutter(style.ViewportWidth));
+                items.Add(_wait.Said(NativeFlashcardAccess.Loading, Text(NativeFlashcardText.Loading), style));
+                items.Add(_wait.Block(NativeFlashcardAccess.Loading + ".card", wide, 280));
+                items.Add(_wait.Row(NativeFlashcardAccess.Loading + ".answers", 2, LayoutMetrics.MinimumTouchHeight, wide, style.Appearance.ButtonRadius, LayoutMetrics.ItemGap));
                 break;
             case NativePhase.Summary:
                 items.Add(Summary(state, style));

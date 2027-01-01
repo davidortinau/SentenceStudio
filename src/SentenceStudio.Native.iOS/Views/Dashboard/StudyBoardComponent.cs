@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
@@ -912,35 +913,38 @@ internal static class StudyBoardComponent
             NativeDashboardMode.ChooseOwn);
     }
 
-    // ---- Video Watching picker ----------------------------------------------------------------
+    // ---- What to read or watch ----------------------------------------------------------------
 
     /// <summary>
-    /// The learner's recently added videos, newest first, when the focus's content holds no
-    /// video. A row starts Video Watching with that video.
+    /// The learner's resources that work for Reading or Video Watching, newest first, when none that was
+    /// chosen does. A row starts the activity with it.
     /// </summary>
-    internal static Element VideoPickerPage(AppController controller)
+    internal static Element ResourcePickerPage(AppController controller, AppController.ResourcePick picker)
     {
-        const string key = Prefix + ".video";
+        const string key = Prefix + ".resource";
         var style = controller.PageStyle;
-        var videos = controller.VideoPicker is { IsDefault: false } listed ? listed : [];
+        var reads = picker.Route == NativeActivityCatalog.Reading;
+        var (title, none) = ActivityResources.Keys(picker.Route);
+        var shown = ActivityResources.Found(picker.Offered, picker.Search);
         var rows = new List<Element>();
-        if (videos.IsEmpty)
-            rows.Add(style.Text(key + ".empty", Text("Study_NoVideos"), TextRole.Body2, AppTextTone.Secondary));
-        foreach (var video in videos)
+        if (shown.IsEmpty)
+            rows.Add(style.Text(key + ".empty", Text(picker.Offered.IsEmpty ? none : "Study_NoneFound"), TextRole.Body2, AppTextTone.Secondary));
+        foreach (var option in shown)
         {
-            var id = $"{key}.option.{Uri.EscapeDataString(video.ResourceId)}";
-            var added = Format("Study_VideoAdded", video.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
-            var resourceId = video.ResourceId;
+            var id = $"{key}.option.{Uri.EscapeDataString(option.ResourceId)}";
+            var added = Format("Study_VideoAdded", option.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
+            var resourceId = option.ResourceId;
             rows.Add(new ActionButton(id)
             {
                 Style = "plain",
                 FlexibleWidth = true,
                 MinHeight = LayoutMetrics.MinimumTouchHeight,
-                AccessibilityText = $"{video.Title}, {added}",
-                Action = () => controller.PickVideo(resourceId),
+                AccessibilityText = $"{option.Title}, {added}",
+                Action = () => controller.PickResource(resourceId),
                 Children =
                 [
-                    new Surface(id + ".row")
+                    // The whole row is the button, not its text alone.
+                    new VStack(id + ".whole") { Children = [new Surface(id + ".row")
                     {
                         Axis = "horizontal",
                         Alignment = "center",
@@ -948,7 +952,7 @@ internal static class StudyBoardComponent
                         FlexibleWidth = true,
                         Children =
                         [
-                            AppStyle.Glyph(id + ".symbol", "play.rectangle", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
+                            AppStyle.Glyph(id + ".symbol", reads ? "doc.text" : "play.rectangle", AppColors.Secondary, imageScale: AppStyle.SourceImageScale),
                             new Surface(id + ".lines")
                             {
                                 Spacing = 2,
@@ -956,12 +960,12 @@ internal static class StudyBoardComponent
                                 FrameAlignment = "leading",
                                 Children =
                                 [
-                                    style.Text(id + ".title", video.Title, TextRole.Body2Strong, lineLimit: 2),
+                                    style.Text(id + ".title", option.Title, TextRole.Body2Strong, lineLimit: 2),
                                     style.Text(id + ".added", added, TextRole.Small, AppTextTone.Secondary),
                                 ],
                             },
                         ],
-                    },
+                    }] }.Frame(maxWidth: double.PositiveInfinity, minHeight: LayoutMetrics.MinimumTouchHeight).ContentShape(Shape.Rectangle),
                 ],
             });
         }
@@ -971,8 +975,12 @@ internal static class StudyBoardComponent
             [
                 new Form(key + ".screen")
                 {
-                    Title = Text("Study_ChooseVideo"),
+                    Title = Text(title),
                     TitleDisplayMode = "inline",
+                    SearchEnabled = picker.Offered.Length >= ActivityResources.SearchFrom,
+                    SearchText = picker.Search,
+                    SearchPrompt = Text("Study_SearchResources"),
+                    SearchChanged = controller.SearchResources,
                     BackgroundLight = AppColors.Page.Light,
                     BackgroundDark = AppColors.Page.Dark,
                     RowBackgroundLight = AppColors.Page.Light,
@@ -987,7 +995,7 @@ internal static class StudyBoardComponent
                         new ActionButton(key + ".cancel")
                         {
                             Title = Text("Common_Cancel"),
-                            Action = controller.DismissVideoPicker,
+                            Action = controller.DismissResourcePicker,
                         },
                     ],
                 },

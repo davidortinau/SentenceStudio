@@ -92,7 +92,7 @@ internal sealed class WordAssociationComponent : Component, IActivityPage
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Loading(NativeWordAssociationAccess.Loading, AppController.Text(NativeWordAssociationText.Loading), style);
+                return _screen.Waiting(NativeWordAssociationAccess.Loading, AppController.Text(NativeWordAssociationText.Loading), style, ActivityAsks.Word);
             case { Phase: NativePhase.Ready, IsChecked: true }:
                 return CheckedLayout(state, notices, style);
             case { Phase: NativePhase.Ready }:

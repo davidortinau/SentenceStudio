@@ -12,6 +12,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed class DiaryComponent : Component, IActivityPage, IActivityWithChildPage
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeDiaryPresenter _presenter;
     private readonly DiaryChildPage _child;
     private NativeDiaryState _state = new(NativePhase.Loading);
@@ -22,6 +23,7 @@ internal sealed class DiaryComponent : Component, IActivityPage, IActivityWithCh
     internal DiaryComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeDiaryPresenter>();
         _presenter.StateChanged += OnStateChanged;
         _child = new DiaryChildPage(this);
@@ -115,13 +117,6 @@ internal sealed class DiaryComponent : Component, IActivityPage, IActivityWithCh
             NativeMessages.Banners(_state.Notices), style, () => Fire(_presenter.DismissNoticesAsync),
             NativeDiaryAccess.DismissNotices, Text(NativeDiaryText.Dismiss));
 
-    private static Surface Spinner(string label) => new(NativeDiaryAccess.Loading + ".frame")
-    {
-        FlexibleWidth = true,
-        FrameAlignment = "leading",
-        Children = [new Progress(NativeDiaryAccess.Loading) { Title = string.Empty, AccessibilityText = label }],
-    };
-
     // ---- List (activity page) ----
 
     protected override Element Body()
@@ -140,7 +135,14 @@ internal sealed class DiaryComponent : Component, IActivityPage, IActivityWithCh
                 AppButtonRole.Secondary));
         }
         else if (state.Phase is NativePhase.Idle or NativePhase.Loading || list is null || list.IsLoading)
-            items.Add(Spinner(Text(NativeDiaryText.Title)));
+        {
+            var wide = ActivityWait.PageWidth(style);
+            items.Add(_wait.Said(NativeDiaryAccess.Loading, Text("Common_Loading"), style));
+            items.Add(_wait.Block(NativeDiaryAccess.Loading + ".today", wide, 140));
+            items.Add(_wait.Bar(NativeDiaryAccess.Loading + ".past", 0.4, 24, wide));
+            for (var entry = 0; entry < 3; entry++)
+                items.Add(_wait.Block($"{NativeDiaryAccess.Loading}.entry.{entry}", wide, 64));
+        }
         else
         {
             items.Add(TodayCard(list, style));
@@ -347,7 +349,10 @@ internal sealed class DiaryComponent : Component, IActivityPage, IActivityWithCh
         {
             contentKey = "native.diary.child.content";
             scrollKey = contentKey + ".scroll";
-            items.Add(Spinner(Text(NativeDiaryText.Title)));
+        {
+            items.Add(_wait.Said(NativeDiaryAccess.Loading, Text("Common_Loading"), style));
+            items.AddRange(_wait.Lines(NativeDiaryAccess.Loading + ".line", 6, 22 * style.TextScale, ActivityWait.PageWidth(style)));
+        }
         }
         var gutter = LayoutMetrics.PageGutter(style.ViewportWidth);
         var scroll = new Scroll(scrollKey)

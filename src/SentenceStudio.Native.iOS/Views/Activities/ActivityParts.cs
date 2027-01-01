@@ -174,22 +174,4 @@ internal static class ActivityParts
             ],
         };
     }
-
-    /// <summary>Source loading state: the spinner and the loading line.</summary>
-    internal static IEnumerable<Element> Loading(string id, string message, AppStyle style)
-    {
-        // The reference build draws the spinner and one message at the leading edge.
-        yield return new Surface(id + ".frame")
-        {
-            Spacing = 8,
-            Alignment = "leading",
-            FlexibleWidth = true,
-            FrameAlignment = "leading",
-            Children =
-            [
-                new Progress(id) { Title = string.Empty, AccessibilityText = message },
-                style.Text(id + ".text", message, TextRole.Body1, AppTextTone.Secondary),
-            ],
-        };
-    }
 }

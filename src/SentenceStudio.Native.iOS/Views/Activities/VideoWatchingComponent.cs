@@ -16,12 +16,14 @@ internal sealed class VideoWatchingComponent : Component, IActivityPage
     // from other channels; the main frame stays on the embed, its frames on the YouTube hosts.
     private const string EmbedHosts = "youtube-nocookie.com;youtube.com;google.com";
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeVideoWatchingPresenter _presenter;
     private NativeVideoWatchingState _state = new(NativePhase.Loading);
 
     internal VideoWatchingComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeVideoWatchingPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -90,13 +92,10 @@ internal sealed class VideoWatchingComponent : Component, IActivityPage
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                items.Add(new Progress(NativeVideoWatchingAccess.Loading)
-                {
-                    Title = string.Empty,
-                    AccessibilityText = Text(NativeVideoWatchingText.LoadingVideo),
-                });
-                items.Add(style.Text("native.video.loading.text", Text(NativeVideoWatchingText.LoadingVideo),
-                    TextRole.Body1, AppTextTone.Secondary));
+                var wide = ActivityWait.PageWidth(style);
+                items.Add(_wait.Said(NativeVideoWatchingAccess.Loading, Text(NativeVideoWatchingText.LoadingVideo), style));
+                items.Add(_wait.Block(NativeVideoWatchingAccess.Loading + ".video", wide, Math.Round(wide * 9 / 16), 8));
+                items.Add(_wait.Bar(NativeVideoWatchingAccess.Loading + ".transcript", 0.5, 24, wide));
                 break;
             case NativePhase.Ready when state.VideoId is { } videoId:
                 var title = string.IsNullOrEmpty(state.ResourceTitle)

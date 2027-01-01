@@ -362,6 +362,9 @@ internal sealed partial class AppController : IDisposable
         Publish();
     }
 
+    /// <summary>Draws the page again.</summary>
+    internal void Redraw() => Publish();
+
     private void Publish()
     {
         if (_disposed)

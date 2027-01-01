@@ -268,7 +268,7 @@ public sealed class DeviceActivityPresenterTests : IDisposable
         using var scene = services.GetRequiredService<NativeScenePresenter>();
         using var conversation = services.GetRequiredService<NativeConversationPresenter>();
         using var video = services.GetRequiredService<NativeVideoWatchingPresenter>();
-        Assert.NotNull(services.GetRequiredService<NativeVideoChooser>());
+        Assert.NotNull(services.GetRequiredService<NativeResourceChooser>());
         Assert.NotNull(services.GetRequiredService<NativeClozeSentenceSource>());
     }
 
@@ -411,14 +411,14 @@ public sealed class DeviceActivityPresenterTests : IDisposable
             ("@now", DateTime.UtcNow), ("@other", DeviceTestDatabase.OwnerB));
         using var scope = _provider.CreateScope();
 
-        var choice = await scope.ServiceProvider.GetRequiredService<NativeVideoChooser>().ChooseAsync(Owner, []);
-        var option = Assert.Single(choice!.Recent);
+        var choice = await scope.ServiceProvider.GetRequiredService<NativeResourceChooser>().ChooseAsync(Owner, NativeActivityCatalog.VideoWatching, []);
+        var option = Assert.Single(choice!.Offered);
         Assert.Equal(Resource, option.ResourceId);
 
         using var video = scope.ServiceProvider.GetRequiredService<NativeVideoWatchingPresenter>();
         var state = await video.OpenAsync(await PlanLaunchAsync(NativeActivityCatalog.VideoWatching));
         Assert.Equal((NativePhase.Ready, "dQw4w9WgXcQ"), (state.Phase, state.VideoId));
-        var foreign = await scope.ServiceProvider.GetRequiredService<NativeVideoChooser>().FromVideoAsync(Owner, "theirs");
+        var foreign = await scope.ServiceProvider.GetRequiredService<NativeResourceChooser>().FromPickAsync(Owner, NativeActivityCatalog.VideoWatching, "theirs");
         Assert.Null(foreign);
         await video.ExitAsync();
     }

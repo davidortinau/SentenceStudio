@@ -57,6 +57,8 @@ internal static class MinimalPairsParts
 /// </remarks>
 internal sealed class MinimalPairsListComponent(AppController controller) : Component
 {
+    private readonly ActivityWait _wait = new(controller.Redraw);
+
     private const string Prefix = "native.minimalpairs";
     private string _search = string.Empty;
 
@@ -100,7 +102,11 @@ internal sealed class MinimalPairsListComponent(AppController controller) : Comp
         else if (state.Phase is NativePhase.Idle or NativePhase.Loading || list is null || list.IsLoading)
             sections.Add(new Section(Prefix + ".loading.section")
             {
-                Children = [MinimalPairsParts.Spinner(NativeMinimalPairsAccess.Loading, Text(NativeMinimalPairsText.Title))]
+                Children =
+                [
+                    _wait.Said(NativeMinimalPairsAccess.Loading, Text("Common_Loading"), controller.Style),
+                    .. _wait.Lines(NativeMinimalPairsAccess.Loading + ".row", 5, 28, ActivityWait.PageWidth(controller.Style) - 32),
+                ]
             });
         else if (list.IsEmpty)
             sections.Add(new Section(NativeMinimalPairsAccess.Empty)
@@ -579,6 +585,8 @@ internal sealed class MinimalPairsCreateComponent(AppController controller) : Co
 /// </remarks>
 internal sealed class MinimalPairsSessionComponent(AppController controller) : Component
 {
+    private readonly ActivityWait _wait = new(controller.Redraw);
+
     private static string Text(string key) => MinimalPairsParts.Text(key);
 
     protected override Element Body()
@@ -591,12 +599,12 @@ internal sealed class MinimalPairsSessionComponent(AppController controller) : C
         if (MinimalPairsParts.Banners(controller, state) is { } banners)
             items.Add(banners);
         if (session is null || session.IsInitializing)
-            items.Add(new Surface(NativeMinimalPairsAccess.Loading + ".frame")
-            {
-                FlexibleWidth = true,
-                FrameAlignment = "center",
-                Children = [MinimalPairsParts.Spinner(NativeMinimalPairsAccess.Loading, Text(NativeMinimalPairsText.Title))],
-            });
+        {
+            var wide = ActivityWait.PageWidth(style);
+            items.Add(_wait.Said(NativeMinimalPairsAccess.Loading, Text("Common_Loading"), style));
+            items.Add(AppStyle.CenteredRow(NativeMinimalPairsAccess.Loading + ".tiles.frame", _wait.Row(NativeMinimalPairsAccess.Loading + ".tiles", 2, 150, Math.Min(wide, 316), 16, 16)));
+            items.Add(_wait.Block(NativeMinimalPairsAccess.Loading + ".check", wide, LayoutMetrics.MinimumTouchHeight, style.Appearance.ButtonRadius));
+        }
         else if (session.ShowSummary)
             items.Add(Summary(session));
         else if (!session.HasTrial)

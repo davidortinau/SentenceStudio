@@ -12,12 +12,14 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed class VocabularyMatchingComponent : Component, IActivityPage
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeMatchingPresenter _presenter;
     private NativeMatchingState _state = new(NativePhase.Loading);
 
     internal VocabularyMatchingComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeMatchingPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -75,11 +77,10 @@ internal sealed class VocabularyMatchingComponent : Component, IActivityPage
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                centered = true;
-                items.Add(new Progress(NativeMatchingAccess.Loading) { Title = string.Empty,
-                    AccessibilityText = Text(NativeMatchingText.Loading) });
-                items.Add(style.Text("native.matching.loading.text", Text(NativeMatchingText.Loading),
-                    TextRole.Body1, AppTextTone.Secondary));
+                items.Add(_wait.Said(NativeMatchingAccess.Loading, Text(NativeMatchingText.Loading), style));
+                var columns = Columns(style.ViewportWidth);
+                items.AddRange(Enumerable.Range(0, 16 / columns).Select(row =>
+                    _wait.Row($"{NativeMatchingAccess.Loading}.row.{row}", columns, 64, ActivityWait.PageWidth(style), style.Appearance.BootstrapRadius, 8)));
                 break;
             case NativePhase.Summary:
                 items.Add(Complete(state, style));

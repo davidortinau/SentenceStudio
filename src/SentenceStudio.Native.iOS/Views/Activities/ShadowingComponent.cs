@@ -12,12 +12,14 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed class ShadowingComponent : Component, IActivityPage, IActivityPractice
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeShadowingPresenter _presenter;
     private NativeShadowingState _state = new(NativePhase.Loading);
 
     internal ShadowingComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeShadowingPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -74,11 +76,11 @@ internal sealed class ShadowingComponent : Component, IActivityPage, IActivityPr
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                // The text below is the visible label; a Title would show it a second time.
-                items.Add(new Progress(NativeShadowingAccess.Loading) { Title = string.Empty,
-                    AccessibilityText = Text(NativeShadowingText.Generating) });
-                items.Add(style.Text("native.shadowing.loading.text", Text(NativeShadowingText.Generating),
-                    TextRole.Body1, AppTextTone.Secondary));
+                var wide = ActivityWait.PageWidth(style);
+                items.Add(_wait.Said(NativeShadowingAccess.Loading, Text(NativeShadowingText.Generating), style));
+                items.AddRange(_wait.Lines(NativeShadowingAccess.Loading + ".sentence", 2, 30 * style.TextScale, wide));
+                items.Add(_wait.Bar(NativeShadowingAccess.Loading + ".meaning", 0.7, 18 * style.TextScale, wide));
+                items.Add(_wait.Block(NativeShadowingAccess.Loading + ".wave", wide, 96));
                 break;
             case NativePhase.Ready when state.Current is { } sentence:
                 if (state.ErrorKey is { } error)

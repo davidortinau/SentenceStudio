@@ -222,8 +222,8 @@ internal sealed partial class AndroidSliceShell
             page.Add(halves);
         if (_chooseSelector.Value != (int)ChooseSelector.None && CanChooseSelfStudy)
             page.Add(RenderChooseSelector(palette));
-        if (_videoPicker is { } videos && !_preview && HasDashboardOwner(Auth.UserId))
-            page.Add(RenderStudyVideoPicker(videos, palette));
+        if (_resourcePicker is { } picker && !_preview && HasDashboardOwner(Auth.UserId))
+            page.Add(RenderResourcePicker(picker.Route, picker.Offered, palette));
         return page;
     }
 

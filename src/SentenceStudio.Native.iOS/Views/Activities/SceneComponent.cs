@@ -19,6 +19,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed partial class SceneComponent : Component, IActivityPage
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeScenePresenter _presenter;
     private readonly SceneText _text = new(AppController.Text);
     private readonly Announcer _announcer = new();
@@ -31,6 +32,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
     internal SceneComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _screen = new(host, new(NativeSceneAccess.Screen, NativeSceneAccess.Subject, NativeSceneAccess.Action, NativeSceneAccess.Title));
         _line = new(host, NativeSceneAccess.Input, () => _state.Draft, Typed, Grade);
         _presenter = host.Services.GetRequiredService<NativeScenePresenter>();
@@ -124,7 +126,7 @@ internal sealed partial class SceneComponent : Component, IActivityPage
         switch (state)
         {
             case { Phase: NativePhase.Idle or NativePhase.Loading }:
-                return _screen.Loading(NativeSceneAccess.Loading, Text(NativeSceneText.Loading), style);
+                return _screen.WaitingPicture(NativeSceneAccess.Loading, Text(NativeSceneText.Loading), style);
             case { Phase: NativePhase.Ready, Image: { } image, Step: NativeSceneStep.Look }:
                 return LookLayout(state, image, notices, style);
             case { Phase: NativePhase.Ready, Image: { } image, Feedback: { } feedback }:

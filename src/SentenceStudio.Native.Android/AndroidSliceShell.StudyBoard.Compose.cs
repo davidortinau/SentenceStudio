@@ -1,3 +1,4 @@
+using SentenceStudio.Services;
 using System.Collections.Immutable;
 using System.Globalization;
 using AndroidX.Compose;
@@ -1121,16 +1122,17 @@ internal sealed partial class AndroidSliceShell
         },
     };
 
-    // ---- Video Watching picker ----------------------------------------------------------------
+    // ---- What to read or watch ----------------------------------------------------------------
 
     /// <summary>
-    /// The learner's recently added videos, newest first, when the focus's content holds no
-    /// video. A row starts Video Watching with that video.
+    /// The learner's resources that work for Reading or Video Watching, newest first, when none that was
+    /// chosen does. A row starts the activity with it.
     /// </summary>
-    private ComposableNode RenderStudyVideoPicker(ImmutableArray<NativeVideoOption> videos, AndroidVisualPalette palette)
+    private ComposableNode RenderResourcePicker(string route, ImmutableArray<ActivityResourceOption> offered, AndroidVisualPalette palette)
     {
-        const string key = StudyPrefix + ".video";
-        var sheet = new ModalBottomSheet(onDismissRequest: DismissStudyVideoPicker)
+        const string key = StudyPrefix + ".resource";
+        var (title, none) = ActivityResources.Keys(route);
+        var sheet = new ModalBottomSheet(onDismissRequest: DismissResourcePicker)
         {
             Modifier = PopupWindowSemantics(Modifier.TestTag(key + ".screen")),
         };
@@ -1138,44 +1140,44 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier.FillMaxWidth()
                 .Padding(horizontal: AndroidVisualTheme.PagePadding, vertical: AndroidVisualTheme.CardPadding),
-            Heading(Localize("Study_ChooseVideo"), palette, 20,
+            Heading(Localize(title), palette, 20,
                 Modifier.Semantics(semantics => semantics.Heading())),
         };
-        if (videos.IsDefaultOrEmpty)
-            content.Add(Body(Localize("Study_NoVideos"), palette, secondary: true,
+        if (offered.IsDefaultOrEmpty)
+            content.Add(Body(Localize(none), palette, secondary: true,
                 modifier: Modifier.TestTag(key + ".empty")));
         else
-            content.Add(new LazyColumn<NativeVideoOption>(videos, video => StudyVideoRow(video, palette))
+            content.Add(new LazyColumn<ActivityResourceOption>(offered, option => ResourceRow(route, option, palette))
             {
-                Key = video => video.ResourceId,
+                Key = option => option.ResourceId,
                 Modifier = Modifier.FillMaxWidth().HeightIn(max: 440).TestTag(key + ".rows"),
             });
-        content.Add(Action(Localize("Common_Cancel"), key + ".cancel", DismissStudyVideoPicker,
+        content.Add(Action(Localize("Common_Cancel"), key + ".cancel", DismissResourcePicker,
             !Busy.Value, primary: false));
         sheet.Add(content);
         return sheet;
     }
 
-    private ComposableNode StudyVideoRow(NativeVideoOption video, AndroidVisualPalette palette)
+    private ComposableNode ResourceRow(string route, ActivityResourceOption option, AndroidVisualPalette palette)
     {
-        var id = $"{StudyPrefix}.video.option.{Uri.EscapeDataString(video.ResourceId)}";
-        var added = StudyFormat("Study_VideoAdded", video.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
-        var spoken = $"{video.Title}, {added}";
-        var resourceId = video.ResourceId;
-        var title = StudyStrong(video.Title, palette, id + ".title");
+        var id = $"{StudyPrefix}.resource.option.{Uri.EscapeDataString(option.ResourceId)}";
+        var added = StudyFormat("Study_VideoAdded", option.AddedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
+        var spoken = $"{option.Title}, {added}";
+        var resourceId = option.ResourceId;
+        var title = StudyStrong(option.Title, palette, id + ".title");
         title.MaxLines = 2;
         title.Overflow = TextOverflow.Ellipsis;
         return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {
             Modifier.FillMaxWidth().HeightIn(min: AndroidVisualTheme.ControlHeight).TestTag(id)
-                .Clickable(() => PickStudyVideo(resourceId))
+                .Clickable(() => PickResource(resourceId))
                 .Semantics(semantics =>
                 {
                     semantics.ContentDescription(spoken);
                     semantics.Role(SemanticsRole.Button);
                 })
                 .Padding(vertical: 8),
-            new Icon(Resource.Drawable.ic_ondemand_video, null) { Modifier = Modifier.Size(22), Tint = palette.SecondaryText },
+            new Icon(route == NativeActivityCatalog.Reading ? Resource.Drawable.ic_book : Resource.Drawable.ic_ondemand_video, null) { Modifier = Modifier.Size(22), Tint = palette.SecondaryText },
             new Column(Arrangement.SpacedBy(2))
             {
                 Modifier.Weight(1f),

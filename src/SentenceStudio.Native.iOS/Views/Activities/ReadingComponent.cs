@@ -36,6 +36,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     private const double TextMaxShare = 0.7;
 
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeReadingPresenter _presenter;
     private NativeReadingState _state = new(NativePhase.Loading);
     private long _toastClosedId;
@@ -51,6 +52,7 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
     internal ReadingComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeReadingPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -136,10 +138,10 @@ internal sealed partial class ReadingComponent : Component, IActivityPage
         var items = new List<Element>();
         if (state.Phase is NativePhase.Idle or NativePhase.Loading)
         {
-            items.Add(new Progress(NativeReadingAccess.Loading) { Title = string.Empty,
-                AccessibilityText = Text(NativeReadingText.LoadingPassage) });
-            items.Add(style.Text("native.reading.loading.text", Text(NativeReadingText.LoadingPassage),
-                TextRole.Body1, AppTextTone.Secondary));
+            var wide = Math.Min(style.ViewportWidth - 2 * LayoutMetrics.PhoneGutter, 560);
+            items.Add(_wait.Said(NativeReadingAccess.Loading, Text(NativeReadingText.LoadingPassage), style));
+            items.Add(_wait.Bar(NativeReadingAccess.Loading + ".title", 0.6, 32 * style.TextScale, wide));
+            items.AddRange(_wait.Lines(NativeReadingAccess.Loading + ".line", 9, 22 * style.TextScale, wide));
         }
         else
         {

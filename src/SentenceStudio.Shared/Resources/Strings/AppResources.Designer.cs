@@ -19867,6 +19867,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Choose something to read.
+        /// </summary>
+        internal static string Study_ChooseText {
+            get {
+                return ResourceManager.GetString("Study_ChooseText", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Choose a video.
         /// </summary>
         internal static string Study_ChooseVideo {
@@ -20128,6 +20137,24 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No resource with that title..
+        /// </summary>
+        internal static string Study_NoneFound {
+            get {
+                return ResourceManager.GetString("Study_NoneFound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing to read yet. Add a resource with a text or transcript in Library..
+        /// </summary>
+        internal static string Study_NoTexts {
+            get {
+                return ResourceManager.GetString("Study_NoTexts", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No videos yet. Add a YouTube video in Library..
         /// </summary>
         internal static string Study_NoVideos {
@@ -20205,6 +20232,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Study_Resume {
             get {
                 return ResourceManager.GetString("Study_Resume", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Search your resources.
+        /// </summary>
+        internal static string Study_SearchResources {
+            get {
+                return ResourceManager.GetString("Study_SearchResources", resourceCulture);
             }
         }
 

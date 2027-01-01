@@ -34,7 +34,11 @@ internal sealed partial class SceneComponent
             rows.Add(AnswerParts.Beside(id + ".link", 8, style, style.InputBox(id + ".url.box", LinkField(gallery)),
                 style.Button(NativeSceneAccess.GalleryAdd, _text["WordAssoc_Add"], AddLink, enabled: gallery.CanAddUrl, customAvailability: true)));
         if (gallery.IsLoading)
-            rows.AddRange(ActivityParts.Loading(NativeSceneAccess.GalleryLoading, Text(NativeSceneText.Loading), style));
+        {
+            var (columns, wide) = (style.ViewportWidth < 600 ? 2 : 3, Math.Max(1, style.ViewportWidth - 32));
+            rows.Add(_wait.Said(NativeSceneAccess.GalleryLoading, Text("Common_Loading"), style));
+            rows.AddRange(Enumerable.Range(0, 2).Select(row => _wait.Row($"{NativeSceneAccess.GalleryLoading}.row.{row}", columns, wide / columns * 0.75, wide)));
+        }
         else if (gallery.Items.IsDefaultOrEmpty)
             rows.Add(style.Text(NativeSceneAccess.GalleryEmpty, Text(NativeSceneText.GalleryEmpty), TextRole.Body1, AppTextTone.Secondary));
         else

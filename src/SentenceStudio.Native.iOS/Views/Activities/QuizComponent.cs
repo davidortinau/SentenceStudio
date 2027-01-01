@@ -57,7 +57,7 @@ internal sealed partial class QuizComponent(AppController controller) : Componen
         {
             case NativePhase.Idle:
             case NativePhase.Loading when state.Sentence is null:
-                return _screen.Loading("native.quiz.status", Text("Common_Loading"), style);
+                return _screen.Waiting("native.quiz.status", Text("Common_Loading"), style, ActivityAsks.Word, choices: true);
             case NativePhase.ResumeChoice:
                 return PickUpLayout(state, style);
             case NativePhase.Summary:

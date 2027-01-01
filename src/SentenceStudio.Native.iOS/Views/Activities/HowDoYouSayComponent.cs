@@ -11,6 +11,7 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 internal sealed class HowDoYouSayComponent : Component, IActivityPage
 {
     private readonly ActivityHost _host;
+    private readonly ActivityWait _wait;
     private readonly NativeHowDoYouSayPresenter _presenter;
     private NativeHowDoYouSayState _state = new(NativePhase.Loading);
     private long _toastClosedId;
@@ -19,6 +20,7 @@ internal sealed class HowDoYouSayComponent : Component, IActivityPage
     internal HowDoYouSayComponent(ActivityHost host)
     {
         _host = host;
+        _wait = new(host.Publish);
         _presenter = host.Services.GetRequiredService<NativeHowDoYouSayPresenter>();
         _presenter.StateChanged += OnStateChanged;
     }
@@ -81,8 +83,12 @@ internal sealed class HowDoYouSayComponent : Component, IActivityPage
         {
             case NativePhase.Idle:
             case NativePhase.Loading:
-                items.AddRange(ActivityParts.Loading(NativeHowDoYouSayAccess.Loading,
-                    Text(NativeHowDoYouSayText.Loading), style));
+                var wide = ActivityWait.PageWidth(style);
+                items.Add(_wait.Said(NativeHowDoYouSayAccess.Loading, Text(NativeHowDoYouSayText.Loading), style));
+                items.Add(_wait.Block(NativeHowDoYouSayAccess.Loading + ".card", wide, 170));
+                items.Add(_wait.Bar(NativeHowDoYouSayAccess.Loading + ".history", 0.35, 22, wide));
+                items.Add(_wait.Block(NativeHowDoYouSayAccess.Loading + ".row.0", wide, 64));
+                items.Add(_wait.Block(NativeHowDoYouSayAccess.Loading + ".row.1", wide, 64));
                 break;
             case NativePhase.Ready:
                 if (state.ErrorKey is { } error)
@@ -93,8 +99,10 @@ internal sealed class HowDoYouSayComponent : Component, IActivityPage
                         NativeMessages.Banners(state.Notice), style) is { } banner)
                     items.Add(banner);
                 if (state.HistoryLoading)
-                    items.AddRange(ActivityParts.Loading(NativeHowDoYouSayAccess.HistoryLoading,
-                        Text(NativeHowDoYouSayText.Loading), style));
+                {
+                    items.Add(_wait.Said(NativeHowDoYouSayAccess.HistoryLoading, Text(NativeHowDoYouSayText.Loading), style));
+                    items.Add(_wait.Block(NativeHowDoYouSayAccess.HistoryLoading + ".row", ActivityWait.PageWidth(style), 64));
+                }
                 else if (state.ShowsHistory)
                 {
                     items.Add(style.Text(NativeHowDoYouSayAccess.HistoryTitle, Text(NativeHowDoYouSayText.History),
@@ -110,7 +118,7 @@ internal sealed class HowDoYouSayComponent : Component, IActivityPage
                 break;
         }
         var page = ActivityParts.Page(NativeHowDoYouSayAccess.Screen, "native.howdoyousay.content",
-            Text(NativeHowDoYouSayText.Title), items, style, centered: state.Phase != NativePhase.Ready, clearFocus: ClearFocus);
+            Text(NativeHowDoYouSayText.Title), items, style, centered: state.Phase is not (NativePhase.Ready or NativePhase.Loading or NativePhase.Idle), clearFocus: ClearFocus);
         var toast = NativeMessages.LatestToast(state.Notice) is { } latest && latest.Id > _toastClosedId
             ? latest : null;
         return style.MessageToast("native.howdoyousay.toast", toast, id =>

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.AspNetCore.Components;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,7 @@ namespace SentenceStudio.UI.Tests.Pages;
 /// <summary>
 /// The Study page's board on the web and MAUI apps (parity plan step 5, after the iOS redesign):
 /// the header, the Guided and Self study focus cards, Recent, and one Activities card; the shared
-/// rules every client reads (StudyBoardRules, StudyDayData, StudyVideos) on scratch SQLite with
+/// rules every client reads (StudyBoardRules, StudyDayData, ActivityResources) on scratch SQLite with
 /// two learners. Only the first learner is signed in.
 /// </summary>
 public sealed class StudyBoardTests
@@ -444,14 +445,29 @@ public sealed class StudyBoardTests
         var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
 
-        Attribute(fixture, id, "study-tile-reading", "disabled").Should().Be("True");
-        Attribute(fixture, id, "study-tile-reading", "aria-label").Should().EndWith(Text["Study_Unavailable"]);
+        Attribute(fixture, id, "study-tile-cloze", "disabled").Should().Be("True");
+        Attribute(fixture, id, "study-tile-cloze", "aria-label").Should().EndWith(Text["Study_Unavailable"]);
         Attribute(fixture, id, "study-tile-conversation", "disabled").Should().BeNull("a false disabled is not drawn");
         fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_ChooseResources"]);
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-conversation");
 
         fixture.Navigation.Visited.Should().Equal("/conversation");
+    }
+
+    [Fact]
+    public async Task SelfStudy_WithNothingChosen_ReadingAsksWhatToRead()
+    {
+        await using var fixture = await CreateAsync();
+        var (id, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-focus-self-collapsed");
+
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-reading");
+
+        var picker = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered)?>(page, "resourcePicker");
+        picker!.Value.Route.Should().Be("reading");
+        fixture.Navigation.Visited.Should().BeEmpty();
+        fixture.Renderer.RenderedText(id).Should().Contain(Text["Study_ChooseText"]);
     }
 
     [Fact]
@@ -520,11 +536,11 @@ public sealed class StudyBoardTests
 
         await fixture.Renderer.ClickElementAsync(id, "data-testid", "study-tile-video-watching");
 
-        var offered = Members.Get<IReadOnlyList<StudyVideoOption>?>(page, "videoPicker");
-        offered.Should().ContainSingle().Which.ResourceId.Should().Be(mine);
+        var offered = Members.Get<(string Route, ImmutableArray<ActivityResourceOption> Offered)?>(page, "resourcePicker");
+        offered!.Value.Offered.Should().ContainSingle().Which.ResourceId.Should().Be(mine);
         fixture.Navigation.Visited.Should().BeEmpty();
 
-        await fixture.Renderer.ClickElementAsync(id, "data-testid", $"study-video-option-{StudyBoardKey(mine)}");
+        await fixture.Renderer.ClickElementAsync(id, "data-testid", $"study-resource-option-{StudyBoardKey(mine)}");
 
         fixture.Navigation.Visited.Should().Equal($"/video-watching?resourceId={mine}");
     }
@@ -536,10 +552,11 @@ public sealed class StudyBoardTests
         // 3:05 AM UTC on the 15th is the evening of the 14th for a learner in St. Louis.
         var added = new DateTime(2026, 12, 15, 3, 5, 0, DateTimeKind.Utc);
         var learnerDay = new DateOnly(2026, 12, 14);
-        var (id, _) = await fixture.Renderer.RenderAsync<StudyVideoPicker>(ParameterView.FromDictionary(
+        var (id, _) = await fixture.Renderer.RenderAsync<ActivityResourcePicker>(ParameterView.FromDictionary(
             new Dictionary<string, object?>
             {
-                ["Videos"] = (IReadOnlyList<StudyVideoOption>)[new StudyVideoOption("video-1", "Clip", added)],
+                ["Route"] = "video-watching",
+                ["Options"] = ImmutableArray.Create(new ActivityResourceOption("video-1", "Clip", added)),
                 ["LocalDay"] = (Func<DateTime, DateOnly>)(utc => utc == added ? learnerDay : default),
             }));
 
