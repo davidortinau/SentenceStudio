@@ -439,7 +439,8 @@ public static class AuthEndpoints
         ApplicationDbContext db,
         ICoachDataDeletionService coachDeletion,
         IFeedbackDataDeletionService feedbackDeletion,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        [Microsoft.AspNetCore.Mvc.FromServices] Media.IScenePhotoStore? photos = null)
     {
         var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId))
@@ -524,6 +525,21 @@ public static class AuthEndpoints
             dataWasRemoved |= feedbackReport.RowsDeleted > 0;
         }
 
+        // Photos are files, so they go after the rows are committed. They are found by the learner's ID, so
+        // a retry finds those that are left.
+        if (photos is not null && Guid.TryParse(user.UserProfileId, out _))
+        {
+            try
+            {
+                await photos.DeleteAllAsync(user.UserProfileId, context.RequestAborted);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !context.RequestAborted.IsCancellationRequested)
+            {
+                logger.LogError(ex, "Account deletion stopped: the learner's photos could not be deleted.");
+                return DeletionStopped(dataWasRemoved);
+            }
+        }
+
         // The profile and then the login. A failure here comes after the erasures above, so the
         // answer names what is already gone, as theirs does.
         try
@@ -537,6 +553,8 @@ public static class AuthEndpoints
                     await db.SaveChangesAsync();
                     dataWasRemoved = true;
                 }
+                // Removing the profile was noted for the learner's devices too.
+                await LearnerDataErasure.ForgetSyncAsync(db, user.UserProfileId, context.RequestAborted);
             }
         }
         catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)

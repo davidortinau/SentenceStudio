@@ -29,4 +29,12 @@ public sealed class InMemoryScenePhotoStore : IScenePhotoStore
             Blobs.TryRemove(name, out _);
         return Task.CompletedTask;
     }
+
+    public Task DeleteAllAsync(string owner, CancellationToken cancellationToken)
+    {
+        var prefix = AzureBlobScenePhotoStore.BlobName(owner, string.Empty);
+        foreach (var name in Blobs.Keys.Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            Blobs.TryRemove(name, out _);
+        return Task.CompletedTask;
+    }
 }

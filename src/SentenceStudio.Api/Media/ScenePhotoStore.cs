@@ -20,6 +20,9 @@ public interface IScenePhotoStore
 
     /// <summary>Removes every stored file of the photo with this row ID, whatever its format.</summary>
     Task DeleteAsync(string owner, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Removes every photo of the learner, for the deletion of their account.</summary>
+    Task DeleteAllAsync(string owner, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -66,12 +69,16 @@ public sealed class AzureBlobScenePhotoStore(BlobContainerClient container, ILog
         }
     }
 
-    public async Task DeleteAsync(string owner, Guid id, CancellationToken cancellationToken)
+    public Task DeleteAsync(string owner, Guid id, CancellationToken cancellationToken) =>
+        DeleteUnderAsync($"{OwnerPrefix(owner)}{id:N}.", cancellationToken);
+
+    public Task DeleteAllAsync(string owner, CancellationToken cancellationToken) => DeleteUnderAsync(OwnerPrefix(owner), cancellationToken);
+
+    private async Task DeleteUnderAsync(string prefix, CancellationToken cancellationToken)
     {
         try
         {
-            await foreach (var blob in container.GetBlobsAsync(BlobTraits.None, BlobStates.None,
-                $"{OwnerPrefix(owner)}{id:N}.", cancellationToken))
+            await foreach (var blob in container.GetBlobsAsync(BlobTraits.None, BlobStates.None, prefix, cancellationToken))
                 await container.DeleteBlobIfExistsAsync(blob.Name, cancellationToken: cancellationToken);
         }
         catch (RequestFailedException ex) when (ex.ErrorCode == BlobErrorCode.ContainerNotFound)

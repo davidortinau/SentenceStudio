@@ -30,6 +30,13 @@ public static class CoachDataDeletionServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Scoped<ICoachDataDeletionContributor, CoachCheckpointDeletionContributor>());
 
+        // What the learner studied with lives in the application's tables. Without that context there is none to erase.
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(ApplicationDbContext)))
+        {
+            services.TryAddEnumerable(
+                ServiceDescriptor.Scoped<ICoachDataDeletionContributor, LearnerDataDeletionContributor>());
+        }
+
         // The legacy conversation contributor is added only when the host has actually registered
         // the owner-scoped conversation service. Registering it unconditionally would make every
         // account deletion fail with a resolution error on a host that does not serve that

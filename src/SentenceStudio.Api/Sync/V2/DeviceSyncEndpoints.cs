@@ -38,7 +38,8 @@ public static partial class DeviceSyncEndpoints
                 ApplicationDbContext db, ILoggerFactory loggers, LearningResourceRepository resources,
                 DeviceSyncRepairs repairs, [Microsoft.AspNetCore.Mvc.FromServices] Media.IScenePhotoStore? photos,
                 CancellationToken cancellationToken) =>
-                Owner(user) is { } owner
+                // A device can still hold a valid token when its account was deleted: what it sends would bring rows back.
+                Owner(user) is { } owner && await db.UserProfiles.AnyAsync(profile => profile.Id == owner, cancellationToken)
                     ? Results.Ok(await PushAsync(db, owner, request,
                         loggers.CreateLogger("DeviceSync"), cancellationToken, resources, repairs, photos))
                     : Results.Unauthorized())
