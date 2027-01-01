@@ -315,6 +315,33 @@ public sealed class MountainOverTimeTests
         board.Lit.Should().BeNull();
     }
 
+    [Fact]
+    public async Task AFewLitWordsAmongMany_AreSentLarger_AndNoneForASource()
+    {
+        var past = new Past(300);
+        for (var at = 10; at < 1200; at++)
+            past.Add($"w{at:000}");
+        await using var fixture = await FixtureAsync(past);
+        var board = fixture.Services.GetRequiredService<MountainBoard>();
+        board.LightToday(["w000", "w300"]);
+        var (id, _) = await MountainAsync(fixture);
+        var browser = (Browser)fixture.Services.GetRequiredService<IJSRuntime>();
+
+        var raised = JsonSerializer.SerializeToElement(browser.Calls.Single(call => call.Name == "show").Args[6], JsonSerializerOptions.Web);
+        var layout = MountainLayout.For(1200, 400, 300, 44);
+        var drawn = MountainDrawing.RaisedOf(board.Mountain!, layout, fixture.Services.GetRequiredService<ThemeService>().IsDarkMode, board.Light);
+        raised.GetProperty("layers").EnumerateArray().Select(layer => layer.GetProperty("path").GetString()).Should().Equal(drawn.Select(layer => layer.SvgPath()));
+        raised.GetProperty("layers")[0].GetProperty("color").ValueKind.Should().Be(JsonValueKind.Null, "the first is the page's colour");
+        // The ring of a picked word goes around the larger one, which the rim can have moved in.
+        var discs = drawn.Where(layer => layer.IsPage).SelectMany(layer => layer.Circles.Chunk(3)).ToList();
+        raised.GetProperty("words").EnumerateArray().Should().HaveCount(2).And.OnlyContain(word => discs.Any(disc =>
+            Math.Abs(disc[0] - word.GetProperty("x").GetDouble()) < 0.01 && Math.Abs(disc[1] - word.GetProperty("y").GetDouble()) < 0.01));
+
+        await fixture.Renderer.ClickElementAsync(id, "id", "mountain-source-unsorted");
+        var style = browser.Calls.Last(call => call.Name is "style" or "sort");
+        JsonSerializer.SerializeToElement(style.Args[^1], JsonSerializerOptions.Web).GetProperty("layers").GetArrayLength().Should().Be(0);
+    }
+
     // ---- Fixture
 
     private static async Task<ActivityPageFixture> FixtureAsync(Past past, Browser? browser = null)

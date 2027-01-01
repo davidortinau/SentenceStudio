@@ -60,7 +60,7 @@ class Picture {
         this.settles = setTimeout(() => this.tell('Resized', width, height), first ? 0 : RESIZED_AFTER);
     }
 
-    show(points, kinds, spacing, width, height, layers) {
+    show(points, kinds, spacing, width, height, layers, raised) {
         this.filling = null;
         // A view of the bytes needs them aligned to four, so they are copied.
         this.points = new Float32Array(points.slice().buffer);
@@ -72,16 +72,16 @@ class Picture {
         this.kinds.forEach((kind, at) => this.words[kind].push(at));
         this.paths = null;
         for (const svg of [this.dots, this.over]) svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-        this.style(layers);
+        this.style(layers, raised);
     }
 
     /** Other words are lit: the same places, sorted anew. */
-    sort(kinds, layers) {
+    sort(kinds, layers, raised) {
         this.kinds = kinds.slice();
         this.words = layers.map(() => []);
         this.kinds.forEach((kind, at) => this.words[kind].push(at));
         this.paths = null;
-        this.style(layers);
+        this.style(layers, raised);
     }
 
     /** Words that became known fill in one after another where they stand; with Reduce Motion at once. */
@@ -118,13 +118,25 @@ class Picture {
         this.over.replaceChildren();
     }
 
-    style(layers) {
+    style(layers, raised) {
+        this.raise(raised);
         this.layers = layers;
         const old = this.paths;
         this.paths = layers.map((layer, kind) =>
             paint(layer, this.words[kind], this.points, layer.radius, layer.line, layer.opacity, old?.[kind]));
-        if (!old) this.dots.replaceChildren(...this.paths);
+        if (!old) this.dots.replaceChildren(...this.paths, this.raised);
         this.drawLens();
+    }
+
+    /** A few named words, larger and over all the others. */
+    raise(raised) {
+        this.raised ??= element('g', {});
+        this.raisedAt = new Map(raised?.words.map(word => [word.word, word]));
+        this.raised.replaceChildren(...(raised?.layers ?? []).map(({ color, line, path }) => {
+            const drawn = element('path', { d: path, 'stroke-width': line, fill: line > 0 ? 'none' : 'currentColor', stroke: line > 0 ? 'currentColor' : 'none' });
+            drawn.style.color = color ? `var(--ss-source-${color})` : 'var(--bs-body-bg)';
+            return drawn;
+        }));
     }
 
     mark(picked) {
@@ -140,8 +152,9 @@ class Picture {
             this.over.replaceChildren();
             return;
         }
-        const [x, y] = [this.points[this.picked * 2], this.points[this.picked * 2 + 1]];
-        const radius = this.layers[this.kinds[this.picked]].radius;
+        const larger = this.raisedAt.get(this.picked);
+        const [x, y] = larger ? [larger.x, larger.y] : [this.points[this.picked * 2], this.points[this.picked * 2 + 1]];
+        const radius = larger?.radius ?? this.layers[this.kinds[this.picked]].radius;
         const drawn = [element('circle', { class: 'mountain-picked', cx: x, cy: y, r: Math.max(radius + 3, 6) })];
         if (this.lens) {
             const { lens } = this;

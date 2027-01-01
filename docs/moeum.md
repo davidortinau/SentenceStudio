@@ -453,12 +453,16 @@ For the web and MAUI: `StudyMountain.razor`, drawn by `MountainPicture`, and `ww
   calls it. The browser only says how large things are.
 - It stands over the board and not in it, so no card moves for it. Under the cards it goes down to the end of the page or of the
   activities, whichever comes first.
-- Beside the header it has what the text leaves. With four-figure counts in Korean that is nothing, and it is not there.
+- Beside the header it has what the text leaves. Where one line is too long, as four-figure counts are in Korean, it is smaller and
+  stands over that line, beside the language (`StudyMountainRoom.BesideHeader` with the text's lines). "65 of 808" is then beside it.
 - Guided takes the focus words the plan was made with. The plan the web serves leaves out the ones that are known or no longer
   due by now, which are the ones that fill in: `TodaysPlan.DayFocusVocabularyIds` has them all.
 - A word that became known fills in once in each browser, one after another; with Reduce Motion they are all filled in at once. Which ones were is
   kept in the browser's own storage, and in the preferences in the MAUI apps.
-- A tap opens the Library, or the mountain's page on a phone, with these words lit, and "Show all" lights the rest again. "See the
+- When another set is asked for while words fill in, the fill ends there, and only words that did fill in are kept.
+- A real quiz from the day's plan was played to its end on the test account: its ten words became known in the last round, and all ten filled in
+  on the way back to Study.
+- A tap opens the Library, or the mountain's page on a phone, with these words lit and drawn larger (`MountainDrawing.RaisedOf`), and "Show all" lights the rest again. "See the
   list" there is the whole list, because the list has no filter for today's words.
 
 ## Milestone 6: shared
@@ -534,7 +538,7 @@ For the web and MAUI: `MountainFilm.cs` makes the data, `MountainOverTime.razor`
   `tests/js/mountain-film.test.js` plays forwards, backwards and by jumps.
 - It is drawn on a canvas, since it changes several times a second. The words new in a week grow in; with Reduce Motion each week replaces the last.
 - The view before stays until this one is drawn, and the mountain has the same place and size in all three, so nothing jumps.
-  For the same reason the date stands under the counts and not over them as in the picture.
+  For the same reason the date stands under the counts and not over them as in the picture. On a phone its month is short.
 - It opens at today, which has today's counts, and plays from the first week. It stops when the page is hidden, another view is opened or a week
   is chosen.
 - The graph is one tab stop, a slider: the arrow keys go by week, Home and End to the ends, the space bar plays and stops. Met is a line
