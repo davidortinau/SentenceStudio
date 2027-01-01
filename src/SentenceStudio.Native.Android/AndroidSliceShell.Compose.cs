@@ -318,22 +318,25 @@ internal sealed partial class AndroidSliceShell
         var viewport = new Column(Arrangement.SpacedBy(8))
         {
             // The last card scrolls clear of a floating Sam button (docs/sam-entry.md); the tab shell has none.
-            Modifier = Modifier.FillMaxWidth().Weight(1f)
+            Modifier = StudyMeasured(Modifier.FillMaxWidth().Weight(1f), "page")
                 .VerticalScroll(_dashboardScroll)
                 .Padding(start: AndroidVisualTheme.PagePadding, top: 16,
                     end: AndroidVisualTheme.PagePadding, bottom: SamFloatingBottomRoom(16))
                 .TestTag(NativeAccess.Plan),
         };
+        var top = new Column(Arrangement.SpacedBy(8)) { Modifier = StudyMeasured(Modifier.FillMaxWidth(), "top") };
 #if DEBUG
         if (_preview)
-            viewport.Add(StatusAlert("Debug preview - isolated sample; not signed in.",
+            top.Add(StatusAlert("Debug preview - isolated sample; not signed in.",
                 palette, automationId: "native.debug.preview.banner"));
 #endif
         if (!string.IsNullOrWhiteSpace(Error.Value))
-            viewport.Add(StatusAlert(Error.Value, palette, error: true,
+            top.Add(StatusAlert(Error.Value, palette, error: true,
                 automationId: "native.shell.error"));
         if (!_preview && state.IsNewUser)
         {
+            if (!string.IsNullOrWhiteSpace(Error.Value))
+                viewport.Add(top);
             viewport.Add(RenderNewLearner(palette));
             return new Column
             {
@@ -345,15 +348,15 @@ internal sealed partial class AndroidSliceShell
         // Same honest text as the iOS Dashboard and its PendingSync phase.
         if (state.HasPendingSync
             && state.Phase is NativePhase.Ready or NativePhase.Empty)
-            viewport.Add(StatusAlert(Localize("Native_SyncPending"), palette,
+            top.Add(StatusAlert(Localize("Native_SyncPending"), palette,
                 automationId: "native.dashboard.sync.caption"));
         // The Study board (iOS StudyBoardComponent): header, focus column and the Activities
         // card. A plan that is loading, empty or failed shows in the Guided card.
         // A foldable partly folded draws the board in two halves, the app bar in the first (StudyHalves).
         var appBar = DashboardAppBar(palette);
-        var halves = StudyHalves(appBar, viewport, palette);
+        var halves = StudyHalves(appBar, viewport, top, palette);
         if (halves is null)
-            AddStudyBoard(viewport, palette);
+            AddStudyBoard(viewport, top, palette);
 
         var page = new Column
         {

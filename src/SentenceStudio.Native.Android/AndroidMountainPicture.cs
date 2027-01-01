@@ -26,17 +26,20 @@ internal sealed class AndroidMountainPicture
     private (Mountain Mountain, double Width, double Height, AndroidVisualPalette Palette, float Density)? _of;
     private MountainLight? _light;
     private ImageBitmap? _image;
+    private IReadOnlyList<MountainLayer> _raised = [];
 
     internal MountainLayout Layout { get; private set; } = new(0, []);
 
     /// <summary>Makes the picture what is asked for; nothing to do when it is that already.</summary>
-    internal void Set(Mountain mountain, MountainLight light, double width, double height, AndroidVisualPalette palette, float density)
+    /// <param name="layout">The words' places where they are not the Library's (today's mountain).</param>
+    internal void Set(Mountain mountain, MountainLight light, double width, double height, AndroidVisualPalette palette, float density,
+        MountainLayout? layout = null)
     {
         var of = (mountain, width, height, palette, density);
         if (_of == of && ReferenceEquals(_light, light))
             return;
         if (_of is not { } last || last.Mountain != mountain || last.Width != width || last.Height != height)
-            Layout = MountainLayout.For(mountain.Met, width, height, LargestSpacing);
+            Layout = layout ?? MountainLayout.For(mountain.Met, width, height, LargestSpacing);
         var drawing = MountainDrawing.For(mountain, Layout, palette.Theme.IsDarkSurface, light);
         var kept = _of == of
             ? _layers.ToDictionary(item => (item.Layer.Source ?? string.Empty, item.Layer.IsKnown, item.Layer.Count), item => item.Path)
@@ -45,6 +48,7 @@ internal sealed class AndroidMountainPicture
         foreach (var layer in drawing.Layers)
             _layers.Add((layer, kept.TryGetValue((layer.Source ?? string.Empty, layer.IsKnown, layer.Count), out var path)
                 ? path : PathOf(layer, density)));
+        _raised = drawing.Raised;
         (_of, _light) = (of, light);
         _image = ImageOf((int)Math.Ceiling(width * density), (int)Math.Ceiling(height * density), palette, density);
     }
@@ -63,9 +67,10 @@ internal sealed class AndroidMountainPicture
         var bitmap = Bitmap.CreateBitmap(Math.Max(1, width), Math.Max(1, height), Bitmap.Config.Argb8888!);
         using var canvas = new NativeCanvas(bitmap);
         using var paint = new Paint(PaintFlags.AntiAlias);
-        foreach (var (layer, path) in _layers)
+        // The larger words are a few and are not kept: one can be equal to a layer under it in all but its place.
+        foreach (var (layer, path) in _layers.Concat(_raised.Select(layer => (Layer: layer, Path: PathOf(layer, density)))))
         {
-            paint.Color = global::Android.Graphics.Color.ParseColor(palette.Sources.Of(layer.Source));
+            paint.Color = global::Android.Graphics.Color.ParseColor(layer.IsPage ? palette.Theme.Body : palette.Sources.Of(layer.Source));
             paint.Alpha = (int)Math.Round(layer.Opacity * 255);
             paint.SetStyle(layer.IsRing ? Paint.Style.Stroke : Paint.Style.Fill);
             paint.StrokeWidth = (float)layer.Line * density;
@@ -90,7 +95,8 @@ internal sealed class AndroidMountainPicture
         Offset At(MountainPoint point) => new((float)point.X * density, (float)point.Y * density);
         void Ring(MountainPoint point, double radius) =>
             scope.DrawCircle(palette.Text, (float)(radius + 3) * density, At(point), style: DrawingStyle.Stroke(2 * density));
-        Ring(word, Layout.Radius);
+        var (place, radius) = RaisedAt(of.Mountain.Words[picked], word) is { } raised ? (raised, MountainDrawing.RaisedRadius) : (word, Layout.Radius);
+        Ring(place, radius);
         if (MountainLens.For(Layout, picked, of.Width, of.Height) is not { } lens)
             return;
         var center = new MountainPoint(lens.X, lens.Y);
@@ -107,6 +113,27 @@ internal sealed class AndroidMountainPicture
         }
         // The picked word is the one the lens is drawn around.
         Ring(center, MountainLens.DotRadius);
+    }
+
+    /// <summary>Where a word is drawn larger, a little inside the rim; null when it is not.</summary>
+    private MountainPoint? RaisedAt(MountainWord word, MountainPoint point)
+    {
+        if (_raised.Count == 0 || _light?.On(word) != true)
+            return null;
+        return _raised.Where(layer => layer.IsPage).SelectMany(layer => Enumerable.Range(0, layer.Count)
+                .Select(at => new MountainPoint(layer.Circles[at * 3], layer.Circles[at * 3 + 1])))
+            .MinBy(at => Math.Pow(at.X - point.X, 2) + Math.Pow(at.Y - point.Y, 2));
+    }
+
+    /// <summary>Words that fill in over the picture: a dot of its source's colour on each, as large as it has become.</summary>
+    internal void DrawFilling(DrawScope scope, IReadOnlyList<string> words, Func<int, double> size, int begun, AndroidVisualPalette palette)
+    {
+        if (_of is not { } of)
+            return;
+        for (var at = 0; at < begun && at < words.Count; at++)
+            if (of.Mountain.IndexOf(words[at]) is var word and >= 0 && Layout.Points[word] is var point)
+                scope.DrawCircle(Color.FromHex(palette.Sources.Of(of.Mountain.Words[word].Source)), (float)(Layout.Radius * size(at)) * of.Density,
+                    new Offset((float)point.X * of.Density, (float)point.Y * of.Density));
     }
 
     /// <summary>The word a touch picks, in pixels; the lens that is open answers a tap, and a drag passes it by.</summary>

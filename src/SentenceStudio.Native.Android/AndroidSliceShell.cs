@@ -788,6 +788,7 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
                 ? _dashboard?.State ?? state
                 : new(NativePhase.Blocked, ErrorKey: NativeText.PlanError);
             FollowMountainLanguage(language, Dashboard.TargetLanguage);
+            FollowStudyMountain();
         });
     private void OnQuizChanged(NativeQuizState state) =>
         Publish(() => UpdateQuizState(_preview || HasDashboardOwner(Auth.UserId)
@@ -953,6 +954,8 @@ internal sealed partial class AndroidSliceShell(MainActivity activity) : IDispos
             // What came from another device is in the Library and on the mountain at once.
             if (_tab == ShellTab.Library && !IsRunOpen)
                 RefreshLibrary();
+            else if (_tab == ShellTab.Study && !IsRunOpen)
+                FollowStudyMountain();
         });
 
     private void DetachSyncMonitor()

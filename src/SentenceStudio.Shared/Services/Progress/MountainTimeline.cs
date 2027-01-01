@@ -346,6 +346,9 @@ public sealed class MountainPlayback(MountainTimeline timeline)
 
     private readonly double _week = timeline.Last == 0 ? 0 : Math.Min(LongestWeek, Movement / timeline.Last);
 
+    /// <summary>How long a week stays when nothing happens in it.</summary>
+    public TimeSpan PerWeek(double speed = 1) => TimeSpan.FromSeconds(_week / speed);
+
     public TimeSpan Duration(double speed = 1) => TimeSpan.FromSeconds((timeline.Last * _week + timeline.Moments.Count * Pause) / speed);
 
     /// <summary>When a week comes on, to go on playing from it.</summary>

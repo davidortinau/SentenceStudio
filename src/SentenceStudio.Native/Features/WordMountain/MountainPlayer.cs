@@ -14,6 +14,7 @@ internal sealed class MountainPlayer(MountainTimeline timeline)
 
     private readonly MountainPlayback _playback = new(timeline);
     private TimeSpan _played;
+    private TimeSpan _shown;
     private TimeSpan? _frame;
 
     internal MountainTimeline Timeline { get; } = timeline;
@@ -22,6 +23,9 @@ internal sealed class MountainPlayer(MountainTimeline timeline)
 
     /// <summary>1, or 2 for twice as fast.</summary>
     internal int Speed { get; private set; } = 1;
+
+    /// <summary>How far the week's new words have grown in while it plays, 1 is whole. Not used with animations removed.</summary>
+    internal double Grown { get; private set; } = 1;
 
     /// <summary>The player of words read again: at the same week, or still at today, and standing.</summary>
     internal static MountainPlayer After(MountainPlayer? last, MountainTimeline timeline)
@@ -42,10 +46,10 @@ internal sealed class MountainPlayer(MountainTimeline timeline)
             return;
         if (Week >= Timeline.Last)
             Week = 0;
-        (_played, _frame, IsPlaying) = (_playback.TimeOf(Week, Speed), null, true);
+        (_played, _frame, Grown, IsPlaying) = (_playback.TimeOf(Week, Speed), null, 1, true);
     }
 
-    internal void Pause() => IsPlaying = false;
+    internal void Pause() => (IsPlaying, Grown) = (false, 1);
 
     /// <summary>A week the learner chose: it stands still there, and plays on from it.</summary>
     internal void Go(int week)
@@ -73,13 +77,16 @@ internal sealed class MountainPlayer(MountainTimeline timeline)
         var since = _frame is { } before && now > before ? now - before : TimeSpan.Zero;
         _played += since < LongestFrame ? since : LongestFrame;
         _frame = now;
+        var takes = Math.Min(260, _playback.PerWeek(Speed).TotalMilliseconds * 0.8);
+        Grown = Week == 0 || takes <= 0 ? 1 : Math.Clamp((now - _shown).TotalMilliseconds / takes, 0, 1);
         var week = _playback.At(_played, Speed).Week;
         var isOver = _played >= _playback.Duration(Speed);
         if (isOver)
-            IsPlaying = false;
+            Pause();
         if (week == Week)
             return isOver;
         Week = week;
+        (_shown, Grown) = (now, isOver ? 1 : 0);
         return true;
     }
 }

@@ -68,7 +68,7 @@ internal sealed partial class AndroidSliceShell
             return;
         _mountainPicks.Value++;
         var drawn = (browser.Mountain, browser.View, browser.Light, browser.IsLoading, browser.HasFailed, browser.IsSorting, browser.Unsorted,
-            browser.IsSaving, browser.NoticeKey, browser.Put);
+            browser.IsSaving, browser.NoticeKey, browser.Put, (browser.IsOverTime, browser.Player, browser.IsOverTimeLater, browser.OverTimeFailed));
         if (drawn.Equals(_mountainDrawn))
             return;
         _mountainDrawn = drawn;
@@ -88,6 +88,7 @@ internal sealed partial class AndroidSliceShell
 
     private void ResetMountain()
     {
+        ResetStudyMountain();
         _mountainWay.Reset();
         (_mountainSmall, _mountainDrawn) = (null, null);
         _mountain?.Dispose();
@@ -115,6 +116,25 @@ internal sealed partial class AndroidSliceShell
             return;
         _libraryErrorKey = null;
         _mountainWay.Use();
+    });
+
+    /// <summary>Study's small mountain was tapped: the Library's, by source, with these words lit.</summary>
+    private void OpenTodayOnMountain() => Publish(() =>
+    {
+        if (_studyMountain is not { HasWords: true } today || Busy.Value || _preview)
+            return;
+        var words = today.WordIds.ToList();
+        if (!SelectTabNow(ShellTab.Library))
+            return;
+        // Past what was left open in the Library; a form that is being filled in asks first.
+        for (var left = 0; left < 2 && !IsLibraryListShown; left++)
+            PopTabToRoot();
+        if (!IsLibraryListShown || _mountain is not { } browser)
+            return;
+        _mountainWay.Use();
+        if (browser.IsSorting)
+            browser.CloseSorting();
+        browser.LightWords(words);
     });
 
     private void UseMountain(Action<MountainBrowser> use)
@@ -192,9 +212,12 @@ internal sealed partial class AndroidSliceShell
             return;
         var (type, value) = browser.Choice == MountainChoice.NotKnown ? ("status", SearchQueryParser.StatusNotKnown)
             : ("source", browser.Source ?? WordSources.Unsorted);
+        // The list has no filter for given words, so after today's it is every word.
+        var filters = browser.Choice != MountainChoice.Words;
         OpenFromMountain(vocabulary =>
         {
-            vocabulary.ChangeFilter(type, value, live: true);
+            if (filters)
+                vocabulary.ChangeFilter(type, value, live: true);
             return Task.CompletedTask;
         }, word: false);
     }
