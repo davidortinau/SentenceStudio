@@ -85,7 +85,7 @@ class Picture {
     }
 
     /** Words that became known fill in one after another where they stand; with Reduce Motion at once. */
-    async fill(order, kinds) {
+    async fill(order, kinds, run) {
         const filling = this.filling = {};
         const last = kinds.slice();
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -105,7 +105,7 @@ class Picture {
             if (this.gone || this.filling !== filling) return;
         }
         this.sort(last, this.layers);
-        this.tell('Filled');
+        this.tell('Filled', run);
     }
 
     clear() {

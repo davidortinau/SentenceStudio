@@ -4732,6 +4732,15 @@ body:has(.sam-fab) .shared-ingest-toast {
     line-height: 1.5;
 }
 
+.study-mountain-part-beside {
+    position: absolute;
+    right: 100%;
+    bottom: 0;
+    margin-right: 0.5rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
 /* Met beside an open ring, known beside a filled dot. */
 .study-summary {
     margin-top: 0.25rem;

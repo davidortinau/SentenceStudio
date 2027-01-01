@@ -19,10 +19,10 @@
     /// <summary>Its size where the page knows it; otherwise the one it has on the page.</summary>
     [Parameter] public (double Width, double Height)? Room { get; set; }
 
-    /// <summary>The same words before <see cref="Filling"/> became known. They fill in one after another, and then <see cref="OnFilled"/> is called.</summary>
+    /// <summary>The same words before <see cref="Filling"/> became known. They fill in one after another, and then <see cref="OnFilled"/> has them.</summary>
     [Parameter] public Mountain? Before { get; set; }
     [Parameter] public IReadOnlyList<string> Filling { get; set; } = [];
-    [Parameter] public EventCallback OnFilled { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnFilled { get; set; }
 
     /// <summary>The picked word's index, or -1.</summary>
     [Parameter] public int Picked { get; set; } = -1;
@@ -46,6 +46,8 @@
     private (Mountain Mountain, double Width, double Height)? shown;
     private (MountainLight Light, bool Dark)? styled;
     private byte[] sorted = [];
+    // What each fill was asked for: its end can come when the next one has been.
+    private readonly List<IReadOnlyList<string>> runs = [];
     private int marked = -1;
     private bool disposed;
     private readonly SemaphoreSlim drawing = new(1, 1);
@@ -108,7 +110,8 @@
                 if (Before is not null)
                 {
                     sorted = after;
-                    await picture.InvokeVoidAsync("fill", Filling.Select(mountain.IndexOf).ToArray(), after);
+                    runs.Add(Filling);
+                    await picture.InvokeVoidAsync("fill", Filling.Select(mountain.IndexOf).ToArray(), after, runs.Count);
                 }
             }
             else if (styled != (light, dark))
@@ -204,7 +207,7 @@
     });
 
     [JSInvokable]
-    public Task Filled() => InvokeAsync(OnFilled.InvokeAsync);
+    public Task Filled(int run) => InvokeAsync(() => OnFilled.InvokeAsync(runs[run - 1]));
 
     [JSInvokable]
     public Task Key(string name) => InvokeAsync(() => OnKey.InvokeAsync(name));

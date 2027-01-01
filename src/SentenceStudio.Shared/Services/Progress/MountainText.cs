@@ -71,8 +71,9 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string PreviousMoment => text("Mountain_PreviousMoment");
     public string NextMoment => text("Mountain_NextMoment");
 
-    /// <summary>"June 2026".</summary>
-    public string Month(MountainTimeline timeline, int week) => timeline.Weeks[week].Start.ToString("Y", _culture);
+    /// <summary>"June 2026"; short, where the mountain leaves little room beside it, "Jun 2026".</summary>
+    public string Month(MountainTimeline timeline, int week, bool isShort = false) => timeline.Weeks[week].Start.ToString(
+        isShort ? _culture.DateTimeFormat.YearMonthPattern.Replace("MMMM", "MMM", StringComparison.Ordinal) : "Y", _culture);
 
     /// <summary>The slider's value for a screen reader: "Week 34. 750 met, 118 known."</summary>
     public string SpokenWeek(MountainTimeline timeline, int week) => string.Format(_culture, text("Mountain_WeekSpoken"),

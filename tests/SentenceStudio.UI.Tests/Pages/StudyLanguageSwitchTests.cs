@@ -132,6 +132,21 @@ public sealed class StudyLanguageSwitchTests
     }
 
     [Fact]
+    public async Task ASwitch_TakesAwayTheSmallMountainsWords_WhichAreTheLastLanguages()
+    {
+        await using var fixture = await CreateAsync();
+        await SeedAsync(fixture, Owner, "Korean", resource: true, skill: true, word: true);
+        var (_, page) = await fixture.Renderer.RenderAsync<IndexPage>();
+        Members.Set(page, "todaysWords", TodaysWords.None);
+        Members.Set(page, "todaysSet", TodaysSet.SelfStudy(["korean"]));
+
+        await fixture.Renderer.InvokeAsync(page, "SwitchStudyLanguageAsync", "Spanish");
+
+        Members.Get<TodaysWords?>(page, "todaysWords").Should().BeNull();
+        Members.Get<TodaysSet?>(page, "todaysSet").Should().BeNull();
+    }
+
+    [Fact]
     public async Task AddingGerman_ThenGoingBackToKorean_LeavesGermanToAddAgain()
     {
         await using var fixture = await CreateAsync();

@@ -109,7 +109,7 @@ else
 {
     @* ============ STUDY BOARD ============ *@
     <div class="study-board" data-testid="study-board">
-        <StudyMountain Words="todaysWords" Owner="@ResolveActiveProfileId()" Day="Today()" />
+        <StudyMountain @key="ResolveActiveProfileId()" Words="todaysWords" Owner="@ResolveActiveProfileId()" Day="Today()" />
         <StudyHeader Menu="languageMenu" Busy="@(isSwitchingLanguage || isCreatingStarter)" Error="@languageError"
                      Chosen="SwitchStudyLanguageAsync" Summary="vocabSummary" Today="studyToday"
                      PreviewNew="@(Insight?.NewCount ?? 0)" PreviewReview="@(Insight?.ReviewCount ?? 0)"
@@ -670,6 +670,7 @@ else
         selectorsReady = false;
         studyToday = null;
         (dailyReview, studied) = (null, null);
+        (todaysWords, todaysSet) = (null, null);
         recentSelfStudy = [];
         resourceStats = new Dictionary<string, ResourceWordStats>();
         await LoadDashboardAsync();

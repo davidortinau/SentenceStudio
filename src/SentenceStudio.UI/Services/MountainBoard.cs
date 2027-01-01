@@ -29,6 +29,7 @@ public sealed class MountainBoard(
     private string? _studied;
     private MountainTimeline? _timeline;
     private Task? _readingTimeline;
+    private bool _isReadingTimeline;
     private IReadOnlyCollection<string> _today = [];
     private bool _isTodayAsked;
 
@@ -182,17 +183,26 @@ public sealed class MountainBoard(
     /// </summary>
     public Task ReadTimelineAsync(TimeZoneInfo zone, DateTime nowUtc) =>
         IsTimelineRead || _words is null ? Task.CompletedTask
-            : _readingTimeline is { IsCompleted: false } ? _readingTimeline : _readingTimeline = ReadTimelineOnceAsync(zone, nowUtc);
+            : _isReadingTimeline ? _readingTimeline! : _readingTimeline = ReadTimelineOfTheseAsync(zone, nowUtc);
 
-    private async Task ReadTimelineOnceAsync(TimeZoneInfo zone, DateTime nowUtc)
+    private async Task ReadTimelineOfTheseAsync(TimeZoneInfo zone, DateTime nowUtc)
     {
-        var (owner, words) = (_of.Owner, _words);
+        _isReadingTimeline = true;
         TimelineFailed = false;
         try
         {
-            var history = await histories.GetMountainHistoryAsync(owner);
-            if (Owner != owner || !ReferenceEquals(words, _words))
-                return;
+            IReadOnlyList<MountainWord>? words;
+            string owner;
+            MountainHistory history;
+            do
+            {
+                // Once more when other words came meanwhile.
+                (owner, words) = (_of.Owner, _words);
+                if (words is null)
+                    return;
+                history = await histories.GetMountainHistoryAsync(owner);
+            }
+            while (Owner != owner || !ReferenceEquals(words, _words));
             _timeline = MountainTimeline.From(history, zone, nowUtc);
             TimelineFrom = history.Words.Min(past => past.MetAt) is { } first
                 ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
@@ -205,6 +215,7 @@ public sealed class MountainBoard(
         }
         finally
         {
+            _isReadingTimeline = false;
             Changed?.Invoke();
         }
     }

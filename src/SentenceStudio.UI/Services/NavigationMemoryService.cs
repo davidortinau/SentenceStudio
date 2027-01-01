@@ -93,11 +93,13 @@ public class NavigationMemoryService : IDisposable
             Remember(section, path);
     }
 
-    // A page with a way back to somewhere else was a visit from there, and not where this section was left.
+    // A page with a way back to another section was a visit from there, and not where this one was left.
     private void Remember(string section, string path)
     {
         var query = path.IndexOf('?');
-        if (query < 0 || !path[(query + 1)..].Split('&').Any(pair => pair.StartsWith(ReturnTo.Key + "=", StringComparison.OrdinalIgnoreCase)))
+        var opener = query < 0 ? null : path[(query + 1)..].Split('&', '#')
+            .FirstOrDefault(pair => pair.StartsWith(ReturnTo.Key + "=", StringComparison.OrdinalIgnoreCase));
+        if (opener is null || ResolveSection(Uri.UnescapeDataString(opener[(ReturnTo.Key.Length + 1)..])) == section)
             _lastRoutes[section] = path;
     }
 

@@ -260,6 +260,12 @@ public sealed class MountainPageTests
         navigation.GoTo("/vocab-quiz?FocusVocabularyIds=w&returnTo=%2Flibrary");
         navigation.GoTo("/library");
         memory.GetSectionRoute("study").Should().Be("/reading?resourceId=1", "a page that was a visit from elsewhere is not where Study was left");
+        foreach (var page in new[] { "/minimal-pairs?returnTo=%2Flibrary", "/vocabulary?q=source%3Adrama&returnTo=%2Flibrary%2Fmountain" })
+        {
+            navigation.GoTo(page);
+            navigation.GoTo("/settings");
+            memory.GetSectionRoute("library").Should().Be(page, "opened from the Library, it is where the Library was left");
+        }
     }
 
     [Fact]

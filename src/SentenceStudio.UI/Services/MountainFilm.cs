@@ -37,6 +37,7 @@ public sealed class MountainFilm
 
     public IReadOnlyList<string> Starts { get; private init; } = [];
     public IReadOnlyList<string> Month { get; private init; } = [];
+    public IReadOnlyList<string> ShortMonth { get; private init; } = [];
     public IReadOnlyList<string> Title { get; private init; } = [];
     public IReadOnlyList<string> Detail { get; private init; } = [];
     public IReadOnlyList<string> Spoken { get; private init; } = [];
@@ -87,6 +88,7 @@ public sealed class MountainFilm
             Moments = [.. timeline.Moments.Select(moment => moment.Week)],
             Starts = weeks.ConvertAll(week => timeline.Weeks[week].Start.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
             Month = weeks.ConvertAll(week => text.Month(timeline, week)),
+            ShortMonth = weeks.ConvertAll(week => text.Month(timeline, week, isShort: true)),
             Title = captions.ConvertAll(caption => caption.Title),
             Detail = captions.ConvertAll(caption => caption.Detail),
             Spoken = weeks.ConvertAll(week => text.SpokenWeek(timeline, week)),

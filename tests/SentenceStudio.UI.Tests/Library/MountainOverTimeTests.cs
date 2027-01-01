@@ -162,10 +162,39 @@ public sealed class MountainOverTimeTests
         board.Timeline.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task WordsThatChangeWhileTheHistoryIsRead_AreReadOnceMore_AndShown()
+    {
+        var past = new Past(300) { Waits = new() };
+        await using var fixture = await FixtureAsync(past);
+        var (id, board) = await MountainAsync(fixture);
+        var opened = fixture.Renderer.ClickElementAsync(id, "id", "mountain-over-time");
+
+        past.Add("w999");
+        await fixture.Renderer.Dispatcher.InvokeAsync(board.RefreshAsync);
+        past.Waits.SetResult();
+        await opened;
+
+        board.Timeline.Should().NotBeNull("the first answer was for other words");
+        board.Timeline!.Words.Should().HaveCount(11);
+        fixture.Renderer.FindComponent(id, component => component is MountainOverTime).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData("en-US", "December 2026", "Dec 2026")]
+    [InlineData("ko-KR", "2026년 12월", "2026년 12월")]
+    public void APhone_HasAShortMonth(string culture, string month, string onAPhone)
+    {
+        var text = new MountainText(key => key, new(culture));
+        var timeline = Timeline();
+        text.Month(timeline, timeline.Last).Should().Be(month);
+        text.Month(timeline, timeline.Last, isShort: true).Should().Be(onAPhone);
+    }
+
     // ---- Today's mountain on Study
 
-    private static readonly StudyMountain.Measures Wide = new(true, 0, 300, 700, 400, 0, 900, 900, 190, 76, 1);
-    private static readonly StudyMountain.Measures Phone = new(false, 0, 360, 2000, 500, 10, 366, 366, 190, 76, 1);
+    private static readonly StudyMountain.Measures Wide = new(true, 0, 300, 700, 400, 0, 900, 900, 76, 1, []);
+    private static readonly StudyMountain.Measures Phone = new(false, 0, 360, 2000, 500, 10, 366, 366, 76, 1, [new(75, 0, 28), new(190, 32, 54), new(110, 54, 76)]);
 
     private static TodaysWords Words(int count, params int[] becameKnown) => TodaysWords.From(
         [.. Enumerable.Range(0, count).Select(at => new MountainWord($"w{at:000}", "말", "word", "drama", becameKnown.Contains(at), Now, null, 0))],
@@ -217,7 +246,7 @@ public sealed class MountainOverTimeTests
             var fill = browser.Calls.Where(call => call.Name == "fill").Should().ContainSingle().Subject;
             ((int[])fill.Args[0]!).Should().Equal([3, 7], "in the order they became known");
             browser.Calls.Should().NotContain(call => call.Name == "localStorage.setItem", "they have not filled in yet");
-            ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Filled().Wait();
+            await ((MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!).Filled((int)fill.Args[2]!);
             var kept = browser.Calls.Where(call => call.Name == "localStorage.setItem").Should().ContainSingle().Subject;
             kept.Args[1].Should().Be("2026-12-31|w003,w007");
             fixture.Preferences.Get(MountainFilled.PreferenceKey(ActivityPageFixture.OwnerA), "none").Should().Be("none", "the web's preferences are the server's");
@@ -226,6 +255,41 @@ public sealed class MountainOverTimeTests
         var (again, _, _, later) = await StudyAsync(Words(12, 3, 7), Wide, stored: "2026-12-31|w003,w007");
         await using (again)
             later.Calls.Should().NotContain(call => call.Name == "fill");
+    }
+
+    [Fact]
+    public async Task AFillThatEndsAfterTheSetWasChanged_KeepsItsOwnWords_AndNotTheNewOnes()
+    {
+        var (fixture, id, mountain, browser) = await StudyAsync(Words(12, 3, 7), Wide);
+        await using (fixture)
+        {
+            var picture = (MountainPicture)fixture.Renderer.FindComponent(id, component => component is MountainPicture)!;
+            await fixture.Renderer.Dispatcher.InvokeAsync(() => mountain.SetParametersAsync(Microsoft.AspNetCore.Components.ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Words"] = Words(20, 5), ["Owner"] = ActivityPageFixture.OwnerA, ["Day"] = DateOnly.FromDateTime(Now),
+            })));
+            var fills = browser.Calls.Where(call => call.Name == "fill").ToList();
+            fills.Should().HaveCount(2);
+
+            // Its end was on the way when Self study was chosen.
+            await picture.Filled((int)fills[0].Args[2]!);
+            browser.Calls.Last(call => call.Name == "localStorage.setItem").Args[1].Should().Be("2026-12-31|w003,w007");
+            await picture.Filled((int)fills[1].Args[2]!);
+            browser.Calls.Last(call => call.Name == "localStorage.setItem").Args[1].Should().Be("2026-12-31|w003,w005,w007");
+        }
+    }
+
+    [Fact]
+    public async Task ALongKoreanHeader_StillHasRoomForASmallerMountain_BesideItsShorterLines()
+    {
+        var at = Phone with { TextHeight = 99, Lines = [new(86, 8, 36), new(318, 50, 70), new(109, 76, 96)] };
+        var (fixture, id, _, _) = await StudyAsync(Words(12), at);
+        await using (fixture)
+        {
+            Attribute(fixture, id, "study-mountain", "aria-label").Should().StartWith("Today's words, 12 met");
+            fixture.Renderer.TryGetAttribute(id, "data-testid", "study-mountain-place", "style", out var style);
+            style.Should().Be("left: 286px; top: 10px; width: 80px; height: 46px;", "it stands over the long line");
+        }
     }
 
     [Fact]
@@ -289,18 +353,23 @@ public sealed class MountainOverTimeTests
     private sealed class Past(int days) : IMountainWordStore, IMountainHistoryStore
     {
         public bool Failing { get; set; }
+        public TaskCompletionSource? Waits { get; set; }
+        public void Add(string id) => _words.Add(new(id, "말", "word", null, false, DateTime.UtcNow, null, 0));
 
         private readonly List<MountainWord> _words = [.. Enumerable.Range(0, 10).Select(at =>
             new MountainWord($"w{at:000}", "말", "word", null, false, DateTime.UtcNow.AddDays(-days * (9 - at) / 9.0), null, 0))];
 
         public Task<IReadOnlyList<MountainWord>> GetMountainWordsAsync(string userProfileId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<MountainWord>>(_words);
+            Task.FromResult<IReadOnlyList<MountainWord>>([.. _words]);
 
         public async Task<MountainHistory> GetMountainHistoryAsync(string userProfileId, CancellationToken cancellationToken = default)
         {
+            var words = _words.ToList();
             await Task.Yield();
+            if (Waits is not null)
+                await Waits.Task;
             return Failing ? throw new InvalidOperationException("no database")
-                : new([.. _words.Select(word => new MountainPast(word, word.AddedAt, null, null, VerificationStatus.None, []))], null);
+                : new([.. words.Select(word => new MountainPast(word, word.AddedAt, null, null, VerificationStatus.None, []))], null);
         }
     }
 

@@ -26,6 +26,9 @@ public static class StudyMountainRoom
         return double.IsFinite(height) && height >= MinHeight && columnWidth >= MinHeight ? (columnWidth, height) : null;
     }
 
+    /// <summary>A line of the header's text: where it ends, and its top and bottom from the text's own top.</summary>
+    public sealed record Line(double Right, double Top, double Bottom);
+
     /// <summary>
     /// The room beside the header's text where the cards are stacked (a phone), or null: at most as high as
     /// the text, so the header does not grow for it.
@@ -36,5 +39,45 @@ public static class StudyMountainRoom
         var width = Math.Min(rowWidth - textWidth - Gap, textHeight / 0.866 * 1.5);
         return !(double.IsFinite(textScale) && textScale > MaxTextScale) && double.IsFinite(width) && width >= MinHeight
             && textHeight >= MinHeight ? (width, textHeight) : null;
+    }
+
+    /// <summary>Where one line of the header's text is long, a mountain this high beside the others is still worth it.</summary>
+    public const double MinHeightBesideLines = 40;
+
+    /// <summary>A room beside the header's text, from the text's top; <paramref name="Free"/> is how wide the row is free there.</summary>
+    public sealed record Beside(double Width, double Height, double Top, double Free)
+    {
+        /// <summary>Lower than the text: there is no room for a line under the mountain.</summary>
+        public bool IsLow => Height < MinHeight;
+    }
+
+    /// <summary>
+    /// The room beside the header's text by its lines: beside all of them as <see cref="BesideHeader(double, double, double, double)"/>
+    /// has it, or, where one is too long, as the counts are in Korean, over or under that one. The one that gives the
+    /// largest mountain; null without room. Nothing moves for it.
+    /// </summary>
+    public static Beside? BesideHeader(double rowWidth, double textHeight, double textScale, IReadOnlyList<Line> lines)
+    {
+        if (lines.Count == 0)
+            return null;
+        static double Side(Beside? room) => room is null ? 0 : Math.Min(room.Width, room.Height / 0.866);
+        var longest = lines.Max(line => line.Right);
+        var best = BesideHeader(rowWidth, longest, textHeight, textScale) is { } whole
+            ? new Beside(whole.Width, whole.Height, 0, rowWidth - longest - Gap) : null;
+        if (best is not null || double.IsFinite(textScale) && textScale > MaxTextScale)
+            return best;
+        foreach (var line in lines)
+        {
+            // A little air to the line that bounds it.
+            foreach (var (top, bottom) in new[] { (0, line.Top - Gap / 4), (line.Bottom + Gap / 4, textHeight) })
+            {
+                var free = rowWidth - lines.Where(other => other.Top < bottom && other.Bottom > top).Select(other => other.Right).DefaultIfEmpty(0).Max() - Gap;
+                var height = bottom - top;
+                var room = new Beside(Math.Min(free, height / 0.866 * 1.5), height, top, free);
+                if (height >= MinHeightBesideLines && Side(room) >= MinHeightBesideLines && Side(room) > Side(best))
+                    best = room;
+            }
+        }
+        return best;
     }
 }

@@ -179,7 +179,9 @@ class Player {
         parts.met.textContent = this.number.format(film.met[week]);
         parts['met-name'].textContent = film.met[week] === 1 ? parts['met-name'].dataset.one : parts['met-name'].dataset.many;
         parts.known.textContent = parts.known.dataset.text.replace('{0}', this.number.format(film.known[week]));
-        parts.month.textContent = film.month[week];
+        // On a phone the mountain comes close to the date.
+        const isNarrow = parts.stage.clientWidth < 27 * parseFloat(getComputedStyle(this.root).fontSize);
+        parts.month.textContent = (isNarrow ? film.shortMonth : film.month)[week];
         parts.title.textContent = film.title[week];
         parts.detail.textContent = film.detail[week];
         parts.slider.setAttribute('aria-valuenow', week + 1);
