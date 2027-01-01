@@ -65,6 +65,10 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
         var began = date.ToUtcMidnight(today);
         var reviews = (await Query("SELECT * FROM \"DailyReviewWord\" WHERE \"UserProfileId\" = @owner AND \"Language\" = @language",
             ReadWord, ("@language", language)).ConfigureAwait(false)).Where(row => row.CompletedAt is null || row.UpdatedAt >= began).ToList();
+        var changes = (await Query(
+                "SELECT \"VocabularyWordId\", \"FromStage\", \"ChangedAt\" FROM \"VocabularyStageChange\" WHERE \"UserProfileId\" = @owner AND \"ChangedAt\" >= @from ORDER BY \"ChangedAt\", \"Id\"",
+                r => (WordId: r.Str("VocabularyWordId"), From: Enum.Parse<VocabularyStage>(r.Str("FromStage")), At: r.Time("ChangedAt")),
+                ("@from", began.AddDays(-1))).ConfigureAwait(false)).Where(change => change.At >= began).ToList();
         var key = DailyReviewRules.DayKey(today);
         async Task<string?> SessionAsync(bool quickPass) => (await Query(
             "SELECT \"StateJson\" FROM \"ActivitySession\" WHERE \"Id\" = @id AND \"UserId\" = @owner", r => r.Str("StateJson"),
@@ -117,6 +121,7 @@ public sealed class DeviceDailyReviewStore(DeviceDatabases databases, IUserScope
             Misses = misses,
             TodaysMisses = todays,
             Rows = reviews,
+            StageChanges = changes,
             Words = words.ToDictionary(word => word.WordId, StringComparer.Ordinal),
             MissedForms = answers.GroupBy(row => row.WordId, StringComparer.Ordinal)
                 .Where(word => word.Where(row => row.Day == word.Max(other => other.Day)).Any(row => row.Right == false && row.Step

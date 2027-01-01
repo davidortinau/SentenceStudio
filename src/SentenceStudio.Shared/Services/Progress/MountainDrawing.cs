@@ -48,7 +48,7 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
 
     /// <summary>The dimmed ones first, then the sources from the bottom up.</summary>
     internal static List<MountainLayer> LayersOf(Mountain mountain, IEnumerable<(int Word, MountainPoint Point)> dots,
-        double radius, bool dark, bool faded, MountainLight? light)
+        double radius, bool dark, bool faded, MountainLight? light, Func<int, bool>? isKnown = null)
     {
         var line = dark ? Math.Max(1.1, radius * 0.42) : Math.Max(1.3, radius * 0.52);
         var lit = light ?? MountainLight.All;
@@ -56,10 +56,11 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
         foreach (var (at, point) in dots)
         {
             var word = mountain.Words[at];
-            var kind = (lit.On(word), word.Source ?? string.Empty, word.IsKnown);
+            var known = isKnown?.Invoke(at) ?? word.IsKnown;
+            var kind = (lit.On(word), word.Source ?? string.Empty, known);
             if (!circles.TryGetValue(kind, out var own))
                 circles[kind] = own = [];
-            own.AddRange([(float)point.X, (float)point.Y, (float)(word.IsKnown || faded ? radius : radius - line / 2)]);
+            own.AddRange([(float)point.X, (float)point.Y, (float)(known || faded ? radius : radius - line / 2)]);
         }
         var layers = new List<MountainLayer>();
         foreach (var isLit in new[] { false, true })

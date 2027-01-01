@@ -189,4 +189,29 @@ public sealed class NativeAdaptiveLayoutTests
         Assert.False(NativeAdaptiveLayout.ActivityHidesBar(363, types: true));
         Assert.False(NativeAdaptiveLayout.ActivityHidesBar(320, types: true));
     }
+
+    [Fact]
+    public void Todays_mountain_takes_only_what_the_cards_leave_and_stands_at_the_bottom()
+    {
+        // The open Duo: a page of 590, the header and the cards take 430 of it.
+        Assert.Equal((300, 144), NativeAdaptiveLayout.StudyMountainUnderCards(300, 590, 430));
+        // Never higher than a mountain so wide can be.
+        Assert.Equal(300 * 0.866, NativeAdaptiveLayout.StudyMountainUnderCards(300, 1200, 430)!.Value.Height, 3);
+        Assert.NotNull(NativeAdaptiveLayout.StudyMountainUnderCards(300, 506, 430));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainUnderCards(300, 505, 430));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainUnderCards(300, 400, 430));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainUnderCards(300, double.NaN, 430));
+    }
+
+    [Fact]
+    public void Todays_mountain_stands_beside_a_phones_header_and_gives_way_to_large_text()
+    {
+        var (width, height) = NativeAdaptiveLayout.StudyMountainBesideHeader(361, 190, 70, 1)!.Value;
+        Assert.Equal(70, height);
+        Assert.InRange(width, 113, 361 - 190 - 16);
+        Assert.NotNull(NativeAdaptiveLayout.StudyMountainBesideHeader(361, 190, 70, 1.3));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainBesideHeader(361, 190, 90, 1.31));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainBesideHeader(361, 290, 70, 1));
+        Assert.Null(NativeAdaptiveLayout.StudyMountainBesideHeader(361, 190, 59, 1));
+    }
 }

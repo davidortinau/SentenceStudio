@@ -23,7 +23,13 @@ public static class MountainWords
     public readonly record struct Word(string Id, string? Term, string? Meaning, DateTime AddedAt);
 
     public readonly record struct Practice(string WordId, VerificationStatus Mark, float MasteryScore, int ProductionInStreak,
-        int Attempts, DateTime? LastPracticedAt);
+        int Attempts, DateTime? LastPracticedAt)
+    {
+        // Read for Over time only.
+        public DateTime? FirstSeenAt { get; init; }
+        public DateTime? MasteredAt { get; init; }
+        public DateTime? DeclaredAt { get; init; }
+    }
 
     public static IReadOnlyList<MountainWord> From(IEnumerable<Word> words, IEnumerable<Practice> practice,
         IEnumerable<WordSources.Resource> resources, IEnumerable<(string WordId, string ResourceId)> links, LearningMode mode)
@@ -54,6 +60,6 @@ public static class MountainWords
 
     // PostgreSQL's -infinity and infinity read as the smallest and the largest date; a date never given is the
     // smallest. Its columns with a time zone are read as this machine's local time, the others and a device's as UTC.
-    private static DateTime? Usable(DateTime? date) => date is not { Year: > 1 and < 9999 } usable ? null
+    internal static DateTime? Usable(DateTime? date) => date is not { Year: > 1 and < 9999 } usable ? null
         : usable.Kind == DateTimeKind.Local ? usable.ToUniversalTime() : usable;
 }

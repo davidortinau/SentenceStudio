@@ -233,9 +233,9 @@ change a word's colour.
 One nullable column, `LearningResource.SourceKind`, only when the learner chose it. `docs/sync-contract.md`,
 "Where a resource is from", has the sync. **The server is deployed before any app that sends it.**
 
-A form sets `LearningResource.SourceKindChosen` with the kind, and a save of a whole object writes the kind only
-then: the web and MAUI pages save everything they read, and a page opened before another device's choice would
-undo it.
+A form sets `LearningResource.SourceKind`, and a save writes it, like every field of the form, only when it differs
+from what the form loaded (`docs/sync-contract.md`, "A resource's form"). So a page opened before another device's
+choice or harvest does not undo it.
 
 ### Where it shows
 
@@ -356,3 +356,116 @@ card with a small picture that opens a page.
 **Measured** with 4,501 words, a Release build on the `SS_Fold` emulator, the last 120 frames of six drags across the mountain: the app's own
 work is 2.3 ms a frame (95th percentile 3.8), drawing 0.6 (0.9), and a whole frame 17.2 (20.1), which is the emulator's 60 Hz.
 No phone was measured.
+
+## Milestone 5: shared
+
+Today's mountain on Study, without a screen: `TodaysMountain.cs` beside the rest, and the room rules in
+`src/SentenceStudio.Native/NativeAdaptiveLayout.cs`.
+
+### How a client uses it
+
+1. Say whose words: `TodaysSet.Guided(hasPlan, focusWordIds, dailyReviewDay, planResourceIds)` for Guided and Quick pass,
+   `TodaysSet.SelfStudy(chosenResourceIds)` for Self study. `hasPlan` is false while the plan loads, when it failed and when
+   there is none. Pass the focus words of every card, the completed ones too. An empty set draws nothing.
+2. Read them: `ITodaysMountainStore.GetTodaysWordsAsync(owner, set, planDate)`, when the page opens, when the focus
+   changes, and after a session or a sync.
+3. Ask for the room: `StudyMountainUnderCards` where the cards stand in a column beside the activities,
+   `StudyMountainBesideHeader` where they are stacked. Null is no mountain.
+4. `TodaysMountain.For(words, width, height, filled)`, null with no words or no room. Draw
+   `MountainDrawing.For(mountain.At(n), mountain.Layout, dark)` while it fills in, with n from 0 to `Filling.Count`, then
+   `mountain.Mountain`. Under it `MountainText.Part(mountain)` when it is not null. Its name is `MountainText.SpokenToday`.
+5. A tap opens the Library with `mountain.Light`.
+
+### What it shows
+
+- **Guided:** the plan's focus words and the Daily Review words of today: those coming back, the chosen one, the
+  added ones. Not the spare candidates. With neither, the words of the plan's resources.
+- **The word the day was planned with** stays when it becomes known before its review is begun, and fills in
+  (`DailyReviewDay.PlannedWordId`). Nothing is stored for it: it is the first candidate that was not known as the day
+  began, which today's stage changes say. The review itself then takes the next candidate, which joins when the session is
+  begun. A planned word the learner swapped for another leaves.
+- **Order:** by source, then word ID. A word that becomes known fills in where it stands.
+- **Daily Review changes no word's score**, so its words never fill in by being reviewed. They do when a quiz or the learner
+  makes them known.
+
+### More words than fit
+
+The dots get smaller down to 5 points apart. Past that it is the same part all day: the words practiced longest ago
+as the day began, then the ones never practiced, each by word ID. "The day" is the learner's own (`IPlanDateContext`).
+
+Nothing is stored for it. A word not practiced today still has the date it had this morning. For one practiced today,
+its answers say when it was practiced last before the day began; a lookup is no answer. So practicing changes
+neither the words nor their order. What can still change the part: a plan made again, a word added, a room of another
+size (fewer or more of the same order), and a word from before answers were kept that is practiced today, which then
+counts as never practiced.
+
+### Filling in once
+
+`Filling` has the words that became known today, by their stage changes, that this device has not shown yet. A change has
+the time of the answer or mark, also one synced later, so a word learned offline yesterday does not fill in today. After it has
+filled them in, keep `filled.With(mountain.Filling).ToStored()` under `MountainFilled.PreferenceKey(owner)`: in the preferences
+on a device, in the browser's own storage on the web, whose preferences are on the server. The text has its day in it and
+reads as empty on another.
+
+## Milestone 6: shared
+
+The mountain over time, without a screen: `MountainHistory.cs` and `MountainTimeline.cs`.
+
+### How a client uses it
+
+1. Read once when "Over time" is opened: `IMountainHistoryStore.GetMountainHistoryAsync(owner)`.
+2. `MountainTimeline.From(history, zone, nowUtc)`: null is not offered (the first and the last change are less than seven days apart).
+   `zone` is the learner's (`IPlanDateContext.TimeZone`).
+3. `timeline.In(width, height, largestSpacing)` once for a size, then `stage.At(week, dark)` for each frame: `ToCome` in the
+   theme's line colour, `Words` as in the Library, `Changed` as rings of width `ChangedLine`, light in dark mode and dark in light.
+   The iOS Canvas takes `CanvasCircles()` and `CanvasLayers(...)`.
+4. `new MountainPlayback(timeline)`: `At(elapsed, speed)` is the week, and the moment while it rests there; `TimeOf(week, speed)`
+   to play on from a place. Reduce Motion plays the same steps and moves nothing between them.
+5. `timeline.Weeks` is the graph, `timeline.Moments` its dots, `ToMoment(week, 1 or -1)` the two buttons. `MountainText.Caption`,
+   `Month` and `SpokenWeek` say it.
+
+### What the data can show
+
+| | Taken from |
+| --- | --- |
+| Met | The earlier usable date of the word's own and its first practice. Without one it is there from the first week, and is not new in it |
+| Known | The recorded stage changes; without any, when it was mastered, else when the learner declared it |
+| Known before its first recorded change | Mastered or declared if that is earlier, else the week before the change. Practice again and Start over date the same field: that is no declaring |
+| Known without any date | The last week |
+
+The last week is always today's rule: a mode that was changed, a merge or a reset leaves no change behind. What only the
+rule knows moves the counts of that week, and is not said to have happened in it. A word that turns and turns back
+within a week has not changed. Changes of deleted and merged-away words are left out.
+
+A week starts on the weekday of the learner's first day, in their time zone.
+
+### The places
+
+Every word has one place for the whole playback. The words stand in the order they were met (then by ID), and the
+places of today's mountain in the order it grows: for a place in row r (the bottom is 0), u spacings from the middle, the smallest
+mountain that holds it has 1 + r + 2|u| dots at its bottom. The places are sorted by that number, in one layer from the bottom
+up, in one row the left one first (`MountainLayout.Growth`). So the words of any week are a mountain themselves, with the same middle.
+
+### Moments
+
+At most eight, in this order, and never two in a week (they share a caption): the first word; the first of each of the three
+largest sources; the days with the most new words, from 50, at least four weeks apart; each thousand, the highest first; two quiet
+times of four weeks or more, the longest first. A quiet time that lasts until today is shown the week before the last. "Nothing
+lost" is said only when stage changes were recorded since before it began and none in it goes back.
+
+### Playback
+
+Half a minute for all weeks together, and two seconds at each moment; twice the speed halves both. A week takes at most three
+seconds, so a history of less than eleven weeks is shorter. Otherwise two weeks would stand for a quarter of a minute each.
+
+### Measured
+
+Three years, two resources for each word, half of them practiced (device and shared part in Release, server in Debug):
+
+| | 4,500 words | 20,000 words |
+| --- | --- | --- |
+| Today, 20 words: device / server | 2 / 7 ms | 8 / 5 ms |
+| History: device / server | 25 / 38 ms | 77 / 95 ms |
+| All 157 weeks | 3 ms | 8 ms |
+| Places for a size | 0.3 ms | 1.2 ms |
+| One frame, the largest | 0.6 ms | 1.3 ms |

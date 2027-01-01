@@ -53,17 +53,21 @@ public sealed class CoachWriteOwnership
     }
 
     /// <summary>Loads a resource the learner owns, or null.</summary>
-    public Task<LearningResource?> FindResourceAsync(
+    public async Task<LearningResource?> FindResourceAsync(
         string userProfileId, string resourceId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(userProfileId) || string.IsNullOrWhiteSpace(resourceId))
         {
-            return Task.FromResult<LearningResource?>(null);
+            return null;
         }
 
-        return _db.LearningResources
+        var resource = await _db.LearningResources
             .FirstOrDefaultAsync(
-                r => r.Id == resourceId && r.UserProfileId == userProfileId, cancellationToken);
+                r => r.Id == resourceId && r.UserProfileId == userProfileId, cancellationToken)
+            .ConfigureAwait(false);
+        if (resource is not null)
+            resource.Loaded = LearningResourceValues.Of(resource);
+        return resource;
     }
 
     /// <summary>Loads a skill the learner owns, or null.</summary>

@@ -113,11 +113,19 @@ Answer, one result per change in the same order:
   or before the practice that grew the word back from one, counts in the totals but leaves the
   score, streaks and schedule as the reset and the answers after it set them. An answer never
   removes a Known mark (`AfterLiveAttempt`).
+- **When a stage changed.** `VocabularyStageChange.ChangedAt` is the time of the answer (`learnedAt`) or
+  mark (`at`) that changed it, not of its arrival: a word learned offline on Monday and synced on Tuesday
+  became Known on Monday, on every device (`ApplicationDbContext.SaveMadeAtAsync`). It is never later than the
+  server's clock, and always later than the word's change before it (by a microsecond when the answer is
+  older), so a word's changes in the order of their times each begin at the stage the one before ended at.
+  What the web and the API do is timed as it is saved. Changes recorded before this rule keep their time.
 - `row.upsert`: when the row exists (read `FOR UPDATE`) an `UPDATE` of only the named fields, if the
   table's write rule allows it (below); when absent, an `INSERT` of the named fields. Not
   `INSERT ... ON CONFLICT`: PostgreSQL checks NOT NULL on the proposed row before the conflict, which
   refused every partial update of a row with required columns. A new row therefore names every
   required field. The owner column is set by the server; naming another owner is refused.
+  `form` beside `fields` (optional) says whether the learner made the edit in the row's own form (`true`); only
+  a resource's is read ("Where a resource is from").
 - `row.delete` (`{ "table", "id" }`, timed by the change's `at`): removes the learner's row unless it
   was changed after `at`; other devices pull it as `row: null`. Every delete is in the server's
   deletion log (`SyncDeletion`, AddSyncDeletionLog, filled by a trigger on each owned table for every
@@ -146,7 +154,7 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
 | `vocabulary.delete` | `{ "id" }` | hides the word (below); refused when the word was changed after `at` |
 | `vocabulary.merge` | `{ "keeperId", "mergedIds", "decision" }` | runs the web's merge (`LearningResourceRepository.MergeInCallerTransactionAsync`), serializable: links, answers and progress move to the keeper, the copies go, and each copy is recorded in `SyncWordMerge` (copy, keeper). With `decision` (`{ "termKey", "decidedBy", "reason", "meaning", "language" }`, the AI's call) it runs `MergeAndRecordInCallerTransactionAsync` instead: every copy must be of `termKey`, the keeper takes `meaning` and `language` (null keeps its own), and the merge is recorded as a duplicate decision (ID `SyncIds.VocabularyDuplicateDecision`, kind `Merged`, with its undo record). A refused merge (a word hidden or another learner's) sends back every word it names with their links, sentences, minimal pairs and pair answers, phrase parts, progress and answers, and the decision it would have made |
 | `vocabulary.keepApart` | `{ "copies": [{ "id", "meaning", "language" }], "decidedBy", "reason", "termKey" }` | the web's Keep Apart (`KeepApartInCallerTransactionAsync`), serializable: two or more of the learner's words of one term (`termKey`), each given its `meaning` and `language` when named; records the `KeptApart` decision under its shared ID, so the duplicate scan leaves them out. `decidedBy` is `Learner` or `Ai`. A refused one sends back its copies and, as removed, the decision |
-| `vocabulary.undoDecision` | `{ "decisionId", "wordIds" }` | the web's Undo (`UndoDuplicateDecisionInCallerTransactionAsync`), serializable: the fields the decision changed go back unless edited since; an undone merge brings each removed copy back under `SyncIds.RestoredDuplicateCopy` (decision, copy), the ID the device gave it, with the learner's resources it was in; its answers stay with the kept word. Refused for another learner's decision or one undone already; a refused one sends back the decision and the words in `wordIds` (what the device's undo changed or brought back) with their links |
+| `vocabulary.undoDecision` | `{ "decisionId", "wordIds" }` | the web's Undo (`UndoDuplicateDecisionInCallerTransactionAsync`), serializable: the fields the decision changed go back unless edited since; an undone merge brings each removed copy back under `SyncIds.RestoredDuplicateCopy` (decision, copy), the ID the device gave it, with the learner's resources it was in; its answers stay with the kept word. Refused for another learner's decision or one undone already; a refused one sends back the decision and the words in `wordIds` (what the device's undo changed or brought back) with their links. When the merge was refused too (a copy was deleted elsewhere), the copies the device brought back never exist on the server: a device removes them with their links and calculated progress, and the server notes each in `SyncWordMerge` as the word it was a copy of, so an answer given on one counts there |
 | `vocabulary.mark` | `{ "wordIds", "mark" }` (`known`, `practiceAgain`, `startOver`) | sets progress as the web does (`VocabularyProgressRepository.ApplyLearnerActionAsync`), timed by `at` (never later than the server's clock): a word whose mark was made after `at` (on another device, on the web, or a word grown back to Known) keeps it, so between two marks the later one stands whichever arrives last; a mark with any word left alone for that reason is refused and brings back the progress of every word it named; the words it did change stay changed. Mark Known is refused in Practice-led |
 | `resource.create` | `{ "id", "fields", "words", "linkWordIds" }` | makes the resource, each new word (linked to it), and links the existing words |
 | `resource.delete` | `{ "id" }` | `row.delete` of the resource: its links go, its words stay; a word it leaves in no resource goes into My Words (below), and My Words itself is refused while it is some word's only resource |
@@ -165,6 +173,20 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
   offline edit made before the web changed that field loses when it arrives. So two devices' edits
   of different fields both stand, and the later edit of one field wins, wherever it was made. An
   edit none of whose fields applies is refused and the device takes the server's row.
+- **A resource's form** names only the fields the learner changed in it, compared with the values the form
+  loaded, not with the row as it is now: the row may have been pulled anew while the form was open. So an
+  edit of the title on a copy from before another device's harvest leaves the transcript, the type and every
+  other field alone, on the device, on the server and in the web's save. The one rule is
+  `LearningResourceValues` (`src/SentenceStudio.Shared/Models/`): a store gives each resource it reads the
+  values it was read with (`LearningResource.Loaded`). No text and empty text count as the same, and no type or
+  language as `Other`. With nothing changed nothing is written or sent, and `UpdatedAt` stays; words added are
+  a `resource.link` of their own. The row is still settled by its `UpdatedAt`: an edit older than the
+  server's row is refused whole. So *a resource has one unsent edit at most*: a device folds the one still queued
+  into the new one (every field of both, the newer value, the later time, a new change ID), a harvest's too, and a
+  field changed back is sent as it was. Otherwise a title saved at 10:00 would be refused for the tags the web
+  changed at 10:30, though the learner saved the resource again at 11:00. An edit that a push is sending meanwhile
+  is sent again in the new one. The earlier edit's fields then count as made at the later time. An app from before this rule sends every field of its form, so its later
+  edit on a stale copy still overwrites what it did not change.
 - **Links by time.** When a word was last linked to or unlinked from a resource is kept per pair
   (`SyncFieldTime`, row `ResourceId/VocabularyWordId`, column `Linked`): a device's change at its
   time, the web's at the server's (the same trigger; smart resources are left out). A
@@ -233,14 +255,17 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     removes a new resource whose `resource.create` was refused. So the server is deployed before an app that
     sends it.
   - *A device names it only when the learner set it*: in a `resource.create` when one was chosen, in a
-    `row.upsert` when this edit changed it (null when it was taken back). An edit of other fields never
-    names it, so neither an app from before the column nor a page opened before another device's choice
-    clears it.
+    `row.upsert` when this edit changed it (null when it was taken back), as for every field of the form.
+    So neither an app from before the column nor a page opened before another device's choice clears it.
   - *"Harvest transcript"* changes a resource's type to `Transcript`, which would make a video's words
-    reading. The device keeps the source the old type gave in its own row and sends the type alone; the
-    server, when a `row.upsert` makes a resource a `Transcript` and its stored row has no choice, stores the
-    source that row's old type gave. So a choice made on another device meanwhile stands, and an older app's
-    harvest is right too. No form offers the type `Transcript`. The web's importer writes under the same condition.
+    reading. The device keeps the source the old type gave in its own row and sends the type and the
+    transcript, without a source. The server takes a `row.upsert` of the type
+    `Transcript` with `"form": false`, or without `form` and without a title, for a harvest, and when its stored row has no choice it stores the source that
+    row's old type gave. So a choice made on another device meanwhile stands. The web's importer writes
+    under the same condition.
+  - *A resource form* sends `"form": true`, so the type chosen in it is never taken for a harvest. In a folded edit
+    `form` says who set the type last. An app from before this rule sends no `form`, and always names the title: that tells its form from a harvest, and its own
+    harvests name no title and are right. A later edit it makes on a stale copy still writes the old type back.
   - *It is settled with the row*, by `UpdatedAt` like the other fields: an older offline edit that names it
     is refused and the device takes the server's row.
   - *The server checks it.* A value it knows is stored in lower case. One it does not (a newer app's) is left
@@ -472,6 +497,7 @@ Rows kept before sync: `tests/SentenceStudio.Native.Tests/Device/Activities/Devi
 and `ConversationSyncTests.Conversations_kept_before_sync_reach_the_server_when_one_is_continued_after_the_upgrade`.
 
 `tests/SentenceStudio.Sync.Simulation.Tests`: the seeded run (conversation steps among the others),
+`OfflineEditSyncTests` (a title edited on a copy from before a harvest; a word learned the day before its sync),
 `ResourceSourceSyncTests` (an app with `SourceKind` and one from before it on one resource, and the later
 update), `ResourceLinkRaceTests` (a link removed and made again out of order), `WebEditOrderTests` (a
 device's older offline edit against the web's later one), `KnownWordMarkSyncTests` (marks against

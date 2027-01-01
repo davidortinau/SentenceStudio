@@ -170,10 +170,62 @@ public static partial class DeviceSyncEndpoints
     {
         if (resources is null)
             return new Refusal("This server cannot undo duplicate decisions.");
-        return await resources.UndoDuplicateDecisionInCallerTransactionAsync(db, undo.DecisionId, owner,
-                cancellationToken)
-            ? null
-            : new Refusal("The decision is not the learner's, is undone already, or its kept word is gone.");
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
+        if (await resources.UndoDuplicateDecisionInCallerTransactionAsync(db, undo.DecisionId, owner, cancellationToken))
+        {
+            // The copies exist now: nothing sent for them belongs to another word any more.
+            await using var back = new NpgsqlCommand(
+                "DELETE FROM \"SyncWordMerge\" WHERE \"OwnerId\" = @owner AND \"MergedId\" = ANY(@words)", connection, transaction);
+            back.Parameters.AddWithValue("owner", owner);
+            back.Parameters.AddWithValue("words", (undo.WordIds ?? []).ToArray());
+            await back.ExecuteNonQueryAsync(cancellationToken);
+            return null;
+        }
+        return new Refusal("The decision is not the learner's, is undone already, or its kept word is gone.",
+            KeepWrites: await KeepAnswersOfUnmadeCopiesAsync(connection, transaction, owner, undo, cancellationToken));
+    }
+
+    /// <summary>
+    /// A refused undo of a merge (the server refused the merge too: a copy was deleted elsewhere): the copies
+    /// the device brought back never exist here. What the learner answered on them before the sync counts
+    /// for the words they were copies of, as an answer to a word merged away does. True when any was noted.
+    /// </summary>
+    private static async Task<bool> KeepAnswersOfUnmadeCopiesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        string owner, SyncVocabularyUndoDecision undo, CancellationToken cancellationToken)
+    {
+        var unmade = (undo.WordIds ?? []).Where(id => id is { Length: > 0 }).ToHashSet(StringComparer.Ordinal);
+        var words = new List<(string Id, string Now)>();
+        await using (var select = new NpgsqlCommand(
+            """
+            SELECT "Id", "Id" FROM "VocabularyWord" WHERE "UserProfileId" = @owner
+            UNION ALL SELECT "MergedId", "KeeperId" FROM "SyncWordMerge" WHERE "OwnerId" = @owner
+            """, connection, transaction))
+        {
+            select.Parameters.AddWithValue("owner", owner);
+            await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                words.Add((reader.GetString(0), reader.GetString(1)));
+        }
+        unmade.ExceptWith(words.Select(word => word.Id));
+        var any = false;
+        foreach (var (id, now) in unmade.Count == 0 ? [] : words)
+        {
+            // The copy's ID is a hash of the decision and the word's own ID.
+            var copy = SyncIds.RestoredDuplicateCopy(undo.DecisionId, id);
+            if (!unmade.Remove(copy))
+                continue;
+            await using var note = new NpgsqlCommand(
+                """
+                INSERT INTO "SyncWordMerge" ("MergedId", "KeeperId", "OwnerId", "MergedAt")
+                VALUES (@copy, @word, @owner, now()) ON CONFLICT ("MergedId") DO NOTHING
+                """, connection, transaction);
+            note.Parameters.AddWithValue("copy", copy);
+            note.Parameters.AddWithValue("word", now);
+            note.Parameters.AddWithValue("owner", owner);
+            any |= await note.ExecuteNonQueryAsync(cancellationToken) > 0;
+        }
+        return any;
     }
 
     private static VocabularyDuplicateDecider? Decider(string? name) =>
@@ -201,7 +253,7 @@ public static partial class DeviceSyncEndpoints
             owner, logger, cancellationToken, madeAt: at);
         if (result.RefusalKey is { } key)
             return new Refusal(key);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveMadeAtAsync(at, cancellationToken);
         // Words with a later mark keep it. The refusal brings the server's rows for every word
         // the mark named back to the device, which would otherwise keep its stale mark on them;
         // the words it did change stay changed.
@@ -231,14 +283,16 @@ public static partial class DeviceSyncEndpoints
     }
 
     /// <summary>
-    /// The source to store with a change that makes a resource a transcript ("Harvest transcript"; no form
-    /// offers that type): the one its old type gave, when the stored row (locked by the caller) has none. Null
-    /// when there is nothing to store.
+    /// The source to store with "Harvest transcript", which makes a resource a transcript: the one its old
+    /// type gave, when the stored row (locked by the caller) has none. Null when there is nothing to store.
+    /// The edit says whether it is a harvest (<see cref="SyncRowUpsert.Form"/>); an older app's does not, and
+    /// names the title in every edit but a harvest.
     /// </summary>
     private static async Task<string?> SourceKeptAsTranscriptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         SyncRowUpsert upsert, CancellationToken cancellationToken)
     {
-        if (!upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
+        if ((upsert.Form ?? upsert.Fields.TryGetProperty("Title", out _))
+            || !upsert.Fields.TryGetProperty("MediaType", out var type) || type.ValueKind != JsonValueKind.String
             || type.GetString() != "Transcript")
             return null;
         await using var read = new NpgsqlCommand(

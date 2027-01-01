@@ -21,9 +21,5 @@
 @code {
     [Parameter, EditorRequired] public LearningResource Resource { get; set; } = default!;
 
-    private void Choose(ChangeEventArgs e)
-    {
-        Resource.SourceKind = WordSources.Known(e.Value?.ToString());
-        Resource.SourceKindChosen = true;
-    }
+    private void Choose(ChangeEventArgs e) => Resource.SourceKind = WordSources.Known(e.Value?.ToString());
 }

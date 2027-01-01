@@ -68,6 +68,40 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
         (await StoredAsync(id)).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUpdateOfAWordTheResourceHolds_KeepsTheTranscriptAndTheResourcesTime(bool harvest)
+    {
+        var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video", Language = "Korean" });
+        var old = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.VocabularyWords.Add(new VocabularyWord { Id = "w", UserProfileId = A, TargetLanguageTerm = "사과", NativeLanguageTerm = "pear", Language = "Korean" });
+            db.ResourceVocabularyMappings.Add(new ResourceVocabularyMapping { ResourceId = id, VocabularyWordId = "w" });
+            await db.SaveChangesAsync();
+            await db.LearningResources.ExecuteUpdateAsync(set => set.SetProperty(row => row.UpdatedAt, old));
+        }
+        var import = ActivatorUtilities.CreateInstance<EfContentImportCommitter>(_services);
+
+        await import.CommitImportAsync(new ContentImportCommit
+        {
+            Target = new ImportTarget { Mode = ImportTargetMode.Existing, ExistingResourceId = id, TargetLanguage = "Korean" },
+            DedupMode = DedupMode.Update, HarvestTranscript = harvest, TranscriptText = harvest ? "사과를 먹어요" : null,
+            Preview = new ContentImportPreview
+            {
+                Rows = [new ImportRow { RowNumber = 1, TargetLanguageTerm = "사과", NativeLanguageTerm = "apple", LexicalUnitType = LexicalUnitType.Word }],
+            },
+        });
+
+        var stored = (await _resources.GetResourceAsync(id))!;
+        stored.UpdatedAt.Should().BeAfter(old);
+        (stored.MediaType, stored.Transcript).Should().Be(harvest ? ("Transcript", "사과를 먹어요") : ("Video", null));
+        stored.SourceKind.Should().Be(harvest ? "drama" : null);
+        stored.Vocabulary.Should().ContainSingle().Which.NativeLanguageTerm.Should().Be("apple");
+    }
+
     /// <summary>Another device's choice, committed between the importer's read of the resource and its first write to it.</summary>
     private sealed class Meanwhile : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {
@@ -107,8 +141,8 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
     public async Task ANewResource_StoresWhatWasChosen_AndNothingElse()
     {
         var plain = await _resources.SaveResourceAsync(new LearningResource { Title = "Plain", MediaType = "Video" });
-        var chosen = new LearningResource { Title = "Chosen", SourceKind = "Class", SourceKindChosen = true };
-        var unknown = new LearningResource { Title = "Unknown", SourceKind = "hologram", SourceKindChosen = true };
+        var chosen = new LearningResource { Title = "Chosen", SourceKind = "Class" };
+        var unknown = new LearningResource { Title = "Unknown", SourceKind = "hologram" };
         (await _resources.CreateOwnedResourceWithVocabularyAsync(chosen, [], A)).Status.Should().Be(ResourceCreationStatus.Success);
         (await _resources.CreateOwnedResourceWithVocabularyAsync(unknown, [], A)).Status.Should().Be(ResourceCreationStatus.Success);
 
@@ -123,17 +157,41 @@ public sealed class ResourceSourceRepositoryTests : IDisposable
         var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video" });
         var stale = (await _resources.GetResourceAsync(id))!;
         var other = (await _resources.GetResourceAsync(id))!;
-        (other.SourceKind, other.SourceKindChosen) = ("reading", true);
+        other.SourceKind = "reading";
         (await _resources.SaveResourceAsync(other)).Should().Be(id);
-        other.SourceKindChosen.Should().BeFalse("saved");
 
         stale.Title = "Film 2";
         (await _resources.SaveResourceAsync(stale)).Should().Be(id);
         (await _resources.GetResourceAsync(id))!.Title.Should().Be("Film 2");
         (await StoredAsync(id)).Should().Be("reading");
 
-        (stale.SourceKind, stale.SourceKindChosen) = (null, true);
+        stale.SourceKind.Should().Be("reading", "a saved form shows what is stored");
+        stale.SourceKind = null;
         (await _resources.SaveResourceAsync(stale)).Should().Be(id);
         (await StoredAsync(id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task APageOpenWhileATranscriptWasHarvested_ChangesOnlyWhatWasEditedInIt()
+    {
+        var id = await _resources.SaveResourceAsync(new LearningResource { Title = "Film", MediaType = "Video", Language = "Korean" });
+        var page = (await _resources.GetResourceAsync(id))!;
+        var harvest = (await _resources.GetResourceAsync(id))!;
+        (harvest.MediaType, harvest.Transcript, harvest.Tags) = ("Transcript", "안녕", "harvested");
+        await _resources.SaveResourceAsync(harvest);
+
+        (page.Title, page.Description) = ("Film 2", "");
+        (await _resources.SaveResourceAsync(page)).Should().Be(id);
+
+        var stored = (await _resources.GetResourceAsync(id))!;
+        (stored.Title, stored.MediaType, stored.Transcript, stored.Tags).Should().Be(("Film 2", "Transcript", "안녕", "harvested"));
+        (page.Transcript, page.MediaType).Should().Be(("안녕", "Transcript"), "the page goes on from what is stored");
+        // Saved again with nothing changed, it is not edited again.
+        await _resources.SaveResourceAsync(page);
+        (await _resources.GetResourceAsync(id))!.UpdatedAt.Should().Be(stored.UpdatedAt);
+        // A field the learner empties is emptied.
+        page.Transcript = "";
+        await _resources.SaveResourceAsync(page);
+        (await _resources.GetResourceAsync(id))!.Transcript.Should().BeEmpty();
     }
 }

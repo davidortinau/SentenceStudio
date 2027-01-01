@@ -48,17 +48,17 @@ public partial class LearningResource : ObservableObject
 
     /// <summary>
     /// Where the resource is from, as the learner chose it: one of <c>WordSources.All</c>, or null when
-    /// its type says it. A save writes it only with <see cref="SourceKindChosen"/>.
+    /// its type says it.
     /// </summary>
     public string? SourceKind { get; set; }
 
     /// <summary>
-    /// The learner chose <see cref="SourceKind"/> in this form (null: none again). Without it a save of a
-    /// stored resource keeps the stored one, so a copy read before another device's choice cannot undo it.
+    /// The values this copy was read with; a save writes only what differs from them. Null for a resource
+    /// that was not read from a store: its save compares with the stored row.
     /// </summary>
     [NotMapped]
     [JsonIgnore]
-    public bool SourceKindChosen { get; set; }
+    public LearningResourceValues? Loaded { get; set; }
 
     // Smart resource properties
     public bool IsSmartResource { get; set; } = false;

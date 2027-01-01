@@ -162,6 +162,13 @@ public sealed class DeviceSyncClient(
                         pushed++;
                     }
                 }
+                // A word removed by an answer above while its own answers were still queued: its progress goes now.
+                foreach (var word in batch.Where(item => item.Table == "VocabularyProgress" && item.Row is not null)
+                             .Select(item => item.Row!).Distinct(StringComparer.Ordinal))
+                    if (!await connection.ExistsAsync(transaction, "SELECT 1 FROM \"VocabularyWord\" WHERE \"Id\" = @word",
+                            cancellationToken, ("@word", word)).ConfigureAwait(false))
+                        await DropProvisionalProgressOfRemovedWordAsync(connection, transaction, word, cancellationToken)
+                            .ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -332,8 +339,14 @@ public sealed class DeviceSyncClient(
             await ForgetProvisionalAsync(connection, transaction, pulled.Table, pulled.Id, cancellationToken)
                 .ConfigureAwait(false);
             if (pulled.Table == "VocabularyWord")
+            {
                 await DropProvisionalProgressOfRemovedWordAsync(connection, transaction, pulled.Id, cancellationToken)
                     .ConfigureAwait(false);
+                // Also links only this device made (an undone merge the server refused): no answer names them.
+                await connection.ExecuteAsync(transaction,
+                    "DELETE FROM \"ResourceVocabularyMapping\" WHERE \"VocabularyWordId\" = @word", cancellationToken,
+                    ("@word", pulled.Id)).ConfigureAwait(false);
+            }
             return true;
         }
 
