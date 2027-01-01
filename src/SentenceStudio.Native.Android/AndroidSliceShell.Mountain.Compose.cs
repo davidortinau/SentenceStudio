@@ -160,7 +160,8 @@ internal sealed partial class AndroidSliceShell
         // Only this part is drawn again for a pick, and it is never shorter: a scrolled page stays where it is.
         column.Add(new Box
         {
-            Modifier.FillMaxWidth().HeightIn(min: (int)foot),
+            // Over time has as much under it in each week, and less than many sources in large text.
+            player is null ? Modifier.FillMaxWidth().HeightIn(min: (int)foot) : Modifier.FillMaxWidth(),
             new Composed(composer =>
             {
                 _ = _mountainPicks.Value;

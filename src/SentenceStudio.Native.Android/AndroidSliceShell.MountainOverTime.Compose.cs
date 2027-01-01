@@ -113,18 +113,25 @@ internal sealed partial class AndroidSliceShell
             part.Add(OverTimeGraph(player, scroll, width, palette));
             return part;
         }
-        // In large text the month stands here, where the corner of the picture has no room for it.
-        if (width / 2 <= 158 * Math.Max(1, WindowFontScale))
-            part.Add(StudyStrong(text.Month(player.Timeline, player.Week), palette, OverTimeKey + ".month", palette.PrimaryText));
-        words.Modifier = Modifier.FillMaxWidth().TestTag(OverTimeKey + ".caption");
-        part.Add(new Box { Modifier.FillMaxWidth().HeightIn(min: room), words });
-        part.Add(OverTimeGraph(player, scroll, width, palette));
-        part.Add(new Box
+        var buttons = new Box
         {
             Modifier.FillMaxWidth(),
             new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically) { Modifier.Align(Alignment.Center), previous, play, next },
             new Box { Modifier.Align(Alignment.CenterEnd), speed },
-        });
+        };
+        // In large text the page scrolls: the buttons come first, where the picture is still seen, and the month
+        // stands here, as the corner of the picture has no room for it.
+        var isLarge = width / 2 <= 158 * Math.Max(1, WindowFontScale);
+        if (isLarge)
+        {
+            part.Add(buttons);
+            part.Add(StudyStrong(text.Month(player.Timeline, player.Week), palette, OverTimeKey + ".month", palette.PrimaryText));
+        }
+        words.Modifier = Modifier.FillMaxWidth().TestTag(OverTimeKey + ".caption");
+        part.Add(new Box { Modifier.FillMaxWidth().HeightIn(min: room), words });
+        part.Add(OverTimeGraph(player, scroll, width, palette));
+        if (!isLarge)
+            part.Add(buttons);
         return part;
     }
 

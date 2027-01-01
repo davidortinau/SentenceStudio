@@ -138,8 +138,12 @@ internal sealed partial class AndroidSliceShell
                 lines.Add(new(size.Width - (part == "counts" ? 16 : 0), top, top + size.Height));
                 top += size.Height + 2;
             }
-            return StudyMountainRoom.BesideHeader(rowWidth, top - 2, WindowFontScale, lines) is { } place
-                ? StudyMountainAt(place.Width, place.Height, place.Top, place, seenTo: place.Top, palette) : new Box();
+            if (StudyMountainRoom.BesideHeader(rowWidth, top - 2, WindowFontScale, lines) is not { } place)
+                return new Box();
+            // "808개 중 152개" can be wider than the mountain; beside the last line there is more room.
+            var end = place.Top + place.Height;
+            var beside = lines.Where(line => line.Bottom > end - StudyMountainPartHeight && line.Top < end).Select(line => line.Right).DefaultIfEmpty(0).Max();
+            return StudyMountainAt(place.Width, place.Height, place.Top, place, seenTo: place.Top, palette, partWidth: rowWidth - beside - 8);
         }),
     };
 
@@ -148,9 +152,10 @@ internal sealed partial class AndroidSliceShell
     // ---- The mountain -------------------------------------------------------------------------
 
     /// <param name="beside">Its room beside the header, where a low one has no line under it; null under the cards.</param>
+    /// <param name="partWidth">How wide the line under it can be, when that is more than its own width.</param>
     /// <param name="seenTo">It is on the screen while the page is scrolled no further than this.</param>
     private ComposableNode StudyMountainAt(double width, double height, double top, StudyMountainRoom.Beside? beside, double seenTo,
-        AndroidVisualPalette palette)
+        AndroidVisualPalette palette, double partWidth = 0)
     {
         if (_studyMountain is not { } study || study.In(width, height) is not { } today)
             return new Box();
@@ -170,7 +175,8 @@ internal sealed partial class AndroidSliceShell
         {
             var line = StudyCaption(said, palette, StudyMountainKey + ".part");
             (line.MaxLines, line.Align) = (1, TextAlign.Center);
-            line.Modifier = isLow ? Modifier.Padding(end: 8).TestTag(StudyMountainKey + ".part") : Modifier.FillMaxWidth().TestTag(StudyMountainKey + ".part");
+            line.Modifier = isLow ? Modifier.Padding(end: 8).TestTag(StudyMountainKey + ".part") : Modifier
+                .WidthIn(min: (int)width, max: (int)Math.Max(width, partWidth)).TestTag(StudyMountainKey + ".part");
             part = line;
         }
         var spoken = MountainWordsText.SpokenToday(today);
@@ -183,7 +189,7 @@ internal sealed partial class AndroidSliceShell
                 semantics.OnClick(OpenTodayOnMountain);
             });
         return isLow ? new Row(Arrangement.SpacedBy(0), Alignment.Vertical.Bottom) { place, part, picture }
-            : new Column { place.Width(new Dp((float)width)), picture, part };
+            : new Column(Arrangement.Top, Alignment.Horizontal.End) { place, picture, part };
     }
 
     /// <summary>
