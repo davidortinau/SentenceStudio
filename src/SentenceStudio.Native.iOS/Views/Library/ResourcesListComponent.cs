@@ -353,8 +353,8 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
         Spacing = LayoutMetrics.ItemGap,
         Children =
         [
-            AppSourceMark.Resource(id + ".mark", source, controller.Appearance, controller.Style.TextScale),
-            controller.Style.Text(id + ".name", name, TextRole.Body1, AppTextTone.Secondary),
+            AppSourceMark.Resource(id + ".mark", source, controller.Appearance, controller.PageStyle.TextScale),
+            controller.PageStyle.Text(id + ".name", name, TextRole.Body1, AppTextTone.Secondary),
         ],
     };
 

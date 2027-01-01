@@ -60,16 +60,23 @@ internal sealed partial class AppController
     // Words added, deleted or marked in the Library: the header's counts follow, without a reload of the plan.
     private void RefreshStudyWordCounts()
     {
-        if (_dashboard is not { } dashboard || IsBusy || Dashboard.Phase != NativePhase.Ready)
+        if (_dashboard is not { } dashboard || Dashboard.Phase is NativePhase.Loading or NativePhase.Blocked)
             return;
+        // A first word or resource: the start page gives way to the plan.
+        if (Dashboard.IsNewUser)
+        {
+            ReloadStudyOfNewLearner();
+            return;
+        }
         ReadAsync().Observe(error => _logger?.LogWarning(error, "Study's word counts could not be read again."));
 
         async Task ReadAsync()
         {
             var state = await dashboard.RefreshVocabularyAsync(_lifetime.Token);
-            if (_disposed || IsBusy || !ReferenceEquals(_dashboard, dashboard) || state.VocabSummary == Dashboard.VocabSummary)
+            if (_disposed || !ReferenceEquals(_dashboard, dashboard) || state.VocabSummary is not { } summary
+                || summary == Dashboard.VocabSummary)
                 return;
-            Dashboard = state;
+            Dashboard = Dashboard with { VocabSummary = summary };
             Publish();
         }
     }

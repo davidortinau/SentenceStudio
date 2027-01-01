@@ -42,6 +42,8 @@ internal sealed partial class AppController
     {
         if (Vocabulary is not { IsFormOpen: false, IsNavigationBlocked: false } vocabulary)
             return;
+        if (!LeaveNewWord())
+            return;
         vocabulary.OpenAllDuplicates();
     }
 
@@ -49,6 +51,8 @@ internal sealed partial class AppController
     internal void OpenVocabularyWord(string wordId)
     {
         if (Vocabulary is not { IsNavigationBlocked: false } vocabulary)
+            return;
+        if (!LeaveNewWord())
             return;
         if (vocabulary.DuplicatePanel is not null && !vocabulary.IsFormOpen)
             vocabulary.CloseDuplicates();
@@ -58,6 +62,8 @@ internal sealed partial class AppController
     internal void AddVocabularyWord()
     {
         if (Vocabulary is not { IsNavigationBlocked: false } vocabulary)
+            return;
+        if (!LeaveNewWord())
             return;
         if (vocabulary.DuplicatePanel is not null && !vocabulary.IsFormOpen)
             vocabulary.CloseDuplicates();

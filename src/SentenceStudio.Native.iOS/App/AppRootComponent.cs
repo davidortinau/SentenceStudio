@@ -710,7 +710,8 @@ internal sealed class AppRootComponent : Component, IDisposable
         // leaves the open one (nothing happens while its Back is refused).
         void Select(LibraryPlace target, Action open)
         {
-            if (place == target)
+            // The list's row of the page under Add Word takes the form away; what is in it is asked about first.
+            if (!_controller.LeaveNewWord() || place == target)
                 return;
             if (shown > 0)
             {

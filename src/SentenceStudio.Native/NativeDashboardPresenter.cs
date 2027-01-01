@@ -125,11 +125,22 @@ public sealed partial class NativeDashboardPresenter(
         if (!TryCurrentUser(out var owner) || _stateOwner != owner
             || _state.Phase is NativePhase.Loading or NativePhase.Blocked)
             return State;
-        await LoadVocabStateAsync(owner, cancellationToken);
+        VocabProgressSummary summary;
+        try
+        {
+            summary = await LoadVocabSummaryAsync(owner, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The counts on screen are older, not wrong: one failed read does not take them away.
+            logger.LogWarning(ex, "Study's word counts could not be read again.");
+            return State;
+        }
         if (!TryCurrentUser(out var current) || current != owner || _stateOwner != owner
             || _state.Phase is NativePhase.Loading or NativePhase.Blocked)
             return State;
-        return SetState(_state with { VocabSummary = _vocabSummary }, owner);
+        (_vocabSummary, _vocabErrorKey) = (summary, null);
+        return SetState(_state with { VocabSummary = summary }, owner);
     }
 
     /// <summary>

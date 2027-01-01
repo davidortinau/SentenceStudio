@@ -98,6 +98,8 @@ internal sealed partial class AppController
     {
         if (Skills is not { IsFormOpen: false } skills)
             return;
+        if (!LeaveNewWord())
+            return;
         skills.OpenCreate();
         Publish();
     }
@@ -105,6 +107,8 @@ internal sealed partial class AppController
     internal void OpenSkillEdit(string id)
     {
         if (Skills is not { IsFormOpen: false } skills)
+            return;
+        if (!LeaveNewWord())
             return;
         RunSkills(() => skills.OpenEditAsync(id));
     }
@@ -152,7 +156,6 @@ internal sealed partial class AppController
     {
         Interlocked.Increment(ref _libraryCountGeneration);
         _libraryCounts = null;
-        _newWordToast = null;
         ReleaseNewWord();
         CloseVocabularyBrowser();
         ReleaseMinimalPairs();

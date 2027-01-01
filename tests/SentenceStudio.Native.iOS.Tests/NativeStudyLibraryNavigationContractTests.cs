@@ -128,7 +128,34 @@ public sealed class NativeStudyLibraryNavigationContractTests
         // It never waits for Vocabulary or refuses because another page is open.
         var open = SourceSlice.Between(Source("App/AppController.NewWord.cs"), "internal void OpenNewWord()", "internal void SaveNewWord()");
         Assert.DoesNotContain("IsLibraryPageOpen", open);
-        Assert.Contains("OpenForNewWordAsync(owner)", open);
+        Assert.Contains("form.OpenAsync(owner)", open);
+    }
+
+    [Fact]
+    public void ComingBackToStudy_ReadsTheCountsUnlessALoadRuns_AndALearnersFirstWordBringsThePlan()
+    {
+        var read = SourceSlice.Between(Source("App/AppController.Shell.cs"), "private void RefreshStudyWordCounts()", "private void StartSyncMonitor(");
+        Assert.Contains("Dashboard.Phase is NativePhase.Loading or NativePhase.Blocked", read);
+        Assert.DoesNotContain("IsBusy", read);
+        Assert.Contains("if (Dashboard.IsNewUser)", read);
+        Assert.Contains("ReloadStudyOfNewLearner();", Source("App/AppController.NewWord.cs"));
+    }
+
+    [Theory]
+    [InlineData("Vocabulary", "internal void OpenVocabularyWord(")]
+    [InlineData("Vocabulary", "internal void OpenVocabularyDuplicates(")]
+    [InlineData("Vocabulary", "internal void AddVocabularyWord(")]
+    [InlineData("Resources", "internal void OpenResource(")]
+    [InlineData("Resources", "internal void AddResource(")]
+    [InlineData("Library", "internal void OpenSkillCreate(")]
+    [InlineData("Library", "internal void OpenSkillEdit(")]
+    [InlineData("Lookups", "internal void OpenRecentLookups(")]
+    [InlineData("MinimalPairs", "internal void RunPairsFromList(")]
+    public void APageOpenedFromUnderAddWord_LeavesTheFormFirst(string part, string method)
+    {
+        var source = Source($"App/AppController.{part}.cs");
+        var start = source.IndexOf(method, StringComparison.Ordinal);
+        Assert.Contains("LeaveNewWord()", source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)]);
     }
 
     [Fact]

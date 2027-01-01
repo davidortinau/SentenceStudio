@@ -41,7 +41,13 @@ public class CoachWordCountParityTests
         summary.NewWordCount.Should().Be(n).And.Be(2);
         summary.LearningWordCount.Should().Be(l);
         summary.FamiliarWordCount.Should().Be(f);
-        summary.ReviewWordCount.Should().Be(r).And.Be(1);
+        // Due and in no resource: a word of the dashboard's Review, but one that is never offered.
+        var unreachable = fixture.SeedWord("산", "mountain", owner: me);
+        fixture.SeedProgress(me, unreachable.Id, totalAttempts: 3, nextReviewDate: fixture.Now.AddDays(-2));
+        var due = await fixture.CurrentProfileSummaryTool.GetAsync();
+        due.TotalWordCount.Should().Be(5);
+        summary.ReviewWordCount.Should().Be(1);
+        due.ReviewWordCount.Should().Be(1, "the plan and Daily Review offer only words in a resource");
         summary.KnownWordCount.Should().Be(k);
         summary.VocabularyScreenWordCount.Should().Be(summary.TotalWordCount, "the three places show one number");
         summary.TrackedWordCount.Should().Be(2, "the progress-row count is kept, and labelled as such");

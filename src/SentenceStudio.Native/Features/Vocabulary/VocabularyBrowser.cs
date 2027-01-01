@@ -516,12 +516,13 @@ internal partial class VocabularyBrowser : IDisposable, IVocabularyCleanupHost
     }
 
     /// <summary>
-    /// The open editor holds changes that are not saved: a new word with any term typed, or an
+    /// The open editor holds changes that are not saved: a new word with anything filled in, or an
     /// existing word whose draft differs from the one it loaded.
     /// </summary>
     internal bool HasUnsavedEdits => _formOpen && _draft is { } draft
         && (_creating
-            ? !string.IsNullOrWhiteSpace(draft.TargetTerm) || !string.IsNullOrWhiteSpace(draft.NativeTerm)
+            ? draft.ResourceIds.Count > 0 || new[] { draft.TargetTerm, draft.NativeTerm, draft.Lemma, draft.Tags,
+                draft.MnemonicText, draft.MnemonicImageUri }.Any(value => !string.IsNullOrWhiteSpace(value))
             : _detail is { } detail && !SameDraft(detail.Draft, draft));
 
     /// <summary>The editor's message when another word was chosen while this one has unsaved changes.</summary>

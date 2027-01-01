@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Plans;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Application.Vocabulary;
@@ -119,7 +120,9 @@ public partial class VocabularyProgressRepository
             .MetBy(userProfileId, await TargetLanguageQueries.ForOwnerAsync(db, userProfileId, cancellationToken))
             .CountAsync(cancellationToken);
 
-        return new VocabularyCountFacts(newCount, learning, familiar, review, known, allOwned);
+        var due = await GetDueVocabCountAsync(scope.ServiceProvider.GetRequiredService<IPlanDateContext>().DueCutoffUtc(), userProfileId);
+
+        return new VocabularyCountFacts(newCount, learning, familiar, review, known, allOwned) { Due = due };
     }
 
     public async Task<IReadOnlyList<VocabularyProgressFacts>> GetProgressFactsAsync(
