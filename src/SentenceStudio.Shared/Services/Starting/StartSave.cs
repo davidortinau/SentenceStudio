@@ -120,6 +120,9 @@ public interface IStartStore
 
     /// <summary>Returns when it is committed; throws when it is not.</summary>
     Task SaveAsync(StartSave save, CancellationToken cancellationToken = default);
+
+    /// <summary>The levels of a language's words the learner has added (<see cref="LevelWords.Added"/>).</summary>
+    Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Whether the account's own content is here in full: a confirmed sync on a device, the server itself on the web.</summary>
@@ -149,7 +152,20 @@ public static class StartContent
     public static IReadOnlyList<string> ResourceIds(string owner, StartDraft draft, StartWordList? list)
     {
         var places = Tapped(draft, list).Select(word => word.Source).Distinct().ToArray();
-        return (places.Length > 0 ? places : [StarterPlace]).Select(place => SyncIds.StartResource(owner, draft.Id, place)).ToArray();
+        return (places.Length > 0 ? places : Level(draft) > 0 ? ["level-1"] : [StarterPlace]).Select(place => SyncIds.StartResource(owner, draft.Id, place)).ToArray();
+    }
+
+    /// <summary>The words by level the draft asks for.</summary>
+    public static int Level(StartDraft draft) => LevelWords.Valid(draft.Level, LevelWords.For(draft.Learning, draft.ExplainIn));
+
+    /// <summary>How many words the draft has: a tapped one that is also in the level counts once.</summary>
+    public static int Count(StartDraft draft, StartWordList? list)
+    {
+        var tapped = Tapped(draft, list);
+        if (Level(draft) is not (> 0 and var level) || LevelWords.For(draft.Learning, draft.ExplainIn) is not { } levels)
+            return tapped.Count;
+        var terms = tapped.Count == 0 ? null : levels.Words.Where(word => word.Level <= level).Select(word => word.Term).ToHashSet(StringComparer.Ordinal);
+        return levels.CountUpTo(level) + tapped.Count(word => !terms!.Contains(word.Term));
     }
 
     /// <summary>The tapped words that are on the list, each once.</summary>

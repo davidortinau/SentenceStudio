@@ -44,6 +44,19 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
             await db.LearningResources.AnyAsync(row => row.UserProfileId == owner && draftResourceIds.Contains(row.Id), cancellationToken), traces);
     }
 
+    public async Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            logger.LogWarning("The added levels were asked for without a learner: nothing was read.");
+            return new HashSet<int>();
+        }
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return LevelWords.Added(language, await db.LearningResources.AsNoTracking()
+            .Where(row => row.UserProfileId == owner && row.Tags != null && row.Tags.Contains("-level-")).Select(row => row.Tags).ToListAsync(cancellationToken));
+    }
+
     public async Task SaveAsync(StartSave save, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(save.Owner))
@@ -126,10 +139,12 @@ public sealed class StartRepository(IServiceProvider services, ILogger<StartRepo
             Language = from.Language, Tags = from.Tags, SourceKind = from.SourceKind, CreatedAt = from.CreatedAt, UpdatedAt = from.UpdatedAt,
         });
         var linked = new HashSet<string>(StringComparer.Ordinal);
+        var owned = new OwnWords(own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
+        var deletedWords = new OwnWords(hidden.Select(row => (row.Id, row.Term, row.Meaning)));
         foreach (var word in made.Words)
         {
-            var id = own.Any(row => row.Id == word.Id) ? word.Id : StartContent.SameWord(word, own.Select(row => (row.Id, row.TargetLanguageTerm, (string?)row.NativeLanguageTerm)));
-            if (id is null && StartContent.SameWord(word, hidden.Select(row => (row.Id, row.Term, row.Meaning))) is { } deleted)
+            var id = owned.Find(word);
+            if (id is null && deletedWords.Find(word) is { } deleted)
             {
                 await HiddenRows.ShowWordAgainAsync(db, save.Owner, deleted, DateTime.UtcNow, cancellationToken);
                 id = deleted;

@@ -253,6 +253,9 @@ public sealed class StartPageTests
         public Task<StartAccount?> LookAsync(string owner, IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
             _store!.LookAsync(owner, ids, cancellationToken);
 
+        public Task<IReadOnlySet<int>> AddedLevelsAsync(string owner, string language, CancellationToken cancellationToken = default) =>
+            _store!.AddedLevelsAsync(owner, language, cancellationToken);
+
         public Task SaveAsync(StartSave save, CancellationToken cancellationToken = default) =>
             Fails ? throw new InvalidOperationException("The database is away.") : _store!.SaveAsync(save, cancellationToken);
     }

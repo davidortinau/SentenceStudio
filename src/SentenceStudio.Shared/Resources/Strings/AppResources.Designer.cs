@@ -10894,6 +10894,132 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add {0} words.
+        /// </summary>
+        internal static string Levels_Add {
+            get {
+                return ResourceManager.GetString("Levels_Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Added.
+        /// </summary>
+        internal static string Levels_Added {
+            get {
+                return ResourceManager.GetString("Levels_Added", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Studied before? Start with those words already on your mountain..
+        /// </summary>
+        internal static string Levels_Body {
+            get {
+                return ResourceManager.GetString("Levels_Body", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The words weren’t added. Try again..
+        /// </summary>
+        internal static string Levels_Failed {
+            get {
+                return ResourceManager.GetString("Levels_Failed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not now.
+        /// </summary>
+        internal static string Levels_NotNow {
+            get {
+                return ResourceManager.GetString("Levels_NotNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Level 1.
+        /// </summary>
+        internal static string Levels_One {
+            get {
+                return ResourceManager.GetString("Levels_One", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick what you’ve studied, not what you’ve mastered. Review sorts out the rest..
+        /// </summary>
+        internal static string Levels_Pick {
+            get {
+                return ResourceManager.GetString("Levels_Pick", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Studied Korean before?.
+        /// </summary>
+        internal static string Levels_Question {
+            get {
+                return ResourceManager.GetString("Levels_Question", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Korean words, level {0}.
+        /// </summary>
+        internal static string Levels_ResourceTitle {
+            get {
+                return ResourceManager.GetString("Levels_ResourceTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} words added to your mountain..
+        /// </summary>
+        internal static string Levels_Saved {
+            get {
+                return ResourceManager.GetString("Levels_Saved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words: National Institute of Korean Language, KOGL Type 1. Meanings adapted from its Korean-English Learners’ Dictionary, CC BY-SA 2.0 KR..
+        /// </summary>
+        internal static string Levels_Source {
+            get {
+                return ResourceManager.GetString("Levels_Source", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Words by level.
+        /// </summary>
+        internal static string Levels_Tile {
+            get {
+                return ResourceManager.GetString("Levels_Tile", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Korean words by level.
+        /// </summary>
+        internal static string Levels_Title {
+            get {
+                return ResourceManager.GetString("Levels_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Levels {0} and {1}.
+        /// </summary>
+        internal static string Levels_UpTo {
+            get {
+                return ResourceManager.GetString("Levels_UpTo", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Add Word.
         /// </summary>
         internal static string Library_AddWord {

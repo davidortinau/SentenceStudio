@@ -10016,6 +10016,48 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Start_TapTitle" xml:space="preserve">
     <value>Tap the words you’ve met</value>
   </data>
+  <data name="Levels_Title" xml:space="preserve">
+    <value>Korean words by level</value>
+  </data>
+  <data name="Levels_Tile" xml:space="preserve">
+    <value>Words by level</value>
+  </data>
+  <data name="Levels_Question" xml:space="preserve">
+    <value>Studied Korean before?</value>
+  </data>
+  <data name="Levels_Body" xml:space="preserve">
+    <value>Studied before? Start with those words already on your mountain.</value>
+  </data>
+  <data name="Levels_Pick" xml:space="preserve">
+    <value>Pick what you’ve studied, not what you’ve mastered. Review sorts out the rest.</value>
+  </data>
+  <data name="Levels_One" xml:space="preserve">
+    <value>Level 1</value>
+  </data>
+  <data name="Levels_UpTo" xml:space="preserve">
+    <value>Levels {0} and {1}</value>
+  </data>
+  <data name="Levels_Add" xml:space="preserve">
+    <value>Add {0} words</value>
+  </data>
+  <data name="Levels_NotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="Levels_Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="Levels_ResourceTitle" xml:space="preserve">
+    <value>Korean words, level {0}</value>
+  </data>
+  <data name="Levels_Saved" xml:space="preserve">
+    <value>{0} words added to your mountain.</value>
+  </data>
+  <data name="Levels_Failed" xml:space="preserve">
+    <value>The words weren’t added. Try again.</value>
+  </data>
+  <data name="Levels_Source" xml:space="preserve">
+    <value>Words: National Institute of Korean Language, KOGL Type 1. Meanings adapted from its Korean-English Learners’ Dictionary, CC BY-SA 2.0 KR.</value>
+  </data>
   <data name="Start_TapHint" xml:space="preserve">
     <value>Seen or heard is enough. You don’t have to know them.</value>
   </data>

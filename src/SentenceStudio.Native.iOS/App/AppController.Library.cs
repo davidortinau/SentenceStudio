@@ -49,6 +49,7 @@ internal sealed partial class AppController
         if (_disposed || _services is null || LibraryOwner() is not { } owner)
             return;
         RefreshMountain();
+        ReadLevelsOfferedAsync(owner).Observe(error => _logger?.LogWarning(error, "Whether there are words by level could not be read."));
         var generation = Interlocked.Increment(ref _libraryCountGeneration);
         var counter = new NativeLibraryCounts(
             _services.Provider.GetRequiredService<IServiceScopeFactory>());

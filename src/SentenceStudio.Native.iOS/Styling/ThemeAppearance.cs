@@ -253,6 +253,9 @@ internal sealed class ThemeAppearance
         new(LightColors.WarningAlert.Text, DarkColors.WarningAlert.Text);
     internal ColorPair WarningAlertBorder =>
         new(LightColors.WarningAlert.Border, DarkColors.WarningAlert.Border);
+    /// <summary>A button: a capsule in Moeum, whatever its height.</summary>
+    internal double ButtonRadius => Selection.ThemeId == "moeum" ? 28 : BootstrapRadius;
+
     internal double BootstrapRadius => Selection.ThemeId switch
     {
         "sketchy" => 25,

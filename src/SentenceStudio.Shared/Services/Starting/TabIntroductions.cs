@@ -60,7 +60,7 @@ public static class TabIntroductions
         {
             IntroducedTab.Study => (text("Intro_StudyTitle"), text("Intro_StudyBody")),
             IntroducedTab.Library => (LibraryTitle(text, library?.Met ?? 0),
-                text(library?.Sources.Any(source => StartWords.Places.Contains(source.Source)) == true
+                text(library is { Met: <= FirstWords } && library.Sources.Any(source => StartWords.Places.Contains(source.Source))
                     ? "Intro_LibraryBody" : "Intro_LibraryBodyStarter")),
             IntroducedTab.Settings => (text("Intro_SettingsTitle"), string.Format(CultureInfo.CurrentCulture,
                 text("Intro_SettingsBody"), StartDefaults.SessionMinutes, StartDefaults.Level)),

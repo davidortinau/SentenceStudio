@@ -494,7 +494,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private bool _isListAway;
     private CoreGraphics.CGRect _libraryWindow, _libraryRoom;
 
-    private CustomLayout LibrarySplit()
+    private Sheet LibrarySplit()
     {
         var text = AppController.Text;
         var skills = _controller.Skills;
@@ -909,13 +909,24 @@ internal sealed class AppRootComponent : Component, IDisposable
         };
         // On an iPad it lies over the two empty columns, beside the list: SwiftUI gives three columns no way to join two of
         // them. Where the system has put the list away it has the whole window.
-        return new CustomLayout("native.library.layers")
+        var layers = new CustomLayout("native.library.layers")
         {
             Layout = AppOverlayLayout.Instance,
             Children = !twoColumns && mountainBeside && _sidebarWidth > 0
                 ? [split, new ComponentHost("native.mountain.host", _mountain).Padding(new EdgeInsets(0, _isListAway ? 0 : _sidebarWidth, 0, 0))]
                 : NativeDeviceIdiom.IsPhone ? [Measured("window", frame => _libraryWindow = frame).IgnoresSafeArea(), Measured("room", frame => _libraryRoom = frame), split]
                 : [split],
+        };
+        return new Sheet("native.levels.sheet")
+        {
+            Destination = LevelWordsPage.For(_controller),
+            Detents = "large",
+            Dismissed = reason =>
+            {
+                if (!DismissReason.ByApp(reason))
+                    _controller.CloseLevels();
+            },
+            Children = [layers],
         };
     }
 
@@ -1093,6 +1104,7 @@ internal sealed class AppRootComponent : Component, IDisposable
             ("minimal-pair", "waveform.badge.plus", NativeMinimalPairsText.CreatePair, () => OpenMinimalPairs(create: true)),
             ("import-content", "square.and.arrow.down", "Nav_ImportContent", _controller.OpenImportContent),
             ("youtube-import", "play.rectangle", "Import_YouTubeImport", _controller.OpenYouTubeImport),
+            .. _controller.OffersLevels ? [("levels", "chart.bar", "Levels_Tile", _controller.OpenLevels)] : Array.Empty<(string, string, string, Action)>(),
         ];
         // The list beside an open place is at least the sidebar's least width, inside its margins.
         var width = (!_controller.IsRegularWidth ? style.ViewportWidth

@@ -4,6 +4,8 @@ using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Native.iOS.Views.Library;
+using SentenceStudio.Services.Progress;
+using SentenceStudio.Services;
 using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.Views.Account;
@@ -128,6 +130,8 @@ internal sealed class StartPictures : IDisposable
         var (width, height) = _wordsRoom;
         if (state.Words is not { } list || width <= 0 || height <= 0)
             return new Canvas(Prefix + ".mountain");
+        if (state.Level > 0)
+            return Level(part, state, list, width, height);
         var dots = _mountain.Show(list, state.Tapped, Width, Height);
         var (radius, line) = _mountain.Ring(part.Scheme == ColorScheme.Dark);
         var scale = Math.Min(width / Width, height / Height);
@@ -156,6 +160,22 @@ internal sealed class StartPictures : IDisposable
         }
         if (_falling.Count > 0)
             _clock.Start();
+        return new Canvas(Prefix + ".mountain") { Circles = Bytes(circles), Layers = string.Join('\n', layers) };
+    }
+
+    // With a level there is a dot for each of its words too, under the tapped ones; hundreds do not fall.
+    private Canvas Level(AppPart part, StartState state, StartWordList list, double width, double height)
+    {
+        _falling.Clear();
+        _landed.UnionWith(state.Tapped);
+        var layout = MountainLayout.For(state.WordCount, width, height, 22);
+        var tapped = state.Tapped.Select(list.Find).OfType<StartWord>().Select(word => word.Source).ToArray();
+        var line = layout.Radius * (part.Scheme == ColorScheme.Dark ? 0.42 : 0.52);
+        var sources = Enumerable.Repeat(WordSources.List, Math.Max(0, layout.Points.Count - tapped.Length)).Concat(tapped.Order(StringComparer.Ordinal)).ToArray();
+        var color = MountainPicture.Colors(_controller.Appearance, part.Scheme);
+        // The layout fills its room from the left when the words are few; these are never few.
+        var circles = layout.Points.SelectMany(point => new[] { (float)point.X, (float)point.Y, (float)(layout.Radius - line / 2) }).ToList();
+        var layers = sources.GroupBy(source => source).Select(group => Layer(group.Count(), color(group.Key), 1, line));
         return new Canvas(Prefix + ".mountain") { Circles = Bytes(circles), Layers = string.Join('\n', layers) };
     }
 
