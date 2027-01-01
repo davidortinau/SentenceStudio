@@ -398,6 +398,7 @@ internal sealed partial class AppController : IDisposable
         if (_auth is not null)
             _auth.StateChanged -= OnAuthChanged;
         OnDisposingPlatform();
+        Microsoft.Maui.Networking.Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
         _services?.Dispose();
         _lifetime.Dispose();
     }

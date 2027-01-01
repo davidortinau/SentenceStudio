@@ -2,7 +2,9 @@ using System.Diagnostics;
 using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Networking;
 using Microsoft.SwiftUI;
+using SentenceStudio.Native.Adapters;
 using SentenceStudio.Native.iOS.Platform;
 
 namespace SentenceStudio.Native.iOS.App;
@@ -22,6 +24,7 @@ internal sealed partial class AppController
     private static readonly TimeSpan SecondReloadDelay = TimeSpan.FromSeconds(4);
 
     private NativeSyncMonitor? _syncMonitor;
+    private NativeConnections? _connections;
     private SwiftUIScenePhase _scenePhase = SwiftUIScenePhase.Active;
     private bool _awayFromForeground;
     private bool _studyReloadArmed;
@@ -85,9 +88,13 @@ internal sealed partial class AppController
 
     private void StartSyncMonitor(IServiceProvider provider)
     {
+        _connections = provider.GetService<NativeConnections>();
+        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
         _syncMonitor = provider.GetRequiredService<NativeSyncMonitor>();
         _syncMonitor.Changed += OnSyncChanged;
     }
+
+    private void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs change) => _connections?.Renew();
 
     /// <summary>The scene's phase, from SwiftUI, on the main thread.</summary>
     internal void OnScenePhaseChanged(SwiftUIScenePhase phase)
@@ -113,6 +120,8 @@ internal sealed partial class AppController
         }
         if (phase != SwiftUIScenePhase.Active)
             return;
+        // Airplane mode is switched in Control Center or Settings, and a suspended app loses its connections.
+        _connections?.Renew();
         // Also after an alert or the app switcher: it stood still meanwhile, or the learner's day is another one.
         FollowStudyMountain(again: true);
         if (!_awayFromForeground)

@@ -26,6 +26,7 @@ public static class DeviceSyncRegistration
             sp => sp.GetRequiredService<DeviceSyncService>());
         services.TryAddSingleton<NativeSyncDownloads>();
         services.TryAddSingleton<NativeServerReachability>();
+        services.TryAddSingleton<NativeConnections>();
         services.TryAddSingleton<DeviceSyncService>();
         services.Replace(ServiceDescriptor.Singleton<ISyncService>(sp => new OwnerBoundNativeSyncTrigger(
             sp.GetRequiredService<DeviceSyncService>(),
@@ -44,8 +45,10 @@ public static class DeviceSyncRegistration
         {
             client.BaseAddress = endpoint;
             client.Timeout = TimeSpan.FromSeconds(60);
-        }).AddHttpMessageHandler<NativeServerReachabilityHandler>();
+        }).ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<NativeConnections>().CreateHandler())
+            .AddHttpMessageHandler<NativeServerReachabilityHandler>();
         services.AddHttpClient("AuthClient")
+            .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<NativeConnections>().CreateHandler())
             .AddHttpMessageHandler<NativeServerReachabilityHandler>();
         services.Replace(ServiceDescriptor.Singleton<INativeSyncReadiness, OwnerBoundNativeSyncReadiness>());
         return services;
