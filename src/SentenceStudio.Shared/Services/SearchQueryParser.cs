@@ -36,7 +36,9 @@ public class SearchQueryParser : ISearchQueryParser
             return result;
         }
 
-        var workingText = rawQuery;
+        // What is left when the filters are cut out, each at its own place: a token can stand inside another
+        // one ("source:class" in "resource:classroom").
+        var freeText = new System.Text.StringBuilder(rawQuery);
 
         // Extract all filter tokens
         var matches = FilterPattern.Matches(rawQuery);
@@ -62,12 +64,12 @@ public class SearchQueryParser : ISearchQueryParser
                 }
             }
 
-            // Remove matched filter from working text
-            workingText = workingText.Replace(match.Value, " ");
+            for (var at = match.Index; at < match.Index + match.Length; at++)
+                freeText[at] = ' ';
         }
 
         // Extract free text terms (everything that's not a filter)
-        var freeTextParts = workingText
+        var freeTextParts = freeText.ToString()
             .Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(term => !string.IsNullOrWhiteSpace(term))
             .Where(term => term.Length <= ParsedQuery.MaxFreeTextLength)

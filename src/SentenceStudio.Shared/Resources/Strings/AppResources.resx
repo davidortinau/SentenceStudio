@@ -9837,4 +9837,22 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="WordSource_All" xml:space="preserve">
     <value>All sources</value>
   </data>
+  <data name="WordSource_DramaShort" xml:space="preserve">
+    <value>Dramas</value>
+  </data>
+  <data name="WordSource_ReadingShort" xml:space="preserve">
+    <value>Reading</value>
+  </data>
+  <data name="WordSource_ClassShort" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="WordSource_AudioShort" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="WordSource_AppShort" xml:space="preserve">
+    <value>App</value>
+  </data>
+  <data name="WordSource_ListShort" xml:space="preserve">
+    <value>List</value>
+  </data>
 </root>

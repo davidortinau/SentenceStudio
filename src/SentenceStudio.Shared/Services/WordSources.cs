@@ -122,6 +122,18 @@ public static class WordSources
         _ => "WordSource_Unsorted",
     };
 
+    /// <summary>A source's name in one word, for a line of small facts; null for none, which says nothing there.</summary>
+    public static string? ShortTextKey(string? source) => Known(source) switch
+    {
+        Drama => "WordSource_DramaShort",
+        Reading => "WordSource_ReadingShort",
+        Class => "WordSource_ClassShort",
+        Audio => "WordSource_AudioShort",
+        App => "WordSource_AppShort",
+        List => "WordSource_ListShort",
+        _ => null,
+    };
+
     /// <summary>What a form calls leaving the source unset: what the type then says, or "Not set".</summary>
     public static string NotSetText(string? mediaType, Func<string, string> text) =>
         FromMediaType(mediaType) is { } source

@@ -112,9 +112,33 @@ public sealed class WordSourcesTests
     }
 
     [Fact]
+    public void OneFilterOfEachType_AtOnce_AllCount()
+    {
+        var query = string.Join(' ', FilterToken.ValidTypes.Select(type => $"{type}:known"));
+
+        var parsed = new SearchQueryParser().Parse(query);
+
+        parsed.Filters.Select(filter => filter.Type).Should().Equal(FilterToken.ValidTypes);
+        parsed.FreeTextTerms.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("source:class resource:classroom")]
+    [InlineData("resource:classroom source:class")]
+    public void ATokenInsideAnother_IsNotCutOutOfIt(string query)
+    {
+        var parsed = new SearchQueryParser().Parse(query + " 단풍");
+
+        parsed.Filters.Should().BeEquivalentTo([new FilterToken("source", "class"), new FilterToken("resource", "classroom")]);
+        parsed.FreeTextTerms.Should().Equal("단풍");
+    }
+
+    [Fact]
     public void EverySource_HasATextOfItsOwn_AndLeavingItUnsetNamesWhatTheTypeSays()
     {
         WordSources.All.Append(null).Select(WordSources.TextKey).Should().OnlyHaveUniqueItems();
+        WordSources.All.Select(WordSources.ShortTextKey).Should().OnlyHaveUniqueItems().And.NotContainNulls();
+        WordSources.ShortTextKey(null).Should().BeNull();
         string Text(string key) => key == "WordSource_FromType" ? "{0}, from its type" : key;
 
         WordSources.NotSetText("Video", Text).Should().Be("WordSource_Drama, from its type");

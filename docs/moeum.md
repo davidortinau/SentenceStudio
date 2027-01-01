@@ -149,8 +149,8 @@ undo it.
   videos, from its type"). Not on a smart list or My Words.
 - **Resources:** a dot and the name under each title.
 - **Vocabulary:** the ring or dot before each word. The source and the state are in the row's name for a screen
-  reader; the state is written in the row and the source is not. Select mode has no ring, since its own
-  check circles stand there.
+  reader. The line of small facts under the word starts with the source's short name ("Dramas"); a word that is
+  not sorted says nothing there. Select mode has no ring, since its own check circles stand there.
 - **A word's page:** the mark and the source in words.
 - **Filter:** `source:reading`, and `source:unsorted` for the words without one, in the search and in the filter
   menu. Nothing is queried for a row: the list's one read of the words, resources and links has it all.

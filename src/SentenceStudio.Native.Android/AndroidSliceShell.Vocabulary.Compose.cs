@@ -516,7 +516,8 @@ internal sealed partial class AndroidSliceShell
         if (!string.IsNullOrWhiteSpace(word.Tags))
             metadata.AddRange(word.Tags.Split(',',
                 StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(3));
-        var details = $"{Localize(EncodingKey(word.EncodingLabel))} · {string.Join(" · ", metadata)}";
+        var from = WordSources.ShortTextKey(word.Source) is { } key ? Localize(key) + " · " : string.Empty;
+        var details = $"{from}{Localize(EncodingKey(word.EncodingLabel))} · {string.Join(" · ", metadata)}";
         var badge = new Surface
         {
             Modifier = Modifier.TestTag($"native.vocabulary.card.{word.Id}.status"),

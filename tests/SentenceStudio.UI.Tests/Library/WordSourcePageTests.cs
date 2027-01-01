@@ -30,6 +30,7 @@ public sealed class WordSourcePageTests
 
         fixture.Renderer.ElementTexts(id, "button", "id", value => value == $"vocabulary-open-{words[0].Id}").Single()
             .Should().Contain("Dramas and videos");
+        fixture.Renderer.ElementTexts(id, "small", "aria-hidden", value => value == "true").Should().Equal("Dramas");
         fixture.Renderer.Everything(id).Should().Contain("--ss-source-drama").And.Contain("--ss-source-unsorted");
 
         await fixture.Renderer.ChangeElementAsync(id, "vocabulary-filter-source", "drama");

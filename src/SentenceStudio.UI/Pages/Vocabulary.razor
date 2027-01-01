@@ -721,6 +721,7 @@ else
                                 </span>
                             </span>
                             <span class="mt-2 d-flex gap-2 flex-wrap">
+                                @SourceShortName(item)
                                 @if (!string.IsNullOrWhiteSpace(item.Word.Language))
                                 {
                                     <small class="text-secondary-ss"><i class="bi bi-translate me-1" aria-hidden="true"></i>@item.Word.Language</small>
@@ -771,6 +772,7 @@ else
                         <span class="fw-semibold" style="min-width:140px;">@(item.Word.TargetLanguageTerm ?? "")</span>
                         <span class="text-secondary-ss flex-grow-1">@(item.Word.NativeLanguageTerm ?? "")</span>
                         <span class="visually-hidden">@SourceName(item)</span>
+                        @SourceShortName(item)
                         @if (!string.IsNullOrWhiteSpace(item.Word.Language))
                         {
                             <small class="text-secondary-ss">@item.Word.Language</small>
@@ -992,6 +994,15 @@ else
         @foreach (var source in SourceFilters)
         {
             <option value="@source">@Localize[WordSources.TextKey(source)]</option>
+        }
+    };
+
+    // To be read; a screen reader has the full name beside the word.
+    private RenderFragment SourceShortName(VocabularyCardItem item) => __builder =>
+    {
+        if (WordSources.ShortTextKey(item.Source) is { } key)
+        {
+            <small class="text-secondary-ss" aria-hidden="true">@Localize[key]</small>
         }
     };
 

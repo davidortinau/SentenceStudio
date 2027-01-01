@@ -9404,4 +9404,22 @@
   <data name="WordSource_All" xml:space="preserve">
     <value>모든 출처</value>
   </data>
+  <data name="WordSource_DramaShort" xml:space="preserve">
+    <value>드라마</value>
+  </data>
+  <data name="WordSource_ReadingShort" xml:space="preserve">
+    <value>읽을거리</value>
+  </data>
+  <data name="WordSource_ClassShort" xml:space="preserve">
+    <value>수업</value>
+  </data>
+  <data name="WordSource_AudioShort" xml:space="preserve">
+    <value>오디오</value>
+  </data>
+  <data name="WordSource_AppShort" xml:space="preserve">
+    <value>앱</value>
+  </data>
+  <data name="WordSource_ListShort" xml:space="preserve">
+    <value>목록</value>
+  </data>
 </root>

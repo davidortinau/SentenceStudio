@@ -23602,11 +23602,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to App.
+        /// </summary>
+        internal static string WordSource_AppShort {
+            get {
+                return ResourceManager.GetString("WordSource_AppShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Podcasts and music.
         /// </summary>
         internal static string WordSource_Audio {
             get {
                 return ResourceManager.GetString("WordSource_Audio", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Audio.
+        /// </summary>
+        internal static string WordSource_AudioShort {
+            get {
+                return ResourceManager.GetString("WordSource_AudioShort", resourceCulture);
             }
         }
 
@@ -23620,11 +23638,29 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Class.
+        /// </summary>
+        internal static string WordSource_ClassShort {
+            get {
+                return ResourceManager.GetString("WordSource_ClassShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Dramas and videos.
         /// </summary>
         internal static string WordSource_Drama {
             get {
                 return ResourceManager.GetString("WordSource_Drama", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Dramas.
+        /// </summary>
+        internal static string WordSource_DramaShort {
+            get {
+                return ResourceManager.GetString("WordSource_DramaShort", resourceCulture);
             }
         }
 
@@ -23656,6 +23692,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to List.
+        /// </summary>
+        internal static string WordSource_ListShort {
+            get {
+                return ResourceManager.GetString("WordSource_ListShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Not set.
         /// </summary>
         internal static string WordSource_NotSet {
@@ -23679,6 +23724,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string WordSource_Reading {
             get {
                 return ResourceManager.GetString("WordSource_Reading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reading.
+        /// </summary>
+        internal static string WordSource_ReadingShort {
+            get {
+                return ResourceManager.GetString("WordSource_ReadingShort", resourceCulture);
             }
         }
 

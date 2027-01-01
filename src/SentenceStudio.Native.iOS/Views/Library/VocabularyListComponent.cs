@@ -774,7 +774,8 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             metadata.AddRange(word.Tags.Split(',',
                 StringSplitOptions.TrimEntries |
                 StringSplitOptions.RemoveEmptyEntries).Take(3));
-        return $"{text(word.EncodingLabel switch {
+        var source = WordSources.ShortTextKey(word.Source) is { } key ? text(key) + " · " : string.Empty;
+        return $"{source}{text(word.EncodingLabel switch {
             "Strong" => "Vocabulary_Strong",
             "Good" => "Vocabulary_Good",
             _ => "Vocabulary_Basic"
