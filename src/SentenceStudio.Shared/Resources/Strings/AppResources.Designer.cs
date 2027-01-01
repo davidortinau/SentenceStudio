@@ -19093,6 +19093,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Moeum.
+        /// </summary>
+        internal static string Theme_Moeum {
+            get {
+                return ResourceManager.GetString("Theme_Moeum", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Monochrome.
         /// </summary>
         internal static string Theme_Monochrome {

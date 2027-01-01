@@ -9,7 +9,7 @@ namespace SentenceStudio.Native.Tests;
 /// <summary>
 /// Decision 8b (Captain, 2026-11-04): iOS and Android read one shared table of the web
 /// app's exact theme colours. Every value is compared here with the CSS the web app
-/// ships: <c>app.css</c> for the five custom themes, stock Bootstrap 5.3.3 for their
+/// ships: <c>app.css</c> for the custom themes, stock Bootstrap 5.3.3 for their
 /// alerts, and the five Bootswatch 5.3.8 stylesheets.
 /// </summary>
 public sealed partial class NativeThemeColorTableTests
@@ -48,6 +48,14 @@ public sealed partial class NativeThemeColorTableTests
         Assert.Equal(web["--ss-primary-text"], table.PrimaryText);
         if (web.TryGetValue("--ss-accent", out var accent))
             Assert.Equal(accent, table.Accent);
+        Assert.Equal(web.GetValueOrDefault("--ss-surface-tile", table.ElevatedSurface), table.TileSurface);
+        Assert.Equal((web["--bs-success"], web["--ss-on-success"], web["--bs-danger"], web["--ss-on-danger"], web["--bs-warning"]),
+            (table.Status.Success, table.Status.OnSuccess, table.Status.Danger, table.Status.OnDanger, table.Status.Warning));
+
+        var sources = NativeThemeColorTable.Sources(themeId, dark);
+        Assert.Equal((web["--ss-source-drama"], web["--ss-source-reading"], web["--ss-source-class"],
+                web["--ss-source-audio"], web["--ss-source-app"], web["--ss-source-list"], table.SecondaryText),
+            (sources.Drama, sources.Reading, sources.Class, sources.Audio, sources.App, sources.List, sources.Unsorted));
 
         Assert.Equal(Alert(web, "success"), table.SuccessAlert);
         Assert.Equal(Alert(web, "danger"), table.DangerAlert);
@@ -68,7 +76,8 @@ public sealed partial class NativeThemeColorTableTests
     /// <summary>
     /// <c>--ss-primary-text</c> is the theme's own value, never the body colour in its place
     /// (Captain, 2026-12-11): a Bootswatch theme's <c>--bs-primary-text-emphasis</c> from its
-    /// stylesheet, a custom theme's primary. Its contrast is reported separately, not tested here.
+    /// stylesheet, a custom theme's primary, and for Moeum in light mode the darker orange its palette
+    /// has for text. Its contrast is reported separately, not tested here.
     /// </summary>
     [Theory]
     [MemberData(nameof(Themes))]
@@ -77,7 +86,7 @@ public sealed partial class NativeThemeColorTableTests
         var table = NativeThemeColorTable.For(themeId, dark);
         var expected = Bootswatch.Contains(themeId)
             ? WebColors(themeId, dark)["--bs-primary-text-emphasis"]
-            : table.Primary;
+            : (themeId, dark) == ("moeum", false) ? "#B23A0A" : table.Primary;
         Assert.Equal(expected, table.PrimaryText);
     }
 
@@ -112,8 +121,7 @@ public sealed partial class NativeThemeColorTableTests
             Merge(vars, theme, ":root,[data-bs-theme=light]");
             if (dark)
                 Merge(vars, theme, "[data-bs-theme=dark]");
-            // app.css :root sets --ss-on-primary for every theme; Brite overrides it.
-            Merge(vars, appCss, ":root", only: "--ss-on-primary");
+            Shared(vars, appCss, dark);
             Merge(vars, appCss, $"[data-ss-theme=\"{themeId}\"]", only: "--ss-on-primary",
                 required: false);
             Merge(vars, appCss,
@@ -131,6 +139,7 @@ public sealed partial class NativeThemeColorTableTests
             Merge(vars, bootstrap, ":root,[data-bs-theme=light]");
             if (dark)
                 Merge(vars, bootstrap, "[data-bs-theme=dark]");
+            Shared(vars, appCss, dark);
             Merge(vars, appCss,
                 $"[data-ss-theme=\"{themeId}\"][data-bs-theme=\"{(dark ? "dark" : "light")}\"]");
         }
@@ -138,6 +147,13 @@ public sealed partial class NativeThemeColorTableTests
         var body = Hex(vars["--bs-body-bg"], null);
         return vars.ToDictionary(pair => pair.Key, pair => Hex(pair.Value, body),
             StringComparer.Ordinal);
+    }
+
+    // What app.css sets for every theme: :root, then the mode's own block. Brite overrides --ss-on-primary.
+    private static void Shared(Dictionary<string, string> vars, string appCss, bool dark)
+    {
+        Merge(vars, appCss, ":root");
+        Merge(vars, appCss, $"[data-bs-theme=\"{(dark ? "dark" : "light")}\"]");
     }
 
     private static void Merge(Dictionary<string, string> vars, string css, string selector,

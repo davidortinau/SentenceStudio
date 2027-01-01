@@ -6,6 +6,17 @@ namespace SentenceStudio.Native.Features.Settings;
 internal sealed record NativeThemeAlertColors(string Fill, string Text, string Border);
 
 /// <summary>
+/// <c>--bs-success</c>, <c>--bs-danger</c> and <c>--bs-warning</c>, each with the text on a fill of it
+/// (<c>--ss-on-success</c>, <c>--ss-on-danger</c>, <c>--ss-on-warning</c>).
+/// </summary>
+internal sealed record NativeThemeStatusColors(
+    string Success, string OnSuccess, string Danger, string OnDanger, string Warning, string OnWarning);
+
+/// <summary>The colour of each place a word came from (<c>--ss-source-*</c>); a word not sorted takes the quiet text.</summary>
+internal sealed record NativeSourceColors(
+    string Drama, string Reading, string Class, string Audio, string App, string List, string Unsorted);
+
+/// <summary>
 /// The web app's exact colours for one theme in one mode, as plain hex strings
 /// (no platform UI types), so the iOS and Android heads read the same values.
 /// </summary>
@@ -22,12 +33,16 @@ internal sealed record NativeThemeAlertColors(string Fill, string Text, string B
 /// <param name="ElevatedSurface"><c>--ss-surface-elevated</c> (Bootswatch: <c>--bs-secondary-bg</c>).</param>
 /// <param name="OnPrimary"><c>--ss-on-primary</c> (Bootswatch: the compiled <c>.btn-primary</c> colour).</param>
 /// <param name="PrimaryText"><c>--ss-primary-text</c>: the primary used as text, symbols and tints
-/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary).</param>
+/// (Bootswatch: <c>--bs-primary-text-emphasis</c>; the custom themes: their primary; Moeum: a darker
+/// orange in light mode).</param>
+/// <param name="Status">What is right, wrong or needs care, and the text on a fill of each.</param>
+/// <param name="TileSurface"><c>--ss-surface-tile</c>: a tile on a card (Study's activities).</param>
 internal sealed record NativeThemeColors(
     string Primary, string Accent, string Secondary, string Body,
     string Text, string SecondaryText, string TertiaryText,
     string SecondarySurface, string CardSurface, string Border,
     string ElevatedSurface, string OnPrimary, string PrimaryText,
+    NativeThemeStatusColors Status, string TileSurface,
     NativeThemeAlertColors SuccessAlert, NativeThemeAlertColors DangerAlert,
     NativeThemeAlertColors InfoAlert, NativeThemeAlertColors WarningAlert)
 {
@@ -40,7 +55,7 @@ internal sealed record NativeThemeColors(
 }
 
 /// <summary>
-/// Exact web colours for all ten themes, light and dark. Custom themes come from the
+/// Exact web colours for every theme, light and dark. Custom themes come from the
 /// pinned <c>src/SentenceStudio.UI/wwwroot/css/app.css</c> blocks
 /// <c>[data-ss-theme=...][data-bs-theme=light|dark]</c>; Bootswatch themes from
 /// <c>wwwroot/css/themes/{flatly,sketchy,slate,vapor,brite}.min.css</c> (5.3.8)
@@ -51,8 +66,8 @@ internal sealed record NativeThemeColors(
 internal static class NativeThemeColorTable
 {
     /// <summary>
-    /// <c>--bs-success</c> and <c>--bs-warning</c> (<c>app.css</c> <c>:root</c>, the same in every
-    /// theme and mode): the heads' Success and Warning roles and the encoding badge tints.
+    /// <c>--bs-success</c> and <c>--bs-warning</c> of every theme but Moeum, in both modes, and the
+    /// encoding badge tints.
     /// </summary>
     internal const string SuccessHex = "#12B886";
     internal const string WarningHex = "#FFC233";
@@ -67,7 +82,8 @@ internal static class NativeThemeColorTable
         return new(brand.Primary.Hex, brand.Accent.Hex, Secondary(theme.Id, dark),
             brand.Surface.Hex, css.Text, css.SecondaryText, css.TertiaryText,
             css.SecondarySurface, css.CardSurface, css.Border, css.ElevatedSurface,
-            css.OnPrimary, PrimaryText(theme.Id, dark, brand.Primary.Hex), alerts.Success, alerts.Danger, alerts.Info,
+            css.OnPrimary, PrimaryText(theme.Id, dark, brand.Primary.Hex), Status(theme.Id, dark),
+            Tile(theme.Id, dark, css.ElevatedSurface), alerts.Success, alerts.Danger, alerts.Info,
             WarningAlert(theme.Id, dark));
     }
 
@@ -83,6 +99,22 @@ internal static class NativeThemeColorTable
             + $"{Channel(fg.B, bg.B, opacity):X2}";
     }
 
+    /// <summary>The source colours: one light and one dark set for every theme.</summary>
+    internal static NativeSourceColors Sources(string themeId, bool dark) => dark
+        ? new("#FF7F4D", "#FF9FC6", "#FFD23F", "#46C9AE", "#86AEFF", "#9A7BFF", For(themeId, dark).SecondaryText)
+        : new("#E0531D", "#CF3F79", "#A87000", "#0B8573", "#3A69CF", "#5A2BA8", For(themeId, dark).SecondaryText);
+
+    private static NativeThemeStatusColors Status(string theme, bool dark) => (theme, dark) switch
+    {
+        ("moeum", false) => new("#0B6B43", "#FFFFFF", "#B5173A", "#FFFFFF", "#B07000", "#000000"),
+        ("moeum", true) => new("#6FDDA6", "#2A0F05", "#FF7488", "#2A0F05", "#FFC94D", "#2A0F05"),
+        _ => new(SuccessHex, "#FFFFFF", "#E13B30", "#FFFFFF", WarningHex, "#212529")
+    };
+
+    // --ss-surface-tile: only Moeum's light tiles are another colour than its raised cards.
+    private static string Tile(string theme, bool dark, string elevated) =>
+        theme == "moeum" && !dark ? "#FFF9F3" : elevated;
+
     private sealed record CssRoles(
         string Text, string SecondaryText, string TertiaryText, string SecondarySurface,
         string CardSurface, string Border, string ElevatedSurface, string OnPrimary);
@@ -95,6 +127,7 @@ internal static class NativeThemeColorTable
         "forest" => dark ? "#FBBF24" : "#F59E0B",
         "sunset" => dark ? "#F472B6" : "#DB2777",
         "monochrome" => dark ? "#9CA3AF" : "#6B7280",
+        "moeum" => dark ? "#A06F57" : "#8F5F49",
         "flatly" => "#95A5A6",
         "sketchy" => "#555555",
         "slate" => "#7A8288",
@@ -118,6 +151,7 @@ internal static class NativeThemeColorTable
         ("vapor", true) => "#A98EDA",
         ("brite", false) => "#415B16",
         ("brite", true) => "#C7EF86",
+        ("moeum", false) => "#B23A0A",
         _ => primary
     };
 
@@ -145,6 +179,10 @@ internal static class NativeThemeColorTable
             "#F3F4F6", "#E5E7EB", "#FEFEFE", "#FFFFFF"),
         ("monochrome", true) => new("#F9FAFB", "#D1D5DB", "#9CA3AF", "#1F2937",
             "#374151", "#4B5563", "#2D3748", "#111827"),
+        ("moeum", false) => new("#2A0F05", "#6E4837", "#7C5946", "#FFF4EA",
+            "#FFEADB", "#D9B39D", "#FFDDC6", "#2A0F05"),
+        ("moeum", true) => new("#FFF3E8", "#DDBCAA", "#B8937F", "#2A1107",
+            "#34170B", "#6B4130", "#43200F", "#2A0F05"),
         ("flatly", false) => Bootswatch("#FFFFFF", "#212529", "#ECF0F1", "#F8F9FA", "#DEE2E6", "#FFFFFF"),
         ("flatly", true) => Bootswatch("#212529", "#DEE2E6", "#343A40", "#2B3035", "#7B8A8B", "#FFFFFF"),
         ("sketchy", false) => Bootswatch("#FFFFFF", "#212529", "#F7F7F9", "#F8F9FA", "#DEE2E6", "#FFFFFF"),
@@ -180,6 +218,12 @@ internal static class NativeThemeColorTable
         ("seoul-pop" or "ocean" or "forest" or "sunset" or "monochrome", true) =>
             (new("#051B11", "#75B798", "#0F5132"), new("#2C0B0E", "#EA868F", "#842029"),
                 new("#032830", "#6EDFF6", "#087990")),
+        ("moeum", false) =>
+            (new("#DDF2E4", "#0A5534", "#9FD4B5"), new("#FDE0E3", "#8A0F2C", "#EDA9B4"),
+                new("#E4EEF5", "#1D4866", "#A9C6DA")),
+        ("moeum", true) =>
+            (new("#0D2A1C", "#8FE6B9", "#2C6B4A"), new("#3D0C16", "#FFB0B8", "#8C2F40"),
+                new("#1C2630", "#B5D6EC", "#3B5568")),
         ("flatly", false) =>
             (new("#D1F2EB", "#0A4B3E", "#A3E4D7"), new("#FADBD8", "#5C1E18", "#F5B7B1"),
                 new("#D6EAF8", "#153D58", "#AED6F1")),
@@ -223,6 +267,8 @@ internal static class NativeThemeColorTable
             new("#FFF3CD", "#664D03", "#FFE69C"),
         ("seoul-pop" or "ocean" or "forest" or "sunset" or "monochrome" or "sketchy" or "vapor", true) =>
             new("#332701", "#FFDA6A", "#997404"),
+        ("moeum", false) => new("#FFF0C7", "#6B4700", "#E6C777"),
+        ("moeum", true) => new("#3A2A05", "#FFD978", "#8A6914"),
         ("flatly", false) => new("#FDEBD0", "#613E07", "#FAD7A0"),
         ("flatly", true) => new("#311F04", "#F8C471", "#925E0B"),
         ("slate", false) => new("#FEEACD", "#633B02", "#FCD49B"),

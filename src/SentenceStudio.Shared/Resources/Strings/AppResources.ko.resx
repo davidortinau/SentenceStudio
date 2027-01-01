@@ -5889,6 +5889,10 @@
     <value>모노크롬</value>
     <comment>Theme name. Greys only, no hue.</comment>
   </data>
+  <data name="Theme_Moeum" xml:space="preserve">
+    <value>모음</value>
+    <comment>Theme name. Korean for "gathering"; a proper noun.</comment>
+  </data>
   <data name="Theme_Flatly" xml:space="preserve">
     <value>Flatly</value>
     <comment>Theme name. A Bootswatch theme — proper noun, not translated.</comment>

@@ -11,7 +11,7 @@ namespace SentenceStudio.Contracts.Theme;
 /// </para>
 /// <list type="bullet">
 /// <item>
-/// <see cref="PaletteFollowsMode"/> — the five custom themes (seoul-pop, ocean, forest, sunset,
+/// <see cref="PaletteFollowsMode"/> — the custom themes (seoul-pop, ocean, forest, sunset,
 /// monochrome). They are CSS-variable overlays on stock Bootstrap, declared as
 /// <c>[data-ss-theme="x"][data-bs-theme="light|dark"]</c> pairs in <c>app.css</c>, so the primary
 /// and accent hexes genuinely differ between the two modes.

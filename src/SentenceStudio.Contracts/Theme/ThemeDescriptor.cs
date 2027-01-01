@@ -6,7 +6,7 @@ namespace SentenceStudio.Contracts.Theme;
 /// <remarks>
 /// <para>
 /// Everything a caller needs in order to name, describe, preview or apply a theme lives on this
-/// record. Before it existed the same ten themes were described in four places — a <c>string[]</c>
+/// record. Before it existed the same themes were described in four places — a <c>string[]</c>
 /// of ids, a <c>switch</c> of English display names, a <c>switch</c> of preview hexes, and a
 /// <c>BOOTSWATCH_THEMES</c> array in JavaScript — and the display-name and colour switches both
 /// ended in a silent <c>_ =&gt;</c> fallback, so a typo'd id rendered as itself in blue-and-orange
@@ -30,13 +30,18 @@ namespace SentenceStudio.Contracts.Theme;
 /// For Bootswatch themes, the stylesheet the browser must load instead of stock Bootstrap. Null for
 /// the CSS-variable themes, which overlay stock Bootstrap rather than replacing it.
 /// </param>
+/// <param name="WebFonts">
+/// The stylesheet of web fonts the theme takes from Google, or null. A theme's own faces are in
+/// <c>app.css</c> and need no request to another site.
+/// </param>
 public sealed record ThemeDescriptor(
     string Id,
     string LocalizationKey,
     ThemePalette Light,
     ThemePalette Dark,
     ThemeModeBehavior ModeBehavior,
-    string? StylesheetSwap)
+    string? StylesheetSwap,
+    string? WebFonts = null)
 {
     /// <summary>The palette for <paramref name="mode"/>.</summary>
     public ThemePalette PaletteFor(ThemeMode mode) => mode switch

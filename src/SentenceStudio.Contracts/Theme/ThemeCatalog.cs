@@ -16,7 +16,7 @@ namespace SentenceStudio.Contracts.Theme;
 /// clicked, in a list this catalogue produced) throws, because an unknown id there is a bug.
 /// </para>
 /// <para>
-/// Ordering is the order the settings picker renders: the five custom CSS-variable themes first,
+/// Ordering is the order the settings picker renders: the custom CSS-variable themes first,
 /// then the five Bootswatch stylesheet swaps.
 /// </para>
 /// </remarks>
@@ -66,6 +66,14 @@ public static class ThemeCatalog
             Dark: new ThemePalette(primary: "#D1D5DB", accent: "#F3F4F6", surface: "#0A0A0A"),
             ModeBehavior: ThemeModeBehavior.PaletteFollowsMode,
             StylesheetSwap: null),
+        new(
+            Id: "moeum",
+            LocalizationKey: "Theme_Moeum",
+            Light: new ThemePalette(primary: "#FF7F4D", accent: "#B82F66", surface: "#FFF9F3"),
+            Dark: new ThemePalette(primary: "#FF7F4D", accent: "#FF9FC6", surface: "#1F0B04"),
+            ModeBehavior: ThemeModeBehavior.PaletteFollowsMode,
+            StylesheetSwap: null,
+            WebFonts: "https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap"),
 
         // ---- Bootswatch themes: swap the whole stylesheet, brand palette fixed across modes ----
         new(
