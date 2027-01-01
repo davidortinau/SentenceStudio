@@ -199,6 +199,8 @@ internal sealed partial class AppController
     internal void RunPairsFromList(
         Func<NativeMinimalPairsPresenter, CancellationToken, Task<NativeMinimalPairsState>> action)
     {
+        if (IsLibraryPairsOpen && !LeaveNewWord())
+            return;
         if (_pairsState.Page == NativeMinimalPairsPage.List)
         {
             RunPairs(action);

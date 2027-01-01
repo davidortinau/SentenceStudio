@@ -275,7 +275,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.Padding(horizontal: 10, vertical: 4),
             Color = strong ? palette.OnPrimary : palette.Text,
-            FontSize = new Sp(AndroidVisualTheme.CaptionSize),
+            FontSize = palette.Sp(AndroidVisualTheme.CaptionSize),
         });
         return surface;
     }

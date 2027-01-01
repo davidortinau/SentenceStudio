@@ -98,6 +98,24 @@ public sealed class KnownWordsNativeTests
     }
 
     [Fact]
+    public async Task Dashboard_VocabularyCounts_StayWhenOneReadFails()
+    {
+        using var fixture = new NativeSliceFixture();
+        await fixture.SeedAsync(UserA);
+        fixture.Activate(UserA);
+        var dashboard = fixture.Dashboard;
+        var before = (await dashboard.LoadAsync()).VocabSummary!;
+        var store = fixture.Provider.GetRequiredService<INativeResourceStore>();
+        await store.ApplyLearnerActionAsync(UserA, [fixture.WordId(UserA, 0)], VocabularyLearnerAction.MarkKnown, default);
+        using (var scope = fixture.Scope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+                .ExecuteSqlRawAsync("UPDATE \"VocabularyProgress\" SET \"NextReviewDate\" = 'not a date'");
+
+        Assert.Equal(before, (await dashboard.RefreshVocabularyAsync()).VocabSummary);
+        Assert.Equal(before, dashboard.State.VocabSummary);
+    }
+
+    [Fact]
     public async Task PracticeLed_OffersNoMarkKnown_AndTheStoreRefusesIt()
     {
         using var fixture = new NativeSliceFixture();

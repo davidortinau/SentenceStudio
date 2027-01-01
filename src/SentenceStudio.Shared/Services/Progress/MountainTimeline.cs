@@ -77,6 +77,10 @@ public sealed class MountainTimeline
         ? Moments.FirstOrDefault(moment => moment.Week > week)?.Week ?? Last
         : Moments.LastOrDefault(moment => moment.Week < week)?.Week ?? 0;
 
+    /// <summary>The first day the mountain over time is offered when something changes from then on; null without any date.</summary>
+    public static DateOnly? OfferedFrom(MountainHistory history, TimeZoneInfo zone) => history.Words.Min(past => past.MetAt) is { } first
+        ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
+
     /// <summary>
     /// The learner's history; null when it is not offered: its first and last change are less than seven
     /// days apart.
@@ -341,6 +345,9 @@ public sealed class MountainPlayback(MountainTimeline timeline)
     private const double LongestWeek = 3;
 
     private readonly double _week = timeline.Last == 0 ? 0 : Math.Min(LongestWeek, Movement / timeline.Last);
+
+    /// <summary>How long a week stays when nothing happens in it.</summary>
+    public TimeSpan PerWeek(double speed = 1) => TimeSpan.FromSeconds(_week / speed);
 
     public TimeSpan Duration(double speed = 1) => TimeSpan.FromSeconds((timeline.Last * _week + timeline.Moments.Count * Pause) / speed);
 

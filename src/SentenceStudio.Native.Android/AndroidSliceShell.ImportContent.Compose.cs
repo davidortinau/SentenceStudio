@@ -213,7 +213,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag("native.import.content.selected.count"),
             Color = palette.SecondaryText,
-            FontSize = new Sp(13),
+            FontSize = palette.Sp(13),
         }));
         items.Add(new("target", () => ImportTargetCard(state, palette)));
         items.Add(new("dedup", () => ImportDedupCard(state, palette)));
@@ -231,7 +231,7 @@ internal sealed partial class AndroidSliceShell
                     new Text(ImportFormat(Localize("Import_AutoDetected"), type, confidence))
                     {
                         Color = palette.Text,
-                        FontSize = new Sp(15),
+                        FontSize = palette.Sp(15),
                     },
                     ImportOutlineAction(Localize("Import_AutoDetectChange"), "native.import.content.autodetect.change",
                         () => ImportEdit(coordinator => coordinator.OpenTypeChooser()), true));
@@ -242,13 +242,13 @@ internal sealed partial class AndroidSliceShell
                     new Text(Localize("Import_AutoDetectNotSure"))
                     {
                         Color = palette.Text,
-                        FontSize = new Sp(15),
+                        FontSize = palette.Sp(15),
                         FontWeight = FontWeight.SemiBold,
                     },
                     new Text(ImportFormat(Localize("Import_AutoDetectLooksLike"), type, confidence))
                     {
                         Color = palette.Text,
-                        FontSize = new Sp(15),
+                        FontSize = palette.Sp(15),
                     },
                 };
                 if (!state.AutoDetectConfirmed)
@@ -267,7 +267,7 @@ internal sealed partial class AndroidSliceShell
                     {
                         Modifier = Modifier.TestTag("native.import.content.autodetect.confirmed"),
                         Color = palette.Success,
-                        FontSize = new Sp(13),
+                        FontSize = palette.Sp(13),
                     });
                 return ImportAlert(palette, warning: true, "native.import.content.autodetect",
                     children.ToArray());
@@ -338,7 +338,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.TestTag("native.import.content.format.detected"),
                 Color = palette.SecondaryText,
-                FontSize = new Sp(13),
+                FontSize = palette.Sp(13),
             },
         };
         if (!state.Warnings.IsDefaultOrEmpty)
@@ -350,7 +350,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Modifier = Modifier.TestTag($"native.import.content.warning.{index}"),
                     Color = palette.Text,
-                    FontSize = new Sp(13),
+                    FontSize = palette.Sp(13),
                 }).ToArray()));
         }
         children.Add(SettingSwitch(Localize("Vocabulary_SelectAll"), "native.import.content.select-all",
@@ -479,7 +479,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Modifier = Modifier.TestTag("native.import.content.title.error"),
                     Color = palette.Danger,
-                    FontSize = new Sp(13),
+                    FontSize = palette.Sp(13),
                 });
             var descriptionLabel = Localize("Import_ResourceDescriptionLabel");
             children.Add(new OutlinedTextField(state.NewResourceDescription,
@@ -629,8 +629,8 @@ internal sealed partial class AndroidSliceShell
         surface.Add(new Column(Arrangement.SpacedBy(2), Alignment.Horizontal.CenterHorizontally)
         {
             Modifier.FillMaxWidth().Padding(AndroidVisualTheme.CardPadding),
-            new Text(count) { Color = color, FontSize = new Sp(28), FontWeight = FontWeight.Bold },
-            new Text(label) { Color = palette.SecondaryText, FontSize = new Sp(13) },
+            new Text(count) { Color = color, FontSize = palette.Sp(28), FontWeight = FontWeight.Bold },
+            new Text(label) { Color = palette.SecondaryText, FontSize = palette.Sp(13) },
         });
         return surface;
     }
@@ -680,7 +680,7 @@ internal sealed partial class AndroidSliceShell
         }.Where(part => !string.IsNullOrWhiteSpace(part)));
         var lemma = new Row(Arrangement.SpacedBy(4), Alignment.Vertical.CenterVertically)
         {
-            new Text(item.Lemma) { Color = palette.Text, FontSize = new Sp(16), FontWeight = FontWeight.SemiBold },
+            new Text(item.Lemma) { Color = palette.Text, FontSize = palette.Sp(16), FontWeight = FontWeight.SemiBold },
         };
         if (clickable)
             lemma.Add(new Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, null)
@@ -700,7 +700,7 @@ internal sealed partial class AndroidSliceShell
             },
         };
         if (reason.Length > 0)
-            column.Add(new Text(reason) { Color = palette.Danger, FontSize = new Sp(13) });
+            column.Add(new Text(reason) { Color = palette.Danger, FontSize = palette.Sp(13) });
         var modifier = Modifier.FillMaxWidth().TestTag(id);
         modifier = clickable && item.VocabularyWordId is { } wordId
             ? modifier.Clickable(() => OpenImportedWord(wordId))
@@ -728,7 +728,7 @@ internal sealed partial class AndroidSliceShell
     private static Text ImportCaption(string value, AndroidVisualPalette palette) => new(value)
     {
         Color = palette.SecondaryText,
-        FontSize = new Sp(13),
+        FontSize = palette.Sp(13),
     };
 
     /// <summary>An info or warning alert in the theme's colors (warning: a warning-colored border).</summary>
@@ -763,7 +763,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.Padding(horizontal: 8, vertical: 4),
             Color = text,
-            FontSize = new Sp(12),
+            FontSize = new Sp(AndroidVisualTheme.ReadableText),
             FontWeight = FontWeight.SemiBold,
         });
         return surface;
@@ -805,7 +805,7 @@ internal sealed partial class AndroidSliceShell
             lines.Add(new Text(help)
             {
                 Color = warningHelp ? palette.WarningText : palette.SecondaryText,
-                FontSize = new Sp(13),
+                FontSize = palette.Sp(13),
             });
         return new Row(Arrangement.SpacedBy(12), Alignment.Vertical.CenterVertically)
         {

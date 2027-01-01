@@ -346,6 +346,32 @@ public sealed partial class DeviceResourceStore(
             return NativeResourceMutationResult.Success;
         }, cancellationToken);
 
+    public Task<NativeResourceImportResult> AttachVocabularyAsync(
+        string owner, string resourceId, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken) =>
+        WriteAsync(owner, new NativeResourceImportResult(0, 0, NativeResourceMutationResult.NotFoundOrForbidden), async (connection, transaction) =>
+        {
+            var (language, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
+                cancellationToken).ConfigureAwait(false);
+            if (refusal != NativeResourceMutationResult.Success)
+                return new NativeResourceImportResult(0, wordIds.Count, refusal);
+            var link = new List<string>();
+            foreach (var wordId in wordIds.Distinct(StringComparer.Ordinal))
+                if (await connection.ExistsAsync(transaction,
+                        """
+                        SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = @w AND w."UserProfileId" = @owner AND w."Language" = @language
+                          AND NOT EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" m WHERE m."ResourceId" = @r AND m."VocabularyWordId" = w."Id")
+                        """, cancellationToken, ("@w", wordId), ("@owner", owner), ("@language", language), ("@r", resourceId))
+                        .ConfigureAwait(false))
+                {
+                    await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, wordId, cancellationToken).ConfigureAwait(false);
+                    link.Add(wordId);
+                }
+            if (link.Count > 0)
+                await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, link, true,
+                    DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+            return new NativeResourceImportResult(link.Count, wordIds.Count - link.Count, NativeResourceMutationResult.Success);
+        }, cancellationToken);
+
     public Task<NativeResourceMutationResult> CreateVocabularyAsync(
         string owner, string resourceId, NativeResourceVocabularyRow word, string language,
         CancellationToken cancellationToken) =>

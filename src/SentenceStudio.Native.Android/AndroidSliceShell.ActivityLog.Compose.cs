@@ -258,7 +258,7 @@ internal sealed partial class AndroidSliceShell
                 {
                     Modifier = Modifier.Alpha(0.4f),
                     Color = palette.SecondaryText,
-                    FontSize = new Sp(AndroidVisualTheme.CaptionSize),
+                    FontSize = palette.Sp(AndroidVisualTheme.CaptionSize),
                 });
             cell.Add(rest);
             return cell;
@@ -396,7 +396,7 @@ internal sealed partial class AndroidSliceShell
             labels.Add(new Text(caption)
             {
                 Color = palette.SecondaryText,
-                FontSize = new Sp(AndroidVisualTheme.CaptionSize + 1),
+                FontSize = palette.Sp(AndroidVisualTheme.CaptionSize + 1),
                 MaxLines = 1,
                 Overflow = TextOverflow.Ellipsis,
             });

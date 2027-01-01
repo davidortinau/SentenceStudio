@@ -52,16 +52,17 @@ public sealed class AndroidAdaptiveLayoutContractTests
     public void TheLibrarySplit_DrawsThePageBesideItsItem_AndKeepsTheTabBar()
     {
         var build = Source("AndroidSliceShell.Compose.cs");
-        Assert.Contains("_ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),", build);
+        Assert.Contains("_ when IsLibrarySplitShown => RenderLibrarySplit(composer, page),", build);
         var split = Source("AndroidSliceShell.LibrarySplit.Compose.cs");
         Assert.Contains("NativeAdaptiveLayout.LibrarySplit(WindowPosture)", split);
-        Assert.Contains("MorePage is MoreScreen.None or MoreScreen.Vocabulary or MoreScreen.Skills", split);
+        Assert.Contains("MorePage is MoreScreen.None or MoreScreen.Mountain or MoreScreen.Vocabulary or MoreScreen.Skills", split);
         foreach (var part in new[]
         {
             "list = VocabularyList(palette);", "detail = VocabularyDetail(palette);",
             "list = SkillsListPage(_skills, palette);", "detail = SkillsDetail(palette);",
             "list = ResourcesList(palette, formBeside: true);", "detail = ResourcesDetail(palette);",
-            "\"native.library.content.placeholder\", \"Library_ChooseSection\"",
+            // While nothing is open the learner's mountain is beside the list, and Add Word over either.
+            "adding ?? MountainPane(palette)", "adding ?? detail ?? LibraryPlaceholder(",
             "\"native.library.detail.placeholder\", \"Library_ChooseItem\"",
             "\"native.library.split\"", "\"native.library.split.list\"", "\"native.library.split.detail\"",
         })
@@ -81,7 +82,7 @@ public sealed class AndroidAdaptiveLayoutContractTests
         Assert.Contains("appBar.NavigationIcon = back;", resources);
         // Recent lookups is an icon, so the Vocabulary title fits a 380 dp column and a phone.
         var lookups = Source("AndroidSliceShell.Lookups.Compose.cs");
-        Assert.Contains("new IconButton(OpenRecentLookups, enabled: enabled)", lookups);
+        Assert.Contains("new IconButton(() => UnderNewWord(OpenRecentLookups), enabled: enabled)", lookups);
         Assert.DoesNotContain("new TextButton(OpenRecentLookups", lookups);
     }
 

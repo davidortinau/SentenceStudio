@@ -1,3 +1,4 @@
+using SentenceStudio.Services.Progress;
 namespace SentenceStudio.Native;
 
 /// <summary>A step of an activity: one column, two side by side, or one half on each side of a hinge.</summary>
@@ -96,42 +97,19 @@ public static class NativeAdaptiveLayout
     /// </summary>
     public static bool RowsStack(double width, double textScale) => EffectiveWidth(width, textScale) < 240;
 
-    // ---- Today's mountain on Study ------------------------------------------------------------
+    // ---- Today's mountain on Study: the shared rule (StudyMountainRoom) ------------------------
 
-    /// <summary>Less height than this under the cards, and today's mountain is not drawn.</summary>
-    public const double StudyMountainMinHeight = 60;
+    public const double StudyMountainMinHeight = StudyMountainRoom.MinHeight;
+    public const double StudyMountainMaxTextScale = StudyMountainRoom.MaxTextScale;
+    public const double StudyMountainGap = StudyMountainRoom.Gap;
 
-    /// <summary>Above this text size a phone's header needs its whole row.</summary>
-    public const double StudyMountainMaxTextScale = 1.3;
+    /// <inheritdoc cref="StudyMountainRoom.UnderCards"/>
+    public static (double Width, double Height)? StudyMountainUnderCards(double columnWidth, double columnHeight, double usedHeight) =>
+        StudyMountainRoom.UnderCards(columnWidth, columnHeight, usedHeight);
 
-    /// <summary>The room a mountain keeps from the card over it and from the header's text beside it.</summary>
-    public const double StudyMountainGap = 16;
-
-    /// <summary>
-    /// The room for today's mountain under the cards of the focus column, or null. It takes what the cards
-    /// leave of the page and no more, and is never higher than a mountain so wide can be: it stands at the
-    /// bottom of the column, so no card moves for it.
-    /// </summary>
-    /// <param name="columnWidth">The focus column: <see cref="StudyFocusColumnWidth"/>, or its side of a hinge.</param>
-    /// <param name="columnHeight">The page's height without scrolling, or the half's.</param>
-    /// <param name="usedHeight">What the header and the cards take of it.</param>
-    public static (double Width, double Height)? StudyMountainUnderCards(double columnWidth, double columnHeight, double usedHeight)
-    {
-        var height = Math.Min(columnHeight - usedHeight - StudyMountainGap, columnWidth * 0.866);
-        return double.IsFinite(height) && height >= StudyMountainMinHeight && columnWidth >= StudyMountainMinHeight ? (columnWidth, height) : null;
-    }
-
-    /// <summary>
-    /// The room beside the header's text where the cards are stacked (a phone), or null: at most as high as
-    /// the text, so the header does not grow for it.
-    /// </summary>
-    /// <param name="textWidth">The widest line of the header's text beside it.</param>
-    public static (double Width, double Height)? StudyMountainBesideHeader(double rowWidth, double textWidth, double textHeight, double textScale)
-    {
-        var width = Math.Min(rowWidth - textWidth - StudyMountainGap, textHeight / 0.866 * 1.5);
-        return TextScale(textScale) <= StudyMountainMaxTextScale && double.IsFinite(width) && width >= StudyMountainMinHeight
-            && textHeight >= StudyMountainMinHeight ? (width, textHeight) : null;
-    }
+    /// <inheritdoc cref="StudyMountainRoom.BesideHeader"/>
+    public static (double Width, double Height)? StudyMountainBesideHeader(double rowWidth, double textWidth, double textHeight, double textScale) =>
+        StudyMountainRoom.BesideHeader(rowWidth, textWidth, textHeight, textScale);
 
     // ---- Library split view (iOS SplitLayout) ------------------------------------------------
 
