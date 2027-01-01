@@ -22,7 +22,7 @@ internal sealed class AndroidMountainPicture
     /// <summary>The largest distance between two dots, for a mountain of a few words.</summary>
     internal const double LargestSpacing = 44;
 
-    private readonly List<(MountainLayer Layer, NativePath Path)> _layers = [];
+    private List<(MountainLayer Layer, NativePath Path)> _layers = [];
     private (Mountain Mountain, double Width, double Height, AndroidVisualPalette Palette, float Density)? _of;
     private MountainLight? _light;
     private ImageBitmap? _image;
@@ -41,13 +41,7 @@ internal sealed class AndroidMountainPicture
         if (_of is not { } last || last.Mountain != mountain || last.Width != width || last.Height != height)
             Layout = layout ?? MountainLayout.For(mountain.Met, width, height, LargestSpacing);
         var drawing = MountainDrawing.For(mountain, Layout, palette.Theme.IsDarkSurface, light);
-        var kept = _of == of
-            ? _layers.ToDictionary(item => (item.Layer.Source ?? string.Empty, item.Layer.IsKnown, item.Layer.Count, item.Layer.Line), item => item.Path)
-            : [];
-        _layers.Clear();
-        foreach (var layer in drawing.Layers)
-            _layers.Add((layer, kept.TryGetValue((layer.Source ?? string.Empty, layer.IsKnown, layer.Count, layer.Line), out var path)
-                ? path : PathOf(layer, density)));
+        _layers = AndroidMountainPaths.Keep(_of == of ? _layers : [], drawing.Layers, layer => PathOf(layer, density));
         (_marks, _raised) = (drawing.Marks, drawing.Raised);
         (_of, _light) = (of, light);
         _image = ImageOf((int)Math.Ceiling(width * density), (int)Math.Ceiling(height * density), palette, density);

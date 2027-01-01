@@ -196,7 +196,7 @@ internal sealed partial class AndroidSliceShell
                             return true;
                         }, steps: Math.Max(0, timeline.Last - 1));
                     })
-                    .DetectTapGestures(onTap: at => Go(graph.WeekAt(at.X / WindowDensity)))
+                    .DetectTapGestures(onTap: at => Go(graph.WeekAt(at.X / WindowDensity)), key: AndroidEffectKey.Of(timeline, width))
                     .PointerInput(scrolls ? across : freely, key: AndroidEffectKey.Of(scrolls, timeline, width)),
                 new Row(Arrangement.SpacedBy(16)) { Modifier.Padding(start: 11), Name(text.Legend.Met, true), Name(text.Legend.Known, false) },
                 new Box

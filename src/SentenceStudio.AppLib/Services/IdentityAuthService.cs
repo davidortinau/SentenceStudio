@@ -768,7 +768,8 @@ public sealed partial class IdentityAuthService : IAuthService
 
         _cachedToken = response.Token;
         _cachedExpires = new DateTimeOffset(response.ExpiresAt, TimeSpan.Zero);
-        _cachedUserName = response.UserName ?? ExtractUserNameFromJwt(response.Token);
+        // The address, as after a restart: the response's name is the display name.
+        _cachedUserName = ExtractUserNameFromJwt(response.Token) ?? response.UserName;
 
         // A successful triple write puts storage back into a known state for a known account, so
         // any earlier cleanup failure no longer has to block restore.
@@ -831,7 +832,7 @@ public sealed partial class IdentityAuthService : IAuthService
     {
         return new AuthResult(
             response.Token,
-            response.UserName ?? ExtractUserNameFromJwt(response.Token),
+            _cachedUserName,
             new DateTimeOffset(response.ExpiresAt, TimeSpan.Zero));
     }
 

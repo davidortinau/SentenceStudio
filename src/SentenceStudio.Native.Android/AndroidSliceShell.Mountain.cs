@@ -124,7 +124,8 @@ internal sealed partial class AndroidSliceShell
         if (_studyMountain is not { HasWords: true } today || Busy.Value || _preview)
             return;
         var (words, practiced) = (today.WordIds.ToList(), today.PracticedIds.ToList());
-        if (!SelectTabNow(ShellTab.Library))
+        // A new word that is being filled in is over the mountain, and there asks first.
+        if (!SelectTabNow(ShellTab.Library) || !LeaveNewWord())
             return;
         // Past what was left open in the Library; a form that is being filled in asks first.
         for (var left = 0; left < 2 && !IsLibraryListShown; left++)
