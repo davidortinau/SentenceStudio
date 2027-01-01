@@ -661,6 +661,8 @@ public sealed class EfContentImportCommitter(
                         ? stored.ExecuteUpdateAsync(set => set.SetProperty(r => r.UpdatedAt, targetResource.UpdatedAt)
                             .SetProperty(r => r.Transcript, targetResource.Transcript).SetProperty(r => r.MediaType, targetResource.MediaType), token)
                         : stored.ExecuteUpdateAsync(set => set.SetProperty(r => r.UpdatedAt, targetResource.UpdatedAt), token));
+                    if (commit.HarvestTranscript && !string.IsNullOrEmpty(userId))
+                        await WordPlaceLinkInterceptor.TextWrittenAsync(db, userId, targetResource.Id);
                 }
 
                 // Step 6: Single SaveChanges for the entire transaction

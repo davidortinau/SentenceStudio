@@ -38,10 +38,16 @@ public sealed class DeviceSyncRepairs(
         /// <summary>Words created or edited: their classification and phrase parts.</summary>
         public HashSet<string> Words { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Resources whose text or language was written: the words in them.</summary>
+        public HashSet<string> Texts { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Words created, or given another spelling or language: the texts they are in.</summary>
+        public HashSet<string> Spellings { get; } = new(StringComparer.Ordinal);
+
         /// <summary>Whether the learner's smart lists may now pick other words.</summary>
         public bool Lists { get; set; }
 
-        public bool Any => Words.Count > 0 || Lists;
+        public bool Any => Words.Count > 0 || Lists || Texts.Count > 0 || Spellings.Count > 0;
 
         /// <summary>Records an applied change.</summary>
         public void Add(SyncPushedChange change)
@@ -54,9 +60,12 @@ public sealed class DeviceSyncRepairs(
                 {
                     case SyncChangeKinds.VocabularyCreate when Read<SyncVocabularyCreate>(change) is { Id.Length: > 0 } word:
                         Words.Add(word.Id);
+                        Spellings.Add(word.Id);
                         break;
                     case SyncChangeKinds.VocabularyUpdate when Read<SyncFieldsUpdate>(change) is { Id.Length: > 0 } update:
                         Words.Add(update.Id);
+                        if (Names(update.Fields, "TargetLanguageTerm", "Lemma", "Language"))
+                            Spellings.Add(update.Id);
                         break;
                     case SyncChangeKinds.VocabularyMerge when Read<SyncVocabularyMerge>(change) is { KeeperId.Length: > 0 } merge:
                         Words.Add(merge.KeeperId);
@@ -69,9 +78,18 @@ public sealed class DeviceSyncRepairs(
                     case SyncChangeKinds.ResourceCreate when Read<SyncResourceCreate>(change) is { } resource:
                         foreach (var created in resource.Words ?? [])
                         {
-                            if (!string.IsNullOrEmpty(created.Id))
-                                Words.Add(created.Id);
+                            if (string.IsNullOrEmpty(created.Id))
+                                continue;
+                            Words.Add(created.Id);
+                            Spellings.Add(created.Id);
                         }
+                        if (!string.IsNullOrEmpty(resource.Id) && Names(resource.Fields, "Transcript"))
+                            Texts.Add(resource.Id);
+                        break;
+                    case SyncChangeKinds.RowUpsert
+                        when Read<SyncRowUpsert>(change) is { Table: "LearningResource", Id.Length: > 0 } edited
+                            && Names(edited.Fields, "Transcript", "Language"):
+                        Texts.Add(edited.Id);
                         break;
                 }
             }
@@ -79,6 +97,16 @@ public sealed class DeviceSyncRepairs(
             {
                 // Applied changes were read once already; nothing to repair from one that is not.
             }
+        }
+
+        private static bool Names(JsonElement fields, params ReadOnlySpan<string> columns)
+        {
+            if (fields.ValueKind != JsonValueKind.Object)
+                return false;
+            foreach (var column in columns)
+                if (fields.TryGetProperty(column, out _))
+                    return true;
+            return false;
         }
 
         private static T? Read<T>(SyncPushedChange change) where T : class =>
@@ -103,6 +131,15 @@ public sealed class DeviceSyncRepairs(
                 var phrases = await PhrasesWithoutPartsAsync(db, owner, touched.Words, cancellationToken);
                 if (phrases.Count > 0)
                     await backfill.AddOwnerPhrasePartsAsync(db, owner, phrases, cancellationToken);
+            });
+        }
+
+        if (touched.Texts.Count > 0 || touched.Spellings.Count > 0)
+        {
+            await Step("word places", async () =>
+            {
+                await WordPlaceLinks.LinkTextsAsync(db, owner, touched.Texts, cancellationToken);
+                await WordPlaceLinks.LinkWordsAsync(db, owner, touched.Spellings, cancellationToken);
             });
         }
 

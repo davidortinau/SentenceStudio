@@ -254,9 +254,11 @@ public sealed class CoachVocabularyEntryHandler : CoachWriteHandlerBase<CoachVoc
         // It is deleted with its link, not unlinked first: a word left without a resource would go
         // into My Words. The delete runs to the end even if the request is cancelled meanwhile.
         VocabularyWordDeleteResult? kept = null;
+        // A text the word was only found in does not keep it.
         if (prior.CreatedWord
-            && await _resources.CountWordsOnlyInResourceAsync(resource.Id, prior.WordId, userProfileId)
-                .ConfigureAwait(false) > 0)
+            && await _ownership.IsWordLinkedAsync(resource.Id, prior.WordId, cancellationToken).ConfigureAwait(false)
+            && !await _ownership.IsWordPutElsewhereAsync(userProfileId, resource.Id, prior.WordId, cancellationToken)
+                .ConfigureAwait(false))
         {
             var result = await _resources.DeleteVocabularyWordAsync(prior.WordId, userProfileId, CancellationToken.None)
                 .ConfigureAwait(false);

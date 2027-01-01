@@ -136,6 +136,21 @@ public sealed class CoachWriteOwnership
             .AnyAsync(m => m.ResourceId == resourceId && m.VocabularyWordId == wordId, cancellationToken);
 
     /// <summary>
+    /// Whether the learner put the word into another of their resources. A link the server made because the
+    /// word is in a text (<see cref="WordPlaceLinks"/>) has no link time, and is not that.
+    /// </summary>
+    public async Task<bool> IsWordPutElsewhereAsync(
+        string userProfileId, string resourceId, string wordId, CancellationToken cancellationToken)
+    {
+        var others = await _db.ResourceVocabularyMappings.AsNoTracking()
+            .Where(m => m.VocabularyWordId == wordId && m.ResourceId != resourceId && _db.LearningResources.Any(
+                r => r.Id == m.ResourceId && r.UserProfileId == userProfileId && !r.IsSmartResource))
+            .Select(m => m.ResourceId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return others.Count > 0 && (!HiddenRows.Supported(_db)
+            || await WordPlaceLinks.AnyMadeByLearnerAsync(_db, wordId, others, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>
     /// Finds a word the learner already has (recorded to them) with the same target term, so a
     /// repeated "add this word" lands on the existing entry instead of creating a near-duplicate.
     /// Another learner's or no one's word is never reused; a new word is created instead.

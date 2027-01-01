@@ -278,6 +278,7 @@ builder.Services.AddHsts(options =>
 // Database - Aspire-managed PostgreSQL
 builder.AddNpgsqlDbContext<ApplicationDbContext>("sentencestudio", configureDbContextOptions: options =>
 {
+    WordPlaceLinkInterceptor.AddTo(options);
     options.ConfigureWarnings(w =>
         // code-rules: allow pending-model-changes (the legacy timestamp switch makes every DateTime column differ from the snapshot; ApplicationModelDriftTests checks every other change; issue 712)
         w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
@@ -600,6 +601,14 @@ if (!skipDatabaseInitialization)
             await db.SaveChangesAsync(startupToken);
         assertSession();
         app.Logger.LogInformation("Current levels taken from profiles: {Count}", firstLevels);
+
+        // Off unless a setting turns it on (docs/word-places.md). A failure leaves texts for the next start.
+        var wordPlaces = app.Configuration.GetSection(WordPlaceOptions.Section).Get<WordPlaceOptions>() ?? new WordPlaceOptions();
+        await OptionalStartupMigration.RunAsync(
+            ct => WordPlaceBackfill.RunAsync(db, wordPlaces, app.Logger, assertSession, ct),
+            startupLock.VerifyHeldAsync,
+            ex => app.Logger.LogError(ex, "The pass that links words to texts stopped; the next start goes on."),
+            startupToken);
 
         // Seed Korean number content (NumberDrill activity — idempotent upsert by natural key)
         var numberSeeder = new SentenceStudio.Services.Numbers.NumberContentSeeder(

@@ -247,6 +247,15 @@ signed-in learner; a row of another learner's, named anywhere in a change, refus
     word given another resource stays in both; one given another language leaves the old language's list.
   - Deleting a word, and undoing an add, never make the list. Words that had no resource before the rule
     are left as they are until something of the above happens to them.
+- **Words in texts.** The server links a learner's own words to the learner's texts that hold them
+  (`docs/word-places.md`): when a text comes in or changes, and when a word is added or gets another spelling,
+  lemma or language. No device does this; it receives the links with its pull, and a text made offline has
+  them after its first sync.
+  - *Links are only added*, under `SyncIds.ResourceLink`, and no link time is recorded for them: a `Linked` time
+    is the learner's own. So a pair that has one and no link was taken apart by the learner, and is not linked
+    again; a device's `resource.unlink` of any age still applies to a link the server made.
+  - *My Words* keeps a word that was found in a text, as it keeps one the learner gives another resource.
+  - *A word form takes out only what it showed.* A link that arrives while the form is open stays when it is saved.
 - **Where a resource is from.** `LearningResource.SourceKind` is what the learner chose: `drama`, `reading`,
   `class`, `audio`, `app` or `list`, or null when the resource's type says it. Where a *word* came from is
   worked out from its resources and never stored or sent: `src/SentenceStudio.Shared/Services/WordSources.cs`,
@@ -425,6 +434,7 @@ nothing. The server runs each of them, and devices receive what they change thro
 |---|---|---|
 | Word classification (`VocabularyClassificationBackfillService`) | API startup (fenced session); after a push that applied a change to words | all learners at startup; the pusher after a push |
 | Phrase parts (same service) | API startup; after a push, for the phrases it created, changed or answered that have no parts | as above |
+| Words in texts (`WordPlaceLinks`) | after a push that wrote a resource's text or language, or a word's spelling, lemma or language; after the same saves by the web, the API and the workers (`WordPlaceLinkInterceptor`) | the pusher, or the owner of what was saved |
 | Smart lists' words (`SmartResourceService.RefreshAllSmartResourcesAsync`) | after a push that applied an answer, a word change, a resource made with words, or a profile edit | the pusher |
 
 After a push the repairs run in `DeviceSyncRepairs` (`src/SentenceStudio.Api/Sync/V2/DeviceSyncRepairs.cs`)

@@ -66,8 +66,23 @@ internal static class LibrarySteps
             .Select(word => word.Id).ToList();
         if (known.Count < 3 && random.Next(10) is not (3 or 4))
             return "library action skipped (too few words of its own on the device)";
-        switch (known.Count < 3 ? 3 : random.Next(12))
+        switch (known.Count < 3 ? 3 : random.Next(13))
         {
+            case 12:
+            {
+                // A text comes in, or changes: the server links the learner's words in it, and every device takes the links.
+                var resources = await device.QueryAsync(
+                    "SELECT \"Id\" FROM \"LearningResource\" WHERE \"IsSmartResource\" = 0 ORDER BY \"Id\"", r => r.GetString(0));
+                if (resources.Count == 0)
+                    return "text skipped (no resource)";
+                var id = resources[random.Next(resources.Count)];
+                var text = $"단어{random.Next(3)}-{random.Next(4)}도 좋아요. 공유{random.Next(5)}에서 공유{random.Next(5)}까지.";
+                var original = (await store.GetAsync(owner, id, default))!.OriginalContent!;
+                var saved = await store.SaveContentAsync(owner, id, original, new ResourceContentUpdate(
+                    original.Metadata.Title ?? "Resource", original.Metadata.Description, original.Metadata.Tags, original.MediaType,
+                    original.Language, original.MediaUrl, text, original.Translation, original.SourceKind), default);
+                return $"writes a text in {id[..8]}: {saved}";
+            }
             case 11:
             {
                 // The learner says where a resource is from, or takes it back.
