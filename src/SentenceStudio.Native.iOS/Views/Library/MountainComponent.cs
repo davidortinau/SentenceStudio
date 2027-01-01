@@ -4,6 +4,7 @@ using SentenceStudio.Native.Features.WordMountain;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services;
 using SentenceStudio.Services.Progress;
+using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.Views.Library;
 
@@ -121,6 +122,9 @@ internal sealed class MountainComponent : Component, IDisposable
             yield return Empty(style);
             yield break;
         }
+        if (_controller.IsLibraryIntroducedOnMountain)
+            foreach (var card in AppIntroduction.Card(_controller, IntroducedTab.Library, style))
+                yield return card;
         yield return new Picker(Prefix + ".view")
         {
             Title = Say.Title,

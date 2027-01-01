@@ -29,8 +29,9 @@ internal sealed partial class AppController : IDisposable
     internal string Password { get; private set; } = string.Empty;
     internal bool RememberMe { get; private set; }
     internal bool ShowPassword { get; private set; }
+    /// <summary>The tabs are open: somebody is signed in and the start is done with them.</summary>
     internal bool HasAuthenticatedShell => Auth is
-        { Phase: NativePhase.Ready, Destination: NativeDestination.Dashboard, UserId: { Length: > 0 } };
+        { Phase: NativePhase.Ready, Destination: NativeDestination.Dashboard, UserId: { Length: > 0 } owner } && _startDoneFor == owner;
     // Source ApplicationController canAuthenticate: the sign-in form waits for the auth service
     // and for a stored session to finish restoring.
     internal bool CanAuthenticate => _auth is not null && Auth.Phase != NativePhase.Loading;
@@ -79,6 +80,7 @@ internal sealed partial class AppController : IDisposable
             _auth.StateChanged += OnAuthChanged;
             Auth = await _auth.RestoreAsync(_lifetime.Token);
             StartupClock.Mark(_logger, $"session restored ({Auth.Destination})");
+            await FollowStartAsync();
         }
         finally
         {
@@ -110,20 +112,12 @@ internal sealed partial class AppController : IDisposable
         Publish();
     }
 
-    private void ClearSecretFocusOnIOS()
-    {
-        if (!OperatingSystem.IsMacOS())
-            FocusedSecret = null;
-    }
-
     internal void TogglePassword()
     {
         if (IsBusy)
             return;
         ShowPassword = !ShowPassword;
-        // Source SignInView.cs:136-138 swaps the field, which closes the keyboard. On macOS the
-        // released field keeps the focus (ac92b130 review M1).
-        ClearSecretFocusOnIOS();
+        FocusedSecret = null;
         Publish();
     }
 
@@ -132,17 +126,8 @@ internal sealed partial class AppController : IDisposable
         if (!CanSignIn)
             return;
         var password = Password;
-        // Released iOS clears the field on submit; the released macOS app (Blazor LoginPage) keeps it
-        // after a failed sign-in so the user can correct it.
-        var macOS = OperatingSystem.IsMacOS();
-        if (!macOS)
-            Password = string.Empty;
-        Run(async () =>
-        {
-            Auth = await _auth!.SignInAsync(Email, password, RememberMe, _lifetime.Token);
-            if (macOS && Auth.UserId is not null)
-                Password = string.Empty;
-        });
+        Password = string.Empty;
+        Run(async () => Auth = await _auth!.SignInAsync(Email, password, RememberMe, _lifetime.Token));
     }
 
     internal void RetryReadiness() => Run(async () =>
@@ -167,7 +152,6 @@ internal sealed partial class AppController : IDisposable
         Password = string.Empty;
         ShowPassword = false;
         FocusedSecret = null;
-        LeaveOnboardingIfDone();
     });
 
     internal void OpenLanguages() => OpenSettingsPage(NativeSettingsPage.Languages);
@@ -270,8 +254,7 @@ internal sealed partial class AppController : IDisposable
         }
         else
             StartDashboardIfNeeded();
-        LeaveOnboardingIfDone();
-        StartOnboardingIfNeeded();
+        ForgetStartOfOwner();
         Publish();
     }
 
@@ -300,11 +283,9 @@ internal sealed partial class AppController : IDisposable
         {
             Publish();
             await action();
-            // Every way into the shell (restore, sign-in, readiness retry) ends here.
+            // Every sign-in, restore, retry and sign-out ends here.
+            await FollowStartAsync();
             await LoadDashboardIfNeededAsync();
-            // Every way into onboarding (sign-in, registration, restore) ends here too.
-            LeaveOnboardingIfDone();
-            await EnterOnboardingIfNeededAsync();
             if (HasAuthenticatedShell && _profileSummary?.Owner != Auth.UserId)
                 await RefreshProfileSummaryAsync();
         }
@@ -327,6 +308,7 @@ internal sealed partial class AppController : IDisposable
             ReloadStudyIfDue();
             if (_newLearnerWaits)
                 ReloadStudyOfNewLearner();
+            OpenTabsIfStarted();
         }
     }
 
@@ -392,7 +374,8 @@ internal sealed partial class AppController : IDisposable
         _lifetime.Cancel();
         CloseSettings();
         CloseSettingsPages(force: true);
-        ResetOnboardingNames();
+        if (_start is not null)
+            _start.Changed -= OnStartChanged;
         CloseLibrary();
         ReleaseActivity();
         ReleaseActivityLog();

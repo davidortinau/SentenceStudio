@@ -47,7 +47,10 @@ internal sealed partial class AppController
         if (SelectedTab == LibraryTab)
             OnLibrarySelected();
         if (SelectedTab == SettingsTab)
+        {
             OnSettingsSelected();
+            RefreshIntroductions();
+        }
         // A Study whose load the trip away broke is reloaded once the learner is looking at it.
         if (SelectedTab == StudyTab)
         {

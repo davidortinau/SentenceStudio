@@ -2,6 +2,7 @@ using CoreFoundation;
 using System.Globalization;
 using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Services.Progress;
+using SentenceStudio.Services.Starting;
 using SentenceStudio.Native.iOS.Platform;
 using SentenceStudio.Native.iOS.Styling;
 
@@ -10,11 +11,7 @@ namespace SentenceStudio.Native.iOS.App;
 internal sealed class AppRootComponent : Component, IDisposable
 {
     private readonly AppController _controller;
-    private readonly ReadinessComponent _readiness;
-    private readonly SignInComponent _signIn;
-    private readonly RegisterComponent _register;
-    private readonly ForgotPasswordComponent _forgot;
-    private readonly OnboardingComponent _onboarding;
+    private readonly StartComponent _start;
     private readonly ProfileComponent _profile;
     private readonly LearningModeComponent _learningMode;
     private readonly AboutComponent _about;
@@ -57,12 +54,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     internal AppRootComponent(AppController controller)
     {
         _controller = controller;
-        _readiness = new ReadinessComponent(controller);
-        _signIn = new SignInComponent(controller, PasswordField, forgotPassword: controller.OpenRecovery,
-            createAccount: controller.OpenRegister);
-        _register = new RegisterComponent(controller);
-        _forgot = new ForgotPasswordComponent(controller);
-        _onboarding = new OnboardingComponent(controller);
+        _start = new StartComponent(controller);
         _profile = new ProfileComponent(controller);
         _learningMode = new LearningModeComponent(controller);
         _about = new AboutComponent(controller);
@@ -136,10 +128,8 @@ internal sealed class AppRootComponent : Component, IDisposable
     {
         Children = _controller.IsLaunching
             ? [LaunchSurface()]
-            : IsWaitingForSync ? [new ComponentHost("native.auth.sync", _readiness)]
             : _controller.HasAuthenticatedShell ? [Shell()]
-            : _controller.IsOnboardingRoute ? [new ComponentHost("native.onboarding.host", _onboarding)]
-            : [AccountEntry()]
+            : [new ComponentHost("native.start.host", _start)]
     };
 
     // Source ApplicationScene.LaunchSurface: the Info.plist launch look (LaunchBackground and
@@ -175,21 +165,6 @@ internal sealed class AppRootComponent : Component, IDisposable
         var path = Path.Combine(AppContext.BaseDirectory, "AppLaunchLogo.png");
         return File.Exists(path) ? File.ReadAllBytes(path) : [];
     });
-
-    // Source ApplicationScene: Sign In, Create Account and Reset Password replace each other.
-    private ComponentHost AccountEntry() => _controller.AccountEntry switch
-    {
-        AccountEntryPage.Register => new ComponentHost("native.auth.register", _register),
-        AccountEntryPage.Recovery => new ComponentHost("native.auth.recovery", _forgot),
-        _ => new ComponentHost("native.auth.signin", _signIn),
-    };
-
-    private Component AccountComponent => _controller.AccountEntry switch
-    {
-        AccountEntryPage.Register => _register,
-        AccountEntryPage.Recovery => _forgot,
-        _ => _signIn,
-    };
 
     /// <summary>
     /// A split view in a tab. On a wide iPad window the bar is over the tabs, and a split view keeps no room for it
@@ -860,7 +835,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     RowBackgroundDark = AppColors.Card.Dark,
                     Title = text("Nav_Library"),
                     SectionSpacing = LayoutMetrics.PageGap,
-                    Children = [.. MountainCard(wide), new Section("native.library.rows")
+                    Children = [.. wide ? [] : AppIntroduction.Row(_controller, IntroducedTab.Library, _controller.PageStyle), .. MountainCard(wide), new Section("native.library.rows")
                     {
                         Children =
                         [
@@ -1271,6 +1246,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     Title = text("Settings_Title"),
                     Children =
                     [
+                        .. AppIntroduction.Row(_controller, IntroducedTab.Settings, _controller.PageStyle),
                         new Section("native.settings.profile.section")
                         {
                             Children = [ProfileRow()],
@@ -1308,6 +1284,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     private void SelectTab(string tab)
     {
         _controller.SelectTab(tab);
+        _controller.KeepLibraryListSeen();
         if (_controller.SelectedTab == AppController.SettingsTab && _controller.SettingsPage is null
             && _controller.IsRegularWidth)
             _controller.OpenProfile();
@@ -1449,25 +1426,11 @@ internal sealed class AppRootComponent : Component, IDisposable
         };
     }
 
-    // Source SignInView.SecretField, enabled as the other sign-in fields are.
-    private Element PasswordField() => AccountParts.SecretField(_controller.Style, NativeAccess.Password,
-        AppController.Text(NativeText.Password),
-        AppController.Text("Common_PasswordPlaceholder"), _controller.Password,
-        _controller.ShowPassword, _controller.CanAuthenticate && !_controller.IsBusy,
-        _controller.ChangePassword, _controller.TogglePassword,
-        _controller.FocusedSecret == NativeAccess.Password,
-        focused => _controller.ChangeSecretFocus(NativeAccess.Password, focused));
-
-    private bool IsWaitingForSync => _controller.Auth is
-        { UserId: not null, Phase: NativePhase.Loading or NativePhase.PendingSync };
-
     private void OnChanged()
     {
         // An event re-renders only the component that owns the node, so state from the
         // controller must render each mounted child component as well.
         if (_controller.IsLaunching) { }
-        else if (IsWaitingForSync)
-            _readiness.Render("readiness");
         else if (_controller.HasAuthenticatedShell)
         {
             _controller.ReconcileNotices();
@@ -1542,10 +1505,8 @@ internal sealed class AppRootComponent : Component, IDisposable
                     _youTubeChannel.Render("youtube-channel");
             }
         }
-        else if (_controller.IsOnboardingRoute)
-            _onboarding.Render("onboarding");
         else
-            AccountComponent.Render("account");
+            _start.Update();
         Render("application");
         if (_controller.HasAuthenticatedShell && !_controller.Dashboard.IsNewUser)
             _studyMountain.Update();
@@ -1569,6 +1530,7 @@ internal sealed class AppRootComponent : Component, IDisposable
         _controller.MountainChanged -= OnMountainChanged;
         _controller.StudyMountainChanged -= _studyMountain.Update;
         _controller.LeftForeground -= _mountain.StandStill;
+        _start.Dispose();
         _studyMountain.Dispose();
         _mountain.Dispose();
     }

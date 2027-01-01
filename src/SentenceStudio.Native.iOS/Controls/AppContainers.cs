@@ -381,25 +381,6 @@ internal sealed record AppOverlayLayout : Layout
 }
 
 /// <summary>
-/// The last child at its own size, earlier children placed at its leading edge, vertically
-/// centred, under it: a placeholder drawn under an input that has none.
-/// </summary>
-internal sealed record AppUnderLayout : Layout
-{
-    internal static readonly AppUnderLayout Instance = new();
-
-    public override CGSize SizeThatFits(ProposedViewSize proposal, LayoutSubviews subviews) =>
-        subviews.Count == 0 ? CGSize.Empty : subviews[subviews.Count - 1].SizeThatFits(proposal);
-
-    public override void PlaceSubviews(CGRect bounds, ProposedViewSize proposal, LayoutSubviews subviews)
-    {
-        var size = new ProposedViewSize(bounds.Width, bounds.Height);
-        for (var index = 0; index < subviews.Count; index++)
-            subviews[index].Place(new CGPoint(bounds.X, bounds.Y + bounds.Height / 2), UnitPoint.Leading, size);
-    }
-}
-
-/// <summary>
 /// The shadowing waveform: one rounded bar per height, played bars in the played colour, and a tap
 /// on a bar seeks to its middle. The released app took the tap location and offered an adjustable
 /// action; Microsoft.SwiftUI has neither, so a bar is the seek target and VoiceOver reads label and value.

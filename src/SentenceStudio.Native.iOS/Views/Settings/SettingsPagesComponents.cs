@@ -149,7 +149,7 @@ internal sealed class ProfileComponent(AppController controller) : Component
             Title = text("Profile_PersonalInformation"),
             Children =
             [
-                AccountParts.Field("native.profile.name", text("Profile_Name"), text("Profile_NamePlaceholder"),
+                Field("native.profile.name", text("Profile_Name"), text("Profile_NamePlaceholder"),
                     draft.Name, editable, value => controller.EditProfile(profile => profile.SetName(value))),
                 new LabeledContent("native.profile.email.row")
                 {
@@ -270,6 +270,18 @@ internal sealed class ProfileComponent(AppController controller) : Component
         Options = options,
         Selection = selected,
         Changed = changed,
+    };
+
+    private static LabeledContent Field(string id, string label, string placeholder, string value, bool enabled, Action<string> changed) => new(id + ".row")
+    {
+        Title = label,
+        Children = [new TextField(id)
+        {
+            Placeholder = placeholder, Value = value, IsEnabled = enabled, Changed = changed,
+            AccessibilityText = label,
+            TextAlignment = "trailing",
+            SubmitBehavior = "dismiss",
+        }],
     };
 
     private static LabeledContent Secret(string id, string label, string placeholder, string value,

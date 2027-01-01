@@ -51,6 +51,7 @@ internal sealed partial class AppController
         _dashboardPlanToast = null;
         Dashboard = new(NativePhase.Loading);
         Publish();
+        await ReadIntroductionsAsync();
         Dashboard = await _dashboard.LoadAfterSignInAsync(_lifetime.Token);
         StartupClock.MarkOnce(_logger, $"Study loaded ({Dashboard.Phase})", 0);
         // Source ApplicationController.cs:332: Sam's availability and persona name after sign-in.
@@ -106,15 +107,14 @@ internal sealed partial class AppController
                 }
                 if (string.IsNullOrWhiteSpace(profile.TargetLanguage))
                 {
-                    // Source Index.razor:804-811: no target language sends the learner to onboarding.
-                    if (!await RouteToOnboardingForMissingTargetLanguageAsync())
+                    if (!await AskForMissingTargetLanguageAsync())
                         DashboardStarterErrorKey = "NativeResources_SetTargetLanguage";
                     return;
                 }
                 var created = await _services.Provider.GetRequiredService<NativeResourcePresenter>()
                     .CreateStarterAsync(_lifetime.Token);
                 if (created.ErrorKey == "NativeResources_SetTargetLanguage"
-                    && await RouteToOnboardingForMissingTargetLanguageAsync())
+                    && await AskForMissingTargetLanguageAsync())
                     return;
                 if (created.Result is NativeResourceMutationResult.Success
                     or NativeResourceMutationResult.AlreadyPresent)

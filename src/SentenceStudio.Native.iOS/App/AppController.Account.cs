@@ -1,18 +1,17 @@
 using SentenceStudio.Contracts.Auth;
+using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.App;
 
 internal enum AccountEntryPage { SignIn, Register, Recovery }
 
-// Source ApplicationController.Account: Create Account and Forgot Password beside Sign In,
-// driven by the shared NativeAuthPresenter (the same registration and recovery calls).
+// The start's account step: create an account, sign in, or ask for a new password.
 internal sealed partial class AppController
 {
-    internal AccountEntryPage AccountEntry { get; private set; } = AccountEntryPage.SignIn;
+    internal AccountEntryPage AccountEntry { get; private set; } = AccountEntryPage.Register;
     internal string? AccountErrorKey { get; private set; }
     internal bool RegistrationComplete { get; private set; }
     internal bool ResetSent { get; private set; }
-    internal string RegisterName { get; private set; } = string.Empty;
     internal string RegisterPassword { get; private set; } = string.Empty;
     internal string RegisterConfirm { get; private set; } = string.Empty;
     internal bool ShowRegisterPassword { get; private set; }
@@ -20,8 +19,8 @@ internal sealed partial class AppController
     // The password field that has the keyboard, so Show/Hide can close it as the source's field swap does.
     internal string? FocusedSecret { get; private set; }
 
-    internal bool CanRegister => !IsBusy && _auth is not null
-        && !string.IsNullOrWhiteSpace(RegisterName) && !string.IsNullOrWhiteSpace(Email)
+    internal bool CanRegister => !IsBusy && _auth is not null && _start is not null
+        && !string.IsNullOrWhiteSpace(Email)
         && PasswordPolicy.IsSatisfied(RegisterPassword) && RegisterPassword == RegisterConfirm;
 
     internal bool CanRequestRecovery => !IsBusy && _auth is not null && !string.IsNullOrWhiteSpace(Email);
@@ -34,12 +33,14 @@ internal sealed partial class AppController
     {
         if (IsBusy || Auth.UserId is not null)
             return;
+        ClearAccountEntry(entry);
+        Publish();
+    }
+
+    private void ClearAccountEntry(AccountEntryPage entry)
+    {
         AccountEntry = entry;
         AccountErrorKey = null;
-        // The released macOS LoginPage starts with errorMessage null on each visit (LoginPage.razor:86);
-        // released iOS kept the sign-in error across routes. A Blocked error is configuration and stays.
-        if (OperatingSystem.IsMacOS() && Auth is { Phase: NativePhase.Error, ErrorKey: not null })
-            Auth = Auth with { Phase = NativePhase.Ready, ErrorKey = null };
         RegistrationComplete = false;
         ResetSent = false;
         Password = string.Empty;
@@ -49,15 +50,6 @@ internal sealed partial class AppController
         ShowRegisterPassword = false;
         ShowRegisterConfirm = false;
         FocusedSecret = null;
-        Publish();
-    }
-
-    internal void ChangeRegisterName(string value)
-    {
-        if (IsBusy || RegisterName == value)
-            return;
-        RegisterName = value;
-        Publish();
     }
 
     internal void ChangeRegisterPassword(string value)
@@ -81,7 +73,7 @@ internal sealed partial class AppController
         if (IsBusy)
             return;
         ShowRegisterPassword = !ShowRegisterPassword;
-        ClearSecretFocusOnIOS();
+        FocusedSecret = null;
         Publish();
     }
 
@@ -90,7 +82,7 @@ internal sealed partial class AppController
         if (IsBusy)
             return;
         ShowRegisterConfirm = !ShowRegisterConfirm;
-        ClearSecretFocusOnIOS();
+        FocusedSecret = null;
         Publish();
     }
 
@@ -109,13 +101,15 @@ internal sealed partial class AppController
             return;
         var email = Email.Trim();
         var password = RegisterPassword;
-        var name = RegisterName.Trim();
+        // The start asks for no name; Profile has it.
+        var name = StartDefaults.NameFor(null, email);
         AccountErrorKey = null;
         Run(async () =>
         {
             NativeRegistrationResult result;
             try
             {
+                await _start!.RegisteringAsync(email, _lifetime.Token);
                 result = await _auth!.RegisterAsync(email, password, name, _lifetime.Token);
             }
             finally
@@ -127,7 +121,6 @@ internal sealed partial class AppController
             {
                 case { Outcome: NativeRegistrationOutcome.SignedIn, AuthState: { } signedIn }:
                     Auth = signedIn;
-                    AccountEntry = AccountEntryPage.SignIn;
                     break;
                 case { Outcome: NativeRegistrationOutcome.ConfirmationRequired }:
                     Auth = _auth.State;
@@ -136,6 +129,7 @@ internal sealed partial class AppController
                 default:
                     Auth = result.AuthState ?? _auth.State;
                     AccountErrorKey = result.ErrorKey ?? NativeText.UnexpectedError;
+                    await _start.NotRegisteredAsync(_lifetime.Token);
                     break;
             }
         });

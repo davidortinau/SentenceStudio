@@ -3,6 +3,7 @@ using Microsoft.SwiftUI.Elements;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.LearnerMemory;
 using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.Starting;
 using SentenceStudio.Native.Notices;
 
 namespace SentenceStudio.Native.iOS.Views.Sam;
@@ -39,6 +40,9 @@ internal sealed class SamComponent(AppController controller) : Component
         else if (!state.IsOpen)
             _focusPending = _composerFocused = false;
         _renderedOpen = state.IsOpen;
+        // His introduction would be behind the keyboard.
+        if (controller.Introduction(IntroducedTab.Sam) is not null)
+            _focusPending = false;
         if (_focusPending && !state.ConversationsOpen && ComposerUsable(state))
         {
             _focusPending = false;
@@ -127,6 +131,7 @@ internal sealed class SamComponent(AppController controller) : Component
     private Surface Stream(NativeSamState state, AppStyle style, string persona)
     {
         var items = new List<Element>();
+        items.AddRange(AppIntroduction.Card(controller, IntroducedTab.Sam, style.Readable()));
         if (Dispute(state, style) is { } dispute)
             items.Add(dispute);
         if (state.NoticeKey is { } noticeKey && noticeKey != "Coach_Rejected" && noticeKey != "Coach_Stopped")

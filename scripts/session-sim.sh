@@ -240,6 +240,8 @@ signin() {
   [ -n "$password" ] || stop "the test account is not in docs/local-dev-test-accounts.md."
   # The form takes a moment to appear after the app starts.
   until shown="$(screen "$port")"; on_sign_in "$shown"; do
+    # The app opens on its start; the form is behind "Sign in or create an account".
+    case "$shown" in *native.start.account*) AILOHA_AGENT_PORT="$port" "$AILOHA" ios ui tap tid:native.start.account >/dev/null 2>&1 ;; esac
     waited=$((waited + 1))
     [ "$waited" -lt 15 ] || stop "the app is not on its sign-in screen. If it shows a signed-in screen, that sign-in is from an earlier run: run $0 up again, which starts the app signed out."
     sleep 1

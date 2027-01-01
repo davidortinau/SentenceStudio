@@ -1,0 +1,416 @@
+using Microsoft.SwiftUI.Elements;
+using SentenceStudio.Contracts.Profiles;
+using SentenceStudio.Native.iOS.Styling;
+using SentenceStudio.Services.Starting;
+
+namespace SentenceStudio.Native.iOS.Views.Account;
+
+/// <summary>
+/// The start's one page: the two languages, the words already met, the account, and the waits and the question after a
+/// sign-in. Every step and every text is the shared one's. Wide, what it says stands beside what it asks; narrow, over it.
+/// </summary>
+internal sealed class StartComponent : Component, IDisposable
+{
+    private const string Prefix = "native.start";
+
+    /// <summary>A page lower than this has no room for buttons that stay in sight (a phone on its side).</summary>
+    private const double StayingMinHeight = 560;
+
+    private readonly AppController _controller;
+    private readonly StartPictures _pictures;
+    private StartStep _step;
+    private double _steps;
+
+    internal StartComponent(AppController controller)
+    {
+        _controller = controller;
+        _pictures = new(controller);
+    }
+
+    private static string Text(string key) => AppController.Text(key);
+
+    internal void Update()
+    {
+        Render("start");
+        _pictures.Show(_controller.StartShown);
+    }
+
+    protected override Element Body()
+    {
+        var style = _controller.PageStyle;
+        var state = _controller.StartShown;
+        var screen = StartText.Screen(state, Text);
+        if (state.Step != _step)
+            (_step, _steps) = (state.Step, _steps + 1);
+        var page = new VStack(Prefix)
+        {
+            Spacing = 0,
+            // The page has no title bar that would say it is another one.
+            Announcement = screen.Title,
+            AnnouncementRequest = _steps,
+            Children = [NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale) ? Wide(style, state, screen) : Narrow(style, state, screen)],
+        };
+        // "Account deleted." is said here.
+        return style.MessageToast("native.auth.toast", _controller.AccountToast, _controller.CloseAccountToast, page);
+    }
+
+    private static bool IsWelcome(StartState state) => state.Step is StartStep.Open or StartStep.Loading;
+
+    private static bool HasMountain(StartState state) => state.Words is not null
+        && (state.Step == StartStep.Words || state.Tapped.Count > 0 && state.Step is StartStep.Account or StartStep.Question);
+
+    private static bool Stays(AppStyle style) =>
+        style.ViewportHeight >= StayingMinHeight && style.TextScale <= NativeAdaptiveLayout.ActivitySideBySideMaxTextScale;
+
+    // ------------------------------------------------------------------ side by side
+
+    private HStack Wide(AppStyle style, StartState state, StartScreenText screen)
+    {
+        // A foldable held like a book has a half on each side of its hinge.
+        var side = Math.Round(style.ViewportWidth * (_controller.IsHingePartlyOpen ? 0.5 : 0.46));
+        var inset = style.ViewportWidth >= 900 ? 40 : 28;
+        var isWelcome = IsWelcome(state);
+        Element[] said = isWelcome
+            ?
+            [
+                Welcome(style, side).Padding(new EdgeInsets(inset, inset, 16, inset)),
+                _pictures.WelcomePicture(12).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity),
+            ]
+            : HasMountain(state)
+            ?
+            [
+                Says(style, screen, side),
+                _pictures.WordsPicture(isCentered: true).Frame(maxWidth: 420, minHeight: 40, maxHeight: 250).Padding(new EdgeInsets(16, 0, 12, 0))
+                    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Bottom),
+                Count(style, state),
+            ]
+            : [Says(style, screen, side), new Spacer(Prefix + ".side.rest")];
+        Element left = new VStack(Prefix + ".side") { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = said };
+        if (!isWelcome)
+            left = left.Padding(new EdgeInsets(inset, inset, inset, inset));
+        left = left.Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading).Frame(width: side)
+            .Background((isWelcome ? AppColors.Primary : AppColors.Page).ToColor());
+        // Its mountain stands on the edge of the screen.
+        if (isWelcome)
+            left = left.IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);
+        return new HStack(Prefix + ".halves")
+        {
+            Spacing = 0,
+            Alignment = VerticalAlignment.Top,
+            Children =
+            [
+                left,
+                Answers(style, state, screen, inset, Back(state) is { } back ? [back] : []).Frame(maxWidth: 720)
+                    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Leading),
+            ],
+        };
+    }
+
+    // ------------------------------------------------------------------ one column
+
+    private Element Narrow(AppStyle style, StartState state, StartScreenText screen)
+    {
+        const double inset = 20;
+        if (!IsWelcome(state))
+        {
+            var over = new List<Element>();
+            if (Back(state) is { } back)
+                over.Add(back);
+            over.Add(Says(style, screen, style.ViewportWidth).Padding(new EdgeInsets(4, 0, 12, 0)));
+            // Under the words it stays in sight, above "That's enough".
+            if (HasMountain(state) && (state.Step != StartStep.Words || !Stays(style)))
+                over.Add(Mountain(style, state, 150));
+            return Answers(style, state, screen, inset, over);
+        }
+        var said = new VStack(Prefix + ".side")
+        {
+            Spacing = 0,
+            Alignment = HorizontalAlignment.Leading,
+            Children =
+            [
+                Welcome(style, style.ViewportWidth).Padding(new EdgeInsets(12, inset, 8, inset)),
+                _pictures.WelcomePicture(8.5).Frame(maxWidth: double.PositiveInfinity, minHeight: 96, maxHeight: double.PositiveInfinity),
+            ],
+        }.Background(AppColors.Primary.ToColor());
+        var asked = new VStack(Prefix + ".answers") { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = [.. Step(style, state, screen, isWhole: false)] }
+            .Padding(new EdgeInsets(18, inset, 8, inset));
+        return new VStack(Prefix + ".column")
+        {
+            Spacing = 0,
+            Children =
+            [
+                // The colour behind the clock.
+                new VStack(Prefix + ".top").Frame(maxWidth: double.PositiveInfinity, maxHeight: 0).Background(AppColors.Primary.ToColor()),
+                new Scroll(Prefix + ".page")
+                {
+                    Padding = 0,
+                    Spacing = 0,
+                    BackgroundLight = AppColors.Page.Light,
+                    BackgroundDark = AppColors.Page.Dark,
+                    Children = [new VStack(Prefix + ".content") { Spacing = 0, Children = [said, asked] }.Frame(minHeight: style.ViewportHeight, alignment: Alignment.Top)],
+                },
+            ],
+        };
+    }
+
+    // ------------------------------------------------------------------ parts
+
+    private static VStack Welcome(AppStyle style, double width)
+    {
+        var (headline, tagline) = StartText.Welcome(Text);
+        return new VStack(Prefix + ".welcome")
+        {
+            Spacing = 10,
+            Alignment = HorizontalAlignment.Leading,
+            Children =
+            [
+                style.Text(Prefix + ".brand", "SentenceStudio", TextRole.Title3, color: AppColors.OnPrimary),
+                Large(style, Prefix + ".headline", headline, Math.Clamp(width * 0.115, 38, 66), AppColors.OnPrimary),
+                style.Text(Prefix + ".tagline", tagline, TextRole.Title3, color: AppColors.OnPrimary, weight: 400),
+            ],
+        };
+    }
+
+    // Large text grows less than the rest, so that no word is broken.
+    private static Element Large(AppStyle style, string id, string value, double size, ColorPair color) =>
+        new Text(id) { Value = value }.Font(style.SizedFont(size * Math.Clamp(style.TextScale, 0.9, 1.35), 800, heading: true))
+            .LineHeight(LineHeight.Multiple(1.02)).ForegroundStyle(color.ToColor());
+
+    private static VStack Says(AppStyle style, StartScreenText screen, double width) => new(Prefix + ".says")
+    {
+        Spacing = 10,
+        Alignment = HorizontalAlignment.Leading,
+        Children =
+        [
+            Large(style, Prefix + ".title", screen.Title, Math.Clamp(width * 0.082, 32, 46), AppColors.Text),
+            .. screen.Body is { } body ? [style.Text(Prefix + ".body", body, TextRole.Body1, AppTextTone.Secondary)] : Array.Empty<Element>(),
+        ],
+    };
+
+    private static Element Count(AppStyle style, StartState state) =>
+        style.Text(Prefix + ".count", StartText.Count(state.Tapped.Count, Text), TextRole.Title3, weight: 700);
+
+    private HStack Mountain(AppStyle style, StartState state, double width) => new(Prefix + ".mountain.row")
+    {
+        Spacing = 16,
+        Alignment = VerticalAlignment.Bottom,
+        Children =
+        [
+            _pictures.WordsPicture(isCentered: false).Frame(width: width, height: Math.Round(width * StartPictures.Flatness)), Count(style, state),
+            new Spacer(Prefix + ".mountain.rest"),
+        ],
+    };
+
+    private ActionButton? Back(StartState state) => !state.CanGoBack ? null : new(Prefix + ".back")
+    {
+        Style = "plain",
+        AccessibilityText = Text("Onboarding_Back"),
+        Action = _controller.BackInStart,
+        Children = [((Element)AppStyle.Glyph(Prefix + ".back.symbol", "chevron.left", AppColors.Text, size: 18)).Frame(width: 44, height: 44)
+            .Background(AppColors.Card.ToColor(), Shape.Circle).ContentShape(Shape.Circle)],
+    };
+
+    /// <summary>What the step asks. The words' buttons stay in sight under them where the page is high enough.</summary>
+    /// <param name="over">What stands over it in the same column.</param>
+    private Element Answers(AppStyle style, StartState state, StartScreenText screen, double inset, IReadOnlyList<Element> over)
+    {
+        var stays = state.Step == StartStep.Words && Stays(style);
+        var isWide = inset > 20;
+        var page = new Scroll(Prefix + ".page")
+        {
+            Padding = 0,
+            Spacing = 0,
+            ScrollDismissesKeyboard = "interactively",
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children =
+            [
+                new VStack(Prefix + ".answers")
+                {
+                    Spacing = LayoutMetrics.PageGap,
+                    Alignment = HorizontalAlignment.Leading,
+                    Children = [.. over, .. Step(style, state, screen, isWhole: !stays)],
+                }.Padding(new EdgeInsets(isWide ? inset : 8, inset, isWide ? inset : 12, inset))
+                .Frame(maxWidth: double.PositiveInfinity, minHeight: stays ? null : style.ViewportHeight, alignment: Alignment.TopLeading),
+            ],
+        };
+        if (!stays)
+            return page;
+        return new AppBottomInset(Prefix + ".staying")
+        {
+            BackgroundLight = AppColors.Page.Light,
+            BackgroundDark = AppColors.Page.Dark,
+            Children =
+            [
+                page,
+                new VStack(Prefix + ".buttons")
+                {
+                    Spacing = 4,
+                    Children = [.. isWide ? Array.Empty<Element>() : [Mountain(style, state, 118).Padding(new EdgeInsets(0, 0, 6, 0))], .. WordButtons(style, screen)],
+                }.Padding(new EdgeInsets(10, inset, isWide ? inset - 16 : 4, inset)),
+            ],
+        };
+    }
+
+    /// <param name="isWhole">The step has a page of its own, as high as the window: its buttons stand at the end of it.</param>
+    private IEnumerable<Element> Step(AppStyle style, StartState state, StartScreenText screen, bool isWhole)
+    {
+        Element[] buttons = [];
+        switch (state.Step)
+        {
+            case StartStep.Open:
+                yield return ((Element)style.Text(Prefix + ".title", screen.Title, TextRole.Title2, heading: true)).Padding(new EdgeInsets(0, 0, isWhole ? 12 : 8, 0));
+                var (learning, explainIn) = StartText.Languages(Text);
+                if (state.AsksLearning)
+                    yield return Language(style, ".learning", learning, state.Learning,
+                        LearnerProfileOptions.TargetLanguages.Where(language => state.AsksExplainIn || language != state.ExplainIn),
+                        language => _controller.UseStart((start, token) => start.ChooseLearningAsync(language, token)));
+                if (state.AsksExplainIn)
+                    yield return Language(style, ".explain", explainIn, state.ExplainIn,
+                        LearnerProfileOptions.Languages.Where(language => state.AsksLearning || language != state.Learning),
+                        language => _controller.UseStart((start, token) => start.ChooseExplainInAsync(language, token)));
+                buttons =
+                [
+                    ((Element)StartButtons.Leading(style, Prefix + ".begin", screen.Main!, () => _controller.UseStart((start, token) => start.StartAsync(token))))
+                        .Padding(new EdgeInsets(14, 0, 2, 0)),
+                    .. screen.Second is { } signIn ? [StartButtons.Quiet(style, Prefix + ".account", signIn, _controller.ShowStartAccount)] : Array.Empty<Element>(),
+                ];
+                break;
+            case StartStep.Words when state.Words is { } list:
+                foreach (var group in list.Groups)
+                    yield return Group(style, state, group);
+                buttons = isWhole ? [.. WordButtons(style, screen)] : [];
+                break;
+            case StartStep.Account:
+                foreach (var element in AccountForms.For(_controller, style))
+                    yield return element;
+                if (screen.Note is { } note)
+                    yield return style.Text(Prefix + ".note", note, TextRole.Body1, AppTextTone.Secondary);
+                break;
+            case StartStep.Question:
+                buttons =
+                [
+                    StartButtons.Leading(style, Prefix + ".add", screen.Main!, () => _controller.UseStart((start, token) => start.AnswerAsync(true, token))),
+                    StartButtons.Quiet(style, Prefix + ".do-not-add", screen.Second!, () => _controller.UseStart((start, token) => start.AnswerAsync(false, token))),
+                ];
+                break;
+            case not StartStep.Loading when state.Problem == StartProblem.None:
+                yield return new Progress(Prefix + ".waiting") { Title = string.Empty, AccessibilityText = Text("Common_Loading") }
+                    .Frame(maxWidth: double.PositiveInfinity, minHeight: 120);
+                break;
+            case not StartStep.Loading:
+                buttons =
+                [
+                    StartButtons.Leading(style, Prefix + ".retry", screen.Main!, _controller.RetryStart, !_controller.IsBusy),
+                    .. screen.Second is { } goOn
+                        ? [StartButtons.Quiet(style, Prefix + ".continue", goOn, () => _controller.UseStart((start, token) => start.ContinueWithoutWordsAsync(token)))]
+                        : Array.Empty<Element>(),
+                    .. _controller.OffersSignInOffline
+                        ? [StartButtons.Quiet(style, Prefix + ".account", Text("Start_SignInOrCreate"), _controller.ShowStartAccount)] : Array.Empty<Element>(),
+                ];
+                break;
+        }
+        if (isWhole)
+            yield return new Spacer(Prefix + ".rest");
+        foreach (var button in buttons)
+            yield return button;
+        if (state.SignedIn && (state.Problem != StartProblem.None || state.Step is StartStep.Open or StartStep.Words or StartStep.Question))
+            yield return StartButtons.Quiet(style, Prefix + ".sign-out", Text("Nav_Logout"), _controller.SignOut, "rectangle.portrait.and.arrow.right");
+    }
+
+    private IEnumerable<Element> WordButtons(AppStyle style, StartScreenText screen)
+    {
+        yield return StartButtons.Leading(style, Prefix + ".enough", screen.Main!, () => _controller.UseStart((start, token) => start.FinishWordsAsync(token)));
+        yield return StartButtons.Quiet(style, Prefix + ".skip", screen.Second!, () => _controller.UseStart((start, token) => start.SkipWordsAsync(token)));
+    }
+
+    // A system menu whose label is the answer itself, large and on a rule.
+    private static VStack Language(AppStyle style, string id, string name, string value, IEnumerable<string> offered, Action<string> changed)
+    {
+        var shown = AppController.LanguageName(value);
+        return new(Prefix + id + ".row")
+        {
+            Spacing = 0,
+            Alignment = HorizontalAlignment.Leading,
+            Children =
+            [
+                // The menu has the name.
+                ((Element)style.Text(Prefix + id + ".label", name, TextRole.Body1, AppTextTone.Secondary)).WithAccessibilityHidden(true),
+                new Menu(Prefix + id)
+                {
+                    Title = shown,
+                    AccessibilityText = $"{name}, {shown}",
+                    Label =
+                    [
+                        new HStack(Prefix + id + ".value")
+                        {
+                            Children =
+                            [
+                                new Text(Prefix + id + ".value.text") { Value = shown }
+                                    .Font(style.SizedFont(26 * Math.Min(style.TextScale, 1.6), 700, heading: true)).ForegroundStyle(AppColors.Text.ToColor()),
+                                new Spacer(Prefix + id + ".value.rest"),
+                                AppStyle.Glyph(Prefix + id + ".chevron", "chevron.down", AppColors.Secondary, size: 18),
+                            ],
+                        }.Frame(minHeight: 46).ContentShape(Shape.Rectangle),
+                    ],
+                    Children =
+                    [
+                        new Picker(Prefix + id + ".picker")
+                        {
+                            Title = name,
+                            Style = "inline",
+                            Selection = value,
+                            Options = [.. offered.Select(language => new PickerOption { Value = language, Title = AppController.LanguageName(language) })],
+                            Changed = changed,
+                        },
+                    ],
+                },
+                new VStack(Prefix + id + ".rule").Frame(maxWidth: double.PositiveInfinity, minHeight: 1, maxHeight: 1).Background(AppColors.Border.ToColor())
+                    .Padding(new EdgeInsets(4, 0, 10, 0)),
+            ],
+        };
+    }
+
+    private VStack Group(AppStyle style, StartState state, StartWordGroup group) => new(Prefix + ".group." + group.Source)
+    {
+        Spacing = 8,
+        Alignment = HorizontalAlignment.Leading,
+        Children =
+        [
+            style.Text($"{Prefix}.group.{group.Source}.title", Text(group.TitleKey), TextRole.Body1, AppTextTone.Secondary),
+            AppFlowLayout.Make($"{Prefix}.group.{group.Source}.words", 8, 8,
+                [.. group.Words.Select((word, index) => Word(style, state, word, $"{Prefix}.word.{group.Source}.{index + 1}"))]),
+        ],
+    };
+
+    // The ring's room is there before it is, on both sides, so a tapped word moves no other.
+    private ActionButton Word(AppStyle style, StartState state, StartWord word, string id)
+    {
+        var isTapped = state.IsTapped(word.Term);
+        var source = _controller.Appearance.Source(word.Source);
+        var ring = Math.Round(14 * Math.Min(style.TextScale, 1.6));
+        return new ActionButton(id)
+        {
+            Style = "plain",
+            AccessibilityText = StartText.Spoken(word, Text),
+            AccessibilitySelected = isTapped,
+            Action = () => _controller.UseStart((start, token) => start.ToggleAsync(word.Term, token)),
+            Children =
+            [
+                new HStack(id + ".label")
+                {
+                    Spacing = 6,
+                    Children =
+                    [
+                        AppSourceMark.Sign(id + ".ring", isTapped ? source : new ColorPair(string.Empty, string.Empty), false, ring),
+                        new Text(id + ".text") { Value = word.Term, SpeechLanguage = "ko-KR" }.Font(style.SizedFont(19 * style.TextScale, 700)).ForegroundStyle(AppColors.Text.ToColor()),
+                    ],
+                }.Padding(new EdgeInsets(8, 11, 8, ring + 17)).Frame(minHeight: 46)
+                .Background(isTapped ? AppColors.Card.ToColor() : Color.Clear, Shape.Capsule)
+                .Overlay(Shape.Capsule.Stroke((isTapped ? source : AppColors.Border).ToColor(), 2)).ContentShape(Shape.Capsule),
+            ],
+        };
+    }
+
+    public void Dispose() => _pictures.Dispose();
+}

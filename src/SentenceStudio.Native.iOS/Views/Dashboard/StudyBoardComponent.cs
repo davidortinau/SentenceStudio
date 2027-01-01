@@ -5,6 +5,7 @@ using SentenceStudio.Application.Vocabulary;
 using SentenceStudio.Native.iOS.Styling;
 using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Progress;
+using SentenceStudio.Services.Starting;
 
 namespace SentenceStudio.Native.iOS.Views.Dashboard;
 
@@ -281,6 +282,8 @@ internal static class StudyBoardComponent
         if (state is { Phase: NativePhase.Ready, DailyReview.OffersQuickPass: true })
             yield return QuickPass(controller, style, state.DailyReview.Material.TodaysMisses.Length);
         yield return guided ? SelfStudyCollapsed(controller, style, state) : SelfStudyExpanded(controller, style, state);
+        foreach (var card in AppIntroduction.Card(controller, IntroducedTab.Study, style))
+            yield return card;
         if (Recent(controller, style, state) is { } recent)
             yield return recent;
     }

@@ -583,16 +583,6 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         Action = action,
     };
 
-    /// <summary>
-    /// An auth page submit button. The released macOS app is the Blazor auth pages, whose submit is a
-    /// full-width Bootstrap .btn-primary (white label on #0D6EFD, 0.65 opacity when disabled); the
-    /// theme Primary with OnPrimary ink reads as disabled there. iOS keeps <paramref name="ios"/>.
-    /// </summary>
-    internal ActionButton AuthSubmit(string key, string title, bool enabled, Action action,
-        Func<ActionButton> ios) => OperatingSystem.IsMacOS()
-            ? Button(key, title, action, AppButtonRole.Login, enabled, fullWidth: true)
-            : ios();
-
     /// <summary>The image scale of a source Views.Image: the old bridge draws it large at the body font.</summary>
     internal const string SourceImageScale = "large";
 

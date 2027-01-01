@@ -2,34 +2,9 @@ using System.Runtime.CompilerServices;
 
 namespace SentenceStudio.Native.iOS.Tests;
 
-/// <summary>
-/// Slice 1 review fixes on the Next head: the source automation IDs, accessible names and
-/// enablement rules (source Features/Authentication/SignInView.cs, Features/Settings/SettingsView.cs,
-/// Features/Dashboard, App/ApplicationScene.LaunchSurface).
-/// </summary>
+/// <summary>The settings pages' automation IDs, accessible names and enablement rules, and the styles they share with the account's.</summary>
 public sealed class NativeAccountSettingsContractTests
 {
-    [Fact]
-    public void SignIn_UsesTheLoadingRuleForFieldsNoticeAndSubmitTitle()
-    {
-        var signIn = Source("Views/Account/SignInComponent.cs");
-        Assert.Contains("\"native.auth.loading\"", signIn);
-        Assert.Contains("var enabled = controller.CanAuthenticate && !busy;", signIn);
-        Assert.Contains("busy || loading ? \"Login_SigningIn\"", signIn);
-        var controller = Source("App/AppController.cs");
-        Assert.Contains("CanAuthenticate => _auth is not null && Auth.Phase != NativePhase.Loading", controller);
-    }
-
-    [Fact]
-    public void SignIn_BrandKeepsTheSourceId_AndTheVisibilityButtonIsNamedByItsAction()
-    {
-        var parts = Source("Views/Account/AccountComponents.cs");
-        Assert.Contains("new(prefix + \".brand\")", parts);
-        var secret = SourceSlice.Between(parts, "internal static Element SecretField(", "internal static LabeledContent Field(");
-        Assert.Contains("text(shown ? NativeText.HidePassword : NativeText.ShowPassword)", secret);
-        Assert.Contains("IsEnabled = enabled,", SourceSlice.From(secret, "new ActionButton(id + \".visibility\")"));
-    }
-
     [Fact]
     public void Settings_RestoresTheSourceIds()
     {
@@ -57,11 +32,6 @@ public sealed class NativeAccountSettingsContractTests
         var app = Source("App/AppRootComponent.cs");
         Assert.Contains("AppFormPage.Screen(new Form(\"native.settings.sidebar.form\")", app);
         Assert.Contains("}, \"native.settings.sidebar\")),", app);
-        var signIn = Source("Views/Account/SignInComponent.cs");
-        Assert.Contains("Children = sections.ToArray() }, \"native.app.root\", iosScreen: true));", signIn);
-        Assert.Contains("MessageToast(\"native.auth.toast\", controller.AccountToast,", signIn);
-        // A Form-level OnTapGesture takes the row buttons' taps (Create one did nothing).
-        Assert.DoesNotContain("ClearsFocus", signIn);
         // Source NoticesView.cs:51: the alert's ID is the text's ID.
         Assert.Contains("style.AlertPanel(key + \".alert\", [style.Text(key, message,",
             Source("Views/Sam/NoticesComponent.cs"));
@@ -91,27 +61,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("SettingsPage = null;", close);
         Assert.DoesNotContain("CloseSettings();", close);
         Assert.Contains("_controller.CloseSettingsPage();", Source("App/AppRootComponent.cs"));
-    }
-
-    [Fact]
-    public void SecretField_KeepsThePlaceholderAtTheFieldStart()
-    {
-        var parts = Source("Views/Account/AccountComponents.cs");
-        var secret = SourceSlice.Between(parts, "internal static Element SecretField(", "internal static LabeledContent Field(");
-        Assert.DoesNotContain("TextAlignment", secret);
-    }
-
-    [Fact]
-    public void AccountFields_AreNamedByTheirLabel()
-    {
-        // Source NativeForm.cs:36-38 and SignInView.cs:139: each field is named by its label.
-        var parts = Source("Views/Account/AccountComponents.cs");
-        var secret = SourceSlice.Between(parts, "internal static Element SecretField(", "internal static LabeledContent Field(");
-        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(secret, "new SecureField(id)", "new LabeledContent("));
-        var field = SourceSlice.From(parts, "internal static LabeledContent Field(");
-        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(field, "new TextField(id)", "}],"));
-        var pages = Source("Views/Settings/SettingsPagesComponents.cs");
-        Assert.Contains("AccessibilityText = label,", SourceSlice.Between(pages, "private static LabeledContent Secret(", "private static VStack Rules("));
     }
 
     [Fact]
@@ -161,7 +110,7 @@ public sealed class NativeAccountSettingsContractTests
     public void SourceSwitchesAndMenus_UseThePrimaryTint()
     {
         // Source NativeForm.cs:83-88, 104-121, 169-174 (Choice and Switch) and QuizSettingsView.cs:31,48.
-        var signIn = SourceSlice.From(Source("Views/Account/SignInComponent.cs"), "new Toggle(NativeAccess.RememberMe)");
+        var signIn = SourceSlice.From(Source("Views/Account/AccountForms.cs"), "new Toggle(NativeAccess.RememberMe)");
         Assert.Contains("TintLight = AppColors.SwitchTrack.Light,", SourceSlice.Between(signIn, "{", "Changed ="));
         var quiz = Source("Views/Settings/QuizSettingsComponent.cs");
         // A menu's value is text on the surface, so it takes the readable primary; a switch's tint is a fill.
@@ -178,7 +127,7 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("SwitchTrack = new(appearance.Primary.Light, appearance.PrimaryText.Dark);",
             Source("Controls/AppCompositions.cs"));
         // No switch anywhere tints its track with the fill primary.
-        foreach (var file in new[] { "Views/Settings/QuizSettingsComponent.cs", "Views/Account/SignInComponent.cs",
+        foreach (var file in new[] { "Views/Settings/QuizSettingsComponent.cs", "Views/Account/AccountForms.cs",
             "Views/Library/ImportContentComponent.cs", "Views/Library/YouTubeImportComponent.cs",
             "Views/Library/YouTubeChannelComponent.cs", "Views/Dashboard/DashboardChooseOwn.cs" })
         {
@@ -329,7 +278,7 @@ public sealed class NativeAccountSettingsContractTests
     public void SignInSubmit_IsPrimaryTintedWithAnOnPrimaryLabel()
     {
         var style = Source("Styling/AppStyle.cs");
-        var prominent = SourceSlice.Between(style, "internal static ActionButton Prominent(", "internal ActionButton AuthSubmit(");
+        var prominent = SourceSlice.Between(style, "internal static ActionButton Prominent(", "internal const string SourceImageScale");
         Assert.Contains("Style = \"borderedProminent\",", prominent);
         // Callers that pass no tint get the default Primary fill.
         Assert.Contains("TintLight = (tint ?? AppColors.Primary).Light,", prominent);
@@ -338,32 +287,12 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("IsEnabled = enabled,", prominent);
         // R8-19 (Captain-approved deviation): Sign In is a full-width theme Primary button that keeps
         // the Primary fill when disabled; the other Prominent callers keep the source style.
-        var signIn = Source("Views/Account/SignInComponent.cs");
-        Assert.DoesNotContain("AppStyle.Prominent(NativeAccess.SignIn,", signIn);
-        Assert.Contains("style.Button(NativeAccess.SignIn,", signIn);
-        Assert.Contains("OperatingSystem.IsMacOS() ? AppButtonRole.Login : AppButtonRole.Primary,", signIn);
-        Assert.Contains("controller.CanSignIn, fullWidth: true)", signIn);
+        Assert.Contains("StartButtons.Leading(style, NativeAccess.SignIn,", Source("Views/Account/AccountForms.cs"));
+        Assert.Contains("Opacity(enabled ? 1 : 0.65)", Source("Views/Account/StartButtons.cs"));
         var button = SourceSlice.Between(style, "internal ActionButton Button(", "internal const double InputLineHeight");
         Assert.Contains("AppButtonRole.Primary => appearance.Primary,", button);
         Assert.Contains("AppButtonRole.Primary => appearance.OnPrimary,", button);
         Assert.Contains("DisabledOpacity = 0.65,", button);
-    }
-
-    [Fact]
-    public void ShowHidePassword_ClosesTheKeyboard()
-    {
-        // iOS closes the keyboard; on macOS the released field keeps the focus (ac92b130 review M1).
-        var controller = Source("App/AppController.cs");
-        Assert.Contains("if (!OperatingSystem.IsMacOS())\n            FocusedSecret = null;",
-            SourceSlice.FromTo(controller, "void ClearSecretFocusOnIOS()", "}").Replace("\r\n", "\n"));
-        Assert.Contains("ClearSecretFocusOnIOS();", SourceSlice.FromTo(controller, "TogglePassword()", "Publish();"));
-        var account = Source("App/AppController.Account.cs");
-        Assert.Contains("ClearSecretFocusOnIOS();", SourceSlice.FromTo(account, "ToggleRegisterPassword()", "Publish();"));
-        Assert.Contains("ClearSecretFocusOnIOS();", SourceSlice.FromTo(account, "ToggleRegisterConfirm()", "Publish();"));
-        var secret = SourceSlice.Between(Source("Views/Account/AccountComponents.cs"),
-            "internal static Element SecretField(", "internal static LabeledContent Field(");
-        Assert.Contains("Focused = focused, FocusChanged = focusChanged,", secret);
-        Assert.Contains("_controller.FocusedSecret == NativeAccess.Password", Source("App/AppRootComponent.cs"));
     }
 
     [Fact]
@@ -373,10 +302,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.DoesNotContain("SourceImageSize", style);
         Assert.Contains("internal const string SourceImageScale = \"large\";", style);
         Assert.Contains("ImageScale = SourceImageScale,", style);
-        var parts = Source("Views/Account/AccountComponents.cs");
-        Assert.Contains("\"translate\", AppColors.Text, imageScale: AppStyle.SourceImageScale)", parts);
-        Assert.Contains("imageScale: AppStyle.SourceImageScale)", SourceSlice.Between(parts,
-            "internal static Element SecretField(", "internal static LabeledContent Field("));
         Assert.DoesNotContain("SourceImageSize", Source("Views/Dashboard/StudyBoardComponent.cs"));
     }
 
@@ -398,58 +323,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.Contains("FrameAlignment = \"trailing\",", ends);
     }
 
-    // Area J review L1-L3 (6bb6ce8e): on macOS a route change clears the sign-in error (released
-    // LoginPage starts with errorMessage null), the auth column is capped at the released 440 px,
-    // and the error alert has no icon. iOS keeps its released behavior.
-    [Fact]
-    public void MacOSAuth_ClearsErrorOnRouteChange_CapsCardWidth_AndDropsAlertIcon()
-    {
-        var account = Source("App/AppController.Account.cs");
-        var open = SourceSlice.Between(account, "private void OpenAccountEntry(", "internal void ChangeRegisterName(");
-        Assert.Contains("OperatingSystem.IsMacOS() && Auth is { Phase: NativePhase.Error, ErrorKey: not null }", open);
-        Assert.Contains("Auth = Auth with { Phase = NativePhase.Ready, ErrorKey = null };", open);
-
-        var parts = Source("Views/Account/AccountComponents.cs");
-        Assert.Contains("internal const double MacOSCardWidth = 440;", parts);
-        Assert.Contains("form.Frame(maxWidth: MacOSCardWidth)", parts);
-        Assert.Contains(": iosScreen ? AppFormPage.Screen(form, id) : form;", parts);
-        Assert.Equal(4, parts.Split("return AccountParts.Page(new Form(Screen)").Length - 1);
-        Assert.DoesNotContain("return new Form(Screen)", parts);
-
-        var signIn = Source("Views/Account/SignInComponent.cs");
-        Assert.Contains("AccountParts.Page(new Form(\"native.auth.screen\")", signIn);
-        Assert.Contains("NativeMessageKind.Error, text, icon: false)", signIn);
-        var style = Source("Styling/AppStyle.cs");
-        Assert.Contains("Element content = inline && icon", style);
-    }
-
-    // Stacked auth labels (macOS): the released form-label over a full-width input with its
-    // placeholder on one line, and a click on the field area (also the left half) focuses the
-    // field. iOS keeps its LabeledContent rows.
-    [Fact]
-    public void MacOSAuthFields_StackLabelOverInput_AndIOSKeepsRows()
-    {
-        var parts = Source("Views/Account/AccountComponents.cs");
-        var auth = SourceSlice.Between(parts, "internal static Element AuthField(", "private static string Prompt(");
-        Assert.Contains("if (!OperatingSystem.IsMacOS())\n            return Field(", auth.Replace("\r\n", "\n"));
-        Assert.Contains("return Stacked(style, id, label, new TextField(id)", auth);
-        // ac92b130 review M1: without labelsHidden a macOS Form puts the editable part in the
-        // trailing half of the box, so a left-half click does not focus the field.
-        Assert.Contains("}.LabelsHidden());", auth);
-        var secret = SourceSlice.Between(parts, "internal static Element SecretField(", "private static Surface Stacked(");
-        Assert.Contains("macOS ? UnderPlaceholder(id, placeholder, value, input.LabelsHidden()) : input,", secret);
-        Assert.Contains("PlaceholderColorLight = AppColors.Tertiary.Light,", auth);
-        Assert.Contains("? Stacked(style, id, label, row)", secret);
-        Assert.Contains(": new LabeledContent(id + \".row\") { Title = label, Children = [row] };", secret);
-        // ac92b130 review 2 L1: a Surface with no Axis stacks vertically; any Axis turns the label
-        // into a side-by-side row again.
-        var stacked = SourceSlice.Between(parts, "private static Surface Stacked(", "internal static Element AuthField(");
-        Assert.DoesNotContain("Axis", stacked);
-        Assert.Contains("style.InputBox(id + \".box\", input.TextFieldStyle(TextFieldStyle.Plain), compact: true),", stacked);
-        Assert.Equal(3, parts.Split("AccountParts.AuthField(").Length - 1);
-        Assert.Contains("AccountParts.AuthField(style, NativeAccess.Email,", Source("Views/Account/SignInComponent.cs"));
-    }
-
     // 6da56add L2: the released NativeForm.Editor MinHeight has no Dynamic Type factor, so the
     // Import paste editor stays 192 pt at AX-XXXL. Only the drawn text uses InputAtTextScale.
     [Fact]
@@ -462,29 +335,6 @@ public sealed class NativeAccountSettingsContractTests
         Assert.DoesNotContain("MinHeight = rows * size", editor);
         Assert.DoesNotContain("MinHeight = rows * font.", editor);
         Assert.Contains("/// </summary>\n    internal Surface InlineToast(", style.Replace("\r\n", "\n"));
-    }
-
-    // Area J-8/J-5: on macOS the auth submits are the released Blazor .btn-primary (Login role,
-    // full width); iOS keeps the source Prominent button through the iOS factory.
-    [Theory]
-    [InlineData("\"native.register.go-to-sign-in\"")]
-    [InlineData("\"native.register.submit\"")]
-    [InlineData("\"native.forgot.back\"")]
-    [InlineData("\"native.forgot.submit\"")]
-    public void AuthSubmits_AreReleasedPrimaryOnMacOSAndProminentOnIOS(string marker)
-    {
-        var source = Source("Views/Account/AccountComponents.cs");
-        var at = source.IndexOf("style.AuthSubmit(", source.IndexOf(marker, StringComparison.Ordinal) - 120,
-            StringComparison.Ordinal);
-        Assert.True(at > 0, $"{marker} has no AuthSubmit");
-        var call = source[at..(at + 420)];
-        Assert.Contains(marker, call);
-        Assert.Contains("() => AppStyle.Prominent(", call);
-        var factory = SourceSlice.Between(Source("Styling/AppStyle.cs"), "internal ActionButton AuthSubmit(",
-            "internal const string SourceImageScale");
-        Assert.Contains("OperatingSystem.IsMacOS()", factory);
-        Assert.Contains("Button(key, title, action, AppButtonRole.Login, enabled, fullWidth: true)", factory);
-        Assert.Contains(": ios();", factory);
     }
 
     [Fact]
@@ -513,10 +363,6 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Theory]
-    [InlineData("Views/Account/OnboardingComponent.cs", "Prominent(\"native.onboarding.start\"")]
-    [InlineData("Views/Account/OnboardingComponent.cs", "Prominent(\"native.onboarding.finish.starter\"")]
-    [InlineData("Views/Account/OnboardingComponent.cs", "Prominent(\"native.onboarding.next\"")]
-    [InlineData("Views/Account/ReadinessComponent.cs", "Prominent(\"native.auth.sync.retry\"")]
     [InlineData("Views/Settings/SamSettingsComponent.cs", "Prominent(id,")]
     [InlineData("Views/Library/VocabularyDuplicatesComponent.cs", "Prominent(Prefix + \".mergeall\"")]
     [InlineData("Views/Library/VocabularyWordComponent.cs", "Prominent(id + \".keep\"")]
@@ -553,8 +399,7 @@ public sealed class NativeAccountSettingsContractTests
     }
 
     [Theory]
-    [InlineData("Views/Account/SignInComponent.cs")]
-    [InlineData("Views/Account/ReadinessComponent.cs")]
+    [InlineData("Views/Account/AccountForms.cs")]
     [InlineData("Views/Settings/QuizSettingsComponent.cs")]
     [InlineData("Views/Library/YouTubeImportComponent.cs")]
     [InlineData("Views/Activities/ClozeComponent.cs")]

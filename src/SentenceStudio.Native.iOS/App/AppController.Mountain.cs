@@ -55,6 +55,7 @@ internal sealed partial class AppController
         if (!_mountainOpen)
             return;
         _mountainOpen = false;
+        KeepLibraryListSeen();
         _mountain?.ClosePicked();
         Publish();
     }
@@ -108,6 +109,7 @@ internal sealed partial class AppController
             return;
         _mountainSyncedAt = at;
         RefreshLibraryCounts();
+        RefreshIntroductions();
         FollowStudyMountain(again: true);
     });
 

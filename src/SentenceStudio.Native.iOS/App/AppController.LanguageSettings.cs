@@ -99,6 +99,8 @@ internal sealed partial class AppController
             // it is shown at once.
             if (result.AppLanguageMoved)
                 await RefreshProfileSummaryAsync();
+            // Settings' introduction names two guesses, and one may just have been changed.
+            RefreshIntroductions();
         }
     }
 
