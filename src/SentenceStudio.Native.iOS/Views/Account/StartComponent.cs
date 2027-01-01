@@ -16,10 +16,16 @@ internal sealed class StartComponent : Component, IDisposable
     /// <summary>A page lower than this has no room for buttons that stay in sight (a phone on its side).</summary>
     private const double StayingMinHeight = 560;
 
+    /// <summary>A phone this high on its side is an opened Duo.</summary>
+    private const double BookMinHeight = 500;
+
+    private const double GroupGap = 32;
+
     private readonly AppController _controller;
     private readonly StartPictures _pictures;
     private StartStep _step;
     private double _steps;
+    private CoreGraphics.CGRect _book, _window;
 
     internal StartComponent(AppController controller)
     {
@@ -42,13 +48,19 @@ internal sealed class StartComponent : Component, IDisposable
         var screen = StartText.Screen(state, Text);
         if (state.Step != _step)
             (_step, _steps) = (state.Step, _steps + 1);
+        var content = IsWide(style, state) ? Wide(style, state, screen) : Narrow(style, state, screen);
         var page = new VStack(Prefix)
         {
             Spacing = 0,
             // The page has no title bar that would say it is another one.
             Announcement = screen.Title,
             AnnouncementRequest = _steps,
-            Children = [NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale) ? Wide(style, state, screen) : Narrow(style, state, screen)],
+            // Back is a button of the system's bar: at the top, or in the rail at the side of a Duo.
+            Children = [new NavigationStack(Prefix + ".stack")
+            {
+                Children = [new Toolbar(Prefix + ".toolbar") { Children = [content, .. Back(state)] }
+                    .ToolbarVisibility(state.CanGoBack ? Visibility.Automatic : Visibility.Hidden, ToolbarPlacement.NavigationBar)],
+            }],
         };
         // "Account deleted." is said here.
         return style.MessageToast("native.auth.toast", _controller.AccountToast, _controller.CloseAccountToast, page);
@@ -57,6 +69,12 @@ internal sealed class StartComponent : Component, IDisposable
     // Each step, and each form of the account's, opens at its top.
     private string PageOf(StartState state) => state.Step == StartStep.Account ? $"{Prefix}.page.{_controller.AccountEntry.ToString().ToLowerInvariant()}"
         : $"{Prefix}.page.{state.Step.ToString().ToLowerInvariant()}";
+
+    private static bool IsOnItsSide(AppStyle style) => style.ViewportWidth > style.ViewportHeight;
+
+    // A partly folded Duo held upright has a half over the other; a form stays whole there, as the keyboard takes the lower half.
+    private bool IsWide(AppStyle style, StartState state) => NativeAdaptiveLayout.StudyBoardSideBySide(style.ViewportWidth, style.TextScale)
+        || _controller.IsHingePartlyOpen && (IsOnItsSide(style) || state.Step != StartStep.Account);
 
     private static bool IsWelcome(StartState state) => state.Step is StartStep.Open or StartStep.Loading;
 
@@ -70,11 +88,12 @@ internal sealed class StartComponent : Component, IDisposable
 
     // ------------------------------------------------------------------ side by side
 
-    private HStack Wide(AppStyle style, StartState state, StartScreenText screen)
+    private Element Wide(AppStyle style, StartState state, StartScreenText screen)
     {
-        // A foldable held like a book has a half on each side of its hinge.
-        var side = Math.Round(style.ViewportWidth * (_controller.IsHingePartlyOpen ? 0.5 : 0.46));
-        var inset = style.ViewportWidth >= 900 ? 40 : 28;
+        // The opened Duo is a book: the system keeps a half on each side of its hinge. A phone on its side has no second half.
+        var isBook = _controller.IsHingePartlyOpen || NativeDeviceIdiom.IsPhone && style.ViewportHeight >= BookMinHeight;
+        var inset = !isBook && style.ViewportWidth >= 900 ? 40 : 28;
+        var side = Math.Round(style.ViewportWidth * (!isBook ? 0.46 : IsOnItsSide(style) ? 0.5 : 1));
         var top = TopOf(style, inset);
         var isWelcome = IsWelcome(state);
         Element[] said = isWelcome
@@ -95,23 +114,51 @@ internal sealed class StartComponent : Component, IDisposable
         // Not the same element in another shape: the picture's room is measured anew.
         Element left = new VStack(Prefix + (isWelcome ? ".side.welcome" : ".side")) { Spacing = 0, Alignment = HorizontalAlignment.Leading, Children = said };
         if (!isWelcome)
-            left = left.Padding(new EdgeInsets(top, inset, top, inset));
-        left = left.Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading).Frame(width: side)
+            left = left.Padding(new EdgeInsets(top, inset, isBook ? 12 : top, inset));
+        left = (isBook ? left.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading)
+                : left.Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading).Frame(width: side))
             .Background((isWelcome ? AppColors.Primary : AppColors.Page).ToColor());
         // Its mountain stands on the edge of the screen.
         if (isWelcome)
             left = left.IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);
+        var answers = Answers(style, state, screen, inset, []).Frame(maxWidth: 720)
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Leading);
+        if (isBook)
+            return new CustomLayout(Prefix + ".book.layers")
+            {
+                Layout = AppOverlayLayout.Instance,
+                Children =
+                [
+                    new VStack(Prefix + ".window").Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+                        .Background(AppColors.Page.ToColor()).OnGeometryChange(CoordinateSpace.Global, frame => Measured(ref _window, frame)).IgnoresSafeArea(),
+                    new ArrangementView(Prefix + ".book") { Style = "split", Children = [left.SplitArrangementLayoutRatio(HingeShare(style)), answers] }
+                        .OnGeometryChange(CoordinateSpace.Global, frame => Measured(ref _book, frame)),
+                ],
+            };
         return new HStack(Prefix + ".halves")
         {
             Spacing = 0,
             Alignment = VerticalAlignment.Top,
-            Children =
-            [
-                left,
-                Answers(style, state, screen, inset, Back(state) is { } back ? [back] : []).Frame(maxWidth: 720)
-                    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Leading),
-            ],
+            Children = [left, answers],
         };
+    }
+
+    // The hinge is in the middle of the window. The halves share what the controls at the side leave of it, so the first
+    // half is the larger share of that.
+    private double HingeShare(AppStyle style)
+    {
+        if (_book.Width <= 0 || _book.Height <= 0 || _window.Width <= 0 || _window.Height <= 0)
+            return 0.5;
+        var share = IsOnItsSide(style) ? (_window.GetMidX() - _book.X) / _book.Width : (_window.GetMidY() - _book.Y) / _book.Height;
+        return Math.Clamp(share, 0.4, 0.65);
+    }
+
+    private void Measured(ref CoreGraphics.CGRect place, CoreGraphics.CGRect frame)
+    {
+        if (Math.Abs(place.X - frame.X) < 0.5 && Math.Abs(place.Y - frame.Y) < 0.5 && Math.Abs(place.Width - frame.Width) < 0.5 && Math.Abs(place.Height - frame.Height) < 0.5)
+            return;
+        place = frame;
+        Render("start-book");
     }
 
     // ------------------------------------------------------------------ one column
@@ -122,8 +169,6 @@ internal sealed class StartComponent : Component, IDisposable
         if (!IsWelcome(state))
         {
             var over = new List<Element>();
-            if (Back(state) is { } back)
-                over.Add(back);
             over.Add(Says(style, screen, style.ViewportWidth).Padding(new EdgeInsets(4, 0, 12, 0)));
             // Under the words it stays in sight, above "That's enough".
             if (HasMountain(state) && (state.Step != StartStep.Words || !Stays(style)))
@@ -221,14 +266,24 @@ internal sealed class StartComponent : Component, IDisposable
             };
     }
 
-    private ActionButton? Back(StartState state) => !state.CanGoBack ? null : new(Prefix + ".back")
-    {
-        Style = "plain",
-        AccessibilityText = Text("Onboarding_Back"),
-        Action = _controller.BackInStart,
-        Children = [((Element)AppStyle.Glyph(Prefix + ".back.symbol", "chevron.left", AppColors.Text, size: 18)).Frame(width: 44, height: 44)
-            .Background(AppColors.Card.ToColor(), Shape.Circle).ContentShape(Shape.Circle)],
-    };
+    private Element[] Back(StartState state) => !state.CanGoBack ? [] :
+    [
+        new ToolbarItem(Prefix + ".back.item")
+        {
+            Placement = "topBarLeading",
+            Children =
+            [
+                new ActionButton(Prefix + ".back")
+                {
+                    Title = Text("Onboarding_Back"),
+                    Symbol = "chevron.left",
+                    TintLight = AppColors.Text.Light,
+                    TintDark = AppColors.Text.Dark,
+                    Action = _controller.BackInStart,
+                },
+            ],
+        },
+    ];
 
     /// <summary>What the step asks. The words' buttons stay in sight under them where the page is high enough.</summary>
     /// <param name="over">What stands over it in the same column.</param>
@@ -247,7 +302,7 @@ internal sealed class StartComponent : Component, IDisposable
             [
                 new VStack(Prefix + ".answers")
                 {
-                    Spacing = LayoutMetrics.PageGap,
+                    Spacing = state.Step == StartStep.Words ? GroupGap : LayoutMetrics.PageGap,
                     Alignment = HorizontalAlignment.Leading,
                     Children = [.. over, .. Step(style, state, screen, isWhole: !stays)],
                 }.Padding(new EdgeInsets(isWide ? TopOf(style, inset) : 8, inset, isWide ? TopOf(style, inset) : 12, inset))
@@ -267,7 +322,7 @@ internal sealed class StartComponent : Component, IDisposable
                 {
                     Spacing = 4,
                     Children = [.. isWide ? Array.Empty<Element>() : [Mountain(style, state, 118).Padding(new EdgeInsets(0, 0, 6, 0))], .. WordButtons(style, screen)],
-                }.Padding(new EdgeInsets(10, inset, isWide ? inset - 16 : 4, inset)),
+                }.Padding(new EdgeInsets(10, inset, 4, inset)),
             ],
         };
     }
@@ -393,7 +448,7 @@ internal sealed class StartComponent : Component, IDisposable
 
     private VStack Group(AppStyle style, StartState state, StartWordGroup group) => new(Prefix + ".group." + group.Source)
     {
-        Spacing = 8,
+        Spacing = 12,
         Alignment = HorizontalAlignment.Leading,
         Children =
         [

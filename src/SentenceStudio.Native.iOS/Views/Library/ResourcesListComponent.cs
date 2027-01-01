@@ -47,7 +47,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
             // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
             // bar with the toolbar kept usable while searching.
-            SearchPlacement = "bottomBar",
+            SearchPlacement = controller.LibrarySearchPlacement,
             SearchKeepsToolbar = true,
             SearchText = state.SearchText,
             SearchPrompt = text("Resources_SearchPlaceholder"),
@@ -68,7 +68,7 @@ internal sealed class ResourcesListComponent(AppController controller) : Compone
             Spacing = LayoutMetrics.PageGap,
             ScrollDismissesKeyboard = "interactively",
             SearchEnabled = state.Phase != NativeResourceListPhase.Blocked,
-            SearchPlacement = "bottomBar",
+            SearchPlacement = controller.LibrarySearchPlacement,
             SearchKeepsToolbar = true,
             SearchText = state.SearchText,
             SearchPrompt = text("Resources_SearchPlaceholder"),

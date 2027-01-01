@@ -121,4 +121,16 @@ internal static class SplitLayout
     /// </summary>
     internal static double PlacePageWidth(bool regular, double windowWidth) =>
         regular ? Math.Min(windowWidth, ContentMaxWidth) : windowWidth;
+
+    /// <summary>
+    /// The system keeps a strip at one side for a Duo's bars. A phone on its side keeps one at both, for its camera.
+    /// </summary>
+    internal static bool ControlsAtSide(double leading, double trailing) => Math.Abs(trailing - leading) > 40;
+
+    /// <summary>Where a Library page has its search field; empty is the system's own place, at the top.</summary>
+    internal static string SearchPlacement(bool isPhone, bool tabBarAtSide) =>
+        isPhone && !tabBarAtSide ? string.Empty : "bottomBar";
+
+    /// <summary>The two columns of an opened Duo: the list beside the page, or behind its button where it would lie over it.</summary>
+    internal static string ListBesidePage(bool onItsSide) => onItsSide ? All : DetailOnly;
 }

@@ -92,7 +92,7 @@ internal sealed class MountainComponent : Component, IDisposable
                 if (!DismissReason.ByApp(reason))
                     browser?.CloseSorting();
             },
-            Children = [page.ScrollDisabled(_held == true)
+            Children = [WithViews(browser, page.ScrollDisabled(_held == true)
                 .Gesture(HoldSeconds, Hold, _ => LetGo(), CoordinateSpace.Global).OnGeometryChange(size =>
             {
                 if (Math.Abs(size.Width - _width) < 0.5 && Math.Abs(size.Height - _height) < 0.5)
@@ -100,9 +100,37 @@ internal sealed class MountainComponent : Component, IDisposable
                 (_width, _height) = (size.Width, size.Height);
                 Render("mountain-size");
                 _time.Update();
-            })],
+            }))],
         };
     }
+
+    private Element WithViews(AppMountainBrowser? browser, Element page) => new VStack(Prefix + ".whole")
+    {
+        Spacing = 0,
+        Children = browser?.Mountain is { Met: > 0 }
+            ? [Views(browser).Padding(new EdgeInsets(8, LayoutMetrics.CardInset, 8, LayoutMetrics.CardInset)), page] : [page],
+    }.Background(AppColors.Page.ToColor());
+
+    // Outside the page that is held: the system's segmented control gets no touch under a gesture of an element around it.
+    private Picker Views(AppMountainBrowser browser) => new(Prefix + ".view")
+    {
+        Title = Say.Title,
+        Style = "segmented",
+        Selection = browser.IsOverTime ? OverTime : browser.View.ToString(),
+        Options =
+        [
+            new PickerOption { Value = nameof(MountainView.BySource), Title = Say.BySource },
+            new PickerOption { Value = nameof(MountainView.ByPractice), Title = Say.ByPractice },
+            new PickerOption { Value = OverTime, Title = Say.OverTime },
+        ],
+        Changed = value =>
+        {
+            if (value == OverTime)
+                _controller.ShowMountainOverTime();
+            else
+                _controller.UseMountain(open => open.Show(Enum.Parse<MountainView>(value)));
+        },
+    };
 
     private IEnumerable<Element> Content(AppStyle style, AppMountainBrowser browser)
     {
@@ -125,31 +153,12 @@ internal sealed class MountainComponent : Component, IDisposable
         if (_controller.IsLibraryIntroducedOnMountain)
             foreach (var card in AppIntroduction.Card(_controller, IntroducedTab.Library, style))
                 yield return card;
-        yield return new Picker(Prefix + ".view")
-        {
-            Title = Say.Title,
-            Style = "segmented",
-            Selection = browser.IsOverTime ? OverTime : browser.View.ToString(),
-            Options =
-            [
-                new PickerOption { Value = nameof(MountainView.BySource), Title = Say.BySource },
-                new PickerOption { Value = nameof(MountainView.ByPractice), Title = Say.ByPractice },
-                new PickerOption { Value = OverTime, Title = Say.OverTime },
-            ],
-            Changed = value =>
-            {
-                if (value == OverTime)
-                    _controller.ShowMountainOverTime();
-                else
-                    _controller.UseMountain(open => open.Show(Enum.Parse<MountainView>(value)));
-            },
-        };
         // Large text has no room in the corner beside the peak: the numbers go over the mountain.
         var beside = style.TextScale <= 1.2;
         // The view before stays until the words' past is read, in the same place and as large.
         var isPlayed = _time.Player is not null;
         var controls = isPlayed ? _time.Controls(style, Math.Max(0, _width - 2 * LayoutMetrics.CardInset),
-            _height - LayoutMetrics.CardInset - 32 - 2 * LayoutMetrics.PageGap - RoomHeight(style, beside), hasMonth: beside) : null;
+            _height - LayoutMetrics.CardInset - LayoutMetrics.PageGap - RoomHeight(style, beside), hasMonth: beside) : null;
         var numbers = isPlayed ? _time.NumbersOver : Numbers(style, Say, Prefix, mountain.Met, mountain.Known);
         if (!beside)
             yield return numbers;
@@ -186,7 +195,7 @@ internal sealed class MountainComponent : Component, IDisposable
         var full = width * (_controller.IsRegularWidth ? 0.88 : 0.8);
         if (!_controller.IsRegularWidth && !style.IsPhoneOnItsSide)
             return Math.Max(180, full);
-        var rest = 92 + 170 * Math.Max(1, style.TextScale) + (beside ? 0 : 100);
+        var rest = 44 + 170 * Math.Max(1, style.TextScale) + (beside ? 0 : 100);
         return Math.Max(220, Math.Min(full, _height - rest));
     }
 

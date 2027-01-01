@@ -48,7 +48,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                     Children = [new Form(ScreenId)
                     {
                         TitleDisplayMode = "inline",
-                        TabBarHidden = true,
+                        TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone,
                         BackgroundLight = AppColors.Page.Light,
                         BackgroundDark = AppColors.Page.Dark,
                         RowBackgroundLight = AppColors.Card.Light,
@@ -62,7 +62,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         {
             ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
-            TabBarHidden = true,
+            TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
             RowBackgroundLight = AppColors.Card.Light,

@@ -10,7 +10,7 @@ namespace SentenceStudio.Native.iOS.Tests;
 public sealed class NativeSamViewContractTests
 {
     [Fact]
-    public void SamSlotIsTheFourthTab_WithTheSourceSymbolRoleAndHiddenRule()
+    public void SamSlotIsTheFourthTab_WithTheSourceRoleAndHiddenRule()
     {
         var app = Source("App/AppRootComponent.cs");
         var shell = SourceSlice.Between(app, "private Element Shell()", "private NavigationStack StudyStack()");
@@ -20,7 +20,7 @@ public sealed class NativeSamViewContractTests
         var sam = shell.IndexOf("AppController.SamTab", StringComparison.Ordinal);
         Assert.True(study < library && library < settings && settings < sam);
         var samTab = shell[sam..];
-        Assert.Contains("Symbol = \"bubble.left.and.bubble.right.fill\"", samTab);
+        Assert.Contains("Image = \"TabSam\"", samTab);
         Assert.Contains("Role = \"search\"", samTab);
         Assert.Contains("Hidden = !_controller.IsSamSlotShown", samTab);
         Assert.Contains("Title = _controller.SamPersona", samTab);

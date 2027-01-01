@@ -135,7 +135,7 @@ internal sealed class ResourceFormComponent(AppController controller, bool creat
         // Source LearningResourceView.cs:228 (NativeForm.Page): a drag of the rows puts the keyboard away.
         ScrollDismissesKeyboard = "interactively",
         // In a regular width the Library split keeps the tab bar (AppRootComponent.LibrarySplit).
-        TabBarHidden = hidesTabBar,
+        TabBarHidden = hidesTabBar, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone,
         BackgroundLight = AppColors.Page.Light,
         BackgroundDark = AppColors.Page.Dark,
         RowBackgroundLight = AppColors.Card.Light,

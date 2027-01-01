@@ -63,7 +63,7 @@ internal sealed class VocabularyListComponent(AppController controller) : Compon
             SearchEnabled = !state.Blocked,
             // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
             // bar with the toolbar kept usable while searching.
-            SearchPlacement = "bottomBar",
+            SearchPlacement = controller.LibrarySearchPlacement,
             SearchKeepsToolbar = true,
             SearchText = state.Filters.FieldText,
             SearchPrompt = text("Vocabulary_SearchPlaceholder"),

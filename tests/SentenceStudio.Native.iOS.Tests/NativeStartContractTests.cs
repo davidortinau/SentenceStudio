@@ -31,6 +31,35 @@ public sealed class NativeStartContractTests
     }
 
     [Fact]
+    public void OnAnOpenedDuo_TheSystemPlacesTheHalvesAndBack()
+    {
+        var page = Source("Views/Account/StartComponent.cs");
+        Assert.Contains("new ArrangementView(Prefix + \".book\")", page);
+        Assert.Contains("new ToolbarItem(Prefix + \".back.item\")", page);
+    }
+
+    [Fact]
+    public void TheMountainsViews_AreOutsideThePageThatIsHeld()
+    {
+        // A system segmented control gets no touch under the hold, while an accessibility action still changes it.
+        var mountain = Source("Views/Library/MountainComponent.cs");
+        Assert.DoesNotContain("new Picker", SourceSlice.Between(mountain, "private IEnumerable<Element> Content(", "private double RoomHeight("));
+        Assert.Contains("[Views(browser)", SourceSlice.Between(mountain, "private Element WithViews(", "private Picker Views("));
+    }
+
+    [Theory]
+    [InlineData("TabStudy")]
+    [InlineData("TabLibrary")]
+    [InlineData("TabSettings")]
+    [InlineData("TabSam")]
+    public void ATabsPicture_IsInTheAppAndUsed(string name)
+    {
+        Assert.Contains($"Image = \"{name}\"", Source("App/AppRootComponent.cs"));
+        Assert.Contains("\"template\"", Source($"Resources/Assets.xcassets/{name}.imageset/Contents.json"));
+        Assert.Contains("<path", Source($"Resources/Assets.xcassets/{name}.imageset/{name}.svg"));
+    }
+
+    [Fact]
     public void ADotFallsOnce_AndNotWithReducedMotion()
     {
         var pictures = Source("Views/Account/StartPictures.cs");

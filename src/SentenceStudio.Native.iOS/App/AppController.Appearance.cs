@@ -93,6 +93,24 @@ internal sealed partial class AppController
     internal bool IsRegularWidth =>
         SplitLayout.IsRegular(HorizontalSizeClass, NativeDeviceIdiom.IsPhone, _viewportWidth);
 
+    /// <summary>
+    /// A Library page's search field is in the bottom bar, or at the top where a phone has its tab bar at the bottom.
+    /// A Duo has it at the side, but when it is open and upright.
+    /// </summary>
+    internal string LibrarySearchPlacement => SplitLayout.SearchPlacement(NativeDeviceIdiom.IsPhone, _hasControlsAtSide);
+
+    private bool _hasControlsAtSide;
+
+    /// <summary>The hinge is reported only once it moves, so what the controls leave of the window says where they are.</summary>
+    internal void ChangeControlsRoom(CoreGraphics.CGRect window, CoreGraphics.CGRect room)
+    {
+        var atSide = SplitLayout.ControlsAtSide(room.X - window.X, window.GetMaxX() - room.GetMaxX());
+        if (atSide == _hasControlsAtSide)
+            return;
+        _hasControlsAtSide = atSide;
+        Publish();
+    }
+
     internal void ChangeHorizontalSizeClass(string sizeClass)
     {
         if (sizeClass == HorizontalSizeClass)

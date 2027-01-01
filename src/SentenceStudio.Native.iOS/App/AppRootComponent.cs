@@ -198,22 +198,22 @@ internal sealed class AppRootComponent : Component, IDisposable
             [
                 new Tab(AppController.StudyTab)
                 {
-                    Title = text("Nav_Study"), Symbol = "mountain.2", Children = [StudyStack()]
+                    Title = text("Nav_Study"), Image = "TabStudy", Children = [StudyStack()]
                 },
                 new Tab(AppController.LibraryTab)
                 {
-                    Title = text("Nav_Library"), Symbol = "books.vertical", Children = [UnderTabBar("library", LibrarySplit())]
+                    Title = text("Nav_Library"), Image = "TabLibrary", Children = [UnderTabBar("library", LibrarySplit())]
                 },
                 new Tab(AppController.SettingsTab)
                 {
-                    Title = text("Settings_Title"), Symbol = "gearshape", Children = [UnderTabBar("settings", SettingsSplit())]
+                    Title = text("Settings_Title"), Image = "TabSettings", Children = [UnderTabBar("settings", SettingsSplit())]
                 },
                 // Source ApplicationScene.Sam: the unread notices on Sam's slot (0 hides it).
                 new Tab(AppController.SamTab)
                 {
                     Title = _controller.SamPersona,
                     BadgeCount = _controller.NoticeUnread,
-                    Symbol = "bubble.left.and.bubble.right.fill",
+                    Image = "TabSam",
                     Role = "search",
                     Hidden = !_controller.IsSamSlotShown,
                     Children = [new VStack("native.tab.sam.content")],
@@ -489,6 +489,10 @@ internal sealed class AppRootComponent : Component, IDisposable
     // (a phone) SwiftUI collapses the columns to one stack with the deepest open page on top.
     // The keys stay the same on every render.
     private double _sidebarWidth;
+    private string _listBesidePage = SplitLayout.All;
+    private (bool Wide, bool OnItsSide, LibraryPlace? Place, int Pages)? _listFor;
+    private bool _isListAway;
+    private CoreGraphics.CGRect _libraryWindow, _libraryRoom;
 
     private CustomLayout LibrarySplit()
     {
@@ -612,11 +616,16 @@ internal sealed class AppRootComponent : Component, IDisposable
             path.Add(WithSamEntry("native.library.word.sam",
                 new ComponentHost("native.library.word.host", _wordQuickAdd)));
         var shown = path.Count;
-        var startsInDetail = importOpen || youTubeOpen || mountainPage || mountainWord || studyResourceOpen && placeLevels == 0
+        // The opened Duo has room for two columns, the list and what is open, and folds to one. An iPad has three.
+        var twoColumns = NativeDeviceIdiom.IsPhone;
+        var startsInDetail = twoColumns || importOpen || youTubeOpen || mountainPage || mountainWord || studyResourceOpen && placeLevels == 0
             || newWordOpen && levelsUnderNewWord == 0;
         var detailRoot = SplitLayout.DetailRootIndex(startsInDetail);
         if (shown > 0)
             _libraryPinRestored = false;
+
+        if (twoColumns)
+            PlaceList((wide, _controller.Style.IsPhoneOnItsSide, place, shown));
 
         // Close the open pages above the first `count` levels, as Back from the top would.
         void CloseTo(int count)
@@ -741,8 +750,15 @@ internal sealed class AppRootComponent : Component, IDisposable
         void Select(LibraryPlace target, Action open)
         {
             // The list's row of the page under Add Word takes the form away; what is in it is asked about first.
-            if (!_controller.LeaveNewWord() || place == target)
+            if (!_controller.LeaveNewWord())
                 return;
+            if (place == target || shown == 0 && target == LibraryPlace.Mountain)
+            {
+                // Over the page, the list goes back also when its page is there already.
+                if (twoColumns && wide)
+                    ShowList(SplitLayout.ListBesidePage(_controller.Style.IsPhoneOnItsSide));
+                return;
+            }
             if (shown > 0)
             {
                 CloseTo(0);
@@ -769,18 +785,21 @@ internal sealed class AppRootComponent : Component, IDisposable
             _libraryShownColumns = null;
         if (mountainWord && !mountainPage && shown > 0)
             path[0] = WithWayBackToMountain(path[0]);
-        Element detail = shown > detailRoot
+        Element detail = twoColumns && mountainBeside ? new ComponentHost("native.mountain.host", _mountain)
+            : shown > detailRoot
             ? detailOpen ? WithFullScreenButton(path[detailRoot]) : path[detailRoot]
             : ColumnPlaceholder("native.library.detail.placeholder", mountainBeside ? string.Empty : text("Library_ChooseItem"));
         var contentWidth = SplitLayout.ContentColumnWidth(shown);
         Element split = new SplitView("native.library.split")
         {
-            ColumnVisibility = _libraryReportedVisibility
+            Style = twoColumns ? "balanced" : "automatic",
+            ColumnVisibility = twoColumns ? _listBesidePage : _libraryReportedVisibility
                 ?? _libraryShownColumns?.Visibility
                 ?? SplitLayout.Visibility(shown, startsInDetail, _libraryFullScreen),
             PreferredCompactColumn = _libraryReportedCompactColumn
                 ?? SplitLayout.CompactColumn(shown, startsInDetail),
-            SidebarToggleHidden = shown == 0,
+            // On the Duo the list can always be put away and brought back by the system's own button.
+            SidebarToggleHidden = !twoColumns && shown == 0 && !_isListAway,
             // Very large text takes the list's greatest width.
             SidebarMinWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarMinWidth,
             SidebarIdealWidth = _controller.LibraryRowsStack ? SplitLayout.SidebarMaxWidth : SplitLayout.SidebarIdealWidth,
@@ -801,12 +820,24 @@ internal sealed class AppRootComponent : Component, IDisposable
             // Leaving the detail-only view (the sidebar button) ends full screen.
             VisibilityChanged = visibility =>
             {
+                if (twoColumns)
+                {
+                    _listBesidePage = visibility;
+                    Render("library-split");
+                    return;
+                }
                 if (SplitLayout.EndsFullScreen(_libraryFullScreen, visibility))
                 {
                     _libraryFullScreen = false;
                     _libraryShownColumns = (shown, visibility);
                     Render("library-split");
                     return;
+                }
+                var isAway = shown == 0 && visibility != SplitLayout.All && _libraryPinRestored;
+                if (isAway != _isListAway)
+                {
+                    _isListAway = isAway;
+                    Render("library-split");
                 }
                 if (shown == 0 && visibility != SplitLayout.All && !_libraryPinRestored)
                 {
@@ -866,7 +897,7 @@ internal sealed class AppRootComponent : Component, IDisposable
                     _sidebarWidth = size.Width;
                     Render("library-split");
                 }),
-                content,
+                .. twoColumns ? Array.Empty<Element>() : [content],
                 new NavigationStack("native.library.detail.stack")
                 {
                     Children = [detail],
@@ -876,15 +907,51 @@ internal sealed class AppRootComponent : Component, IDisposable
                 },
             ],
         };
-        // Over the two empty columns, beside the list: SwiftUI gives three columns no way to join two of them.
+        // On an iPad it lies over the two empty columns, beside the list: SwiftUI gives three columns no way to join two of
+        // them. Where the system has put the list away it has the whole window.
         return new CustomLayout("native.library.layers")
         {
             Layout = AppOverlayLayout.Instance,
-            Children = mountainBeside && _sidebarWidth > 0
-                ? [split, new ComponentHost("native.mountain.host", _mountain).Padding(new EdgeInsets(0, _sidebarWidth, 0, 0))]
+            Children = !twoColumns && mountainBeside && _sidebarWidth > 0
+                ? [split, new ComponentHost("native.mountain.host", _mountain).Padding(new EdgeInsets(0, _isListAway ? 0 : _sidebarWidth, 0, 0))]
+                : NativeDeviceIdiom.IsPhone ? [Measured("window", frame => _libraryWindow = frame).IgnoresSafeArea(), Measured("room", frame => _libraryRoom = frame), split]
                 : [split],
         };
     }
+
+    private VStack Measured(string name, Action<CoreGraphics.CGRect> measured) =>
+        new VStack("native.library." + name).Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .OnGeometryChange(CoordinateSpace.Global, frame =>
+            {
+                measured(frame);
+                if (_libraryWindow.Width > 0 && _libraryRoom.Width > 0)
+                    _controller.ChangeControlsRoom(_libraryWindow, _libraryRoom);
+            });
+
+    // The opened Duo on its side has the list beside the page. Upright the system puts it over the page, so it waits behind its
+    // button and goes back once something was chosen. Folded, turned or opened again, the phone starts from there: what the
+    // system reports of the list while it has one column is not the learner's choice.
+    private void PlaceList((bool Wide, bool OnItsSide, LibraryPlace? Place, int Pages) now)
+    {
+        var before = _listFor;
+        _listFor = now;
+        if (!now.Wide || before == now)
+            return;
+        var list = SplitLayout.ListBesidePage(now.OnItsSide);
+        if (before is null)
+            _listBesidePage = list;
+        else if (before.Value.Wide != now.Wide || before.Value.OnItsSide != now.OnItsSide || !now.OnItsSide)
+            ShowList(list);
+    }
+
+    // After SwiftUI's own update: the element has to hold what SwiftUI reported last, or an unchanged value is not sent.
+    private void ShowList(string list) => CoreFoundation.DispatchQueue.MainQueue.DispatchAsync(() =>
+    {
+        if (_listBesidePage == list)
+            return;
+        _listBesidePage = list;
+        Render("library-split");
+    });
 
     // The page's colour behind the columns: on iPad a strip over them, behind the tab bar, shows the
     // split view's own background, which is the system's black or white.
@@ -1065,7 +1132,7 @@ internal sealed class AppRootComponent : Component, IDisposable
     // the drawer goes back. The element first holds the value SwiftUI reports; an unchanged one is not sent.
     private void OpenNewWord()
     {
-        var overPlace = _controller.IsRegularWidth && HasLibraryPage;
+        var overPlace = !NativeDeviceIdiom.IsPhone && _controller.IsRegularWidth && HasLibraryPage;
         _controller.OpenNewWord();
         if (!overPlace || _controller.NewWord is null)
             return;

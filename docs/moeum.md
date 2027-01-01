@@ -1075,3 +1075,22 @@ answer while the device went from mobile data to Wi-Fi got it.
 | Steps, Back, Sign out, "sync is pending" | Back and system Back, Sign out, the offline problem |
 | Goes on after it was closed | The draft, at each step. One the old onboarding left half done is a new or an empty account to the start |
 | Study without a target language sends the learner to it | The first screen with what is missing |
+
+## The opened Duo, after the Captain's first look
+
+What was seen on Duotopia, its cause and what stands there now. iOS only so far.
+
+| Seen | Cause | Now |
+| --- | --- | --- |
+| The Library's list was gone, with no button for it | Three columns do not fit beside each other at 951 points, so the system put the list away; the mountain lay over the split view, inset by the list's width | A phone has the system's two columns, the list and the open page. The mountain is the page when nothing is open. Upright the list waits behind the system's button. An iPad keeps three columns |
+| By practice and Over time did nothing | The hold that moves the lens was on the whole page, and a system segmented control gets no touch under such a gesture. An accessibility action still changed it, which is how it had been checked | The views stand over the page, outside the gesture |
+| The start's words lay across the hinge | The halves were 46 and 54 of 100 of what the side controls leave | An `ArrangementView`, as in the activities. Its first share is measured, so that the halves meet in the middle of the window |
+| Back was in the page | It was drawn by the app | A toolbar button; the system puts it in the rail |
+| The tab bar's icons were filled | SwiftUI fills a symbol in a tab bar | The design's four pictures, `Tab.Image` in the SwiftUI package (0.2.1-local.20270101.1) |
+| The app icon was the old one | It was planned for milestone 9 | A mountain of dots, light, dark and tinted (`scripts/draw-icons.py`). Android, the web and MAUI still have the old one |
+
+Found on the way: on an iPhone that is not a Duo the Library's search field was under the tab bar. It is at the top there now.
+
+**To check the open size without a Duo:** `xcrun devicectl device appResize start --device <iPhone simulator> --preferred-size 951x669` gives a running
+app a display of that size, and `appResize set` folds and turns it. `simctl io <simulator> screenshot --display=4` takes its picture. It has
+no side controls and no hinge. Use real touches (`ailoha ui tap --touch`), not activation.

@@ -71,7 +71,7 @@ internal sealed class SkillsListComponent(AppController controller) : Component
             SearchEnabled = true,
             // Source BrowserPage.SingleColumn: a plain native List, its search in the bottom
             // bar with the toolbar kept usable while searching.
-            SearchPlacement = "bottomBar",
+            SearchPlacement = controller.LibrarySearchPlacement,
             SearchKeepsToolbar = true,
             SearchText = state.Search,
             SearchPrompt = text("Common_Search"),
@@ -312,7 +312,7 @@ internal sealed class SkillFormComponent(AppController controller, bool creating
         var skills = controller.Skills;
         if (skills is not { IsFormOpen: true } || skills.FormState.Creating != creating)
             return SkillsListComponent.Confirmation(DialogId, null, () => { }, () => { },
-                new Form(ScreenId) { TitleDisplayMode = "inline", TabBarHidden = true, BackgroundLight = AppColors.Page.Light, BackgroundDark = AppColors.Page.Dark, RowBackgroundLight = AppColors.Card.Light, RowBackgroundDark = AppColors.Card.Dark, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
+                new Form(ScreenId) { TitleDisplayMode = "inline", TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone, BackgroundLight = AppColors.Page.Light, BackgroundDark = AppColors.Page.Dark, RowBackgroundLight = AppColors.Card.Light, RowBackgroundDark = AppColors.Card.Dark, Title = text(creating ? "SkillAdd_Title" : "SkillEdit_Title") });
         var state = skills.FormState;
         var busy = state.Phase is SkillFormPhase.Saving or SkillFormPhase.Deleting;
         var editable = state.Phase is SkillFormPhase.Creating
@@ -407,7 +407,7 @@ internal sealed class SkillFormComponent(AppController controller, bool creating
             ScrollDismissesKeyboard = "interactively",
             TitleDisplayMode = "inline",
             // Source ApplicationScene.cs:437. In a regular width the Library split keeps the tab bar.
-            TabBarHidden = true,
+            TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
             RowBackgroundLight = AppColors.Card.Light,

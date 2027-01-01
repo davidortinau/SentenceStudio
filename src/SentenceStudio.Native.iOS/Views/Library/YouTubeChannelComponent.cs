@@ -59,7 +59,7 @@ internal sealed class YouTubeChannelComponent(AppController controller) : Compon
             ScrollDismissesKeyboard = "interactively",
             Title = controller.YouTubeChannelTitle,
             TitleDisplayMode = "inline",
-            TabBarHidden = true,
+            TabBarHidden = true, TabBarHiddenOnlyInCompactWidth = NativeDeviceIdiom.IsPhone,
             BackgroundLight = AppColors.Page.Light,
             BackgroundDark = AppColors.Page.Dark,
             RowBackgroundLight = AppColors.Card.Light,
