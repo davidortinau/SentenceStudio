@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using SentenceStudio.Contracts.Profiles;
 using SentenceStudio.Data.Stores;
@@ -19,23 +20,38 @@ public static class TabIntroductions
     // Above this the Library's card no longer speaks of first words.
     private const int FirstWords = 50;
 
+    // "Got it" is being stored: a page that reads meanwhile would find the card still there.
+    private static readonly ConcurrentDictionary<(string Owner, IntroducedTab Tab), bool> PutAway = new();
+
     /// <summary>The tabs whose card is still to be shown; none without an owner or when the account is older.</summary>
     public static async Task<IReadOnlySet<IntroducedTab>> OpenAsync(
         IUserProfileStore profiles, string? owner, CancellationToken cancellationToken = default)
     {
+        var putAway = Enum.GetValues<IntroducedTab>().Where(tab => PutAway.ContainsKey((owner ?? string.Empty, tab))).ToArray();
         if (string.IsNullOrWhiteSpace(owner)
             || await profiles.GetByIdAsync(owner, cancellationToken) is not { } profile || !StartDefaults.IsNew(profile.CreatedAt)
             || await profiles.GetLanguageSettingsAsync(owner, cancellationToken) is not { } settings)
             return new HashSet<IntroducedTab>();
         return Enum.GetValues<IntroducedTab>()
             .Where(tab => settings.Own.Own(LearnerSettings.AllLanguages, SettingName(tab)) != LearnerSettings.Yes)
-            .Where(tab => tab != IntroducedTab.Settings || StillGuessed(settings)).ToHashSet();
+            .Where(tab => tab != IntroducedTab.Settings || StillGuessed(settings)).Except(putAway).ToHashSet();
     }
 
     /// <summary>"Got it". False when it could not be stored: the card then comes back.</summary>
-    public static Task<bool> GotItAsync(
-        IUserProfileStore profiles, string? owner, IntroducedTab tab, CancellationToken cancellationToken = default) =>
-        profiles.SetLanguageSettingAsync(owner, LearnerSettings.AllLanguages, SettingName(tab), LearnerSettings.Yes, cancellationToken);
+    public static async Task<bool> GotItAsync(
+        IUserProfileStore profiles, string? owner, IntroducedTab tab, CancellationToken cancellationToken = default)
+    {
+        var key = (owner ?? string.Empty, tab);
+        PutAway[key] = true;
+        try
+        {
+            return await profiles.SetLanguageSettingAsync(owner, LearnerSettings.AllLanguages, SettingName(tab), LearnerSettings.Yes, cancellationToken);
+        }
+        finally
+        {
+            PutAway.TryRemove(key, out _);
+        }
+    }
 
     /// <param name="library">The Library's mountain by source, for its card; the other tabs do not read it.</param>
     public static TabIntroduction Card(IntroducedTab tab, Func<string, string> text, Mountain? library = null)

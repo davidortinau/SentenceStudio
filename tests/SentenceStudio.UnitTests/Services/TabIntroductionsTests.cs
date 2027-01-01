@@ -38,6 +38,22 @@ public sealed class TabIntroductionsTests
     }
 
     [Fact]
+    public async Task A_page_opened_while_Got_it_is_stored_does_not_bring_the_card_back()
+    {
+        var stored = new TaskCompletionSource<bool>();
+        var store = Mock.Get(Learner(StartDefaults.NewAccountsFrom));
+        store.Setup(profiles => profiles.SetLanguageSettingAsync("me", LearnerSettings.AllLanguages, LearnerSettings.IntroStudy, LearnerSettings.Yes, It.IsAny<CancellationToken>()))
+            .Returns(stored.Task);
+        var gotIt = TabIntroductions.GotItAsync(store.Object, "me", IntroducedTab.Study);
+        (await TabIntroductions.OpenAsync(store.Object, "me")).Should().BeEquivalentTo([IntroducedTab.Library, IntroducedTab.Sam]);
+
+        // It could not be stored, and is there again.
+        stored.SetResult(false);
+        (await gotIt).Should().BeFalse();
+        (await TabIntroductions.OpenAsync(store.Object, "me")).Should().Contain(IntroducedTab.Study);
+    }
+
+    [Fact]
     public void The_cards_say_what_the_pictures_say()
     {
         Mountain Words(int count, string? source) => Mountain.BySource(Enumerable.Range(0, count)
