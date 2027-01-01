@@ -391,9 +391,13 @@ public sealed class NativeTelemetryLogProviderTests : IDisposable
         logger.LogError(Thrown("The network connection was lost."), "Unable to load plan.");
         provider.Flush(TimeSpan.FromSeconds(20));
 
-        var kept = Directory.Exists(_storage)
-            ? Directory.GetFiles(_storage, "*", SearchOption.AllDirectories)
+        // The flush can return once the exporter has taken the batch, before it has failed to send it and
+        // kept it (the SDK looks once a second whether its queue is empty), so wait for the file.
+        string[] Kept() => Directory.Exists(_storage)
+            ? [.. Directory.GetFiles(_storage, "*", SearchOption.AllDirectories).Where(file => !file.EndsWith(".tmp", StringComparison.Ordinal))]
             : [];
+        SpinWait.SpinUntil(() => Kept().Length > 0, TimeSpan.FromSeconds(20));
+        var kept = Kept();
         Assert.NotEmpty(kept);
         Assert.Contains(kept, file => File.ReadAllText(file).Contains("Unable to load plan."));
     }
