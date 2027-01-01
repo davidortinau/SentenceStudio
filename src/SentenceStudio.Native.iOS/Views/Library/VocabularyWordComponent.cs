@@ -126,14 +126,14 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
         if (state.ErrorText(text) is { } error)
             notices.Add(style.Text(Prefix + ".error", error, TextRole.Body1, AppTextTone.Danger));
         if (state.ErrorKey == VocabularyBrowser.SaveBeforeOpeningAnotherKey
-            && state is { Detail: not null, Draft: not null, Creating: false })
+            && state is { Detail: not null, Draft: not null })
         {
             notices.Add(new ActionButton(Prefix + ".unsaved.save")
             {
-                Title = text("Common_Save"),
+                Title = text(state.Creating ? "Common_Add" : "Common_Save"),
                 Symbol = "checkmark.circle",
                 IsEnabled = state.CanSave,
-                Action = () => controller.RunVocabulary(browser.SaveAsync),
+                Action = quickAdd ? controller.SaveNewWord : () => controller.RunVocabulary(browser.SaveAsync),
             });
             notices.Add(new ActionButton(Prefix + ".unsaved.discard")
             {
@@ -142,7 +142,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                 TintLight = controller.Appearance.DangerButtonFill.Light,
                 TintDark = controller.Appearance.DangerButtonFill.Dark,
                 IsEnabled = !state.Saving && !state.Deleting,
-                Action = browser.DiscardEdits,
+                Action = quickAdd ? controller.CloseNewWord : state.Creating ? controller.CloseVocabularyWord : browser.DiscardEdits,
             });
         }
         if (state.DeleteError is { } deleteError)
@@ -306,7 +306,7 @@ internal sealed class VocabularyWordComponent(AppController controller, bool cre
                 Children =
                 [
                     AppSourceMark.Word(Prefix + ".source.mark", word.Source, word.IsKnown, controller.Appearance,
-                        controller.Style.TextScale, text(VocabularyListComponent.StatusKey(word))),
+                        controller.PageStyle.TextScale, text(VocabularyListComponent.StatusKey(word))),
                     new Text(Prefix + ".source.name") { Value = text(WordSources.TextKey(word.Source)) },
                 ],
             }],

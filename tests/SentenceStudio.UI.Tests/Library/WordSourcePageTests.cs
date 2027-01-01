@@ -66,11 +66,11 @@ public sealed class WordSourcePageTests
 
         fixture.Renderer.RenderedText(id).Should().Contain("Where is this from?").And.Contain("Dramas and videos, from its type");
         fixture.Renderer.ElementTexts(id, "option", "value", _ => true).Should().HaveCount(7);
-        resource.SourceKindChosen.Should().BeFalse();
+        resource.SourceKind.Should().BeNull();
         await fixture.Renderer.ChangeElementAsync(id, "resource-source", "class");
-        (resource.SourceKind, resource.SourceKindChosen).Should().Be(("class", true));
+        resource.SourceKind.Should().Be("class");
         await fixture.Renderer.ChangeElementAsync(id, "resource-source", "");
-        (resource.SourceKind, resource.SourceKindChosen).Should().Be((null, true));
+        resource.SourceKind.Should().BeNull();
 
         var (mine, _) = await RenderSelectAsync(fixture, new LearningResource { Id = SyncIds.MyWords(Owner, "Korean") });
         fixture.Renderer.Everything(mine).Should().NotContain("resource-source");

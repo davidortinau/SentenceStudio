@@ -162,64 +162,51 @@ public sealed partial class DeviceResourceStore(
             var updatedAt = DateTime.UtcNow;
             if (updatedAt <= metadata.UpdatedAt)
                 updatedAt = metadata.UpdatedAt.AddTicks(10);
-            var fields = new List<(string Column, object? Value)>
-                { ("Title", title), ("Description", description), ("Tags", tags) };
-            var sql = """
-                UPDATE "LearningResource" SET "Title" = @title, "Description" = @description, "Tags" = @tags,
-                    "UpdatedAt" = @now
-                """;
+            var loaded = new LearningResource
+            {
+                Title = metadata.Title, Description = metadata.Description, Tags = metadata.Tags,
+                MediaType = content?.MediaType, Language = content?.Language, MediaUrl = content?.MediaUrl,
+                Transcript = content?.Transcript, Translation = content?.Translation, SourceKind = content?.SourceKind,
+            };
+            var form = new LearningResource
+            {
+                Title = title, Description = description, Tags = tags, MediaType = mediaType,
+                // A My Words list's language is fixed.
+                Language = MyWords.Is(resourceId) ? content?.Language : language, MediaUrl = mediaUrl,
+                Transcript = transcript, Translation = translation, SourceKind = sourceKind,
+            };
+            var changes = LearningResourceValues.Of(form).ChangedFrom(LearningResourceValues.Of(loaded));
             var args = new List<(string, object?)>
             {
-                ("@title", title), ("@description", description), ("@tags", tags), ("@now", updatedAt),
-                ("@owner", owner), ("@id", resourceId), ("@stored", metadata.SqliteUpdatedAtText),
+                ("@stored", metadata.SqliteUpdatedAtText),
                 ("@oTitle", metadata.Title), ("@oDescription", metadata.Description), ("@oTags", metadata.Tags),
             };
-            var where = """
-                 WHERE "Id" = @id AND "UserProfileId" = @owner AND "IsSmartResource" = 0
-                   AND "UpdatedAt" = @stored AND "Title" IS @oTitle AND "Description" IS @oDescription
-                   AND "Tags" IS @oTags
+            var asLoaded = """
+                 AND "IsSmartResource" = 0 AND "UpdatedAt" = @stored AND "Title" IS @oTitle
+                 AND "Description" IS @oDescription AND "Tags" IS @oTags
                 """;
             if (content is not null)
             {
-                // A My Words list's language is fixed.
-                if (MyWords.Is(resourceId))
-                    language = content.Language;
-                sql += ", \"MediaType\" = @mediaType, \"Language\" = @language, \"MediaUrl\" = @mediaUrl, "
-                    + "\"Transcript\" = @transcript, \"Translation\" = @translation, \"SourceKind\" = @source";
-                where += " AND \"MediaType\" IS @oMediaType AND \"Language\" IS @oLanguage AND \"MediaUrl\" IS @oMediaUrl"
-                    + " AND \"Transcript\" IS @oTranscript AND \"Translation\" IS @oTranslation"
-                    + " AND \"SourceKind\" IS @oSource";
+                asLoaded += """
+                     AND "MediaType" IS @oMediaType AND "Language" IS @oLanguage AND "MediaUrl" IS @oMediaUrl
+                     AND "Transcript" IS @oTranscript AND "Translation" IS @oTranslation AND "SourceKind" IS @oSource
+                    """;
                 args.AddRange([
-                    ("@mediaType", mediaType), ("@language", language), ("@mediaUrl", mediaUrl),
-                    ("@transcript", transcript), ("@translation", translation),
                     ("@oMediaType", content.MediaType), ("@oLanguage", content.Language),
                     ("@oMediaUrl", content.MediaUrl), ("@oTranscript", content.Transcript),
-                    ("@oTranslation", content.Translation), ("@source", sourceKind), ("@oSource", content.SourceKind)]);
-                // An unchanged type from an edit made long ago would undo a transcript harvested since.
-                if (mediaType != content.MediaType)
-                    fields.Add(("MediaType", mediaType));
-                fields.AddRange([("Language", language), ("MediaUrl", mediaUrl),
-                    ("Transcript", transcript), ("Translation", translation)]);
-                // Sent only when the learner changed it (docs/sync-contract.md, "Where a resource is from").
-                if (sourceKind != content.SourceKind)
-                    fields.Add(("SourceKind", sourceKind));
+                    ("@oTranslation", content.Translation), ("@oSource", content.SourceKind)]);
             }
-            var changed = await connection.ExecuteAsync(transaction, sql + where, cancellationToken,
-                [.. args]).ConfigureAwait(false);
-            if (changed == 1)
-            {
-                fields.Add(("UpdatedAt", updatedAt));
-                await DeviceOutbox.EnqueueRowAsync(connection, transaction, owner, "LearningResource", resourceId,
-                    fields, updatedAt, cancellationToken).ConfigureAwait(false);
+            if (changes.Count > 0 && await DeviceLibraryRows.UpdateResourceAsync(connection, transaction, owner, resourceId, changes,
+                    updatedAt, cancellationToken, asLoaded, [.. args]).ConfigureAwait(false))
                 return ResourceMetadataUpdateResult.Success;
-            }
             var smart = await connection.FirstOrDefaultAsync(transaction,
                 "SELECT \"IsSmartResource\" FROM \"LearningResource\" WHERE \"Id\" = @id AND \"UserProfileId\" = @owner",
                 r => (bool?)r.Bool("IsSmartResource"), cancellationToken, ("@id", resourceId), ("@owner", owner))
                 .ConfigureAwait(false);
             if (smart is null)
                 return ResourceMetadataUpdateResult.NotFoundOrForbidden;
-            return smart.Value ? ResourceMetadataUpdateResult.SmartReadOnly : ResourceMetadataUpdateResult.Conflict;
+            return smart.Value ? ResourceMetadataUpdateResult.SmartReadOnly
+                : changes.Count == 0 ? ResourceMetadataUpdateResult.Success : ResourceMetadataUpdateResult.Conflict;
         }, cancellationToken);
 
     public Task<NativeResourceCreateResult> CreateAsync(
@@ -357,6 +344,32 @@ public sealed partial class DeviceResourceStore(
             await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, [wordId], true,
                 DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
             return NativeResourceMutationResult.Success;
+        }, cancellationToken);
+
+    public Task<NativeResourceImportResult> AttachVocabularyAsync(
+        string owner, string resourceId, IReadOnlyCollection<string> wordIds, CancellationToken cancellationToken) =>
+        WriteAsync(owner, new NativeResourceImportResult(0, 0, NativeResourceMutationResult.NotFoundOrForbidden), async (connection, transaction) =>
+        {
+            var (language, refusal) = await EditableAsync(connection, transaction, owner, resourceId, null, false,
+                cancellationToken).ConfigureAwait(false);
+            if (refusal != NativeResourceMutationResult.Success)
+                return new NativeResourceImportResult(0, wordIds.Count, refusal);
+            var link = new List<string>();
+            foreach (var wordId in wordIds.Distinct(StringComparer.Ordinal))
+                if (await connection.ExistsAsync(transaction,
+                        """
+                        SELECT 1 FROM "VocabularyWord" w WHERE w."Id" = @w AND w."UserProfileId" = @owner AND w."Language" = @language
+                          AND NOT EXISTS (SELECT 1 FROM "ResourceVocabularyMapping" m WHERE m."ResourceId" = @r AND m."VocabularyWordId" = w."Id")
+                        """, cancellationToken, ("@w", wordId), ("@owner", owner), ("@language", language), ("@r", resourceId))
+                        .ConfigureAwait(false))
+                {
+                    await DeviceLibraryRows.LinkAsync(connection, transaction, resourceId, wordId, cancellationToken).ConfigureAwait(false);
+                    link.Add(wordId);
+                }
+            if (link.Count > 0)
+                await DeviceOutbox.EnqueueResourceLinksAsync(connection, transaction, owner, resourceId, link, true,
+                    DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
+            return new NativeResourceImportResult(link.Count, wordIds.Count - link.Count, NativeResourceMutationResult.Success);
         }, cancellationToken);
 
     public Task<NativeResourceMutationResult> CreateVocabularyAsync(

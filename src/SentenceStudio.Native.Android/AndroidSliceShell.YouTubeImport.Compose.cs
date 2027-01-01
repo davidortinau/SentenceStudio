@@ -199,7 +199,7 @@ internal sealed partial class AndroidSliceShell
             new Text(title)
             {
                 Color = palette.Text,
-                FontSize = new Sp(17),
+                FontSize = palette.Sp(17),
                 FontWeight = FontWeight.SemiBold,
                 MaxLines = 1,
                 Overflow = TextOverflow.Ellipsis,
@@ -389,7 +389,7 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.TestTag("native.import.youtube.history.count"),
             Color = palette.SecondaryText,
-            FontSize = new Sp(13),
+            FontSize = palette.Sp(13),
         }));
         foreach (var row in state.DisplayedImports)
             items.Add(new($"import.{row.Id}", () => YouTubeImportRowCard(state, row, palette)));
@@ -424,7 +424,7 @@ internal sealed partial class AndroidSliceShell
                     semantics.Role(SemanticsRole.Button);
             }),
             Color = row.IsClickable ? palette.PrimaryText : palette.Text,
-            FontSize = new Sp(16),
+            FontSize = palette.Sp(16),
             FontWeight = FontWeight.SemiBold,
             MaxLines = 2,
             Overflow = TextOverflow.Ellipsis,
@@ -436,14 +436,14 @@ internal sealed partial class AndroidSliceShell
         {
             Modifier = Modifier.Padding(end: 8, bottom: 4).TestTag($"{id}.channel"),
             Color = palette.SecondaryText,
-            FontSize = new Sp(13),
+            FontSize = palette.Sp(13),
         });
         if (row.CreatedAt is { } created)
             meta.Add(new Text(created.ToLocalTime().ToString("d", CultureInfo.CurrentCulture))
             {
                 Modifier = Modifier.Padding(end: 8, bottom: 4).TestTag($"{id}.date"),
                 Color = palette.SecondaryText,
-                FontSize = new Sp(13),
+                FontSize = palette.Sp(13),
             });
         var column = new Column(Arrangement.SpacedBy(6))
         {
@@ -714,7 +714,7 @@ internal sealed partial class AndroidSliceShell
             {
                 Modifier = Modifier.Weight(1f),
                 Color = palette.Text,
-                FontSize = new Sp(15),
+                FontSize = palette.Sp(15),
                 MaxLines = 2,
                 Overflow = TextOverflow.Ellipsis,
             },

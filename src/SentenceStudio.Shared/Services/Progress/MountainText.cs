@@ -37,6 +37,35 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string Spoken(MountainSource source) =>
         $"{Name(source.Source)}. {Counted("Mountain_Counts", "Mountain_CountsOne", source.Met, source.Known)}";
 
+    /// <summary>The large number over the mountain, and what stands under it: "1,284", "words met".</summary>
+    public (string Number, string Label) Met(int words) =>
+        (words.ToString("N0", _culture), text(words == 1 ? "Mountain_WordsMetOne" : "Mountain_WordsMet"));
+
+    /// <summary>"1,284 met".</summary>
+    public string MetCount(int words) => Format("Study_Met", words);
+
+    /// <summary>"376 known".</summary>
+    public string Known(int words) => Format("Study_Known", words);
+
+    /// <summary>The legend: an open ring is met, a filled dot is known.</summary>
+    public (string Met, string Known) Legend => (text("Mountain_Met"), text("Mountain_StateKnown"));
+
+    public string Hint => text("Mountain_Hint");
+    public string PracticeExplained => text("Mountain_PracticeExplained");
+    public string NotKnownCount(int words) => Format("Mountain_NotKnownCount", words);
+
+    public string Sort => text("Mountain_Sort");
+    public string SortHint => text("Mountain_SortHint");
+    public string SortDone => text("Mountain_SortDone");
+    public string PutInResource => text("Mountain_PutInResource");
+
+    /// <summary>"12 words are in no resource."</summary>
+    public string WithoutResource(int words) => Format(words == 1 ? "Mountain_NoResourceOne" : "Mountain_NoResource", words);
+
+    /// <summary>"12 words are in Night Ferry now."</summary>
+    public string PutDone(int words, string resource) =>
+        string.Format(_culture, text(words == 1 ? "Mountain_PutDoneOne" : "Mountain_PutDone"), words.ToString("N0", _culture), resource);
+
     /// <summary>"Bring 10 old ones back up", with how many there are.</summary>
     public string BringBack(int count) => Format(count == 1 ? "Mountain_BringBackOne" : "Mountain_BringBack", count);
 
@@ -55,13 +84,30 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
 
     // ---- Today's mountain
 
-    /// <summary>"Today's words, 12 met, 1 known. Open your mountain."; with "120 of 640" in it when not every word is shown.</summary>
-    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text(today.IsPart ? "Mountain_TodayPartSpoken" : "Mountain_TodaySpoken"),
-        Number(today.Met), Number(today.Known), Number(today.Mountain.Met));
+    /// <summary>"Today's words, 12 met, 8 practiced today, 1 known. Open your mountain."; without the
+    /// second when none was, with "120 of 640" in it when not every word is shown.</summary>
+    public string SpokenToday(TodaysMountain today) => string.Format(_culture, text((today.IsPart, today.PracticedToday > 0) switch
+        {
+            (false, false) => "Mountain_TodaySpoken",
+            (false, true) => "Mountain_TodayPracticedSpoken",
+            (true, false) => "Mountain_TodayPartSpoken",
+            _ => "Mountain_TodayPartPracticedSpoken",
+        }), Number(today.Met), Number(today.Known), Number(today.Mountain.Met), Number(today.PracticedToday));
 
     /// <summary>"120 of 640", under the mountain; null when every word is shown.</summary>
     public string? Part(TodaysMountain today) => today.IsPart
         ? string.Format(_culture, text("Mountain_TodayPart"), Number(today.Mountain.Met), Number(today.Met)) : null;
+
+    /// <summary>What is lit in the Library after a tap on today's mountain: "Today's words. 12 words met, 8 practiced today, 3 known."</summary>
+    public string TodayLit(Mountain mountain, MountainLight light)
+    {
+        var (met, known) = mountain.Count(light);
+        var practiced = mountain.PracticedToday(light);
+        return $"{text("Mountain_TodaysWords")}. " + (practiced == 0 ? Counted("Mountain_Counts", "Mountain_CountsOne", met, known)
+            : string.Format(_culture, text(met == 1 ? "Mountain_CountsPracticedOne" : "Mountain_CountsPracticed"), Number(met), Number(known), Number(practiced)));
+    }
+
+    public string ShowAll => text("Mountain_ShowAll");
 
     // ---- Over time
 
@@ -71,8 +117,23 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     public string PreviousMoment => text("Mountain_PreviousMoment");
     public string NextMoment => text("Mountain_NextMoment");
 
-    /// <summary>"June 2026".</summary>
-    public string Month(MountainTimeline timeline, int week) => timeline.Weeks[week].Start.ToString("Y", _culture);
+    /// <summary>"June 2026"; short, where the mountain leaves little room beside it, "Jun 2026".</summary>
+    public string Month(MountainTimeline timeline, int week, bool isShort = false) => timeline.Weeks[week].Start.ToString(
+        isShort ? _culture.DateTimeFormat.YearMonthPattern.Replace("MMMM", "MMM", StringComparison.Ordinal) : "Y", _culture);
+
+    /// <summary>A date under the graph: "Jun 2026", or "Jun" in a history of about a year.</summary>
+    public string GraphDate(MountainTimeline timeline, int week) => week == timeline.Last ? text("Mountain_Today")
+        : timeline.Last > MountainGraph.LongHistory ? Month(timeline, week, isShort: true) : timeline.Weeks[week].Start.ToString("MMM", _culture);
+
+    /// <summary>"Speed 2".</summary>
+    public string Speed(int speed) => string.Format(_culture, text("Mountain_Speed"), Number(speed));
+
+    /// <summary>In the place of the mountain over time while it is not offered: from when it can be watched.</summary>
+    /// <param name="from"><see cref="MountainTimeline.OfferedFrom"/>.</param>
+    public string OverTimeLater(DateOnly? from, DateOnly today) => from is { } day && day > today
+        ? string.Format(_culture, text("Mountain_TimeFrom"), day.ToString("M", _culture)) : text("Mountain_TimeNext");
+
+    public string OverTimeFailed => text("Mountain_TimeFailed");
 
     /// <summary>The slider's value for a screen reader: "Week 34. 750 met, 118 known."</summary>
     public string SpokenWeek(MountainTimeline timeline, int week) => string.Format(_culture, text("Mountain_WeekSpoken"),
@@ -135,5 +196,5 @@ public sealed class MountainText(Func<string, string> text, CultureInfo? culture
     private string Counted(string many, string one, int met, int known) =>
         string.Format(_culture, text(met == 1 ? one : many), met.ToString("N0", _culture), known.ToString("N0", _culture));
 
-    private string Format(string key, int number) => string.Format(_culture, text(key), number);
+    private string Format(string key, int number) => string.Format(_culture, text(key), number.ToString("N0", _culture));
 }

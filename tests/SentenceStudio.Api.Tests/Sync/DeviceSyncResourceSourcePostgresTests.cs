@@ -98,6 +98,22 @@ public sealed class DeviceSyncResourceSourcePostgresTests
         (await SourceAsync(harness, film)).Should().BeNull("nobody chose it");
     }
 
+    [ApplicationOperationPostgresFact]
+    public async Task A_form_that_only_changes_the_type_to_a_transcript_is_no_harvest()
+    {
+        await using var harness = await ApplicationOperationPostgresHarness.CreateAsync("source_form_type");
+        var a = await LearnerAsync(harness);
+        var film = Guid.NewGuid().ToString();
+        await PushAsync(harness, a, Create(film, new { Title = "Film", MediaType = "Video" }));
+
+        var edit = new SyncRowUpsert("LearningResource", film,
+            JsonSerializer.SerializeToElement(new { MediaType = "Transcript", UpdatedAt = Monday.AddHours(1) }), Form: true);
+        (await PushAsync(harness, a, Change(SyncChangeKinds.RowUpsert, edit, Monday.AddHours(1)))).Results.Single()
+            .Status.Should().Be(SyncPushStatus.Applied);
+
+        (await SourceAsync(harness, film)).Should().BeNull("its new type says it: reading");
+    }
+
     private static async Task<string> LearnerAsync(ApplicationOperationPostgresHarness harness)
     {
         var id = Guid.NewGuid().ToString();

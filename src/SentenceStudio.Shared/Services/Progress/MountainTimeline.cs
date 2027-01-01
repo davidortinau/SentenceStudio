@@ -77,6 +77,10 @@ public sealed class MountainTimeline
         ? Moments.FirstOrDefault(moment => moment.Week > week)?.Week ?? Last
         : Moments.LastOrDefault(moment => moment.Week < week)?.Week ?? 0;
 
+    /// <summary>The first day the mountain over time is offered when something changes from then on; null without any date.</summary>
+    public static DateOnly? OfferedFrom(MountainHistory history, TimeZoneInfo zone) => history.Words.Min(past => past.MetAt) is { } first
+        ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(first, DateTimeKind.Utc), zone)).AddDays(7) : null;
+
     /// <summary>
     /// The learner's history; null when it is not offered: its first and last change are less than seven
     /// days apart.
@@ -90,7 +94,7 @@ public sealed class MountainTimeline
         var metOn = words.Select(past => past.MetAt is { } at ? Day(at) : (DateOnly?)null).ToList();
         var known = words.SelectMany(past => past.Changes.Count > 0
                 ? past.Changes.Where(change => (change.From == VocabularyStage.Known) != (change.To == VocabularyStage.Known)).Select(change => change.At)
-                : past.Word.IsKnown && (past.MasteredAt ?? past.DeclaredAt) is { } at ? [at] : [])
+                : past.Word.IsKnown && past.KnownSince is { } at ? [at] : [])
             .Select(Day).ToList();
         var dated = metOn.OfType<DateOnly>().ToList();
         var all = dated.Concat(known).ToList();
@@ -179,7 +183,7 @@ public sealed class MountainTimeline
                 turns.Add(week);
         }
 
-        var since = past.MasteredAt ?? past.DeclaredAt;
+        var since = past.KnownSince;
         if (past.Changes.Count == 0)
         {
             if (past.Word.IsKnown && since is { } at)
@@ -322,7 +326,7 @@ public sealed record MountainFrame(MountainDrawing Words, float[] ToCome, float[
     public string CanvasLayers(Func<string?, string> color, string toCome, string changed) => string.Join('\n', new[]
     {
         ToCome.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{ToCome.Length / 3}|{toCome}||1|0"),
-        Words.CanvasLayers(color),
+        Words.CanvasLayers(color, toCome),
         Changed.Length == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{Changed.Length / 3}|{changed}||1|{ChangedLine:0.###}"),
     }.Where(lines => lines.Length > 0));
 }
@@ -341,6 +345,9 @@ public sealed class MountainPlayback(MountainTimeline timeline)
     private const double LongestWeek = 3;
 
     private readonly double _week = timeline.Last == 0 ? 0 : Math.Min(LongestWeek, Movement / timeline.Last);
+
+    /// <summary>How long a week stays when nothing happens in it.</summary>
+    public TimeSpan PerWeek(double speed = 1) => TimeSpan.FromSeconds(_week / speed);
 
     public TimeSpan Duration(double speed = 1) => TimeSpan.FromSeconds((timeline.Last * _week + timeline.Moments.Count * Pause) / speed);
 

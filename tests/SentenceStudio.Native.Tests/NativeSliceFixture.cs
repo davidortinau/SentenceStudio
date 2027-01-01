@@ -33,6 +33,7 @@ internal sealed class NativeSliceFixture : IDisposable
     public const string EmailA = "native-a@example.invalid";
     public const string EmailB = "native-b@example.invalid";
 
+    private readonly DeviceShapedDbContext.OpenCount _contexts = new();
     private readonly string _directory = Path.Combine(
         Path.GetTempPath(), "sentencestudio-native-tests", Guid.NewGuid().ToString("N"));
     private readonly string _database;
@@ -345,6 +346,10 @@ internal sealed class NativeSliceFixture : IDisposable
         try
         {
             _provider.Dispose();
+            // A read that was under way when the test ended (a word's photo loads after its editor opens)
+            // opens the database again after it is deleted. It was told to stop; wait until it has.
+            if (!_contexts.WaitUntilClosed(TimeSpan.FromSeconds(30)))
+                throw new IOException("Work outlived its test: it still holds the fixture's database.");
             foreach (var name in new[] {
                 "native-slice.sqlite", "native-slice.sqlite-wal", "native-slice.sqlite-shm" })
             {
@@ -396,7 +401,7 @@ internal sealed class NativeSliceFixture : IDisposable
             options.UseSqlite($"Data Source={_database};Pooling=False")
                 .ConfigureWarnings(w =>
                     w.Ignore(RelationalEventId.PendingModelChangesWarning)));
-        DeviceShapedDbContext.Replace(services);
+        DeviceShapedDbContext.Replace(services, _contexts);
         // Every query in these tests also runs the CoreCLR iOS interpreter check; Dispose fails
         // the test if any query tripped it, even when app code caught the exception.
         DeviceInterpreterQueryGuard.Register(services, _queryGuardFindings);

@@ -92,7 +92,7 @@ internal sealed partial class AndroidSliceShell
             menu.Add(new DropdownMenuItem(text: new Text(Localize(NativeStudyStart.AddLanguageKey))
             {
                 Color = palette.SecondaryText,
-                FontSize = new Sp(13),
+                FontSize = palette.Sp(13),
                 FontWeight = FontWeight.SemiBold,
             }, onClick: static () => { })
             {

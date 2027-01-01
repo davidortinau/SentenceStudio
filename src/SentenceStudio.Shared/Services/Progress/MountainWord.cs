@@ -12,6 +12,9 @@ public sealed record MountainWord(
     string Id, string Term, string Meaning, string? Source, bool IsKnown, DateTime? AddedAt, DateTime? LastPracticedAt, int Attempts)
 {
     public bool IsPracticed => Attempts > 0;
+
+    /// <summary>It was answered on the learner's day. Said of today's words only (<see cref="TodaysMountain"/>).</summary>
+    public bool IsPracticedToday { get; init; }
 }
 
 /// <summary>

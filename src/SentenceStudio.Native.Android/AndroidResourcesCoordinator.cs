@@ -164,6 +164,16 @@ internal sealed partial class AndroidResourcesCoordinator : IDisposable
 
     internal void OnBrowserAppeared() => Run(LoadListAsync);
 
+    /// <summary>A word was added elsewhere, perhaps to the open resource: its words are read again, the draft stays.</summary>
+    internal void OnWordsAddedElsewhere() => Run(async () =>
+    {
+        await LoadListAsync();
+        if (!IsFormOpen || IsCreating || IsNavigationBlocked)
+            return;
+        await _presenter.RefreshVocabularyAsync(_lifetime.Token);
+        Publish();
+    });
+
     internal void Search(string? query)
     {
         if (_disposed || string.Equals(_presenter.List.SearchText,

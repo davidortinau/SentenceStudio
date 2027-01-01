@@ -91,7 +91,7 @@ public sealed class CurrentProfileSummaryTool : CoachToolBase
                 NewWordCount: counts.New,
                 LearningWordCount: counts.Learning,
                 FamiliarWordCount: counts.Familiar,
-                ReviewWordCount: counts.Review,
+                ReviewWordCount: counts.Due,
                 KnownWordCount: counts.Known,
                 VocabularyScreenWordCount: counts.AllOwned,
                 SkillCount: skillCount,

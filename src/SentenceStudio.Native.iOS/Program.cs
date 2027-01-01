@@ -8,16 +8,6 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-#if DEBUG
-        if (MountainProof.Asked(out var proof))
-        {
-#if AILOHA_DEBUG
-            AilohaDebug.Start();
-#endif
-            SwiftUIApplication.Run(proof);
-            return;
-        }
-#endif
         StartupClock.Begin();
         using var controller = new AppController();
         using var scene = new AppRootComponent(controller);

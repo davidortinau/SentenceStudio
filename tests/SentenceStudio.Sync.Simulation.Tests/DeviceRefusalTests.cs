@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using SentenceStudio.Data;
 using SentenceStudio.Native;
+using SentenceStudio.Native.Device.Library;
+using SentenceStudio.Services;
 using SentenceStudio.Shared.Models;
 
 namespace SentenceStudio.Sync.Simulation.Tests;
@@ -66,6 +69,56 @@ public sealed class DeviceRefusalTests(SyncSimulationTests.Server server) : ICla
             Assert.Single(await merger.QueryAsync(
                 "SELECT \"Id\" FROM \"ResourceVocabularyMapping\" WHERE \"VocabularyWordId\" = @word AND \"ResourceId\" = @resource",
                 r => r.GetString(0), ("@word", copy), ("@resource", resources[1])));
+        });
+    }
+
+    /// <summary>
+    /// An AI merge made and undone offline, while another device deleted one of its copies: the server
+    /// refuses both, so it never has the copies the undo brought back. They go with their links, and an
+    /// answer given on one counts for the word it was a copy of, also once that is deleted.
+    /// </summary>
+    [SimulationFact]
+    public async Task An_undone_merge_the_server_refused_leaves_nothing_of_the_copies_it_brought_back_but_their_answers()
+    {
+        await WithLearnerAsync(2, async (owner, _, devices) =>
+        {
+            var (deleter, merger) = (devices[0], devices[1]);
+            var resources = await merger.QueryAsync("SELECT \"Id\" FROM \"LearningResource\" ORDER BY \"Id\"", r => r.GetString(0));
+            var first = await CreateAsync(merger, owner, "중복", resources[0]);
+            await merger.SyncAsync();
+            var second = await CreateAsync(deleter, owner, "중복", resources[1]);
+            await deleter.SyncAsync();
+            await merger.SyncAsync();
+            merger.Online = false;
+            await deleter.Library().DeleteOwnedVocabularyAsync(owner, second, default);
+            await deleter.SyncAsync();
+
+            var copy = string.Empty;
+            await merger.WriteAsync(async (connection, transaction) =>
+            {
+                var (merged, decision) = await DeviceDuplicateDecisions.MergeAndRecordAsync(connection, transaction,
+                    NullLogger.Instance, owner, first, [second], "중복", "word", null, VocabularyDuplicateDecider.Ai, null, default);
+                Assert.True(merged.Changed);
+                Assert.True(await DeviceDuplicateDecisions.UndoAsync(connection, transaction, NullLogger.Instance, owner,
+                    decision, default));
+                copy = SyncIds.RestoredDuplicateCopy(decision, second);
+            });
+            await merger.Progress.RecordAttemptAsync(new VocabularyAttempt
+            {
+                VocabularyWordId = copy, UserId = owner, Activity = "VocabularyQuiz", InputMode = InputMode.Text.ToString(),
+                WasCorrect = true, DifficultyWeight = 1f, ContextType = "Isolated", UserInput = "word", ExpectedAnswer = "word",
+                ResponseTimeMs = 1500,
+            });
+            merger.Online = true;
+            Assert.Equal(2, (await merger.SyncAsync())!.Refused);
+
+            Assert.Equal([first], await merger.QueryAsync(
+                "SELECT \"Id\" FROM \"VocabularyWord\" WHERE \"TargetLanguageTerm\" = '중복'", r => r.GetString(0)));
+            Assert.Empty(await merger.QueryAsync(
+                "SELECT \"Id\" FROM \"ResourceVocabularyMapping\" WHERE \"VocabularyWordId\" NOT IN (SELECT \"Id\" FROM \"VocabularyWord\")",
+                r => r.GetString(0)));
+            await using var db = server.Harness.NewContext();
+            Assert.Equal(1, await db.VocabularyLearningContexts.IgnoreQueryFilters().CountAsync(answer => answer.VocabularyProgress.VocabularyWordId == second));
         });
     }
 

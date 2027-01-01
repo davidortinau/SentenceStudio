@@ -128,7 +128,59 @@ public sealed class NativeStudyLibraryNavigationContractTests
         // It never waits for Vocabulary or refuses because another page is open.
         var open = SourceSlice.Between(Source("App/AppController.NewWord.cs"), "internal void OpenNewWord()", "internal void SaveNewWord()");
         Assert.DoesNotContain("IsLibraryPageOpen", open);
-        Assert.Contains("OpenForNewWordAsync(owner)", open);
+        Assert.Contains("form.OpenAsync(owner)", open);
+    }
+
+    [Fact]
+    public void ComingBackToStudy_ReadsTheCountsUnlessALoadRuns_AndALearnersFirstWordBringsThePlan()
+    {
+        var read = SourceSlice.Between(Source("App/AppController.Shell.cs"), "private void RefreshStudyWordCounts()", "private void StartSyncMonitor(");
+        Assert.Contains("Dashboard.Phase is NativePhase.Loading or NativePhase.Blocked", read);
+        Assert.DoesNotContain("IsBusy", read);
+        Assert.Contains("if (Dashboard.IsNewUser)", read);
+        Assert.Contains("ReloadStudyOfNewLearner();", Source("App/AppController.NewWord.cs"));
+    }
+
+    [Theory]
+    [InlineData("Vocabulary", "internal void OpenVocabularyWord(")]
+    [InlineData("Vocabulary", "internal void OpenVocabularyDuplicates(")]
+    [InlineData("Vocabulary", "internal void AddVocabularyWord(")]
+    [InlineData("Resources", "internal void OpenResource(")]
+    [InlineData("Resources", "internal void AddResource(")]
+    [InlineData("Library", "internal void OpenSkillCreate(")]
+    [InlineData("Library", "internal void OpenSkillEdit(")]
+    [InlineData("Lookups", "internal void OpenRecentLookups(")]
+    [InlineData("MinimalPairs", "internal void RunPairsFromList(")]
+    public void APageOpenedFromUnderAddWord_LeavesTheFormFirst(string part, string method)
+    {
+        var source = Source($"App/AppController.{part}.cs");
+        var start = source.IndexOf(method, StringComparison.Ordinal);
+        Assert.Contains("LeaveNewWord()", source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void TheMountain_IsTheLibrarysFirstPlace_AndNeedsNothingOpenBesideTheList()
+    {
+        var root = Source("App/AppRootComponent.cs");
+        Assert.True(root.IndexOf("native.library.row.mountain", StringComparison.Ordinal) < root.IndexOf("native.library.row.resources", StringComparison.Ordinal));
+        var page = Source("Views/Library/MountainComponent.cs");
+        // Over time has no segment before it has a picture.
+        Assert.Equal(2, page.Split("new PickerOption").Length - 1);
+        Assert.DoesNotContain("OverTime", page);
+        // The page's drag: on the picture no scroll could start. The dots that stay are not in the picture that follows a finger.
+        Assert.Contains("page.ScrollDisabled(_held == true)", page);
+        var picture = Source("Views/Library/MountainPicture.cs");
+        Assert.DoesNotContain(".Gesture(", picture);
+        Assert.Equal(2, picture.Split("new Canvas(").Length - 1);
+        Assert.Contains("AccessibilityAdjustableAction", picture);
+    }
+
+    [Fact]
+    public void AQuizFromTheMountain_ComesBackToTheLibrary()
+    {
+        var mountain = Source("App/AppController.Mountain.cs");
+        Assert.Contains("SelectedTab = LibraryTab;", mountain[mountain.IndexOf("private void ReturnFromQuizToMountain()", StringComparison.Ordinal)..]);
+        Assert.Contains("ReturnFromQuizToMountain();", Source("App/AppController.Study.cs"));
     }
 
     [Fact]

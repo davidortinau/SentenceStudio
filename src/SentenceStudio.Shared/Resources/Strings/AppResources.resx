@@ -10171,4 +10171,105 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
   <data name="Register_HaveAccount" xml:space="preserve">
     <value>Already have an account?</value>
   </data>
+  <data name="Mountain_WordsMet" xml:space="preserve">
+    <value>words met</value>
+    <comment>Under the large number of words met</comment>
+  </data>
+  <data name="Mountain_WordsMetOne" xml:space="preserve">
+    <value>word met</value>
+    <comment>Under the large number of words met, for one</comment>
+  </data>
+  <data name="Mountain_Met" xml:space="preserve">
+    <value>Met</value>
+    <comment>Beside an open ring: what the ring means</comment>
+  </data>
+  <data name="Mountain_Hint" xml:space="preserve">
+    <value>Tap a source, or any dot.</value>
+    <comment>Under the source buttons</comment>
+  </data>
+  <data name="Mountain_PracticeExplained" xml:space="preserve">
+    <value>What you practiced last is on top. What has waited longest is at the bottom.</value>
+    <comment>Under the mountain by practice</comment>
+  </data>
+  <data name="Mountain_NotKnownCount" xml:space="preserve">
+    <value>Not known, {0}</value>
+    <comment>Button that lights the words not known yet; {0} is how many</comment>
+  </data>
+  <data name="Mountain_Sort" xml:space="preserve">
+    <value>Sort them</value>
+    <comment>Opens the list of resources that do not say where their words are from</comment>
+  </data>
+  <data name="Mountain_SortHint" xml:space="preserve">
+    <value>Say where these are from, and their words take its color.</value>
+    <comment>Over the resources behind the words not sorted</comment>
+  </data>
+  <data name="Mountain_SortDone" xml:space="preserve">
+    <value>Every resource says where it is from.</value>
+    <comment>No resource is left to sort</comment>
+  </data>
+  <data name="Mountain_NoResource" xml:space="preserve">
+    <value>{0} words are in no resource.</value>
+    <comment>Words that are only in My Words or in nothing</comment>
+  </data>
+  <data name="Mountain_NoResourceOne" xml:space="preserve">
+    <value>{0} word is in no resource.</value>
+    <comment>One word that is only in My Words or in nothing</comment>
+  </data>
+  <data name="Mountain_PutInResource" xml:space="preserve">
+    <value>Put them in a resource</value>
+    <comment>Menu of the resources to put the words of no resource in</comment>
+  </data>
+  <data name="Mountain_PutDone" xml:space="preserve">
+    <value>{0} words are in {1} now.</value>
+    <comment>{1} is a resource title</comment>
+  </data>
+  <data name="Mountain_PutDoneOne" xml:space="preserve">
+    <value>{0} word is in {1} now.</value>
+    <comment>{1} is a resource title</comment>
+  </data>
+  <data name="Mountain_ChangeFailed" xml:space="preserve">
+    <value>This was not saved. Try again.</value>
+    <comment>Setting a source or putting words in a resource failed</comment>
+  </data>
+  <data name="Mountain_PracticeBusy" xml:space="preserve">
+    <value>Finish what is open on Study first.</value>
+    <comment>A quiz was asked for while an activity is open on the Study tab</comment>
+  </data>
+  <data name="Mountain_PracticeFailed" xml:space="preserve">
+    <value>The quiz could not start. Try again.</value>
+    <comment>The quiz from the mountain could not start</comment>
+  </data>
+  <data name="Mountain_TodayPracticedSpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {3} practiced today, {1} known. Open your mountain.</value>
+  </data>
+  <data name="Mountain_TodayPartPracticedSpoken" xml:space="preserve">
+    <value>Today's words, {0} met, {3} practiced today, {1} known. Showing {2} of them. Open your mountain.</value>
+  </data>
+  <data name="Mountain_CountsPracticed" xml:space="preserve">
+    <value>{0} words met, {2} practiced today, {1} known.</value>
+  </data>
+  <data name="Mountain_CountsPracticedOne" xml:space="preserve">
+    <value>{0} word met, {2} practiced today, {1} known.</value>
+  </data>
+  <data name="VocabWordEdit_NotAddedYet" xml:space="preserve">
+    <value>This word is not added yet. Add it or discard it.</value>
+  </data>
+  <data name="Mountain_TodaysWords" xml:space="preserve">
+    <value>Today's words</value>
+  </data>
+  <data name="Mountain_ShowAll" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="Mountain_TimeFrom" xml:space="preserve">
+    <value>You can watch your mountain grow from {0}.</value>
+  </data>
+  <data name="Mountain_TimeNext" xml:space="preserve">
+    <value>You can watch your mountain grow once you meet your next word.</value>
+  </data>
+  <data name="Mountain_TimeFailed" xml:space="preserve">
+    <value>Your history could not be read.</value>
+  </data>
+  <data name="Mountain_Speed" xml:space="preserve">
+    <value>Speed {0}</value>
+  </data>
 </root>

@@ -23,6 +23,8 @@ internal sealed partial class AppController
         if (_disposed || _services is null || RecentLookups is not null
             || Vocabulary is not { IsFormOpen: false, DuplicatePanel: null, IsNavigationBlocked: false })
             return;
+        if (!LeaveNewWord())
+            return;
         var provider = _services.Provider;
         var scope = provider.GetRequiredService<DeviceUserScopeProvider>();
         if (!scope.TryGetUserProfileId(out var owner) || string.IsNullOrWhiteSpace(owner))

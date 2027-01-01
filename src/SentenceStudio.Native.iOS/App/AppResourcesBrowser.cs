@@ -824,6 +824,15 @@ internal sealed class AppResourcesBrowser : IDisposable
             "VocabWordEdit_WordAdded", clearQuery: true,
             addedTerm: ProjectFormState().QuickAddResults.FirstOrDefault(word => word.Id == id)?.TargetTerm);
 
+    /// <summary>A word was added elsewhere, perhaps to the open resource: its words are read again, the draft stays.</summary>
+    internal async Task RefreshWordsAsync()
+    {
+        if (!_formOpen || _creating || IsNavigationBlocked)
+            return;
+        await _presenter.RefreshVocabularyAsync(_lifetime.Token);
+        Publish();
+    }
+
     internal Task CreateVocabularyAsync()
     {
         var target = QuickQuery.Trim();

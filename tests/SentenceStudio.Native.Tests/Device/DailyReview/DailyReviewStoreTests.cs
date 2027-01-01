@@ -153,6 +153,63 @@ public sealed class DailyReviewStoreTests : IDisposable
         Assert.DoesNotContain(day.Material.Pool, word => word.WordId is "1german" or "1sentence");
     }
 
+    private Task KnownAsync(string word, DateTime at, bool known = true) => _h.SeedAsync(A, async db =>
+    {
+        await db.VocabularyProgresses.Where(row => row.VocabularyWordId == word).ExecuteUpdateAsync(set => set.SetProperty(
+            row => row.VerificationState, known ? VerificationStatus.Confirmed : VerificationStatus.Reopened));
+        db.VocabularyStageChanges.Add(new VocabularyStageChange
+        {
+            Id = Guid.NewGuid().ToString("N"), UserProfileId = A, VocabularyWordId = word, ChangedAt = at,
+            FromStage = known ? VocabularyStage.Learning : VocabularyStage.Known, ToStage = known ? VocabularyStage.Known : VocabularyStage.Learning,
+        });
+    });
+
+    private static IEnumerable<string> Shown(DailyReviewDay day) => SentenceStudio.Services.Progress.TodaysSet.ReviewWords(day);
+
+    [Fact]
+    public async Task The_days_planned_word_is_the_same_all_day_also_when_it_becomes_known()
+    {
+        await SeedAsync(A);
+        Assert.Equal(["1listen"], Shown(await SameOnBothAsync(A, On(10))));
+
+        await KnownAsync("1listen", At(10, 15));
+        var learned = await SameOnBothAsync(A, On(10));
+        Assert.Equal("1late", learned.Material.Candidates[0].WordId);
+        Assert.Equal(["1listen"], Shown(learned));
+
+        // The session takes the next word; the first stays too, and both stay when that one is settled.
+        var session = learned.Open();
+        Assert.True(await Device.SaveAsync(A, session.Save(), At(10, 18)));
+        Assert.Equal(["1listen", "1late"], Shown(await SameOnBothAsync(A, On(10))));
+        await WorkAsync(Device, A, On(10));
+        Assert.Equal(["1listen", "1late"], Shown(await SameOnBothAsync(A, On(10))));
+        // It was known before the next day began.
+        Assert.DoesNotContain("1listen", Shown(await SameOnBothAsync(A, On(11))));
+    }
+
+    [Fact]
+    public async Task A_planned_word_the_learner_swapped_away_does_not_come_back_when_it_becomes_known()
+    {
+        await SeedAsync(A);
+        var session = (await SameOnBothAsync(A, On(10))).Open();
+        Assert.True(session.Swap("1weather"));
+        Assert.True(await Device.SaveAsync(A, session.Save(), At(10, 15)));
+        await KnownAsync("1listen", At(10, 16));
+
+        Assert.Equal(["1weather"], Shown(await SameOnBothAsync(A, On(10))));
+    }
+
+    [Fact]
+    public async Task A_word_known_as_the_day_began_was_not_the_one_planned()
+    {
+        await SeedAsync(A);
+        await KnownAsync("1listen", At(9, 20));
+        Assert.Equal(["1late"], Shown(await SameOnBothAsync(A, On(10))));
+
+        await KnownAsync("1listen", At(10, 15), known: false);
+        Assert.Equal(["1late"], Shown(await SameOnBothAsync(A, On(10))));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -97,26 +97,41 @@ internal sealed partial class AndroidSliceShell
 #endif
         _screenHeaderBar = null;
         ReconcileNotices();
+        // Study, the Library and what opens above them have no small text; the other screens keep their sizes.
+        var page = IsReadablePage ? AndroidVisualTheme.Readable(palette) : palette;
         var screen = Destination switch
         {
-            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, palette),
+            _ when IsLibrarySplitShown => RenderLibrarySplit(composer, page),
+            _ when IsNewWordShown => WithMoreToast(composer, VocabularyWordPage(NewWord!, page)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan
-                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
+                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page)),
             // A word Sam listed, opened above a running quiz or activity (IsRunOpen).
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary or NativeDestination.Activity
-                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(palette)),
+                when IsMoreScreenOpen => WithMoreToast(composer, RenderMoreScreen(page)),
             NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab switch
             {
-                ShellTab.Library => RenderLibrary(palette),
+                ShellTab.Library => WithMoreToast(composer, RenderLibrary(page)),
                 ShellTab.Settings => WithSettingsToast(composer, RenderSettings(palette)),
-                _ => WithDashboardToast(composer, RenderDashboard(palette)),
+                _ => WithDashboardToast(composer, RenderDashboard(page)),
             },
-            NativeDestination.Resources => RenderResources(palette),
+            NativeDestination.Resources => RenderResources(page),
             NativeDestination.VocabularyQuiz or NativeDestination.QuizSummary => RenderQuiz(palette),
-            NativeDestination.Activity => WithActivityToast(composer, RenderActivity(palette)),
+            NativeDestination.Activity => WithActivityToast(composer, RenderActivity(page)),
             NativeDestination.Onboarding => RenderOnboarding(palette),
             _ => RenderAuthentication(palette),
         };
+        if (IsReadablePage)
+        {
+            var readable = new MaterialTheme
+            {
+                Dark = theme.Dark,
+                ColorScheme = theme.ColorScheme,
+                Typography = AndroidThemeFonts.Readable(themeId, AndroidVisualTheme.ReadableText),
+                UseDynamicColor = false,
+            };
+            readable.Add(screen);
+            screen = readable;
+        }
         // Sam and his notice snackbar on every signed-in screen (source MainLayout), hosted once here.
         if (AndroidSamProjection.IsShellDestination(Destination))
             screen = WithNoticeToast(composer, WithSam(screen, palette));
@@ -148,6 +163,14 @@ internal sealed partial class AndroidSliceShell
         theme.Add(surface);
         return theme;
     }
+
+    private bool IsReadablePage => IsMoreScreenOpen || IsNewWordShown || Destination switch
+    {
+        NativeDestination.Dashboard or NativeDestination.TodaysPlan => _tab != ShellTab.Settings,
+        NativeDestination.Resources => true,
+        NativeDestination.Activity => _tab == ShellTab.Library && _activityRoute == NativeActivityCatalog.MinimalPairs,
+        _ => false,
+    };
 
     private ComposableNode RenderSignIn(AndroidVisualPalette palette)
     {
@@ -295,22 +318,25 @@ internal sealed partial class AndroidSliceShell
         var viewport = new Column(Arrangement.SpacedBy(8))
         {
             // The last card scrolls clear of a floating Sam button (docs/sam-entry.md); the tab shell has none.
-            Modifier = Modifier.FillMaxWidth().Weight(1f)
+            Modifier = StudyMeasured(Modifier.FillMaxWidth().Weight(1f), "page")
                 .VerticalScroll(_dashboardScroll)
                 .Padding(start: AndroidVisualTheme.PagePadding, top: 16,
                     end: AndroidVisualTheme.PagePadding, bottom: SamFloatingBottomRoom(16))
                 .TestTag(NativeAccess.Plan),
         };
+        var top = new Column(Arrangement.SpacedBy(8)) { Modifier = StudyMeasured(Modifier.FillMaxWidth(), "top") };
 #if DEBUG
         if (_preview)
-            viewport.Add(StatusAlert("Debug preview - isolated sample; not signed in.",
+            top.Add(StatusAlert("Debug preview - isolated sample; not signed in.",
                 palette, automationId: "native.debug.preview.banner"));
 #endif
         if (!string.IsNullOrWhiteSpace(Error.Value))
-            viewport.Add(StatusAlert(Error.Value, palette, error: true,
+            top.Add(StatusAlert(Error.Value, palette, error: true,
                 automationId: "native.shell.error"));
         if (!_preview && state.IsNewUser)
         {
+            if (!string.IsNullOrWhiteSpace(Error.Value))
+                viewport.Add(top);
             viewport.Add(RenderNewLearner(palette));
             return new Column
             {
@@ -322,15 +348,15 @@ internal sealed partial class AndroidSliceShell
         // Same honest text as the iOS Dashboard and its PendingSync phase.
         if (state.HasPendingSync
             && state.Phase is NativePhase.Ready or NativePhase.Empty)
-            viewport.Add(StatusAlert(Localize("Native_SyncPending"), palette,
+            top.Add(StatusAlert(Localize("Native_SyncPending"), palette,
                 automationId: "native.dashboard.sync.caption"));
         // The Study board (iOS StudyBoardComponent): header, focus column and the Activities
         // card. A plan that is loading, empty or failed shows in the Guided card.
         // A foldable partly folded draws the board in two halves, the app bar in the first (StudyHalves).
         var appBar = DashboardAppBar(palette);
-        var halves = StudyHalves(appBar, viewport, palette);
+        var halves = StudyHalves(appBar, viewport, top, palette);
         if (halves is null)
-            AddStudyBoard(viewport, palette);
+            AddStudyBoard(viewport, top, palette);
 
         var page = new Column
         {

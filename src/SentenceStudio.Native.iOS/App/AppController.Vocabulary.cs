@@ -42,6 +42,8 @@ internal sealed partial class AppController
     {
         if (Vocabulary is not { IsFormOpen: false, IsNavigationBlocked: false } vocabulary)
             return;
+        if (!LeaveNewWord())
+            return;
         vocabulary.OpenAllDuplicates();
     }
 
@@ -49,6 +51,8 @@ internal sealed partial class AppController
     internal void OpenVocabularyWord(string wordId)
     {
         if (Vocabulary is not { IsNavigationBlocked: false } vocabulary)
+            return;
+        if (!LeaveNewWord())
             return;
         if (vocabulary.DuplicatePanel is not null && !vocabulary.IsFormOpen)
             vocabulary.CloseDuplicates();
@@ -58,6 +62,8 @@ internal sealed partial class AppController
     internal void AddVocabularyWord()
     {
         if (Vocabulary is not { IsNavigationBlocked: false } vocabulary)
+            return;
+        if (!LeaveNewWord())
             return;
         if (vocabulary.DuplicatePanel is not null && !vocabulary.IsFormOpen)
             vocabulary.CloseDuplicates();
@@ -71,6 +77,7 @@ internal sealed partial class AppController
             return;
         ReleaseRecentLookups();
         vocabulary.Close();
+        _wordFromMountain = false;
         RefreshLibraryCounts();
         // A word saved without a resource can have made My Words.
         RefreshResourceCount();
@@ -81,6 +88,7 @@ internal sealed partial class AppController
     internal void CloseVocabularyWord()
     {
         _vocabulary?.CloseWord();
+        CloseMountainWordWhenLeft();
         Publish();
     }
 
@@ -106,8 +114,16 @@ internal sealed partial class AppController
     private async Task RunVocabularyAsync(Func<Task> action)
     {
         await action();
+        CloseMountainWordWhenLeft();
         RefreshLibraryCounts();
         Publish();
+    }
+
+    // A word opened from the mountain has no list under it: saved, deleted or left, the mountain is back.
+    private void CloseMountainWordWhenLeft()
+    {
+        if (_wordFromMountain && _vocabulary is { IsOpen: true, IsFormOpen: false, DuplicatePanel: null, IsNavigationBlocked: false })
+            CloseVocabulary();
     }
 
     private AppVocabularyBrowser CreateVocabularyBrowser()

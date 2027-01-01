@@ -58,8 +58,10 @@ public sealed class AndroidStudyBoardContractTests
         var header = SourceSlice.Between(Source(Board), "private ComposableNode StudyHeader(",
             "// ---- Focus column");
         Assert.Contains("StudyLanguageHeading(palette, 28),", header);
-        Assert.Contains("\"Study_KnownSummary\"", header);
-        Assert.Contains("vocab.New + vocab.Learning + vocab.Familiar + vocab.Review + vocab.Known", header);
+        // The shared texts and count: a ring for the words met, a dot for the known ones, one sentence for TalkBack.
+        Assert.Contains("StudySummaryText.From(vocab, Localize)", header);
+        Assert.Contains("semantics.ContentDescription(summary.Spoken)", header);
+        Assert.Contains("Count(\".met\", summary.Met, known: false), Count(\".known\", summary.Known, known: true)", header);
         // Beside the language on a wide row, under it on a narrow one.
         Assert.Contains("if (NativeAdaptiveLayout.StudyHeaderStacked(width ?? WindowWidthDp, WindowFontScale))", header);
         foreach (var key in new[] { "Study_Today", "Study_KnownToday", "Study_MovedUp", "Study_PreviewCounts", "Dashboard_DayStreak" })
@@ -163,7 +165,7 @@ public sealed class AndroidStudyBoardContractTests
     public void APlanStepsTileCarriesANumberedRing_AndSaysNextResumeOrDone()
     {
         var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(",
-            "// A determinate ring");
+            "// ---- Video Watching picker");
         Assert.Contains("mark.Step.ToString(CultureInfo.CurrentCulture)", tile);
         Assert.Contains("if (mark is { IsDone: false })", tile);
         Assert.Contains("\"Study_Minutes\"", tile);
@@ -174,8 +176,8 @@ public sealed class AndroidStudyBoardContractTests
         Assert.Contains("NativeStudyBoard.IsAvailable(tile, state.Mode, state.ChooseOwn, marks, guidedContent)", tile);
         Assert.Contains("modifier.Clickable(() => LaunchStudyTile(route))", tile);
         Assert.Contains("semantics.Role(SemanticsRole.Button);", tile);
-        var ring = SourceSlice.Between(Source(Board), "// A determinate ring", "// ---- Video Watching picker");
-        Assert.Contains("Progress = Math.Clamp(fraction, 0f, 1f),", ring);
+        // Filled from the bottom by what is done of it, solid when it is done.
+        Assert.Contains("scope.Size.Height * (1 - fraction)", tile);
     }
 
     [Fact]
@@ -214,10 +216,10 @@ public sealed class AndroidStudyBoardContractTests
         foreach (var command in new[] { "NativeDailyReviewAccess.QuickStart, StartQuickPass", "NativeDailyReviewAccess.QuickNotToday, DeclineQuickPass" })
             Assert.Contains(command, focus);
         Assert.Contains("DailyReviewWords.Guided(state.DailyReview)", Source(Board));
-        var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// A determinate ring");
+        var tile = SourceSlice.Between(Source(Board), "private ComposableNode StudyTile(", "// ---- Video Watching picker");
         Assert.Contains("DailyReviewWords.Tile(state.DailyReview)", tile);
         Assert.Contains("spoken.Add(line);", tile);
-        Assert.Contains("muted: mark.IsExtra", tile);
+        Assert.Contains("if (mark.IsExtra && !done)", tile);
         Assert.Contains("\"Study_ExtraStepSpoken\"", tile);
         Assert.Contains("NativeStudyBoard.StepCount(state.Cards).Total", tile);
         var commands = Source(Commands);

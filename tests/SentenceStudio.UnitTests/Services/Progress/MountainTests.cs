@@ -90,8 +90,8 @@ public sealed class MountainTests
                 drawing.Layers.Sum(layer => layer.Count).Should().Be(count);
                 drawing.Layers.Count.Should().BeLessThanOrEqualTo(28);
                 drawing.Layers.Where(layer => layer.IsLit).Sum(layer => layer.Count).Should().Be(mountain.Count(light).Met);
-                drawing.CanvasLayers(source => source ?? "#000").Should()
-                    .Be(MountainDrawing.For(again, layout, dark: true, light).CanvasLayers(source => source ?? "#000"));
+                drawing.CanvasLayers(source => source ?? "#000", "#page").Should()
+                    .Be(MountainDrawing.For(again, layout, dark: true, light).CanvasLayers(source => source ?? "#000", "#page"));
             }
         }
     }
@@ -157,7 +157,99 @@ public sealed class MountainTests
 
         layers[0].Should().Match<MountainLayer>(layer => layer.IsKnown && !layer.IsRing && layer.Opacity == 1);
         layers[1].IsRing.Should().Be(rings);
-        layers[1].Opacity.Should().Be(rings ? 1 : 0.4);
+        layers[1].Opacity.Should().Be(rings ? 1 : 0.55);
+    }
+
+    [Theory]
+    [InlineData(3, true), InlineData(3, false), InlineData(6, true), InlineData(6, false)]
+    public void KnownAndMet_AreToldApart_LitAndDimmed_AndNotKnownLit_IsAtFullStrength(double spacing, bool dark)
+    {
+        var mountain = Mountain.BySource([Word("a", "drama", known: true), Word("b", "drama"), Word("c", "app", known: true), Word("d", "app")]);
+        var layout = new MountainLayout(spacing, [new(10, 10), new(20, 10), new(30, 10), new(40, 10)]);
+        MountainLayer Of(MountainLight light, string source, bool known) => MountainDrawing.For(mountain, layout, dark, light).Layers
+            .Single(layer => layer.Source == source && layer.IsKnown == known);
+
+        foreach (var source in new[] { "drama", "app" })
+        {
+            var (known, met) = (Of(MountainLight.Of("drama"), source, true), Of(MountainLight.Of("drama"), source, false));
+            (met.IsRing || known.Opacity >= met.Opacity * 1.8).Should().BeTrue();
+        }
+        Of(MountainLight.Of("drama"), "drama", false).Opacity.Should().BeGreaterThanOrEqualTo(2 * Of(MountainLight.Of("drama"), "app", true).Opacity);
+
+        Of(MountainLight.NotKnown, "app", false).Should().Match<MountainLayer>(layer => layer.Opacity == 1 && layer.IsLit && layer.IsRing == spacing > 4);
+        Of(MountainLight.NotKnown, "app", true).Should().Match<MountainLayer>(layer => layer.Opacity == 0.2 && !layer.IsLit && !layer.IsRing);
+    }
+
+    // ---- A few named words
+
+    /// <summary>A mountain of 4,500 words and today's: some of each source, known and met.</summary>
+    private static (Mountain Mountain, MountainLayout Layout) Large() =>
+        (Mountain.BySource(Many(4500)), MountainLayout.For(4500, Width, Height, 44));
+
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public void AFewNamedWords_AreRaisedOverTheOthers_EachInItsColourAndState(bool dark)
+    {
+        var (mountain, layout) = Large();
+        layout.Spacing.Should().BeLessThan(9);
+        var today = Enumerable.Range(0, 12).Select(at => mountain.Words[at * 370]).ToList();
+        var light = MountainLight.These(today.Select(word => word.Id));
+
+        var drawing = MountainDrawing.For(mountain, layout, dark, light);
+
+        drawing.Layers.Should().BeEquivalentTo((drawing with { Raised = [] }).Layers).And.Subject.Sum(layer => layer.Count).Should().Be(4500, "the mountain under them is whole");
+        var raised = drawing.Raised.Where(layer => !layer.IsPage).ToList();
+        raised.Should().OnlyContain(layer => layer.IsLit && layer.Opacity == 1 && layer.IsRing == !layer.IsKnown);
+        raised.SelectMany(layer => Enumerable.Repeat((layer.Source, layer.IsKnown), layer.Count))
+            .Should().BeEquivalentTo(today.Select(word => (word.Source, word.IsKnown)));
+        raised.Should().OnlyContain(layer => Math.Abs(layer.Circles[2] + layer.Line / 2 - 6) < 0.001);
+        // Each has its disc of the page's colour under it, and a point of it shows around the word.
+        drawing.Raised[0].Should().Match<MountainLayer>(layer => layer.IsPage && !layer.IsRing && layer.Opacity == 1 && layer.Circles[2] == 7);
+        drawing.Raised.Where(layer => layer.IsPage).Sum(layer => layer.Count).Should().Be(12);
+
+        var lines = drawing.CanvasLayers(source => "#" + source, "#page").Split('\n');
+        lines.Should().HaveCount(drawing.Layers.Count + drawing.Raised.Count);
+        lines[drawing.Layers.Count].Should().EndWith("|#page||1|0");
+        (drawing.CanvasCircles().Length / 12).Should().Be(4500 + 24);
+    }
+
+    [Fact]
+    public void OtherLights_ManyWords_AndLargeDots_RaiseNothing()
+    {
+        var (mountain, layout) = Large();
+        MountainLight First(int count) => MountainLight.These(mountain.Words.Take(count).Select(word => word.Id));
+
+        foreach (var light in new[] { null, MountainLight.All, MountainLight.NotKnown, MountainLight.Of("drama"), First(0), First(61) })
+            MountainDrawing.For(mountain, layout, dark: true, light).Raised.Should().BeEmpty();
+        MountainDrawing.RaisedOf(mountain, layout, dark: true, First(60)).Where(layer => layer.IsPage).Sum(layer => layer.Count).Should().Be(60);
+        MountainDrawing.RaisedOf(mountain, layout with { Spacing = 9 }, dark: true, First(12)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RaisedWordsThatOverlap_LeaveAPartOfEachFree_AndStayInTheRoom()
+    {
+        var mountain = Mountain.BySource(Enumerable.Range(0, 4500).Select(at => Word($"w{at:0000}", "drama", known: at % 2 == 0)).ToList());
+        var layout = MountainLayout.For(4500, Width, Height, 44);
+        var light = MountainLight.These(mountain.Words.Take(3).Append(mountain.Words[^1]).Append(mountain.Words[2000]).Select(word => word.Id));
+
+        var raised = MountainDrawing.RaisedOf(mountain, layout, dark: true, light);
+
+        var drawn = raised.SelectMany((layer, turn) => layer.Circles.Chunk(3).Select(circle => (X: circle[0], Y: circle[1], R: circle[2], Turn: turn, layer.IsPage))).ToList();
+        drawn.Should().OnlyContain(circle => circle.X - 7 >= -0.01 && circle.X + 7 <= Width + 0.01 && circle.Y - 7 >= -0.01 && circle.Y + 7 <= Height + 0.01);
+        var words = drawn.Where(circle => !circle.IsPage).ToList();
+        words.Should().HaveCount(5);
+        foreach (var word in words)
+        {
+            // Some place on it is under none of the discs drawn after it.
+            var free = Enumerable.Range(0, 72).Select(at => at * Math.PI / 36).Any(angle =>
+            {
+                var (x, y) = (word.X + 5.5 * Math.Cos(angle), word.Y + 5.5 * Math.Sin(angle));
+                return drawn.Where(circle => circle.Turn > word.Turn).All(circle => Math.Pow(circle.X - x, 2) + Math.Pow(circle.Y - y, 2) > circle.R * circle.R);
+            });
+            free.Should().BeTrue();
+        }
+        // What does not touch shares its layers.
+        raised.Count(layer => layer.IsPage).Should().Be(3);
     }
 
     [Theory]
@@ -190,9 +282,9 @@ public sealed class MountainTests
             var mountain = Mountain.BySource([Word("a", "drama", known: true), Word("b", "drama")]);
             var drawing = MountainDrawing.For(mountain, new(10, [new(10.5, 20), new(20.5, 20)]), dark: true);
 
-            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0");
-            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0");
-            drawing.CanvasLayers(source => "#" + source).Should().Be("1|#drama||1|0\n1|#drama||1|1.764");
+            drawing.Layers[0].SvgPath().Should().Be("M6.3 20a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0-8.4 0z");
+            drawing.Layers[1].SvgPath().Should().Be("M17.18 20a3.32 3.32 0 1 0 6.64 0a3.32 3.32 0 1 0-6.64 0z");
+            drawing.CanvasLayers(source => "#" + source, "#page").Should().Be("1|#drama||1|0\n1|#drama||1|1.764");
             MemoryMarshal.Cast<byte, float>(drawing.CanvasCircles()).ToArray().Should().Equal(10.5f, 20f, 4.2f, 20.5f, 20f, 3.318f);
         }
         finally
@@ -338,6 +430,28 @@ public sealed class MountainTests
         Text("en-US").Card(Word("b", known: true, meaning: ""), new DateOnly(2026, 3, 1), time => time).Spoken
             .Should().Be("단어b. Known. Not sorted. Not practiced yet.");
         Text("en-US").Card(Word("b", attempts: 1), new DateOnly(2026, 3, 1), time => time).Practiced.Should().Be("Practiced before");
+    }
+
+    [Fact]
+    public void NotSorted_ListsTheResourcesThatCanSayIt_TheLargestFirst_AndTheWordsInNone()
+    {
+        MountainUnsorted.Resource Of(string id, bool smart = false) => new(id, id, "Other", smart);
+        var mine = Of(SyncIds.MyWordsPrefix + "list");
+        var unsorted = MountainUnsorted.From([("a", [Of("small"), Of("large")]), ("b", [Of("large"), mine]), ("c", [mine, Of("new", smart: true)]), ("d", [])]);
+
+        unsorted.Resources.Select(resource => (resource.Id, resource.Words)).Should().Equal(("large", 2), ("small", 1));
+        unsorted.WithoutResource.Should().Equal("c", "d");
+    }
+
+    [Fact]
+    public void WhatStandsAboutTheMountain_GroupsItsNumbers_AndKnowsOne()
+    {
+        var say = Text("en");
+        say.Met(1284).Should().Be(("1,284", "words met"));
+        say.Met(1).Should().Be(("1", "word met"));
+        say.NotKnownCount(3207).Should().Be("Not known, 3,207");
+        say.WithoutResource(1).Should().Be("1 word is in no resource.");
+        say.PutDone(1200, "Night Ferry").Should().Be("1,200 words are in Night Ferry now.");
     }
 
     [Fact]

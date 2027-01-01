@@ -111,6 +111,12 @@ public sealed record ResourceWordStats(int Words, int Known)
 public sealed record VocabularyCountFacts(
     int New, int Learning, int Familiar, int Review, int Known, int AllOwned)
 {
+    /// <summary>
+    /// The words that are due and can be offered: in a resource of the learner, as the plan and Daily Review
+    /// ask. <see cref="Review"/> also has the due words of no resource, which are never offered.
+    /// </summary>
+    public int Due { get; init; }
+
     /// <summary>No words, for a call with no owner.</summary>
     public static VocabularyCountFacts Empty { get; } = new(0, 0, 0, 0, 0, 0);
 

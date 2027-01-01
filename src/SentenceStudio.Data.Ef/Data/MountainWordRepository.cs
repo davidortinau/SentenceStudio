@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data.Stores;
 using SentenceStudio.Services;
+using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
@@ -50,7 +51,7 @@ public sealed class MountainWordRepository(IServiceProvider services, ILogger<Mo
         var (words, _) = await ReadAsync(db, userProfileId, only, cancellationToken);
         var start = DateTime.SpecifyKind(date.ToUtcMidnight(date.UserLocalDate), DateTimeKind.Utc);
         // A day wider than asked on each side, because the columns differ in how they keep a time zone: the time read decides.
-        var (early, late) = (start.AddDays(-1), start.AddDays(1));
+        var (early, late) = (start.AddDays(-1), start.AddDays(2));
         var answers = await db.VocabularyLearningContexts.AsNoTracking()
             .Where(answer => answer.LearnedAt < late && answer.InputMode.ToLower() != "passive"
                 && (answer.ContextType == null || answer.ContextType.ToLower() != "exposure"))
@@ -60,8 +61,12 @@ public sealed class MountainWordRepository(IServiceProvider services, ILogger<Mo
         var known = await db.VocabularyStageChanges.AsNoTracking()
             .Where(change => change.UserProfileId == userProfileId && change.ToStage == VocabularyStage.Known && change.ChangedAt >= early)
             .Select(change => new { change.VocabularyWordId, change.ChangedAt }).ToListAsync(cancellationToken);
+        var day = DailyReviewRules.DayKey(date.UserLocalDate);
+        var reviewed = await db.DailyReviewAnswers.AsNoTracking()
+            .Where(answer => answer.UserProfileId == userProfileId && answer.SessionDay == day && answer.WasCorrect != null)
+            .Select(answer => answer.VocabularyWordId).Distinct().ToListAsync(cancellationToken);
         return TodaysWords.From(words, answers.Select(answer => (answer.VocabularyWordId, answer.LearnedAt)),
-            known.Select(change => (change.VocabularyWordId, change.ChangedAt)), start);
+            known.Select(change => (change.VocabularyWordId, change.ChangedAt)), start, reviewed);
     }
 
     public async Task<MountainHistory> GetMountainHistoryAsync(string userProfileId, CancellationToken cancellationToken = default)
