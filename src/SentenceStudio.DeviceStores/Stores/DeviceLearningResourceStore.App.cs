@@ -116,9 +116,9 @@ public sealed partial class DeviceLearningResourceStore
             if (string.IsNullOrWhiteSpace(resource.Id))
                 resource.Id = Guid.NewGuid().ToString();
             var stored = await connection.FirstOrDefaultAsync(transaction,
-                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\", \"SourceKind\" FROM \"LearningResource\" WHERE \"Id\" = @id",
+                "SELECT \"UserProfileId\", \"IsSmartResource\", \"Language\", \"SourceKind\", \"MediaType\" FROM \"LearningResource\" WHERE \"Id\" = @id",
                 r => (Owner: r.StrOrNull("UserProfileId"), Smart: r.Bool("IsSmartResource"),
-                    Language: r.StrOrNull("Language"), SourceKind: r.StrOrNull("SourceKind"), Found: true),
+                    Language: r.StrOrNull("Language"), SourceKind: r.StrOrNull("SourceKind"), MediaType: r.StrOrNull("MediaType"), Found: true),
                 default, ("@id", resource.Id)).ConfigureAwait(false);
             var now = DateTime.UtcNow;
             if (!stored.Found)
@@ -150,6 +150,8 @@ public sealed partial class DeviceLearningResourceStore
             var source = resource.SourceKindChosen ? WordSources.Known(resource.SourceKind) : stored.SourceKind;
             resource.SourceKind = source;
             var fields = DeviceLibraryRows.ResourceFields(resource);
+            if (resource.MediaType == stored.MediaType)
+                fields = [.. fields.Where(field => field.Column != "MediaType")];
             if (source != stored.SourceKind)
                 fields = [.. fields, ("SourceKind", source)];
             await connection.ExecuteAsync(transaction,

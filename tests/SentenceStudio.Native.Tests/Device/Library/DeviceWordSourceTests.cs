@@ -146,6 +146,29 @@ public sealed class DeviceWordSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_edit_sends_the_type_only_when_it_changed()
+    {
+        await _db.SeedLearnerAsync(A);
+        await ResourceAsync(A, "film", "Transcript");
+
+        foreach (var (type, sent) in new[] { ("Transcript", false), ("Article", true) })
+        {
+            var original = (await Library.GetAsync(A, "film", default))!.OriginalContent!;
+            Assert.Equal(ResourceMetadataUpdateResult.Success, await Library.SaveContentAsync(A, "film", original,
+                new ResourceContentUpdate("Native " + type, null, null, type, original.Language, null, null, null, null), default));
+            Assert.Equal(sent, (await LastFieldsAsync()).TryGetProperty("MediaType", out _));
+        }
+        foreach (var (type, sent) in new[] { ("Article", false), ("Video", true) })
+        {
+            var page = (await Shared.GetResourceAsync("film", A))!;
+            (page.Title, page.MediaType) = ("Shared " + type, type);
+            Assert.Equal("film", await Shared.SaveResourceAsync(page, A));
+            Assert.Equal(sent, (await LastFieldsAsync()).TryGetProperty("MediaType", out _));
+        }
+        Assert.Equal("Video", (await Library.GetAsync(A, "film", default))!.MediaType);
+    }
+
+    [Fact]
     public async Task A_shared_page_that_read_the_resource_before_a_pull_keeps_the_pulled_source()
     {
         await _db.SeedLearnerAsync(A);
