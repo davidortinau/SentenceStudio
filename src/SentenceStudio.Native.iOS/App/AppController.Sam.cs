@@ -457,7 +457,7 @@ internal sealed partial class AppController
             var selection = new NativeQuizLaunch(owner, DateOnly.FromDateTime(DateTime.Today), string.Empty,
                 resources, launch.SkillId, []);
             var activity = await _services.Provider.GetRequiredService<NativeActivityLaunchService>()
-                .FromChooseOwnAsync(selection, route, _lifetime.Token);
+                .FromSamAsync(selection, route, _lifetime.Token);
             // A route Next does not draw cannot open from Sam either.
             if (activity is null || !ActivityPages.SupportsRoute(activity.Route))
             {

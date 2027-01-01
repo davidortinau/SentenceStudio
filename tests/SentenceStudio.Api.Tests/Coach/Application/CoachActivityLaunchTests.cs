@@ -4,6 +4,7 @@ using SentenceStudio.Api.Coach.Application;
 using SentenceStudio.Contracts.Coach;
 using SentenceStudio.Contracts.Coach.Intent;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Progress;
 
 namespace SentenceStudio.Api.Tests.Coach.Application;
 
@@ -135,6 +136,69 @@ public class CoachActivityLaunchTests
     [InlineData("", null)]
     public void Activity_names_parse_to_the_closed_set(string name, CoachActivityKind? expected) =>
         CoachSessionService.ParseActivity(name).Should().Be(expected);
+
+    [Fact]
+    public void Sam_can_open_every_activity_with_a_tile()
+    {
+        var opened = Activities().Select(CoachActivityRoutes.Route).ToHashSet();
+        StudyBoardRules.Tiles.Select(tile => tile.Route).Should().BeSubsetOf(opened);
+        // The plan's own types open one of those tiles.
+        Enum.GetValues<PlanActivityType>().Select(StudyBoardRules.TileRoute).Should().BeSubsetOf(opened);
+    }
+
+    [Fact]
+    public void Sam_is_told_the_name_of_every_activity_and_it_is_understood()
+    {
+        var told = typeof(CoachActivityLaunchIntent).GetProperty(nameof(CoachActivityLaunchIntent.Activity))!
+            .GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        foreach (var activity in Activities())
+        {
+            System.Text.RegularExpressions.Regex.IsMatch(told, $@"\b{activity}\b").Should().BeTrue($"{activity} has to be named");
+            CoachSessionService.ParseActivity(activity.ToString()).Should().Be(activity);
+        }
+    }
+
+    [Theory]
+    [InlineData("AppResources.resx", "start {0}")]
+    [InlineData("AppResources.ko.resx", "{0} 시작해줘")]
+    public void Asking_to_start_an_activity_by_the_name_on_its_tile_opens_it(string file, string asks)
+    {
+        var texts = System.Xml.Linq.XDocument.Load(FindSource("src/SentenceStudio.Shared/Resources/Strings/" + file)).Root!.Elements("data")
+            .ToDictionary(text => text.Attribute("name")!.Value, text => text.Element("value")!.Value);
+        foreach (var tile in StudyBoardRules.Tiles)
+        {
+            var said = string.Format(asks, texts[tile.LabelKey]);
+            new CoachWriteAuthority().IsExplicitActivityStart(said).Should().BeTrue(said);
+        }
+    }
+
+    [Theory]
+    [InlineData("watch a video", true)]
+    [InlineData("let's watch a video", true)]
+    [InlineData("영상 틀어줘", true)]
+    [InlineData("play a matching game", true)]
+    [InlineData("I watch videos every night", false)]
+    [InlineData("what does video mean", false)]
+    [InlineData("Can I watch a video?", false)]
+    public void Watching_starts_only_when_it_is_asked_for(string said, bool starts) =>
+        new CoachWriteAuthority().IsExplicitActivityStart(said).Should().Be(starts);
+
+    [Fact]
+    public async Task A_video_is_opened_as_a_video_with_the_resource_named()
+    {
+        using var harness = new CoachApplicationHarness();
+        harness.ValidationData.OwnedResourceIds.Add("video-1");
+        var sessionId = await harness.StartSessionAsync();
+        harness.Coach.NextResult = Launch(new CoachActivityLaunchIntent { Activity = "VideoWatching", ResourceId = "video-1" });
+
+        var launch = (await SubmitAsync(harness, sessionId, "Watch the kitchen vlog video")).Value!.ActivityLaunch!;
+
+        launch.Activity.Should().Be(CoachActivityKind.VideoWatching);
+        launch.ResourceIds.Should().Equal("video-1");
+    }
+
+    private static IEnumerable<CoachActivityKind> Activities() => Enum.GetValues<CoachActivityKind>().Where(activity => activity != CoachActivityKind.Unknown);
 
     [Fact]
     public void Every_activity_has_a_route_and_a_title()

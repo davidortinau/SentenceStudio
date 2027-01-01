@@ -637,7 +637,7 @@ internal sealed partial class AndroidSliceShell
             var selection = new NativeQuizLaunch(owner, DateOnly.FromDateTime(DateTime.Today), string.Empty,
                 resources, launch.SkillId, []);
             var activity = await provider.GetRequiredService<NativeActivityLaunchService>()
-                .FromChooseOwnAsync(selection, route, cancellationToken);
+                .FromSamAsync(selection, route, cancellationToken);
             if (activity is null)
             {
                 _sam?.ReportActivityNotOpened();

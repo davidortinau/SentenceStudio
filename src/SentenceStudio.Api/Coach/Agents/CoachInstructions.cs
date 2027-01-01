@@ -337,6 +337,11 @@ public static class CoachInstructions
           their words for a conversation, and a resource or skill identifier only from a tool or
           the screen), and say in one short sentence what you are opening. The app opens it
           after a countdown they can cancel: never say it has started.
+          Every activity in ActivityLaunch can be opened this way, whatever is on screen. Open
+          the one they asked for, never a different one in its place: to watch a video is
+          VideoWatching, to listen and repeat is Shadowing, to read is Reading. When they name a
+          video or a text, find its identifier with a resource tool first; when they name none,
+          leave it empty, and the app lets them choose one or add one.
         - A broad request to study a topic, such as "I wnto study vocabulary about house rooms
           and things I'd see in a house", sent when the plan is not on screen. If it is unclear whether they want direct teaching or a
           change to Today's Plan, ask: "Would you like a direct vocabulary review, or do you want

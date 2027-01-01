@@ -208,13 +208,16 @@ public sealed class CoachWriteAuthority
         "conversation", "cloze", "translation", "reading", "writing", "shadowing", "quiz",
         "vocabulary quiz", "vocab quiz", "flashcards", "number drill", "word association",
         "describe a scene", "scene", "how do you say", "minimal pairs", "vocabulary matching",
-        "matching", "diary", "activity", "대화", "읽기", "쓰기", "퀴즈", "번역", "일기", "활동"
+        "matching", "diary", "activity", "translate", "cloze exercise", "daily review", "conjugation",
+        "conjugations", "listening", "flashcard", "video watching", "video", "videos",
+        "대화", "회화", "읽기", "쓰기", "퀴즈", "번역", "일기", "활동", "빈칸", "장면", "섀도잉", "듣기",
+        "매칭", "숫자 연습", "최소 대립쌍", "단어 연상", "어떻게 말하나요", "데일리 리뷰", "활용형", "영상", "비디오", "플래시카드"
     ];
 
     /// <summary>Only a word that means start: "do" is a question as often as a request.</summary>
     private static readonly string[] ActivityStartMarkers =
     [
-        "start", "open", "launch", "begin", "시작", "열어", "실행"
+        "start", "open", "launch", "begin", "watch", "play", "시작", "열어", "실행", "틀어"
     ];
 
     private static readonly string[] GeneralStudyMarkers =
@@ -506,7 +509,8 @@ public sealed class CoachWriteAuthority
 
         return SemanticClauses(text).Any(clause =>
             !clause.IsPurpose
-            && !IsInformationalPlanConstruction(clause)
+            // How Do You Say has a question word in its Korean name; asking for it by name is no question.
+            && !IsInformationalPlanConstruction(clause with { Text = clause.Text.Replace("어떻게 말하나요", "활동", StringComparison.Ordinal) })
             && ActivityNameMarkers.Any(marker => ContainsPhrase(clause.Text, marker))
             && ActivityStartMarkers.Any(marker => IsBoundedActivityImperative(clause.Text, marker)));
     }

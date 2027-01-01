@@ -57,6 +57,9 @@ public static class CoachHelpCatalog
             ? new Copy(" Ask about what is on your screen, like \"this word\".",
                 " \"이 단어\"처럼 지금 화면에 있는 것에 대해 물어봐도 돼요.").For(ko)
             : string.Empty;
+        // Opening an activity needs no tool either: every client can open every one of them.
+        var opens = new Copy(" I can also open any activity: say \"start a reading\" or \"watch a video\".",
+            " \"읽기 시작해줘\"나 \"영상 틀어줘\"처럼 말하면 어떤 활동이든 열어 드려요.").For(ko);
         items.Add(new HelpItem(
             new Copy("Language questions", "언어 질문").For(ko),
             (context.VocabularyReviewAvailable
@@ -65,7 +68,7 @@ public static class CoachHelpCatalog
                     "문법, 단어, 표현을 설명하고, 직접 쓴 문장을 고쳐 드리고, 원하는 주제로 단어 10개 복습을 만들어 드려요.").For(ko)
                 : new Copy(
                     "Explain grammar, words and usage, and check sentences you write.",
-                    "문법, 단어, 표현을 설명하고, 직접 쓴 문장을 고쳐 드려요.").For(ko)) + screen));
+                    "문법, 단어, 표현을 설명하고, 직접 쓴 문장을 고쳐 드려요.").For(ko)) + opens + screen));
 
         // 2. Saved vocabulary.
         // Example sentences belong to words, so they are listed with them rather than as a

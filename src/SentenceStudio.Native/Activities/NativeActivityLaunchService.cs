@@ -100,6 +100,23 @@ public sealed class NativeActivityLaunchService(
     }
 
     /// <summary>
+    /// An activity Sam opens. Flashcards show the words of today's plan, so they take nothing of
+    /// <paramref name="selection"/>; the others open as their tile does. One that needs a resource asks
+    /// for it (<see cref="NativeResourceChooser"/>) and is not opened here.
+    /// </summary>
+    public async Task<NativeActivityLaunch?> FromSamAsync(
+        NativeQuizLaunch selection, string route, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        if (route != NativeActivityCatalog.FlashcardPreview)
+            return await FromChooseOwnAsync(selection, route, cancellationToken);
+        if (!owner.IsActive(selection.UserId))
+            return null;
+        using var lease = plans.ForOwner(selection.UserId);
+        return FromPlanPreview(lease.LocalDate);
+    }
+
+    /// <summary>
     /// <paramref name="selection"/> is the dashboard's re-validated Choose My
     /// Own selection; every resource and the skill are validated again against
     /// the same owner, and the launch is refused if any is rejected.

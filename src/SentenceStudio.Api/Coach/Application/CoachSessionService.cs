@@ -2518,6 +2518,7 @@ public sealed class CoachSessionService : ICoachSessionService
             "minimalpairs" => CoachActivityKind.MinimalPairs,
             "dailyreview" => CoachActivityKind.DailyReview,
             "conjugation" or "conjugations" => CoachActivityKind.Conjugation,
+            "videowatching" or "watchvideo" or "watchavideo" or "video" or "videos" => CoachActivityKind.VideoWatching,
             _ => null
         };
     }

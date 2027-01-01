@@ -64,7 +64,8 @@ public enum CoachActivityKind
     Scene = 14,
     MinimalPairs = 15,
     DailyReview = 16,
-    Conjugation = 17
+    Conjugation = 17,
+    VideoWatching = 18
 }
 
 /// <summary>The route each activity's tile opens, the same on web and native.</summary>
@@ -89,6 +90,7 @@ public static class CoachActivityRoutes
         CoachActivityKind.MinimalPairs => "minimal-pairs",
         CoachActivityKind.DailyReview => "daily-review",
         CoachActivityKind.Conjugation => "conjugation",
+        CoachActivityKind.VideoWatching => "video-watching",
         _ => null
     };
 
