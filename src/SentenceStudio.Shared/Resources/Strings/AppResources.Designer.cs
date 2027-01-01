@@ -12559,15 +12559,6 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Reconnect saved session.
-        /// </summary>
-        internal static string NativeAuth_RestoreSessionRetry {
-            get {
-                return ResourceManager.GetString("NativeAuth_RestoreSessionRetry", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to blank.
         /// </summary>
         internal static string NativeCloze_Blank {
@@ -15016,191 +15007,11 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to You&apos;re all set!.
-        /// </summary>
-        internal static string Onboarding_AllSet {
-            get {
-                return ResourceManager.GetString("Onboarding_AllSet", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Back.
         /// </summary>
         internal static string Onboarding_Back {
             get {
                 return ResourceManager.GetString("Onboarding_Back", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Create Starter Content.
-        /// </summary>
-        internal static string Onboarding_CreateStarter {
-            get {
-                return ResourceManager.GetString("Onboarding_CreateStarter", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Would you like us to create starter learning content for you?.
-        /// </summary>
-        internal static string Onboarding_CreateStarterContent {
-            get {
-                return ResourceManager.GetString("Onboarding_CreateStarterContent", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Creating skill profile.
-        /// </summary>
-        internal static string Onboarding_CreatingSkillProfile {
-            get {
-                return ResourceManager.GetString("Onboarding_CreatingSkillProfile", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Enter your name.
-        /// </summary>
-        internal static string Onboarding_EnterName {
-            get {
-                return ResourceManager.GetString("Onboarding_EnterName", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Generating name suggestions....
-        /// </summary>
-        internal static string Onboarding_GeneratingNames {
-            get {
-                return ResourceManager.GetString("Onboarding_GeneratingNames", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Generating starter vocabulary (this may take a moment).
-        /// </summary>
-        internal static string Onboarding_GeneratingVocab {
-            get {
-                return ResourceManager.GetString("Onboarding_GeneratingVocab", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Get Started.
-        /// </summary>
-        internal static string Onboarding_GetStarted {
-            get {
-                return ResourceManager.GetString("Onboarding_GetStarted", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Learning Preferences.
-        /// </summary>
-        internal static string Onboarding_LearningPreferences {
-            get {
-                return ResourceManager.GetString("Onboarding_LearningPreferences", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to What&apos;s your native language?.
-        /// </summary>
-        internal static string Onboarding_NativeLanguage {
-            get {
-                return ResourceManager.GetString("Onboarding_NativeLanguage", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Next.
-        /// </summary>
-        internal static string Onboarding_Next {
-            get {
-                return ResourceManager.GetString("Onboarding_Next", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Or choose a suggested name:.
-        /// </summary>
-        internal static string Onboarding_OrChooseSuggested {
-            get {
-                return ResourceManager.GetString("Onboarding_OrChooseSuggested", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Saving your profile.
-        /// </summary>
-        internal static string Onboarding_SavingProfile {
-            get {
-                return ResourceManager.GetString("Onboarding_SavingProfile", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Let&apos;s set up your language learning journey..
-        /// </summary>
-        internal static string Onboarding_SetupJourney {
-            get {
-                return ResourceManager.GetString("Onboarding_SetupJourney", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Skip -- I&apos;ll set up my own.
-        /// </summary>
-        internal static string Onboarding_SkipSetup {
-            get {
-                return ResourceManager.GetString("Onboarding_SkipSetup", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to How long do you want to study each day?.
-        /// </summary>
-        internal static string Onboarding_StudyDuration {
-            get {
-                return ResourceManager.GetString("Onboarding_StudyDuration", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to What language are you learning?.
-        /// </summary>
-        internal static string Onboarding_TargetLanguage {
-            get {
-                return ResourceManager.GetString("Onboarding_TargetLanguage", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to What&apos;s your target level?.
-        /// </summary>
-        internal static string Onboarding_TargetLevel {
-            get {
-                return ResourceManager.GetString("Onboarding_TargetLevel", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Welcome.
-        /// </summary>
-        internal static string Onboarding_Welcome {
-            get {
-                return ResourceManager.GetString("Onboarding_Welcome", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to What&apos;s your name?.
-        /// </summary>
-        internal static string Onboarding_YourName {
-            get {
-                return ResourceManager.GetString("Onboarding_YourName", resourceCulture);
             }
         }
 
@@ -15345,15 +15156,6 @@ namespace SentenceStudio.Resources.Strings {
         internal static string PlanItemVocabReviewTitle {
             get {
                 return ResourceManager.GetString("PlanItemVocabReviewTitle", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to min.
-        /// </summary>
-        internal static string PlanMinutesLabel {
-            get {
-                return ResourceManager.GetString("PlanMinutesLabel", resourceCulture);
             }
         }
 

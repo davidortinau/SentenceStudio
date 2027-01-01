@@ -57,7 +57,7 @@ public class ResourceParityTests
     private static readonly HashSet<string> KnownUntranslated = new(StringComparer.Ordinal)
     {
         "Error", "ImportVocabulary", "PlanItemVocabReviewDesc", "PlanItemVocabReviewTitle",
-        "PlanMinutesLabel", "PlanSummary_Freeform", "VocabularyQuiz"
+        "PlanSummary_Freeform", "VocabularyQuiz"
     };
 
     /// <summary>
