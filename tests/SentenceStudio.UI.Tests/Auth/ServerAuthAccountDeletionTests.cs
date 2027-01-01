@@ -139,7 +139,7 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync()).Should().Be(1);
     }
 
-    // The web app's HttpClient stack re-sends a request whose connection the server closed without
+    // The web app's HttpClient stack (the client as Program.cs registers it) re-sends a request whose connection the server closed without
     // an answer (SocketsHttpHandler does, even on a new connection), so a lost reply can turn into
     // a second DELETE before ServerAuthService sees anything fail. It finds no account, which is a
     // deletion: the learner ends signed out, as the browser run for issue 927 showed.
@@ -207,8 +207,18 @@ public sealed class ServerAuthAccountDeletionTests : IAsyncLifetime
         public LostReplyApi? Real { get; set; }
 
         public HttpClient CreateClient(string name) => Real is { } real
-            ? new(new SocketsHttpHandler(), disposeHandler: true) { BaseAddress = real.Address }
+            ? RegisteredClient(name, real.Address)
             : new(this, disposeHandler: false) { BaseAddress = new Uri("https://api.test") };
+
+        // The client as Program.cs registers it: named, with no resilience pipeline.
+        private static HttpClient RegisteredClient(string name, Uri address)
+        {
+            var services = new ServiceCollection();
+#pragma warning disable EXTEXP0001
+            services.AddHttpClient(name, client => client.BaseAddress = address).RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+            return services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>().CreateClient(name);
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
