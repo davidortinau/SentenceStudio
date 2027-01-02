@@ -187,18 +187,17 @@ public sealed class NativeShadowingPlayer : INativeShadowingPlayer
         _rangeTimer = null;
         _rangeEnd = null;
         _fading = false;
-        var player = _player;
-        _player = null;
+        var (player, data) = (_player, _data);
+        (_player, _data) = (null, null);
         if (player is not null)
         {
             if (_finished is not null)
                 player.FinishedPlaying -= _finished;
-            player.Stop();
-            player.Dispose();
+            AudioPlayerRelease.StopAndRelease(player, data);
         }
+        else
+            data?.Dispose();
         _finished = null;
-        _data?.Dispose();
-        _data = null;
     }
 
     public void Dispose() => Stop();

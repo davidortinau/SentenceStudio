@@ -229,11 +229,11 @@ public sealed class NativeQuizMedia(
                 player.FinishedPlaying -= finishedPlaying;
             if (decoderError is not null)
                 player.DecoderError -= decoderError;
+            AudioPlayerRelease.StopAndRelease(player, data);
         }
+        else
+            data?.Dispose();
         interruptionObserver?.Dispose();
-        player?.Stop();
-        player?.Dispose();
-        data?.Dispose();
         completion?.TrySetResult(false);
     }
 

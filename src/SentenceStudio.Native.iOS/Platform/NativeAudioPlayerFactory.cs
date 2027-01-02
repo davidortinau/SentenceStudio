@@ -99,9 +99,7 @@ public sealed class NativeAudioPlayerFactory : IAudioPlayerFactory
                 return;
             _disposed = true;
             _player.FinishedPlaying -= _finished;
-            _player.Stop();
-            _player.Dispose();
-            _data.Dispose();
+            AudioPlayerRelease.StopAndRelease(_player, _data);
         }
     }
 }

@@ -26,6 +26,28 @@ public sealed class NativeHeadContractTests
         Assert.Throws<ArgumentException>(() =>
             NativeApiEndpoint.Validate(input, allowLocalHttp));
 
+    /// <summary>
+    /// The iOS bindings end the app when an AVAudioPlayer is disposed inside its own "finished"
+    /// report, so a player that has been given a handler goes through AudioPlayerRelease.
+    /// </summary>
+    [Fact]
+    public void AnAudioPlayerThatReportsItsEnd_IsReleasedAfterTheReport()
+    {
+        var listening = Directory.EnumerateFiles(HeadPath, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains("/obj/") && !file.Contains("/bin/"))
+            .Select(file => (Name: Path.GetFileName(file), Text: File.ReadAllText(file)))
+            .Where(file => file.Text.Contains(".FinishedPlaying -=")).ToList();
+        Assert.Equal(3, listening.Count);
+        Assert.All(listening, file =>
+        {
+            var release = file.Text[file.Text.LastIndexOf(".FinishedPlaying -=", StringComparison.Ordinal)..];
+            Assert.Contains("AudioPlayerRelease.StopAndRelease(", release);
+            Assert.DoesNotMatch(@"_?player\??\.Dispose\(\)", release);
+        });
+        var helper = File.ReadAllText(Path.Combine(HeadPath, "Platform", "AudioPlayerRelease.cs"));
+        Assert.Matches(@"DispatchQueue\.MainQueue\.DispatchAsync\(\(\) =>\s*\{\s*player\.Dispose\(\);", helper);
+    }
+
     [Fact]
     public void NativeProject_IsIosSwiftUiWithIsolatedDebugAndReleaseIds()
     {
