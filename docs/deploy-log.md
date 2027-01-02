@@ -58,3 +58,4 @@ passed and the line could not be written (this file cannot be written, the disk 
 - 2026-12-28 02:24 UTC (8:24 PM CST Dec 27) `d7327ac1cfd143c599c159cd038947535134da4b` Merge pull request #922 from davidortinau/shadowing-section-loop (API revision `api--0000060`)
 - 2026-12-31 02:07 UTC (8:07 PM CST Dec 30) `418f70377f054437957b0d45e9211b2b2676ce73` Docs: the graders' new fields and the model check (API revision `api--0000061`)
 - 2027-01-02 05:23 UTC (11:23 PM CST Jan 1) `fc556dba7ff78a186756a2527a42734a16ca281e` Tests: a seeded learner is from before the start, feedback's learners need no account, and a visitor meets the start at / (API revision `api--0000062`)
+- 2027-01-02 18:16 UTC (12:16 PM CST Jan 2) `7f65387ca45e5b41d0afe2046730db380958b40f` Word finder: the last look-alikes from the review keep their own forms (API revision `api--0000065`)
