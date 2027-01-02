@@ -186,7 +186,7 @@ public sealed class WebSignInCookieHandoffTests : IAsyncLifetime
 
     [WebAppPostgresTheory]
     [MemberData(nameof(FullDocumentRoutes))]
-    public async Task AnAnonymousVisitorIsStillSentToTheLoginPage(string route)
+    public async Task AnAnonymousVisitorSeesNoneOfIt_ButTheStartOrTheLoginPage(string route)
     {
         var client = _factory.CreateBrowserClient();
 
@@ -194,7 +194,7 @@ public sealed class WebSignInCookieHandoffTests : IAsyncLifetime
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect,
             "loosening the cookie policy must not have made anything anonymous readable");
-        response.Headers.Location!.OriginalString.Should().Contain("/auth/login");
+        response.Headers.Location!.OriginalString.Should().Contain(route == "/" ? "/start" : "/auth/login");
     }
 
     [WebAppPostgresFact]

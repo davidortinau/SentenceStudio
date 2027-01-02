@@ -251,7 +251,8 @@ public sealed class OperatorWebAppFactory : WebApplicationFactory<Program>, IAsy
             NativeLanguage = "English",
             TargetLanguage = "Korean",
             IanaTimeZoneId = timeZone,
-            CreatedAt = DateTime.UtcNow
+            // An account from before the start: one made since, and not set up, is taken there first.
+            CreatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc)
         };
 
         db.UserProfiles.Add(profile);

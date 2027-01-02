@@ -132,6 +132,8 @@ internal sealed class FeedbackApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:feedback", FeedbackConnectionString);
         builder.UseSetting("Database:SkipMigrateOnStartup", "true");
         builder.UseSetting("Auth:SeedDevTestAccounts", "false");
+        // These learners are names in a token, without an account.
+        builder.UseSetting(SentenceStudio.Api.Auth.AccountExistsMiddleware.Setting, "false");
         builder.UseSetting("Auth:EnableDevAuthFallback", "false");
         builder.UseSetting("Jwt:SigningKey", TestJwtGenerator.TestSigningKeyValue);
         builder.UseSetting("Jwt:Issuer", TestJwtGenerator.TestIssuer);
