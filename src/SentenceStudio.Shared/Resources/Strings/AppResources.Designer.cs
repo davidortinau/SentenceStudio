@@ -25420,7 +25420,7 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to These are today’s words from your plan..
+        ///   Looks up a localized string similar to These are new words from today’s plan..
         /// </summary>
         internal static string Writing_FromPlan {
             get {
@@ -25429,7 +25429,16 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Picked at random from {0}..
+        ///   Looks up a localized string similar to Some you have practiced, the others are new in today’s plan..
+        /// </summary>
+        internal static string Writing_FromPlanMixed {
+            get {
+                return ResourceManager.GetString("Writing_FromPlanMixed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to From {0}..
         /// </summary>
         internal static string Writing_FromResource {
             get {
@@ -25524,6 +25533,24 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Writing_OtherWords {
             get {
                 return ResourceManager.GetString("Writing_OtherWords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You have practiced these before..
+        /// </summary>
+        internal static string Writing_PracticedBefore {
+            get {
+                return ResourceManager.GetString("Writing_PracticedBefore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You practiced these today..
+        /// </summary>
+        internal static string Writing_PracticedToday {
+            get {
+                return ResourceManager.GetString("Writing_PracticedToday", resourceCulture);
             }
         }
 

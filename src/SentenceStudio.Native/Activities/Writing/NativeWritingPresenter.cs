@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SentenceStudio.Data;
 using SentenceStudio.Services;
+using SentenceStudio.Services.Plans;
 using SentenceStudio.Services.Progress;
 using SentenceStudio.Shared.Models;
 using SentenceStudio.Shared.Services;
@@ -39,7 +40,7 @@ public sealed class NativeWritingPresenter(
     private readonly List<WrittenSentence> _sentences = [];
     private List<VocabularyWord> _blocks = [];
     private string? _resourceTitle;
-    private HashSet<string> _practiced = [];
+    private WritingWords _words = WritingWords.None;
     private NativeActivityLaunch? _launch;
     private NativeWritingState _state = new(NativePhase.Idle);
     private ImmutableArray<NativeMessage> _notices = [];
@@ -597,6 +598,7 @@ public sealed class NativeWritingPresenter(
         _feedback = null;
         _usingFocus = false;
         _resourceTitle = null;
+        _words = WritingWords.None;
         try
         {
             (_targetLanguage, _nativeLanguage) = await LanguagesAsync(userId);
@@ -604,14 +606,14 @@ public sealed class NativeWritingPresenter(
             {
                 var owned = await resources.GetVocabularyWordsInTargetLanguageAsync(userId);
                 var selected = FocusVocabularySelection.SelectFocusWords(owned, launch.FocusVocabularyIds);
-                _vocabulary.AddRange(WritingActivityVocabularyFilter.FilterToWordsOnly(selected));
-                _usingFocus = _vocabulary.Count > 0;
+                var words = WritingActivityVocabularyFilter.FilterToWordsOnly(selected);
+                _usingFocus = words.Count > 0;
                 if (_usingFocus)
-                {
-                    using var reads = scopes.CreateScope();
-                    _practiced = Practiced(await reads.ServiceProvider.GetRequiredService<IVocabularyProgressService>()
-                        .GetProgressForWordsAsync([.. _vocabulary.Select(word => word.Id)], userId));
-                }
+                    _words = launch.PlanItemId is null
+                        ? await ReadAsync((progress, _) => progress.GetProgressForWordsAsync([.. words.Select(word => word.Id)], userId),
+                            (byWord, _, _, _) => WritingWords.Picked(words, byWord))
+                        : await ReadAsync((progress, _) => progress.GetAllProgressDictionaryAsync(userId),
+                            (byWord, reviewed, start, mode) => WritingWords.Choose(words, owned, byWord, reviewed, start, mode));
                 if (!_usingFocus)
                     logger.LogWarning("Writing focus vocabulary had no Word entries ({Count} selected); using the source resource fallback.", selected.Count);
             }
@@ -630,22 +632,21 @@ public sealed class NativeWritingPresenter(
                 if (resource?.UserProfileId != userId || resource.Vocabulary is not { Count: > 0 } words)
                     return Empty(new(NativeMessageKind.Warning, NativeWritingText.NoResourceVocabulary));
 
-                using var scope = scopes.CreateScope();
-                var progress = scope.ServiceProvider.GetRequiredService<IVocabularyProgressService>();
-                var byWord = await progress.GetProgressForWordsAsync(
-                    words.Select(word => word.Id).ToList(), userId);
+                List<VocabularyWord> usable = [];
+                _resourceTitle = resource.Title ?? string.Empty;
+                _words = await ReadAsync((progress, _) => progress.GetProgressForWordsAsync([.. words.Select(word => word.Id)], userId), (byWord, reviewed, start, mode) =>
+                {
+                    usable = VocabularyKnownRule.PracticePool(words.Where(FocusVocabularySelection.IsUsableVocabularyWord), word => byWord.GetValueOrDefault(word.Id), mode);
+                    // Those never practiced have no order of their own.
+                    return WritingWords.Choose(usable.OrderBy(_ => Random.Shared.Next()), usable, byWord, reviewed, start, mode);
+                });
                 if (!owner.IsActive(userId))
                     return Refuse();
-                _resourceTitle = resource.Title ?? string.Empty;
-                _practiced = Practiced(byWord);
-                var usable = VocabularyKnownRule.PracticePool(
-                    words.Where(FocusVocabularySelection.IsUsableVocabularyWord),
-                    word => byWord.GetValueOrDefault(word.Id), await progress.GetLearningModeAsync(userId));
-                _vocabulary.AddRange(WritingActivityVocabularyFilter.FilterToWordsOnly(usable));
-                if (_vocabulary.Count == 0 && usable.Count > 0)
+                if (_words.Words.Count == 0 && usable.Count > 0)
                     logger.LogWarning("Writing filtered out all {Count} entries of its resource (no Word entries).", usable.Count);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            _vocabulary.AddRange(_words.Words);
             if (_vocabulary.Count == 0)
                 return Empty(null);
             Shuffle();
@@ -658,13 +659,29 @@ public sealed class NativeWritingPresenter(
             logger.LogError(ex, "Writing could not load vocabulary.");
             return Empty(new(NativeMessageKind.Error, NativeWritingText.LoadFailed));
         }
+
+        async Task<WritingWords> ReadAsync(Func<IVocabularyProgressService, CancellationToken, Task<Dictionary<string, VocabularyProgress>>> read,
+            Func<Dictionary<string, VocabularyProgress>, IReadOnlyList<string>, DateTime, LearningMode, WritingWords> choose)
+        {
+            using var scope = scopes.CreateScope();
+            var progress = scope.ServiceProvider.GetRequiredService<IVocabularyProgressService>();
+            var date = scope.ServiceProvider.GetRequiredService<IPlanDateContext>();
+            IReadOnlyList<string> reviewed = [];
+            try
+            {
+                reviewed = await WritingWords.ReviewedTodayAsync(scope.ServiceProvider.GetRequiredService<IDailyReviewStore>(), userId, date, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Only the order of the words needs it.
+                logger.LogWarning(ex, "Writing could not read today's Daily Review.");
+            }
+            return choose(await read(progress, cancellationToken), reviewed, date.ToUtcMidnight(date.UserLocalDate), await progress.GetLearningModeAsync(userId));
+        }
     }
 
-    private static HashSet<string> Practiced(Dictionary<string, VocabularyProgress> progress) =>
-        [.. progress.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
-
     private void Shuffle() =>
-        _blocks = WritingActivityVocabularyFilter.NextBlocks(_vocabulary, _blocks, _usingFocus);
+        _blocks = WritingActivityVocabularyFilter.NextBlocks(_vocabulary, _blocks, inPlanOrder: true);
 
     private bool Exited => _exited || _state.Destination != NativeDestination.Activity;
 
@@ -692,7 +709,7 @@ public sealed class NativeWritingPresenter(
         NativeLanguage: _nativeLanguage,
         Notices: _notices,
         HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId),
-        From: new(_resourceTitle, _blocks.Count, _blocks.Count(word => !_practiced.Contains(word.Id)), Plan: _launch?.PlanItemId is not null));
+        From: _words.From(_blocks, _resourceTitle, plan: _usingFocus && _launch?.PlanItemId is not null));
 
     private NativeWritingState PublishReady() => Publish(Snapshot(NativePhase.Ready));
 

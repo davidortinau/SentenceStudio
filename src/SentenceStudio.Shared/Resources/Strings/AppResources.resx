@@ -9495,7 +9495,7 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>On average: accuracy {0}%, fluency {1}%</value>
   </data>
   <data name="Writing_FromResource" xml:space="preserve">
-    <value>Picked at random from {0}.</value>
+    <value>From {0}.</value>
   </data>
   <data name="Writing_FromAllNew" xml:space="preserve">
     <value>You haven’t practiced them yet.</value>
@@ -9504,7 +9504,16 @@ Ready to practice? Say "yes" to start, or tell me what you'd like to change.</va
     <value>Some are new to you.</value>
   </data>
   <data name="Writing_FromPlan" xml:space="preserve">
-    <value>These are today’s words from your plan.</value>
+    <value>These are new words from today’s plan.</value>
+  </data>
+  <data name="Writing_PracticedToday" xml:space="preserve">
+    <value>You practiced these today.</value>
+  </data>
+  <data name="Writing_PracticedBefore" xml:space="preserve">
+    <value>You have practiced these before.</value>
+  </data>
+  <data name="Writing_FromPlanMixed" xml:space="preserve">
+    <value>Some you have practiced, the others are new in today’s plan.</value>
   </data>
   <data name="Writing_FromPicked" xml:space="preserve">
     <value>These were picked for this practice.</value>

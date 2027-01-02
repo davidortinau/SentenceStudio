@@ -199,9 +199,11 @@ public sealed class SentenceTextTests
         var text = new WritingText(key => key == "Writing_FromResource" ? "From {0}." : key);
         Assert.Equal("From Level 1. Writing_FromAllNew", text.From(new("Level 1", 4, 4)));
         Assert.Equal("From Level 1. Writing_FromSomeNew", text.From(new("Level 1", 4, 1)));
-        Assert.Equal("From Level 1.", text.From(new("Level 1", 4, 0)));
+        Assert.Equal("From Level 1. Writing_PracticedBefore", text.From(new("Level 1", 4, 0)));
         Assert.Equal("Writing_FromPicked", text.From(new(null, 4, 0)));
         Assert.Equal("Writing_FromPlan Writing_FromAllNew", text.From(new(null, 4, 4, Plan: true)));
+        Assert.Equal("Writing_FromPlanMixed", text.From(new(null, 4, 2, Plan: true)));
+        Assert.Equal("Writing_PracticedToday", text.From(new(null, 4, 0, Plan: true, Today: true)));
         Assert.Null(text.From(new("Level 1", 0, 0)));
     }
 }

@@ -9069,7 +9069,7 @@
     <value>평균: 정확도 {0}%, 유창성 {1}%</value>
   </data>
   <data name="Writing_FromResource" xml:space="preserve">
-    <value>{0}에서 무작위로 골랐어요.</value>
+    <value>{0}에 있는 단어예요.</value>
   </data>
   <data name="Writing_FromAllNew" xml:space="preserve">
     <value>아직 연습하지 않은 단어예요.</value>
@@ -9078,7 +9078,16 @@
     <value>처음 보는 단어도 있어요.</value>
   </data>
   <data name="Writing_FromPlan" xml:space="preserve">
-    <value>오늘의 계획에 있는 단어예요.</value>
+    <value>오늘의 계획에 있는 새 단어예요.</value>
+  </data>
+  <data name="Writing_PracticedToday" xml:space="preserve">
+    <value>오늘 연습한 단어예요.</value>
+  </data>
+  <data name="Writing_PracticedBefore" xml:space="preserve">
+    <value>전에 연습한 단어예요.</value>
+  </data>
+  <data name="Writing_FromPlanMixed" xml:space="preserve">
+    <value>연습한 단어와 오늘의 계획에 있는 새 단어예요.</value>
   </data>
   <data name="Writing_FromPicked" xml:space="preserve">
     <value>이번 연습을 위해 고른 단어예요.</value>

@@ -92,6 +92,8 @@
     [Inject] private SentenceStudio.Services.Progress.ProgressCacheService CacheService { get; set; } = default!;
     [Inject] private SentenceStudio.Services.Timer.IActivityTimerService ActivityTimer { get; set; } = default!;
     [Inject] private ActivityMaterialOffers Materials { get; set; } = default!;
+    [Inject] private SentenceStudio.Data.Stores.IDailyReviewStore DailyReviews { get; set; } = default!;
+    [Inject] private SentenceStudio.Services.Plans.IPlanDateContext DateContext { get; set; } = default!;
     [Inject] private StudyTimeVisit StudyTime { get; set; } = default!;
     private SentenceStudio.Services.Timer.ActivityTimerLease? activityTimerLease;
 
@@ -129,7 +131,7 @@
     private bool usingFocusVocabularyIds;
     // Where the words are from: a resource, or null for words picked for this practice.
     private string? resourceTitle;
-    private HashSet<string> practiced = [];
+    private WritingWords offer = WritingWords.None;
 
     private IDisposable? _coachScreen;
     private WritingText? text;
@@ -173,7 +175,7 @@
     {
         var asked = Text.Sentence.Format("DailyReview_YourSentence", Localize.LanguageName(targetLanguage));
         <h2 class="practice-instruction" id="writing-instruction" data-testid="writing-instruction">@Text["Writing_Ask"]</h2>
-        @if (Text.From(new(resourceTitle, vocabBlocks.Count, vocabBlocks.Count(word => !practiced.Contains(word.Id)), Plan: PlanItemId is not null)) is { } from)
+        @if (Text.From(offer.From(vocabBlocks, resourceTitle, plan: usingFocusVocabularyIds && PlanItemId is not null)) is { } from)
         {
             <p class="practice-label mb-0" id="writing-from" data-testid="writing-from">@from</p>
         }
@@ -297,7 +299,7 @@
 
             var focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);
             usingFocusVocabularyIds = focusVocabularyIds.Count > 0;
-            resourceTitle = null;
+            (resourceTitle, offer) = (null, WritingWords.None);
             var resourceId = ResourceIdParam ?? "";
 
             if (usingFocusVocabularyIds)
@@ -307,7 +309,11 @@
                 allVocabulary = FilterToWordsOnly(selected);
                 if (allVocabulary.Any())
                 {
-                    practiced = PracticedOf(await ProgressService.GetProgressForWordsAsync([.. allVocabulary.Select(word => word.Id)], _owner));
+                    offer = PlanItemId is null
+                        ? WritingWords.Picked(allVocabulary, await ProgressService.GetProgressForWordsAsync([.. allVocabulary.Select(word => word.Id)], _owner))
+                        : WritingWords.Choose(allVocabulary, userVocabulary, await ProgressService.GetAllProgressDictionaryAsync(_owner),
+                            await ReviewedTodayAsync(), DayStart, await ProgressService.GetLearningModeAsync(_owner));
+                    allVocabulary = [.. offer.Words];
                     ShuffleVocab();
                     return;
                 }
@@ -328,12 +334,13 @@
                     var wordIds = resource.Vocabulary.Select(w => w.Id).ToList();
                     var progressDict = await ProgressService.GetProgressForWordsAsync(wordIds, _owner);
                     resourceTitle = resource.Title ?? string.Empty;
-                    practiced = PracticedOf(progressDict);
                     var mode = await ProgressService.GetLearningModeAsync(_owner);
                     var usable = VocabularyKnownRule.PracticePool(
                         resource.Vocabulary.Where(FocusVocabularySelection.IsUsableVocabularyWord),
                         w => progressDict.GetValueOrDefault(w.Id), mode);
-                    allVocabulary = FilterToWordsOnly(usable);
+                    // Those never practiced have no order of their own.
+                    offer = WritingWords.Choose(usable.OrderBy(_ => Random.Shared.Next()), usable, progressDict, await ReviewedTodayAsync(), DayStart, mode);
+                    allVocabulary = [.. offer.Words];
                     if (!allVocabulary.Any() && usable.Any())
                     {
                         Logger.LogWarning("Writing activity filtered out all {Count} entries for resource {ResourceId} (no LexicalUnitType.Word entries; resource may contain only phrases/sentences/unclassified)", usable.Count, resourceId);
@@ -371,11 +378,24 @@
     private static List<VocabularyWord> FilterToWordsOnly(IEnumerable<VocabularyWord> source) =>
         WritingActivityVocabularyFilter.FilterToWordsOnly(source);
 
-    private static HashSet<string> PracticedOf(Dictionary<string, VocabularyProgress> progress) =>
-        [.. progress.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
+    private DateTime DayStart => DateContext.ToUtcMidnight(DateContext.UserLocalDate);
+
+    private async Task<IReadOnlyList<string>> ReviewedTodayAsync()
+    {
+        try
+        {
+            return await WritingWords.ReviewedTodayAsync(DailyReviews, _owner, DateContext);
+        }
+        catch (Exception ex)
+        {
+            // Only the order of the words needs it.
+            Logger.LogWarning(ex, "Writing could not read today's Daily Review.");
+            return [];
+        }
+    }
 
     private void ShuffleVocab() =>
-        vocabBlocks = WritingActivityVocabularyFilter.NextBlocks(allVocabulary, vocabBlocks, usingFocusVocabularyIds);
+        vocabBlocks = WritingActivityVocabularyFilter.NextBlocks(allVocabulary, vocabBlocks, inPlanOrder: true);
 
     // Issue 433: with no word beyond the ones showing, the tap says so instead of doing nothing.
     private void ShuffleTapped()
