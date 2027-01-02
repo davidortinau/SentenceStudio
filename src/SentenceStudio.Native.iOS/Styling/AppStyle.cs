@@ -389,6 +389,9 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         // The runtime scales a button's FontSize by the theme FontScale and Dynamic Type.
         var metrics = Metrics(textRole, 1);
         var theme = appearance.Selection.ThemeId;
+        // moeum's wide buttons are what a screen is for: larger and heavier than Bootstrap's.
+        var large = theme == "moeum" && fullWidth && !compact && textRole == TextRole.Button;
+        var (points, weight) = large ? (LargeButtonPoints, 600) : (metrics.Size, metrics.Weight);
         ColorPair? fill = role switch
         {
             AppButtonRole.Primary => appearance.Primary,
@@ -419,7 +422,7 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         // Source ShadowingScreen.Compact: footer buttons use 8/10 label padding.
         var vertical = verticalPadding ?? (compact ? 8 : role == AppButtonRole.Outline ? 6 : 10);
         var horizontal = horizontalPadding
-            ?? (compact ? 10 : ThemeAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth));
+            ?? (large ? 12 : compact ? 10 : ThemeAppearance.BootstrapCustomButtonHorizontalPadding(viewportWidth));
         // Source SourceUiStyle.SetCustomButtonAvailability: an ungrouped custom button is drawn
         // disabled with a clear fill and the text colour for its border and ink.
         var disabledFill = customAvailability ? ("#00000000", "#00000000")
@@ -475,12 +478,14 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             ShadowX = hardShadow ? 3 : 0,
             ShadowY = hardShadow ? 3 : 0,
             // Source SourceUiStyle.TextScale: the role size at the app and system text size.
-            FontSize = metrics.Size * TextScale,
-            FontWeight = appearance.FontWeight(metrics.Weight),
-            FontName = appearance.FontPostScriptName(metrics.Weight) ?? string.Empty,
-            LineHeight = metrics.LineHeight,
+            FontSize = points * TextScale,
+            FontWeight = appearance.FontWeight(weight),
+            FontName = appearance.FontPostScriptName(weight) ?? string.Empty,
+            // No line height: SwiftUI puts what it adds under the text, which then sits high in the button.
         };
     }
+
+    private const double LargeButtonPoints = 17;
 
     /// <summary>
     /// Source SourceUiStyle.Input, TextInput and ComposerField line height
