@@ -56,7 +56,8 @@
         double LensRadius, double LensLine, double LensOpacity);
 
     /// <summary>What is drawn over the words: the marks of those practiced today, or the few named ones larger, and where each of these then is.</summary>
-    private sealed record Over(IReadOnlyList<OverLayer> Layers, IReadOnlyList<RaisedWord> Words);
+    /// <param name="Marked">The words with a mark, which the lens shows too, and how large it is there.</param>
+    private sealed record Over(IReadOnlyList<OverLayer> Layers, IReadOnlyList<RaisedWord> Words, IReadOnlyList<int> Marked, double LensMark);
 
     /// <param name="Color">Null is the page's.</param>
     private sealed record OverLayer(string? Color, double Line, string Path);
@@ -70,9 +71,14 @@
     {
         static OverLayer Sent(MountainLayer layer) => new(layer.IsPage ? null : layer.Source ?? WordSources.Unsorted, layer.Line, layer.SvgPath());
         var drawing = MountainDrawing.For(mountain, layout, dark, light);
+        // All of them at one place: what is asked is which have a mark, and how large.
+        var all = Enumerable.Range(0, mountain.Words.Count).ToList();
+        var lensMark = new MountainLens(0, 0, -1, all, all.ConvertAll(_ => new MountainPoint())).Draw(mountain, dark, light).Marks.FirstOrDefault()?.Circles[2] ?? 0;
+        IReadOnlyList<int> marked = lensMark == 0 ? []
+            : all.FindAll(at => mountain.Words[at] is { IsKnown: false } word && light.On(word) && light.IsPracticedToday(word));
         var layers = drawing.Raised;
         if (layers.Count == 0)
-            return new([.. drawing.Marks.Select(Sent)], []);
+            return new([.. drawing.Marks.Select(Sent)], [], marked, lensMark);
         // A word's disc is at its place, or the nearest to it where the rim moved it in.
         var discs = layers.Where(layer => layer.IsPage).SelectMany(layer => layer.Circles.Chunk(3)).ToList();
         var words = new List<RaisedWord>();
@@ -83,7 +89,7 @@
             var disc = discs.MinBy(circle => Math.Pow(circle[0] - layout.Points[at].X, 2) + Math.Pow(circle[1] - layout.Points[at].Y, 2))!;
             words.Add(new(at, disc[0], disc[1], disc[2]));
         }
-        return new([.. drawing.Marks.Concat(layers).Select(Sent)], words);
+        return new([.. drawing.Marks.Concat(layers).Select(Sent)], words, marked, lensMark);
     }
 
     protected override void OnInitialized() => Theme.ThemeChanged += OnThemeChanged;

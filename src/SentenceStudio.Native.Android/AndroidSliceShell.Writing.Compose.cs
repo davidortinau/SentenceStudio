@@ -135,6 +135,7 @@ internal sealed partial class AndroidSliceShell
         var buttons = FollowingButtons(() => WritingButtons(state with { Draft = _writingLine.Text }, alone: false));
         Text Title(bool tight) => ActivityTitle(NativeWritingAccess.ChooseVocab, WritingWords[tight ? "Writing_AskShort" : "Writing_Ask"], two ? tight ? 21 : 26 : tight ? 19 : 21, palette.Text);
         List<ComposableNode> Top(bool tight) => [.. notices, WritingProgress(state, tight, palette)];
+        List<ComposableNode> From() => WritingWords.From(state.From) is { } from ? [ActivitySmall(NativeWritingAccess.From, from, palette)] : [];
         ComposableNode Line(double dp) => TypingLine(NativeWritingAccess.Input, asked, $"{state.Number}", _writingLine.Field, wraps: true, again: false,
             enabled: !state.IsGrading, dp, WritingTyped, GradeWriting, palette);
         var other = QuietAction(NativeWritingAccess.Shuffle, WritingWords["Writing_OtherWords"],
@@ -145,7 +146,7 @@ internal sealed partial class AndroidSliceShell
         if (two)
         {
             var flat = NativeAdaptiveLayout.ActivityIsShort(WindowHeightDp, WindowFontScale);
-            return new(_ => new([.. Top(flat), Title(flat)], [Words()], [other]),
+            return new(_ => new([.. Top(flat), Title(flat), .. flat ? [] : From()], [Words()], [other]),
                 room => new([], flat ? [.. FlatAnswer(NativeWritingAccess.Input, null, room, buttons, oneButton: false, Line, palette), .. meaning]
                     : [LabelledLine(NativeWritingAccess.Input, asked, Line(SentenceDp(38)), bare: false, palette), .. meaning], []), flat ? [] : buttons, Flat: flat);
         }
@@ -153,7 +154,7 @@ internal sealed partial class AndroidSliceShell
         {
             // Over the keyboard the words, the line and Check all have to stay in view.
             var tight = room.Height < ShortActivity * WindowFontScale;
-            List<ComposableNode> about = !tight ? [Title(tight), Words(), other]
+            List<ComposableNode> about = !tight ? [Title(tight), .. From(), Words(), other]
                 : ActivityStacks ? [Title(tight), Words(other)]
                 : [new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), new Box { Modifier.Weight(1f), Title(tight) }, other }, Words()];
             return new([.. Top(tight), .. about],

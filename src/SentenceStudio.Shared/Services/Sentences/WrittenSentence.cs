@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using SentenceStudio.Services.DailyReview;
 using SentenceStudio.Shared.Models;
@@ -34,6 +35,24 @@ public sealed partial record WrittenSentence(
     string Wrote, SentenceCorrection Correction, SentenceVerdict Verdict, string? Meaning, string? Reason,
     double Accuracy, double Fluency, TrueSentence? True = null, bool Asked = false)
 {
+    /// <summary>The words that were offered for it, when none of them is in it; otherwise empty.</summary>
+    public ImmutableArray<string> NotUsed { get; init; } = [];
+
+    /// <summary>
+    /// Notes the words that were <paramref name="offered"/>, when it uses none of them. Anything that looks like one
+    /// counts as used, also what only the grader recognizes: better to say nothing than to say it wrongly.
+    /// </summary>
+    public WrittenSentence Offered(IEnumerable<string?> offered, GradeResponse grade)
+    {
+        var words = offered.Select(Text).OfType<string>().Distinct(StringComparer.Ordinal).ToImmutableArray();
+        return words.Any(Uses) ? this : this with { NotUsed = words };
+
+        bool Uses(string word) => Wrote.Contains(word, StringComparison.OrdinalIgnoreCase) || KoreanPredicateMatcher.Contains(Wrote, word)
+            // A word saved with its article (der Hund) is named without it.
+            || (grade.VocabularyAnalysis ?? []).Any(used => Text(used.DictionaryForm) is { } form
+                && (word.Equals(form, StringComparison.OrdinalIgnoreCase) || word.EndsWith(" " + form, StringComparison.OrdinalIgnoreCase)));
+    }
+
     /// <summary>A sentence graded lower than this is never called right.</summary>
     public const double RightFrom = 80;
 

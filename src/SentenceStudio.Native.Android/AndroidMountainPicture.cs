@@ -97,7 +97,8 @@ internal sealed class AndroidMountainPicture
         var rim = (float)MountainLens.Radius * density;
         scope.DrawCircle(palette.Card, rim, At(center));
         scope.DrawCircle(palette.Text, rim - density, At(center), style: DrawingStyle.Stroke(2 * density));
-        foreach (var layer in lens.Draw(of.Mountain, palette.Theme.IsDarkSurface, _light).Layers)
+        var drawing = lens.Draw(of.Mountain, palette.Theme.IsDarkSurface, _light);
+        foreach (var layer in drawing.Layers.Concat(drawing.Marks))
         {
             var color = Color.FromHex(palette.Sources.Of(layer.Source));
             var style = layer.IsRing ? DrawingStyle.Stroke((float)layer.Line * density) : DrawingStyle.Fill;

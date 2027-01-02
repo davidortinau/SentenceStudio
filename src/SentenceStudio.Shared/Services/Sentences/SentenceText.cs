@@ -57,6 +57,8 @@ public sealed class SentenceText(Func<string, string> text)
         var reason = sentence.Verdict == SentenceVerdict.Picture
             // The two sentences say what is different. Without one that is true, the grader does.
             ? $"{Format("Sentence_LanguageIsRight", language)} {(sentence is { True: null, Reason: { } why } ? why : this["Sentence_PictureShowsElse"])}" : sentence.Reason;
+        if (!sentence.NotUsed.IsDefaultOrEmpty)
+            reason = string.Join('\n', new[] { Format("Writing_NoneUsed", string.Join(", ", sentence.NotUsed)), reason }.Where(part => !string.IsNullOrWhiteSpace(part)));
         var lines = ImmutableArray.CreateBuilder<SentenceLine>();
         void Wrote(ImmutableArray<SentenceWord>? marked, string? meaning) => lines.Add(new("wrote", this["DailyReview_YouWrote"], sentence.Wrote, marked, true, meaning));
         switch (sentence)

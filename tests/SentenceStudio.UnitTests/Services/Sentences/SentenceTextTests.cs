@@ -175,4 +175,32 @@ public sealed class SentenceTextTests
         var (line, tapped) = TranslationTiles.Tap(tiles, 3, "", [3]);
         Assert.Equal([false, false, false, true], TranslationTiles.Used(tiles, line, tapped).AsEnumerable());
     }
+
+    [Theory]
+    [InlineData("단어를 봤어요.", null, true)]
+    [InlineData("칼이 있어요.", null, false)]
+    [InlineData("친구를 자주 만나요.", null, false)]
+    [InlineData("동생을 도왔어요.", null, false)]
+    [InlineData("Ich ging.", "gehen", false)]
+    [InlineData("Ich sehe den Hund.", "Hund", false)]
+    public void ASentenceWithNoneOfTheWordsOfferedSaysSo(string wrote, string? named, bool noneUsed)
+    {
+        GradeResponse grade = new() { CorrectedSentence = wrote, Accuracy = 100, GrammarNotes = new() { Explanation = "Natural." },
+            VocabularyAnalysis = named is null ? [] : [new() { DictionaryForm = named }] };
+        var sentence = WrittenSentence.Of(wrote, grade).Offered(["칼", "자주", "돕다", "gehen", "der Hund", " ", null], grade);
+
+        Assert.Equal(noneUsed ? "칼, 자주, 돕다, gehen, der Hund" : "", string.Join(", ", sentence.NotUsed));
+        Assert.Equal(noneUsed ? "Writing_NoneUsed\nNatural." : "Natural.", new SentenceText(key => key).Feedback(sentence, "Korean").Reason);
+    }
+
+    [Fact]
+    public void WritingSaysWhereItsWordsAreFrom()
+    {
+        var text = new WritingText(key => key == "Writing_FromResource" ? "From {0}." : key);
+        Assert.Equal("From Level 1. Writing_FromAllNew", text.From(new("Level 1", 4, 4)));
+        Assert.Equal("From Level 1. Writing_FromSomeNew", text.From(new("Level 1", 4, 1)));
+        Assert.Equal("From Level 1.", text.From(new("Level 1", 4, 0)));
+        Assert.Equal("Writing_FromPicked", text.From(new(null, 4, 4)));
+        Assert.Null(text.From(new("Level 1", 0, 0)));
+    }
 }

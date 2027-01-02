@@ -64,7 +64,10 @@ public sealed record MountainLens(double X, double Y, int Picked, IReadOnlyList<
         return best;
     }
 
-    /// <summary>The words in the lens, always rings and dots. Its card and rim are the client's.</summary>
+    /// <summary>
+    /// The words in the lens, always rings and dots, with the same marks as the mountain under it. Its card and
+    /// rim are the client's.
+    /// </summary>
     public MountainDrawing Draw(Mountain mountain, bool dark, MountainLight? light = null) =>
-        new(MountainDrawing.LayersOf(mountain, Words.Zip(Points), DotRadius, dark, faded: false, light));
+        MountainDrawing.Large(mountain, [.. Words.Zip(Points)], DotRadius, dark, light);
 }

@@ -597,7 +597,7 @@ A perfect plan quiz often makes no word known on that day, so the mountain looke
   before it. With Reduce Motion all are there at once.
 - **Said:** "Today's words, 12 met, 8 practiced today, 1 known. Open your mountain." The eight include known ones. Without any it is left out.
 - **In the Library**, while today's words are lit, the raised words have the same mark and the line says "12 words met, 8 practiced today, 3 known.".
-  Where more than 60 are lit and all are dots there is no mark, since it would look like known. By source, by practice, Over time and the lens have none.
+  Where more than 60 are lit and all are dots there is no mark, since it would look like known. The lens shows the marks the mountain under it has. By source, by practice and Over time have none.
 
 What a client does:
 

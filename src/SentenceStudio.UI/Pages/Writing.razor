@@ -127,6 +127,9 @@
     private List<VocabularyWord> vocabBlocks = new();
     private List<VocabularyWord> allVocabulary = new();
     private bool usingFocusVocabularyIds;
+    // Where the words are from: a resource, or null for words picked for this practice.
+    private string? resourceTitle;
+    private HashSet<string> practiced = [];
 
     private IDisposable? _coachScreen;
     private WritingText? text;
@@ -170,6 +173,10 @@
     {
         var asked = Text.Sentence.Format("DailyReview_YourSentence", Localize.LanguageName(targetLanguage));
         <h2 class="practice-instruction" id="writing-instruction" data-testid="writing-instruction">@Text["Writing_Ask"]</h2>
+        @if (Text.From(new(resourceTitle, vocabBlocks.Count, vocabBlocks.Count(word => !practiced.Contains(word.Id)))) is { } from)
+        {
+            <p class="practice-label mb-0" id="writing-from" data-testid="writing-from">@from</p>
+        }
         <WordChips Id="writing-words" LabelledBy="writing-instruction" Language="@LanguageTag" IsOff="isGrading" OnTap="UseVocab" Chips="Words" />
         <button type="button" class="btn practice-quiet" id="writing-shuffle" data-testid="writing-shuffle" disabled="@isGrading" @onmousedown:preventDefault="true" @onclick="ShuffleTapped">@Text["Writing_OtherWords"]</button>
         <div class="practice-middle">
@@ -290,6 +297,7 @@
 
             var focusVocabularyIds = FocusVocabularySelection.ParseFocusVocabularyIds(FocusVocabularyIdsParam);
             usingFocusVocabularyIds = focusVocabularyIds.Count > 0;
+            resourceTitle = null;
             var resourceId = ResourceIdParam ?? "";
 
             if (usingFocusVocabularyIds)
@@ -318,6 +326,8 @@
                 {
                     var wordIds = resource.Vocabulary.Select(w => w.Id).ToList();
                     var progressDict = await ProgressService.GetProgressForWordsAsync(wordIds, _owner);
+                    resourceTitle = resource.Title ?? string.Empty;
+                    practiced = [.. progressDict.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
                     var mode = await ProgressService.GetLearningModeAsync(_owner);
                     var usable = VocabularyKnownRule.PracticePool(
                         resource.Vocabulary.Where(FocusVocabularySelection.IsUsableVocabularyWord),
@@ -405,6 +415,7 @@
         }
 
         var submitted = userInput;
+        string?[] offered = [.. vocabBlocks.Select(word => word.TargetLanguageTerm)];
         var generation = _generation;
         isGrading = true;
         notice = null;
@@ -441,7 +452,7 @@
             StudyTime.Practiced(PlanItemId);
             var saved = await RecordAsync(owner, submitted, grade);
 
-            written.Add(WrittenSentence.Of(submitted, grade));
+            written.Add(WrittenSentence.Of(submitted, grade).Offered(offered, grade));
             notice = saved ? null : ("NativeCommon_SaveFailed", ToastType.Error);
             // The next sentence begins with an empty line and other words.
             userInput = "";

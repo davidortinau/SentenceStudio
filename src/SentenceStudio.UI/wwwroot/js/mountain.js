@@ -133,6 +133,8 @@ class Picture {
     /** The marks of the words practiced today, or a few named words, larger and over all the others. */
     cover(over) {
         this.covers ??= element('g', {});
+        this.marked = new Set(over?.marked);
+        this.lensMark = over?.lensMark ?? 0;
         this.raisedAt = new Map(over?.words.map(word => [word.word, word]));
         this.covers.replaceChildren(...(over?.layers ?? []).map(({ color, line, path }) => {
             const drawn = element('path', { d: path, ...inked(line) });
@@ -164,6 +166,8 @@ class Picture {
             this.layers.forEach((layer, kind) => {
                 const own = [...lens.words.keys()].filter(at => this.kinds[lens.words[at]] === kind);
                 if (own.length) drawn.push(paint(layer, own, lens.points, layer.lensRadius, layer.lensLine, layer.lensOpacity));
+                const marks = own.filter(at => this.marked.has(lens.words[at]));
+                if (marks.length) drawn.push(paint(layer, marks, lens.points, this.lensMark, 0, 1));
             });
             const middle = lens.words.indexOf(lens.picked);
             drawn.push(element('circle', { class: 'mountain-picked', cx: lens.points[middle * 2], cy: lens.points[middle * 2 + 1], r: 16 }));

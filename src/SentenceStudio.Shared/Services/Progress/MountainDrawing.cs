@@ -83,11 +83,23 @@ public sealed record MountainDrawing(IReadOnlyList<MountainLayer> Layers)
         var faded = layout.Spacing < SmallestRingSpacing;
         // Where all are dots a mark could only look like known; the raised words have theirs with them.
         var raised = RaisedOf(mountain, layout, dark, light);
-        var marks = !faded && raised.Count == 0 && (mountain.IsToday || light is { MarksPractice: true });
+        var marks = !faded && raised.Count == 0 && HasMarks(mountain, light);
         return new(LayersOf(mountain, dots, layout.Radius, dark, faded, light, marks: marks))
         {
             Marks = marks ? MarksOf(mountain, dots, layout.Radius, TodaysLine(layout.Radius, dark), light) : [],
             Raised = raised,
+        };
+    }
+
+    private static bool HasMarks(Mountain mountain, MountainLight? light) => mountain.IsToday || light is { MarksPractice: true };
+
+    /// <summary>Some of the words, large enough that none is faded and a mark has room.</summary>
+    internal static MountainDrawing Large(Mountain mountain, IReadOnlyList<(int Word, MountainPoint Point)> dots, double radius, bool dark, MountainLight? light)
+    {
+        var marks = HasMarks(mountain, light);
+        return new(LayersOf(mountain, dots, radius, dark, faded: false, light, marks: marks))
+        {
+            Marks = marks ? MarksOf(mountain, dots, radius, TodaysLine(radius, dark), light) : [],
         };
     }
 

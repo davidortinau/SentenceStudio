@@ -25402,6 +25402,42 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to You haven’t practiced them yet..
+        /// </summary>
+        internal static string Writing_FromAllNew {
+            get {
+                return ResourceManager.GetString("Writing_FromAllNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These were picked for this practice..
+        /// </summary>
+        internal static string Writing_FromPicked {
+            get {
+                return ResourceManager.GetString("Writing_FromPicked", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Picked at random from {0}..
+        /// </summary>
+        internal static string Writing_FromResource {
+            get {
+                return ResourceManager.GetString("Writing_FromResource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some are new to you..
+        /// </summary>
+        internal static string Writing_FromSomeNew {
+            get {
+                return ResourceManager.GetString("Writing_FromSomeNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Error grading your sentence. Please try again..
         /// </summary>
         internal static string Writing_GradeFailed {
@@ -25443,6 +25479,15 @@ namespace SentenceStudio.Resources.Strings {
         internal static string Writing_NoMoreVocab {
             get {
                 return ResourceManager.GetString("Writing_NoMoreVocab", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You didn’t use any of the words offered: {0}..
+        /// </summary>
+        internal static string Writing_NoneUsed {
+            get {
+                return ResourceManager.GetString("Writing_NoneUsed", resourceCulture);
             }
         }
 

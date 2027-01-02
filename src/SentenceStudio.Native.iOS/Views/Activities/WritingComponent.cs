@@ -139,6 +139,8 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
         _screen.Typing(NativeWritingAccess.Input, state.Number, style);
         List<Element> top = [.. notices, Progress(state, tight, style)];
         top.Add(style.Sized(NativeWritingAccess.ChooseVocab, _text[tight ? "Writing_AskShort" : "Writing_Ask"], (two ? 26 : tight ? 19 : 21) * Math.Min(style.TextScale, tight ? 1.3 : 3), 600));
+        if (!tight && _text.From(state.From) is { } from)
+            top.Add(ActivityScreen.Small(NativeWritingAccess.From, from, style));
         var chips = (state.Blocks.IsDefault ? [] : state.Blocks).Select(block => new WordChip(block.AccessibilityId, block.Text, block.Text, () => Fire(token => _presenter.UseBlockAsync(block.Index, token)))).ToList();
         void Shuffle() => Fire(_presenter.ShuffleAsync);
         List<Element> about = [WordChips.Draw(NativeWritingAccess.Block + "s", chips, 20, _screen.SubjectWidth(style), !state.IsGrading, Speech, style)];

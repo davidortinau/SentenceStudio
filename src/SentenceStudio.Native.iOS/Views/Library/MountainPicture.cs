@@ -122,7 +122,7 @@ internal sealed class MountainPicture(AppController controller) : Component
         {
             Circle(lens.X, lens.Y, MountainLens.Radius, dark ? AppColors.Card.Dark : AppColors.Card.Light, 0);
             var drawing = lens.Draw(mountain, dark, light);
-            foreach (var layer in drawing.Layers)
+            foreach (var layer in drawing.Layers.Concat(drawing.Marks))
                 circles.AddRange(layer.Circles);
             layers.Add(drawing.CanvasLayers(Colors(controller.Appearance, scheme), scheme == ColorScheme.Dark ? AppColors.Page.Dark : AppColors.Page.Light));
             Circle(lens.X, lens.Y, MountainLens.Radius, ink, 2);

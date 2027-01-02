@@ -304,6 +304,22 @@ public sealed class MountainTests
         MountainLens.For(new(0, []), 0, Width, Height).Should().BeNull();
     }
 
+    [Fact]
+    public void TheLens_ShowsTheMarksOfTheMountainUnderIt()
+    {
+        var mountain = Mountain.BySource([Word("a", attempts: 1), Word("b", attempts: 1), Word("c")]);
+        int At(string id) => mountain.Words.ToList().FindIndex(word => word.Id == id);
+        var lens = new MountainLens(0, 0, 0, [At("a"), At("b"), At("c")], [new(10, 10), new(40, 10), new(70, 10)]);
+        foreach (var dark in new[] { true, false })
+        {
+            var mark = lens.Draw(mountain, dark, MountainLight.These(["a", "b"], ["b"])).Marks.Should().ContainSingle().Subject;
+            mark.IsRing.Should().BeFalse();
+            mark.Circles[..2].Should().Equal(40, 10);
+            mark.Circles[2].Should().BeLessThan((float)MountainLens.DotRadius / 2);
+            lens.Draw(mountain, dark).Marks.Should().BeEmpty("without today's words the mountain has none either");
+        }
+    }
+
     [Theory]
     [InlineData(1284, 500, 396)]
     [InlineData(4466, 500, 396)]

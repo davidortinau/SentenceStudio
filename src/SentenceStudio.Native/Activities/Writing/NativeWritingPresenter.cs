@@ -38,6 +38,8 @@ public sealed class NativeWritingPresenter(
     private readonly List<VocabularyWord> _vocabulary = [];
     private readonly List<WrittenSentence> _sentences = [];
     private List<VocabularyWord> _blocks = [];
+    private string? _resourceTitle;
+    private HashSet<string> _practiced = [];
     private NativeActivityLaunch? _launch;
     private NativeWritingState _state = new(NativePhase.Idle);
     private ImmutableArray<NativeMessage> _notices = [];
@@ -184,6 +186,7 @@ public sealed class NativeWritingPresenter(
     public async Task<NativeWritingState> GradeAsync(CancellationToken cancellationToken = default)
     {
         string sentence;
+        string?[] offered;
         string userId;
         long generation;
         await _gate.WaitAsync(cancellationToken);
@@ -199,6 +202,7 @@ public sealed class NativeWritingPresenter(
             _grading = true;
             _notices = [];
             sentence = _draft;
+            offered = [.. _blocks.Select(word => word.TargetLanguageTerm)];
             userId = _launch!.UserId;
             generation = _generation;
             PublishReady();
@@ -255,7 +259,7 @@ public sealed class NativeWritingPresenter(
                 _notices = [new(NativeMessageKind.Error, NativeWritingText.GradeFailed)];
                 return PublishSession();
             }
-            return await ApplyGradeAsync(userId, sentence, grade);
+            return await ApplyGradeAsync(userId, sentence, offered, grade);
         }
         finally
         {
@@ -513,9 +517,9 @@ public sealed class NativeWritingPresenter(
     }
 
     private async Task<NativeWritingState> ApplyGradeAsync(
-        string userId, string sentence, GradeResponse grade)
+        string userId, string sentence, string?[] offered, GradeResponse grade)
     {
-        var written = WrittenSentence.Of(sentence, grade);
+        var written = WrittenSentence.Of(sentence, grade).Offered(offered, grade);
         _sentences.Add(written);
         if (_state.Phase == NativePhase.Ready)
             _feedback = written;
@@ -592,6 +596,7 @@ public sealed class NativeWritingPresenter(
         _meaning = null;
         _feedback = null;
         _usingFocus = false;
+        _resourceTitle = null;
         try
         {
             (_targetLanguage, _nativeLanguage) = await LanguagesAsync(userId);
@@ -625,6 +630,8 @@ public sealed class NativeWritingPresenter(
                     words.Select(word => word.Id).ToList(), userId);
                 if (!owner.IsActive(userId))
                     return Refuse();
+                _resourceTitle = resource.Title ?? string.Empty;
+                _practiced = [.. byWord.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
                 var usable = VocabularyKnownRule.PracticePool(
                     words.Where(FocusVocabularySelection.IsUsableVocabularyWord),
                     word => byWord.GetValueOrDefault(word.Id), await progress.GetLearningModeAsync(userId));
@@ -675,7 +682,8 @@ public sealed class NativeWritingPresenter(
         TargetLanguage: _targetLanguage,
         NativeLanguage: _nativeLanguage,
         Notices: _notices,
-        HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId));
+        HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId),
+        From: new(_resourceTitle, _blocks.Count, _blocks.Count(word => !_practiced.Contains(word.Id))));
 
     private NativeWritingState PublishReady() => Publish(Snapshot(NativePhase.Ready));
 

@@ -20,6 +20,7 @@ public static class NativeWritingAccess
     public const string Title = "native.writing.title";
     public const string Progress = "native.writing.progress";
     public const string ChooseVocab = "native.writing.choose";
+    public const string From = "native.writing.from";
     /// <summary>Vocabulary blocks are "native.writing.block.{index}".</summary>
     public const string Block = "native.writing.block";
     public const string Shuffle = "native.writing.shuffle";
@@ -85,7 +86,8 @@ public sealed record NativeWritingState(
     string NativeLanguage = "",
     ImmutableArray<NativeMessage> Notices = default,
     string? ErrorKey = null,
-    bool HasPendingSync = false)
+    bool HasPendingSync = false,
+    WritingWordsFrom? From = null)
 {
     public const int EndSessionThreshold = WritingText.Sentences;
 
