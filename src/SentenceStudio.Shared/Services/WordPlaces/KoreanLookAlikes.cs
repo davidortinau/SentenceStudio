@@ -50,7 +50,7 @@ internal static class KoreanLookAlikes
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Nouns found only with a particle: alone they are a number, a form of a verb or "about".</summary>
-    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새 열 게");
+    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새 열 게 신고");
 
     /// <summary>Nouns in 다, which a word without a part of speech could be.</summary>
     public static readonly FrozenSet<string> NounsInDa =
@@ -188,14 +188,20 @@ internal static class KoreanLookAlikes
         _ => WithoutParticle.Contains(word),
     };
 
-    /// <summary>Whether the token is 것 and its ending, which 걸다 is spelled like.</summary>
-    public static bool IsSpokenThing(string stem, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) => stem switch
+    /// <summary>A noun that is another one with 가 before 나다: 화가 났어요 is anger, no painter.</summary>
+    public static bool IsBeforeNada(string noun, ReadOnlySpan<char> token, ReadOnlySpan<char> next) =>
+        noun is "화가" && token.Length == 2 && next.Length > 0 && next[0] is ('나' or '났' or '난' or '날');
+
+    /// <summary>Whether the token is a commoner word the stem is spelled like: 것 and its ending for 걸다.</summary>
+    public static bool IsCommonerWord(string stem, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) => stem switch
     {
         // 전화를 걸 수 있어요 has its object; 그런 걸 수도 있어요 has not.
         "걸" when token is "걸" => !(previous.EndsWith("를") || previous is "전화"),
         "걸" => SpokenThing.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token),
         // 언제 갈 건지는: after a modifier.
         "건지" => token is ("건지" or "건지는" or "건지도") && previous.Length > 0 && KoreanFormRules.FinalOf(previous[^1]) is (4 or 8),
+        // 가는 is 가다; 가늘다 is found in its other forms.
+        "가늘" => token is "가는" or "가는데" or "가는지" or "가는데요",
         _ => false,
     };
 

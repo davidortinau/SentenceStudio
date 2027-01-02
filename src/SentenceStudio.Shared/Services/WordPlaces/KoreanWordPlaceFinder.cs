@@ -209,9 +209,11 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         {
             if (entry.Stem is "말" && previous.Length > 0 && previous[^1] is '월' or '년' or '주' or '기')
                 return false;
+            if (KoreanLookAlikes.IsBeforeNada(entry.Stem, token, next))
+                return false;
             return entry.Stem.Length < token.Length || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
         }
-        if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsSpokenThing(entry.Stem, token, previous)
+        if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsCommonerWord(entry.Stem, token, previous)
             || IsOtherRyeo(entry, token, next))
             return false;
         if (KoreanLookAlikes.SaysPredicate(token, previous, next))
