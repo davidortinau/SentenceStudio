@@ -1,5 +1,7 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SentenceStudio.Data;
 using SentenceStudio.Services;
 using SentenceStudio.WebUI.Services;
 using SentenceStudio.WebApp.Tests.Infrastructure;
@@ -86,6 +88,32 @@ public sealed class WebSignInCookieHandoffTests : IAsyncLifetime
         var dashboard = await client.GetAsync("/");
         dashboard.StatusCode.Should().Be(HttpStatusCode.OK,
             "the dashboard must be reachable as a document, not only as a circuit render");
+    }
+
+    /// <summary>
+    /// A login whose profile row is gone (an account deletion that stopped after the profile went,
+    /// issue 928) gets a profile again at sign-in, as the API's login does. Left alone, the
+    /// learner is routed to onboarding for a profile that never loads and cannot reach Delete.
+    /// </summary>
+    [WebAppPostgresFact]
+    public async Task ASignInForALoginWhoseProfileRowIsGone_GivesItAProfile()
+    {
+        var learner = await _factory.SeedLearnerAsync(Email, Password);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.UserProfiles.Where(p => p.Id == learner.UserProfileId).ExecuteDeleteAsync();
+        }
+        var client = _factory.CreateBrowserClient();
+
+        await CompleteSignInAsync(client);
+
+        using var check = _factory.Services.CreateScope();
+        var after = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await after.Users.AsNoTracking().SingleAsync(u => u.Id == learner.UserId);
+        (await after.UserProfiles.AsNoTracking().AnyAsync(p => p.Id == user.UserProfileId))
+            .Should().BeTrue("the sign-in re-links or creates the profile the login names");
+        user.UserProfileId.Should().NotBe(learner.UserProfileId, "the old row was deleted and is not brought back");
     }
 
     // ------------------------------------------------- what the cookie must authorize

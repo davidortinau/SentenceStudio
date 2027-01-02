@@ -59,6 +59,74 @@ public sealed class AccountDeletionLateFailureTests
         loginSurvives.Should().BeTrue("the login is what the retry signs in with");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterPartlyRemoved_DeletingAgainFinishesFromTheLoginAlone(bool signInAgainFirst)
+    {
+        // The state #926 left: the profile row is gone, the login stays, and the learner holds a
+        // token for it (or signs in again). Either way the next delete has to end the account.
+        using var baseFactory = new JwtBearerApiFactory();
+        using var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<ICoachDataDeletionService>();
+            services.AddSingleton<ICoachDataDeletionService>(new NothingToErase());
+            services.RemoveAll<IFeedbackDataDeletionService>();
+            services.AddSingleton<IFeedbackDataDeletionService>(new NothingToErase());
+        }));
+        using var client = factory.CreateClient();
+        var email = $"retry-{Guid.NewGuid():N}@test.local";
+        (await client.PostAsJsonAsync("/api/auth/register", new { Email = email, Password })).EnsureSuccessStatusCode();
+
+        string userId, profileId = Guid.NewGuid().ToString();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var user = (await users.FindByEmailAsync(email))!;
+            (await users.ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user))).Succeeded.Should().BeTrue();
+            db.UserProfiles.Add(new UserProfile { Id = profileId, Name = "Learner", CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+            user.UserProfileId = profileId;
+            (await users.UpdateAsync(user)).Succeeded.Should().BeTrue();
+            userId = user.Id;
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER refuse_delete BEFORE DELETE ON \"AspNetUsers\" BEGIN SELECT RAISE(ABORT, 'delete refused'); END;");
+        }
+
+        async Task<string> SignInAsync()
+        {
+            var login = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password });
+            login.EnsureSuccessStatusCode();
+            return (await login.Content.ReadFromJsonAsync<AuthResponse>())!.Token;
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync());
+        var first = await client.DeleteAsync("/api/auth/account");
+        first.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        (await first.Content.ReadFromJsonAsync<Problem>())!.Detail.Should().Be(AccountDeletionProblem.PartlyRemoved);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            // What the learner's next attempt meets once the store accepts the delete.
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Database.ExecuteSqlRawAsync("DROP TRIGGER refuse_delete");
+        }
+
+        if (signInAgainFirst)
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync());
+
+        var second = await client.DeleteAsync("/api/auth/account");
+
+        second.StatusCode.Should().Be(HttpStatusCode.OK, "the delete needs the login, not the profile row");
+        using var check = factory.Services.CreateScope();
+        var after = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await after.Users.AsNoTracking().AnyAsync(u => u.Id == userId)).Should().BeFalse();
+        (await after.UserProfiles.AsNoTracking().AnyAsync(p => p.Id == profileId)).Should().BeFalse();
+        // A third press, from a page that never heard the answer, is told the account is gone.
+        (await client.DeleteAsync("/api/auth/account")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     private static async Task<(string? Detail, bool ProfileSurvives, bool LoginSurvives)> DeleteWithTriggerAsync(string? table)
     {
         using var baseFactory = new JwtBearerApiFactory();

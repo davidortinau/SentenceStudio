@@ -180,15 +180,11 @@ public static class AuthEndpoints
         // the user was migrated between databases) — leaving the orphan FK in place puts the client into an
         // infinite onboarding loop because the profile load returns 404 forever after.
         bool profileMissing = string.IsNullOrEmpty(user.UserProfileId);
-        if (!profileMissing)
+        if (await UserProfileLink.IsStaleAsync(db, user))
         {
-            var exists = await db.UserProfiles.AnyAsync(p => p.Id == user.UserProfileId);
-            if (!exists)
-            {
-                logger.LogWarning("Login: UserProfileId {ProfileId} on user {UserId} is stale (profile row missing); will re-link or create",
-                    user.UserProfileId, user.Id);
-                profileMissing = true;
-            }
+            logger.LogWarning("Login: UserProfileId {ProfileId} on user {UserId} is stale (profile row missing); will re-link or create",
+                user.UserProfileId, user.Id);
+            profileMissing = true;
         }
         if (profileMissing)
         {
