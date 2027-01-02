@@ -50,6 +50,8 @@ internal static class StudyBoardComponent
                         Spacing = 0,
                         MinWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
                         MaxWidth = NativeAdaptiveLayout.StudyFocusColumnWidth,
+                        // What the column is higher than its cards and the mountain goes under them, not half of it over them.
+                        FrameAlignment = "topLeading",
                         Children = [Cards(focus, mountain), mountain.UnderCards],
                     },
                     activities,
