@@ -50,7 +50,7 @@ internal static class KoreanLookAlikes
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Nouns found only with a particle: alone they are a number, a form of a verb or "about".</summary>
-    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새 열 게 신고");
+    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새 열 게 화가");
 
     /// <summary>Nouns in 다, which a word without a part of speech could be.</summary>
     public static readonly FrozenSet<string> NounsInDa =
@@ -188,9 +188,13 @@ internal static class KoreanLookAlikes
         _ => WithoutParticle.Contains(word),
     };
 
-    /// <summary>A noun that is another one with 가 before 나다: 화가 났어요 is anger, no painter.</summary>
-    public static bool IsBeforeNada(string noun, ReadOnlySpan<char> token, ReadOnlySpan<char> next) =>
-        noun is "화가" && token.Length == 2 && next.Length > 0 && next[0] is ('나' or '났' or '난' or '날');
+    /// <summary>가는 is nearly always 가다, and 가는 허리 is not: with both words known, neither is found.</summary>
+    public static bool IsGoingOrThin(string stem, ReadOnlySpan<char> token) => stem is "가늘" && token.StartsWith("가는");
+
+    /// <summary>Whether a bare 신고 is 신다 and no report: 슬리퍼를 신고, 양말 신고.</summary>
+    public static bool IsWearing(string noun, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) =>
+        noun is "신고" && token.Length == 2
+            && (previous.EndsWith("을") || previous.EndsWith("를") || previous is "신발" or "양말" or "구두" or "운동화" or "슬리퍼" or "부츠" or "안" or "잘");
 
     /// <summary>Whether the token is a commoner word the stem is spelled like: 것 and its ending for 걸다.</summary>
     public static bool IsCommonerWord(string stem, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) => stem switch
@@ -200,8 +204,6 @@ internal static class KoreanLookAlikes
         "걸" => SpokenThing.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token),
         // 언제 갈 건지는: after a modifier.
         "건지" => token is ("건지" or "건지는" or "건지도") && previous.Length > 0 && KoreanFormRules.FinalOf(previous[^1]) is (4 or 8),
-        // 가는 is 가다; 가늘다 is found in its other forms.
-        "가늘" => token is "가는" or "가는데" or "가는지" or "가는데요",
         _ => false,
     };
 

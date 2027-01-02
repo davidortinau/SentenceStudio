@@ -199,7 +199,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
     /// </summary>
     private static bool IsUnclear(Entry entry, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) => entry.Ending is null
         ? entry.Stem.Length < token.Length && KoreanLookAlikes.IsAnotherWord(token)
-        : KoreanLookAlikes.IsHelping(entry.Stem, entry.Word?.Meaning, token, previous);
+        : KoreanLookAlikes.IsGoingOrThin(entry.Stem, token) || KoreanLookAlikes.IsHelping(entry.Stem, entry.Word?.Meaning, token, previous);
 
     /// <summary>What a short stem or noun must also meet, since with an ending it is so often another word.</summary>
     private static bool IsSure(Entry entry, ReadOnlySpan<char> token, ReadOnlySpan<char> previous,
@@ -209,9 +209,9 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         {
             if (entry.Stem is "말" && previous.Length > 0 && previous[^1] is '월' or '년' or '주' or '기')
                 return false;
-            if (KoreanLookAlikes.IsBeforeNada(entry.Stem, token, next))
+            if (KoreanLookAlikes.IsWearing(entry.Stem, token, previous) && !entry.OnlyExact)
                 return false;
-            return entry.Stem.Length < token.Length || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
+            return entry.Stem.Length < token.Length || entry.OnlyExact || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
         }
         if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsCommonerWord(entry.Stem, token, previous)
             || IsOtherRyeo(entry, token, next))
