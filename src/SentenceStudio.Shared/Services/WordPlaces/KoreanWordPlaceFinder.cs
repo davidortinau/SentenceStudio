@@ -64,7 +64,8 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         var parts = tokens.Select(token => token.In(term).ToString()).ToArray();
         var last = parts[^1];
         var before = parts[..^1];
-        if (before.Length == 0 && KoreanLookAlikes.IsBound(last, word.Meaning))
+        if (before.Length == 0 && KoreanLookAlikes.IsBound(last, word.Meaning,
+            word.PartOfSpeech == VocabularyPartOfSpeech.Verb || word.Lemma?.Trim().EndsWith('다') == true))
             return null;
         // A word with several meanings is not found, and is still one that another's form could be.
         var meant = before.Length > 0 || KoreanLookAlikes.HasOneMeaning(last, word.Meaning) ? word : null;
@@ -173,7 +174,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
 
     /// <summary>A bare 려 that no 하다 follows, which is another verb's: 내려 놓다, 돌려 주다.</summary>
     private static bool IsOtherRyeo(Entry entry, ReadOnlySpan<char> token, ReadOnlySpan<char> next) =>
-        entry.Ending == KoreanEnding.Eu && token[^1] == '려' && !KoreanLookAlikes.IsAboutTo(next);
+        entry.Ending == KoreanEnding.Eu && token[^1] == '려' && !KoreanLookAlikes.IsAboutTo(token, next);
 
     private static int? StartOfPhrase(string text, List<Token> tokens, int last, Entry entry)
     {
