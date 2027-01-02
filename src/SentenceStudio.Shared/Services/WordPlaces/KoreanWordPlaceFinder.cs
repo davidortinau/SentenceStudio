@@ -64,6 +64,8 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
         var parts = tokens.Select(token => token.In(term).ToString()).ToArray();
         var last = parts[^1];
         var before = parts[..^1];
+        if (before.Length == 0 && KoreanLookAlikes.IsBound(last, word.Meaning))
+            return null;
         // A word with several meanings is not found, and is still one that another's form could be.
         var meant = before.Length > 0 || KoreanLookAlikes.HasOneMeaning(last, word.Meaning) ? word : null;
         if (IsPredicate(last, before.Length > 0, word) is { } kind)
@@ -179,7 +181,8 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             var token = tokens[first + part].In(text);
             var word = entry.Before[part];
             if (!tokens[first + part + 1].FollowsPrevious || !token.StartsWith(word, StringComparison.OrdinalIgnoreCase)
-                || token.Length > word.Length && !KoreanWordForms.IsParticle(word[^1], token[word.Length..], shortNoun: false))
+                || token.Length > word.Length && (KoreanLookAlikes.StandsAlone(word, entry.Stem)
+                    || !KoreanWordForms.IsParticle(word[^1], token[word.Length..], shortNoun: false)))
                 return null;
         }
         return tokens[first].Start;
@@ -203,6 +206,8 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
                 return false;
             return entry.Stem.Length < token.Length || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
         }
+        if (KoreanLookAlikes.IsDont(entry.Stem, previous))
+            return false;
         if (KoreanLookAlikes.SaysPredicate(token, next))
             return true;
         if (KoreanLookAlikes.IsAnotherPredicate(token))

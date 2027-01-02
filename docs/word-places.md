@@ -25,6 +25,11 @@ places. It makes no links there.
   - `KoreanLookAlikes` lists what spelling does not tell: words with several meanings (배, 눈, 다리, 쓰다 are not looked for;
     말 is, when its meaning is "word"), tokens that are another word (하지만, 가지, 나는), and common verbs that share
     forms (사는 is 살다 and 사다). The lists are reviewed by hand, like those of `KoreanFormRules`.
+  - Grammar words look like content words, so they are listed as a group: 것 as it is spoken (게 is no crab, 건데 no 걸다),
+    말다 said politely (아프지 마시고 is no drinking), particles standing alone (와, 하고), and the parts of a phrase that
+    take no particle (안 하다 is not in 안에서 하는).
+  - To check the lists, run the finder over real texts and read what each short word was found as, with the sentence.
+    A mistake in a grammar word repeats in every text, and a single example rarely shows its kind.
 - **Other languages.** Whole words in any case, and terms of several words that stand together. An inflected form is found
   only when it is the term or the lemma. A stored article (der Hund) is left off. Languages without spaces
   (Japanese, Chinese) have no whole words, so next to nothing is found.

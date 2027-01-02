@@ -69,6 +69,9 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("제주도에 가 본 적이 있어요.", "보다:verb=to try / 있다:verb=to exist", "본 있어요")]
     [InlineData("문이 잠겨 있으니까 열쇠가 필요해요.", "필요하다:adjective=to be necessary / 있다=to exist", "있으니까 필요해요")]
     [InlineData("울지 마세요.", "울다:verb=to cry", "울지")]
+    [InlineData("아프지 마시고 물을 마시고 쉬세요.", "마시다:verb=to drink", "마시고")]
+    [InlineData("그림을 그리고 있어요.", "그리다:verb=to draw", "그리고")]
+    [InlineData("벽에 그림을 걸고 전화를 걸었어요.", "걸다:verb=to hang", "걸고")]
     [InlineData("밖에 나가지 마세요.", "나가다:verb=to go out", "나가지")]
     [InlineData("책을 읽는 아이가 귀여워요.", "읽다:verb=to read / 귀엽다:adjective=to be cute", "읽는 귀여워요")]
     [InlineData("예쁜 꽃이 피었습니다.", "예쁘다=pretty", "예쁜")]
@@ -139,6 +142,21 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("신경 쓰지 마세요.", "쓰다:verb=to write")]
     [InlineData("신을 벗으세요.", "신다:verb=to wear")]
     [InlineData("전화를 걸어요.", "걷다:verb=to walk")]
+    // 것 as it is spoken
+    [InlineData("저 혼자 있을 건데 괜찮아요.", "걸다:verb=to hang")]
+    [InlineData("질문을 할 거니까요. 그런 걸까? 먹을 겁니다.", "걸다:verb=to hang")]
+    [InlineData("그거 네 거네. 같이 갈 거라고 했어요.", "걸다:verb=to hang")]
+    // 말다 said politely
+    [InlineData("다들 아프지 마시고 행복하세요.", "마시다:verb=to drink")]
+    [InlineData("포기하지 마시면 좋겠어요.", "마시다:verb=to drink")]
+    [InlineData("커피를 마시고 나갔어요.", "말다:verb=to stop")]
+    [InlineData("그리고 나서 버스를 기다려요. 그리고 말할 때는 달라요.", "그리다:verb=to draw")]
+    [InlineData("사고 난 차예요.", "사다:verb=to buy")]
+    [InlineData("여름 내내 돌려 입는다. 과거를 돌아보면 아쉽다.", "돌다:verb=to turn")]
+    [InlineData("커피를 내려 먹어요.", "내다:verb=to pay")]
+    [InlineData("눈이 부셔요.", "불다:verb=to blow")]
+    [InlineData("학교 안에서 하는 활동이에요.", "안 하다:verb=to not do")]
+    [InlineData("뒤에 들어가 있는 표현이에요.", "들어 있다:verb=to contain")]
     public void SomethingThatOnlyLooksLikeThePredicateIsNotAPlace(string text, string words) =>
         Forms(text, words).Should().BeEmpty();
 
@@ -171,6 +189,8 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("바다가 보여요.", "바다:noun=sea", "바다")]
     [InlineData("물을 주세요.", "물:noun=water", "물")]
     [InlineData("비가 와요.", "비:noun=rain", "비")]
+    [InlineData("시장에서 게를 샀어요.", "게:noun=crab", "게")]
+    [InlineData("열이 나요.", "열:noun=fever", "열")]
     [InlineData("일이 많아요.", "일:noun=work", "일")]
     [InlineData("그리고 집으로 돌아갔다.", "그리고:adverb=and / 집:noun=house", "그리고 집")]
     [InlineData("안녕하세요!", "안녕하세요:expression=hello", "안녕하세요")]
@@ -209,6 +229,14 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("속도가 빠르다.", "속:noun=inside")]
     [InlineData("일과를 마쳤다.", "일:noun=work")]
     [InlineData("학교를 갔다.", "부터:particle=from / 를:particle=object")]
+    [InlineData("산다는 게 쉽지 않아.", "게:noun=crab")]
+    [InlineData("와, 진짜 재미없어요. 빨리 집에 와.", "와=and")]
+    [InlineData("여행도 하고 조금 아파요.", "하고=and")]
+    [InlineData("화를 내지 마세요.", "화=Tuesday")]
+    [InlineData("남의 일이에요.", "남:noun=south")]
+    [InlineData("마지막 열 번째예요.", "열:noun=fever")]
+    [InlineData("별도로 계산해요. 별도 문의", "별:noun=star")]
+    [InlineData("그건 과장된 얘기예요.", "과장님:noun=team leader<과장")]
     [InlineData("사과를 세 개 샀다.", "개:counter=counter for things")]
     public void SomethingThatOnlyLooksLikeTheNounIsNotAPlace(string text, string words) =>
         Forms(text, words).Should().BeEmpty();

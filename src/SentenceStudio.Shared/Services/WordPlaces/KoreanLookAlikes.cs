@@ -43,17 +43,20 @@ internal static class KoreanLookAlikes
         ["바르다"] = ["apply", "spread", "put on"],
         ["부르다"] = ["call", "sing"],
         ["맞다"] = ["right", "correct", "fit", "match"],
+        ["남"] = ["other", "others", "other people", "stranger", "strangers"],
+        ["화"] = ["anger"],
+        ["열"] = ["fever", "heat"],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Nouns found only with a particle: alone they are a number, a form of a verb or "about".</summary>
-    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새");
+    public static readonly FrozenSet<string> OnlyWithParticle = Set("일 산 약 날 해 새 열 게");
 
     /// <summary>Nouns in 다, which a word without a part of speech could be.</summary>
     public static readonly FrozenSet<string> NounsInDa =
         Set("바다 사이다 판다 캐나다 수다 소다 베란다 우간다 르완다 에어로다 겨울바다 밤바다 우크라이나다");
 
     /// <summary>Nouns whose 하다 is another word (이상하다 is "strange", 사과하다 "to apologize").</summary>
-    public static readonly FrozenSet<string> OtherWithHada = Set("이상 사과 안녕 차지 가지 자기 다정");
+    public static readonly FrozenSet<string> OtherWithHada = Set("이상 사과 안녕 차지 가지 자기 다정 과장");
 
     /// <summary>
     /// Tokens that look like a noun and a particle and are more often another word, or are both.
@@ -62,7 +65,7 @@ internal static class KoreanLookAlikes
         "길이 종이 벌이 많이 같이 굳이 깊이 높이 넓이 놀이 먹이 "
         + "회의 강의 주의 거의 동의 논의 합의 정의 창의 예의 호의 "
         + "정도 온도 속도 강도 각도 포도 지도 수도 기도 파도 제도 태도 시도 효도 도로 대로 바로 새로 서로 따로 가로 세로 별로 실로 "
-        + "불만 비만 대만 그만 이만 저만 자만 낭만 물만 "
+        + "불만 비만 대만 그만 이만 저만 자만 낭만 물만 별도 "
         + "성과 일과 안과 내과 외과 학과 통과 결과 전과 교과 "
         + "남은 남을 낮은 적은 숨은 젖은 신은 신을 신의 신이 검은 품은 안은 안을 감은 담은 담을 죽은 죽을 죽이 죽도 굽은 볼을 물을때 "
         + "해마다 나는 가는 파는 사는 자는 주는 피는 새는 차는 개는 배는 비는 지는 매는 "
@@ -81,7 +84,19 @@ internal static class KoreanLookAlikes
         + "그런 그런데 그런데요 그래서 그래도 그러면 그러니까 그러니 그러며 그럴 그래 그렇지만 그렇게 그렇지 "
         + "이런 이런데 이래 이래서 이래도 이러면 이렇게 이럴 저런 저렇게 저래 어떤 어떻게 어때 어떨 "
         + "지난 다른 오른 어린이 원한 이른 모자라 고른 바른 기른 그른 대한 관한 통해 인한 위한 보니 해보 안다 산다 잔다 "
-        + "그리고 그린 이어 이은 나서 나면서 내고 배고 배기 메기 베개 매기 피고 비기 비서 비고 비자 비지 재고 재기 치고 찌개");
+        + "그리고 그린 이어 이은 나서 나면서 내고 배고 배기 메기 베개 매기 피고 비기 비서 비고 비자 비지 재고 재기 치고 찌개 무신 걸래 "
+        // 것 as it is spoken, with what follows it: 갈 건데, 할 거니까, 그런 걸까.
+        + "건데 건데요 건데도 건가 건가요 건지 건지도 걸요 걸까 걸까요 걸로 거네 거네요 거니 거니까 거니까요 거냐 거냐고 거나 거는 "
+        + "거라 거라고 거라고요 거라는 거라니 겁니다 겁니까 겁니다만");
+
+    /// <summary>
+    /// Terms that are a particle or only a part of a word. Alone in a text they are something else:
+    /// 와 is 오다 or "wow", 하고 is 하다.
+    /// </summary>
+    private static readonly FrozenSet<string> Bound = Set("와 과 고 도 은 는 을 를 에 의 로 가 서 온 만 하고");
+
+    /// <summary>Parts of a phrase that take no particle: 안 하다 is not in 안에서 하는.</summary>
+    private static readonly FrozenSet<string> WithoutParticle = Set("안 못 잘 다 더 덜 꼭 또 좀 왜 막");
 
     /// <summary>A verb before a noun, or a noun with its particle (신을 is 신다 or shoes): the verb only when the next word says so.</summary>
     private static readonly FrozenSet<string> ModifierOrNoun = Set("신을 신은 남을 담을 담은 안을 안은 감을 감은 품을 품은 굴을 길은 말은 물은 볼은 살은");
@@ -96,7 +111,7 @@ internal static class KoreanLookAlikes
     public static readonly string[] Rivals = Split(
         "주다 살다 사다 듣다 들다 걷다 걸다 갈다 가다 날다 나다 쓸다 쓰다 팔다 파다 묻다 물다 빌다 불다 알다 안다 말다 마르다 달다 길다 밀다 놀다 "
         + "자라다 자다 가지다 나서다 나오다 나가다 사라지다 모자라다 지나다 지니다 웃기다 벗기다 맡기다 쫓기다 뺏기다 씻기다 안기다 남기다 신기다 "
-        + "감기다 숨기다 굶기다 넘기다 담기다 굴다 구르다 얼다 열다 돌다 털다 떨다 벌다 늘다 덜다 낳다 낫다 이기다 비기다 보내다 지내다 들르다 들리다");
+        + "감기다 숨기다 굶기다 넘기다 담기다 굴다 구르다 얼다 열다 돌다 털다 떨다 벌다 늘다 덜다 낳다 낫다 이기다 비기다 보내다 지내다 들르다 들리다 마시다 돌아보다 알아보다 부시다 펴다");
 
     /// <summary>The verb that a shared form nearly always is, and the rarer one.</summary>
     private static readonly FrozenSet<(string, string)> Commoner = new[]
@@ -115,10 +130,13 @@ internal static class KoreanLookAlikes
     /// <summary>The stems that also help the verb before them: 가 보세요 is "try", 도와 주세요 is no giving.</summary>
     private static readonly FrozenSet<string> Helpers = Set("보 주 두 내 놓 버리 대");
 
+    private static readonly FrozenSet<string> PhraseHelpers = Set("있 보 주 두 내 놓 버리 드리");
+
     /// <summary>How a verb ends before a helper: 숨겨 주세요, 맡겨 두었다.</summary>
     private const string BeforeHelper = "아어여해와워져려겨켜쳐셔춰둬러써꺼켜펴혀";
 
     private static readonly string[] AfterGo = Split("싶 있 나서 나니 나면 난 계 말");
+    private static readonly string[] AfterGoSure = Split("싶 있 계");
     private static readonly string[] AfterJi = Split("않 마 말 못 아니");
     private static readonly string[] AfterGe = Split("되 돼 됐 된 될 됩");
     private static readonly string[] AfterGi = Split("때문 전 위해 위한 시작 쉽 쉬 어렵 어려 좋 힘들 싫 바라 바랍 직전 편 불편");
@@ -142,8 +160,22 @@ internal static class KoreanLookAlikes
         return false;
     }
 
+    private static bool IsListed(ReadOnlySpan<char> token) =>
+        NotAPredicate.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token);
+
     public static bool CouldBeNoun(ReadOnlySpan<char> token) =>
         ModifierOrNoun.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token);
+
+    public static bool IsBound(string term, string? meaning) =>
+        Bound.Contains(term) && (term is not "하고" || Says(meaning, "and") || Says(meaning, "with"));
+
+    /// <summary>Whether a phrase's word before the last stands as it is: an adverb, or a verb before its helper (들어 있다).</summary>
+    public static bool StandsAlone(string word, string last) =>
+        WithoutParticle.Contains(word) || PhraseHelpers.Contains(last) && BeforeHelper.Contains(word[^1]);
+
+    /// <summary>Whether 마시- is 말다 said politely, and no drinking: 아프지 마시고.</summary>
+    public static bool IsDont(string stem, ReadOnlySpan<char> previous) =>
+        stem is "마시" && previous.Length > 1 && previous[^1] == '지';
 
     public static bool IsCommoner(string stem, string rival) => Commoner.Contains((stem, rival));
 
@@ -171,7 +203,8 @@ internal static class KoreanLookAlikes
     /// </summary>
     public static bool SaysPredicate(ReadOnlySpan<char> token, ReadOnlySpan<char> next) => token.Length > 1 && token[^1] switch
     {
-        '고' => StartsWithAny(next, AfterGo),
+        // 사고 난 차, 그리고 나는: what looks like another word needs the surer signs.
+        '고' => StartsWithAny(next, IsListed(token) ? AfterGoSure : AfterGo),
         '지' => StartsWithAny(next, AfterJi),
         '게' => StartsWithAny(next, AfterGe),
         '기' => StartsWithAny(next, AfterGi),
