@@ -214,10 +214,10 @@ public sealed class CoachWriteAuthority
         "매칭", "숫자 연습", "최소 대립쌍", "단어 연상", "어떻게 말하나요", "데일리 리뷰", "활용형", "영상", "비디오", "플래시카드"
     ];
 
-    /// <summary>Only a word that means start: "do" is a question as often as a request.</summary>
-    private static readonly string[] ActivityStartMarkers =
+    /// <summary>Only a word that means start: "do" is a question as often as a request. Korean has <see cref="AsksToStart"/>.</summary>
+    private static readonly string[] EnglishStartMarkers =
     [
-        "start", "open", "launch", "begin", "watch", "play", "시작", "열어", "실행", "틀어"
+        "start", "open", "launch", "begin", "watch", "play"
     ];
 
     private static readonly string[] GeneralStudyMarkers =
@@ -512,8 +512,21 @@ public sealed class CoachWriteAuthority
             // How Do You Say has a question word in its Korean name; asking for it by name is no question.
             && !IsInformationalPlanConstruction(clause with { Text = clause.Text.Replace("어떻게 말하나요", "활동", StringComparison.Ordinal) })
             && ActivityNameMarkers.Any(marker => ContainsPhrase(clause.Text, marker))
-            && ActivityStartMarkers.Any(marker => IsBoundedActivityImperative(clause.Text, marker)));
+            && AsksToStart(clause.Text));
     }
+
+    /// <summary>
+    /// The clause says to start, as a request: "start reading", "let's open a cloze", "시작해줘", "열어 주세요". Not what was or
+    /// is being started ("starting conjugation confuses me", "읽기를 시작했는데 어려워요"), and not what is not to be ("시작하지 마").
+    /// </summary>
+    private static bool AsksToStart(string clause) =>
+        EnglishStartMarkers.Any(marker => IsBoundedActivityImperative(clause, marker)
+            && clause.AsSpan(clause.IndexOf(marker, StringComparison.Ordinal) + marker.Length) is [] or [' ', ..])
+        || !System.Text.RegularExpressions.Regex.IsMatch(clause, @"지 ?(마|말|않)|말고|(^| )(안|못) ")
+            && System.Text.RegularExpressions.Regex.IsMatch(clause,
+                @"(시작|실행) ?(해 ?(줘요?|주세요|줄래요?|주라|보자|볼래요?)|하자|합시다|할래요?|할게요?|하고 싶어요?|하고 싶습니다|부탁해요?|부탁합니다|부탁드려요)( |$)"
+                + @"|(시작|실행)(해요?|해 ?봐요?)?$"
+                + @"|(열어|틀어)( ?(줘요?|주세요|줄래요?|주라|봐요?|보자|볼래요?))?$");
 
     /// <summary>The activities by the names on their tiles, and what else they are called.</summary>
     private static readonly (CoachActivityKind Activity, string[] Names)[] ActivityNames =

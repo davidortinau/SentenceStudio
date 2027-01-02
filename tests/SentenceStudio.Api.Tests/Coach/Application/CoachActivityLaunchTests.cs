@@ -186,6 +186,37 @@ public class CoachActivityLaunchTests
         new CoachWriteAuthority().NamedActivity(said).Should().BeNull();
 
     [Theory]
+    [InlineData("읽기를 시작했는데 너무 어려워요")]
+    [InlineData("읽기 시작하지 마")]
+    [InlineData("읽기는 시작하지 말아줘")]
+    [InlineData("읽기 안 시작할래")]
+    [InlineData("어제 쓰기를 시작했어요")]
+    [InlineData("읽기 시작하면 졸려요")]
+    [InlineData("쓰기 시작이 어려워요")]
+    [InlineData("Starting conjugation drills confuses me")]
+    [InlineData("started reading yesterday")]
+    [InlineData("Opening the diary is slow")]
+    [InlineData("Watching videos, then reading, is hard")]
+    [InlineData("don't start reading")]
+    public void Talking_about_starting_or_asking_not_to_is_no_request(string said)
+    {
+        new CoachWriteAuthority().IsExplicitActivityStart(said).Should().BeFalse();
+        new CoachWriteAuthority().NamedActivity(said).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("읽기 시작할래", CoachActivityKind.Reading)]
+    [InlineData("읽기 시작하자!", CoachActivityKind.Reading)]
+    [InlineData("30분 동안 읽기 시작해 주세요", CoachActivityKind.Reading)]
+    [InlineData("쓰기 열어줘", CoachActivityKind.Writing)]
+    [InlineData("일기 시작하고 싶어요", CoachActivityKind.Diary)]
+    [InlineData("영상 시청 틀어 줘", CoachActivityKind.VideoWatching)]
+    [InlineData("활용형 시작", CoachActivityKind.Conjugation)]
+    [InlineData("Let's start reading", CoachActivityKind.Reading)]
+    public void A_request_to_start_is_understood_in_its_usual_forms(string said, CoachActivityKind named) =>
+        new CoachWriteAuthority().NamedActivity(said).Should().Be(named);
+
+    [Theory]
     [InlineData("활용형 연습 시작해줘", CoachActivityKind.Conjugation)]
     [InlineData("start conjugation practice", CoachActivityKind.Conjugation)]
     [InlineData("회화 연습 시작해줘", CoachActivityKind.Conversation)]

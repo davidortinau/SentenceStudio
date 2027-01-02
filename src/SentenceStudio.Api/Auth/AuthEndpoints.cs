@@ -553,8 +553,6 @@ public static class AuthEndpoints
                     await db.SaveChangesAsync();
                     dataWasRemoved = true;
                 }
-                // Removing the profile was noted for the learner's devices too.
-                await LearnerDataErasure.ForgetSyncAsync(db, user.UserProfileId, context.RequestAborted);
             }
         }
         catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
@@ -562,6 +560,18 @@ public static class AuthEndpoints
             logger.LogError(ex, "Account deletion stopped: the profile could not be deleted. DataWasRemoved={DataWasRemoved}",
                 dataWasRemoved);
             return DeletionStopped(dataWasRemoved);
+        }
+
+        // Removing the profile was noted for the learner's devices too. From here on a login without a profile is
+        // what would be left, so nothing stops the deletion: not the app that went away, and not this.
+        try
+        {
+            if (!string.IsNullOrEmpty(user.UserProfileId))
+                await LearnerDataErasure.ForgetSyncAsync(db, user.UserProfileId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The record of changes for a deleted learner's devices could not be removed; the account is deleted all the same.");
         }
 
         IdentityResult result;
