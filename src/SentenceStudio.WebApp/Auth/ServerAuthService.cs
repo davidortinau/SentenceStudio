@@ -175,8 +175,10 @@ public class ServerAuthService : IAuthService
     }
 
     /// <summary>
-    /// The named client that sends <c>DELETE /api/auth/account</c>. It has no resilience pipeline:
-    /// a retried request would find no account, so one click is one request.
+    /// The named client that sends <c>DELETE /api/auth/account</c>. It has no resilience pipeline,
+    /// so no handler of ours sends it twice. The transport can: SocketsHttpHandler re-sends a
+    /// request whose connection was closed without an answer. That second request finds no
+    /// account, which <see cref="AccountDeletionResponse"/> reads as a deletion (issue 927).
     /// </summary>
     public const string AccountDeletionClient = "SentenceStudio.Api.AccountDeletion";
 
