@@ -606,6 +606,12 @@ public sealed class NativeWritingPresenter(
                 var selected = FocusVocabularySelection.SelectFocusWords(owned, launch.FocusVocabularyIds);
                 _vocabulary.AddRange(WritingActivityVocabularyFilter.FilterToWordsOnly(selected));
                 _usingFocus = _vocabulary.Count > 0;
+                if (_usingFocus)
+                {
+                    using var reads = scopes.CreateScope();
+                    _practiced = Practiced(await reads.ServiceProvider.GetRequiredService<IVocabularyProgressService>()
+                        .GetProgressForWordsAsync([.. _vocabulary.Select(word => word.Id)], userId));
+                }
                 if (!_usingFocus)
                     logger.LogWarning("Writing focus vocabulary had no Word entries ({Count} selected); using the source resource fallback.", selected.Count);
             }
@@ -631,7 +637,7 @@ public sealed class NativeWritingPresenter(
                 if (!owner.IsActive(userId))
                     return Refuse();
                 _resourceTitle = resource.Title ?? string.Empty;
-                _practiced = [.. byWord.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
+                _practiced = Practiced(byWord);
                 var usable = VocabularyKnownRule.PracticePool(
                     words.Where(FocusVocabularySelection.IsUsableVocabularyWord),
                     word => byWord.GetValueOrDefault(word.Id), await progress.GetLearningModeAsync(userId));
@@ -653,6 +659,9 @@ public sealed class NativeWritingPresenter(
             return Empty(new(NativeMessageKind.Error, NativeWritingText.LoadFailed));
         }
     }
+
+    private static HashSet<string> Practiced(Dictionary<string, VocabularyProgress> progress) =>
+        [.. progress.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
 
     private void Shuffle() =>
         _blocks = WritingActivityVocabularyFilter.NextBlocks(_vocabulary, _blocks, _usingFocus);
@@ -683,7 +692,7 @@ public sealed class NativeWritingPresenter(
         NativeLanguage: _nativeLanguage,
         Notices: _notices,
         HasPendingSync: _launch is not null && pendingWrites.IsPending(_launch.UserId),
-        From: new(_resourceTitle, _blocks.Count, _blocks.Count(word => !_practiced.Contains(word.Id))));
+        From: new(_resourceTitle, _blocks.Count, _blocks.Count(word => !_practiced.Contains(word.Id)), Plan: _launch?.PlanItemId is not null));
 
     private NativeWritingState PublishReady() => Publish(Snapshot(NativePhase.Ready));
 

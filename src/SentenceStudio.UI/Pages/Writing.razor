@@ -173,7 +173,7 @@
     {
         var asked = Text.Sentence.Format("DailyReview_YourSentence", Localize.LanguageName(targetLanguage));
         <h2 class="practice-instruction" id="writing-instruction" data-testid="writing-instruction">@Text["Writing_Ask"]</h2>
-        @if (Text.From(new(resourceTitle, vocabBlocks.Count, vocabBlocks.Count(word => !practiced.Contains(word.Id)))) is { } from)
+        @if (Text.From(new(resourceTitle, vocabBlocks.Count, vocabBlocks.Count(word => !practiced.Contains(word.Id)), Plan: PlanItemId is not null)) is { } from)
         {
             <p class="practice-label mb-0" id="writing-from" data-testid="writing-from">@from</p>
         }
@@ -307,6 +307,7 @@
                 allVocabulary = FilterToWordsOnly(selected);
                 if (allVocabulary.Any())
                 {
+                    practiced = PracticedOf(await ProgressService.GetProgressForWordsAsync([.. allVocabulary.Select(word => word.Id)], _owner));
                     ShuffleVocab();
                     return;
                 }
@@ -327,7 +328,7 @@
                     var wordIds = resource.Vocabulary.Select(w => w.Id).ToList();
                     var progressDict = await ProgressService.GetProgressForWordsAsync(wordIds, _owner);
                     resourceTitle = resource.Title ?? string.Empty;
-                    practiced = [.. progressDict.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
+                    practiced = PracticedOf(progressDict);
                     var mode = await ProgressService.GetLearningModeAsync(_owner);
                     var usable = VocabularyKnownRule.PracticePool(
                         resource.Vocabulary.Where(FocusVocabularySelection.IsUsableVocabularyWord),
@@ -369,6 +370,9 @@
     // (WritingActivityVocabularyFilter).
     private static List<VocabularyWord> FilterToWordsOnly(IEnumerable<VocabularyWord> source) =>
         WritingActivityVocabularyFilter.FilterToWordsOnly(source);
+
+    private static HashSet<string> PracticedOf(Dictionary<string, VocabularyProgress> progress) =>
+        [.. progress.Where(word => word.Value?.TotalAttempts > 0).Select(word => word.Key)];
 
     private void ShuffleVocab() =>
         vocabBlocks = WritingActivityVocabularyFilter.NextBlocks(allVocabulary, vocabBlocks, usingFocusVocabularyIds);

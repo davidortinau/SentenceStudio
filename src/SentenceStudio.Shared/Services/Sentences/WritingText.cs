@@ -5,7 +5,8 @@ namespace SentenceStudio.Shared.Services;
 /// <summary>Where the words on offer are from.</summary>
 /// <param name="Resource">The title of the resource they were drawn from; null when they were picked for this practice.</param>
 /// <param name="New">How many of those on screen the learner never answered for.</param>
-public sealed record WritingWordsFrom(string? Resource, int Shown, int New);
+/// <param name="Plan">They are the words of today's plan.</param>
+public sealed record WritingWordsFrom(string? Resource, int Shown, int New, bool Plan = false);
 
 /// <summary>What Writing asks and how it ends, the same on every client.</summary>
 public sealed class WritingText(Func<string, string> text)
@@ -18,8 +19,9 @@ public sealed class WritingText(Func<string, string> text)
     public string this[string key] => text(key);
 
     /// <summary>Where the words come from and why these, in one line under the question. Null when there are none.</summary>
-    public string? From(WritingWordsFrom? from) => from is not { Shown: > 0 } ? null : from.Resource is not { } resource ? this["Writing_FromPicked"]
-        : string.Join(' ', new[] { Format("Writing_FromResource", string.IsNullOrWhiteSpace(resource) ? this["NativeResources_Untitled"] : resource.Trim()),
+    public string? From(WritingWordsFrom? from) => from is not { Shown: > 0 } ? null
+        : string.Join(' ', new[] { from.Resource is { } resource ? Format("Writing_FromResource", string.IsNullOrWhiteSpace(resource) ? this["NativeResources_Untitled"] : resource.Trim())
+                : this[from.Plan ? "Writing_FromPlan" : "Writing_FromPicked"],
             from.New == 0 ? null : this[from.New == from.Shown ? "Writing_FromAllNew" : "Writing_FromSomeNew"] }.Where(part => part is not null));
 
     private string Format(string key, params object[] args) => Sentence.Format(key, args);

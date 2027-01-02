@@ -25420,6 +25420,15 @@ namespace SentenceStudio.Resources.Strings {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to These are today’s words from your plan..
+        /// </summary>
+        internal static string Writing_FromPlan {
+            get {
+                return ResourceManager.GetString("Writing_FromPlan", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Picked at random from {0}..
         /// </summary>
         internal static string Writing_FromResource {

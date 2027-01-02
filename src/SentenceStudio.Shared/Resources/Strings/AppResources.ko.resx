@@ -9077,6 +9077,9 @@
   <data name="Writing_FromSomeNew" xml:space="preserve">
     <value>처음 보는 단어도 있어요.</value>
   </data>
+  <data name="Writing_FromPlan" xml:space="preserve">
+    <value>오늘의 계획에 있는 단어예요.</value>
+  </data>
   <data name="Writing_FromPicked" xml:space="preserve">
     <value>이번 연습을 위해 고른 단어예요.</value>
   </data>
