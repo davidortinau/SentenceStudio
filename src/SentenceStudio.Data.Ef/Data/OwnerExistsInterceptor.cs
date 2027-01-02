@@ -40,7 +40,7 @@ public sealed class OwnerExistsInterceptor : SaveChangesInterceptor
         var made = db.ChangeTracker.Entries<UserProfile>().Where(entry => entry.State == EntityState.Added).Select(entry => entry.Entity.Id).ToHashSet(StringComparer.Ordinal);
         return [.. db.ChangeTracker.Entries().Where(entry => entry.State == EntityState.Added)
             .Select(entry => OwnerProperties.GetOrAdd(entry.Metadata, Property) is { } owner ? entry.Property(owner).CurrentValue as string : null)
-            .Where(owner => !string.IsNullOrEmpty(owner) && !made.Contains(owner)).Distinct(StringComparer.Ordinal)!];
+            .OfType<string>().Where(owner => owner.Length > 0 && !made.Contains(owner)).Distinct(StringComparer.Ordinal)];
     }
 
     private static string? Property(IEntityType type) => LearnerDataErasure.OwnerColumn(type) is null ? null

@@ -33,13 +33,27 @@ public sealed class BrowserStartDraftStoreTests
         (start.State.Step, start.State.Tapped.Count).Should().Be((StartStep.Open, 0));
         mine.Stored.Keys.Should().Equal(StartDraft.StorageKey);
         another.Stored.Should().BeEmpty();
-        await new BrowserStartDraftStore(mine).RemoveAsync();
+        await new BrowserStartDraftStore(mine, NullLogger<BrowserStartDraftStore>.Instance).RemoveAsync();
         mine.Stored.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_browser_that_refuses_its_storage_does_not_stop_the_start()
+    {
+        var start = Start(new Browser("fr-FR") { Refuses = true });
+        await start.LoadAsync();
+        await start.ChooseExplainInAsync("English");
+        await start.StartAsync();
+        await start.ToggleAsync("물");
+        await start.FinishWordsAsync();
+
+        start.State.Step.Should().Be(StartStep.Account);
+        start.State.Tapped.Should().Equal("물");
     }
 
     private static StartPresenter Start(Browser browser)
     {
-        var drafts = new BrowserStartDraftStore(browser);
+        var drafts = new BrowserStartDraftStore(browser, NullLogger<BrowserStartDraftStore>.Instance);
         return new(drafts, new NoStore(), new ServerStartConfirmation(), new NoStore(), key => key, () => drafts.Language,
             NullLogger<StartPresenter>.Instance, (learning, explainIn) => StartWords.For(learning, explainIn, true));
     }
@@ -62,12 +76,15 @@ public sealed class BrowserStartDraftStoreTests
     private sealed class Browser(string language) : IJSRuntime, IJSObjectReference
     {
         public Dictionary<string, string> Stored { get; } = [];
+        public bool Refuses { get; init; }
 
         public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => InvokeAsync<T>(identifier, default, args);
 
         public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
             object? answer = null;
+            if (Refuses && identifier.StartsWith("localStorage", StringComparison.Ordinal))
+                throw new JSException("The operation is insecure.");
             switch (identifier)
             {
                 case "import": answer = this; break;
