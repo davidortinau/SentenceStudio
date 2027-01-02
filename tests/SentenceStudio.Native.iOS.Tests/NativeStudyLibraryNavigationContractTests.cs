@@ -246,7 +246,10 @@ public sealed class NativeStudyLibraryNavigationContractTests
         Assert.Contains("page.ScrollDisabled(_held == true)", page);
         var picture = Source("Views/Library/MountainPicture.cs");
         Assert.DoesNotContain(".Gesture(", picture);
-        Assert.Equal(2, picture.Split("new Canvas(").Length - 1);
+        // The dots that stay, the ring around a word, and the lens, which is cut at its rim.
+        Assert.Contains("new Canvas(Prefix + \".dots\") { Circles = circles, Layers = layers }", picture);
+        Assert.Contains("new Canvas(Prefix + \".over\") { Circles = overCircles, Layers = overLayers }", picture);
+        Assert.Contains("new Canvas(Prefix + \".lens\") { Circles = glassCircles, Layers = glassLayers }", picture);
         Assert.Contains("AccessibilityAdjustableAction", picture);
     }
 
