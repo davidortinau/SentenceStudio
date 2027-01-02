@@ -15,6 +15,7 @@ internal sealed partial class AndroidSliceShell
     private static readonly ActivityScreenIds WritingScreen = new(NativeWritingAccess.Screen, NativeWritingAccess.Subject, NativeWritingAccess.Action);
 
     private static readonly WritingText WritingWords = new(Localize);
+    private const double RoomForFrom = 300;
 
     private readonly LineDraft _writingLine = new();
 
@@ -156,7 +157,8 @@ internal sealed partial class AndroidSliceShell
             var tight = room.Height < ShortActivity * WindowFontScale;
             List<ComposableNode> about = !tight ? [Title(tight), .. From(), Words(), other]
                 : ActivityStacks ? [Title(tight), Words(other)]
-                : [new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), new Box { Modifier.Weight(1f), Title(tight) }, other }, Words()];
+                // Over the keyboard of a phone there is room for where the words are from; over that of a low window there is not.
+                : [new Row(Arrangement.SpacedBy(8), Alignment.Vertical.CenterVertically) { Modifier.FillMaxWidth(), new Box { Modifier.Weight(1f), Title(tight) }, other }, .. room.Height >= RoomForFrom * WindowFontScale ? From() : [], Words()];
             return new([.. Top(tight), .. about],
                 [LabelledLine(NativeWritingAccess.Input, asked, Line(SentenceDp(28)), bare: tight, palette), .. meaning], []);
         }, null, buttons, Flat: true, Main: FollowingButtons(() => WritingButtons(state with { Draft = _writingLine.Text }, alone: true)));

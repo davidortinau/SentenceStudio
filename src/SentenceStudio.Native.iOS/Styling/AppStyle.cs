@@ -391,7 +391,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         var theme = appearance.Selection.ThemeId;
         // moeum's wide buttons are what a screen is for: larger and heavier than Bootstrap's.
         var large = theme == "moeum" && fullWidth && !compact && textRole == TextRole.Button;
-        var (points, weight) = large ? (LargeButtonPoints, 600) : (metrics.Size, metrics.Weight);
+        var (points, weight) = large ? (LargeButtonPoints, 700) : (metrics.Size, metrics.Weight);
+        var oneLine = fullWidth && lineLimit == 0 && TextScale <= NativeAdaptiveLayout.ActivitySideBySideMaxTextScale;
         ColorPair? fill = role switch
         {
             AppButtonRole.Primary => appearance.Primary,
@@ -449,7 +450,8 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
             FlexibleWidth = fullWidth,
             FixedWidth = fixedWidth,
             LayoutPriority = layoutPriority,
-            LineLimit = lineLimit,
+            LineLimit = oneLine ? 1 : lineLimit,
+            MinimumScale = oneLine ? SmallestButtonText : 0,
             FrameAlignment = "center",
             MinHeight = minHeight,
             PaddingTop = vertical,
@@ -485,7 +487,10 @@ internal sealed class AppStyle(ThemeAppearance appearance, double viewportWidth,
         };
     }
 
-    private const double LargeButtonPoints = 17;
+    private const double LargeButtonPoints = 18;
+
+    /// <summary>How far a wide button's text shrinks to stay on one line. At the larger text sizes it wraps instead: there it has to stay large.</summary>
+    private const double SmallestButtonText = 0.7;
 
     /// <summary>
     /// Source SourceUiStyle.Input, TextInput and ComposerField line height

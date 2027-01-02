@@ -1088,7 +1088,7 @@ What was seen on Duotopia, its cause and what stands there now on iOS. Android i
 | By practice and Over time did nothing | The hold that moves the lens was on the whole page, and a system segmented control gets no touch under such a gesture. An accessibility action still changed it, which is how it had been checked | The views stand over the page, outside the gesture |
 | The start's words lay across the hinge | The halves were 46 and 54 of 100 of what the side controls leave | An `ArrangementView`, as in the activities. Its first share is measured, so that the halves meet in the middle of the window |
 | Back was in the page | It was drawn by the app | A toolbar button; the system puts it in the rail |
-| The tab bar's icons were filled | SwiftUI fills a symbol in a tab bar | The design's four pictures, `Tab.Image` in the SwiftUI package (0.2.1-local.20270101.1) |
+| The tab bar's icons were filled | SwiftUI fills a symbol in a tab bar | The design's four pictures, `Tab.Image` in the SwiftUI package (0.2.1-local.20270101.2) |
 | The app icon was the old one | It was planned for milestone 9 | The design's ten dots, measured on its sheet (`scripts/draw-icons.py`). Android has them too; the web and MAUI still have the old one |
 
 Found on the way: on an iPhone that is not a Duo the Library's search field was under the tab bar. It is at the top there now.

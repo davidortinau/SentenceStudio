@@ -326,6 +326,9 @@ internal sealed class ActionButton(string key) : AppBox(key)
     public Element[] Children { get; init; } = [];
     public string SpeechLanguage { get; init; } = string.Empty;
 
+    /// <summary>How small the title may get to stay in its lines, as a part of its size; 0 never shrinks it.</summary>
+    public double MinimumScale { get; init; }
+
     /// <summary>The label's point size (already scaled by the caller); 0 keeps the inherited font.</summary>
     public double FontSize { get; init; }
     public double FontWeight { get; init; } = 400;
@@ -373,6 +376,8 @@ internal sealed class ActionButton(string key) : AppBox(key)
             e = e.ImageScale(scale);
         if (LineLimit > 0)
             e = e.LineLimit(LineLimit);
+        if (MinimumScale > 0)
+            e = e.MinimumScaleFactor(MinimumScale);
         if (FontSize > 0)
         {
             e = e.Font(AppFont.Face(FontName, FontSize, FontWeight));

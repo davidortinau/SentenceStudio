@@ -13,6 +13,8 @@ namespace SentenceStudio.Native.iOS.Views.Activities;
 /// </summary>
 internal sealed class WritingComponent : Component, IActivityPage, IActivityPractice
 {
+    private const double RoomForFrom = 300;
+
     private readonly ActivityHost _host;
     private readonly NativeWritingPresenter _presenter;
     private readonly WritingText _text = new(AppController.Text);
@@ -139,7 +141,8 @@ internal sealed class WritingComponent : Component, IActivityPage, IActivityPrac
         _screen.Typing(NativeWritingAccess.Input, state.Number, style);
         List<Element> top = [.. notices, Progress(state, tight, style)];
         top.Add(style.Sized(NativeWritingAccess.ChooseVocab, _text[tight ? "Writing_AskShort" : "Writing_Ask"], (two ? 26 : tight ? 19 : 21) * Math.Min(style.TextScale, tight ? 1.3 : 3), 600));
-        if (!tight && _text.From(state.From) is { } from)
+        // Over the keyboard of a phone there is room for it; over that of a low window there is not.
+        if ((!tight || _screen.SubjectHeight(style) >= RoomForFrom * style.TextScale) && _text.From(state.From) is { } from)
             top.Add(ActivityScreen.Small(NativeWritingAccess.From, from, style));
         var chips = (state.Blocks.IsDefault ? [] : state.Blocks).Select(block => new WordChip(block.AccessibilityId, block.Text, block.Text, () => Fire(token => _presenter.UseBlockAsync(block.Index, token)))).ToList();
         void Shuffle() => Fire(_presenter.ShuffleAsync);
