@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using SentenceStudio.Services.DailyReview;
 
 namespace SentenceStudio.Services.WordPlaces;
 
@@ -92,22 +93,22 @@ internal static class KoreanLookAlikes
 
     /// <summary>
     /// Terms that are a particle when the learner's meaning says so. Alone in a text they are something
-    /// else: 와 is 오다, 하고 is 하다.
+    /// else: 하고 is 하다.
     /// </summary>
-    private static readonly FrozenSet<string> Particles = Set("와 과 고 도 은 는 을 를 에 의 로 가 만 하고");
+    private static readonly FrozenSet<string> Particles = Set("과 고 도 은 는 을 를 에 의 로 만 하고");
 
     private static readonly string[] ParticleMeanings =
         ["and", "with", "also", "too", "as well", "to", "at", "in", "of", "by", "only", "marker", "particle", "topic", "subject", "object"];
 
     /// <summary>Terms that alone are nearly always a form of a verb: 서 있다, 한국에서 온 사람.</summary>
-    private static readonly FrozenSet<string> NeverAlone = Set("서 온");
+    private static readonly FrozenSet<string> NeverAlone = Set("서 온 와 가");
 
     /// <summary>Parts of a phrase that are another word with a particle: 안 하다 is not in 안에서 하는, nor 들어 있다 in 들어가 있는.</summary>
-    private static readonly FrozenSet<string> WithoutParticle = Set("안 잘 다 더 덜 꼭 또 좀 왜 들어 돌아 걸어 찾아 넘어 살아 내려 올라 따라");
+    private static readonly FrozenSet<string> WithoutParticle = Set("안 잘 다 더 덜 꼭 또 좀 왜 해 들어 돌아 걸어 찾아 넘어 살아 내려 올라 따라");
 
     /// <summary>Nouns in 지, which what follows 지 in "do not" is not said of: 아버지 마시는 커피.</summary>
-    private static readonly string[] NounsInJi =
-        Split("까지 아버지 강아지 송아지 편지 휴지 바지 돼지 단지 반지 잡지 가지 먼지 이미지 페이지 메시지 소시지 오렌지 거지");
+    private static readonly FrozenSet<string> NounsInJi =
+        Set("강아지 송아지 편지 휴지 바지 돼지 반지 먼지 이미지 페이지 메시지 소시지 오렌지");
 
     /// <summary>A verb before a noun, or a noun with its particle (신을 is 신다 or shoes): the verb only when the next word says so.</summary>
     private static readonly FrozenSet<string> ModifierOrNoun = Set("신을 신은 남을 담을 담은 안을 안은 감을 감은 품을 품은 굴을 길은 말은 물은 볼은 살은");
@@ -145,8 +146,7 @@ internal static class KoreanLookAlikes
     private const string BeforeHelper = "아어여해와워져려겨켜쳐셔춰둬러써꺼켜펴혀";
 
     private static readonly string[] AfterGo = Split("싶 있 나서 나니 나면 난 계 말");
-    private static readonly string[] AfterDrawing = Split("싶 있 계");
-    private static readonly string[] AfterRyeo = Split("하 해 했 한 할 합");
+    private static readonly string[] AfterGoSure = Split("싶 있 계");
     private static readonly string[] AfterJi = Split("않 마 말 못 아니");
     private static readonly string[] AfterGe = Split("되 돼 됐 된 될 됩");
     private static readonly string[] AfterGi = Split("때문 전 위해 위한 시작 쉽 쉬 어렵 어려 좋 힘들 싫 바라 바랍 직전 편 불편");
@@ -178,20 +178,36 @@ internal static class KoreanLookAlikes
             && (string.IsNullOrWhiteSpace(meaning) || ParticleMeanings.Any(gloss => Says(meaning, gloss)));
 
     /// <summary>Whether a phrase's word before the last stands as it is.</summary>
-    public static bool StandsAlone(string word) => WithoutParticle.Contains(word);
+    public static bool StandsAlone(string word, string last) => word switch
+    {
+        // The nail and the curtain, in the phrases they are in.
+        "못" => last != "박",
+        "막" => last is not ("내리" or "올리" or "올라가"),
+        _ => WithoutParticle.Contains(word),
+    };
 
     /// <summary>Whether the token is 것 and its ending, which 걸다 is spelled like.</summary>
-    public static bool IsSpokenThing(string stem, ReadOnlySpan<char> token) =>
-        stem is "걸" && SpokenThing.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token);
+    public static bool IsSpokenThing(string stem, ReadOnlySpan<char> token, ReadOnlySpan<char> previous) => stem switch
+    {
+        // 전화를 걸 수 있어요 has its object; 그런 걸 수도 있어요 has not.
+        "걸" when token is "걸" => !(previous.EndsWith("를") || previous is "전화"),
+        "걸" => SpokenThing.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token),
+        // 언제 갈 건지는: after a modifier.
+        "건지" => previous.Length > 0 && KoreanFormRules.FinalOf(previous[^1]) is (4 or 8),
+        _ => false,
+    };
 
     /// <summary>
     /// Whether a form in 려 without 고 or 면 is "about to" (먹으려 했어요). Alone it is another verb: 내려 is 내리다, 돌려 돌리다.
     /// </summary>
-    public static bool IsAboutTo(ReadOnlySpan<char> next) => StartsWithAny(next, AfterRyeo);
+    public static bool IsAboutTo(ReadOnlySpan<char> next) =>
+        next is not ("하나" or "한" or "할" or "해" or "하지만") && next.Length > 0 && next[0] is ('하' or '해' or '했' or '한' or '할' or '합')
+            && KoreanWordForms.MakesVerb(next);
 
     /// <summary>Whether 마시- is 말다 said politely, and no drinking: 아프지 마시고.</summary>
     public static bool IsDont(string stem, ReadOnlySpan<char> previous) =>
-        stem is "마시" && previous.Length > 1 && previous[^1] == '지' && !EndsWithAny(previous, NounsInJi);
+        stem is "마시" && previous.Length > 1 && previous[^1] == '지' && !previous.EndsWith("까지") && !previous.EndsWith("아버지")
+            && !NounsInJi.GetAlternateLookup<ReadOnlySpan<char>>().Contains(previous);
 
     public static bool IsCommoner(string stem, string rival) => Commoner.Contains((stem, rival));
 
@@ -217,10 +233,11 @@ internal static class KoreanLookAlikes
     /// <summary>
     /// Whether the next word shows that a token in 고, 지, 게 or 기 is a verb: 사고 싶어요, 가지 마세요, 가게 됐어요, 자기 전에.
     /// </summary>
-    public static bool SaysPredicate(ReadOnlySpan<char> token, ReadOnlySpan<char> next) => token.Length > 1 && token[^1] switch
+    public static bool SaysPredicate(ReadOnlySpan<char> token, ReadOnlySpan<char> previous, ReadOnlySpan<char> next) => token.Length > 1 && token[^1] switch
     {
-        // 그리고 나서, 사고 난 차: "and then", "a car that had an accident".
-        '고' => StartsWithAny(next, token is "그리고" ? AfterDrawing : AfterGo) && !(token is "사고" && next.StartsWith("난")),
+        // 그리고 나서 is "and then", 사고 나서 "after an accident" unless something is bought.
+        '고' => StartsWithAny(next, token is "그리고" || token is "사고" && !(previous.EndsWith("을") || previous.EndsWith("를"))
+            ? AfterGoSure : AfterGo),
         '지' => StartsWithAny(next, AfterJi),
         '게' => StartsWithAny(next, AfterGe),
         '기' => StartsWithAny(next, AfterGi),
@@ -230,14 +247,6 @@ internal static class KoreanLookAlikes
     public static bool FollowsModifier(ReadOnlySpan<char> next) => StartsWithAny(next, AfterModifier);
 
     public static bool FollowsFuture(ReadOnlySpan<char> next) => StartsWithAny(next, AfterFuture);
-
-    private static bool EndsWithAny(ReadOnlySpan<char> word, string[] ends)
-    {
-        foreach (var end in ends)
-            if (word.EndsWith(end, StringComparison.Ordinal))
-                return true;
-        return false;
-    }
 
     private static bool StartsWithAny(ReadOnlySpan<char> next, string[] starts)
     {

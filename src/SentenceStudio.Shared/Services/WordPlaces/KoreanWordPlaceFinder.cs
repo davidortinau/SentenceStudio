@@ -138,7 +138,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
                 foreach (var entry in entries)
                     if (entry.IsPhrase)
                     {
-                        if (Ends(entry, token, length) && StartOfPhrase(text, tokens, index, entry) is { } start)
+                        if (Ends(entry, token, length) && !IsOtherRyeo(entry, token, next) && StartOfPhrase(text, tokens, index, entry) is { } start)
                             phrases.Add((entry, start, tokens[index].Start + FormLength(entry, token, length) - start));
                     }
                     else if (Ends(entry, token, length) && IsSure(entry, token, previous, beforePrevious, next))
@@ -146,7 +146,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
                             FormLength(entry, token, length)));
             }
             if (single.Count > 0)
-                Choose(single, token, next, tokens[index].Start, found);
+                Choose(single, token, previous, next, tokens[index].Start, found);
             foreach (var same in phrases.GroupBy(phrase => (phrase.Start, phrase.Entry.Stem)))
                 if (same.All(phrase => AreOneWord(phrase.Entry.Word!, same.First().Entry.Word!)))
                     found.AddRange(same.Select(phrase => (phrase.Entry.Word!.Id, phrase.Start, phrase.Length)));
@@ -171,6 +171,10 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             || spelling > 1 && KoreanWordForms.MakesVerb(rest) && !KoreanLookAlikes.OtherWithHada.Contains(entry.Stem);
     }
 
+    /// <summary>A bare 려 that no 하다 follows, which is another verb's: 내려 놓다, 돌려 주다.</summary>
+    private static bool IsOtherRyeo(Entry entry, ReadOnlySpan<char> token, ReadOnlySpan<char> next) =>
+        entry.Ending == KoreanEnding.Eu && token[^1] == '려' && !KoreanLookAlikes.IsAboutTo(next);
+
     private static int? StartOfPhrase(string text, List<Token> tokens, int last, Entry entry)
     {
         var first = last - entry.Before.Length;
@@ -181,7 +185,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             var token = tokens[first + part].In(text);
             var word = entry.Before[part];
             if (!tokens[first + part + 1].FollowsPrevious || !token.StartsWith(word, StringComparison.OrdinalIgnoreCase)
-                || token.Length > word.Length && (KoreanLookAlikes.StandsAlone(word)
+                || token.Length > word.Length && (KoreanLookAlikes.StandsAlone(word, entry.Stem)
                     || !KoreanWordForms.IsParticle(word[^1], token[word.Length..], shortNoun: false)))
                 return null;
         }
@@ -206,10 +210,10 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
                 return false;
             return entry.Stem.Length < token.Length || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
         }
-        if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsSpokenThing(entry.Stem, token)
-            || ending == KoreanEnding.Eu && token[^1] == '려' && !KoreanLookAlikes.IsAboutTo(next))
+        if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsSpokenThing(entry.Stem, token, previous)
+            || IsOtherRyeo(entry, token, next))
             return false;
-        if (KoreanLookAlikes.SaysPredicate(token, next))
+        if (KoreanLookAlikes.SaysPredicate(token, previous, next))
             return true;
         if (KoreanLookAlikes.IsAnotherPredicate(token))
             return false;
@@ -226,11 +230,11 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             || token[1..] is not ("지" or "게" or "기" or "나" or "자" or "니" or "라" or "든" or "냐") && token[1] != '기';
     }
 
-    private static void Choose(List<(Entry Entry, int Length)> could, ReadOnlySpan<char> token, ReadOnlySpan<char> next, int start,
-        List<(string WordId, int Start, int Length)> found)
+    private static void Choose(List<(Entry Entry, int Length)> could, ReadOnlySpan<char> token, ReadOnlySpan<char> previous,
+        ReadOnlySpan<char> next, int start, List<(string WordId, int Start, int Length)> found)
     {
         // 사고 싶어요: what follows says that the token is the verb, whatever nouns look like it.
-        if (KoreanLookAlikes.SaysPredicate(token, next) && could.Exists(one => one.Entry.Ending is not null))
+        if (KoreanLookAlikes.SaysPredicate(token, previous, next) && could.Exists(one => one.Entry.Ending is not null))
             could.RemoveAll(one => one.Entry.Ending is null);
         if (could.Exists(one => one.Entry is { Word: not null, IsLemma: false }))
             could.RemoveAll(one => one.Entry.IsLemma);
