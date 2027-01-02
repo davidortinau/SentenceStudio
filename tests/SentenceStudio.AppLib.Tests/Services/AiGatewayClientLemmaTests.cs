@@ -24,6 +24,21 @@ public sealed class AiGatewayClientLemmaTests
         Assert.Equal([(1, "먹다"), (2, "가다")], lemmas.Lemmas.Select(l => (l.Id, l.Lemma)));
     }
 
+    /// <summary>Issue 882: Generate vocabulary from a transcript asked for a list of the entity, which the serializer did not list.</summary>
+    [Fact]
+    public async Task ATranscriptVocabularyReply_IsReadThroughTheGatewaysSerializer()
+    {
+        var reply = "{\"vocabulary\": [{\"targetLanguageTerm\": \"주문하다\", \"nativeLanguageTerm\": \"to order\", \"lemma\": \"주문\", \"language\": \"Korean\"}]}";
+        var client = new AiGatewayClient(new Reply(reply), NullLogger<AiGatewayClient>.Instance);
+
+        var words = await client.SendPromptAsync<TranscriptVocabularyResponse>("Extract the vocabulary.");
+
+        Assert.NotNull(words);
+        var word = Assert.Single(words.Vocabulary);
+        Assert.Equal(("주문하다", "to order", "주문", "Korean"),
+            (word.TargetLanguageTerm, word.NativeLanguageTerm, word.Lemma, word.Language));
+    }
+
     private sealed class Reply(string text) : IAiApiClient
     {
         public Task<ChatResponse> SendChatAsync(ChatRequest request, CancellationToken cancellationToken = default) =>

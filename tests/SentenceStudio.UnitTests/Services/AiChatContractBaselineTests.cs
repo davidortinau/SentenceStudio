@@ -79,6 +79,7 @@ public class AiChatContractBaselineTests
         "SentenceStudio.Services.DTOs.GeneratedExampleSentencesDto",
         "SentenceStudio.Services.DTOs.TranslationCheckDto",
         "SentenceStudio.Services.DTOs.LemmaPopulationResponse",
+        "SentenceStudio.Services.DTOs.TranscriptVocabularyResponse",
         "SentenceStudio.Services.DTOs.DuplicateResolutionResponse",
         // Resolved reflectively by the registry because it is internal to Shared.
         "SentenceStudio.Services.ContentClassificationAiResponse",

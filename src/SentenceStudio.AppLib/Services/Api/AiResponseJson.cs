@@ -27,6 +27,7 @@ internal static class AiResponseJson
 [JsonSerializable(typeof(ShadowingSentencesResponse))]
 [JsonSerializable(typeof(DuplicateResolutionResponse))]
 [JsonSerializable(typeof(LemmaPopulationResponse))]
+[JsonSerializable(typeof(TranscriptVocabularyResponse))]
 [JsonSerializable(typeof(Reply))]
 [JsonSerializable(typeof(GeneratedExampleSentencesDto))]
 [JsonSerializable(typeof(DiaryPromptResponse))]
