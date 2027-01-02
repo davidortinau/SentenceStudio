@@ -27,6 +27,7 @@ internal sealed class MountainPicture(AppController controller) : Component
         var browser = controller.Mountain;
         var (circles, layers) = (Array.Empty<byte>(), string.Empty);
         var (overCircles, overLayers) = (Array.Empty<byte>(), string.Empty);
+        var (glassCircles, glassLayers) = (Array.Empty<byte>(), string.Empty);
         var summary = string.Empty;
         var picked = string.Empty;
         _lens = null;
@@ -42,7 +43,9 @@ internal sealed class MountainPicture(AppController controller) : Component
             }
             (circles, layers) = (made.Circles, made.Layers);
             _lens = MountainLens.For(layout, browser.Picked, _width, _height);
-            (overCircles, overLayers) = Over(mountain, layout, browser.Picked, browser.Light, scheme);
+            (overCircles, overLayers) = Around(layout, browser.Picked, scheme);
+            if (_lens is { } lens)
+                (glassCircles, glassLayers) = Glass(lens, mountain, browser.Light, scheme);
             var say = new MountainText(AppController.Text, CultureInfo.CurrentUICulture);
             summary = say.Summary(mountain);
             if (browser.PickedWord is { } word)
@@ -55,6 +58,11 @@ internal sealed class MountainPicture(AppController controller) : Component
             [
                 new Canvas(Prefix + ".dots") { Circles = circles, Layers = layers },
                 new Canvas(Prefix + ".over") { Circles = overCircles, Layers = overLayers },
+                // A picture of its own size, so that it can be cut at the rim.
+                new Canvas(Prefix + ".lens") { Circles = glassCircles, Layers = glassLayers }
+                    .Frame(width: 2 * MountainLens.Radius, height: 2 * MountainLens.Radius).ClipShape(Shape.Circle)
+                    .Offset((_lens?.X ?? 0) - MountainLens.Radius, (_lens?.Y ?? 0) - MountainLens.Radius)
+                    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading),
             ],
         }
         .ContentShape(Shape.Rectangle)
@@ -102,34 +110,43 @@ internal sealed class MountainPicture(AppController controller) : Component
     internal static Func<string?, string> Colors(ThemeAppearance appearance, ColorScheme scheme) =>
         source => scheme == ColorScheme.Dark ? appearance.Source(source).Dark : appearance.Source(source).Light;
 
-    /// <summary>The ring around the picked word, and the lens with its card, its words and the ring in it.</summary>
-    private (byte[] Circles, string Layers) Over(Mountain mountain, MountainLayout layout, int picked, MountainLight light, ColorScheme scheme)
+    /// <summary>The ring around the picked word.</summary>
+    private static (byte[] Circles, string Layers) Around(MountainLayout layout, int picked, ColorScheme scheme)
     {
         if (picked < 0 || picked >= layout.Points.Count)
             return ([], string.Empty);
+        var at = layout.Points[picked];
+        return (Bytes([(float)at.X, (float)at.Y, (float)Math.Max(7, layout.Radius + 3)]), Line(Ink(scheme), 2));
+    }
+
+    /// <summary>The lens from its own corner: its card, its words, the ring around the picked one and its rim.</summary>
+    private (byte[] Circles, string Layers) Glass(MountainLens lens, Mountain mountain, MountainLight light, ColorScheme scheme)
+    {
+        const double Middle = MountainLens.Radius;
         var dark = scheme == ColorScheme.Dark;
-        var ink = dark ? AppColors.Text.Dark : AppColors.Text.Light;
         var circles = new List<float>();
         var layers = new List<string>();
         void Circle(double x, double y, double radius, string color, double line)
         {
             circles.AddRange([(float)x, (float)y, (float)radius]);
-            layers.Add(string.Create(CultureInfo.InvariantCulture, $"1|{color}||1|{line:0.##}"));
+            layers.Add(Line(color, line));
         }
-        var at = layout.Points[picked];
-        Circle(at.X, at.Y, Math.Max(7, layout.Radius + 3), ink, 2);
-        if (_lens is { } lens)
-        {
-            Circle(lens.X, lens.Y, MountainLens.Radius, dark ? AppColors.Card.Dark : AppColors.Card.Light, 0);
-            var drawing = lens.Draw(mountain, dark, light);
-            foreach (var layer in drawing.Layers.Concat(drawing.Marks))
-                circles.AddRange(layer.Circles);
-            layers.Add(drawing.CanvasLayers(Colors(controller.Appearance, scheme), scheme == ColorScheme.Dark ? AppColors.Page.Dark : AppColors.Page.Light));
-            Circle(lens.X, lens.Y, MountainLens.Radius, ink, 2);
-            for (var word = 0; word < lens.Words.Count; word++)
-                if (lens.Words[word] == picked)
-                    Circle(lens.Points[word].X, lens.Points[word].Y, MountainLens.DotRadius + 3, ink, 2);
-        }
-        return (MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(circles)).ToArray(), string.Join('\n', layers));
+        Circle(Middle, Middle, Middle, dark ? AppColors.Card.Dark : AppColors.Card.Light, 0);
+        var drawing = lens.Draw(mountain, dark, light);
+        var (left, top) = ((float)(lens.X - Middle), (float)(lens.Y - Middle));
+        foreach (var layer in drawing.Layers.Concat(drawing.Marks))
+            for (var at = 0; at < layer.Circles.Length; at += 3)
+                circles.AddRange([layer.Circles[at] - left, layer.Circles[at + 1] - top, layer.Circles[at + 2]]);
+        layers.Add(drawing.CanvasLayers(Colors(controller.Appearance, scheme), dark ? AppColors.Page.Dark : AppColors.Page.Light));
+        // The picked word is the one the lens is drawn around.
+        Circle(Middle, Middle, MountainLens.DotRadius + 3, Ink(scheme), 2);
+        Circle(Middle, Middle, Middle - 1, Ink(scheme), 2);
+        return (Bytes([.. circles]), string.Join('\n', layers));
     }
+
+    private static string Ink(ColorScheme scheme) => scheme == ColorScheme.Dark ? AppColors.Text.Dark : AppColors.Text.Light;
+
+    private static string Line(string color, double line) => string.Create(CultureInfo.InvariantCulture, $"1|{color}||1|{line:0.##}");
+
+    private static byte[] Bytes(float[] circles) => MemoryMarshal.AsBytes<float>(circles).ToArray();
 }

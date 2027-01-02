@@ -320,6 +320,21 @@ public sealed class MountainTests
         }
     }
 
+    [Fact]
+    public void InTheMiddleOfTheMountain_TheLensIsFullToItsRim()
+    {
+        var layout = MountainLayout.For(896, 480, 380, 44);
+        var middle = layout.Nearest(240, 250, 24);
+        var lens = MountainLens.For(layout, middle, 480, 380)!;
+        // Wherever in it one looks, a word is not farther than the gap between three that touch each other.
+        for (var angle = 0; angle < 360; angle += 5)
+            for (var away = 0d; away <= MountainLens.Radius; away += 6)
+            {
+                var (x, y) = (lens.X + away * Math.Cos(angle * Math.PI / 180), lens.Y + away * Math.Sin(angle * Math.PI / 180));
+                lens.Points.Min(point => Math.Sqrt(Math.Pow(point.X - x, 2) + Math.Pow(point.Y - y, 2))).Should().BeLessThan(MountainLens.DotRadius * 1.5);
+            }
+    }
+
     [Theory]
     [InlineData(1284, 500, 396)]
     [InlineData(4466, 500, 396)]
@@ -332,7 +347,7 @@ public sealed class MountainTests
         for (var picked = 0; picked < count; picked += Math.Max(1, count / 97))
         {
             var lens = MountainLens.For(layout, picked, width, height)!;
-            lens.Words.Should().Contain(picked).And.HaveCountGreaterThan(1).And.HaveCountLessThanOrEqualTo(13);
+            lens.Words.Should().Contain(picked).And.HaveCountGreaterThan(1).And.HaveCountLessThanOrEqualTo(25);
             if (width >= 132 && height >= 132)
             {
                 lens.X.Should().BeInRange(66, width - 66);
@@ -341,7 +356,9 @@ public sealed class MountainTests
             for (var at = 0; at < lens.Words.Count; at++)
             {
                 var (x, y) = (lens.Points[at].X, lens.Points[at].Y);
-                lens.Contains(x, y).Should().BeTrue();
+                // Of a word at the rim less than half can be in it: then its middle is no place in the lens.
+                if (!lens.Contains(x, y))
+                    continue;
                 MountainLens.Pick(layout, lens, x, y).Should().Be(lens.Words[at]);
                 MountainLens.Pick(layout, lens, x + 9, y - 9).Should().Be(lens.Contains(x + 9, y - 9) ? lens.Words[at]
                     : layout.Nearest(x + 9, y - 9, MountainLens.Reach));

@@ -2,9 +2,10 @@ namespace SentenceStudio.Services.Progress;
 
 /// <summary>
 /// The round lens over a picked word whose neighbours are too close to touch: the words around it, far
-/// enough apart. It stands over the word, or under it where there is no room, and inside the mountain's room.
+/// enough apart. It stands over the word, or under it where there is no room, and inside the mountain's room. Like a
+/// magnifying glass it is full to its rim: what is partly outside is cut off there, by the client.
 /// </summary>
-/// <param name="Words">The index of each word in it, the picked one among them.</param>
+/// <param name="Words">The index of each word of which some is in it, the picked one among them.</param>
 /// <param name="Points">Where each of them is, in the mountain's room.</param>
 public sealed record MountainLens(double X, double Y, int Picked, IReadOnlyList<int> Words, IReadOnlyList<MountainPoint> Points)
 {
@@ -29,11 +30,11 @@ public sealed record MountainLens(double X, double Y, int Picked, IReadOnlyList<
         var y = Inside(above >= Radius ? above : word.Y + Gap + Radius, height);
         var (words, points) = (new List<int>(), new List<MountainPoint>());
         var scale = Spacing / layout.Spacing;
-        var far = (Radius - DotRadius) / scale;
+        var far = (Radius + DotRadius) / scale;
         for (var at = 0; at < layout.Points.Count; at++)
         {
             var (dx, dy) = (layout.Points[at].X - word.X, layout.Points[at].Y - word.Y);
-            if (dx * dx + dy * dy > far * far)
+            if (dx * dx + dy * dy >= far * far)
                 continue;
             words.Add(at);
             points.Add(new(x + dx * scale, y + dy * scale));
@@ -66,7 +67,7 @@ public sealed record MountainLens(double X, double Y, int Picked, IReadOnlyList<
 
     /// <summary>
     /// The words in the lens, always rings and dots, with the same marks as the mountain under it. Its card and
-    /// rim are the client's.
+    /// rim are the client's, and so is the cut at the rim.
     /// </summary>
     public MountainDrawing Draw(Mountain mountain, bool dark, MountainLight? light = null) =>
         MountainDrawing.Large(mountain, [.. Words.Zip(Points)], DotRadius, dark, light);

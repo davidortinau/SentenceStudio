@@ -5145,6 +5145,12 @@ body:has(.sam-fab) .shared-ingest-toast {
     stroke-width: 2;
 }
 
+.mountain-lens-rim {
+    fill: none;
+    stroke: var(--bs-body-color);
+    stroke-width: 2.5;
+}
+
 .mountain-lens {
     fill: var(--bs-tertiary-bg);
     stroke: var(--bs-body-color);

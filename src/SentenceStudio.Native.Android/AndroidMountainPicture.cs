@@ -96,16 +96,22 @@ internal sealed class AndroidMountainPicture
         var center = new MountainPoint(lens.X, lens.Y);
         var rim = (float)MountainLens.Radius * density;
         scope.DrawCircle(palette.Card, rim, At(center));
-        scope.DrawCircle(palette.Text, rim - density, At(center), style: DrawingStyle.Stroke(2 * density));
         var drawing = lens.Draw(of.Mountain, palette.Theme.IsDarkSurface, _light);
-        foreach (var layer in drawing.Layers.Concat(drawing.Marks))
+        var glass = new AndroidX.Compose.Path();
+        var (x, y) = ((float)center.X * density, (float)center.Y * density);
+        glass.AddOval(new AndroidX.Compose.Rect(x - rim, y - rim, x + rim, y + rim));
+        scope.ClipPath(glass, inside =>
         {
-            var color = Color.FromHex(palette.Sources.Of(layer.Source));
-            var style = layer.IsRing ? DrawingStyle.Stroke((float)layer.Line * density) : DrawingStyle.Fill;
-            for (var at = 0; at < layer.Circles.Length; at += 3)
-                scope.DrawCircle(color, layer.Circles[at + 2] * density,
-                    new Offset(layer.Circles[at] * density, layer.Circles[at + 1] * density), (float)layer.Opacity, style);
-        }
+            foreach (var layer in drawing.Layers.Concat(drawing.Marks))
+            {
+                var color = Color.FromHex(palette.Sources.Of(layer.Source));
+                var style = layer.IsRing ? DrawingStyle.Stroke((float)layer.Line * density) : DrawingStyle.Fill;
+                for (var at = 0; at < layer.Circles.Length; at += 3)
+                    inside.DrawCircle(color, layer.Circles[at + 2] * density,
+                        new Offset(layer.Circles[at] * density, layer.Circles[at + 1] * density), (float)layer.Opacity, style);
+            }
+        });
+        scope.DrawCircle(palette.Text, rim - density, At(center), style: DrawingStyle.Stroke(2 * density));
         // The picked word is the one the lens is drawn around.
         Ring(center, MountainLens.DotRadius);
     }

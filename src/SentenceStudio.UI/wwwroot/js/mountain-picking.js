@@ -37,12 +37,12 @@ export function lensFor(points, spacing, picked, width, height) {
     const x = inside(wordX, width);
     const y = inside(above >= LENS_RADIUS ? above : wordY + GAP + LENS_RADIUS, height);
     const scale = LENS_SPACING / spacing;
-    const far = (LENS_RADIUS - LENS_DOT_RADIUS) / scale;
+    const far = (LENS_RADIUS + LENS_DOT_RADIUS) / scale;
     const lens = { x, y, picked, words: [], points: [] };
     for (let at = 0; at * 2 < points.length; at++) {
         const dx = points[at * 2] - wordX;
         const dy = points[at * 2 + 1] - wordY;
-        if (dx * dx + dy * dy > far * far) continue;
+        if (dx * dx + dy * dy >= far * far) continue;
         lens.words.push(at);
         lens.points.push(x + dx * scale, y + dy * scale);
     }

@@ -5,6 +5,7 @@ import { LENS_RADIUS, circlePath, lensFor, pick } from './mountain-picking.js';
 const SVG = 'http://www.w3.org/2000/svg';
 const MOVED = 6;
 const RESIZED_AFTER = 180;
+let pictures = 0;
 const KEYS = { ArrowRight: 'next', ArrowUp: 'next', ArrowLeft: 'previous', ArrowDown: 'previous', Home: 'first', End: 'last' };
 
 const element = (name, attributes) => {
@@ -36,6 +37,7 @@ class Picture {
         this.dots = element('svg', { class: 'mountain-dots', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMax meet' });
         this.over = element('svg', { class: 'mountain-over', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMax meet' });
         stage.append(this.dots, this.over);
+        this.rim = `mountain-rim-${++pictures}`;
         this.points = new Float32Array();
         this.picked = -1;
         this.lens = null;
@@ -162,13 +164,19 @@ class Picture {
         const drawn = [element('circle', { class: 'mountain-picked', cx: x, cy: y, r: Math.max(radius + 3, 6) })];
         if (this.lens) {
             const { lens } = this;
-            drawn.push(element('circle', { class: 'mountain-lens', cx: lens.x, cy: lens.y, r: LENS_RADIUS - 1 }));
+            const rim = { cx: lens.x, cy: lens.y, r: LENS_RADIUS - 1 };
+            const cut = element('clipPath', { id: this.rim });
+            cut.append(element('circle', rim));
+            const inside = element('g', { 'clip-path': `url(#${this.rim})` });
+            drawn.push(element('circle', { class: 'mountain-lens', ...rim }), cut, inside);
             this.layers.forEach((layer, kind) => {
                 const own = [...lens.words.keys()].filter(at => this.kinds[lens.words[at]] === kind);
-                if (own.length) drawn.push(paint(layer, own, lens.points, layer.lensRadius, layer.lensLine, layer.lensOpacity));
+                if (own.length) inside.append(paint(layer, own, lens.points, layer.lensRadius, layer.lensLine, layer.lensOpacity));
                 const marks = own.filter(at => this.marked.has(lens.words[at]));
-                if (marks.length) drawn.push(paint(layer, marks, lens.points, this.lensMark, 0, 1));
+                if (marks.length) inside.append(paint(layer, marks, lens.points, this.lensMark, 0, 1));
             });
+            // The rim again, over what is cut off at it.
+            drawn.push(element('circle', { class: 'mountain-lens-rim', ...rim }));
             const middle = lens.words.indexOf(lens.picked);
             drawn.push(element('circle', { class: 'mountain-picked', cx: lens.points[middle * 2], cy: lens.points[middle * 2 + 1], r: 16 }));
         }
