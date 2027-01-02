@@ -181,7 +181,7 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
             var token = tokens[first + part].In(text);
             var word = entry.Before[part];
             if (!tokens[first + part + 1].FollowsPrevious || !token.StartsWith(word, StringComparison.OrdinalIgnoreCase)
-                || token.Length > word.Length && (KoreanLookAlikes.StandsAlone(word, entry.Stem)
+                || token.Length > word.Length && (KoreanLookAlikes.StandsAlone(word)
                     || !KoreanWordForms.IsParticle(word[^1], token[word.Length..], shortNoun: false)))
                 return null;
         }
@@ -206,7 +206,8 @@ internal sealed class KoreanWordPlaceFinder : WordPlaceFinder
                 return false;
             return entry.Stem.Length < token.Length || !KoreanLookAlikes.OnlyWithParticle.Contains(entry.Stem);
         }
-        if (KoreanLookAlikes.IsDont(entry.Stem, previous))
+        if (KoreanLookAlikes.IsDont(entry.Stem, previous) || KoreanLookAlikes.IsSpokenThing(entry.Stem, token)
+            || ending == KoreanEnding.Eu && token[^1] == '려' && !KoreanLookAlikes.IsAboutTo(next))
             return false;
         if (KoreanLookAlikes.SaysPredicate(token, next))
             return true;

@@ -27,7 +27,7 @@ places. It makes no links there.
     forms (사는 is 살다 and 사다). The lists are reviewed by hand, like those of `KoreanFormRules`.
   - Grammar words look like content words, so they are listed as a group: 것 as it is spoken (게 is no crab, 건데 no 걸다),
     말다 said politely (아프지 마시고 is no drinking), particles standing alone (와, 하고), and the parts of a phrase that
-    take no particle (안 하다 is not in 안에서 하는).
+    take no particle (안 하다 is not in 안에서 하는). Each rule is as narrow as its mistake: 아버지 마시는 커피 is still drinking.
   - To check the lists, run the finder over real texts and read what each short word was found as, with the sentence.
     A mistake in a grammar word repeats in every text, and a single example rarely shows its kind.
 - **Other languages.** Whole words in any case, and terms of several words that stand together. An inflected form is found

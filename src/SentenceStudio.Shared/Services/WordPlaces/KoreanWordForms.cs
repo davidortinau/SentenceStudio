@@ -171,7 +171,7 @@ internal static class KoreanWordForms
         Set(KoreanEnding.DaQuote, Split("다고 다고요 다는 다면 다니 다며 대 대요 답니다"));
         Set(KoreanEnding.Seumnida, Split("습니다 습니까 습니다만 습니다 소"));
         Set(KoreanEnding.Bieup, Split("니다 니까 니다만 시다"));
-        Set(KoreanEnding.Eu, Split("면 면요 면서 면서도 러 려고 려고요 려면 려는 려던 려다 며 므로"));
+        Set(KoreanEnding.Eu, Split("면 면요 면서 면서도 러 려 려고 려고요 려면 려는 려던 려다 며 므로"));
         Set(KoreanEnding.EuWithoutRieul, [.. HonorificEndings, .. Split("니까 니까요 니 라고 라고요 라는 라니")]);
         Set(KoreanEnding.Nieun, [string.Empty, .. Split("데 데요 데도 지 지도 가 가요 걸 걸요 거예요 거야")]);
         Set(KoreanEnding.NieunDa, Split("다 다고 다고요 다는 다면 다며 대 대요 답니다"));

@@ -69,6 +69,11 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("제주도에 가 본 적이 있어요.", "보다:verb=to try / 있다:verb=to exist", "본 있어요")]
     [InlineData("문이 잠겨 있으니까 열쇠가 필요해요.", "필요하다:adjective=to be necessary / 있다=to exist", "있으니까 필요해요")]
     [InlineData("울지 마세요.", "울다:verb=to cry", "울지")]
+    [InlineData("맥주까지 마셨어요.", "마시다:verb=to drink", "마셨어요")]
+    [InlineData("아버지 마시는 커피예요.", "마시다:verb=to drink", "마시는")]
+    [InlineData("밥을 먹으려 했어요. 그는 떠나려 한다.", "먹다:verb=to eat / 떠나다:verb=to leave", "먹으려 떠나려")]
+    [InlineData("공원을 거니는 사람들", "거닐다:verb=to stroll", "거니는")]
+    [InlineData("물에서 건지는 사람", "건지다:verb=to rescue", "건지는")]
     [InlineData("아프지 마시고 물을 마시고 쉬세요.", "마시다:verb=to drink", "마시고")]
     [InlineData("그림을 그리고 있어요.", "그리다:verb=to draw", "그리고")]
     [InlineData("벽에 그림을 걸고 전화를 걸었어요.", "걸다:verb=to hang", "걸고")]
@@ -146,6 +151,7 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("저 혼자 있을 건데 괜찮아요.", "걸다:verb=to hang")]
     [InlineData("질문을 할 거니까요. 그런 걸까? 먹을 겁니다.", "걸다:verb=to hang")]
     [InlineData("그거 네 거네. 같이 갈 거라고 했어요.", "걸다:verb=to hang")]
+    [InlineData("나이가 들어서 그런 걸 수도 있어요.", "걸다:verb=to hang")]
     // 말다 said politely
     [InlineData("다들 아프지 마시고 행복하세요.", "마시다:verb=to drink")]
     [InlineData("포기하지 마시면 좋겠어요.", "마시다:verb=to drink")]
@@ -191,6 +197,8 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("비가 와요.", "비:noun=rain", "비")]
     [InlineData("시장에서 게를 샀어요.", "게:noun=crab", "게")]
     [InlineData("열이 나요.", "열:noun=fever", "열")]
+    [InlineData("은으로 만든 반지예요.", "은:noun=silver", "은")]
+    [InlineData("와, 진짜 커요!", "와:expression=wow", "와")]
     [InlineData("일이 많아요.", "일:noun=work", "일")]
     [InlineData("그리고 집으로 돌아갔다.", "그리고:adverb=and / 집:noun=house", "그리고 집")]
     [InlineData("안녕하세요!", "안녕하세요:expression=hello", "안녕하세요")]
@@ -231,6 +239,7 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
     [InlineData("학교를 갔다.", "부터:particle=from / 를:particle=object")]
     [InlineData("산다는 게 쉽지 않아.", "게:noun=crab")]
     [InlineData("와, 진짜 재미없어요. 빨리 집에 와.", "와=and")]
+    [InlineData("한국에서 온 사람이에요.", "온=whole")]
     [InlineData("여행도 하고 조금 아파요.", "하고=and")]
     [InlineData("화를 내지 마세요.", "화=Tuesday")]
     [InlineData("남의 일이에요.", "남:noun=south")]
@@ -243,6 +252,8 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("밥을 먹고 싶어요.", "먹고 싶다:expression=to want to eat", "먹고 싶어요")]
+    [InlineData("이웃에게 피해를 줬어요.", "피해 주다:verb=to cause harm", "피해를 줬어요")]
+    [InlineData("벽에 못을 박았어요.", "못 박다:verb=to drive a nail", "못을 박았어요")]
     [InlineData("비가 오는 날이에요. 비가 와요.", "비가 오다:verb=to rain", "비가 오는")]
     [InlineData("내일 비 와요.", "비가 오다:verb=to rain", "")]
     [InlineData("한국 음식을 좋아해요.", "한국 음식:noun=Korean food", "한국 음식")]
@@ -264,6 +275,11 @@ public sealed class WordPlaceFinderTests(ITestOutputHelper output)
             .Should().Equal("먹다");
         Find("Korean", "많이 먹어요.", "먹었어요:verb=ate<먹다", "먹을게요:verb=I will eat<먹다").Should().BeEmpty();
     }
+
+    [Fact]
+    public void AfterDoingIsTheVerbAndNotTheNounSpelledLikeIt() =>
+        Find("Korean", "옷을 사고 나서 집에 갔어요.", "사고:noun=accident", "사다:verb=to buy").Select(place => place.WordId)
+            .Should().Equal("사다");
 
     [Fact]
     public void CopiesOfOneWordAreAllInTheTextAndTwoMeaningsOfOneSpellingAreNot()
